@@ -1,5 +1,6 @@
-import type { ApiClient, MemberActionDescriptor } from '@tai42/api-client';
+import { type ApiClient, ApiError, type MemberActionDescriptor } from '@tai42/api-client';
 import { ApiProvider, AuthProvider, NavigationProvider, ThemeProvider } from '@tai42/studio-sdk';
+import { completionOwed, goBack, heldWrite, refusalReaders, standOn } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,7 +20,7 @@ function wrapper(client: ApiClient): (props: { children: ReactNode }) => ReactEl
   return ({ children }: { children: ReactNode }): ReactElement => (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ApiProvider value={client}>
+        <ApiProvider value={{ ...refusalReaders, ...client }}>
           <ThemeProvider>
             <NavigationProvider
               value={{
@@ -60,19 +61,21 @@ function renderDialog(
     descriptor: MemberActionDescriptor;
     targetHandle?: string | null;
   },
-): { onClose: ReturnType<typeof vi.fn>; onCompleted: ReturnType<typeof vi.fn> } {
+): Record<'onClose' | 'onCompleted' | 'onOwed', ReturnType<typeof vi.fn>> {
   const onClose = vi.fn();
   const onCompleted = vi.fn();
+  const onOwed = vi.fn();
   render(
     <ActionDialog
       descriptor={props.descriptor}
       targetHandle={props.targetHandle ?? null}
       onClose={onClose}
       onCompleted={onCompleted}
+      onOwed={onOwed}
     />,
     { wrapper: wrapper(client) },
   );
-  return { onClose, onCompleted };
+  return { onClose, onCompleted, onOwed };
 }
 
 describe('ActionDialog input validation', () => {
@@ -280,7 +283,8 @@ describe('ActionDialog input not ready', () => {
     const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
     const run = screen.getByRole('button', { name: 'Run action' });
-    expect(run).toBeDisabled();
+    expect(run).toHaveAttribute('aria-disabled', 'true');
+    expect(run).not.toHaveAttribute('disabled');
     await user.click(run);
     expect(invokeMemberAction).not.toHaveBeenCalled();
 
@@ -289,5 +293,72 @@ describe('ActionDialog input not ready', () => {
     await waitFor(() => {
       expect(invokeMemberAction).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('ActionDialog while the action runs', () => {
+  it('cannot be left, so its one-time result is shown', async () => {
+    const user = userEvent.setup({ delay: null });
+    const invoke = heldWrite();
+    standOn('/members');
+    const { onClose } = renderDialog({ invokeMemberAction: invoke.write } as unknown as ApiClient, {
+      descriptor: descriptor({
+        result_schema: {
+          type: 'object',
+          properties: { code: { type: 'string', title: 'Code' } },
+        },
+      }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Run action' }));
+    expect(invoke.write).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await goBack();
+    expect(window.location.pathname).toBe('/members');
+    await invoke.land({ result: { code: 'once-7' } });
+    expect(screen.getByText('once-7')).toBeInTheDocument();
+    await goBack();
+    expect(window.location.pathname).toBe('/members');
+    expect(screen.getByText('once-7')).toBeInTheDocument();
+  });
+
+  it('can be left once the action is refused', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { onClose } = renderDialog(
+      {
+        invokeMemberAction: vi.fn().mockRejectedValue(new ApiError('member is gone', 404)),
+      } as unknown as ApiClient,
+      { descriptor: descriptor({}) },
+    );
+    await user.click(screen.getByRole('button', { name: 'Run action' }));
+    expect(await screen.findByText('member is gone')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ActionDialog on an action that landed with its completion owed', () => {
+  it("hands back the server's text, and keeps every other 503 as a refusal", async () => {
+    const owed = 'the member was removed; their sessions are not yet closed';
+    const starting = new ApiError('the worker is starting', 503, undefined, undefined, {
+      error: 'the worker is starting',
+    });
+    const invokeMemberAction = vi
+      .fn()
+      .mockRejectedValueOnce(starting)
+      .mockRejectedValueOnce(completionOwed(owed));
+    const { onOwed, onCompleted } = renderDialog({ invokeMemberAction } as unknown as ApiClient, {
+      descriptor: descriptor({}),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Run action' }));
+    expect(await screen.findByText('the worker is starting')).toBeInTheDocument();
+    expect(onOwed).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run action' }));
+    await waitFor(() => {
+      expect(onOwed.mock.calls).toEqual([[owed]]);
+    });
+    expect(onCompleted).not.toHaveBeenCalled();
   });
 });

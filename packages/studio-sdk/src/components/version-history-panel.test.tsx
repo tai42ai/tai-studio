@@ -1,8 +1,10 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { flushResizeObservers, setElementOverflow } from '../testing';
+import { renderWithRefusalReaders } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
+import { deferred, flushResizeObservers, setElementOverflow } from '../testing';
 import { type VersionHistoryEntry, VersionHistoryPanel } from './version-history-panel';
 
 const VERSIONS: VersionHistoryEntry[] = [
@@ -19,6 +21,14 @@ const VERSIONS: VersionHistoryEntry[] = [
     created_at: '2024-01-01T00:00:03+00:00',
   },
 ];
+
+const THREE: VersionHistoryEntry[] = [
+  ...VERSIONS,
+  { version: 3, body: {}, is_current: false, created_at: '2024-01-01T00:00:04+00:00' },
+];
+
+/** The page's line of a panel whose test reads none. */
+const unheld = { opened: () => undefined, failed: () => undefined };
 
 /** Version 1 carrying the given tags, paired with the (tag-less) current version 2. */
 function taggedPair(tags: string[]): VersionHistoryEntry[] {
@@ -50,7 +60,14 @@ function cellOf(version: number, column: number): HTMLElement {
 
 describe('VersionHistoryPanel', () => {
   it('renders each version with a current badge on the active one', () => {
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     expect(screen.getByTestId('version-row-1')).toBeInTheDocument();
     expect(screen.getByTestId('version-row-2')).toBeInTheDocument();
@@ -60,7 +77,14 @@ describe('VersionHistoryPanel', () => {
 
   it('shows the selected version body and switches on View', async () => {
     const user = userEvent.setup();
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     // Defaults to the current version's body.
     expect(screen.getByText('Version 2 body')).toBeInTheDocument();
@@ -70,14 +94,28 @@ describe('VersionHistoryPanel', () => {
   });
 
   it('the current version cannot be rolled back to (its Roll back is disabled)', () => {
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Roll back to version 2' })).toBeDisabled();
   });
 
   it('rolls back only after the confirm dialog is confirmed', async () => {
     const user = userEvent.setup();
-    const onRollback = vi.fn();
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={onRollback} />);
+    const onRollback = vi.fn().mockResolvedValue(undefined);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={onRollback}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
     // A confirm dialog appears; the callback has NOT fired yet.
@@ -88,85 +126,197 @@ describe('VersionHistoryPanel', () => {
     expect(onRollback).toHaveBeenCalledWith(1);
   });
 
-  it('surfaces a rollback error loudly in the confirm dialog', async () => {
+  it('closes the confirm once the rollback lands, never before', async () => {
     const user = userEvent.setup();
+    const rollback = deferred<undefined>();
     render(
       <VersionHistoryPanel
         versions={VERSIONS}
-        onRollback={vi.fn()}
-        rollbackError="preset is conflicted"
+        record="preset paris"
+        onRollback={() => rollback.promise}
+        lineEnds={unheld}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('preset is conflicted');
-  });
-
-  it('closes the confirm dialog on a SUCCESSFUL rollback (pending true→false, no error)', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(
-      <VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} rollbackPending={false} />,
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    expect(screen.getByRole('button', { name: 'Rolling back…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
     );
 
-    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    // Mutation goes in flight — the confirm stays open while pending (no spurious close).
-    rerender(
-      <VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} rollbackPending={true} />,
-    );
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    // Mutation settles successfully (pending true→false, no error) — the confirm closes.
-    rerender(
-      <VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} rollbackPending={false} />,
-    );
+    await act(async () => {
+      rollback.resolve(undefined);
+      await Promise.resolve();
+    });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('keeps the confirm dialog OPEN showing the error on a FAILED rollback', async () => {
+  it('keeps the focus on Roll back once its version is the current one', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
-      <VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} rollbackPending={false} />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
-    rerender(
-      <VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} rollbackPending={true} />,
-    );
-
-    // Mutation settles with an error (pending true→false WITH rollbackError) — stays open.
-    rerender(
+    const panel = (versions: VersionHistoryEntry[]) => (
       <VersionHistoryPanel
-        versions={VERSIONS}
-        onRollback={vi.fn()}
-        rollbackPending={false}
-        rollbackError="preset is conflicted"
-      />,
+        versions={versions}
+        record="preset paris"
+        onRollback={() => Promise.resolve()}
+        lineEnds={unheld}
+      />
     );
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('preset is conflicted');
+    const { rerender } = render(panel(VERSIONS));
+    const rollBack = screen.getByRole('button', { name: 'Roll back to version 1' });
+    await user.click(rollBack);
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await waitFor(() => {
+      expect(rollBack).toHaveFocus();
+    });
+    rerender(panel(VERSIONS.map((entry) => ({ ...entry, is_current: entry.version === 1 }))));
+    await pressHeld(user, rollBack);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('does not spuriously close the confirm on mount or on an already-present error', async () => {
+  it("holds a refused rollback in its confirm, never on the page's line", async () => {
     const user = userEvent.setup();
-    // Mount with rollbackError already present: opening the confirm must NOT auto-close it.
-    render(
+    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    renderWithRefusalReaders(
       <VersionHistoryPanel
         versions={VERSIONS}
-        onRollback={vi.fn()}
-        rollbackPending={false}
-        rollbackError="preset is conflicted"
+        record="preset paris"
+        onRollback={() => Promise.reject(new Error('preset is conflicted'))}
+        lineEnds={lineEnds}
       />,
     );
-
     await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('preset is conflicted');
+    expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(
+      'preset is conflicted',
+    );
+    expect(lineEnds.failed).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
+    expect(screen.queryByText('preset is conflicted')).not.toBeInTheDocument();
+  });
+
+  it("tells a cancelled rollback's refusal to the page's line, not to the confirm opened since", async () => {
+    const user = userEvent.setup();
+    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    const rollback = deferred<undefined>();
+    const refused = new Error('version 1 is refused');
+    renderWithRefusalReaders(
+      <VersionHistoryPanel
+        versions={THREE}
+        record="preset paris"
+        onRollback={() => rollback.promise}
+        lineEnds={lineEnds}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 3' }));
+
+    await act(async () => {
+      rollback.reject(refused);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('dialog')).toHaveTextContent('version 3');
+    expect(screen.queryByText('version 1 is refused')).not.toBeInTheDocument();
+    expect(lineEnds.failed.mock.calls).toEqual([
+      [
+        {
+          error: refused,
+          scope: 'roll back preset paris',
+          about: 'roll back preset paris to version 1',
+        },
+      ],
+    ]);
+  });
+
+  describe('a refused tags edit', () => {
+    async function saveTags() {
+      const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+      const edit = deferred<undefined>();
+      const { unmount } = renderWithRefusalReaders(
+        <VersionHistoryPanel
+          versions={THREE}
+          record="preset paris"
+          onRollback={vi.fn()}
+          onEditTags={() => edit.promise}
+          lineEnds={lineEnds}
+        />,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Edit tags for version 1' }));
+      lineEnds.opened.mockClear();
+      await user.click(screen.getByRole('button', { name: 'Save tags' }));
+      expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+      const refused = new Error('the store is away');
+      return {
+        lineEnds,
+        unmount,
+        refused,
+        refuse: () =>
+          act(async () => {
+            edit.reject(refused);
+            await Promise.resolve();
+          }),
+      };
+    }
+
+    it('is said in its dialog alone while that stands', async () => {
+      const { lineEnds, refuse } = await saveTags();
+      await refuse();
+      expect(within(screen.getByRole('dialog')).getByText('the store is away')).toBeInTheDocument();
+      expect(lineEnds.failed).not.toHaveBeenCalled();
+    });
+
+    it("is the page's line's once the panel is gone", async () => {
+      const { lineEnds, refuse, refused, unmount } = await saveTags();
+      unmount();
+      await refuse();
+      expect(lineEnds.failed.mock.calls).toEqual([
+        [
+          {
+            error: refused,
+            scope: 'edit the tags of preset paris',
+            about: 'edit the tags of preset paris version 1',
+          },
+        ],
+      ]);
+    });
+  });
+
+  it("ends the page's line where any of its dialogs opens", async () => {
+    const user = userEvent.setup();
+    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    render(
+      <VersionHistoryPanel
+        versions={taggedPair(['stable'])}
+        record="preset paris"
+        onRollback={vi.fn()}
+        onEditTags={() => Promise.resolve()}
+        lineEnds={lineEnds}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit tags for version 1' }));
+    expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Compare version 1' }));
+    expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Compare version 2' }));
+    expect(lineEnds.opened).toHaveBeenCalledTimes(2);
   });
 
   it('arms Compare on the first click and opens a diff dialog on the second', async () => {
     const user = userEvent.setup();
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     // First click arms comparing-from v1. The NAME follows the label the button is
     // showing (WCAG 2.5.3): a control reading "Comparing…" named "Compare version 1"
@@ -189,7 +339,14 @@ describe('VersionHistoryPanel', () => {
 
   it('disarms Compare when the armed row is clicked again (no dialog)', async () => {
     const user = userEvent.setup();
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Compare version 1' }));
     // The armed control is still ENABLED — the disarm is a second click on it.
@@ -202,12 +359,26 @@ describe('VersionHistoryPanel', () => {
 
   it('shows a Tags column only when an entry carries tags OR onEditTags is provided', () => {
     // No tags and no onEditTags → no Tags column.
-    const { rerender } = render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    const { rerender } = render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole('columnheader', { name: 'Tags' })).toBeNull();
 
     // An entry carrying tags → the Tags column appears.
     const tagged = taggedPair(['stable']);
-    rerender(<VersionHistoryPanel versions={tagged} onRollback={vi.fn()} />);
+    rerender(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={tagged}
+        onRollback={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('columnheader', { name: 'Tags' })).toBeInTheDocument();
     expect(screen.getByText('stable')).toBeInTheDocument();
   });
@@ -215,6 +386,8 @@ describe('VersionHistoryPanel', () => {
   it('shows the Tags column when onEditTags is provided even with no tags', () => {
     render(
       <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
         versions={VERSIONS}
         onRollback={vi.fn()}
         onEditTags={() => Promise.resolve()}
@@ -227,7 +400,15 @@ describe('VersionHistoryPanel', () => {
     const user = userEvent.setup();
     const onEditTags = vi.fn().mockResolvedValue(undefined);
     const tagged = taggedPair(['stable']);
-    render(<VersionHistoryPanel versions={tagged} onRollback={vi.fn()} onEditTags={onEditTags} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={tagged}
+        onRollback={vi.fn()}
+        onEditTags={onEditTags}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Edit tags for version 1' }));
     const dialog = screen.getByRole('dialog');
@@ -245,7 +426,15 @@ describe('VersionHistoryPanel', () => {
     const user = userEvent.setup();
     const onEditTags = vi.fn().mockRejectedValue(new Error('preset has no version 1'));
     const tagged = taggedPair(['stable']).slice(0, 1);
-    render(<VersionHistoryPanel versions={tagged} onRollback={vi.fn()} onEditTags={onEditTags} />);
+    renderWithRefusalReaders(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={tagged}
+        onRollback={vi.fn()}
+        onEditTags={onEditTags}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Edit tags for version 1' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save tags' }));
@@ -256,7 +445,14 @@ describe('VersionHistoryPanel', () => {
 
   it('shows no Edit-tags affordance when onEditTags is omitted', () => {
     const tagged = taggedPair(['stable']).slice(0, 1);
-    render(<VersionHistoryPanel versions={tagged} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={tagged}
+        onRollback={vi.fn()}
+      />,
+    );
     expect(screen.queryByRole('button', { name: /Edit tags/ })).toBeNull();
   });
 
@@ -266,7 +462,14 @@ describe('VersionHistoryPanel', () => {
     // has already withdrawn.
     const tagged = taggedPair(['stable']).slice(0, 1);
     render(
-      <VersionHistoryPanel versions={tagged} onRollback={vi.fn()} onEditTags={vi.fn()} readOnly />,
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={tagged}
+        onRollback={vi.fn()}
+        onEditTags={vi.fn()}
+        readOnly
+      />,
     );
     expect(screen.queryByRole('button', { name: /Edit tags/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Roll back/ })).toBeNull();
@@ -278,6 +481,8 @@ describe('VersionHistoryPanel', () => {
     const payload = '<script>alert(1)</script>';
     const { container } = render(
       <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
         versions={[{ version: 1, body: { note: payload }, is_current: true, created_at: 'now' }]}
         onRollback={vi.fn()}
       />,
@@ -287,7 +492,14 @@ describe('VersionHistoryPanel', () => {
   });
 
   it('states each row status as a mark PLUS a label, never color alone', () => {
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     const current = within(cellOf(2, 2)).getByText('Current');
     expect(current).toHaveClass('tai-status', 'tai-status-ok');
@@ -299,7 +511,14 @@ describe('VersionHistoryPanel', () => {
   });
 
   it('renders the version number and the timestamp in the machine voice', () => {
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     expect(cellOf(1, 0)).toHaveClass('tai-table-id');
     expect(cellOf(1, 0)).toHaveAttribute('data-numeric', 'true');
@@ -311,7 +530,14 @@ describe('VersionHistoryPanel', () => {
   });
 
   it('scrolls the version table inside its own region and stacks the panel by class', () => {
-    const { container } = render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    const { container } = render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     const panel = container.firstElementChild;
     expect(panel).toHaveClass('tai-stack');
@@ -323,7 +549,14 @@ describe('VersionHistoryPanel', () => {
 
   it('puts every dialog action row on the shared dialog-actions class', async () => {
     const user = userEvent.setup();
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
     const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Roll back' });
@@ -333,6 +566,8 @@ describe('VersionHistoryPanel', () => {
   it('renders the history and keeps every action name', () => {
     render(
       <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
         versions={taggedPair(['stable'])}
         onRollback={vi.fn()}
         onEditTags={() => Promise.resolve()}
@@ -355,7 +590,14 @@ describe('VersionHistoryPanel', () => {
     // as "JSON", which is what every other pane in Studio would answer to — the
     // heading above it already says which version this one is.
     const user = userEvent.setup();
-    const { container } = render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    const { container } = render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
 
     const overflowPane = (): void => {
       const panes = container.querySelectorAll<HTMLElement>('.tai-code-block');
@@ -376,7 +618,15 @@ describe('VersionHistoryPanel', () => {
 
   it('marks the highlighted version row, scrolled into view, and no other', () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} highlightVersion={1} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+        highlightVersion={1}
+      />,
+    );
     const marked = screen.getByRole('button', { name: 'Roll back to version 1' }).closest('tr');
     expect(marked).toHaveAttribute('aria-current', 'true');
     expect(
@@ -387,7 +637,37 @@ describe('VersionHistoryPanel', () => {
   });
 
   it('marks no row without a highlighted version', () => {
-    render(<VersionHistoryPanel versions={VERSIONS} onRollback={vi.fn()} />);
+    render(
+      <VersionHistoryPanel
+        record="preset paris"
+        lineEnds={unheld}
+        versions={VERSIONS}
+        onRollback={vi.fn()}
+      />,
+    );
     expect(document.querySelector('tr[aria-current]')).toBeNull();
+  });
+
+  it('leaves the confirm opened since where a cancelled rollback lands', async () => {
+    const user = userEvent.setup();
+    const rollback = deferred<undefined>();
+    render(
+      <VersionHistoryPanel
+        versions={THREE}
+        record="preset paris"
+        onRollback={() => rollback.promise}
+        lineEnds={unheld}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 1' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back to version 3' }));
+
+    await act(async () => {
+      rollback.resolve(undefined);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('dialog')).toHaveTextContent('version 3');
   });
 });

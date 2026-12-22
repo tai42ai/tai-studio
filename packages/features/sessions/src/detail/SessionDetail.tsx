@@ -1,6 +1,8 @@
 /**
  * One session's screen: its record, its timeline and what the person does with them. The page
- * keys it by the session, which what it holds belongs to.
+ * keys it by the session, which what it holds belongs to. A write refused while the screen stands
+ * is said where it was made, and once the screen is gone on the page's line, which stands under the
+ * header of the screen the person is on then.
  */
 import type { schemas } from '@tai42/api-client';
 import {
@@ -13,6 +15,9 @@ import {
   type RefreshableRead,
   Skeleton,
   Stack,
+  WriteFailure,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode, RefObject } from 'react';
 
@@ -72,9 +77,19 @@ export interface SessionDetailProps {
   /** The list's filters, which the way back keeps. */
   readonly filter: SessionsFilter;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
+  /** The page's line of a write refused once this screen is gone. */
+  readonly lineEnds: WriteLineEnds;
+  /** That line, on this screen. */
+  readonly refusalLine: WriteFailureProps | null;
 }
 
-export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProps): ReactNode {
+export function SessionDetail({
+  sessionId,
+  filter,
+  titleRef,
+  lineEnds,
+  refusalLine,
+}: SessionDetailProps): ReactNode {
   const reads = useDetailReads(sessionId);
   const { timeline, connection } = useSessionStream(sessionId, sessionDetailKey(sessionId));
   const pendingActs = usePendingActs(timeline);
@@ -88,6 +103,7 @@ export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProp
     versions: reads.versions,
     pendingActs,
     replays: timeline.replays,
+    lineEnds,
   });
 
   return (
@@ -99,6 +115,7 @@ export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProp
         titleRef={titleRef}
         actions={session === undefined ? undefined : <HeaderActs acts={acts} />}
       />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       {session === undefined ? (
         <NoRecord read={reads.session} refusal={refusal} />
       ) : (
@@ -113,6 +130,7 @@ export function SessionDetail({ sessionId, filter, titleRef }: SessionDetailProp
               grants={grants}
               acts={acts}
               titleRef={titleRef}
+              lineEnds={lineEnds}
             />
           </FailedRefreshBoundary>
           <ActDialogs session={session} versions={reads.versions} acts={acts} />

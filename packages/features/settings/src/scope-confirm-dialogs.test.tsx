@@ -25,7 +25,7 @@ describe('PinPublicDialog', () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi.fn().mockResolvedValue({ url: '/c' });
     const onClose = vi.fn();
-    renderWithProviders(<PinPublicDialog url="/c" onClose={onClose} />, {
+    renderWithProviders(<PinPublicDialog url="/c" onFailed={vi.fn()} onClose={onClose} />, {
       client: stubClient({ pinRoutePublic }),
     });
 
@@ -39,9 +39,12 @@ describe('PinPublicDialog', () => {
   it('carries the sub-MCP pattern into the pin', async () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi.fn().mockResolvedValue({ url: '/app/y' });
-    renderWithProviders(<PinPublicDialog url="/app/y" pattern="^/app/y/.*$" onClose={vi.fn()} />, {
-      client: stubClient({ pinRoutePublic }),
-    });
+    renderWithProviders(
+      <PinPublicDialog url="/app/y" pattern="^/app/y/.*$" onFailed={vi.fn()} onClose={vi.fn()} />,
+      {
+        client: stubClient({ pinRoutePublic }),
+      },
+    );
 
     await user.click(screen.getByRole('button', { name: 'Pin public' }));
     await waitFor(() => {
@@ -52,7 +55,7 @@ describe('PinPublicDialog', () => {
   it('does not pin when cancelled', async () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi.fn();
-    renderWithProviders(<PinPublicDialog url="/c" onClose={vi.fn()} />, {
+    renderWithProviders(<PinPublicDialog url="/c" onFailed={vi.fn()} onClose={vi.fn()} />, {
       client: stubClient({ pinRoutePublic }),
     });
 
@@ -65,7 +68,7 @@ describe('UnpinPublicDialog', () => {
   it('unpins on confirm', async () => {
     const user = userEvent.setup();
     const unpinPublicRoute = vi.fn().mockResolvedValue({ url: '/c' });
-    renderWithProviders(<UnpinPublicDialog url="/c" onClose={vi.fn()} />, {
+    renderWithProviders(<UnpinPublicDialog url="/c" onFailed={vi.fn()} onClose={vi.fn()} />, {
       client: stubClient({ unpinPublicRoute }),
     });
 
@@ -80,7 +83,7 @@ describe('UnpinPublicDialog', () => {
     const unpinPublicRoute = vi
       .fn()
       .mockRejectedValue(new ApiError("url is not pinned public: '/c'", 404));
-    renderWithProviders(<UnpinPublicDialog url="/c" onClose={vi.fn()} />, {
+    renderWithProviders(<UnpinPublicDialog url="/c" onFailed={vi.fn()} onClose={vi.fn()} />, {
       client: stubClient({ unpinPublicRoute }),
     });
 
@@ -91,17 +94,23 @@ describe('UnpinPublicDialog', () => {
 
 describe('confirm dialog copy states the cascade', () => {
   it('DeleteScopeDialog names the key-policy rewrite', () => {
-    renderWithProviders(<DeleteScopeDialog scopeId="s1" itemCount={3} onClose={vi.fn()} />, {
-      client: stubClient({}),
-    });
+    renderWithProviders(
+      <DeleteScopeDialog scopeId="s1" itemCount={3} onFailed={vi.fn()} onClose={vi.fn()} />,
+      {
+        client: stubClient({}),
+      },
+    );
     expect(screen.getByText(/removes the scope from every API key/)).toBeInTheDocument();
     expect(screen.getByText(/3 items/)).toBeInTheDocument();
   });
 
   it('RemoveLastUrlDialog names the key-policy rewrite', () => {
-    renderWithProviders(<RemoveLastUrlDialog scopeId="s1" url="/a" onClose={vi.fn()} />, {
-      client: stubClient({}),
-    });
+    renderWithProviders(
+      <RemoveLastUrlDialog scopeId="s1" url="/a" onFailed={vi.fn()} onClose={vi.fn()} />,
+      {
+        client: stubClient({}),
+      },
+    );
     expect(screen.getByText(/stripped from every API key/)).toBeInTheDocument();
   });
 });

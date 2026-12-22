@@ -136,6 +136,7 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
   });
 
   it('raises when the paste cannot be confirmed, keeping the Save and paste doors shut', async () => {
+    const reloading = 'reloading — the server is applying a config reload; retry shortly';
     const user = userEvent.setup({ delay: null });
     const setMcpSecretEnv = vi.fn().mockResolvedValue(reload(1));
     const setMcpConfig = vi.fn().mockResolvedValue(reload(0));
@@ -146,7 +147,9 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     const getManifestPreserved = vi
       .fn()
       .mockResolvedValueOnce(withEnvBlank)
-      .mockRejectedValue(new ApiError('config is reloading', 503, undefined, 0));
+      .mockRejectedValue(
+        new ApiError(reloading, 503, undefined, 0, { error: reloading, reloading: true }),
+      );
     const client = {
       getMcpStatus: vi.fn().mockResolvedValue(status()),
       getManifestPreserved,
@@ -167,7 +170,7 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     // pre-paste leaf: saving it would write that leaf back over the server's marker.
     // Loud on both surfaces the refusal reached: the paste's own error and the section's
     // read banner over the last-good config.
-    expect((await screen.findAllByText(/config is reloading/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(reloading)).length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Save config/ })).toBeDisabled();
     });
@@ -380,6 +383,11 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
       refusal: 'the boundary validator (400)',
       error: new ApiError('refused: dangling !ENV reference', 400),
       shown: 'refused: dangling !ENV reference',
+    },
+    {
+      refusal: 'an access taken away while the page is open (403)',
+      error: new ApiError('this role may not write the configuration', 403),
+      shown: 'this role may not write the configuration',
     },
     {
       refusal: 'a held unpick (409)',

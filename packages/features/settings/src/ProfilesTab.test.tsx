@@ -1,6 +1,12 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import { GuardedTabs } from '@tai42/studio-sdk';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import {
+  cancelDialog,
+  heldWrite,
+  refocusWindow,
+  settleReads,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -97,7 +103,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
     const listSettingsProfiles = vi.fn(read(profilesFixture));
     const getSettingsSchema = vi.fn(read(schemaFixture));
     const getSettingsProfile = vi.fn(read(prodBody));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ listSettingsProfiles, getSettingsSchema, getSettingsProfile }),
       projection: fullProjection(),
     });
@@ -124,7 +130,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
       down = true;
       return Promise.resolve({ ok: true as const, version: 2 });
     });
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         listSettingsProfiles: vi.fn(read(profilesFixture)),
         getSettingsProfile: vi.fn(read(() => stored)),
@@ -167,7 +173,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
         };
       });
     });
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getSettingsProfile,
         putSettingsProfile: vi.fn((_name: string, body: ReturnType<typeof prodBody>) => {
@@ -199,7 +205,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
   it('keeps what is typed in an edit form through a re-read that brings a newer profile', async () => {
     let stored = prodBody();
     const getSettingsProfile = vi.fn(() => Promise.resolve(stored));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ getSettingsProfile }),
       projection: fullProjection(),
     });
@@ -218,7 +224,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
   });
 
   it('walls a failed opening read of the profile with Retry', async () => {
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getSettingsProfile: vi.fn(() => Promise.reject(new ApiError('profile down', 503))),
       }),
@@ -234,7 +240,7 @@ describe('ProfilesTab — the edit dialog through a re-read', () => {
 
 describe('ProfilesTab — list', () => {
   it('renders each profile as a name + description row (no last-modified column)', async () => {
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({}),
       projection: fullProjection(),
     });
@@ -249,7 +255,7 @@ describe('ProfilesTab — list', () => {
   });
 
   it('shows a list-only editor the profiles WITHOUT any management control', async () => {
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({}),
       // A scoped (non-admin) projection: the secret/fenced controls stay hidden.
       projection: scopedProjection({
@@ -263,8 +269,44 @@ describe('ProfilesTab — list', () => {
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
   });
 
+  const INVITATION = 'Create a profile to capture a named set of environment values.';
+  const MANAGE_LINE =
+    'Managing settings profiles is outside your access — it needs an administrator.';
+  const listOnly = scopedProjection({
+    routes: [{ path: '/api/config/profiles', methods: ['GET'] }],
+  });
+
+  it.each([
+    ['an administrator', fullProjection(), false, true, false],
+    ['an administrator of a read-only deployment', fullProjection(), true, false, false],
+    ['a list-only session', listOnly, false, false, true],
+  ])(
+    'an empty list invites only who may create a profile: %s',
+    async (_name, projection, readOnly, invited, outside) => {
+      renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={readOnly} />, {
+        client: stubClient({ listSettingsProfiles: vi.fn(() => Promise.resolve([])) }),
+        projection,
+      });
+      expect(await screen.findByText('No profiles')).toBeInTheDocument();
+      expect(screen.queryAllByText(INVITATION)).toHaveLength(invited ? 1 : 0);
+      expect(screen.queryAllByRole('button', { name: 'New profile' })).toHaveLength(
+        invited ? 1 : 0,
+      );
+      expect(screen.queryAllByText(MANAGE_LINE)).toHaveLength(outside ? 1 : 0);
+    },
+  );
+
+  it('says managing is outside the access over a list with profiles too', async () => {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({}),
+      projection: listOnly,
+    });
+    expect(await screen.findByText('prod')).toBeInTheDocument();
+    expect(screen.getByText(MANAGE_LINE)).toBeInTheDocument();
+  });
+
   it('lists exactly the profiles the server serves, in name order', async () => {
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         listSettingsProfiles: vi.fn(() =>
           Promise.resolve([
@@ -291,7 +333,7 @@ describe('ProfilesTab — create & edit', () => {
   it('creates a profile: PUTs the assembled document', async () => {
     const user = userEvent.setup();
     const putSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const, version: 1 }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ putSettingsProfile }),
       projection: fullProjection(),
     });
@@ -322,7 +364,7 @@ describe('ProfilesTab — create & edit', () => {
     // Create. Adding two distinct vars must leave both intact with Create enabled.
     const user = userEvent.setup();
     const putSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const, version: 1 }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ putSettingsProfile }),
       projection: fullProjection(),
     });
@@ -364,7 +406,7 @@ describe('ProfilesTab — create & edit', () => {
   it('rejects a reserved “@”-prefixed profile name', async () => {
     const user = userEvent.setup();
     const putSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const, version: 1 }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ putSettingsProfile }),
       projection: fullProjection(),
     });
@@ -381,7 +423,7 @@ describe('ProfilesTab — create & edit', () => {
     const user = userEvent.setup();
     const getSettingsProfile = vi.fn(() => Promise.resolve(prodBody()));
     const putSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const, version: 2 }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ getSettingsProfile, putSettingsProfile }),
       projection: fullProjection(),
     });
@@ -403,7 +445,7 @@ describe('ProfilesTab — create & edit', () => {
 
   it('masks a secret-marked value in the editor and reveals it on click', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ getSettingsProfile: vi.fn(() => Promise.resolve(prodBody())) }),
       projection: fullProjection(),
     });
@@ -454,7 +496,7 @@ describe('ProfilesTab — create & edit', () => {
       env: { OWNED_PLAIN: 'sensitive-value' },
       secret_keys: ['OWNED_PLAIN'],
     };
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({
         getSettingsSchema: vi.fn(() => Promise.resolve(schema)),
         getSettingsProfile: vi.fn(() => Promise.resolve(body)),
@@ -473,7 +515,7 @@ describe('ProfilesTab — create & edit', () => {
   it('deletes a profile behind a confirm', async () => {
     const user = userEvent.setup();
     const deleteSettingsProfile = vi.fn(() => Promise.resolve({ ok: true as const }));
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({ deleteSettingsProfile }),
       projection: fullProjection(),
     });
@@ -487,7 +529,7 @@ describe('ProfilesTab — create & edit', () => {
   });
 
   it('wears the ghost style on the per-row Delete profile, not filled danger', async () => {
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({}),
       projection: fullProjection(),
     });
@@ -501,7 +543,7 @@ describe('ProfilesTab — create & edit', () => {
 
   it('wears the ghost style on an env-var row Remove in the editor, not filled danger', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ProfilesTab readOnly={false} />, {
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: stubClient({}),
       projection: fullProjection(),
     });
@@ -515,16 +557,38 @@ describe('ProfilesTab — create & edit', () => {
     expect(rowRemove).toHaveClass('tai-btn-ghost');
     expect(rowRemove).not.toHaveClass('tai-btn-danger');
   });
+
+  it('leaves the profile dialog opened since, and what is typed there, where a cancelled delete lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const remove = heldWrite();
+    const listSettingsProfiles = vi.fn(() => Promise.resolve(profilesFixture()));
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({ deleteSettingsProfile: remove.write, listSettingsProfiles }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete profile prod' }));
+    await user.click(screen.getByRole('button', { name: 'Delete profile' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'New profile' }));
+    await user.type(await screen.findByLabelText('Profile name'), 'staging');
+
+    await remove.land({ ok: true });
+    expect(screen.getByLabelText('Profile name')).toHaveValue('staging');
+    expect(listSettingsProfiles).toHaveBeenCalledTimes(2);
+  });
 });
 
 // -- a11y & dirty guard ------------------------------------------------------
 
 describe('ProfilesTab — a11y & dirty guard', () => {
   it('draws no control on the decorative border token', async () => {
-    const { container } = renderWithProviders(<ProfilesTab readOnly={false} />, {
-      client: stubClient({}),
-      projection: fullProjection(),
-    });
+    const { container } = renderWithProviders(
+      <ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />,
+      {
+        client: stubClient({}),
+        projection: fullProjection(),
+      },
+    );
     await screen.findByText('prod');
     expect(decorBorderedControls(container)).toEqual([]);
   });
@@ -536,7 +600,11 @@ describe('ProfilesTab — a11y & dirty guard', () => {
     renderWithProviders(
       <GuardedTabs
         items={[
-          { value: 'profiles', label: 'Profiles', content: <ProfilesTab readOnly={false} /> },
+          {
+            value: 'profiles',
+            label: 'Profiles',
+            content: <ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />,
+          },
           { value: 'other', label: 'Other', content: <div>other panel</div> },
         ]}
         defaultValue="profiles"

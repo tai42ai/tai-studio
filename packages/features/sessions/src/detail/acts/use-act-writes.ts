@@ -1,10 +1,18 @@
 /** The routes a session's acts write, and what follows a write made from a dialog. */
 import type { schemas } from '@tai42/api-client';
-import { readAgain, useApi, useAppNavigate, type useOpenDialog } from '@tai42/studio-sdk';
+import {
+  readAgain,
+  useApi,
+  useAppNavigate,
+  type useOpenDialog,
+  useToldOnceGone,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { sessionDetailKey } from '../../keys';
 import { readAgainAfterSessionWrite } from '../../session-reads';
+import type { SessionAct } from '../state/state-table';
 import type { PendingActsControl } from '../state/use-pending-acts';
 import type { ActRuns } from './use-act-runs';
 
@@ -31,6 +39,7 @@ export interface ActWritesOptions {
     'close' | 'failureOfDialogAct'
   >;
   readonly runs: Pick<ActRuns, 'begin' | 'refuse'>;
+  readonly lineEnds: WriteLineEnds;
 }
 
 export interface ActWrites {
@@ -40,19 +49,54 @@ export interface ActWrites {
   readonly writesOf: (dialog: ActDialog) => DialogWrites;
 }
 
-export function useActWrites({ sessionId, send, dialogs, runs }: ActWritesOptions): ActWrites {
+/**
+ * Make an act's write: the page's line ends as it starts, and its refusal is that line once the
+ * session's screen is gone.
+ */
+function useLineToldWrite(sessionId: string, { opened, failed }: WriteLineEnds) {
+  const tellOnceGone = useToldOnceGone(failed);
+  /** `to` is the point the act names, as its refusal says it after the session. */
+  return async <Answer>(
+    act: SessionAct,
+    write: () => Promise<Answer>,
+    to = '',
+  ): Promise<Answer> => {
+    opened();
+    try {
+      return await write();
+    } catch (error) {
+      const scope = `${act} session`;
+      tellOnceGone({ error, scope, about: `${scope} ${sessionId}${to}` });
+      throw error;
+    }
+  };
+}
+
+export function useActWrites({
+  sessionId,
+  send,
+  dialogs,
+  runs,
+  lineEnds,
+}: ActWritesOptions): ActWrites {
   const api = useApi();
   const queryClient = useQueryClient();
   const navigate = useAppNavigate();
 
+  const sent = useLineToldWrite(sessionId, lineEnds);
+
   const close = async (force: boolean): Promise<void> => {
-    await send({ act: 'close' }, () => api.closeSession(sessionId, force ? { force } : {}));
+    await sent('close', () =>
+      send({ act: 'close' }, () => api.closeSession(sessionId, force ? { force } : {})),
+    );
     void readAgainAfterSessionWrite(queryClient);
     // The session takes no more messages from here on, and its record says so.
     void readAgain(queryClient, sessionDetailKey(sessionId));
   };
   const fork = async (turn: number | undefined): Promise<schemas.Session> => {
-    const forked = await api.forkSession(sessionId, turn === undefined ? {} : { turn });
+    const forked = await sent('fork', () =>
+      api.forkSession(sessionId, turn === undefined ? {} : { turn }),
+    );
     void readAgainAfterSessionWrite(queryClient);
     return forked;
   };
@@ -86,13 +130,26 @@ export function useActWrites({ sessionId, send, dialogs, runs }: ActWritesOption
         ),
       move: (version) =>
         write(() =>
-          send({ act: 'move', version }, () => api.moveSessionAgentVersion(sessionId, { version })),
+          sent(
+            'move',
+            () =>
+              send({ act: 'move', version }, () =>
+                api.moveSessionAgentVersion(sessionId, { version }),
+              ),
+            ` to version ${String(version)}`,
+          ),
         ),
       rewind: (turn) =>
-        write(() => send({ act: 'rewind', turn }, () => api.rewindSession(sessionId, { turn }))),
+        write(() =>
+          sent(
+            'rewind',
+            () => send({ act: 'rewind', turn }, () => api.rewindSession(sessionId, { turn })),
+            ` to turn ${String(turn)}`,
+          ),
+        ),
       close: (force) => write(() => close(force)),
     };
   };
 
-  return { stop: () => api.stopSession(sessionId), close, writesOf };
+  return { stop: () => sent('stop', () => api.stopSession(sessionId)), close, writesOf };
 }

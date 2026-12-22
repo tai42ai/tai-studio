@@ -20,10 +20,12 @@ import {
   FeatureDisabled,
   featureDisabledMessage,
   isFeatureDisabled,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useMemo } from 'react';
 
 import { FoldCard } from './FoldCard';
+import { stateRecordKey } from './keys';
 import { parseSubjectRef } from './record-subject';
 import { RecordDocumentCard } from './RecordDocumentCard';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
@@ -34,10 +36,13 @@ export function RecordPage({
   stateName,
   subjectParam,
   targetParam,
+  writeEnds,
 }: {
   readonly stateName: string;
   readonly subjectParam: string | undefined;
   readonly targetParam: string | undefined;
+  /** The page's write line, told of a refusal once what would show it is gone. */
+  readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   const subject = useMemo(
     () => parseSubjectRef(subjectParam, targetParam),
@@ -65,7 +70,15 @@ export function RecordPage({
     );
   }
 
-  return <RecordPageBody stateName={stateName} subject={subject} />;
+  // One record's page is one view: nothing of it, a running write among them, carries to another's.
+  return (
+    <RecordPageBody
+      key={JSON.stringify(stateRecordKey(stateName, subject))}
+      stateName={stateName}
+      subject={subject}
+      writeEnds={writeEnds}
+    />
+  );
 }
 
 /** The back-to-state link shown above the record header and on a load error. */
@@ -86,11 +99,13 @@ function BackLink({ stateName }: { readonly stateName: string }): ReactNode {
 function RecordPageBody({
   stateName,
   subject,
+  writeEnds,
 }: {
   readonly stateName: string;
   readonly subject: StateSubjectRef;
+  readonly writeEnds: WriteLineEnds;
 }): ReactNode {
-  const rec = useStateRecord({ stateName, subject });
+  const rec = useStateRecord({ stateName, subject, writeEnds });
   const { detailQuery, recordQuery } = rec;
   useRegisterStatesRead(detailQuery);
   useRegisterStatesRead(recordQuery);
@@ -145,6 +160,7 @@ function RecordPageBody({
         subject={subject}
         kinds={detailQuery.data?.subject_kinds ?? []}
         disabled={rec.record === null}
+        writeEnds={writeEnds}
       />
 
       <WritesCard stateName={stateName} subject={subject} />

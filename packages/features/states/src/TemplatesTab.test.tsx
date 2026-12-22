@@ -7,9 +7,11 @@
 import { ApiError, apiRoutes, type StateDetached, type StateDetail } from '@tai42/api-client';
 import {
   failureWithRoll,
+  pressHeld,
   refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,13 +30,13 @@ import { TemplatesTab } from './TemplatesTab';
 import {
   clickWhenInteractable,
   expectCancelHeld,
+  expectInScrollRegion,
   fullProjection,
   grantedProjection,
   heldWrite,
   lastFileInput,
   renderWithFullAccess,
   type StubApiClient,
-  unheldWriteEnds,
 } from './test-utils';
 
 function detail(attachments: unknown[] = []): StateDetail {
@@ -81,7 +83,7 @@ describe('TemplatesTab', () => {
   it('renders the attachments table and the template catalog', async () => {
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client() },
@@ -93,7 +95,7 @@ describe('TemplatesTab', () => {
 
   it("keeps the catalog over a failed re-read, said on the attach dialog's line too", async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi
           .fn()
@@ -116,7 +118,7 @@ describe('TemplatesTab', () => {
   it('the attachment action icons keep their accessible names', async () => {
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client() },
@@ -127,8 +129,23 @@ describe('TemplatesTab', () => {
     expect(screen.getByRole('button', { name: 'Detach' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['Attachments', 'Path'],
+    ['State templates', 'Shipped'],
+  ])('scrolls the %s table in its own named region', async (name, column) => {
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
+      />,
+      { client: client() },
+    );
+    const header = await screen.findByRole('columnheader', { name: column });
+    expectInScrollRegion(header.closest('table') as HTMLElement, name);
+  });
+
   it('the catalog Shipped column badges a shipped default and dashes the rest', async () => {
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi
           .fn()
@@ -152,7 +169,7 @@ describe('TemplatesTab', () => {
       parameters: {},
       declarations: {},
     });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({ attachStateTemplate }),
     });
     const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
@@ -177,7 +194,7 @@ describe('TemplatesTab', () => {
 
   it('Attach template shows a refused attach in the dialog, which stays open', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         attachStateTemplate: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
       }),
@@ -201,7 +218,7 @@ describe('TemplatesTab', () => {
       properties: { r: { $ref: '#/$defs/R' } },
       required: ['r'],
     };
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ parameters: loop })]),
       }),
@@ -230,7 +247,7 @@ describe('TemplatesTab', () => {
       properties: { r: { $ref: '#/$defs/Missing' } },
       required: ['r'],
     };
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ parameters: broken })]),
       }),
@@ -269,7 +286,7 @@ describe('TemplatesTab', () => {
     });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -289,7 +306,7 @@ describe('TemplatesTab', () => {
     const held = heldWrite();
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate: held.write }) },
@@ -305,7 +322,7 @@ describe('TemplatesTab', () => {
     const detachStateTemplate = vi.fn().mockRejectedValue(new ApiError(veto, 409));
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -328,7 +345,7 @@ describe('TemplatesTab', () => {
   });
 
   it('a template attached elsewhere cannot be deleted', async () => {
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ attached_to: 2 })]),
       }),
@@ -339,7 +356,7 @@ describe('TemplatesTab', () => {
   });
 
   it('a 501 shows FeatureDisabled', async () => {
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
       }),
@@ -348,7 +365,7 @@ describe('TemplatesTab', () => {
   });
 
   it("says a store gone OFF on a catalog re-read by its own state, never on the screen's line", async () => {
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi
           .fn()
@@ -364,7 +381,7 @@ describe('TemplatesTab', () => {
 
   it('says a failed opening catalog read in the attach dialog, and reads it again on Retry', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi
           .fn()
@@ -388,7 +405,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       {
@@ -415,7 +432,7 @@ describe('TemplatesTab', () => {
     });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ patchStateAttachment }) },
@@ -432,7 +449,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       {
@@ -453,7 +470,7 @@ describe('TemplatesTab', () => {
   it('deletes a detached template behind a confirm', async () => {
     const user = userEvent.setup({ delay: null });
     const deleteStateTemplate = vi.fn().mockResolvedValue({ name: 'notes', deleted: true });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({ deleteStateTemplate }),
     });
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -470,7 +487,7 @@ describe('TemplatesTab', () => {
   it('holds Cancel while the delete of a template runs', async () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({ deleteStateTemplate: held.write }),
     });
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -481,7 +498,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue(templateDoc());
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -504,7 +521,7 @@ describe('TemplatesTab', () => {
 
   it('Upload template is a keyboard-reachable button that says it takes a .jq file too', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client(),
     });
     const button = await screen.findByRole('button', { name: 'Upload template' });
@@ -520,7 +537,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue(templateDoc());
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -550,7 +567,7 @@ describe('TemplatesTab', () => {
       .fn()
       .mockResolvedValue({ document: templateDoc(), jq: 'def kept: 1;\n' });
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate, getStateTemplate }),
       },
@@ -580,7 +597,7 @@ describe('TemplatesTab', () => {
     const putStateTemplate = vi.fn().mockRejectedValueOnce(new ApiError('template_exists', 409));
     const getStateTemplate = vi.fn().mockRejectedValue(new Error('store offline'));
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate, getStateTemplate }),
       },
@@ -601,7 +618,7 @@ describe('TemplatesTab', () => {
   it('a bad template upload surfaces a loud alert', async () => {
     const user = userEvent.setup({ delay: null });
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client(),
       },
@@ -614,7 +631,7 @@ describe('TemplatesTab', () => {
 
   it('the attach form renders the template parameter schema', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([
           templateDoc({
@@ -640,7 +657,7 @@ describe('TemplatesTab', () => {
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockResolvedValueOnce(templateDoc());
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -666,7 +683,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockRejectedValueOnce(new ApiError('template_exists', 409));
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -690,7 +707,7 @@ describe('TemplatesTab', () => {
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(new Error('replace denied'));
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -714,7 +731,7 @@ describe('TemplatesTab', () => {
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(failureWithRoll());
     const { container } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -735,7 +752,7 @@ describe('TemplatesTab', () => {
 
   it('the attach form renders the template declaration schema up front', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([
           templateDoc({
@@ -758,7 +775,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       {
@@ -784,7 +801,7 @@ describe('TemplatesTab', () => {
       declarations: {},
     });
     const { queryClient } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ attachStateTemplate }),
       },
@@ -810,7 +827,7 @@ describe('TemplatesTab', () => {
     const detachStateTemplate = vi.fn().mockResolvedValue({ name: 'notes', deleted: true });
     const { queryClient } = renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -828,7 +845,7 @@ describe('TemplatesTab', () => {
 
   it('the attachments empty state action opens the attach dialog', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client(),
     });
     const buttons = await screen.findAllByRole('button', { name: 'Attach template' });
@@ -850,10 +867,10 @@ describe('TemplatesTab detach holder preview', () => {
     summary: "preset 'welcome' version 1",
   };
 
-  it('lists what still uses the attachment and holds Detach disabled', async () => {
+  it('lists what still uses the attachment and holds Detach', async () => {
     const user = userEvent.setup({ delay: null });
     const getStateTemplateReferees = vi.fn().mockResolvedValue({ holders: [presetHolder] });
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({ getStateTemplateReferees }),
       projection: fullProjection(),
     });
@@ -872,7 +889,7 @@ describe('TemplatesTab detach holder preview', () => {
   it('says the check is outside the access and leaves Detach enabled without the grant', async () => {
     const user = userEvent.setup({ delay: null });
     const getStateTemplateReferees = vi.fn();
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({ getStateTemplateReferees }),
       projection: fullProjection({
         admin: false,
@@ -901,7 +918,7 @@ describe('TemplatesTab detach holder preview', () => {
       .fn()
       .mockResolvedValueOnce({ holders: [presetHolder] })
       .mockRejectedValue(new Error('holders down'));
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({ getStateTemplateReferees }),
       projection: fullProjection(),
     });
@@ -930,7 +947,7 @@ describe('TemplatesTab detach holder preview', () => {
         holders: [presetHolder],
       }),
     );
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({
         getStateTemplateReferees: vi.fn().mockResolvedValue({ holders: [] }),
         detachStateTemplate,
@@ -939,7 +956,8 @@ describe('TemplatesTab detach holder preview', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Detach' }));
     const dialog = await screen.findByRole('dialog');
-    await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Detach' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Detach' });
+    await clickWhenInteractable(user, confirm);
 
     expect(
       await within(dialog).findByText(
@@ -949,7 +967,8 @@ describe('TemplatesTab detach holder preview', () => {
     expect(
       within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
+    await pressHeld(confirm);
+    expect(detachStateTemplate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -961,7 +980,7 @@ describe('TemplatesTab migration program', () => {
   async function openDetach(detachStateTemplate: StubApiClient['detachStateTemplate']) {
     const view = renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -973,7 +992,7 @@ describe('TemplatesTab migration program', () => {
   /** Opens the attach dialog with the template and its path chosen. */
   async function openAttach(attachStateTemplate: StubApiClient['attachStateTemplate']) {
     const view = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ attachStateTemplate }),
       },
@@ -1067,7 +1086,7 @@ describe('TemplatesTab migration program', () => {
       .mockRejectedValueOnce(narrows())
       .mockResolvedValueOnce(templateDoc({ version: 3, migrated: 2 }));
     const { container, queryClient } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({ putStateTemplate }),
       },
@@ -1130,7 +1149,7 @@ describe('TemplatesTab saved line', () => {
       });
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       {
@@ -1174,7 +1193,7 @@ describe('TemplatesTab late answer of a cancelled dialog', () => {
     );
     const { queryClient } = renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([
           { template: 'notes', path: ['notes'], parameters: {}, declarations: {} },
           { template: 'flags', path: ['flags'], parameters: {}, declarations: {} },
@@ -1229,7 +1248,7 @@ describe('TemplatesTab late answer of a cancelled dialog', () => {
       }),
     );
     const { queryClient } = renderWithFullAccess(
-      <TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />,
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
       {
         client: client({
           listStateTemplates: vi
@@ -1296,7 +1315,7 @@ describe('TemplatesTab access', () => {
   ] as const)('draws only %s for a caller granted only its route', async (name, route, notes) => {
     renderWithFullAccess(
       <TemplatesTab
-        writeEnds={unheldWriteEnds}
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client(), projection: grantedProjection(route) },
@@ -1312,8 +1331,34 @@ describe('TemplatesTab access', () => {
     }
   });
 
+  const ATTACH_INVITATION =
+    'Attach a template to add its structure, template jq and declarations to this state.';
+  const UPLOAD_INVITATION =
+    'Upload a template document to give states a declared structure, template jq and declarations.';
+
+  it.each([
+    ['attach', apiRoutes.put_api_states_name_attachments_template, ATTACH_INVITATION],
+    ['upload', apiRoutes.put_api_state_templates_name, UPLOAD_INVITATION],
+  ] as const)(
+    'empty tables invite a caller who may only %s to that alone',
+    async (_act, route, invitation) => {
+      renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+        client: client({ listStateTemplates: vi.fn().mockResolvedValue([]) }),
+        projection: grantedProjection(route),
+      });
+      expect(await screen.findByText(invitation)).toBeInTheDocument();
+      expect(await screen.findByText('No templates yet')).toBeInTheDocument();
+      expect(screen.getByText('No templates attached')).toBeInTheDocument();
+      for (const other of [ATTACH_INVITATION, UPLOAD_INVITATION].filter(
+        (text) => text !== invitation,
+      )) {
+        expect(screen.queryByText(other)).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('a state with no attachments offers no attach without the grant', async () => {
-    renderWithFullAccess(<TemplatesTab writeEnds={unheldWriteEnds} state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client(),
       projection: grantedProjection(apiRoutes.put_api_state_templates_name),
     });

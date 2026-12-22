@@ -1,17 +1,19 @@
 /**
  * The Connections page under test: rendered for an administrator, or for a session
  * reaching the connections routes and the marketplace search alone; or routed, its
- * search moved by every navigation to the screen; and the parts it draws looked up
- * by name.
+ * search moved by every navigation to the screen; a redirect sign-in returning to it;
+ * and the parts it draws looked up by name.
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { NavigationProvider } from '@tai42/studio-sdk';
 import { act, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { useSyncExternalStore } from 'react';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
+import type { PendingAct } from './finish-flow';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import {
   connection,
   fullProjection,
@@ -118,3 +120,29 @@ export function renderRoutedPage(
 export function part(name: string): HTMLElement {
   return screen.getByRole('region', { name });
 }
+
+/** The URL a sign-in returns on, its result forwarded: on `query`'s view, or the list. */
+export function returnSignIn(query = ''): void {
+  window.history.replaceState(
+    null,
+    '',
+    `/connections?${query === '' ? '' : `${query}&`}${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
+  );
+}
+
+/** The redirect stash of a sign-in to `connector` returning to `path`, its call naming `ask`. */
+export function stashSignIn(
+  path: string,
+  connector: string,
+  ask: string | null,
+  pendingAct: PendingAct | null = null,
+): void {
+  window.sessionStorage.setItem(
+    OAUTH_REDIRECT_STORAGE_KEY,
+    JSON.stringify({ path, flow: { connector, ask, pendingAct } }),
+  );
+}
+
+/** The completion of a sign-in the provider refused. */
+export const signInFailed = (): Mock =>
+  vi.fn().mockResolvedValue({ kind: 'failed', reason: 'denied' });

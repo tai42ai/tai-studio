@@ -1,4 +1,4 @@
-import type { StateBinding } from '@tai42/api-client';
+import type { StateBinding, StateUpdate } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -45,7 +45,7 @@ describe('StateBindingEditor', () => {
     expect(screen.getByRole('button', { name: 'Attach a state' })).toBeInTheDocument();
   });
 
-  it('renders a Skeleton while the catalog loads', () => {
+  it('says the binding is loading, over a Skeleton, while the catalog loads', () => {
     const { container } = render(
       <StateBindingEditor
         inputInjections
@@ -58,6 +58,10 @@ describe('StateBindingEditor', () => {
       />,
     );
     expect(container.querySelector('.tai-skeleton')).not.toBeNull();
+    expect(screen.getByRole('status', { name: 'Loading the state binding' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 
   it("says a failed catalog read with the server's text, and reads it again on Retry", async () => {
@@ -146,6 +150,19 @@ describe('StateBindingEditor', () => {
     await user.click(screen.getByRole('button', { name: /Remove state/ }));
     expect(onChange).toHaveBeenLastCalledWith(null);
     expect(screen.getByText('No state bound')).toBeInTheDocument();
+  });
+
+  it('keeps the focus in the page as each attached state is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    await user.click(screen.getByRole('button', { name: 'Attach a state' }));
+    for (const left of [1, 0]) {
+      screen.getAllByRole('button', { name: 'Remove state (unset)' }).at(-1)?.focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryAllByRole('button', { name: 'Remove state (unset)' })).toHaveLength(left);
+      expect(document.body).not.toHaveFocus();
+    }
   });
 
   it('edits the input injections of an attach', async () => {
@@ -290,5 +307,132 @@ describe('StateBindingEditor template call naming', () => {
     );
     const value = onChange.mock.calls.at(-1)?.[0] as StateBindingBase | null;
     expect(value?.states[1]?.subject_expr).toEqual({ content: 'tjq_notes__tally__current({})' });
+  });
+});
+
+const GROWN_TEMPLATES: BindingTemplateOption[] = [
+  {
+    name: 'tally',
+    templateJq: ['add', 'subtract'].map((name) => ({
+      name,
+      purpose: 'update',
+      params: ['total', 'unit'],
+    })),
+  },
+];
+
+/** An update stored before its template jq declared `unit`. */
+function storedUpdate(templateJq: string): StateUpdate {
+  return {
+    template_jq: templateJq,
+    jq: null,
+    adapter: { content: '{ total: (.total) }' },
+    op_id: null,
+    on: 'result',
+  };
+}
+
+function boundState(state: string, updates: StateUpdate[]): StateBindingBase['states'][number] {
+  return { state, templates: ['tally'], subject_expr: null, scope_expr: null, updates };
+}
+
+/** Opens the editor on `stored`; the host keeps each report, and `templates` can change. */
+function openStored(stored: StateBindingBase, opening: BindingTemplateOption[]) {
+  const onChange = vi.fn<(value: StateBindingBase | null) => void>();
+  function StoredHarness({ templates }: { readonly templates: BindingTemplateOption[] }) {
+    const [value, setValue] = useState<StateBindingBase | null>(stored);
+    return (
+      <StateBindingEditor
+        inputInjections={false}
+        outcomeOnlyOnTurn
+        value={value}
+        statesCatalog={STATES}
+        templatesCatalog={templates}
+        onChange={(next) => {
+          setValue(next);
+          onChange(next);
+        }}
+      />
+    );
+  }
+  const view = render(<StoredHarness templates={opening} />);
+  return {
+    reported: () => onChange.mock.lastCall?.[0]?.states ?? [],
+    changeTemplates: (templates: BindingTemplateOption[]) => {
+      view.rerender(<StoredHarness templates={templates} />);
+    },
+  };
+}
+
+function adaptersOf(states: StateBindingBase['states']): (string | null | undefined)[] {
+  return states.flatMap((entry) => entry.updates.map((update) => update.adapter?.content));
+}
+
+/** Opens the editor on `stored` and gives each update's adapter as last reported. */
+function adaptersAfterOpening(stored: StateBindingBase): (string | null | undefined)[] {
+  return adaptersOf(openStored(stored, GROWN_TEMPLATES).reported());
+}
+
+describe('StateBindingEditor when several updates report as it opens', () => {
+  const fitted = '{ total: (.total), unit: (.) }';
+
+  it('keeps the new input of both updates of one state', () => {
+    expect(
+      adaptersAfterOpening({
+        states: [boundState('counters', [storedUpdate('add'), storedUpdate('subtract')])],
+      }),
+    ).toEqual([fitted, fitted]);
+  });
+
+  it('keeps the new input of one update in each of two states', () => {
+    expect(
+      adaptersAfterOpening({
+        states: [
+          boundState('counters', [storedUpdate('add')]),
+          boundState('notes', [storedUpdate('add')]),
+        ],
+      }),
+    ).toEqual([fitted, fitted]);
+  });
+});
+
+describe('StateBindingEditor while it is open', () => {
+  it('stores an input the template gains in every update that lacks it', () => {
+    const before = GROWN_TEMPLATES.map((template) => ({
+      ...template,
+      templateJq: template.templateJq.map((entry) => ({ ...entry, params: ['total'] })),
+    }));
+    const editor = openStored(
+      { states: [boundState('counters', [storedUpdate('add'), storedUpdate('subtract')])] },
+      before,
+    );
+    expect(editor.reported()).toEqual([]);
+    editor.changeTemplates(GROWN_TEMPLATES);
+    expect(screen.getAllByTestId('adapter-row-unit')).toHaveLength(2);
+    const fitted = '{ total: (.total), unit: (.) }';
+    expect(adaptersOf(editor.reported())).toEqual([fitted, fitted]);
+  });
+
+  it('keeps the text of the state left when the first is removed', async () => {
+    const user = userEvent.setup();
+    const bound = (state: string) => ({
+      ...boundState(state, [
+        { ...storedUpdate('add'), adapter: { content: `{ total: (.${state}), unit: (.) }` } },
+      ]),
+      subject_expr: { content: `.key_${state}` },
+    });
+    const editor = openStored({ states: [bound('counters'), bound('notes')] }, GROWN_TEMPLATES);
+    await user.click(screen.getByRole('button', { name: 'Remove state counters' }));
+    expect(screen.getByRole('button', { name: 'Remove state notes' })).toHaveFocus();
+
+    const left = within(screen.getByTestId('state-attach-notes'));
+    const total = within(left.getByTestId('adapter-row-total'));
+    expect(total.getByRole('textbox', { name: 'Field path' })).toHaveValue('notes');
+    const subject = left.getByRole('textbox', { name: 'Subject' });
+    expect(subject).toHaveValue('.key_notes');
+    await user.type(subject, 'x');
+    expect(editor.reported()).toEqual([
+      { ...bound('notes'), subject_expr: { content: '.key_notesx' } },
+    ]);
   });
 });

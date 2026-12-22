@@ -13,7 +13,7 @@
  * authorization; the host form shows the server's refusal of `runs_as` under the picker,
  * verbatim.
  */
-import type { TokensPayload } from '@tai42/api-client';
+import type { ServerOwnedPolicyClaim, TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
@@ -42,7 +42,10 @@ export interface ExecutionKeyQuery {
 }
 
 /** A string claim of a key's `policy_data`, or undefined where it holds none. */
-function policyClaim(key: TokensPayload[number], claim: string): string | undefined {
+function policyClaim(
+  key: TokensPayload[number],
+  claim: ServerOwnedPolicyClaim,
+): string | undefined {
   const data = key.policy_data;
   if (typeof data !== 'object' || data === null) return undefined;
   const value = data[claim];

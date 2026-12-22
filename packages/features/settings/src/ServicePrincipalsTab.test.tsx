@@ -1,5 +1,11 @@
 import { type ApiClient, ApiError, type ListedPrincipal } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import {
+  cancelDialog,
+  completionOwed,
+  heldWrite,
+  refocusWindow,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,11 +39,12 @@ function renderTab(client: Partial<ApiClient>) {
     listRoles: vi.fn().mockResolvedValue([{ name: 'viewer' }, { name: 'editor' }]),
     ...client,
   };
-  renderWithProviders(<ServicePrincipalsTab />, {
+  const onOwed = vi.fn();
+  renderWithProviders(<ServicePrincipalsTab onOwed={onOwed} lineEnds={unheldLineEnds} />, {
     client: api as unknown as ApiClient,
     projection: fullProjection(),
   });
-  return api;
+  return { ...api, onOwed };
 }
 
 describe('ServicePrincipalsTab', () => {
@@ -158,9 +165,9 @@ describe('ServicePrincipalsTab', () => {
     ).toBeInTheDocument();
   });
 
-  it("reads the listing again after a landed act that owes its completion, then shows the server's text", async () => {
+  it("reads the listing again after a landed act that owes its completion, then hands the server's text to its page", async () => {
     const text = 'the principal was disabled; its enforcement was not refreshed';
-    const api = renderTab({ updatePrincipal: vi.fn().mockRejectedValue(new ApiError(text, 503)) });
+    const api = renderTab({ updatePrincipal: vi.fn().mockRejectedValue(completionOwed(text)) });
     const user = userEvent.setup();
     await screen.findByRole('rowheader', { name: 'Robot' });
     await user.click(screen.getByRole('button', { name: 'Actions for Robot' }));
@@ -170,7 +177,28 @@ describe('ServicePrincipalsTab', () => {
         name: 'Disable',
       }),
     );
-    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    await waitFor(() => {
+      expect(api.onOwed.mock.calls).toEqual([[text]]);
+    });
+    expect(api.listPrincipals).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the create opened since, and what is typed there, where a cancelled one lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const create = heldWrite();
+    const api = renderTab({ createPrincipal: create.write });
+    await screen.findByRole('rowheader', { name: 'Robot' });
+    await user.click(screen.getByRole('button', { name: 'Create a service principal' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Bot');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create a service principal' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Relay');
+
+    await create.land(principal({ user_id: 'p-new' }));
+    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Relay');
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
   });
 });

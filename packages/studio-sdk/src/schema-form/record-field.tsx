@@ -3,7 +3,8 @@
  * value editor built from the map's value schema; add appends a blank-key entry,
  * remove drops one by row. Rows carry a synthetic stable id — not their key — so
  * an entry keeps its identity (and focus) while its key is being typed, and so a
- * transiently blank or duplicate key never remounts a row or clobbers another.
+ * transiently blank or duplicate key never remounts a row or clobbers another. In a
+ * value another owner set, an entry keeps the id of the row that held its key.
  *
  * The emitted value is a plain object of the VALID entries. A blank key and a
  * duplicate key are held in local row state and surfaced (never emitted, never
@@ -18,6 +19,7 @@ import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { isRecord } from '../guards';
+import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
 import { classifySchema } from './classify';
 import { RecordEntryRendererContext } from './context';
 import { defaultValueForSchema } from './default-value';
@@ -87,10 +89,10 @@ export function RecordField({
   idPrefix: string;
 }): ReactNode {
   const nextId = useRef(0);
-  const rowsFromValue = (source: unknown): Row[] =>
+  const rowsFromValue = (source: unknown, held: readonly Row[] | undefined): Row[] =>
     isRecord(source)
       ? Object.entries(source).map(([key, entryValue]) => ({
-          id: nextId.current++,
+          id: held?.find((row) => row.key === key)?.id ?? nextId.current++,
           key,
           value: entryValue,
         }))
@@ -120,8 +122,11 @@ export function RecordField({
     if (entry.ok)
       commit([...newest.read().rows, { id: nextId.current++, key: '', value: entry.value }]);
   };
+  const focus = useFocusAfterRemove(rows.map((row) => row.id));
   const removeRow = (id: number): void => {
-    commit(newest.read().rows.filter((row) => row.id !== id));
+    const current = newest.read().rows;
+    focus.removed(current.findIndex((row) => row.id === id));
+    commit(current.filter((row) => row.id !== id));
   };
 
   const { blankRowIds, duplicateRowIds } = analyzeRows(rows);
@@ -185,6 +190,7 @@ export function RecordField({
                   })}
             </div>
             <Button
+              ref={focus.removeRef(row.id)}
               type="button"
               variant="secondary"
               aria-label={`Remove entry ${String(position)}`}
@@ -199,7 +205,7 @@ export function RecordField({
         );
       })}
       <div>
-        <Button type="button" variant="secondary" onClick={addRow}>
+        <Button ref={focus.addRef} type="button" variant="secondary" onClick={addRow}>
           Add entry
         </Button>
       </div>

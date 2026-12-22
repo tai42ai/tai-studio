@@ -9,17 +9,23 @@
  *  - a run error surfaces the GENERIC error state;
  *  - a client-timeout expiry surfaces the DISTINCT "still executing" state;
  *  - with no contribution the auto-form renders; after a plugin registers a
- *    panel the contributed panel renders instead.
+ *    panel the contributed panel renders instead;
+ *  - neither renders before the plugin load pass is `ready`, and what renders then stays.
  */
 import { ApiError, ApiSchemaError, toolRunList, toolRunRecord } from '@tai42/api-client';
-import { type ToolPanelProps } from '@tai42/studio-sdk';
-import { loadPlugin } from '@tai42/studio-sdk/host';
-import { __resetContributions } from '@tai42/studio-sdk/testing';
+import { NavigationProvider, type ToolPanelProps } from '@tai42/studio-sdk';
+import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { toolSchemaKey } from './keys';
 import { RUN_TIMEOUT_MS } from './run';
 import { AutoFormRunPanel, RunPanel } from './RunPanel';
 import {
@@ -50,10 +56,49 @@ const REQUIRED_NAME_SCHEMA = {
   required: ['name'],
 } as const;
 
+/** A field of each kind of control a generated form draws. */
+const EVERY_CONTROL_SCHEMA = {
+  type: 'object',
+  properties: {
+    city: { type: 'string', title: 'City' },
+    mode: { enum: ['first', 'second'], title: 'Mode' },
+    loud: { type: 'boolean', title: 'Loud' },
+    tags: { type: 'array', items: { type: 'string' }, title: 'Tags' },
+  },
+} as const;
+
+/** What a form shows only once a control is used: a long choice, a list item, a variant. */
+const EVERY_CHOICE_SCHEMA = {
+  type: 'object',
+  properties: {
+    size: { enum: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'] },
+    rows: {
+      type: 'array',
+      items: { type: 'object', properties: { note: { type: 'string', title: 'Item note' } } },
+    },
+    shape: {
+      anyOf: [
+        { type: 'object', title: 'Circle', properties: { r: { type: 'number', title: 'Radius' } } },
+        { type: 'object', title: 'Square', properties: { w: { type: 'number', title: 'Width' } } },
+      ],
+    },
+  },
+} as const;
+
+/** Every control of the generated form. */
+function formControls(): Element[] {
+  return [...screen.getByTestId('schema-form').querySelectorAll('input, textarea, select, button')];
+}
+
 const EMPTY_OBJECT_SCHEMA = { type: 'object', properties: {}, required: [] } as const;
+
+beforeEach(() => {
+  setPluginHostState(pluginHostStateAt('ready'));
+});
 
 afterEach(() => {
   __resetContributions();
+  __resetPluginHostState();
 });
 
 describe('RunPanel — auto-form from a fetched schema', () => {
@@ -290,6 +335,26 @@ describe('AutoFormRunPanel — validation + run', () => {
     expect(await screen.findByRole('button', { name: /bg-new/ })).toBeInTheDocument();
   });
 
+  it.each([
+    ['invites a caller who may start one', [TOOL_RUNS_ROUTE], 1],
+    ['invites no caller who may only run in the foreground', [RUN_TOOL_ROUTE], 0],
+    ['invites no caller who may not run the tool', [], 0],
+  ])('an empty list of background runs %s', async (_name, routes, invitations) => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client: { listToolRuns: vi.fn().mockResolvedValue([]) },
+      projection: scopedProjection({ routes }),
+    });
+    expect(await screen.findByText('No background runs yet')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryAllByText('Run this tool in the background to see its runs here.'),
+      ).toHaveLength(invitations);
+      expect(screen.queryAllByRole('button', { name: 'Run in background' })).toHaveLength(
+        invitations,
+      );
+    });
+  });
+
   it('lists a background run submitted while the first read of the recent runs is in flight', async () => {
     const user = userEvent.setup();
     const running = { run_id: 'bg-new', tool_name: 'echo', status: 'running', started_at: 't' };
@@ -387,9 +452,9 @@ describe('AutoFormRunPanel — client timeout', () => {
     vi.useRealTimers();
   });
 
-  it('shows the distinct "still executing server-side" state on timeout expiry', async () => {
-    // A run that only ever settles by rejecting when its signal aborts.
-    const runTool = vi.fn(
+  /** A run that only ever settles by rejecting when its signal aborts. */
+  const neverAnswers = () =>
+    vi.fn(
       (_args: unknown, signal?: AbortSignal) =>
         new Promise<never>((_resolve, reject) => {
           signal?.addEventListener('abort', () => {
@@ -397,6 +462,42 @@ describe('AutoFormRunPanel — client timeout', () => {
           });
         }),
     );
+
+  it('names no background run in the timeout notice once background runs are answered as not configured', async () => {
+    const client: StubApiClient = {
+      runTool: neverAnswers(),
+      submitToolRun: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError('background tool runs are not configured', 501, 'tool-runs-not-configured'),
+        ),
+      listToolRuns: vi.fn().mockResolvedValue([]),
+    };
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
+      client,
+      projection: fullProjection(),
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Run in background' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.queryByRole('button', { name: 'Run in background' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RUN_TIMEOUT_MS + 1);
+    });
+
+    const timeout = screen.getByTestId('tool-run-timeout');
+    expect(timeout).toHaveTextContent('cannot be retrieved once the client disconnects.');
+    expect(timeout).toHaveTextContent('Do not retry');
+    expect(timeout).not.toHaveTextContent(/background/i);
+  });
+
+  it('shows the distinct "still executing server-side" state on timeout expiry', async () => {
+    const runTool = neverAnswers();
     const client: StubApiClient = { runTool, listToolRuns: vi.fn().mockResolvedValue([]) };
     renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
       client,
@@ -430,6 +531,7 @@ describe('AutoFormRunPanel — client timeout', () => {
 
     const timeout = screen.getByTestId('tool-run-timeout');
     expect(timeout).toHaveTextContent(/still executing on the server/i);
+    expect(timeout).toHaveTextContent('use Run in background below');
     // Distinct from the generic failure surface.
     expect(screen.queryByText('Something went wrong')).toBeNull();
     // The panel is the design system's published warn surface, not a local formula:
@@ -498,6 +600,40 @@ describe('AutoFormRunPanel — run-door capability gate', () => {
     );
     expect(screen.queryByRole('button', { name: 'Run' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Run in background' })).toBeNull();
+  });
+
+  it('shows a caller who reaches NEITHER run door the whole input schema and no form', async () => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CHOICE_SCHEMA} />, {
+      client: runClient(),
+      projection: scopedProjection({ routes: [] }),
+    });
+
+    await screen.findByTestId('run-read-only-note');
+    const schema = screen.getByRole('group', { name: 'Input schema' });
+    for (const text of ['"seventh"', '"Item note"', '"Circle"', '"Square"']) {
+      expect(schema).toHaveTextContent(text);
+    }
+    // A node past the tree's opening depth opens on a click.
+    fireEvent.click(within(schema).getByText('r:'));
+    expect(schema).toHaveTextContent('"Radius"');
+    expect(within(schema).getByRole('button', { name: 'Copy' })).toBeEnabled();
+    expect(screen.queryByTestId('schema-form')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Subject/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sync', RUN_TOOL_ROUTE],
+    ['background', TOOL_RUNS_ROUTE],
+  ])('opens the form and the subject to a caller who reaches the %s door', async (_door, route) => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CONTROL_SCHEMA} />, {
+      client: runClient(),
+      projection: scopedProjection({ routes: [route] }),
+    });
+
+    await findEnabled(route === RUN_TOOL_ROUTE ? 'Run' : 'Run in background');
+    expect(screen.getByLabelText('City')).toBeEnabled();
+    for (const control of formControls()) expect(control).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Subject/ })).toBeEnabled();
   });
 
   it('fails safe while the projection is not ready — both doors render disabled', async () => {
@@ -586,5 +722,111 @@ describe('RunPanel — panel vs auto-form', () => {
     await waitFor(() => {
       expect(caught).toHaveBeenCalledWith(refusal);
     });
+  });
+});
+
+describe('RunPanel — the plugin load pass', () => {
+  function EchoPanel({ toolName }: ToolPanelProps): ReactNode {
+    return <div>Custom panel for {toolName}</div>;
+  }
+
+  /** Render `ui`, which shows the tool `echo`, and wait until its schema is read. */
+  async function renderWithSchemaRead(ui: ReactNode = <RunPanel toolName="echo" />): Promise<void> {
+    const client: StubApiClient = {
+      getToolSchema: vi.fn().mockResolvedValue({
+        input: EMPTY_OBJECT_SCHEMA,
+        output: null,
+        description: null,
+      }),
+    };
+    const { queryClient } = renderWithProviders(<>{ui}</>, { client });
+    await waitFor(() => {
+      expect(queryClient.getQueryState(toolSchemaKey('echo'))?.status).toBe('success');
+    });
+  }
+
+  it('draws no form while the pass runs, and the panel once it ends', async () => {
+    setPluginHostState(pluginHostStateAt('loading'));
+    await renderWithSchemaRead();
+
+    expect(screen.queryByTestId('schema-form')).toBeNull();
+    expect(screen.queryByText('Custom panel for echo')).toBeNull();
+
+    await act(async () => {
+      await loadPlugin(
+        'acme',
+        (ctx) => {
+          ctx.registerToolPanel({ toolName: 'echo', component: EchoPanel });
+        },
+        NO_HOST_INPUTS,
+      );
+      setPluginHostState(pluginHostStateAt('ready'));
+    });
+
+    expect(screen.getByText('Custom panel for echo')).toBeInTheDocument();
+    expect(screen.queryByTestId('schema-form')).toBeNull();
+  });
+
+  it('draws the form once the pass ends with no panel for the tool', async () => {
+    setPluginHostState(pluginHostStateAt('loading'));
+    await renderWithSchemaRead();
+
+    expect(screen.queryByTestId('schema-form')).toBeNull();
+
+    act(() => {
+      setPluginHostState(pluginHostStateAt('ready'));
+    });
+
+    expect(screen.getByTestId('schema-form')).toBeInTheDocument();
+  });
+
+  it('draws no form before a pass is decided', async () => {
+    setPluginHostState(pluginHostStateAt('idle'));
+    await renderWithSchemaRead();
+
+    expect(screen.queryByTestId('schema-form')).toBeNull();
+  });
+
+  it('keeps the panel it drew when the navigation is renewed', async () => {
+    await loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerToolPanel({
+          toolName: 'echo',
+          component: () => <input aria-label="Echo text" />,
+        });
+      },
+      NO_HOST_INPUTS,
+    );
+    const navigation = {
+      navigate: vi.fn(),
+      resolvePath: () => '/x',
+      navigatePlugin: vi.fn(),
+      resolvePluginPath: () => '/x',
+    };
+    function RenewableNavigation(): ReactNode {
+      const [value, setValue] = useState(navigation);
+      return (
+        <NavigationProvider value={value}>
+          <button
+            onClick={() => {
+              setValue({ ...navigation });
+            }}
+          >
+            Renew
+          </button>
+          <RunPanel toolName="echo" />
+        </NavigationProvider>
+      );
+    }
+    await renderWithSchemaRead(<RenewableNavigation />);
+    const user = userEvent.setup();
+    const text = await screen.findByRole('textbox', { name: 'Echo text' });
+    await user.type(text, 'hello');
+
+    await user.click(screen.getByRole('button', { name: 'Renew' }));
+
+    expect(screen.getByRole('textbox', { name: 'Echo text' })).toBe(text);
+    expect(text).toHaveValue('hello');
   });
 });

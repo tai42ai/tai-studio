@@ -27,11 +27,13 @@ const names = connectionNamesOf({
 const failedOnList: ActLine = {
   kind: 'not-connected',
   notice: { kind: 'failed', message: 'denied' },
+  connector: null,
 };
 const REFUSED = new Error('share refused');
 const writeFailedOnList: ActLine = {
   kind: 'write-failed',
   scope: 'share',
+  about: 'share Acme Files',
   error: REFUSED,
 };
 /** A refused write's reply carrying a recycle roll, whose heading names the write. */
@@ -62,7 +64,11 @@ describe('the line of a share act the server refused', () => {
     "shows the %s's failure named by that write, with no Dismiss",
     (scope) => {
       renderWithProviders(
-        <ActLineNotice names={names} line={{ ...writeFailedOnList, scope }} onDismiss={vi.fn()} />,
+        <ActLineNotice
+          names={names}
+          line={{ ...writeFailedOnList, scope, about: `${scope} Acme Files` }}
+          onDismiss={vi.fn()}
+        />,
         {
           client: makeClient({
             failedReplyRoll: (error: unknown) => (error === REFUSED ? stoppedRoll : null),
@@ -124,7 +130,7 @@ describe('the line of an install the marketplace refused as not configured', () 
     renderWithProviders(
       <ActLineNotice
         names={names}
-        line={{ kind: 'write-failed', scope: 'install', error }}
+        line={{ kind: 'write-failed', scope: 'install', about: 'install Acme Mail', error }}
         onDismiss={vi.fn()}
       />,
       { client: makeClient({}) },

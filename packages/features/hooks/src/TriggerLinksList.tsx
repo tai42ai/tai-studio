@@ -7,9 +7,9 @@
  * any failed request → an always-visible `ErrorState` (a swallowed list error would
  * hide the whole revocation surface).
  *
- * Each mutating control gates on the caller's capability for its own route: create on
- * the collection `POST`, revoke on the templated `DELETE /api/hooks/trigger-links/{name}`.
- * A `read`-only grantee sees the list without controls that would 403 on submit.
+ * Create gates on the caller's capability for the collection `POST`; a link's own acts are
+ * its row's. A `read`-only grantee sees the list without controls that would 403 on submit,
+ * and a line in place of Create.
  */
 import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
 import {
@@ -18,10 +18,8 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  ownsRecord,
+  OutsideAccessNote,
   ScrollRegion,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -30,13 +28,12 @@ import {
   TR,
   useApi,
   useCanWrite,
-  useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { CreateTriggerLinkDialog } from './CreateTriggerLinkDialog';
 import { HooksShareDialog } from './HooksShareDialog';
@@ -44,9 +41,8 @@ import { triggerLinksListKey } from './keys';
 import { RevokeTriggerLinkDialog } from './RevokeTriggerLinkDialog';
 import { TriggerLinkRow } from './TriggerLinkRow';
 
-/** The routes the create and the revoke controls gate on (see the header). */
+/** The route the create control gates on (see the header). */
 const CREATE_ROUTE = apiRoutes.post_api_hooks_trigger_links;
-const REVOKE_ROUTE = apiRoutes.delete_api_hooks_trigger_links_name;
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -56,21 +52,62 @@ const headerStyle: CSSProperties = {
   margin: '0 0 var(--tai-space-4)',
 };
 
-export function TriggerLinksList({
-  shareEnds,
+/** The dialog the list holds open. */
+type TriggerLinkDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'share'; readonly link: TriggerLinkRecord }
+  | { readonly kind: 'revoke'; readonly name: string };
+
+/** The dialog the list holds open, and where a refusal of its write lands: in the dialog
+ *  while it is open, on the page's line once it is gone. */
+function OpenTriggerLinkDialog({
+  dialogs,
+  lineEnds,
 }: {
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: WriteLineEnds;
+  readonly dialogs: ReturnType<typeof useOpenDialog<TriggerLinkDialog>>;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
+  switch (dialog.kind) {
+    case 'create':
+      return <CreateTriggerLinkDialog key={key} onClose={close} />;
+    case 'share':
+      return (
+        <HooksShareDialog
+          key={key}
+          kind="trigger_link"
+          name={dialog.link.name}
+          sharedWith={dialog.link.shared_with}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+    case 'revoke':
+      return (
+        <RevokeTriggerLinkDialog key={key} name={dialog.name} onFailed={onFailed} onClose={close} />
+      );
+  }
+}
+
+export function TriggerLinksList({
+  lineEnds,
+}: {
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);
-  const canRevoke = useCanWrite(REVOKE_ROUTE.path, REVOKE_ROUTE.method);
 
-  const [creating, setCreating] = useState(false);
-  const [pendingRevoke, setPendingRevoke] = useState<string | null>(null);
-  const sharing = useOpenDialog<{ readonly link: TriggerLinkRecord }>();
-  const { dialog: shareDialog } = sharing;
-  const { state } = useCapabilities();
+  const dialogs = useOpenDialog<TriggerLinkDialog>();
+  const open = (next: TriggerLinkDialog): void => {
+    lineEnds.opened();
+    dialogs.open(next);
+  };
 
   const query = useQuery({
     queryKey: triggerLinksListKey(),
@@ -93,7 +130,11 @@ export function TriggerLinksList({
     body = (
       <EmptyState
         title="No trigger links"
-        description="Create a trigger link to fire a hook topic from a scannable QR or shared URL."
+        description={
+          canCreate
+            ? 'Create a trigger link to fire a hook topic from a scannable QR or shared URL.'
+            : undefined
+        }
       />
     );
   } else {
@@ -118,13 +159,12 @@ export function TriggerLinksList({
               <TriggerLinkRow
                 key={record.name}
                 record={record}
-                canRevoke={canRevoke}
-                owned={ownsRecord(state, record.owner)}
                 onShare={(shared) => {
-                  shareEnds.opened();
-                  sharing.open({ link: shared });
+                  open({ kind: 'share', link: shared });
                 }}
-                onRevoke={setPendingRevoke}
+                onRevoke={(name) => {
+                  open({ kind: 'revoke', name });
+                }}
               />
             ))}
           </TBody>
@@ -141,43 +181,20 @@ export function TriggerLinksList({
           <Button
             variant="primary"
             onClick={() => {
-              setCreating(true);
+              open({ kind: 'create' });
             }}
           >
             Create trigger link
           </Button>
         ) : null}
       </div>
-      {body}
-      {creating ? (
-        <CreateTriggerLinkDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-        />
-      ) : null}
-      {shareDialog !== null ? (
-        <HooksShareDialog
-          key={sharing.key}
-          kind="trigger_link"
-          name={shareDialog.link.name}
-          sharedWith={shareDialog.link.shared_with}
-          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
-            shareEnds.failed(shareRefusalLine(refusal, `trigger link ${shareDialog.link.name}`));
-          })}
-          onClose={() => {
-            sharing.close(shareDialog);
-          }}
-        />
-      ) : null}
-      {pendingRevoke !== null ? (
-        <RevokeTriggerLinkDialog
-          name={pendingRevoke}
-          onClose={() => {
-            setPendingRevoke(null);
-          }}
-        />
-      ) : null}
+      <div className="tai-stack tai-stack-3">
+        {canCreate ? null : (
+          <OutsideAccessNote>Creating a trigger link is outside your access.</OutsideAccessNote>
+        )}
+        {body}
+      </div>
+      <OpenTriggerLinkDialog dialogs={dialogs} lineEnds={lineEnds} />
     </Card>
   );
 }

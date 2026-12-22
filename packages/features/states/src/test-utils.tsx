@@ -20,8 +20,8 @@ import {
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
-  type WriteLineEnds,
 } from '@tai42/studio-sdk';
+import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
@@ -31,9 +31,6 @@ import { expect, type Mock, vi } from 'vitest';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
-
-/** The page's write line, for a view rendered without its page. */
-export const unheldWriteEnds: WriteLineEnds = { opened: vi.fn(), failed: vi.fn() };
 
 export interface RenderWithProvidersResult extends RenderResult {
   readonly navigate: Mock;
@@ -249,4 +246,15 @@ export async function expectCancelHeld(
   await held.refuse();
   expect(await dialog.findByText('the store is locked')).toBeInTheDocument();
   expect(cancel).toBeEnabled();
+}
+
+/** `table` stands in a scroll region of its own, named `name` once the table is wider than it. */
+export function expectInScrollRegion(table: HTMLElement, name: string): void {
+  const region = table.closest<HTMLElement>('.tai-scroll-region');
+  if (region === null) throw new Error(`the ${name} table stands in no scroll region`);
+  setElementOverflow(region, true);
+  act(() => {
+    flushResizeObservers();
+  });
+  expect(screen.getByRole('region', { name })).toBe(region);
 }

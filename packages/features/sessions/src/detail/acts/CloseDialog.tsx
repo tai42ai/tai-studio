@@ -4,37 +4,10 @@
  * The line stands until the next answer, so the pressed button keeps its place and its focus.
  */
 import { isCloseRefusal } from '@tai42/api-client';
-import { Button, ConfirmDialog, useFocusReturnOnLeave, WriteFailure } from '@tai42/studio-sdk';
-import { type ReactNode, useRef, useState } from 'react';
+import { Button, ConfirmDialog, WriteFailure } from '@tai42/studio-sdk';
+import { type ReactNode, useState } from 'react';
 
 type CloseWay = 'plain' | 'force';
-
-function ForceButton({
-  writing,
-  disabled,
-  onClick,
-}: {
-  readonly writing: boolean;
-  readonly disabled: boolean;
-  readonly onClick: () => void;
-}): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
-  return (
-    <div ref={root}>
-      <Button
-        type="button"
-        variant="danger"
-        disabled={disabled}
-        pending={writing}
-        pendingLabel="Closing"
-        onClick={onClick}
-      >
-        Close with force
-      </Button>
-    </div>
-  );
-}
 
 export interface CloseDialogProps {
   /** Rejects with its refusal; its caller closes the dialog once it is done. */
@@ -77,11 +50,18 @@ export function CloseDialog({ write, closePending, onClose }: CloseDialogProps):
       </p>
       {refusal === null ? null : <WriteFailure error={refusal} scope="close session" />}
       {isCloseRefusal(refusal) ? (
-        <ForceButton
-          writing={writing === 'force'}
-          disabled={held}
-          onClick={() => void send('force')}
-        />
+        <div>
+          <Button
+            type="button"
+            variant="danger"
+            disabled={held}
+            pending={writing === 'force'}
+            pendingLabel="Closing"
+            onClick={() => void send('force')}
+          >
+            Close with force
+          </Button>
+        </div>
       ) : null}
     </ConfirmDialog>
   );

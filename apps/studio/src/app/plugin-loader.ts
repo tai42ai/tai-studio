@@ -17,6 +17,8 @@
  *  - a 403 during the registry fetch is ABSENCE, never a plugin error card — the
  *    registry route is outside this session's capabilities, so the pass completes
  *    empty and a deep-linked plugin page shows its neutral not-available state;
+ *  - a pass the projection cannot make is settled empty without a registry read, so
+ *    `ready` is reached under every projection;
  *  - a plugin's manifest-listed `.css` assets are injected as SRI'd stylesheet
  *    links BEFORE its JS is imported, so its styles are applied before any
  *    contributed component can render; a stylesheet that fails (fetch error,
@@ -28,9 +30,11 @@
  *    error, integrity rejection), or a broken registry response is recorded
  *    LOUDLY and surfaced as an error card on the affected plugin's page — never a
  *    silent skip;
- *  - core routes never start or wait on this; a `/plugins/*` route starts a pass where
- *    none stands, and the plugin page resolves by the pass's status, never before it is
- *    `ready`.
+ *  - a plugin whose load does not end within {@link PLUGIN_LOAD_TIMEOUT_MS} is a loud
+ *    plugin load failure like any other, and the pass goes on to the next plugin;
+ *  - a core route never starts a pass; a `/plugins/*` route starts one where none stands;
+ *    a reader of contributed content, the tool page among them, waits for `ready` and
+ *    draws nothing contributed before it.
  */
 import type { ApiClient } from '@tai42/api-client';
 import { type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
@@ -46,10 +50,15 @@ export type ImportModule = (url: string) => Promise<unknown>;
 /**
  * Inject a plugin stylesheet as an SRI'd `<link rel="stylesheet">` and resolve
  * once it has loaded, with a remover that detaches it. Rejects if the stylesheet
- * fails to fetch or fails its integrity check. Injected so tests drive it without
- * a network or a real DOM.
+ * fails to fetch or fails its integrity check, and, with the link removed and the
+ * signal's reason, if `signal` aborts first. Injected so tests drive it without a
+ * network or a real DOM.
  */
-export type LoadStylesheet = (url: string, integrity: string) => Promise<() => void>;
+export type LoadStylesheet = (
+  url: string,
+  integrity: string,
+  signal: AbortSignal,
+) => Promise<() => void>;
 
 export interface PluginLoaderDeps {
   readonly api: Pick<ApiClient, 'listStudioPlugins'>;
@@ -68,10 +77,16 @@ export interface PluginLoader {
    */
   readonly ensureLoaded: () => Promise<void>;
   /**
-   * The sign-in ended: a pass that has loaded nothing (its registry read still out,
-   * refused, absent, failed or empty) is forgotten, its answer, if still out, commits
-   * nothing, and the next `ensureLoaded` reads the registry again; a pass past its first
-   * bundle load stands, since a committed contribution cannot be withdrawn.
+   * The projection will not read the registry: where no pass stands, the pass is settled
+   * empty, so every reader of the contributions sees it decided. `ensureLoaded` still
+   * reads the registry when a door asks.
+   */
+  readonly settleWithoutPass: () => void;
+  /**
+   * The sign-in ended: a pass that has loaded nothing (its registry read never
+   * made, still out, refused, absent, failed or empty) is forgotten, its answer, if still
+   * out, commits nothing, and the next `ensureLoaded` reads the registry again; a pass past
+   * its first bundle load stands, since a committed contribution cannot be withdrawn.
    */
   readonly forgetUnloadedPass: () => void;
 }
@@ -149,6 +164,12 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
     store.setState({ status: 'ready', loaded, plugins, errors, registryError: null });
   };
 
+  const settleWithoutPass = (): void => {
+    if (inFlight !== null || store.getState().status !== 'idle') return;
+    unloaded = { forgotten: false };
+    store.setState({ ...INITIAL, status: 'ready' });
+  };
+
   const ensureLoaded = (): Promise<void> => {
     if (inFlight === null) {
       const pass = { forgotten: false };
@@ -158,5 +179,5 @@ export function createPluginLoader(deps: PluginLoaderDeps): PluginLoader {
     return inFlight;
   };
 
-  return { store, ensureLoaded, forgetUnloadedPass };
+  return { store, ensureLoaded, settleWithoutPass, forgetUnloadedPass };
 }

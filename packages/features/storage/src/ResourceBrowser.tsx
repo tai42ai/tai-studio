@@ -10,9 +10,12 @@ import {
   storedFilesQuery,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
   useRegisterRefreshableRead,
   useSearchCommit,
   useSearchDraft,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,20 +26,29 @@ import { DeleteDirDialog } from './storage-dialogs';
 import { SEARCH_LABEL } from './storage-view';
 import type { StorageDoor } from './use-storage-doors';
 
+const liesUnder = (id: string, dir: string): boolean => id.startsWith(`${dir}/`);
+
 export function ResourceBrowser({
   door,
   deleteDoor,
+  canUpload,
   selected,
   committedQuery,
   onIdsLoaded,
+  lineEnds,
 }: {
   readonly door: StorageDoor;
+  /** The door a folder's delete goes through; `null` where none is offered. */
   readonly deleteDoor: StorageDoor | null;
+  /** Whether the page offers Upload. */
+  readonly canUpload: boolean;
   readonly selected: string | undefined;
   /** The committed `?q=` value from the URL (`''` when the param is absent). */
   readonly committedQuery: string;
   /** Receives the loaded ids, for the upload conflict pre-check. */
   readonly onIdsLoaded: (ids: readonly string[]) => void;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
@@ -61,7 +73,15 @@ export function ResourceBrowser({
   }, [ids, onIdsLoaded]);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [deleteDir, setDeleteDir] = useState<string | null>(null);
+  const deleting = useOpenDialog<{ readonly dir: string }>();
+  const { dialog: deleteDialog } = deleting;
+  const leaveDeletedDir = useLeaveWhereStillOn(
+    selected ?? null,
+    () => {
+      navigate('storage');
+    },
+    liesUnder,
+  );
 
   // The live filter draft; a filter arriving from the URL (deep-link, browser
   // back/forward) re-seeds it, so the box never states a filter the list is not showing.
@@ -103,6 +123,7 @@ export function ResourceBrowser({
     body = (
       <ResourceExplorer
         ids={ids}
+        canUpload={canUpload}
         fileRows={door === 'storage' ? fileRows : undefined}
         selected={selected}
         preserveQuery={preserveQuery}
@@ -113,7 +134,14 @@ export function ResourceBrowser({
         onOpen={(id) => {
           navigate('storage', { id, q: preserveQuery });
         }}
-        onDeleteDir={deleteDoor === null ? null : setDeleteDir}
+        onDeleteDir={
+          deleteDoor === null
+            ? null
+            : (dir) => {
+                lineEnds.opened();
+                deleting.open({ dir });
+              }
+        }
       />
     );
   }
@@ -127,13 +155,18 @@ export function ResourceBrowser({
         <h2 className="tai-card-title">All resources</h2>
         {body}
       </div>
-      {deleteDir !== null && deleteDoor !== null ? (
+      {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteDirDialog
-          dir={deleteDir}
+          key={deleting.key}
+          dir={deleteDialog.dir}
           door={deleteDoor}
-          selected={selected}
+          onDeleted={() => {
+            deleting.close(deleteDialog);
+            leaveDeletedDir(deleteDialog.dir);
+          }}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
           onClose={() => {
-            setDeleteDir(null);
+            deleting.close(deleteDialog);
           }}
         />
       ) : null}

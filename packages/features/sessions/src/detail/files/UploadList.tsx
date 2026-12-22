@@ -4,24 +4,6 @@ import { type ReactNode, useId, useRef } from 'react';
 
 import type { Upload } from './use-workspace-files';
 
-function RetryUpload({
-  describedBy,
-  onRetry,
-}: {
-  readonly describedBy: string;
-  readonly onRetry: () => void;
-}): ReactNode {
-  const root = useRef<HTMLSpanElement>(null);
-  useFocusReturnOnLeave(root);
-  return (
-    <span ref={root}>
-      <Button type="button" aria-describedby={describedBy} onClick={onRetry}>
-        Retry
-      </Button>
-    </span>
-  );
-}
-
 interface UploadRowProps {
   readonly upload: Upload;
   /** Absent where the session takes no files any more. */
@@ -47,12 +29,15 @@ function UploadRow({ upload, onRetry }: UploadRowProps): ReactNode {
             {upload.error}
           </span>
           {onRetry === undefined ? null : (
-            <RetryUpload
-              describedBy={nameId}
-              onRetry={() => {
+            <Button
+              type="button"
+              aria-describedby={nameId}
+              onClick={() => {
                 onRetry(upload);
               }}
-            />
+            >
+              Retry
+            </Button>
           )}
         </>
       ) : null}

@@ -5,6 +5,7 @@
  * document that narrows an attached state's schema.
  */
 import { ApiError } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,7 @@ function renderDialog(pending: Omit<PendingTemplateReplace, 'name' | 'document'>
       pending={{ name: 'notes', document, ...pending }}
       onClose={onClose}
       onReplace={onReplace}
+      writeEnds={unheldLineEnds}
     />,
     { client: {} },
   );

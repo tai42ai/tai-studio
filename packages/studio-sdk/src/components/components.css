@@ -606,9 +606,9 @@
      popper — see `completion-input.tsx`). */
   .tai-select-content {
     z-index: var(--tai-z-popover);
-    /* Capped against the VIEWPORT as well as its own content, like every other
-       floating surface: the width is set by the longest option label, which is
-       caller data and can exceed a 320 px screen on its own. */
+    /* Capped against the VIEWPORT as well as its own content: the width is set by
+       the longest option label, which is caller data and can exceed a 320 px
+       screen on its own. */
     max-width: min(20rem, calc(100vw - 2 * var(--tai-space-4)));
     max-height: min(18rem, var(--radix-select-content-available-height, 60vh));
     overflow-y: auto;
@@ -812,22 +812,24 @@
      larger hit target, so hovering the label is hovering the control and moves
      the box with it; the label's own ink is already the strongest body ink there
      is, so there is nothing above it for the label itself to move to. */
-  .tai-checkbox:hover:not(:disabled),
+  .tai-checkbox:hover:not(:disabled):not([aria-disabled='true']),
   .tai-radio:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox:not(:disabled),
+  .tai-choice:hover > .tai-checkbox:not(:disabled):not([aria-disabled='true']),
   .tai-choice:hover > .tai-radio:not(:disabled) {
     border-color: var(--tai-color-text);
   }
 
   /* A checked box keeps its accent GROUND and moves to the hover member of the
      ramp instead. `:not()` carries its argument's specificity, so the rule above
-     sits at (0,3,0) / (0,4,0) and would otherwise repaint the checked boundary
-     the plain text colour while the fill stayed accent; these selectors match
-     its arithmetic and come after it. */
-  .tai-checkbox[data-state='checked']:hover:not(:disabled),
-  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='checked']:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='indeterminate']:not(:disabled) {
+     sits at (0,4,0) / (0,5,0) for a checkbox and would otherwise repaint the
+     checked boundary the plain text colour while the fill stayed accent; these
+     selectors match its arithmetic and come after it. */
+  .tai-checkbox[data-state='checked']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='checked']:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='indeterminate']:not(:disabled):not([aria-disabled='true']) {
     background: var(--tai-color-accent-hover);
     border-color: var(--tai-color-accent-hover);
   }
@@ -847,6 +849,7 @@
      every other control uses rather than a hidden one. `.tai-radio-indicator`
      paints its own background and is unaffected. */
   .tai-checkbox:disabled,
+  .tai-checkbox[aria-disabled='true'],
   .tai-radio:disabled {
     background: var(--tai-color-surface-disabled);
     color: var(--tai-color-text-disabled);
@@ -1396,7 +1399,11 @@
     white-space: nowrap;
   }
 
+  /* The table is the containing block of what its cells take out of flow — a
+     visually hidden status or header text — so the box that scrolls the table
+     clips it and it never widens the page. */
   .tai-table {
+    position: relative;
     width: 100%;
     border-collapse: collapse;
     font-family: var(--tai-font-sans);
@@ -2611,22 +2618,14 @@
     display: none;
   }
 
-  /* -- ActionMenu: an overflow menu stacked in flow under its trigger. -- */
-  .tai-action-menu {
-    position: relative;
-    display: inline-block;
-  }
-
+  /* -- ActionMenu: an overflow menu drawn in a portal beside its trigger. -- */
   .tai-action-menu-list {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(100% + var(--tai-space-1));
-    z-index: var(--tai-z-dropdown);
+    z-index: var(--tai-z-popover);
     display: flex;
     flex-direction: column;
     min-width: 10rem;
     padding: var(--tai-space-1);
-    border: 1px solid var(--tai-color-border);
+    border: 1px solid var(--tai-color-control-border);
     border-radius: var(--tai-radius-md);
     background: var(--tai-color-surface-raised);
     box-shadow: var(--tai-shadow-lift);

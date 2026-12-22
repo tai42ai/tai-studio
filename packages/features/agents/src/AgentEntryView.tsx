@@ -1,6 +1,6 @@
 /**
  * One agents-explorer entry as the list shows it — its table cells and its card: the
- * template's name (a link to its editor), its kind, its newest version, its sharing
+ * template's name (a link to its editor), its kind, its active version, its sharing
  * and whether it is disabled. For a caller who may open a session, an enabled template also
  * carries its "Open a session" act.
  *

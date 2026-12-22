@@ -51,6 +51,10 @@
 #                    skeleton venv IN ADDITION to the reference plugin (paths must
 #                    not contain spaces); the docs-screenshot runner uses it to add
 #                    the agents/storage/toolbox/accounts plugins
+#   SANDBOX_FAKE_ROOT  the directory the sandbox provider keeps its disks and computes
+#                    under (default: boot/.sandbox-state). A session's compute outlives
+#                    the server; the docs-screenshot runner passes a root of its own and
+#                    ends the computes under it
 set -euo pipefail
 
 # --- Paths ------------------------------------------------------------------
@@ -377,7 +381,7 @@ export CONVERSATIONS_REDIS_URL="${CONVERSATIONS_REDIS_URL}"
 # ledger in the compose Redis does, and offers no isolation, so the floor is `none`.
 export TAI_SESSIONS_REDIS_URL="${SESSIONS_REDIS_URL}"
 export TAI_SANDBOX_REDIS_URL="${SANDBOX_REDIS_URL}"
-export SANDBOX_FAKE_ROOT="${BOOT_DIR}/.sandbox-state"
+export SANDBOX_FAKE_ROOT="${SANDBOX_FAKE_ROOT:-${BOOT_DIR}/.sandbox-state}"
 export TAI_MCP_SANDBOX_ISOLATION=none
 
 # Connectors engine: a throwaway HMAC/KEK so the connectors router boots and the

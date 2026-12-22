@@ -4,7 +4,7 @@
  * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
-import type { ShareRefusal } from '@tai42/studio-sdk';
+import type { useOpenDialog, WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
@@ -14,76 +14,79 @@ import { PresetShareDialog } from './PresetShareDialog';
 import { RenamePresetDialog } from './RenamePresetDialog';
 import { SaveVersionDialog } from './SaveVersionDialog';
 
-export function PresetDetailDialogs({
+/** The dialog the detail holds open. */
+export interface PresetDialog {
+  readonly kind: 'rename' | 'edit' | 'delete' | 'save' | 'share';
+}
+
+/** The dialog the detail holds open, and where a refusal of its write lands: in the dialog
+ *  while it is open, on the page's line once it is gone. */
+export function OpenPresetDialog({
+  dialogs,
   preset,
   overlay,
-  saveOpen,
-  renameOpen,
-  editOpen,
-  deleteOpen,
-  share,
-  onCloseSave,
-  onCloseRename,
-  onCloseEdit,
-  onCloseDelete,
+  lineEnds,
   onRenamed,
   onDeleted,
 }: {
+  readonly dialogs: ReturnType<typeof useOpenDialog<PresetDialog>>;
   readonly preset: PresetDetail;
   /** The preset's overlay row and the FULL folder tree its folder picker offers. */
   readonly overlay: PresetOverlay;
-  readonly saveOpen: boolean;
-  readonly renameOpen: boolean;
-  readonly editOpen: boolean;
-  readonly deleteOpen: boolean;
-  /** The open share dialog's identity and ends, or `null` while it is closed. */
-  readonly share: {
-    readonly key: number;
-    readonly onFailed: (refusal: ShareRefusal) => void;
-    readonly onClose: () => void;
-  } | null;
-  readonly onCloseSave: () => void;
-  readonly onCloseRename: () => void;
-  readonly onCloseEdit: () => void;
-  readonly onCloseDelete: () => void;
+  readonly lineEnds: WriteLineEnds;
   readonly onRenamed: (newName: string) => void;
   readonly onDeleted: () => void;
 }): ReactNode {
-  return (
-    <>
-      {renameOpen ? (
-        <RenamePresetDialog name={preset.name} onClose={onCloseRename} onRenamed={onRenamed} />
-      ) : null}
-
-      {editOpen ? (
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const { name } = preset;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
+  switch (dialog.kind) {
+    case 'rename':
+      return (
+        <RenamePresetDialog
+          key={key}
+          name={name}
+          onClose={close}
+          onFailed={onFailed}
+          onRenamed={(newName) => {
+            close();
+            onRenamed(newName);
+          }}
+        />
+      );
+    case 'edit':
+      return (
         <EditOverlayDialog
-          toolName={preset.name}
+          key={key}
+          toolName={name}
           initial={{ displayName: overlay.displayName ?? '', tags: overlay.tags }}
           initialFolderId={overlay.folderId}
           folders={overlay.folders}
-          onClose={onCloseEdit}
+          onClose={close}
+          onFailed={onFailed}
         />
-      ) : null}
-
-      {deleteOpen ? (
+      );
+    case 'delete':
+      return (
         <DeletePresetDialog
-          name={preset.name}
+          key={key}
+          name={name}
           conflicted={preset.conflicted}
-          onClose={onCloseDelete}
-          onDeleted={onDeleted}
+          onClose={close}
+          onFailed={onFailed}
+          onDeleted={() => {
+            close();
+            onDeleted();
+          }}
         />
-      ) : null}
-
-      {saveOpen ? <SaveVersionDialog detail={preset} onClose={onCloseSave} /> : null}
-
-      {share !== null ? (
-        <PresetShareDialog
-          key={share.key}
-          preset={preset}
-          onFailed={share.onFailed}
-          onClose={share.onClose}
-        />
-      ) : null}
-    </>
-  );
+      );
+    case 'save':
+      return <SaveVersionDialog key={key} detail={preset} onClose={close} onFailed={onFailed} />;
+    case 'share':
+      return <PresetShareDialog key={key} preset={preset} onFailed={onFailed} onClose={close} />;
+  }
 }

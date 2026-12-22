@@ -3,13 +3,14 @@
  * the one dialog their actions, the header's "Add MCP server" and the connect page open,
  * and the lines a finished act leaves.
  */
-import { apiRoutes } from '@tai42/api-client';
+import type { ConnectorView } from '@tai42/api-client';
 import {
   ErrorState,
   FailedRefreshBoundary,
+  OutsideAccessNote,
   PageHeader,
   Stack,
-  useCanWrite,
+  useCapabilities,
   useOpenDialog,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -24,12 +25,24 @@ import {
   SHARED_ADMIN_LINE_ROWS,
   SHARED_EMPTY,
   YOURS_EMPTY,
+  YOURS_EMPTY_CONNECT,
 } from './connection-rows';
 import { connectionWordsOf } from './connection-words';
 import { type ScreenDialog, ScreenDialogView } from './screen-dialog';
-import { carriageOf, connectorsById, connectSubjectOf, partitionConnections } from './services';
+import {
+  carriageOf,
+  connectorsById,
+  connectSubjectOf,
+  mayOffer,
+  partitionConnections,
+} from './services';
 import { ServicesPanel } from './services-panel';
-import { type ConnectPage, notInstalledLine, useConnectPage } from './use-connect-page';
+import {
+  type ConnectPage,
+  notInstalledLine,
+  outsideAccessLine,
+  useConnectPage,
+} from './use-connect-page';
 import { type ConnectionActEnds, useIsConnectionsAdmin, useRowActs } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 import { useRowOffers } from './use-row-offers';
@@ -56,8 +69,12 @@ function endsOfDialog(
   return {
     share: dialogs.endOfDialogAct(dialog, ends.share),
     disconnect: dialogs.endOfDialogAct(dialog, ends.disconnect),
+    connect: { onFailed: dialogs.failureOfDialogAct(dialog, ends.connect.onFailed) },
     signIn: { onFailed: dialogs.failureOfDialogAct(dialog, ends.signIn.onFailed) },
-    install: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.onFailed) },
+    install: {
+      act: dialogs.endOfDialogAct(dialog, ends.install.act),
+      reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.install.reload.onFailed) },
+    },
     server: {
       act: dialogs.endOfDialogAct(dialog, ends.server.act),
       reload: { onFailed: dialogs.failureOfDialogAct(dialog, ends.server.reload.onFailed) },
@@ -69,22 +86,28 @@ export function ConnectionsScreen({
   reads,
   connectPage,
   onConnected,
+  onFinished,
   line,
   onDismissLine,
+  onCarriedTaken,
   ends,
 }: {
   readonly reads: ConnectionsReads;
   readonly connectPage: ConnectPage;
+  /** A connection is made, before the act its flow may still owe: the former line ends. */
+  readonly onConnected: () => void;
   /** A finished connect's answer and the connector it was made on. */
-  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** The line a finished act left on the list, while it stands. */
   readonly line: ActLine | null;
   readonly onDismissLine: () => void;
+  /** The connect page's dialog opened with the notice that stood as the line. */
+  readonly onCarriedTaken: () => void;
   /** How each act the list starts ended. */
   readonly ends: ListActEnds;
 }): ReactNode {
   const isAdmin = useIsConnectionsAdmin();
-  const canConnect = useCanWrite(apiRoutes.post_api_connections_start.path);
+  const { state: capabilities } = useCapabilities();
   const acts = useRowActs(ends);
   const dialogs = useOpenDialog<ScreenDialog>();
   const { dialog, open: openDialog } = dialogs;
@@ -94,7 +117,7 @@ export function ConnectionsScreen({
     page: connectPage,
     reads,
     dialogs,
-    onCarriedTaken: onDismissLine,
+    onCarriedTaken,
   });
 
   const connectors = connectorsById(
@@ -103,6 +126,8 @@ export function ConnectionsScreen({
   const { yours, shared } = partitionConnections(
     reads.connections.status === 'ready' ? reads.connections.data : [],
   );
+  const mayConnect = (connector: ConnectorView): boolean =>
+    mayOffer(capabilities, connectSubjectOf(connector, yours));
   const wordsOf = connectionWordsOf(reads.signInKinds);
   const offers = useRowOffers({
     carriage: carriageOf(reads.connectors),
@@ -126,11 +151,7 @@ export function ConnectionsScreen({
           />
         }
       />
-      <ActLineNotice
-        line={page.dialogAwaited ? null : line}
-        names={connectionNamesOf(reads)}
-        onDismiss={onDismissLine}
-      />
+      <ActLineNotice line={line} names={connectionNamesOf(reads)} onDismiss={onDismissLine} />
       <FailedRefreshBoundary
         noun="connections"
         reads={[
@@ -143,9 +164,12 @@ export function ConnectionsScreen({
         {page.notInstalled !== null ? (
           <ErrorState message={notInstalledLine(page.notInstalled)} />
         ) : null}
+        {page.refused !== null ? (
+          <OutsideAccessNote>{outsideAccessLine(page.refused)}</OutsideAccessNote>
+        ) : null}
         <ServicesPanel
           reads={reads}
-          canConnect={canConnect}
+          mayConnect={mayConnect}
           onConnect={(connector) => {
             openDialog({
               kind: 'connect',
@@ -165,7 +189,7 @@ export function ConnectionsScreen({
           connectors={connectors}
           wordsOf={wordsOf}
           offerOf={offers.yours}
-          empty={YOURS_EMPTY}
+          empty={[...connectors.values()].some(mayConnect) ? YOURS_EMPTY_CONNECT : YOURS_EMPTY}
         />
         <ConnectionsPart
           title="Shared connections"
@@ -188,10 +212,13 @@ export function ConnectionsScreen({
             yours={yours}
             shared={shared}
             ends={endsOfDialog(dialogs, dialog, ends)}
-            onConnected={page.connected}
+            onConnected={(answer, connectorId) => {
+              onConnected();
+              page.connected(answer, connectorId);
+            }}
             onFinished={(answer, connectorId) => {
               dialogs.close(dialog);
-              onConnected(answer, connectorId);
+              onFinished(answer, connectorId);
             }}
             onNeedsCredentials={(connector) => {
               addFocus.onHandOff();

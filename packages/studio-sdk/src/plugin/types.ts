@@ -290,9 +290,9 @@ export interface PluginContributions {
  * Each method binds the contribution to the plugin the host is loading — the
  * plugin's identity is fixed by the host, not read from any ambient state — so a
  * contribution can never be misattributed to another plugin. Contributions are
- * staged and committed together once `register` settles; a `register` that throws
- * commits nothing. The context is SEALED once `register` settles: a call made
- * after that (a deferred timer, a post-resolve microtask) throws instead of
+ * staged and committed together once `register` settles; a `register` that throws, or
+ * that the host gives up on, commits nothing. The context is SEALED at that point: a
+ * call made after it (a deferred timer, a post-resolve microtask) throws instead of
  * silently dropping, so every registration must happen during `register`.
  */
 export interface PluginContext {
@@ -333,6 +333,7 @@ export interface PluginContext {
  * contributions flow through that context — there are no free registration
  * functions. The entry may be synchronous or `async`; the host awaits it before
  * committing, so an async entry must complete every registration before it
- * resolves (see the seal on {@link PluginContext}).
+ * resolves (see the seal on {@link PluginContext}). The host bounds the whole load: a
+ * plugin that does not finish in time fails to load and contributes nothing.
  */
 export type PluginEntry = (context: PluginContext) => void | Promise<void>;

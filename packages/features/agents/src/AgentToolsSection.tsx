@@ -6,6 +6,7 @@
  */
 import type { AgentTemplateTools } from '@tai42/api-client';
 import {
+  ActionButton,
   Button,
   CloseIcon,
   Field,
@@ -42,7 +43,7 @@ function EveryReadableChip({
     <div className="tai-row">
       <span className="tai-chip tai-chip-static">
         <span>Every tool you may read</span>
-        <button
+        <ActionButton
           type="button"
           className="tai-icon-btn"
           aria-label="Remove every tool you may read"
@@ -50,7 +51,7 @@ function EveryReadableChip({
           onClick={onRemove}
         >
           <CloseIcon />
-        </button>
+        </ActionButton>
       </span>
     </div>
   );

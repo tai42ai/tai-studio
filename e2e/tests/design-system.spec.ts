@@ -19,7 +19,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { API_KEY, EXECUTION_KEY_ID, seedCredential } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, horizontalOverflow, seedCredential } from './helpers';
 
 /** The viewport widths the layout contract is stated at. */
 const WIDTHS = [320, 640, 768, 1280] as const;
@@ -124,10 +124,7 @@ test.describe('', { tag: needs() }, () => {
         page.getByRole('heading', { level: 1, name: 'Sign in to the Studio' }),
       ).toBeVisible();
 
-      const overflow = await page.evaluate(() => {
-        const root = document.documentElement;
-        return root.scrollWidth - root.clientWidth;
-      });
+      const overflow = await horizontalOverflow(page);
       expect(overflow, 'the document overflows horizontally at 320 px').toBeLessThanOrEqual(0);
     });
   });
@@ -146,10 +143,7 @@ test.describe('', { tag: needs() }, () => {
         await page.goto('/observability');
         await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
 
-        const overflow = await page.evaluate(() => {
-          const root = document.documentElement;
-          return root.scrollWidth - root.clientWidth;
-        });
+        const overflow = await horizontalOverflow(page);
         expect(
           overflow,
           `the shell overflows horizontally at ${String(width)} px`,

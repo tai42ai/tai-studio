@@ -5,18 +5,21 @@
  *
  * The read tells the checkbox its state; flipping it PUTs the new mode and, on
  * success, invalidates the read so the control re-settles from the server's own
- * answer. A read failure and a flip failure each surface LOUDLY rather than hiding the
- * control — a read-only session may set neither, and the refusal shows under the control
- * while the person is on this thread and on the page's line once they are not.
+ * answer. The checkbox is drawn where the caller's grant reaches the write; without it the
+ * mode's sentence stands over a line that says so. A read failure and a flip failure each
+ * surface LOUDLY: a refused flip shows under the control while the person is on this thread
+ * and on the page's line once they are not.
  */
-import type { ConversationThreadMode } from '@tai42/api-client';
+import { apiRoutes, type ConversationThreadMode } from '@tai42/api-client';
 import {
   Card,
   Checkbox,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   Skeleton,
   useApi,
+  useCanWrite,
   useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
@@ -45,6 +48,10 @@ export function ThreadMode({
   const api = useApi();
   const queryClient = useQueryClient();
   const queryKey = conversationThreadModeKey(route, threadId);
+  const canSetMode = useCanWrite(
+    apiRoutes.put_api_conversations_route_name_thread_mode.path,
+    'PUT',
+  );
 
   const mode = useQuery({
     queryKey,
@@ -77,20 +84,25 @@ export function ThreadMode({
   } else {
     body = (
       <div style={headerStyle}>
-        <Checkbox
-          label="Agent replies automatically"
-          checked={mode.data.mode === 'agent'}
-          disabled={mutation.isPending}
-          onCheckedChange={(next) => {
-            line.started();
-            mutation.mutate(next ? 'agent' : 'manual');
-          }}
-        />
+        {canSetMode ? (
+          <Checkbox
+            label="Agent replies automatically"
+            checked={mode.data.mode === 'agent'}
+            aria-disabled={mutation.isPending}
+            onCheckedChange={(next) => {
+              line.started();
+              mutation.mutate(next ? 'agent' : 'manual');
+            }}
+          />
+        ) : null}
         <span className="tai-muted" style={{ fontSize: 'var(--tai-text-xs)' }}>
           {mode.data.mode === 'agent'
             ? 'The agent answers new messages in this thread.'
             : 'New messages wait for a human reply.'}
         </span>
+        {canSetMode ? null : (
+          <OutsideAccessNote>Changing the reply mode is outside your access.</OutsideAccessNote>
+        )}
         {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
       </div>
     );

@@ -3,7 +3,7 @@
  * session. Too narrow for two, the rail follows the conversation.
  */
 import type { SessionDetail } from '@tai42/api-client';
-import { Stack, useBreakpoint, useFocusReturnOnLeave } from '@tai42/studio-sdk';
+import { Stack, useBreakpoint, useFocusReturnOnLeave, type WriteLineEnds } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, type RefObject, useCallback, useRef } from 'react';
 
 import type { SessionActs } from './acts';
@@ -51,6 +51,8 @@ export interface SessionColumnsProps {
   readonly grants: SessionGrants;
   readonly acts: SessionActs;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
+  /** The page's line of a message refused once this screen is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 export function SessionColumns({
@@ -61,6 +63,7 @@ export function SessionColumns({
   grants,
   acts,
   titleRef,
+  lineEnds,
 }: SessionColumnsProps): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(root);
@@ -99,7 +102,12 @@ export function SessionColumns({
           />
         </div>
         {composer === null || !grants.message ? null : (
-          <Composer sessionId={session.id} attaches={grants.attach} {...composer} />
+          <Composer
+            sessionId={session.id}
+            attaches={grants.attach}
+            lineEnds={lineEnds}
+            {...composer}
+          />
         )}
       </Stack>
       <Stack>

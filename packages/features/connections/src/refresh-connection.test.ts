@@ -8,7 +8,7 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { QueryClient, type QueryKey, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { connectionKey, connectionsKey, CONNECTORS_KEY } from './keys';
+import { connectionKey, connectionsKey, connectorsKey } from './keys';
 import { dropConnection, refreshConnection, refreshServers } from './refresh-connection';
 import { readsDelivered } from './test-utils';
 
@@ -134,7 +134,7 @@ describe('a disconnect', () => {
 
 describe('a server added or removed', () => {
   it.each([
-    { read: 'the services', queryKey: CONNECTORS_KEY },
+    { read: 'the services', queryKey: connectorsKey },
     { read: 'the connections list', queryKey: connectionsKey },
     { read: 'the installed rows', queryKey: installedMarketplacePluginsKey },
   ])('reads $read again', async ({ queryKey }) => {

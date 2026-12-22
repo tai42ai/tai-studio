@@ -357,7 +357,7 @@ describe('Transcript', () => {
     expect(announcer).toHaveTextContent('Stopped updating: reader exploded');
   });
 
-  it('disables the paging control while the older page is in flight', async () => {
+  it('holds the paging control while the older page is in flight', async () => {
     const user = userEvent.setup();
     let releaseOlderPage: (() => void) | undefined;
     const read = vi
@@ -375,7 +375,10 @@ describe('Transcript', () => {
     renderTranscript(read);
 
     await user.click(await screen.findByRole('button', { name: 'Load older messages' }));
-    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Loading…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     releaseOlderPage?.();
     expect(await screen.findByText('older')).toBeInTheDocument();

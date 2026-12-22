@@ -1,15 +1,14 @@
 /**
- * The editor rail's *Sharing*: how the agent is shared now and, for its owner, "Share…"
- * opening the share dialog. A share or an unshare that lands reloads the template and the
- * list; one the route refuses keeps the dialog open with the route's text, and once the dialog
- * is gone goes to the page's `ends`.
+ * The editor rail's *Sharing*: how the agent is shared now and, for its owner, where their
+ * access reaches it, "Share…" opening the share dialog. A share or an unshare that lands reloads
+ * the template and the list; one the route refuses keeps the dialog open with the route's text,
+ * and once the dialog is gone goes to the page's `ends`.
  */
 import type { AgentTemplate } from '@tai42/api-client';
 import {
   Button,
   Card,
   RecordShareDialog,
-  type ShareRefusal,
   shareRefusalLine,
   useApi,
   useOpenDialog,
@@ -31,7 +30,8 @@ function AgentShareDialog({
   onClose,
 }: {
   readonly template: AgentTemplate;
-  readonly onFailed: (refusal: ShareRefusal) => void;
+  /** Told every refused share and unshare. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -49,7 +49,9 @@ function AgentShareDialog({
           queryClient.invalidateQueries({ queryKey: agentsListKey }),
         ])
       }
-      onFailed={onFailed}
+      onFailed={(refusal) => {
+        onFailed(shareRefusalLine(refusal, `agent ${template.name}`));
+      }}
       onClose={onClose}
     />
   );
@@ -61,7 +63,7 @@ export function AgentSharingRail({
   ends,
 }: {
   readonly template: AgentTemplate;
-  /** The session owns the template, so "Share…" is offered. */
+  /** "Share…" is offered: the session owns the template and its access reaches the share. */
   readonly canShare: boolean;
   readonly ends: WriteLineEnds;
 }): ReactNode {
@@ -93,9 +95,7 @@ export function AgentSharingRail({
         <AgentShareDialog
           key={dialogs.key}
           template={template}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            ends.failed(shareRefusalLine(refusal, `agent ${template.name}`));
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

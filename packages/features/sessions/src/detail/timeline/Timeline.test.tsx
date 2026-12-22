@@ -259,7 +259,7 @@ describe('"Close with force"', () => {
       acts: new Map([[1, { state: 'refused', error: new Error('409 try later') }]]),
     });
     expect(screen.getByText('409 try later')).toHaveClass('tai-status-err');
-    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-disabled');
   });
 
   it('lets a raise of the act out', () => {
@@ -667,7 +667,7 @@ describe('background work', () => {
       acts: new Map([[0, { state: 'refused', error: new Error('404 no such file') }]]),
     });
     expect(screen.getByRole('alert')).toHaveTextContent('404 no such file');
-    expect(link()).toBeEnabled();
+    expect(link()).not.toHaveAttribute('aria-disabled');
   });
 });
 
@@ -938,6 +938,7 @@ describe("the reader's line", () => {
     };
     return {
       region,
+      groups: () => [...rows.children],
       scrollTo,
       topOf: (turn: number) => topOf(rowOf(turn)),
       drawOneMore,
@@ -952,6 +953,15 @@ describe("the reader's line", () => {
       },
     };
   }
+
+  it('marks a group not drawn yet as loading, as tall as it is taken to be', () => {
+    const { groups, draw } = readLog();
+    const loading = () => groups().map((group) => group.classList.contains('tai-skeleton'));
+    expect(loading()).toEqual([true, true, true, true, true, false, false]);
+    expect(groups()[0]).toHaveStyle({ height: `${String(UNDRAWN_GROUP)}px` });
+    draw();
+    expect(loading()).toEqual([true, true, true, true, false, false, false]);
+  });
 
   it('keeps the line the reader reads where it is while a group above it is drawn', () => {
     const { region, scrollTo, topOf, draw } = readLog();

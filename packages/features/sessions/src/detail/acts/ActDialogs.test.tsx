@@ -184,7 +184,7 @@ describe('Move to version…', () => {
     expect(within(dialog()).getByRole('combobox')).toHaveTextContent('v2 (active)');
     expect(
       within(dialog()).getByText(
-        "The instructions and skills are rebuilt from the chosen version. The workspace's other files and the home stay.",
+        "The sandbox starts again in the chosen version's environment, with that version's instructions and skills. The workspace's other files and the home stay.",
       ),
     ).toBeVisible();
     expect(await optionsOf(view)).toEqual([

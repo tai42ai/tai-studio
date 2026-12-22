@@ -9,6 +9,7 @@
 import type { Folder } from '@tai42/studio-sdk';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ToolMetaEditDialog } from './ToolMetaEditDialog';
@@ -241,5 +242,44 @@ describe('ToolMetaEditDialog — a failed save', () => {
     expect(screen.getByText('database exploded')).toBeInTheDocument();
     expect(screen.queryByTestId('feature-disabled')).toBeNull();
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+});
+
+describe('ToolMetaEditDialog — a save in flight', () => {
+  it('keeps the focus on Save, which takes no second press', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    function Host() {
+      const [saving, setSaving] = useState(false);
+      return (
+        <ToolMetaEditDialog
+          catalogReads={[]}
+          tool={toolView()}
+          folders={NO_FOLDERS}
+          open
+          onOpenChange={vi.fn()}
+          onCreateFolder={undefined}
+          onSubmit={() => {
+            onSubmit();
+            setSaving(true);
+          }}
+          saving={saving}
+          writeError={null}
+        />
+      );
+    }
+    render(<Host />);
+
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    await user.keyboard('{Enter}');
+
+    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).toHaveAccessibleName('Saving…');
+    expect(save).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 });

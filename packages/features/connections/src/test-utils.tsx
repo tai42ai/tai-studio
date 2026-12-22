@@ -135,6 +135,13 @@ export function scopedProjection(overrides: Partial<MeProjection> = {}): MeProje
   return { ...baseProjection, ...overrides };
 }
 
+/** The routes of a role that only reads connections. */
+export const READ_ONLY_ROUTES: MeProjection['routes'] = [
+  { path: '/api/connections/connectors', methods: ['GET'] },
+  { path: '/api/connections', methods: ['GET'] },
+  { path: '/api/connections/{connection_id}', methods: ['GET'] },
+];
+
 /** A fake popup window matching the surface `useOAuthPopup` touches. */
 export interface FakePopup {
   closed: boolean;

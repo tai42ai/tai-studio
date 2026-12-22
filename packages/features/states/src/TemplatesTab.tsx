@@ -5,8 +5,8 @@
  * guarded delete. Attach / edit run through {@link AttachTemplateDialog} and
  * {@link EditDeclarationsDialog}. An attach or detach closes its dialog, so the records its
  * migration rewrote are reported here, until the next attach, detach or edit starts. A write
- * that lands after its dialog was cancelled is reported and refreshed the same way; one refused
- * by then is said on the page's write line.
+ * that lands after its dialog was cancelled is reported and refreshed the same way. A write of
+ * this tab refused once its dialog is gone is said on the page's write line.
  */
 import type { StateAttachment, StateDetail } from '@tai42/api-client';
 import {
@@ -21,7 +21,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { AttachmentsTable } from './AttachmentsTable';
-import { type AttachFailure, AttachTemplateDialog } from './AttachTemplateDialog';
+import { AttachTemplateDialog } from './AttachTemplateDialog';
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { stateTemplatesKey } from './keys';
 import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
@@ -82,6 +82,7 @@ export function TemplatesTab({
           setChanged(detached);
           void refresh(state.name);
         }}
+        writeEnds={writeEnds}
       />
       <MigrationSavedLine saved={changed} />
 
@@ -90,6 +91,7 @@ export function TemplatesTab({
         loading={templatesQuery.isPending}
         error={templatesQuery.isLoadingError ? templatesQuery.error : null}
         onRetry={() => void templatesQuery.refetch()}
+        writeEnds={writeEnds}
       />
 
       {dialog?.kind === 'attach' ? (
@@ -103,13 +105,7 @@ export function TemplatesTab({
             dialogs.close(dialog);
           }}
           onAttempt={clearChanged}
-          onFailed={dialogs.failureOfDialogAct(dialog, ({ error, template }: AttachFailure) => {
-            writeEnds.failed({
-              scope: 'attach template',
-              about: `attach template '${template}' to '${state.name}'`,
-              error,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onAttached={(attached) => {
             dialogs.close(dialog);
             setChanged(attached);
@@ -128,13 +124,7 @@ export function TemplatesTab({
             dialogs.close(dialog);
           }}
           onAttempt={clearChanged}
-          onFailed={dialogs.failureOfDialogAct(dialog, (error: unknown) => {
-            writeEnds.failed({
-              scope: 'edit declarations',
-              about: `edit declarations of '${dialog.attachment.template}' on '${state.name}'`,
-              error,
-            });
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onSaved={() => {
             dialogs.close(dialog);
             void refresh(state.name);

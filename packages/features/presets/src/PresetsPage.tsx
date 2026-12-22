@@ -29,9 +29,9 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
   // `list` shows the list full width; `detail` shows the split. Below 1024 it
   // collapses to the one pane the selection names.
   const pane = selected !== undefined ? 'detail' : 'list';
-  // A share the server refused once its dialog is gone stands under the header, on the
+  // A write the server refused once its dialog is gone stands under the header, on the
   // preset the person is on when it lands.
-  const { ends: shareEnds, line: shareLine } = useWriteLine(selected);
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
 
   const { listRef, detailRef } = useDetailFocus(
     selected,
@@ -45,12 +45,12 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
         eyebrow="Capabilities"
         description="Named, versioned tool presets — a base tool with fixed kwargs baked in."
       />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
       <FailedRefreshBoundary noun="presets">
         <div className="tai-split" data-pane={pane}>
           <div className="tai-split-list" ref={listRef}>
-            <PresetsList search={search} />
+            <PresetsList search={search} lineEnds={lineEnds} />
           </div>
 
           <div className="tai-split-detail">
@@ -70,7 +70,7 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
                 name={selected}
                 version={search.version}
                 headingRef={detailRef}
-                shareEnds={shareEnds}
+                lineEnds={lineEnds}
               />
             ) : (
               <Card>

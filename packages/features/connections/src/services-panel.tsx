@@ -18,6 +18,7 @@ import {
   EntityCardGrid,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   Skeleton,
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
@@ -143,13 +144,14 @@ function ListingCard({
 
 export function ServicesPanel({
   reads,
-  canConnect,
+  mayConnect,
   onConnect,
   offersOf,
   onInstall,
 }: {
   readonly reads: ConnectionsReads;
-  readonly canConnect: boolean;
+  /** Whether a service's Connect may be offered: what it opens, a connect or a reconnect. */
+  readonly mayConnect: (connector: ConnectorView) => boolean;
   readonly onConnect: (connector: ConnectorView) => void;
   /** What each service's card offers in its menu. */
   readonly offersOf: (connector: ConnectorView) => readonly ActionMenuItem[];
@@ -159,6 +161,7 @@ export function ServicesPanel({
   const { connectors, installed, listings, signInKinds } = reads;
   const wordsOf = connectionWordsOf(signInKinds);
   const listingRows = listings.status === 'ready' ? listings.data : [];
+  const services = connectors.status === 'ready' ? connectors.data : [];
   let body: ReactNode;
   if (connectors.status === 'loading') {
     body = <Skeleton height={120} />;
@@ -181,7 +184,7 @@ export function ServicesPanel({
             key={connector.id}
             connector={connector}
             words={wordsOf(connector.id)}
-            canConnect={canConnect}
+            canConnect={mayConnect(connector)}
             onConnect={onConnect}
             offers={offersOf(connector)}
           />
@@ -197,6 +200,11 @@ export function ServicesPanel({
       <h2 id={headingId} className="tai-section-title" style={{ margin: 0 }}>
         Services
       </h2>
+      {services.length > 0 && !services.some(mayConnect) ? (
+        <OutsideAccessNote>
+          Connecting a service is outside your access — it needs write access to connections.
+        </OutsideAccessNote>
+      ) : null}
       <ReadFailure lead="Could not load the agent kinds" state={signInKinds} />
       {body}
       {listings.status === 'refused' ? (

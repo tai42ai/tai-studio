@@ -3,7 +3,7 @@
  * server's refusal shows in the dialog. A delete that lands drops the template's reads and
  * hands back to the page.
  */
-import { ConfirmDialog, useApi } from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -12,13 +12,21 @@ import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from '
 export interface DeleteAgentDialogProps {
   readonly name: string;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   /** Called once the delete has landed. */
   readonly onDeleted: () => void;
 }
 
-export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialogProps): ReactNode {
+export function DeleteAgentDialog({
+  name,
+  onClose,
+  onFailed,
+  onDeleted,
+}: DeleteAgentDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = `Delete ${name}`;
   const remove = useMutation({
     mutationFn: () => api.deleteAgent(name),
     onSuccess: () => {
@@ -28,6 +36,9 @@ export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialo
       void queryClient.invalidateQueries({ queryKey: myLimitsKey });
       onDeleted();
     },
+    onError: (error) => {
+      onFailed({ error, scope, about: `delete agent ${name}` });
+    },
   });
   return (
     <ConfirmDialog
@@ -35,7 +46,7 @@ export function DeleteAgentDialog({ name, onClose, onDeleted }: DeleteAgentDialo
       confirmLabel="Delete agent"
       pendingLabel="Deleting"
       isPending={remove.isPending}
-      failure={{ error: remove.error, scope: `Delete ${name}` }}
+      failure={{ error: remove.error, scope }}
       onConfirm={() => {
         remove.mutate();
       }}

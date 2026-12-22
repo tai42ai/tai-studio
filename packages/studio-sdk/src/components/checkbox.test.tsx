@@ -31,6 +31,23 @@ describe('Checkbox', () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
+  it('held, takes no press by Space, box or label, and keeps the focus', async () => {
+    const user = userEvent.setup();
+    const onCheckedChange = vi.fn();
+    render(<Checkbox label="Accept terms" aria-disabled onCheckedChange={onCheckedChange} />);
+    const checkbox = screen.getByRole('checkbox', { name: 'Accept terms' });
+    checkbox.focus();
+    await user.keyboard(' ');
+    await user.click(checkbox);
+    await user.click(screen.getByText('Accept terms'));
+
+    expect(onCheckedChange).not.toHaveBeenCalled();
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).not.toHaveAttribute('disabled');
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+    expect(checkbox).toHaveFocus();
+  });
+
   it('takes its accessible name from aria-label when it has no visible label', () => {
     render(<Checkbox aria-label="Select worker-1" />);
     expect(screen.getByRole('checkbox', { name: 'Select worker-1' })).toBeInTheDocument();

@@ -494,7 +494,7 @@ describe('the dialog', () => {
     act(() => {
       refuse(new ApiError('You have 5 of 5 sessions open.', 429));
     });
-    const line = 'Could not open a session: You have 5 of 5 sessions open.';
+    const line = 'Could not open a session with writer: You have 5 of 5 sessions open.';
     expect(await screen.findByText(line)).toBeVisible();
     await user.click(await openButton());
     await dialog();

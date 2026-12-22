@@ -1,9 +1,10 @@
 /**
- * A people row's administrator actions: "Limits…" and "Team things…", each opening its
- * dialog over the person, and, on a row the platform holds (no accounts provider), the
- * principal's own acts in the design system's `PrincipalActionMenu`. A saved limits write
- * shows "Limits saved" on the row for three seconds. The Team things dialog's two reads and
- * the menu's roles listing are made here, on the Studio's one query client.
+ * A people row's administrator actions: "Limits…" and, for a person who holds a principal,
+ * "Team things…", each opening its dialog over the person, and, on a row the platform holds (no
+ * accounts provider), the principal's own acts in the design system's `PrincipalActionMenu`. A
+ * saved limits write shows "Limits saved" on the row for three seconds. The Team things dialog's
+ * two reads and the menu's roles listing are made here, on the Studio's one query client. A write
+ * refused once its dialog is gone is said on the page's line.
  */
 import type { MemberRow } from '@tai42/api-client';
 import {
@@ -16,6 +17,8 @@ import {
   teamThingsQuery,
   useApi,
   useCapabilities,
+  useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -30,11 +33,13 @@ function PersonTeamThings({
   name,
   owners,
   isOwn,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
   readonly owners: readonly string[];
   readonly isOwn: boolean;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -45,6 +50,7 @@ function PersonTeamThings({
       subject={{ name, owners, isOwn, told: 'owner' }}
       view={view}
       directory={directory}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -58,10 +64,12 @@ function PersonPrincipalActs({
   member,
   isOwn,
   onLanded,
+  lineEnds,
 }: {
   readonly member: MemberRow;
   readonly isOwn: boolean;
   readonly onLanded: (owed: string | null) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const [rolesNeeded, setRolesNeeded] = useState(false);
@@ -78,6 +86,7 @@ function PersonPrincipalActs({
       roles={roles}
       onRolesNeeded={setRolesNeeded}
       onLanded={onLanded}
+      lineEnds={lineEnds}
     />
   );
 }
@@ -85,13 +94,24 @@ function PersonPrincipalActs({
 export function PersonAdminActions({
   member,
   onPrincipalActLanded,
+  lineEnds,
 }: {
   readonly member: MemberRow;
-  /** A principal's own act on this row landed; `owed` is the server's text of a `503`. */
+  /**
+   * A principal's own act on this row landed; `owed` is the server's text where its completion
+   * is owed.
+   */
   readonly onPrincipalActLanded: (owed: string | null) => void;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { state } = useCapabilities();
-  const [open, setOpen] = useState<'limits' | 'team-things' | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'limits' | 'team-things' }>();
+  const { dialog } = dialogs;
+  const open = (kind: 'limits' | 'team-things'): void => {
+    lineEnds.opened();
+    dialogs.open({ kind });
+  };
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -108,47 +128,63 @@ export function PersonAdminActions({
   const owners = member.principals.map((principal) => principal.user_id);
   const isOwn = owners.some((owner) => ownsRecord(state, owner));
   const close = (): void => {
-    setOpen(null);
+    if (dialog !== null) dialogs.close(dialog);
   };
   return (
     <>
       <Button
         type="button"
         onClick={() => {
-          setOpen('limits');
+          open('limits');
         }}
       >
         Limits…
       </Button>
-      <Button
-        type="button"
-        onClick={() => {
-          setOpen('team-things');
-        }}
-      >
-        Team things…
-      </Button>
+      {owners.length > 0 ? (
+        <Button
+          type="button"
+          onClick={() => {
+            open('team-things');
+          }}
+        >
+          Team things…
+        </Button>
+      ) : null}
       {member.provider_name === null ? (
-        <PersonPrincipalActs member={member} isOwn={isOwn} onLanded={onPrincipalActLanded} />
+        <PersonPrincipalActs
+          member={member}
+          isOwn={isOwn}
+          onLanded={onPrincipalActLanded}
+          lineEnds={lineEnds}
+        />
       ) : null}
       {saved ? (
         <span role="status" className="tai-muted">
           Limits saved
         </span>
       ) : null}
-      {open === 'limits' ? (
+      {dialog?.kind === 'limits' ? (
         <LimitsDialog
+          key={dialogs.key}
           person={member.id}
           name={name}
           onSaved={() => {
-            setOpen(null);
+            close();
             setSaved(true);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />
       ) : null}
-      {open === 'team-things' ? (
-        <PersonTeamThings name={name} owners={owners} isOwn={isOwn} onClose={close} />
+      {dialog?.kind === 'team-things' ? (
+        <PersonTeamThings
+          key={dialogs.key}
+          name={name}
+          owners={owners}
+          isOwn={isOwn}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onClose={close}
+        />
       ) : null}
     </>
   );

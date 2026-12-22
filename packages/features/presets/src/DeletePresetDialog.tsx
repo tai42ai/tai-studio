@@ -19,6 +19,7 @@ import {
   toolMetaKey,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -30,11 +31,14 @@ export function DeletePresetDialog({
   name,
   conflicted,
   onClose,
+  onFailed,
   onDeleted,
 }: {
   readonly name: string;
   readonly conflicted: boolean | null;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onDeleted: () => void;
 }): ReactNode {
   const api = useApi();
@@ -43,7 +47,10 @@ export function DeletePresetDialog({
 
   const remove = useMutation({
     mutationFn: () => api.deletePreset(name),
-    onError: preview.invalidate,
+    onError: (error) => {
+      preview.invalidate();
+      onFailed({ error, scope: 'delete preset', about: `delete preset ${name}` });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: presetsListKey });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });

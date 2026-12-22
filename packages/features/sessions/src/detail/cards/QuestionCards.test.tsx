@@ -1,12 +1,13 @@
-import type { ParsedSessionEvent } from '@tai42/api-client';
+import { apiRoutes, type MeProjection, type ParsedSessionEvent } from '@tai42/api-client';
 import { FailedRefreshBoundary } from '@tai42/studio-sdk';
+import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithProviders } from '../../test-utils';
+import { renderWithProviders, sessionsProjection } from '../../test-utils';
 import { EMPTY_TIMELINE, foldSessionEvents, replayedTimeline, type Timeline } from '../fold';
 import { sessionFrame } from '../fold/test-utils';
 import { QuestionCards } from './QuestionCards';
@@ -52,14 +53,19 @@ function Detail({ timeline }: { readonly timeline: Timeline }): ReactNode {
   );
 }
 
+/** A session admitting every write. */
+const ADMIN: MeProjection = { ...sessionsProjection('GET', 'POST'), admin: true };
+
 /** Mount the detail; `show` hands it the session's next timeline. */
 async function open(
   inbox: Inbox,
   timeline: Timeline = EMPTY_TIMELINE,
   client: Parameters<typeof renderWithProviders>[1]['client'] = {},
+  projection: MeProjection = ADMIN,
 ) {
   const { rerender } = renderWithProviders(<Detail timeline={timeline} />, {
     client: { ...inbox.client, ...client },
+    projection,
   });
   const show = (next: Timeline): Promise<void> =>
     settle(() => {
@@ -257,7 +263,59 @@ describe('an answer', () => {
   });
 });
 
+describe("what the session's grants offer", () => {
+  const OUTSIDE = 'Answering this question is outside your access.';
+  const READER = sessionsProjection('GET');
+
+  it('a reader sees the question and a line for its answer', async () => {
+    await open(scriptedInbox(question('a')), log(asked('a')), {}, READER);
+    await settle();
+    expect(within(cardOf('a')).getByText('Question a')).toBeInTheDocument();
+    expect(within(cardOf('a')).getByText(OUTSIDE)).toBeInTheDocument();
+    expect(within(cardOf('a')).queryByRole('textbox')).toBeNull();
+  });
+
+  it('a session admitting the answer alone is offered it', async () => {
+    const { path, method } = apiRoutes.post_api_interactions_interaction_id_answer;
+    await open(
+      scriptedInbox(question('a')),
+      log(asked('a')),
+      {},
+      {
+        ...READER,
+        routes: [...READER.routes, { path, methods: [method] }],
+      },
+    );
+    await settle();
+    expect(answerOf('a')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).toBeNull();
+  });
+
+  it('a reader keeps the link of an external question', async () => {
+    const link = question('a', {
+      answer_format: 'external',
+      format_payload: { url: 'https://example.com/sign' },
+    });
+    await open(scriptedInbox(link), log(asked('a')), {}, READER);
+    await settle();
+    expect(within(cardOf('a')).getByRole('link')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).toBeNull();
+  });
+});
+
 describe('the focus', () => {
+  it("moves to the answer of a card drawn before the session's access was known", async () => {
+    const me = deferred<MeProjection>();
+    await open(scriptedInbox(question('a')), log(asked('a')), { getMe: () => me.promise });
+    await settle();
+    expect(cardIds()).toEqual(['a']);
+    expect(document.body).toHaveFocus();
+    await settle(() => {
+      me.resolve(ADMIN);
+    });
+    expect(answerOf('a')).toHaveFocus();
+  });
+
   it('ends on the newest card of the first read', async () => {
     await open(scriptedInbox(question('a'), question('b')), log(asked('a'), asked('b')));
     await settle();

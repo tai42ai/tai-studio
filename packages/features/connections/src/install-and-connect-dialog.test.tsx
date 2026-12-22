@@ -13,7 +13,6 @@ import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { GENERIC_WORDS } from './connection-words';
 import { EVERYONE, InstallAndConnectDialog, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import { SERVICES_EMPTY } from './services-panel';
 import {
   connection,
@@ -29,12 +28,13 @@ import {
   makeClient,
   makeFakePopup,
   postMessageFrom,
+  readsDelivered,
   renderWithProviders,
   searchPage,
   signedIn,
   trustedCallback,
 } from './test-utils';
-import { renderPage, theirs } from './test-utils-page';
+import { renderPage, returnSignIn, signInFailed, stashSignIn, theirs } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -44,18 +44,8 @@ afterEach(() => {
 
 /** Arrive back from a blocked popup's sign-in with "Everyone" chosen: the stash and the forwarded result. */
 function arriveWithPendingShare(): void {
-  window.sessionStorage.setItem(
-    OAUTH_REDIRECT_STORAGE_KEY,
-    JSON.stringify({
-      path: '/connections',
-      flow: { connector: 'acme_mail', ask: null, pendingAct: { kind: 'share' } },
-    }),
-  );
-  window.history.replaceState(
-    null,
-    '',
-    `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-  );
+  stashSignIn('/connections', 'acme_mail', null, { kind: 'share' });
+  returnSignIn();
 }
 
 describe('install and connect on the redirect path', () => {
@@ -78,18 +68,8 @@ describe('install and connect on the redirect path', () => {
   });
 
   it('makes no share where the stash carries no pending act', async () => {
-    window.sessionStorage.setItem(
-      OAUTH_REDIRECT_STORAGE_KEY,
-      JSON.stringify({
-        path: '/connections',
-        flow: { connector: 'acme_mail', ask: null, pendingAct: null },
-      }),
-    );
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    stashSignIn('/connections', 'acme_mail', null);
+    returnSignIn();
     const shareConnection = vi.fn();
     renderPage({ completeOAuth: vi.fn().mockResolvedValue(signedIn('mail-1')), shareConnection });
     expect(await screen.findByText('Connected.')).toBeInTheDocument();
@@ -213,7 +193,8 @@ describe('install and connect', () => {
       installMarketplacePlugin: vi.fn().mockResolvedValue({ ...receipt, reload }),
     });
     const dialog = await installMail();
-    expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
+    expect(screen.getAllByText('serve-a')).toHaveLength(1);
+    expect(screen.queryByText('Acme Mail was installed.')).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
     expect(await within(dialog).findByLabelText('Key *')).toBeInTheDocument();
     expect(within(dialog).getAllByText('serve-a')).toHaveLength(1);
@@ -334,8 +315,11 @@ describe('install and connect', () => {
         onConnected={onConnected}
         onFinished={onFinished}
         onShareFailed={vi.fn()}
+        onConnectFailed={vi.fn()}
         onNotConnected={vi.fn()}
+        onInstallDone={vi.fn()}
         onInstallFailed={vi.fn()}
+        onInstallReloadShort={vi.fn()}
         onClose={vi.fn()}
       />,
       {
@@ -407,6 +391,31 @@ describe('install and connect', () => {
     expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
   });
 
+  it("ends a failed sign-in's notice as its connection is made, which a refused share does not bring back", async () => {
+    returnSignIn();
+    const completion = deferred<unknown>();
+    renderInstallScene({
+      completeOAuth: vi.fn().mockReturnValue(completion.promise),
+      startConnect: vi.fn().mockResolvedValue(made),
+      shareConnection: vi.fn().mockRejectedValue(new Error('share refused')),
+    });
+    const dialog = await installMail();
+    await act(async () => {
+      completion.resolve({ kind: 'failed', reason: 'denied' });
+      await completion.promise;
+    });
+    const notice = await screen.findByText('Sign-in failed');
+    expect(dialog).not.toContainElement(notice);
+    await connectForEveryone(dialog);
+    expect(await within(dialog).findByText(/share refused/)).toBeInTheDocument();
+    expect(screen.getAllByText(/share refused/)).toHaveLength(1);
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    await cancelDialog(dialog);
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.queryByText(/share refused/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+  });
+
   it("whose share the server refused after its Cancel stands under the list's header", async () => {
     const share = deferred<unknown>();
     const shareConnection = vi.fn().mockReturnValue(share.promise);
@@ -470,23 +479,71 @@ describe('install and connect', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  /** Open Install and connect on Acme Mail, press Install, Cancel, then the install is refused with `error`. */
-  async function refuseInstallAfterCancel(error: unknown): Promise<void> {
+  /** Open Install and connect on Acme Mail, press Install, Cancel, then `end` the install. */
+  async function endInstallAfterCancel(
+    end: (install: ReturnType<typeof deferred<unknown>>) => void,
+    overrides: Parameters<typeof renderPage>[0] = {},
+  ): Promise<void> {
     const install = deferred<unknown>();
-    renderInstallScene({ installMarketplacePlugin: vi.fn().mockReturnValue(install.promise) });
+    renderInstallScene({
+      installMarketplacePlugin: vi.fn().mockReturnValue(install.promise),
+      ...overrides,
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Install and connect Acme Mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Install and connect Acme Mail' });
     fireEvent.click(await within(dialog).findByRole('button', { name: /^Install/ }));
     await cancelDialog(dialog);
     await act(async () => {
-      install.reject(error);
+      end(install);
       await install.promise.catch(() => undefined);
     });
+    await readsDelivered();
   }
+
+  const refuseInstallAfterCancel = (error: unknown): Promise<void> =>
+    endInstallAfterCancel((install) => {
+      install.reject(error);
+    });
+
+  it("whose install went through after its Cancel with a reload that fell short is reported under the list's header", async () => {
+    const receipt = installReceipt();
+    await endInstallAfterCancel((install) => {
+      install.resolve({
+        ...receipt,
+        reload: { ...receipt.reload, awaiting_respawn: [{ name: 'serve-a', keys: ['TAI_KEY'] }] },
+      });
+    });
+    const said = screen.getByText('Acme Mail was installed.');
+    expect(follows(screen.getByRole('heading', { name: 'Connections' }), said)).toBe(true);
+    expect(screen.getByText('serve-a')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('whose install went through whole after its Cancel says nothing', async () => {
+    await endInstallAfterCancel((install) => {
+      install.resolve(installReceipt());
+    });
+    expect(screen.queryByText(/was installed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('whose install went through whole after its Cancel ends the line before it and says nothing', async () => {
+    returnSignIn();
+    await endInstallAfterCancel(
+      (install) => {
+        expect(screen.getByText('denied')).toBeInTheDocument();
+        install.resolve(installReceipt());
+      },
+      { completeOAuth: signInFailed() },
+    );
+    expect(screen.queryByText('denied')).not.toBeInTheDocument();
+    expect(screen.queryByText(/was installed/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 
   it("whose install the server refused after its Cancel stands under the list's header", async () => {
     await refuseInstallAfterCancel(new Error('install refused'));
-    const failure = await screen.findByText(/install refused/);
+    const failure = await screen.findByText('Could not install Acme Mail: install refused');
     expect(follows(screen.getByRole('heading', { name: 'Connections' }), failure)).toBe(true);
   });
 

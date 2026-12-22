@@ -6,7 +6,7 @@
  * flag, so it surfaces loudly. Every upload failure is a loud inline message, never swallowed.
  */
 import type { StateDeclarationBody } from '@tai42/api-client';
-import { useApi } from '@tai42/studio-sdk';
+import { useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 
 import type { UploadSelection } from './readUploadSelection';
@@ -28,7 +28,7 @@ function documentKind(body: Record<string, unknown>): {
   throw new Error('This file has no `kind` — expected state or state-template.');
 }
 
-export function useStateUpload(): StateUpload {
+export function useStateUpload(writeEnds: WriteLineEnds): StateUpload {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
   const install = useTemplateInstall();
@@ -56,11 +56,13 @@ export function useStateUpload(): StateUpload {
   };
 
   const input = useUploadInput({
+    writeEnds,
     onAttempt: install.clearInstalled,
     handle: async (selection) => {
       const { name, kind } = documentKind(selection.document);
-      if (kind === 'state-template') await install.installTemplate(name, selection);
-      else await putState(name, selection);
+      if (kind === 'state-template') return install.installTemplate(name, selection);
+      await putState(name, selection);
+      return null;
     },
   });
 

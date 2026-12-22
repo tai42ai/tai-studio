@@ -52,6 +52,8 @@ export type { FormReadiness, HoldFormReady } from './form-readiness';
 export { FormReadyScope, useFormReadiness } from './form-readiness';
 export type { FormChoice, FormChoiceLists, FormValueUpdate } from './offered-choices';
 export { isArraySchema, schemaWithSendOptions, withFoldedUpdate } from './offered-choices';
+export type { FormValueChange, OpenFormValue } from './open-form-value';
+export { useOpenFormValue } from './open-form-value';
 export type { FieldElement, PageElement, PageElementRun } from './page-elements';
 export {
   displayBlocksOf,

@@ -211,6 +211,78 @@ describe('FolderPicker', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('keeps the focus on Create while the folder is created, and creates once', async () => {
+    const user = userEvent.setup();
+    let refuse: (error: Error) => void = () => undefined;
+    const onCreateFolder = vi.fn(
+      () =>
+        new Promise<string>((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    render(
+      <FolderPicker
+        value={null}
+        onChange={vi.fn()}
+        folders={FOLDERS}
+        onCreateFolder={onCreateFolder}
+        unfiledLabel="No folder"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'New folder' }));
+    const create = screen.getByRole('button', { name: 'Create' });
+    expect(create).toBeDisabled();
+    await user.type(screen.getByLabelText('New folder name'), 'Nordics');
+    create.focus();
+    await user.keyboard('{Enter}');
+
+    expect(create).not.toHaveAttribute('disabled');
+    expect(create).toHaveAttribute('aria-disabled', 'true');
+    expect(create).toHaveAccessibleName('Creating…');
+    expect(create).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onCreateFolder).toHaveBeenCalledTimes(1);
+
+    refuse(new Error('conflict'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('conflict');
+    expect(create).toHaveAccessibleName('Create');
+    expect(create).toHaveFocus();
+  });
+
+  it('keeps the focus in the name field when Enter creates, and creates once', async () => {
+    const user = userEvent.setup();
+    let refuse: (error: Error) => void = () => undefined;
+    const onCreateFolder = vi.fn(
+      () =>
+        new Promise<string>((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    render(
+      <FolderPicker
+        value={null}
+        onChange={vi.fn()}
+        folders={FOLDERS}
+        onCreateFolder={onCreateFolder}
+        unfiledLabel="No folder"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'New folder' }));
+    const name = screen.getByLabelText('New folder name');
+    await user.type(name, 'Nordics{Enter}');
+    expect(name).not.toHaveAttribute('disabled');
+    expect(name).toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+    await user.keyboard('x{Enter}');
+    expect(name).toHaveValue('Nordics');
+    expect(onCreateFolder).toHaveBeenCalledTimes(1);
+
+    refuse(new Error('conflict'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('conflict');
+    expect(name).not.toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+  });
+
   it('offers no create without a creator', () => {
     render(
       <FolderPicker value={null} onChange={vi.fn()} folders={FOLDERS} unfiledLabel="No folder" />,

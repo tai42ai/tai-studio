@@ -164,10 +164,13 @@ function RunDetail({ runId }: { readonly runId: string }): ReactNode {
 export function BackgroundRuns({
   toolName,
   activeRunId,
+  canStart,
 }: {
   readonly toolName: string;
   /** The most recently submitted run — auto-selected so its poll shows at once. */
   readonly activeRunId?: string;
+  /** Whether the host offers Run in background. */
+  readonly canStart: boolean;
 }): ReactNode {
   const api = useApi();
   const [selectedRunId, setSelectedRunId] = useState<string | undefined>(activeRunId);
@@ -202,7 +205,9 @@ export function BackgroundRuns({
         ) : recent.data.length === 0 ? (
           <EmptyState
             title="No background runs yet"
-            description="Run this tool in the background to see its runs here."
+            description={
+              canStart ? 'Run this tool in the background to see its runs here.' : undefined
+            }
           />
         ) : (
           <div className="tai-stack tai-stack-2">

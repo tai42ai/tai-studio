@@ -1,4 +1,5 @@
 import type { ApiClient, MemberRow, PersonLimits } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,9 +57,16 @@ function renderActions(overrides: Partial<ApiClient> = {}) {
     listMembers: vi.fn().mockResolvedValue({ members: [MEMBER], invites: [] }),
     ...overrides,
   } as unknown as ApiClient;
-  render(<PersonAdminActions member={MEMBER} onPrincipalActLanded={vi.fn()} />, {
-    wrapper: wrapper(client, adminProjection()),
-  });
+  render(
+    <PersonAdminActions
+      member={MEMBER}
+      onPrincipalActLanded={vi.fn()}
+      lineEnds={{ opened: vi.fn(), failed: vi.fn() }}
+    />,
+    {
+      wrapper: wrapper(client, adminProjection()),
+    },
+  );
   return client;
 }
 
@@ -104,5 +112,23 @@ describe('PersonAdminActions', () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(screen.queryByText('Limits saved')).toBeNull();
+  });
+});
+
+describe('PersonAdminActions — a limits save that lands after its dialog was cancelled', () => {
+  it('leaves the dialog opened since, and says the limits were saved', async () => {
+    const save = heldWrite();
+    renderActions({ setLimits: save.write });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: 'Limits…' }));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Team things…' }));
+
+    await save.land(LIMITS);
+    expect(
+      screen.getByRole('dialog', { name: 'Team things of alice@example.com' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Limits saved')).toBeInTheDocument();
   });
 });

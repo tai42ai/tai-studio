@@ -28,11 +28,11 @@ import type { TemplatedText } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
 import { Field } from './field';
+import { type KeyValueRow, objectToKeyValueRows } from './key-value-rows';
 import {
   initialMode,
-  type KwargRow,
   type Mode,
-  objectToRows,
+  sourcelessOmission,
   templatedValueFrom,
 } from './templated-text-kwargs';
 import { KwargsEditor, ReadOnlyKwargs } from './templated-text-kwargs-editor';
@@ -102,6 +102,11 @@ export interface TemplatedTextFieldProps {
   readonly storagePresenceLoading?: boolean;
   /** Supply a custom inline-content editor (jq, rich text); defaults to a textarea. */
   readonly renderInline?: (props: TemplatedTextInlineProps) => ReactNode;
+  /**
+   * Whether an inline source takes render parameters (the default). Where it does not, their
+   * editor stands for a stored source alone.
+   */
+  readonly inlineTakesKwargs?: boolean;
   /** Help for the stored-template picker, shown under it and announced as its description. */
   readonly storedDescription?: string;
   readonly disabled?: boolean;
@@ -131,6 +136,7 @@ export function TemplatedTextField({
   storageAbsent = false,
   storagePresenceLoading = false,
   renderInline,
+  inlineTakesKwargs = true,
   storedDescription,
   disabled = false,
   placeholder,
@@ -138,13 +144,15 @@ export function TemplatedTextField({
   const [mode, setMode] = useState<Mode>(() => initialMode(value));
   const [inlineDraft, setInlineDraft] = useState(() => value?.content ?? '');
   const [storedDraft, setStoredDraft] = useState(() => value?.id ?? '');
-  const [kwargsRows, setKwargsRows] = useState<KwargRow[]>(() => objectToRows(value?.kwargs));
+  const [kwargsRows, setKwargsRows] = useState<KeyValueRow[]>(() =>
+    objectToKeyValueRows(value?.kwargs),
+  );
 
   const emit = (
     nextMode: Mode,
     nextInline: string,
     nextStored: string,
-    nextKwargs: readonly KwargRow[],
+    nextKwargs: readonly KeyValueRow[],
   ): void => {
     onChange(templatedValueFrom(nextMode, nextInline, nextStored, nextKwargs, required));
   };
@@ -164,7 +172,7 @@ export function TemplatedTextField({
     emit('stored', inlineDraft, next, kwargsRows);
   };
 
-  const changeKwargs = (next: KwargRow[]): void => {
+  const changeKwargs = (next: KeyValueRow[]): void => {
     setKwargsRows(next);
     emit(mode, inlineDraft, storedDraft, next);
   };
@@ -211,9 +219,15 @@ export function TemplatedTextField({
       {source}
       {showsReadOnlyStored ? (
         <ReadOnlyKwargs label={label} rows={kwargsRows} />
-      ) : (
-        <KwargsEditor label={label} rows={kwargsRows} disabled={disabled} onChange={changeKwargs} />
-      )}
+      ) : mode === 'stored' || inlineTakesKwargs ? (
+        <KwargsEditor
+          label={label}
+          rows={kwargsRows}
+          omission={sourcelessOmission(value, mode, kwargsRows)}
+          disabled={disabled}
+          onChange={changeKwargs}
+        />
+      ) : null}
     </Field>
   );
 }

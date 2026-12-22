@@ -2,6 +2,7 @@
  * The hook and trigger-link rows' ownership: the visibility and Disabled badges, the
  * owner's acts (another person's row offers none), and the share each sends.
  */
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,8 +13,8 @@ import {
   fullProjection,
   hook,
   renderWithProviders,
+  scopedProjection,
   triggerLink,
-  unheldShareEnds,
 } from './test-utils';
 import { TriggerLinksList } from './TriggerLinksList';
 
@@ -28,7 +29,7 @@ const hookListing = (...items: ReturnType<typeof hook>[]) =>
 
 describe('HooksList — ownership', () => {
   it("badges visibility and Disabled, and offers the owner's acts on their hook alone", async () => {
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client: {
         listHooks: hookListing(
           hook({ name: 'mine' }),
@@ -49,11 +50,20 @@ describe('HooksList — ownership', () => {
     expect(within(theirs).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('offers an owner whose role only reads hooks no act', async () => {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
+      client: { listHooks: hookListing(hook({ name: 'mine' })) },
+      projection: accountSessionProjection({ routes: [{ path: '/api/hooks', methods: ['GET'] }] }),
+    });
+
+    expect(within(await rowOf('mine')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shares a hook with everyone, then reloads the hooks', async () => {
     const user = userEvent.setup();
     const shareHook = vi.fn().mockResolvedValue({});
     const listHooks = hookListing(hook({ name: 'mine' }));
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client: { listHooks, shareHook, listPrincipals: vi.fn().mockResolvedValue([]) },
       projection: accountSessionProjection(),
     });
@@ -73,7 +83,7 @@ describe('HooksList — ownership', () => {
   it('unshares a shared hook through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareHook = vi.fn().mockResolvedValue({});
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client: {
         listHooks: hookListing(hook({ name: 'mine', shared_with: '*' })),
         unshareHook,
@@ -94,7 +104,7 @@ describe('HooksList — ownership', () => {
 
 describe('TriggerLinksList — ownership', () => {
   it("offers Share… and Revoke on the caller's link and none on another person's", async () => {
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client: {
         listTriggerLinks: vi.fn().mockResolvedValue({
           items: [
@@ -120,10 +130,25 @@ describe('TriggerLinksList — ownership', () => {
     expect(within(theirs).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('offers an owner whose role only reads trigger links no act', async () => {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: {
+        listTriggerLinks: vi
+          .fn()
+          .mockResolvedValue({ items: [triggerLink({ name: 'mine' })], total: 1 }),
+      },
+      projection: scopedProjection({
+        routes: [{ path: '/api/hooks/trigger-links', methods: ['GET'] }],
+      }),
+    });
+
+    expect(within(await rowOf('mine')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('shares a trigger link with everyone through its share door', async () => {
     const user = userEvent.setup();
     const shareTriggerLink = vi.fn().mockResolvedValue({});
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client: {
         listTriggerLinks: vi
           .fn()
@@ -146,7 +171,7 @@ describe('TriggerLinksList — ownership', () => {
   it('unshares a shared trigger link through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareTriggerLink = vi.fn().mockResolvedValue({});
-    renderWithProviders(<TriggerLinksList shareEnds={unheldShareEnds} />, {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
       client: {
         listTriggerLinks: vi.fn().mockResolvedValue({
           items: [triggerLink({ name: 'mine', shared_with: '*' })],

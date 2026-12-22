@@ -30,7 +30,7 @@ export interface HooksTableProps {
   readonly hooks: HookList;
   /** The hook a deep link points at, if any. */
   readonly highlight: string | undefined;
-  /** Whether the caller owns a hook: its edit, share and delete are offered. */
+  /** Whether the caller owns a hook: its session target is read against their sessions. */
   readonly owned: (hook: HookParams) => boolean;
   readonly onEdit: (hook: HookParams) => void;
   readonly onShare: (hook: HookParams) => void;
@@ -75,7 +75,6 @@ export function HooksTable({
                 hook={hook}
                 session={sessionTargets.targetOf(hook)}
                 door={topicDoor(doors, hook.topic)}
-                owned={owned(hook)}
                 onEdit={onEdit}
                 onShare={onShare}
                 onDelete={onDelete}

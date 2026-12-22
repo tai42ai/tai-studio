@@ -2,10 +2,21 @@
  * The Connections screen's model, pure: which connections each part lists, the
  * record a service's Connect opens Reconnect over, the shared connection a share
  * replaces, the marketplace listings an administrator may install and connect,
- * whether an installed service carries a connector, and the names a row shows.
+ * whether a Connect may be offered, whether an installed service carries a connector, and
+ * the names a row shows.
  */
-import type { ConnectionView, ConnectorView, MarketplaceSearchRow } from '@tai42/api-client';
-import { ownConnectionOf } from '@tai42/studio-sdk';
+import {
+  apiRoutes,
+  type ConnectionView,
+  type ConnectorView,
+  type MarketplaceSearchRow,
+} from '@tai42/api-client';
+import {
+  type CapabilityState,
+  coversOwnerAct,
+  coversWrite,
+  ownConnectionOf,
+} from '@tai42/studio-sdk';
 
 import type { ConnectSubject } from './use-connect-flow';
 import type { ReadState } from './use-connections-reads';
@@ -49,6 +60,22 @@ export function connectSubjectOf(
   return record === null
     ? { mode: 'connect', connector }
     : { mode: 'reconnect', connector, connection: record };
+}
+
+/**
+ * Whether the session may be offered `subject`: its access reaches the route the subject's
+ * dialog sends, Reconnect being the connection's owner's alone.
+ */
+export function mayOffer(state: CapabilityState, subject: ConnectSubject): boolean {
+  if (subject.mode === 'reconnect') {
+    return coversOwnerAct(
+      state,
+      subject.connection.owner,
+      apiRoutes.post_api_connections_connection_id_reconnect,
+    );
+  }
+  const { path, method } = apiRoutes.post_api_connections_start;
+  return coversWrite(state, path, method);
 }
 
 /**

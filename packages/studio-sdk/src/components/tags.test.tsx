@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TagChipsProps, TagsInputProps } from '../index';
@@ -206,5 +207,21 @@ describe('TagsInput', () => {
     // …and inside a Field with no aria-label, the Field still names it (the prop
     // is optional and its absence changes nothing about the wrapped case).
     expect(input.tagName).toBe('INPUT');
+  });
+
+  it('moves the focus to the next tag as one is removed, then to the last, then to Add', async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [tags, setTags] = useState(['alpha', 'beta', 'gamma']);
+      return <TagsInput value={tags} onChange={setTags} aria-label="Tags" />;
+    }
+    render(<Host />);
+    screen.getByRole('button', { name: 'Remove tag beta' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove tag gamma' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove tag alpha' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Add tag' })).toHaveFocus();
   });
 });

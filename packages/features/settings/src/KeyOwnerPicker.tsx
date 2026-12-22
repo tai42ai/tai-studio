@@ -4,23 +4,32 @@
  * service principal…" entry that reveals the inline create sub-form. The chosen
  * principal is lifted to the caller as a {@link PrincipalRef} — the owner the mint
  * body names. The list is admin-only and fetched with {@link principalsQuery}; an inline
- * create reads it again.
+ * create reads it again. A create refused after its form was left is said under the picker, and
+ * told to the dialog's host, which says it once the dialog is gone. The text of a create that
+ * landed and did not finish is said the same way, the new owner then to be picked from the list.
  */
 import type { Principal, PrincipalRef } from '@tai42/api-client';
 import {
   CreatePrincipalForm,
   errorMessage,
   ErrorState,
+  OwedCompletionLine,
   principalsQuery,
   readAgainAfterPrincipalCreated,
   rolesQuery,
   Select,
   type SelectOption,
   useApi,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  useToldOnceGone,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
+
+import { useNestedWriteLine } from './use-nested-write-line';
 
 /** The sentinel option value that opens the inline create sub-form. */
 const CREATE_VALUE = '__create-service-principal__';
@@ -45,19 +54,29 @@ export function KeyOwnerPicker({
   value,
   describedBy,
   onChange,
+  onOwed,
+  onFailed,
 }: {
   readonly selfPrincipal: PrincipalRef | null;
   readonly value: PrincipalRef | null;
   /** The id of the hint that describes the picker, wired as its `aria-describedby`. */
   readonly describedBy?: string;
   readonly onChange: (principal: PrincipalRef | null) => void;
+  /** Told the server's text of a create that landed and did not finish, once the picker is gone. */
+  readonly onOwed: (text: string) => void;
+  /** Told a refused create whose form is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const principals = useQuery(principalsQuery(api));
-  const [showCreate, setShowCreate] = useState(false);
+  const creates = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog: creating } = creates;
+  const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
+  const [owed, setOwed] = useState<string | null>(null);
+  const owedOnceGone = useToldOnceGone(onOwed);
   useRegisterRefreshableRead(principals);
-  const roles = useQuery({ ...rolesQuery(api), enabled: showCreate });
+  const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
 
   if (principals.isLoadingError) {
     return (
@@ -102,25 +121,42 @@ export function KeyOwnerPicker({
         placeholder={principals.isPending ? 'Loading principals…' : 'Select a principal'}
         onValueChange={(next) => {
           if (next === CREATE_VALUE) {
-            setShowCreate(true);
+            lineEnds.opened();
+            creates.open({ kind: 'create' });
             return;
           }
-          setShowCreate(false);
+          if (creating !== null) creates.close(creating);
           onChange(known.get(next)?.ref ?? null);
         }}
       />
-      {showCreate ? (
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
+      {creating !== null ? (
         <CreatePrincipalForm
+          key={creates.key}
           kind="service"
           label="Create a service principal"
           roles={roles}
           onCreated={(principal) => {
-            setShowCreate(false);
-            onChange(toRef(principal));
+            // A person who left the form before the answer keeps the owner they chose.
+            if (creates.close(creating)) onChange(toRef(principal));
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
+          onOwed={(text) => {
+            creates.close(creating);
+            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
+              setOwed(text);
+              owedOnceGone(text);
+            });
+          }}
+          onFailed={creates.failureOfDialogAct(creating, lineEnds.failed)}
           onCancel={() => {
-            setShowCreate(false);
+            creates.close(creating);
           }}
         />
       ) : null}

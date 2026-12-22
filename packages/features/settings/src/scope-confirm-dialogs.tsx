@@ -1,9 +1,9 @@
 /**
  * The four access-control mapper confirm dialogs — delete scope, remove last URL,
- * pin public, unpin public — and the host that renders whichever the mapper has
- * armed. Each names the cascade its mutation triggers and surfaces its error inline.
+ * pin public, unpin public — and the host that renders whichever the mapper holds
+ * open. Each names the cascade its mutation triggers and surfaces its error inline.
  */
-import { ConfirmDialog, useApi } from '@tai42/studio-sdk';
+import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -12,19 +12,26 @@ import { invalidateMapperKeys } from './scope-mapping';
 export function DeleteScopeDialog({
   scopeId,
   itemCount,
+  onFailed,
   onClose,
 }: {
   readonly scopeId: string;
   readonly itemCount: number;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'delete scope';
   const mutation = useMutation({
     mutationFn: () => api.removeScope(scopeId),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
       onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: `delete scope ${scopeId}` });
     },
   });
   return (
@@ -33,7 +40,7 @@ export function DeleteScopeDialog({
       confirmLabel="Delete scope"
       pendingLabel="Deleting"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'delete scope' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -51,19 +58,26 @@ export function DeleteScopeDialog({
 export function RemoveLastUrlDialog({
   scopeId,
   url,
+  onFailed,
   onClose,
 }: {
   readonly scopeId: string;
   readonly url: string;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'remove last URL';
   const mutation = useMutation({
     mutationFn: () => api.removeUrlFromScope({ url }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
       onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: `remove ${url} from scope ${scopeId}` });
     },
   });
   return (
@@ -72,7 +86,7 @@ export function RemoveLastUrlDialog({
       confirmLabel="Remove URL"
       pendingLabel="Removing"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'remove last URL' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -90,19 +104,26 @@ export function RemoveLastUrlDialog({
 export function PinPublicDialog({
   url,
   pattern,
+  onFailed,
   onClose,
 }: {
   readonly url: string;
   readonly pattern?: string;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'pin route public';
   const mutation = useMutation({
     mutationFn: () => api.pinRoutePublic(pattern === undefined ? { url } : { url, pattern }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, false);
       onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: `pin ${url} public` });
     },
   });
   return (
@@ -111,7 +132,7 @@ export function PinPublicDialog({
       confirmLabel="Pin public"
       pendingLabel="Pinning"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'pin route public' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -128,18 +149,25 @@ export function PinPublicDialog({
 
 export function UnpinPublicDialog({
   url,
+  onFailed,
   onClose,
 }: {
   readonly url: string;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const scope = 'unpin public route';
   const mutation = useMutation({
     mutationFn: () => api.unpinPublicRoute(url),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, false);
       onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: `unpin ${url}` });
     },
   });
   return (
@@ -148,7 +176,7 @@ export function UnpinPublicDialog({
       confirmLabel="Unpin"
       pendingLabel="Unpinning"
       isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'unpin public route' }}
+      failure={{ error: mutation.error, scope }}
       onConfirm={() => {
         mutation.mutate();
       }}
@@ -162,45 +190,60 @@ export function UnpinPublicDialog({
   );
 }
 
-/** The confirm-dialog targets the mapper can arm; at most one is open at a time. */
-export interface MapperConfirmTargets {
-  readonly pin: { url: string; pattern?: string } | null;
-  readonly unpin: string | null;
-  readonly lastUrl: { scopeId: string; url: string } | null;
-  readonly delete: { scopeId: string; itemCount: number } | null;
-}
+/** The confirm the mapper holds open. */
+export type MapperDialog =
+  | { readonly kind: 'pin'; readonly url: string; readonly pattern?: string }
+  | { readonly kind: 'unpin'; readonly url: string }
+  | { readonly kind: 'last-url'; readonly scopeId: string; readonly url: string }
+  | { readonly kind: 'delete'; readonly scopeId: string; readonly itemCount: number };
 
-/**
- * Render whichever mapper confirm the caller has armed. At most one target is set at
- * a time; `onClose` clears them all.
- */
-export function MapperConfirmDialogs({
-  targets,
-  onClose,
+/** The confirm the mapper holds open, and where its refusal lands: in the confirm while it is
+ *  open, on the page's line once it is gone. */
+export function MapperConfirmDialog({
+  dialogs,
+  lineEnds,
 }: {
-  readonly targets: MapperConfirmTargets;
-  readonly onClose: () => void;
+  readonly dialogs: ReturnType<typeof useOpenDialog<MapperDialog>>;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  return (
-    <>
-      {targets.pin !== null ? (
-        <PinPublicDialog url={targets.pin.url} pattern={targets.pin.pattern} onClose={onClose} />
-      ) : null}
-      {targets.unpin !== null ? <UnpinPublicDialog url={targets.unpin} onClose={onClose} /> : null}
-      {targets.lastUrl !== null ? (
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
+  switch (dialog.kind) {
+    case 'pin':
+      return (
+        <PinPublicDialog
+          key={key}
+          url={dialog.url}
+          pattern={dialog.pattern}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+    case 'unpin':
+      return <UnpinPublicDialog key={key} url={dialog.url} onFailed={onFailed} onClose={close} />;
+    case 'last-url':
+      return (
         <RemoveLastUrlDialog
-          scopeId={targets.lastUrl.scopeId}
-          url={targets.lastUrl.url}
-          onClose={onClose}
+          key={key}
+          scopeId={dialog.scopeId}
+          url={dialog.url}
+          onFailed={onFailed}
+          onClose={close}
         />
-      ) : null}
-      {targets.delete !== null ? (
+      );
+    case 'delete':
+      return (
         <DeleteScopeDialog
-          scopeId={targets.delete.scopeId}
-          itemCount={targets.delete.itemCount}
-          onClose={onClose}
+          key={key}
+          scopeId={dialog.scopeId}
+          itemCount={dialog.itemCount}
+          onFailed={onFailed}
+          onClose={close}
         />
-      ) : null}
-    </>
-  );
+      );
+  }
 }

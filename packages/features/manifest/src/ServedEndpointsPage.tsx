@@ -12,9 +12,11 @@
  *    a SILENT-SWAP upsert server-side, so a slug that already exists is flagged and
  *    the replacement is confirmed before the write.
  *
- * Every mutation invalidates `subMcpKey` so the list re-fetches.
+ * Each control is drawn where the caller's grant reaches its route; the create card says so in
+ * its form's place where it does not. Every mutation invalidates `subMcpKey` so the list
+ * re-fetches.
  */
-import type { SubMcpMount } from '@tai42/api-client';
+import { apiRoutes, type SubMcpMount } from '@tai42/api-client';
 import type { PageProps, RadioOption } from '@tai42/studio-sdk';
 import {
   Badge,
@@ -28,6 +30,7 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   Field,
+  OutsideAccessNote,
   PageHeader,
   RadioGroup,
   ScrollRegion,
@@ -41,6 +44,7 @@ import {
   THead,
   TR,
   useApi,
+  useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -107,7 +111,8 @@ function SubMcpList({
   onDelete,
 }: {
   entries: readonly [string, SubMcpMount][];
-  onDelete: (slug: string) => void;
+  /** Deletes one server, or `null` where the caller may not. */
+  onDelete: ((slug: string) => void) | null;
 }): ReactNode {
   return (
     <ScrollRegion label="Sub-MCP servers">
@@ -151,7 +156,7 @@ function SubMcpList({
                 </div>
               </TD>
               <TD>
-                <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />
+                {onDelete === null ? null : <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />}
               </TD>
             </TR>
           ))}
@@ -279,7 +284,8 @@ function CreateSubMcpForm(): ReactNode {
   );
 }
 
-function SubMcpListSection(): ReactNode {
+function SubMcpListSection({ canCreate }: { readonly canCreate: boolean }): ReactNode {
+  const canDelete = useCanWrite(apiRoutes.delete_api_sub_mcp_slug.path, 'DELETE');
   const api = useApi();
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -304,14 +310,18 @@ function SubMcpListSection(): ReactNode {
       {entries.length === 0 ? (
         <EmptyState
           title="No sub-MCP servers"
-          description="Create one below to expose a curated set of tools."
+          description={canCreate ? 'Create one below to expose a curated set of tools.' : undefined}
         />
       ) : (
         <SubMcpList
           entries={entries}
-          onDelete={(slug) => {
-            remove.mutate(slug);
-          }}
+          onDelete={
+            canDelete
+              ? (slug) => {
+                  remove.mutate(slug);
+                }
+              : null
+          }
         />
       )}
       {remove.isError ? (
@@ -326,6 +336,7 @@ function SubMcpListSection(): ReactNode {
 // The `servedEndpoints` route carries no search params, so the passed props are
 // unused; the typed parameter documents the shell → feature contract.
 export function ServedEndpointsPage(_props: PageProps<'servedEndpoints'>): ReactNode {
+  const canCreate = useCanWrite(apiRoutes.post_api_sub_mcp.path);
   return (
     <Stack>
       <PageHeader eyebrow="Doors" title="Served endpoints" />
@@ -335,13 +346,20 @@ export function ServedEndpointsPage(_props: PageProps<'servedEndpoints'>): React
             <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
               Sub-MCP servers
             </h2>
-            <SubMcpListSection />
+            <SubMcpListSection canCreate={canCreate} />
           </Card>
           <Card>
             <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
               Create a sub-MCP
             </h2>
-            <CreateSubMcpForm />
+            {canCreate ? (
+              <CreateSubMcpForm />
+            ) : (
+              <OutsideAccessNote>
+                Creating a sub-MCP is outside your access — it needs write access to served
+                endpoints.
+              </OutsideAccessNote>
+            )}
           </Card>
         </div>
       </FailedRefreshBoundary>

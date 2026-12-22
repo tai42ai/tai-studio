@@ -35,7 +35,7 @@ export function AgentInstructionsSection({
                   className="tai-mono"
                   rows={14}
                   value={instructions}
-                  disabled={disabled}
+                  readOnly={disabled}
                   onChange={(event) => {
                     onChange(event.target.value);
                   }}

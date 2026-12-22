@@ -3,11 +3,15 @@
  * (form ⇄ JSON), the combined secret-paste op, the manifest save with its
  * session-generated orphan-key sweep, and the composed hook the editor consumes.
  */
-import { type ApiClient, ApiError, apiRoutes, type ReloadConfigResult } from '@tai42/api-client';
+import {
+  ApiError,
+  apiRoutes,
+  isRefusedBeforeWriting,
+  type ReloadConfigResult,
+} from '@tai42/api-client';
 import {
   collectEnvRefs,
   envConfigKey,
-  mcpListingRefusalOf,
   mcpStatusKey,
   parseEnvMarker,
   preservedManifestKey,
@@ -21,6 +25,7 @@ import { useRef, useState } from 'react';
 
 import { manifestKey } from '../keys';
 import { parseEntries } from './mcp-config-parse';
+import { type DraftEntries, useDraftEntries } from './mcp-draft-entries';
 import { resolveManifestPointer } from './mcp-env-markers';
 
 export type ConfigView = 'form' | 'json';
@@ -38,26 +43,6 @@ const DEFAULT_RETRY_SECONDS = 2;
  */
 const isUnavailable = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 503;
-
-/**
- * Whether `error` is a refusal the studio can tell came from the combined secret op before it
- * wrote: a `503` carrying the server's own mark (the reload gate, a leaving worker, a server
- * listing still starting or not loaded), a request it cannot apply (`400`), or a tool selection
- * still held (`409`). Any other failure — an unmarked `503` or a `502` among them, which a gateway
- * in front of the server can answer after the server wrote — is treated as one whose write may
- * stand.
- */
-const isRefusedBeforeWriting = (
-  api: Pick<
-    ApiClient,
-    'isReloadingError' | 'isWorkerLeavingError' | 'isMcpStartingError' | 'isMcpNotLoadedError'
-  >,
-  error: unknown,
-): boolean =>
-  api.isReloadingError(error) ||
-  api.isWorkerLeavingError(error) ||
-  mcpListingRefusalOf(api, error) !== null ||
-  (error instanceof ApiError && (error.status === 400 || error.status === 409));
 
 export interface SecretPaste {
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
@@ -127,7 +112,7 @@ export function useSecretPasteMutation(
   // The reply is held from the moment the op answers, so a failure with no reply is the op's
   // own; a failure after it (the confirmation read) leaves a stored secret unconfirmed.
   const refusedBeforeWriting =
-    secretEnv.isError && reply === null && isRefusedBeforeWriting(api, secretEnv.error);
+    secretEnv.isError && reply === null && isRefusedBeforeWriting(secretEnv.error);
   const secretStoreBlockedReason = secretEnv.isPending
     ? 'Storing the previous secret'
     : secretEnv.isError && !refusedBeforeWriting
@@ -208,8 +193,9 @@ export function useMcpSaveMutation() {
 
 export interface ConfigDraft {
   readonly view: ConfigView;
+  readonly servers: DraftEntries;
+  /** The entries of `servers`, as a save sends them. */
   readonly entries: unknown[];
-  readonly setEntries: (entries: unknown[]) => void;
   readonly text: string;
   readonly setText: (text: string) => void;
   readonly parseError: string | undefined;
@@ -225,19 +211,35 @@ export interface ConfigDraft {
 }
 
 /**
- * The two-view working-list draft. The FORM view drives `entries`; the JSON view
+ * Tells this editor's own save from another's change: a server move is its own only as the first
+ * one since the press of the save that sent `sent`, and only to exactly that. A later move to the
+ * same entries is somebody else's. The answer is asked once per move, as it is met.
+ */
+function useOwnMove(sent: readonly unknown[] | undefined): (moved: string) => boolean {
+  const [met, setMet] = useState(sent);
+  return (moved) => {
+    setMet(sent);
+    return sent !== met && moved === JSON.stringify(sent);
+  };
+}
+
+/**
+ * The two-view working-list draft. The FORM view drives `servers`; the JSON view
  * drives `text`; a view switch converts one into the other so neither goes stale. A
  * server-side move (a save that normalizes the config, or a background refetch) is
  * ADOPTED only when it is safe — the draft carries no unsaved edits, or already equals
- * the new server config; a move landing under differing unsaved edits is a CONFLICT the
- * draft keeps and surfaces rather than clobbering.
+ * the new server config; a move landing under differing unsaved edits keeps the draft, and
+ * is a CONFLICT it surfaces unless the move is this editor's own save, which sent
+ * `sentEntries`.
  */
 export function useConfigDraftState(
   initialEntries: readonly Record<string, unknown>[],
+  sentEntries: readonly unknown[] | undefined,
 ): ConfigDraft {
   const baseline = JSON.stringify(initialEntries);
   const [view, setView] = useState<ConfigView>('form');
-  const [entries, setEntries] = useState<unknown[]>(() => [...initialEntries]);
+  const servers = useDraftEntries(initialEntries);
+  const entries = servers.items.map((item) => item.entry);
   const [text, setText] = useState(() => JSON.stringify(initialEntries, null, 2));
   const [parseError, setParseError] = useState<string | undefined>(undefined);
   const [confirmTarget, setConfirmTarget] = useState<ConfigView | null>(null);
@@ -252,11 +254,14 @@ export function useConfigDraftState(
     return 'error' in parsed ? `error:${text}` : JSON.stringify(parsed.entries);
   })();
 
-  const loadServerVersion = (): void => {
-    setEntries([...initialEntries]);
+  const seedText = (): void => {
     setText(JSON.stringify(initialEntries, null, 2));
     setParseError(undefined);
     setConflict(false);
+  };
+  const loadServerVersion = (): void => {
+    servers.replace(initialEntries);
+    seedText();
   };
 
   // The buffers are re-seeded when the server config MOVES during render (React's
@@ -265,11 +270,15 @@ export function useConfigDraftState(
   // down the instant its own save lands, dropping the keyboard caret and the "Saved"
   // badge/fleet report. Re-seeding leaves the operator in the view they chose.
   const [seededFrom, setSeededFrom] = useState(baseline);
+  const isOwnMove = useOwnMove(sentEntries);
   if (seededFrom !== baseline) {
     const adopt = draftSignature === seededFrom || draftSignature === baseline;
+    const own = isOwnMove(baseline);
     setSeededFrom(baseline);
-    if (adopt) loadServerVersion();
-    else setConflict(true);
+    if (adopt) {
+      servers.follow(initialEntries);
+      seedText();
+    } else setConflict(!own);
   }
 
   const dirty = draftSignature !== baseline;
@@ -289,7 +298,7 @@ export function useConfigDraftState(
       setParseError(parsed.error);
       return;
     }
-    setEntries(parsed.entries);
+    servers.replace(parsed.entries);
     setParseError(undefined);
     setView('form');
   };
@@ -305,8 +314,8 @@ export function useConfigDraftState(
 
   return {
     view,
+    servers,
     entries,
-    setEntries,
     text,
     setText,
     parseError,
@@ -352,7 +361,9 @@ export function useMcpConfigDraft({
   const sessionGeneratedKeysRef = useRef<Set<string>>(new Set());
   const paste = useSecretPasteMutation(sessionGeneratedKeysRef);
   const save = useMcpSaveMutation();
-  const draft = useConfigDraftState(initialEntries);
+  // Only a manifest write refused before it wrote moved nothing.
+  const refused = save.isError && save.replies.length === 0 && isRefusedBeforeWriting(save.error);
+  const draft = useConfigDraftState(initialEntries, refused ? undefined : save.variables?.mcp);
 
   useRegisterDirty(draft.dirty);
 

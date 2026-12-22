@@ -1,15 +1,14 @@
 /**
- * Scheduling page. Lists the backend's schedules (`listSchedules`, typed
- * `ScheduleListRow` rows) in a table — Name, Schedule, Status, Target — with an add
- * dialog, a refresh action and, on a row the caller owns, "Share…" and a
- * delete-with-confirm flow. The Status reads the schedule's `paused` as Active ·
- * Paused beside its visibility and, while disabled, Disabled; pausing is the schedule
- * tools' act, not this page's. A row carrying the
- * backend's last scheduling failure shows a warning `Error` badge whose tooltip names it. The server clock (`getServerDateTime`) is shown so
- * operators can reason about cron timing. A deep link's `schedule` marks that row, or
- * says above the table that no schedule has the name. Each row names its target as every
- * list does (`RecordTarget`), a session target read against the caller's sessions on the
- * rows the caller owns.
+ * Scheduling page. Lists the backend's schedules (`listSchedules`, typed `ScheduleListRow`
+ * rows) in a table — Name, Schedule, Status, Target — with an add dialog where the caller may
+ * add one, a refresh action and, on a row the caller owns, "Share…" and a delete-with-confirm
+ * flow. The Status reads the schedule's `paused` as Active · Paused beside its visibility and,
+ * while disabled, Disabled; pausing is the schedule tools' act, not this page's. A row carrying
+ * the backend's last scheduling failure shows a warning `Error` badge whose tooltip names it.
+ * The server clock (`getServerDateTime`) is shown so operators can reason about cron timing. A
+ * deep link's `schedule` marks that row, or says above the table that no schedule has the name.
+ * Each row names its target as every list does (`RecordTarget`), a session target read against
+ * the caller's sessions on the rows the caller owns.
  *
  * Two independent honesty states:
  *  - the LIST is served by a backend plugin; when none is installed the endpoint
@@ -23,17 +22,19 @@
  * arbitrary names / tool names / error text, so every cell renders server strings as
  * ESCAPED text through the DS components (React escapes them) — never an HTML sink.
  */
-import { ApiError, type ScheduleListRow } from '@tai42/api-client';
+import { ApiError, apiRoutes, type ScheduleListRow } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
   Button,
   Card,
+  coversOwnerAct,
   Dialog,
   EmptyState,
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  OutsideAccessNote,
   OwnershipBadges,
   ownSessionRowsQuery,
   ownsRecord,
@@ -43,8 +44,6 @@ import {
   ScrollRegion,
   SessionTargetsFailure,
   type SessionTargetView,
-  type ShareRefusal,
-  shareRefusalLine,
   Skeleton,
   Spinner,
   Table,
@@ -55,6 +54,7 @@ import {
   Tooltip,
   TR,
   useApi,
+  useCanWrite,
   useCapabilities,
   useOpenDialog,
   useRegisterRefreshableRead,
@@ -63,12 +63,15 @@ import {
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
 import { ScheduleShareDialog } from './ScheduleShareDialog';
+
+const ADD_INVITE =
+  'Add a schedule to reach a tool, an agent or a session on an interval or a cron expression.';
 
 /** Render an opaque JSON scalar as text; objects/arrays fall back to compact JSON. */
 function display(value: unknown): string {
@@ -153,7 +156,16 @@ function ServerClock(): ReactNode {
   );
 }
 
-function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => void }): ReactNode {
+function DeleteScheduleDialog({
+  name,
+  onClose,
+  onFailed,
+}: {
+  readonly name: string;
+  readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
+}): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -162,6 +174,9 @@ function DeleteScheduleDialog({ name, onClose }: { name: string; onClose: () => 
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete schedule', about: `delete schedule ${name}` });
     },
   });
 
@@ -200,7 +215,6 @@ function ScheduleRow({
   item,
   session,
   highlighted,
-  owned,
   onShare,
   onDelete,
 }: {
@@ -208,11 +222,16 @@ function ScheduleRow({
   /** The session target read against the caller's sessions, on a row the caller owns; else `null`. */
   readonly session: SessionTargetView | null;
   readonly highlighted: boolean;
-  /** The caller owns the schedule: its share and delete are offered. */
-  readonly owned: boolean;
   readonly onShare: (item: ScheduleListRow) => void;
   readonly onDelete: (name: string) => void;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const canShare = coversOwnerAct(
+    state,
+    item.owner,
+    apiRoutes.post_api_schedules_schedule_name_share,
+  );
+  const canDelete = coversOwnerAct(state, item.owner, apiRoutes.delete_api_schedules_schedule_name);
   const rowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
@@ -238,8 +257,8 @@ function ScheduleRow({
         <RecordTarget record={item} session={session} />
       </TD>
       <TD>
-        {owned ? (
-          <span className="tai-row">
+        <span className="tai-row">
+          {canShare ? (
             <Button
               aria-label={`Share schedule ${item.name}`}
               onClick={() => {
@@ -248,6 +267,8 @@ function ScheduleRow({
             >
               Share…
             </Button>
+          ) : null}
+          {canDelete ? (
             <Button
               variant="ghost"
               aria-label={`Delete schedule ${item.name}`}
@@ -257,31 +278,39 @@ function ScheduleRow({
             >
               Delete
             </Button>
-          </span>
-        ) : null}
+          ) : null}
+        </span>
       </TD>
     </TR>
   );
 }
 
+/** The dialog the table holds open. */
+type ScheduleDialog =
+  | { readonly kind: 'share'; readonly schedule: ScheduleListRow }
+  | { readonly kind: 'delete'; readonly name: string };
+
 function ScheduleTable({
   schedules,
   highlight,
-  shareEnds,
+  lineEnds,
 }: {
   readonly schedules: readonly ScheduleListRow[];
   readonly highlight: string | undefined;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: WriteLineEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
   const owned = (item: ScheduleListRow): boolean => ownsRecord(state, item.owner);
   const sessions = useQuery(ownSessionRowsQuery(api, schedules, owned));
   const sessionTargets = useSessionTargets(owned, sessions);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const sharing = useOpenDialog<{ readonly schedule: ScheduleListRow }>();
-  const { dialog: shareDialog } = sharing;
+  const dialogs = useOpenDialog<ScheduleDialog>();
+  const { dialog } = dialogs;
+  const open = (next: ScheduleDialog): void => {
+    lineEnds.opened();
+    dialogs.open(next);
+  };
 
   return (
     <Card>
@@ -304,34 +333,34 @@ function ScheduleTable({
                 item={item}
                 session={sessionTargets.targetOf(item)}
                 highlighted={item.name === highlight}
-                owned={owned(item)}
                 onShare={(schedule) => {
-                  shareEnds.opened();
-                  sharing.open({ schedule });
+                  open({ kind: 'share', schedule });
                 }}
-                onDelete={setDeleting}
+                onDelete={(name) => {
+                  open({ kind: 'delete', name });
+                }}
               />
             ))}
           </TBody>
         </Table>
       </ScrollRegion>
-      {shareDialog !== null ? (
+      {dialog?.kind === 'share' ? (
         <ScheduleShareDialog
-          key={sharing.key}
-          schedule={shareDialog.schedule}
-          onFailed={sharing.failureOfDialogAct(shareDialog, (refusal: ShareRefusal) => {
-            shareEnds.failed(shareRefusalLine(refusal, `schedule ${shareDialog.schedule.name}`));
-          })}
+          key={dialogs.key}
+          schedule={dialog.schedule}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
-            sharing.close(shareDialog);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
-      {deleting !== null ? (
+      {dialog?.kind === 'delete' ? (
         <DeleteScheduleDialog
-          name={deleting}
+          key={dialogs.key}
+          name={dialog.name}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
-            setDeleting(null);
+            dialogs.close(dialog);
           }}
         />
       ) : null}
@@ -339,10 +368,68 @@ function ScheduleTable({
   );
 }
 
+/** The list as its read stands: loading, no backend, failed, empty, or the table. */
+function SchedulesBody({
+  query,
+  noBackend,
+  canAdd,
+  highlight,
+  lineEnds,
+}: {
+  readonly query: UseQueryResult<ScheduleListRow[]>;
+  readonly noBackend: boolean;
+  /** Whether the empty list invites to add a schedule. */
+  readonly canAdd: boolean;
+  readonly highlight: string | undefined;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  if (query.isPending) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+        <Skeleton height={32} />
+        <Skeleton height={32} />
+        <Skeleton height={32} />
+      </div>
+    );
+  }
+  if (noBackend) {
+    return (
+      <Card>
+        <EmptyState
+          title="Scheduling needs a backend plugin"
+          description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
+          action={
+            <AppLink
+              to="marketplace"
+              search={{ kind: 'backend' }}
+              className="tai-btn tai-btn-secondary"
+            >
+              Browse marketplace
+            </AppLink>
+          }
+        />
+      </Card>
+    );
+  }
+  if (query.isLoadingError) {
+    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+  }
+  if (query.data.length === 0) {
+    return (
+      <Card>
+        <EmptyState title="No schedules yet" description={canAdd ? ADD_INVITE : undefined} />
+      </Card>
+    );
+  }
+  return <ScheduleTable schedules={query.data} highlight={highlight} lineEnds={lineEnds} />;
+}
+
 export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: schedulesKey, queryFn: () => api.listSchedules() });
-  const [addOpen, setAddOpen] = useState(false);
+  const adding = useOpenDialog<{ readonly kind: 'add' }>();
+  const { dialog: addDialog } = adding;
+  const canAdd = useCanWrite(apiRoutes.post_api_schedules.path);
   const linkedSchedule = search.schedule;
   const linkedMissing =
     linkedSchedule !== undefined &&
@@ -350,8 +437,8 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
     !query.data.some((item) => item.name === linkedSchedule);
 
   const noBackend = query.isError && query.error instanceof ApiError && query.error.status === 501;
-  // A share the server refused once its dialog is gone stands under the header.
-  const { ends: shareEnds, line: shareLine } = useWriteLine(null);
+  // A write the server refused once its dialog is gone stands under the header.
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   return (
     <div className="tai-stack tai-stack-6" data-testid="scheduling-page">
@@ -364,18 +451,26 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
               {query.isFetching ? <Spinner label="Refreshing" /> : null}
               Refresh
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAddOpen(true);
-              }}
-            >
-              Add schedule
-            </Button>
+            {canAdd ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  lineEnds.opened();
+                  adding.open({ kind: 'add' });
+                }}
+              >
+                Add schedule
+              </Button>
+            ) : null}
           </>
         }
       />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      {canAdd ? null : (
+        <OutsideAccessNote>
+          Adding a schedule is outside your access — it needs write access to schedules.
+        </OutsideAccessNote>
+      )}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary
         noun="scheduling"
         reads={[
@@ -394,46 +489,21 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           </p>
         ) : null}
 
-        {query.isPending ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-            <Skeleton height={32} />
-            <Skeleton height={32} />
-            <Skeleton height={32} />
-          </div>
-        ) : noBackend ? (
-          <Card>
-            <EmptyState
-              title="Scheduling needs a backend plugin"
-              description="No installed backend exposes scheduling tools. Install a scheduling backend plugin to create and manage schedules."
-              action={
-                <AppLink
-                  to="marketplace"
-                  search={{ kind: 'backend' }}
-                  className="tai-btn tai-btn-secondary"
-                >
-                  Browse marketplace
-                </AppLink>
-              }
-            />
-          </Card>
-        ) : query.isLoadingError ? (
-          <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-        ) : query.data.length === 0 ? (
-          <Card>
-            <EmptyState
-              title="No schedules yet"
-              description="Add a schedule to reach a tool, an agent or a session on an interval or a cron expression."
-            />
-          </Card>
-        ) : (
-          <ScheduleTable schedules={query.data} highlight={linkedSchedule} shareEnds={shareEnds} />
-        )}
+        <SchedulesBody
+          query={query}
+          noBackend={noBackend}
+          canAdd={canAdd}
+          highlight={linkedSchedule}
+          lineEnds={lineEnds}
+        />
 
-        {addOpen ? (
+        {addDialog !== null ? (
           <AddScheduleDialog
+            key={adding.key}
             onClose={() => {
-              setAddOpen(false);
+              adding.close(addDialog);
             }}
+            onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           />
         ) : null}
       </FailedRefreshBoundary>

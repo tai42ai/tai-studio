@@ -53,7 +53,7 @@ const SUSPENDED = { interaction_id: 'u1', interaction_ids: ['u1'], caller_intera
 describe('BackgroundRuns — recent list', () => {
   it('renders an empty state when the tool has no background runs', async () => {
     const client: StubApiClient = { listToolRuns: vi.fn().mockResolvedValue([]) };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     expect(await screen.findByText('No background runs yet')).toBeInTheDocument();
   });
@@ -67,7 +67,7 @@ describe('BackgroundRuns — recent list', () => {
           listItem({ run_id: 'r1', status: 'succeeded', started_at: 't1' }),
         ]),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     expect(await screen.findByText('r2')).toBeInTheDocument();
     expect(screen.getByText('r1')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('BackgroundRuns — recent list', () => {
     const client: StubApiClient = {
       listToolRuns: vi.fn().mockRejectedValue(new Error('boom: list failed')),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('boom: list failed');
   });
@@ -90,7 +90,7 @@ describe('BackgroundRuns — recent list', () => {
     const client: StubApiClient = {
       listToolRuns: vi.fn().mockResolvedValue([listItem({ status: 'running' })]),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     const badge = await screen.findByText('Running');
     expect(badge).toHaveAttribute('data-variant', 'neutral');
@@ -100,7 +100,7 @@ describe('BackgroundRuns — recent list', () => {
     // `tokens.css`: the decorative border sits below 3:1 and may never be a
     // control's only boundary. Derived over the whole rendered panel.
     const client: StubApiClient = { listToolRuns: vi.fn().mockResolvedValue([listItem()]) };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     await screen.findByText('r1');
     expect(decorBorderedControls(document.body)).toEqual([]);
@@ -117,7 +117,7 @@ describe('BackgroundRuns — active run detail', () => {
           record({ status: 'succeeded', result: { greeting: 'hi' }, finished_at: 't1b' }),
         ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(await within(detail).findByText('greeting:')).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('BackgroundRuns — active run detail', () => {
         .fn()
         .mockResolvedValue(record({ status: 'failed', error: 'kaboom', finished_at: 't1b' })),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByRole('alert')).toHaveTextContent('kaboom');
@@ -149,7 +149,7 @@ describe('BackgroundRuns — active run detail', () => {
         }),
       ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByRole('alert')).toHaveTextContent('tool run failed');
@@ -166,7 +166,7 @@ describe('BackgroundRuns — active run detail', () => {
         .fn()
         .mockResolvedValue(record({ status: 'failed', error: 'kaboom', finished_at: 't1b' })),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByRole('alert')).toHaveTextContent('kaboom');
@@ -188,7 +188,7 @@ describe('BackgroundRuns — active run detail', () => {
       listToolRuns: vi.fn().mockResolvedValue([listItem({ status: 'failed' })]),
       getToolRun: vi.fn().mockResolvedValue(parsed),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByRole('alert')).toHaveTextContent('kaboom');
@@ -201,7 +201,7 @@ describe('BackgroundRuns — active run detail', () => {
       listToolRuns: vi.fn().mockResolvedValue([listItem({ status: 'lost' })]),
       getToolRun: vi.fn().mockResolvedValue(record({ status: 'lost', finished_at: 't1b' })),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const lost = await screen.findByTestId('tool-run-lost');
     expect(lost).toHaveTextContent(/server restarted while this run was executing/i);
@@ -227,7 +227,7 @@ describe('BackgroundRuns — active run detail', () => {
         }),
       ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByText('Parked')).toBeInTheDocument();
@@ -247,7 +247,7 @@ describe('BackgroundRuns — active run detail', () => {
         }),
       ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByText('Parked')).toBeInTheDocument();
@@ -271,7 +271,7 @@ describe('BackgroundRuns — active run detail', () => {
         ]),
       ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     const panel = await screen.findByTestId('tool-run-answer-unreadable');
     expect(panel).toHaveTextContent(
@@ -292,7 +292,7 @@ describe('BackgroundRuns — active run detail', () => {
           ]),
         ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/did not match its expected schema/);
     expect(screen.queryByTestId('tool-run-answer-unreadable')).toBeNull();
@@ -308,7 +308,7 @@ describe('BackgroundRuns — active run detail', () => {
           record({ run_id: 'r9', status: 'succeeded', result: 'picked', finished_at: 't1b' }),
         ),
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     await user.click(await screen.findByRole('button', { name: /r9/ }));
     const detail = await screen.findByTestId('tool-run-detail');
@@ -335,7 +335,7 @@ describe('BackgroundRuns — polling', () => {
       listToolRuns: vi.fn().mockResolvedValue([listItem({ status: 'running' })]),
       getToolRun,
     };
-    renderWithProviders(<BackgroundRuns toolName="echo" activeRunId="r1" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" activeRunId="r1" />, { client });
 
     // First poll resolves to running.
     await act(async () => {
@@ -366,7 +366,7 @@ describe('BackgroundRuns — polling', () => {
       .mockResolvedValueOnce([listItem({ status: 'running' })])
       .mockResolvedValue([listItem({ status: 'succeeded' })]);
     const client: StubApiClient = { listToolRuns };
-    renderWithProviders(<BackgroundRuns toolName="echo" />, { client });
+    renderWithProviders(<BackgroundRuns canStart toolName="echo" />, { client });
 
     // Initial fetch resolves to a still-running run.
     await act(async () => {

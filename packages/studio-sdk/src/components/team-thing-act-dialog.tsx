@@ -1,7 +1,8 @@
 /**
  * `TeamThingActDialog` — the confirm of one act on a team thing: "Transfer <name>" with the
  * {@link PersonPicker}, "Disable <name>" or "Enable <name>", each with its line. The host
- * runs the act and shows its outcome under the table.
+ * runs the act and shows its outcome under the table; the confirm holds the act's pending
+ * state and closes once it has ended.
  */
 import type { TeamThing } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
@@ -23,9 +24,9 @@ export interface TeamThingActDialogProps {
   readonly told: TeamThingsSubject['told'];
   /** The directory the transfer's picker shows. */
   readonly directory: DirectoryRead;
-  readonly isPending: boolean;
-  /** Runs the act; a transfer names the person's principal it goes to. */
-  readonly onConfirm: (to: string) => void;
+  /** Runs the act, resolving once it has landed or been refused; a transfer names the person's
+   *  principal it goes to. */
+  readonly onConfirm: (to: string) => Promise<void>;
   readonly onClose: () => void;
 }
 
@@ -40,11 +41,11 @@ export function TeamThingActDialog({
   row,
   told,
   directory,
-  isPending,
   onConfirm,
   onClose,
 }: TeamThingActDialogProps): ReactNode {
   const [to, setTo] = useState('');
+  const [isPending, setIsPending] = useState(false);
   const words = ACT_WORDS[act];
   return (
     <ConfirmDialog
@@ -57,7 +58,8 @@ export function TeamThingActDialog({
       confirmDisabled={act === 'transfer' && to === ''}
       isPending={isPending}
       onConfirm={() => {
-        onConfirm(to);
+        setIsPending(true);
+        void onConfirm(to).then(onClose);
       }}
       onClose={onClose}
     >

@@ -1,8 +1,15 @@
 /** The form-view list of MCP entries: managed + installed entries render read-only,
- *  hand-authored entries editable, plus the Add server affordance. */
+ *  hand-authored entries editable, plus the Add server affordance. A session that may not
+ *  save the config reads every entry and is offered no act on one. */
 import type { Extension, McpEnvRef } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
-import { Button, defaultValueForSchema, EmptyState, NoFiniteValueError } from '@tai42/studio-sdk';
+import {
+  Button,
+  defaultValueForSchema,
+  EmptyState,
+  NoFiniteValueError,
+  useFocusAfterRemove,
+} from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
 import {
@@ -12,13 +19,19 @@ import {
   STRIPPED_FIELDS,
   stripSchemaFields,
 } from './mcp-config-parse';
-import { EditableEntryCard, InstalledEntryCard, ManagedEntryCard } from './mcp-entry-cards';
+import type { DraftEntries } from './mcp-draft-entries';
+import {
+  EditableEntryCard,
+  InstalledEntryCard,
+  ManagedEntryCard,
+  ReadOnlyEntryCard,
+} from './mcp-entry-cards';
 import { type InstalledItems, installedRefOf } from './mcp-installed-items';
 import type { McpStatusRead } from './mcp-server-tools';
 
 export function EntryList({
   schema,
-  entries,
+  servers,
   status,
   extensions,
   extensionsError,
@@ -28,11 +41,11 @@ export function EntryList({
   secretStoreBlockedReason,
   installedItems,
   refsByTitle,
+  canSave,
   onPasteSecret,
-  onChange,
 }: {
   readonly schema: JsonSchema;
-  readonly entries: readonly unknown[];
+  readonly servers: DraftEntries;
   readonly status: McpStatusRead;
   readonly extensions: readonly Extension[];
   readonly extensionsError: string | undefined;
@@ -44,8 +57,9 @@ export function EntryList({
   readonly installedItems: InstalledItems;
   // title → its `!ENV` marker refs, keyed off the SAVED manifest's entry titles.
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
+  /** Whether the session may save the config: without it every entry is read-only. */
+  readonly canSave: boolean;
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
-  readonly onChange: (entries: unknown[]) => void;
 }): ReactNode {
   const formSchema = stripSchemaFields(schema, STRIPPED_FIELDS);
   // The marker checklist reflects SAVED server state and is keyed by title (stable
@@ -60,12 +74,11 @@ export function EntryList({
       ? installedRefOf(installedItems, title, 'mcp-server')
       : undefined;
   };
-  const setEntry = (index: number, next: unknown): void => {
-    onChange(entries.map((entry, position) => (position === index ? next : entry)));
-  };
-  const removeEntry = (index: number): void => {
-    onChange(entries.filter((_, position) => position !== index));
-  };
+  // A read-only card's Remove is disabled, so it cannot take the focus.
+  const editableIds = servers.items
+    .filter(({ entry }) => connectorRefOf(entry) === null && installedRefFor(entry) === undefined)
+    .map(({ id }) => id);
+  const focus = useFocusAfterRemove(editableIds);
   // An entry schema that admits no finite value has no entry to add: Add server says
   // so under the button, for as long as that schema is the one in use. Any other error
   // propagates.
@@ -81,26 +94,24 @@ export function EntryList({
       return;
     }
     setAddFailure(undefined);
-    onChange([...entries, seeded]);
+    servers.add(seeded);
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      {entries.length === 0 ? (
+      {servers.items.length === 0 ? (
         <EmptyState
           title="No MCP servers configured"
-          description="Add a server, fill in its details, then save."
+          description={canSave ? 'Add a server, fill in its details, then save.' : undefined}
         />
       ) : null}
-      {entries.map((entry, index) => {
+      {servers.items.map(({ id, entry }, index) => {
         const managed = connectorRefOf(entry);
-        // Index keys are correct here: entries have no stable identity and the whole
-        // list is one controlled value re-rendered on every edit.
         if (managed !== null) {
           const itemName = managedItemName(entry, managed);
           return (
             <ManagedEntryCard
-              key={index}
+              key={id}
               entry={entry}
               index={index}
               managed={managed}
@@ -108,6 +119,7 @@ export function EntryList({
                 itemName === undefined ? undefined : installedRefOf(installedItems, itemName)
               }
               refs={refsFor(entry)}
+              canSave={canSave}
             />
           );
         }
@@ -118,17 +130,21 @@ export function EntryList({
         if (installedRef !== undefined) {
           return (
             <InstalledEntryCard
-              key={index}
+              key={id}
               entry={entry}
               index={index}
               installedRef={installedRef}
               refs={refsFor(entry)}
+              canSave={canSave}
             />
           );
         }
+        if (!canSave) {
+          return <ReadOnlyEntryCard key={id} entry={entry} index={index} refs={refsFor(entry)} />;
+        }
         return (
           <EditableEntryCard
-            key={index}
+            key={id}
             entry={entry}
             index={index}
             formSchema={formSchema}
@@ -142,24 +158,28 @@ export function EntryList({
             refs={refsFor(entry)}
             onPasteSecret={onPasteSecret}
             onChange={(next) => {
-              setEntry(index, next);
+              servers.change(id, next);
             }}
             onRemove={() => {
-              removeEntry(index);
+              focus.removed(editableIds.indexOf(id));
+              servers.remove(id);
             }}
+            removeRef={focus.removeRef(id)}
           />
         );
       })}
-      <div>
-        <Button type="button" variant="secondary" onClick={addEntry}>
-          Add server
-        </Button>
-        {addFailure?.schema === schema ? (
-          <p role="alert" className="tai-field-error">
-            {addFailure.message}
-          </p>
-        ) : null}
-      </div>
+      {canSave ? (
+        <div>
+          <Button ref={focus.addRef} type="button" variant="secondary" onClick={addEntry}>
+            Add server
+          </Button>
+          {addFailure?.schema === schema ? (
+            <p role="alert" className="tai-field-error">
+              {addFailure.message}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

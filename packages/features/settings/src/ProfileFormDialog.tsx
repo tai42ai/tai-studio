@@ -30,6 +30,7 @@ import {
   useCloseOnce,
   useFollowCopy,
   useRegisterDirty,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
@@ -179,6 +180,7 @@ function ProfileFormBody({
   ownedSecret,
   replacesPlaceholder,
   onSubmitted,
+  onFailed,
   onClose,
 }: {
   readonly name: string | null;
@@ -189,10 +191,12 @@ function ProfileFormBody({
   /** The form mounts in an already open modal, so it takes the focus the modal gave at open. */
   readonly replacesPlaceholder: boolean;
   readonly onSubmitted: (name: string) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const editing = name !== null;
+  const errorScope = editing ? 'edit profile' : 'create profile';
 
   const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys });
   const [draftName, setDraftName] = useState(name ?? '');
@@ -240,6 +244,13 @@ function ProfileFormBody({
   const saveMutation = useMutation({
     mutationFn: ({ target, body }: { target: string; body: ProfileBody }) =>
       api.putSettingsProfile(target, body),
+    onError: (error, { target }) => {
+      onFailed({
+        error,
+        scope: errorScope,
+        about: `${editing ? 'save' : 'create'} profile ${target}`,
+      });
+    },
   });
 
   const submit = async (): Promise<void> => {
@@ -260,7 +271,7 @@ function ProfileFormBody({
     <DialogForm
       submitLabel={editing ? 'Save profile' : 'Create profile'}
       pendingLabel={editing ? 'Saving' : 'Creating'}
-      errorScope={editing ? 'edit profile' : 'create profile'}
+      errorScope={errorScope}
       submitDisabled={!isValid || copyUnsettled}
       onSubmit={submit}
       onClose={onClose}
@@ -283,11 +294,14 @@ function ProfileFormBody({
 export function ProfileFormDialog({
   name,
   ownedSecret,
+  onFailed,
   onClose,
 }: {
   /** The profile being edited, or `null` to create a new one. */
   readonly name: string | null;
   readonly ownedSecret: ReadonlyMap<string, boolean>;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -322,6 +336,7 @@ export function ProfileFormDialog({
           void queryClient.invalidateQueries({ queryKey: settingsProfileKey(savedName) });
           void queryClient.invalidateQueries({ queryKey: settingsProfileVersionsKey(savedName) });
         }}
+        onFailed={onFailed}
         onClose={close}
       />
     );

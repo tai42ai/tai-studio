@@ -4,17 +4,21 @@
  * bundle with no `register` export, and a `register` that throws each render a LOUD
  * error card; a 401 during the registry fetch is a login redirect, never an error
  * card; and a cold deep link to a plugin page resolves through the gate (no 404 on
- * first paint). A pass that has loaded nothing belongs to the sign-in it started under.
+ * first paint). A pass that has loaded nothing belongs to the sign-in it started under,
+ * and a pass the projection cannot make is settled empty. A plugin whose load never
+ * settles fails loudly at the bound, and the pass goes on.
  */
 import { ApiUnauthorizedError } from '@tai42/api-client';
 import { type PluginContext, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
-import { getContributions } from '@tai42/studio-sdk/host';
+import { getContributions, getPluginHostState } from '@tai42/studio-sdk/host';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PLUGIN_LOAD_TIMEOUT_MS } from './plugin-load';
+import { createPluginLoader, type ImportModule, type LoadStylesheet } from './plugin-loader';
 import { FULL_PROJECTION, installServer, renderStudio, server, signIn } from './test-harness';
 
 installServer();
@@ -376,11 +380,13 @@ describe('studio-plugin loader', () => {
       1,
       '/api/plugins/acme/studio/a.css',
       'sha384-aaa',
+      expect.any(AbortSignal),
     );
     expect(loadStylesheet).toHaveBeenNthCalledWith(
       2,
       '/api/plugins/acme/studio/b.css',
       'sha384-bbb',
+      expect.any(AbortSignal),
     );
   });
 
@@ -801,5 +807,205 @@ describe('a load pass across sign-ins', () => {
 
     expect(await screen.findByText('acme dashboard')).toBeInTheDocument();
     expect(registryKeys).toEqual(['old-key']);
+  });
+});
+
+describe('a pass the projection cannot make', () => {
+  function makeLoader() {
+    const listStudioPlugins = vi.fn().mockResolvedValue([manifest()]);
+    const loader = createPluginLoader({
+      api: { listStudioPlugins },
+      importModule: () => pluginModule(),
+      loadStylesheet: () => Promise.resolve(() => undefined),
+    });
+    return { loader, listStudioPlugins };
+  }
+
+  it('is settled ready and empty, with no registry read', () => {
+    const { loader, listStudioPlugins } = makeLoader();
+
+    loader.settleWithoutPass();
+
+    expect(getPluginHostState()).toEqual({
+      status: 'ready',
+      loaded: [],
+      plugins: [],
+      errors: {},
+      registryError: null,
+    });
+    expect(listStudioPlugins).not.toHaveBeenCalled();
+  });
+
+  it('still reads the registry when a door asks', async () => {
+    const { loader, listStudioPlugins } = makeLoader();
+    loader.settleWithoutPass();
+
+    await loader.ensureLoaded();
+
+    expect(listStudioPlugins).toHaveBeenCalledTimes(1);
+    expect(getPluginHostState()).toMatchObject({ status: 'ready', loaded: ['acme'] });
+  });
+
+  it('changes nothing during a pass or after it', async () => {
+    const { loader } = makeLoader();
+    const pass = loader.ensureLoaded();
+
+    loader.settleWithoutPass();
+    expect(getPluginHostState().status).toBe('loading');
+
+    await pass;
+    loader.settleWithoutPass();
+    expect(getPluginHostState()).toMatchObject({ status: 'ready', loaded: ['acme'] });
+  });
+
+  it('is forgotten when its sign-in ends', () => {
+    const { loader } = makeLoader();
+    loader.settleWithoutPass();
+
+    loader.forgetUnloadedPass();
+
+    expect(getPluginHostState().status).toBe('idle');
+  });
+
+  it('is settled by the shell under a projection without the registry route', async () => {
+    const registryRead = vi.fn();
+    server.use(
+      http.get('*/api/auth/me', () =>
+        HttpResponse.json({
+          data: {
+            ...FULL_PROJECTION,
+            admin: false,
+            scopes: ['tools'],
+            routes: [{ path: '/api/tools', methods: ['GET'] }],
+          },
+        }),
+      ),
+      http.get('*/api/plugins', () => {
+        registryRead();
+        return HttpResponse.json({ data: [manifest()] });
+      }),
+      http.get('*/api/tools', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/tools/tags', () => HttpResponse.json({ data: [] })),
+    );
+
+    renderStudio({ ...AUTH, initialPath: '/tools' });
+
+    await waitFor(() => {
+      expect(getPluginHostState().status).toBe('ready');
+    });
+    expect(registryRead).not.toHaveBeenCalled();
+  });
+});
+
+describe('the bound on one plugin’s load', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** One page, so what a plugin committed is told by its page's owner. */
+  const registerDashboard = (ctx: PluginContext) => {
+    ctx.registerPage({ path: 'dashboard', title: 'Dashboard', component: () => null });
+  };
+
+  /** A pass over acme, whose one stylesheet and bundle the test holds, and globex behind it. */
+  function startPass(acme: { importModule?: ImportModule; loadStylesheet?: LoadStylesheet }) {
+    const removeStylesheet = vi.fn();
+    const importModule = vi.fn<ImportModule>((url) =>
+      url.includes('/acme/') && acme.importModule !== undefined
+        ? acme.importModule(url)
+        : pluginModule(registerDashboard),
+    );
+    const loader = createPluginLoader({
+      api: {
+        listStudioPlugins: vi
+          .fn()
+          .mockResolvedValue([
+            manifest({ integrity: { 'index.js': 'sha384-js', 'a.css': 'sha384-aaa' } }),
+            { ...manifest(), name: 'globex' },
+          ]),
+      },
+      importModule,
+      loadStylesheet: acme.loadStylesheet ?? (() => Promise.resolve(removeStylesheet)),
+    });
+    return { loader, pass: loader.ensureLoaded(), importModule, removeStylesheet };
+  }
+
+  /** The pass is held until the bound, then ends with acme failed loudly and globex loaded. */
+  async function expectAcmeEndsAtTheBound({ loader, pass }: ReturnType<typeof startPass>) {
+    await vi.advanceTimersByTimeAsync(PLUGIN_LOAD_TIMEOUT_MS - 1);
+    expect(loader.store.getState().status).toBe('loading');
+
+    await vi.advanceTimersByTimeAsync(1);
+    await pass;
+    expect(loader.store.getState()).toMatchObject({
+      status: 'ready',
+      loaded: ['globex'],
+      errors: { acme: 'plugin did not finish loading within 120 s' },
+    });
+    expect(getContributions().pages.map((page) => page.pluginId)).toEqual(['globex']);
+  }
+
+  it('ends a register that never settles; its late end commits nothing', async () => {
+    const held = gate();
+    const started = startPass({
+      importModule: () =>
+        pluginModule((ctx) => {
+          registerDashboard(ctx);
+          return held.opened;
+        }),
+    });
+
+    await expectAcmeEndsAtTheBound(started);
+    expect(started.removeStylesheet).toHaveBeenCalledTimes(1);
+
+    held.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getContributions().pages.map((page) => page.pluginId)).toEqual(['globex']);
+  });
+
+  it('ends an import that never settles; a module that lands late is never registered', async () => {
+    const held = gate();
+    const register = vi.fn(registerDashboard);
+    const started = startPass({ importModule: () => held.opened.then(() => ({ register })) });
+
+    await expectAcmeEndsAtTheBound(started);
+    expect(started.removeStylesheet).toHaveBeenCalledTimes(1);
+
+    held.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('ends a stylesheet that never settles, before any import of its bundle', async () => {
+    const removed = vi.fn();
+    const started = startPass({
+      loadStylesheet: (_url, _integrity, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            removed();
+            reject(signal.reason as Error);
+          });
+        }),
+    });
+
+    await expectAcmeEndsAtTheBound(started);
+    expect(removed).toHaveBeenCalledTimes(1);
+    expect(started.importModule.mock.calls).toEqual([['/api/plugins/globex/studio/index.js']]);
+  });
+
+  it('leaves no timer behind a plugin that loads or fails within the bound', async () => {
+    const { loader, pass } = startPass({ importModule: () => Promise.reject(new Error('broken')) });
+
+    await pass;
+
+    expect(loader.store.getState()).toMatchObject({
+      status: 'ready',
+      loaded: ['globex'],
+      errors: { acme: 'broken' },
+    });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

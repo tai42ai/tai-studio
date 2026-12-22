@@ -176,6 +176,12 @@ export interface FormReadiness {
 export const FormReadyScope: Provider<HoldFormReady>;
 
 // @public
+export interface FormValueChange {
+    readonly changed: readonly string[];
+    readonly value: unknown;
+}
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
@@ -274,6 +280,13 @@ export type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'obje
 // @public
 export class NoFiniteValueError extends Error {
     constructor();
+}
+
+// @public
+export interface OpenFormValue {
+    readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
+    readonly update: (update: FormValueUpdate) => void;
+    readonly value: unknown;
 }
 
 // @public
@@ -407,6 +420,9 @@ export interface TemplatedTextTemplateOption {
 
 // @public
 export function useFormReadiness(): FormReadiness;
+
+// @public
+export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): OpenFormValue;
 
 // @public
 export type UseTemplatedTextCatalog = () => TemplatedTextCatalog | undefined;

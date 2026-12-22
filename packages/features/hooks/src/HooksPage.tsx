@@ -5,7 +5,7 @@
  * form. A deep link's `hook` clears the topic filter and marks that hook's row.
  *
  * All server state flows through TanStack Query with loud loading / empty /
- * error surfaces owned by {@link HooksList} and {@link RegisterHookForm}.
+ * error surfaces owned by {@link HooksList} and {@link RegisterHookCard}.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
@@ -25,8 +25,8 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { HooksList } from './HooksList';
-import { RegisterHookForm } from './RegisterHookForm';
-import { TopicVerifierForm } from './TopicVerifierForm';
+import { RegisterHookCard } from './RegisterHookCard';
+import { TopicVerifierCard } from './TopicVerifierCard';
 import { TriggerLinksList } from './TriggerLinksList';
 
 /** The trigger-links CRUD read/write surface, matched by prefix for section
@@ -43,8 +43,8 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
     if (linkedHook !== undefined) setTopic('');
   }, [linkedHook]);
   const { state } = useCapabilities();
-  // A share the server refused once its dialog is gone stands under the header.
-  const { ends: shareEnds, line: shareLine } = useWriteLine(null);
+  // A write the server refused once its dialog is gone stands under the header.
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   const triggerLinksVisible =
     state.status === 'ready' &&
@@ -53,7 +53,7 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Doors" title="Hooks" />
-      {shareLine === null ? null : <WriteFailure {...shareLine} />}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="hooks">
         <Card>
           <Field
@@ -70,10 +70,10 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
           </Field>
         </Card>
 
-        <HooksList topic={topic} highlight={linkedHook} shareEnds={shareEnds} />
-        {triggerLinksVisible ? <TriggerLinksList shareEnds={shareEnds} /> : null}
-        <TopicVerifierForm />
-        <RegisterHookForm />
+        <HooksList topic={topic} highlight={linkedHook} lineEnds={lineEnds} />
+        {triggerLinksVisible ? <TriggerLinksList lineEnds={lineEnds} /> : null}
+        <TopicVerifierCard />
+        <RegisterHookCard />
       </FailedRefreshBoundary>
     </Stack>
   );

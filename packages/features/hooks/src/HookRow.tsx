@@ -2,17 +2,19 @@
  * One registered-hook table row: name / topic / target, the key it runs as, the
  * server-derived trigger-auth door, a condition badge and one badge per set
  * door-contract jq (start / cancel / resume / extras), its visibility, and — for its
- * owner — per-row Edit / Share… / Delete doors.
+ * owner, where their access reaches each — per-row Edit / Share… / Delete doors.
  */
-import type { HookParams, TriggerAuth } from '@tai42/api-client';
+import { apiRoutes, type HookParams, type TriggerAuth } from '@tai42/api-client';
 import {
   Badge,
   Button,
+  coversOwnerAct,
   OwnershipBadges,
   RecordTarget,
   type SessionTargetView,
   TD,
   TR,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useEffect, useRef } from 'react';
 
@@ -24,8 +26,6 @@ export interface HookRowProps {
   readonly session: SessionTargetView | null;
   /** The topic's server-derived door; `undefined` renders as "Unknown". */
   readonly door: TriggerAuth | undefined;
-  /** The caller owns the hook: its edit, share and delete are offered. */
-  readonly owned: boolean;
   readonly onEdit: (hook: HookParams) => void;
   readonly onShare: (hook: HookParams) => void;
   readonly onDelete: (name: string) => void;
@@ -37,12 +37,15 @@ export function HookRow({
   hook,
   session,
   door,
-  owned,
   onEdit,
   onShare,
   onDelete,
   highlighted = false,
 }: HookRowProps): ReactNode {
+  const { state } = useCapabilities();
+  const canEdit = coversOwnerAct(state, hook.owner, apiRoutes.post_api_hooks);
+  const canShare = coversOwnerAct(state, hook.owner, apiRoutes.post_api_hooks_name_share);
+  const canDelete = coversOwnerAct(state, hook.owner, apiRoutes.delete_api_hooks_name);
   const rowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
@@ -79,14 +82,14 @@ export function HookRow({
         <OwnershipBadges sharedWith={hook.shared_with} enabled={hook.enabled} />
       </TD>
       <TD style={{ textAlign: 'right' }}>
-        {owned ? (
-          <div
-            style={{
-              display: 'inline-flex',
-              gap: 'var(--tai-space-2)',
-              justifyContent: 'flex-end',
-            }}
-          >
+        <div
+          style={{
+            display: 'inline-flex',
+            gap: 'var(--tai-space-2)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          {canEdit ? (
             <Button
               aria-label={`Edit hook ${hook.name}`}
               onClick={() => {
@@ -95,6 +98,8 @@ export function HookRow({
             >
               Edit
             </Button>
+          ) : null}
+          {canShare ? (
             <Button
               aria-label={`Share hook ${hook.name}`}
               onClick={() => {
@@ -103,6 +108,8 @@ export function HookRow({
             >
               Share…
             </Button>
+          ) : null}
+          {canDelete ? (
             <Button
               variant="ghost"
               aria-label={`Delete hook ${hook.name}`}
@@ -112,8 +119,8 @@ export function HookRow({
             >
               Delete
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </TD>
     </TR>
   );

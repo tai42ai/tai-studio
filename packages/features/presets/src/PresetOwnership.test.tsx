@@ -4,6 +4,7 @@
  * offers none of them), and the share it sends.
  */
 import type { PresetDetail as PresetDetailView } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,12 +18,11 @@ import {
   record,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
   versions,
 } from './test-utils';
 
 function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {}) {
-  return renderWithProviders(<PresetDetail shareEnds={unheldShareEnds} name={detail.name} />, {
+  return renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name={detail.name} />, {
     client: {
       getPreset: vi.fn().mockResolvedValue({ ...detail, ...over }),
       listPresetVersions: vi.fn().mockResolvedValue(versions),
@@ -35,7 +35,7 @@ function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {
 
 describe('Presets — ownership', () => {
   it("badges a row's visibility and a disabled preset", async () => {
-    renderWithProviders(<PresetsList search={{}} />, {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
       client: {
         listPresets: vi.fn().mockResolvedValue([{ ...record, shared_with: '*', enabled: false }]),
         listToolMeta: vi.fn().mockResolvedValue(emptyMeta),

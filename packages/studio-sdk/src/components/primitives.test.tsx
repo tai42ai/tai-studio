@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
+import { createRef, Profiler, type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as barrel from '../index';
@@ -14,6 +14,32 @@ import {
   Skeleton,
   Spinner,
 } from './primitives';
+
+/**
+ * Watches the button for native `disabled`; the returned check fails if it was written since. A
+ * browser drops the focus the moment the attribute is set, where jsdom keeps it.
+ */
+function watchNativeDisabled(button: HTMLElement): () => void {
+  const written = new MutationObserver(() => undefined);
+  written.observe(button, { attributeFilter: ['disabled'] });
+  return () => {
+    expect(written.takeRecords()).toEqual([]);
+    written.disconnect();
+  };
+}
+
+/** Focuses with no focus event, as a browser does while its window is away; jsdom always sends one. */
+function focusUntold(button: HTMLElement): void {
+  const silence = (event: Event): void => {
+    event.stopImmediatePropagation();
+  };
+  window.addEventListener('focusin', silence, true);
+  try {
+    button.focus();
+  } finally {
+    window.removeEventListener('focusin', silence, true);
+  }
+}
 
 describe('the link-safety pair on the published surface', () => {
   it('publishes BOTH halves, so a caller never re-parses to get the URL', () => {
@@ -113,6 +139,351 @@ describe('Button', () => {
     await user.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('turned off while it has the focus it is held, and natively disabled once the focus leaves', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    const page = (off: boolean) => (
+      <>
+        <Button disabled={off} onClick={onClick} onFocus={onFocus} onBlur={onBlur}>
+          Delete
+        </Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false));
+    const button = screen.getByRole('button', { name: 'Delete' });
+    await user.click(button);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+
+    view.rerender(page(true));
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // The window losing the focus blurs the button and leaves it the document's active element.
+    fireEvent.blur(button);
+    expect(button).not.toHaveAttribute('disabled');
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    expect(onBlur).toHaveBeenCalledTimes(2);
+    expect(button).toHaveAttribute('disabled');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('turned off, on and off again on a focus no event told, it is held each time', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    const page = (off: boolean) => (
+      <Button disabled={off} onClick={onClick} onFocus={onFocus} onBlur={onBlur}>
+        Delete
+      </Button>
+    );
+    const view = render(page(false));
+    const button = screen.getByRole('button', { name: 'Delete' });
+    focusUntold(button);
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(onClick).not.toHaveBeenCalled();
+
+    view.rerender(page(false));
+    expect(button).not.toHaveAttribute('aria-disabled');
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    view.rerender(page(true));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    expectNoNativeWrite();
+    expect(onFocus).not.toHaveBeenCalled();
+    expect(onBlur).not.toHaveBeenCalled();
+  });
+
+  it('left and focused again before it is turned off, it is held', async () => {
+    const user = userEvent.setup();
+    const page = (off: boolean) => (
+      <>
+        <Button disabled={off}>Delete</Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false));
+    const button = screen.getByRole('button', { name: 'Delete' });
+    await user.tab();
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(button).toHaveFocus();
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+  });
+
+  it('commits nothing when the focus leaves a button that is on', async () => {
+    const user = userEvent.setup();
+    const onRender = vi.fn();
+    render(
+      <Profiler id="button" onRender={onRender}>
+        <Button>Export</Button>
+      </Profiler>,
+    );
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Export' })).toHaveFocus();
+    const settled = onRender.mock.calls.length;
+    await user.tab();
+    expect(document.body).toHaveFocus();
+    expect(onRender).toHaveBeenCalledTimes(settled);
+  });
+
+  it('held, the focus leaves and returns in one task: still held, nothing written', async () => {
+    const user = userEvent.setup();
+    const page = (off: boolean) => (
+      <>
+        <Button disabled={off}>Delete</Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false));
+    const button = screen.getByRole('button', { name: 'Delete' });
+    await user.tab();
+    view.rerender(page(true));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    // A focus trap puts a focus that left back before the task ends.
+    act(() => {
+      screen.getByRole('button', { name: 'Next' }).focus();
+      button.focus();
+    });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    expect(button).toHaveAttribute('disabled');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('turned off in a commit whose effect focuses it, it is held', async () => {
+    const user = userEvent.setup();
+    function Page({ off }: { readonly off: boolean }) {
+      const ref = useRef<HTMLButtonElement>(null);
+      useEffect(() => {
+        if (off) ref.current?.focus();
+      }, [off]);
+      return (
+        <>
+          <Button ref={ref} disabled={off}>
+            Delete
+          </Button>
+          <Button>Next</Button>
+        </>
+      );
+    }
+    const view = render(<Page off={false} />);
+    const button = screen.getByRole('button', { name: 'Delete' });
+    const expectNoNativeWrite = watchNativeDisabled(button);
+    view.rerender(<Page off />);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+
+    await user.tab();
+    expect(button).toHaveAttribute('disabled');
+  });
+
+  it('turned off in a commit whose layout effect, after it, focuses it, it is held', async () => {
+    const user = userEvent.setup();
+    function Grab({
+      off,
+      target,
+    }: {
+      readonly off: boolean;
+      readonly target: RefObject<HTMLButtonElement | null>;
+    }) {
+      useLayoutEffect(() => {
+        if (off) target.current?.focus();
+      }, [off, target]);
+      return null;
+    }
+    function Page({ off }: { readonly off: boolean }) {
+      const ref = useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <Button ref={ref} disabled={off}>
+            Delete
+          </Button>
+          <Grab off={off} target={ref} />
+          <Button>Next</Button>
+        </>
+      );
+    }
+    const view = render(<Page off={false} />);
+    const button = screen.getByRole('button', { name: 'Delete' });
+    const expectNoNativeWrite = watchNativeDisabled(button);
+    view.rerender(<Page off />);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+
+    await user.tab();
+    expect(button).toHaveAttribute('disabled');
+  });
+
+  it('turned off while in flight and focused after that, it is held when the flight ends', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const page = (off: boolean, pending: boolean) => (
+      <>
+        <Button disabled={off} pending={pending} pendingLabel="Exporting" onClick={onClick}>
+          Export
+        </Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false, false));
+    const button = screen.getByRole('button', { name: 'Export' });
+    await user.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    view.rerender(page(false, true));
+    await user.tab();
+    view.rerender(page(true, true));
+    await user.tab({ shift: true });
+    expect(button).toHaveFocus();
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true, false));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).not.toHaveAttribute('disabled');
+    expectNoNativeWrite();
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    expect(button).toHaveAttribute('disabled');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('turned off and in flight in one commit, left and back, it is held when the flight ends', async () => {
+    const user = userEvent.setup();
+    const page = (off: boolean, pending: boolean) => (
+      <>
+        <Button disabled={off} pending={pending} pendingLabel="Saving">
+          Save
+        </Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false, false));
+    const button = screen.getByRole('button', { name: 'Save' });
+    await user.click(button);
+    view.rerender(page(true, true));
+    await user.tab();
+    await user.tab({ shift: true });
+    expect(button).toHaveFocus();
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true, false));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+  });
+
+  it("turned off while the caller holds it and focused after that, it is held when the caller's hold ends", async () => {
+    const user = userEvent.setup();
+    const page = (off: boolean, held: boolean) => (
+      <>
+        <Button disabled={off} aria-disabled={held}>
+          Upload
+        </Button>
+        <Button>Next</Button>
+      </>
+    );
+    const view = render(page(false, true));
+    const button = screen.getByRole('button', { name: 'Upload' });
+    view.rerender(page(true, true));
+    await user.tab();
+    expect(button).toHaveFocus();
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true, false));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+
+    await user.tab();
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it.each([
+    ['aria-disabled', { 'aria-disabled': true }],
+    ['pending', { pending: true }],
+  ])('turned off under %s and focused with no event told, it is held when that ends', (_, hold) => {
+    const page = (off: boolean, held: boolean) => (
+      <Button disabled={off} pendingLabel="Saving" {...(held ? hold : {})}>
+        Save
+      </Button>
+    );
+    const view = render(page(false, true));
+    const button = screen.getByRole('button');
+    view.rerender(page(true, true));
+    focusUntold(button);
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(page(true, false));
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+  });
+
+  it('turned off while in flight without the focus, it is natively disabled when the flight ends', () => {
+    const page = (off: boolean, pending: boolean) => (
+      <Button disabled={off} pending={pending} pendingLabel="Saving">
+        Save
+      </Button>
+    );
+    const view = render(page(false, true));
+    const button = screen.getByRole('button', { name: 'Saving…' });
+    view.rerender(page(true, true));
+    expect(button).not.toHaveAttribute('disabled');
+    view.rerender(page(true, false));
+    expect(button).toHaveAttribute('disabled');
+    expect(button).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('mounted off, turned on and focused, it is held when it is turned off again', () => {
+    const view = render(<Button disabled>Save</Button>);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveAttribute('disabled');
+    view.rerender(<Button>Save</Button>);
+    button.focus();
+    const expectNoNativeWrite = watchNativeDisabled(button);
+
+    view.rerender(<Button disabled>Save</Button>);
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expectNoNativeWrite();
+  });
+
+  it('turned off without the focus it is natively disabled at once', () => {
+    const view = render(<Button>Delete</Button>);
+    view.rerender(<Button disabled>Delete</Button>);
+    const button = screen.getByRole('button', { name: 'Delete' });
+    expect(button).toHaveAttribute('disabled');
+    expect(button).not.toHaveAttribute('aria-disabled');
   });
 
   it('in flight announces its word once through a hidden status beside the button, not inside it', () => {

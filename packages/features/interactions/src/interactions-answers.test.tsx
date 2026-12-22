@@ -1,4 +1,5 @@
-import { type ApiClient, ApiConflictError, ApiError } from '@tai42/api-client';
+import { type ApiClient, ApiConflictError, ApiError, apiRoutes } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, type Mock, vi } from 'vitest';
@@ -15,6 +16,8 @@ import {
   pendingItem,
   renderInbox,
   renderWithProviders,
+  scopedProjection,
+  settle,
   type StreamChannel,
   stubClient,
 } from './test-utils';
@@ -68,6 +71,63 @@ describe('InteractionsPage — answer submission', () => {
     await user.click(screen.getByRole('button', { name: 'Yes' }));
 
     expect(await screen.findByText('Interaction already answered')).toBeInTheDocument();
+  });
+});
+
+describe("InteractionsPage — what the session's grants offer", () => {
+  const OUTSIDE = 'Answering this question is outside your access.';
+  const READ = apiRoutes.get_api_interactions;
+
+  /** The inbox holding `item`, for a session admitting `routes`. */
+  async function renderFor(
+    routes: readonly { readonly path: string; readonly method: string }[],
+    item = pendingItem('q1', { question: 'Name?' }),
+  ): Promise<void> {
+    renderWithProviders(<InteractionsPage search={{}} />, {
+      client: stubClient({
+        channel: makeChannel(),
+        listInteractions: vi.fn().mockResolvedValue(interactionsPage([item])),
+      }),
+      projection: scopedProjection({
+        routes: routes.map(({ path, method }) => ({ path, methods: [method] })),
+      }),
+    });
+    await settle();
+  }
+
+  it('a session that only reads sees the question, a line for its answer and no cancel', async () => {
+    await renderFor([READ]);
+    expect(await screen.findByText('Name?')).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the answer alone is offered the answer', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_answer]);
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the cancel alone is offered the cancel', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_cancel]);
+    expect(await screen.findByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+  });
+
+  it('a session that only reads keeps the link of an external question', async () => {
+    await renderFor(
+      [READ],
+      pendingItem('q1', {
+        answer_format: 'external',
+        format_payload: { url: 'https://example.com/sign' },
+      }),
+    );
+    const card = await screen.findByTestId('external-link');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', 'https://example.com/sign');
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
   });
 });
 
@@ -390,6 +450,59 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
       await screen.findByText('This question was already answered and can no longer be cancelled.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where a withdrawal lands after its dialog was cancelled', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    for (const id of ['q1', 'q2']) {
+      await emitFrame(
+        channel,
+        'interaction.add',
+        interactionJson({ interaction_id: id, format: 'text', prompt: 'Name?' }),
+      );
+    }
+    const [first, second] = screen.getAllByTestId('interaction-cancel');
+    if (first === undefined || second === undefined) throw new Error('expected two asks');
+    await user.click(first);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Withdraw question' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(second);
+
+    await withdraw.land({ interaction_id: 'q1', status: 'cancelled' });
+    expect(screen.getByRole('dialog', { name: 'Cancel question' })).toBeInTheDocument();
+  });
+
+  it('says a refused withdrawal under the header once its dialog is cancelled, until the next opens', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({ interaction_id: 'q1', format: 'text', prompt: 'Name?' }),
+    );
+    const line =
+      'Could not withdraw the question: This question was already answered and can no longer be cancelled.';
+    const send = async () => {
+      await user.click(screen.getByTestId('interaction-cancel'));
+      await user.click(screen.getByRole('button', { name: 'Withdraw question' }));
+    };
+    await send();
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(line)).toBeNull();
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await send();
+    await cancelDialog(screen.getByRole('dialog'));
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByTestId('interaction-cancel'));
+    expect(screen.queryByText(line)).toBeNull();
   });
 
   it('closing the withdraw dialog dismisses it without hitting the cancel door', async () => {

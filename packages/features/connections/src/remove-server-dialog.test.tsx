@@ -4,7 +4,7 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { connectionsKey, CONNECTORS_KEY } from './keys';
+import { connectionsKey, connectorsKey } from './keys';
 import { RemoveServerDialog } from './remove-server-dialog';
 import { connector, installReceipt, makeClient, renderWithProviders } from './test-utils';
 
@@ -54,7 +54,7 @@ describe('the remove confirm', () => {
     expect(ends.act.onFailed).not.toHaveBeenCalled();
     expect(uninstallMarketplacePlugin).toHaveBeenCalledExactlyOnceWith({ ref: 'remote_files' });
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
-      CONNECTORS_KEY,
+      connectorsKey,
       connectionsKey,
       ['marketplace', 'installed'],
     ]);
@@ -65,7 +65,7 @@ describe('the remove confirm', () => {
     const { onClose } = open(vi.fn(() => answer.promise));
     remove();
     expect(await screen.findByRole('button', { name: 'Removing…' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true');
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
     answer.reject(new ApiError('2 connections of remote_files are still in use', 409));

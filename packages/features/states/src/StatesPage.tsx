@@ -74,6 +74,7 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
             stateName={selected}
             subjectParam={search.subject}
             targetParam={search.target}
+            writeEnds={writeEnds}
           />
         ) : (
           <div className="tai-split" data-pane={pane}>

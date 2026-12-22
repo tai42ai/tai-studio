@@ -16,7 +16,7 @@
  * selects narrow the entries the explorer receives, and the explorer's own search and tag
  * chips narrow them further. Filtering is one linear pass over the entries. With no
  * template at all the explorer draws its empty state above the folders, which keep their
- * actions.
+ * actions; it invites to create one only where the caller may.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
@@ -31,19 +31,22 @@ import {
   Skeleton,
   useAppNavigate,
   useCanWrite,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import type { AgentEntry } from './agent-entries';
 import { agentColumns, AgentEntryCard, AgentEntryCells } from './AgentEntryView';
 import { AgentsFilterSelects } from './AgentsFilterSelects';
+import { useCanCreateAgent } from './create-agent-access';
 import type { AgentCatalog } from './useAgentCatalog';
 import { useAgentsFilter } from './useAgentsFilter';
 
 /** The explorer's persisted list/card view key. */
 const AGENTS_VIEW_SURFACE = 'agents';
 
-const EMPTY_TITLE = 'No agents yet. Create one to open sessions from it.';
+const EMPTY_TITLE = 'No agents yet.';
+const EMPTY_INVITE = 'Create one to open sessions from it.';
 
 const NO_MATCH_TITLE = 'No agents match these filters.';
 
@@ -51,6 +54,8 @@ interface AgentExplorerProps {
   readonly catalog: AgentCatalog;
   /** The page's committed filter. */
   readonly search: RouteSearch<'agents'>;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 /** The list read's loading and failure states, then the explorer over its entries. */
@@ -95,9 +100,10 @@ export function NewAgentButton(): ReactNode {
 }
 
 /** The explorer over a loaded list, with its URL-backed filter. */
-function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode {
+function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps): ReactNode {
   const navigate = useAppNavigate();
   const canOpenSession = useCanWrite(apiRoutes.post_api_sessions.path);
+  const canCreate = useCanCreateAgent();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const {
     metaQuery,
@@ -164,6 +170,7 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
                     folder={folder}
                     folders={allFolders}
                     onFoldersChanged={onFoldersChanged}
+                    lineEnds={lineEnds}
                   />
                 )
               : undefined
@@ -171,10 +178,9 @@ function LoadedAgentExplorer({ catalog, search }: AgentExplorerProps): ReactNode
           search={filter.search}
           tags={filter.tags}
           emptyStates={{
-            empty: {
-              title: EMPTY_TITLE,
-              action: <NewAgentButton />,
-            },
+            empty: canCreate
+              ? { title: `${EMPTY_TITLE} ${EMPTY_INVITE}`, action: <NewAgentButton /> }
+              : { title: EMPTY_TITLE },
             emptyFolder: { title: 'This folder is empty' },
             noMatch: { title: NO_MATCH_TITLE, action: clearFilters },
           }}

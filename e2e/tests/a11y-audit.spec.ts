@@ -29,6 +29,7 @@ import { lookUpServer, openAddServerDialog, serveLookUp } from './added-server-s
 import { openSessionDialog, openWaitingSession } from './agent-session-stubs';
 import {
   FEATURE_ROUTES,
+  horizontalOverflow,
   openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
@@ -277,9 +278,7 @@ test.describe('', { tag: needs() }, () => {
         content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
         word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }`,
       });
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
+      const overflow = await horizontalOverflow(page);
       expect(overflow, 'text-spacing override pushed the document sideways').toBeLessThanOrEqual(0);
     });
   });

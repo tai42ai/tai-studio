@@ -19,15 +19,18 @@
  * normalized string, because the raw input and the URL the browser resolves are
  * not the same URL. See `normalizeHref`.
  */
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   CSSProperties,
+  FocusEvent,
+  FocusEventHandler,
   MouseEvent,
   ReactNode,
   Ref,
 } from 'react';
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useFocusReturnOnLeave } from './focus-return';
 import { XCircleIcon } from './icons';
@@ -271,15 +274,21 @@ export interface ButtonVariantProps {
  * only. The discriminant `Button` narrows on lives on `ButtonActionProps`.
  */
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
-  /** A consumer ref for the `<button>`; the prop spread forwards it. */
+  /** A consumer ref for the `<button>`. */
   readonly ref?: Ref<HTMLButtonElement>;
   /**
    * The write this button started is in flight: the button keeps focus and takes no press
    * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
    * alone, and says it once in its status region.
    *
-   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus, where
-   * `disabled` would drop it to the page; `pending` is this with its in-flight word.
+   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus;
+   * `pending` is this with its in-flight word. A caller holds a button so while a field of
+   * the form is not ready (a reaction, a file being read, an upload, a link the field refuses):
+   * it stays in the Tab order and turns on once the field is. A button off until the person acts
+   * (nothing to send, no choice made, an invalid form) is `disabled`.
+   *
+   * A button that has the focus when `disabled` turns it off keeps it, held the same way, while
+   * the focus sits on it; without the focus, turned off so or left since, it is natively disabled.
    */
   readonly pending?: boolean;
   /**
@@ -344,37 +353,75 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
   return surfaceClass(VARIANT_CLASS[variant], className);
 }
 
+/** Whether the focus sits on the element. */
+function focusSitsOn(element: HTMLElement): boolean {
+  return element.ownerDocument.activeElement === element;
+}
+
 /**
  * A press on a held button, one whose write is in flight included: cancelling the click also
  * cancels the form submission it would start, `Enter` in the form's fields included.
  */
-function refusePress(event: MouseEvent<HTMLButtonElement>): void {
+export function refusePress(event: MouseEvent<HTMLButtonElement>): void {
   event.preventDefault();
 }
 
 /**
  * The action form of `Button` with no variant, painted by the caller's `className` alone: an act
- * that looks like a link wears `tai-link tai-link-button`.
+ * that looks like a link wears `tai-link tai-link-button`. A button that leaves the page while it,
+ * or the list or dialog it opened, holds the focus gives it to the nearest element around it that
+ * is still there, unless the page itself places it.
  */
 export function ActionButton({
   pending,
   pendingLabel,
   disabled,
   onClick,
+  onFocus,
+  onBlur,
+  ref,
   'aria-disabled': ariaDisabled,
   children,
   ...rest
 }: Omit<ButtonProps, 'variant'>): ReactNode {
   const label = inFlightLabel(pending, pendingLabel, children);
   const inFlight = pending === true;
-  const held = inFlight || ariaDisabled === true || ariaDisabled === 'true';
+  const heldByCaller = inFlight || ariaDisabled === true || ariaDisabled === 'true';
+  // `disabled` with no hold of the caller's over it: only then may the native attribute be written.
+  const offAlone = disabled === true && !heldByCaller;
+  const button = useRef<HTMLButtonElement>(null);
+  const setButton = useComposedRefs(button, ref);
+  useFocusReturnOnLeave(button);
+  // Whether the focus sat on the button when the DOM was last read: in the commit that turns the
+  // button off alone, and at each focus event React hands it while it is. `null` until read, and
+  // whenever the button is not off alone. It is held until read: a browser drops the focus as the
+  // attribute is set. A button mounted off had no focus to keep.
+  const [focusKept, setFocusKept] = useState<boolean | null>(offAlone ? false : null);
+  if (!offAlone && focusKept !== null) setFocusKept(null);
+  useLayoutEffect(() => {
+    if (!offAlone || focusKept !== null) return;
+    const element = button.current;
+    if (element === null) return;
+    setFocusKept(focusSitsOn(element));
+  }, [offAlone, focusKept]);
+  const held = heldByCaller || (offAlone && focusKept !== false);
+  // A window that loses the focus blurs the button, which stays the document's active element.
+  const onFocusMove =
+    (handler: FocusEventHandler<HTMLButtonElement> | undefined) =>
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (offAlone) setFocusKept(focusSitsOn(event.currentTarget));
+      handler?.(event);
+    };
   return (
     <>
       <button
         {...rest}
-        disabled={inFlight ? undefined : disabled}
+        ref={setButton}
+        disabled={held ? undefined : disabled}
         aria-disabled={held ? true : undefined}
         onClick={held ? refusePress : onClick}
+        onFocus={onFocusMove(onFocus)}
+        onBlur={onFocusMove(onBlur)}
       >
         {label}
       </button>
@@ -533,15 +580,8 @@ export interface ErrorStateProps extends SurfaceProps {
 }
 
 export function ErrorState({ message, onRetry, className, style }: ErrorStateProps) {
-  const root = useRef<HTMLDivElement>(null);
-  useFocusReturnOnLeave(root);
   return (
-    <div
-      ref={root}
-      role="alert"
-      className={surfaceClass('tai-error-state', className)}
-      style={style}
-    >
+    <div role="alert" className={surfaceClass('tai-error-state', className)} style={style}>
       {/* The icon carries the state alongside the color, never the color alone,
           and it is the ERROR mark: the crossed circle. The warning triangle is
           the warn surfaces' mark and would state a second severity here. */}

@@ -1,5 +1,6 @@
 import type { FormUpdate, ReactionEvent } from '@tai42/api-client';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useApi } from '../../hooks/useApi';
 import { type ReactionFailure, reactionFailure } from './form-lines';
@@ -41,7 +42,11 @@ export function useLatestReaction(
     try {
       const update = await api.reactInteraction(interactionId, event, partial);
       if (seq !== seqRef.current) return update;
-      apply(update);
+      // Drawn at once: a control changed before the next render hands back the value it was
+      // drawn with, which would lay the fields this update fills back.
+      flushSync(() => {
+        apply(update);
+      });
       return update;
     } catch (error) {
       if (seq === seqRef.current) setFailure(reactionFailure(error));

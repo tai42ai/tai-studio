@@ -1,8 +1,8 @@
 /**
  * The agent editor form's sections, in order, each wired to its part of the draft: a
- * refusal under the field it names, every control disabled while the form is. *Kind
- * folders* shows for every kind; *Kind settings* joins them only for a kind whose schema
- * declares a setting.
+ * refusal under the field it names, every control disabled, the instructions read-only,
+ * while the form is. *Kind folders* shows for every kind; *Kind settings* joins them only for
+ * a kind whose schema declares a setting.
  */
 import type { AgentKind } from '@tai42/api-client';
 import type { FormPageSection, JsonSchema } from '@tai42/studio-sdk';
@@ -141,6 +141,7 @@ export function AgentEditorSections({
       />
       {schema === null ? null : (
         <AgentKindSettingsSection
+          key={draft.kind}
           schema={schema}
           value={draft.kindSettings}
           onChange={(kindSettings) => {

@@ -93,6 +93,7 @@ export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';
 export type { FieldControlProps, FieldProps } from './field';
 export { Field, useFieldControl } from './field';
+export { hasFleetOutcome } from './fleet-outcome';
 export type { FleetOutcomeReportProps } from './fleet-outcome-report';
 export { FleetOutcomeReport } from './fleet-outcome-report';
 export type { FleetReloadReportProps } from './fleet-reload-report';
@@ -123,8 +124,13 @@ export type { JsonDiffProps, JsonDiffRow } from './json-diff';
 export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';
 export { JsonTree } from './json-tree';
-export type { LeavingButtonProps } from './leaving-button';
-export { LeavingButton } from './leaving-button';
+export type { KeyValueRow } from './key-value-rows';
+export {
+  KEY_VALUE_HINT,
+  keyValueRowOmission,
+  keyValueRowsToObject,
+  objectToKeyValueRows,
+} from './key-value-rows';
 export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';
@@ -132,6 +138,7 @@ export { McpListingRefusal, mcpListingRefusalOf } from './mcp-listing-refusal';
 export type { ListReadFlags } from './named-list-picker';
 export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
+export { OutsideAccessNote } from './outside-access-note';
 export type { OverlayDetails, OverlayDetailsFieldsProps } from './overlay-details-fields';
 export { OverlayDetailsFields, overlayDetailsPatch } from './overlay-details-fields';
 export type { OwedCompletionLineProps } from './owed-completion-line';

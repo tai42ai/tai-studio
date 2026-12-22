@@ -45,6 +45,7 @@ import {
 
 import { SELECT_TRIGGER_CLASS } from './control-styles';
 import { useFieldControl, useFieldLabelId } from './field';
+import { useFocusReturnOnLeave } from './focus-return';
 import { CheckIcon, ChevronDownIcon } from './icons';
 import {
   edgeEntry,
@@ -379,6 +380,7 @@ export function SearchableSelect(props: SearchableSelectArgs): ReactNode {
     onListClick,
     onListPointerMove,
   } = useSearchSelection(sections, value, onValueChange);
+  useFocusReturnOnLeave(triggerRef);
   // The popup and its listbox carry the control's own name: the Field's label, else
   // the caller's `aria-label`. The search box is named apart by `searchLabel`.
   const popupName =

@@ -1,7 +1,8 @@
 /**
  * Installing an uploaded state template from an upload door: a first upload never overwrites —
- * a name clash holds the upload as `pendingReplace` for the Replace confirm, and only
- * `replaceTemplate` retries with replace=true and the jq choice the confirm made.
+ * a name clash holds the upload as `pendingReplace` for the Replace confirm and answers the
+ * refusal that confirm stands for, `null` where the template landed; only `replaceTemplate`
+ * retries with replace=true and the jq choice the confirm made.
  * `installed` is the last landed install's answer until `clearInstalled`, which a door calls as
  * each upload attempt starts.
  */
@@ -23,7 +24,7 @@ import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
 export interface TemplateInstall {
   readonly pendingReplace: PendingTemplateReplace | null;
   readonly setPendingReplace: (value: PendingTemplateReplace | null) => void;
-  readonly installTemplate: (name: string, selection: UploadSelection) => Promise<void>;
+  readonly installTemplate: (name: string, selection: UploadSelection) => Promise<Error | null>;
   readonly replaceTemplate: (
     pending: PendingTemplateReplace,
     jq: string | null | undefined,
@@ -52,7 +53,10 @@ export function useTemplateInstall(): TemplateInstall {
     }) => uploadStateTemplate(api, name, upload, replace),
   });
 
-  const installTemplate = async (name: string, selection: UploadSelection): Promise<void> => {
+  const installTemplate = async (
+    name: string,
+    selection: UploadSelection,
+  ): Promise<Error | null> => {
     const { document, jq } = selection;
     const outcome = await uploadMutation.mutateAsync({
       name,
@@ -61,11 +65,12 @@ export function useTemplateInstall(): TemplateInstall {
     });
     if (outcome.kind === 'name-clash') {
       setPendingReplace({ name, document, jq, storedJq: outcome.storedJq });
-      return;
+      return new Error(`A template named ${name} is already stored.`);
     }
     setInstalled(outcome.template);
     // No state attaches a template that was not there: only the catalog changes.
     await queryClient.invalidateQueries({ queryKey: stateTemplatesKey });
+    return null;
   };
 
   const replaceTemplate = async (

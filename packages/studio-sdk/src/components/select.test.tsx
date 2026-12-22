@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -216,5 +216,39 @@ describe('Select', () => {
     expect(screen.getByRole('combobox')).toBe(trigger);
     expect(trigger).toHaveTextContent('Two');
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('takes no press in a disabled fieldset, and opens again once it is enabled', () => {
+    const form = (held: boolean) => (
+      <fieldset disabled={held}>
+        <Select options={OPTIONS} />
+      </fieldset>
+    );
+    const { rerender } = render(form(true));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    rerender(form(false));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('leaving the page with its list open, puts the focus on the nearest block still there', async () => {
+    const list = (shown: boolean) => (
+      <ul aria-label="Accounts">
+        {shown ? (
+          <li>
+            <Select options={OPTIONS} />
+          </li>
+        ) : null}
+      </ul>
+    );
+    const { rerender } = render(list(true));
+    await userEvent.setup().click(screen.getByRole('combobox'));
+    expect(screen.getByRole('listbox')).toContainElement(document.activeElement as HTMLElement);
+    rerender(list(false));
+    await waitFor(() => {
+      expect(screen.getByRole('list', { name: 'Accounts' })).toHaveFocus();
+    });
   });
 });

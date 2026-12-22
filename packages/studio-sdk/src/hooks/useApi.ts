@@ -24,4 +24,12 @@ export function useApi(): ApiClient {
   return client;
 }
 
+/**
+ * The client, or `null` where none is provided: a form drawn outside the shell. Internal to
+ * studio-sdk.
+ */
+export function useApiIfProvided(): ApiClient | null {
+  return useContext(ApiContext);
+}
+
 export type { ApiClient };

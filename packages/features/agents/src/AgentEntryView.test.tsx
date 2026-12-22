@@ -21,7 +21,7 @@ function renderCard(overrides: Parameters<typeof agent>[0]) {
 }
 
 describe('AgentEntryCard', () => {
-  it('shows the name, the kind, the newest version and the sharing', () => {
+  it('shows the name, the kind, the active version and the sharing', () => {
     renderCard({ name: 'writer', kind: 'claude-code', version: 3 });
 
     expect(screen.getByRole('link', { name: 'writer' })).toHaveAttribute(

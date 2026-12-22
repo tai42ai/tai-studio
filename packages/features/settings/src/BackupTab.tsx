@@ -12,8 +12,9 @@
  * Import: pick a file, parse it (loud on malformed JSON / wrong shape), choose
  * which of its sections to restore, then import. The per-section report
  * (created / updated / skipped / errors) renders in a table with error rows
- * highlighted; `ok: false` raises a loud failure banner. Any API keys minted by
- * an `access_control` restore are shown once in copy boxes.
+ * highlighted; `ok: false` raises a loud failure banner. The import is the page's
+ * (`useBackupImport`): its dialog holds the page while it runs and shows the API keys an
+ * `access_control` restore minted, and its report outlives a tab switch.
  *
  * Export and import are admin actions, each checked on its own door through
  * `useCanWrite`. A caller who reads the sections without them sees the sections
@@ -21,9 +22,8 @@
  * read-only deployment blocks import for an admin; export stays available.
  *
  * SAFETY: the backup file is operator-uploaded and fully untrusted, so EVERY
- * report field — including per-section error strings (import and export) and
- * minted-key metadata — renders as ESCAPED text through the design-system components, never an HTML
- * sink.
+ * report field — including per-section error strings (import and export) — renders as
+ * ESCAPED text through the design-system components, never an HTML sink.
  */
 import type { BackupImportReport } from '@tai42/api-client';
 import { apiRoutes, schemas, summarizeFleetFanout } from '@tai42/api-client';
@@ -32,7 +32,6 @@ import {
   Button,
   Card,
   Checkbox,
-  CopyField,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -49,12 +48,13 @@ import {
   useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 
-import { checklistStyle, headingStyle, noteStyle, warningStyle } from './backup-styles';
+import { checklistStyle, headingStyle, noteStyle } from './backup-styles';
 import { ExportCard, ExportSectionList } from './BackupExportCard';
 import { backupSectionsKey } from './keys';
+import type { BackupImport } from './use-backup-import';
 
 const stackStyle: CSSProperties = {
   display: 'flex',
@@ -91,20 +91,10 @@ const errorListStyle: CSSProperties = {
   fontSize: 'var(--tai-text-sm)',
 };
 
-const mintedStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-3)',
-  marginTop: 'var(--tai-space-4)',
-};
-
 // -- import ------------------------------------------------------------------
 
 function ImportReportTable({ report }: { readonly report: BackupImportReport }): ReactNode {
   const entries = Object.entries(report.sections);
-  const minted = entries.flatMap(([name, section]) =>
-    (section.details.new_api_keys ?? []).map((key) => ({ section: name, ...key })),
-  );
   // A section whose restore broadcast (the `manifest` and `env` reloads, the templates
   // cache eviction) carries a fleet fan-out, and one whose env change moved a recycle-class key
   // a roll; each section reports its own fleet outcome.
@@ -175,22 +165,6 @@ function ImportReportTable({ report }: { readonly report: BackupImportReport }):
           <FleetOutcomeReport summary={entry.summary} recycle={entry.recycle} scope={entry.name} />
         </div>
       ))}
-
-      {minted.length > 0 ? (
-        <div style={mintedStyle}>
-          <p className="tai-warn-state" style={warningStyle}>
-            New API keys were minted during restore — copy them now, they cannot be retrieved again.
-          </p>
-          {minted.map((key) => (
-            <CopyField
-              key={`${key.section}-${key.user_id}`}
-              value={key.api_key}
-              label={`${key.user_id} — ${key.description}`}
-              idPrefix={`minted-${key.user_id}`}
-            />
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -198,32 +172,24 @@ function ImportReportTable({ report }: { readonly report: BackupImportReport }):
 function ImportCard({
   readOnly,
   canImport,
+  backupImport,
 }: {
   readonly readOnly: boolean;
   readonly canImport: boolean;
+  readonly backupImport: BackupImport;
 }): ReactNode {
-  const api = useApi();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [document_, setDocument_] = useState<unknown>(null);
   const [docSections, setDocSections] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [parseError, setParseError] = useState<string | null>(null);
-  const [report, setReport] = useState<BackupImportReport | null>(null);
-
-  const mutation = useMutation({
-    mutationFn: (body: { document: unknown; sections: string[] }) => api.importBackup(body),
-    onSuccess: (result) => {
-      setReport(result);
-    },
-  });
 
   const onFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (file === undefined) return;
     setParseError(null);
-    setReport(null);
-    mutation.reset();
+    backupImport.reset();
     void file.text().then(
       (text) => {
         let raw: unknown;
@@ -323,27 +289,29 @@ function ImportCard({
                   />
                 ))}
               </div>
-              {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
               <Button
                 type="button"
                 variant="danger"
                 disabled={selected.size === 0}
                 onClick={() => {
-                  mutation.mutate({ document: document_, sections: [...selected] });
+                  backupImport.mutate({ document: document_, sections: [...selected] });
                 }}
-                pending={mutation.isPending}
-                pendingLabel="Importing"
               >
                 Import selected
               </Button>
             </div>
           ) : null}
+          {backupImport.isError ? (
+            <div style={{ marginTop: 'var(--tai-space-3)' }}>
+              <ErrorState message={errorMessage(backupImport.error)} />
+            </div>
+          ) : null}
         </>
       )}
 
-      {report !== null ? (
+      {backupImport.data !== undefined ? (
         <div style={{ marginTop: 'var(--tai-space-4)' }}>
-          <ImportReportTable report={report} />
+          <ImportReportTable report={backupImport.data} />
         </div>
       ) : null}
     </Card>
@@ -354,9 +322,11 @@ function ImportCard({
 
 export interface BackupTabProps {
   readonly readOnly: boolean;
+  /** The page's import, whose run and report outlive the tab. */
+  readonly backupImport: BackupImport;
 }
 
-export function BackupTab({ readOnly }: BackupTabProps): ReactNode {
+export function BackupTab({ readOnly, backupImport }: BackupTabProps): ReactNode {
   const api = useApi();
   const canExport = useCanWrite(apiRoutes.post_api_backup_export.path);
   const canImport = useCanWrite(apiRoutes.post_api_backup_import.path);
@@ -398,7 +368,7 @@ export function BackupTab({ readOnly }: BackupTabProps): ReactNode {
       ) : (
         <ExportSectionList sections={sections} />
       )}
-      <ImportCard readOnly={readOnly} canImport={canImport} />
+      <ImportCard readOnly={readOnly} canImport={canImport} backupImport={backupImport} />
     </div>
   );
 }

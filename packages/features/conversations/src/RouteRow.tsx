@@ -5,16 +5,18 @@
  * Delete actions. Every server-supplied value renders as escaped React text; no route
  * field is interpreted as markup.
  */
-import { type ConversationRouteView, doorChannel } from '@tai42/api-client';
+import { apiRoutes, type ConversationRouteView, doorChannel } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
   Button,
+  coversOwnerAct,
   OwnershipBadges,
   RecordTarget,
   type SessionTargetView,
   TD,
   TR,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -46,9 +48,6 @@ function routeOverlapSummary(overlap: ConversationRouteView['overlap']): string 
 export function RouteRow({
   route,
   session,
-  owned,
-  canWrite,
-  canDelete,
   onEdit,
   onShare,
   onDelete,
@@ -56,14 +55,13 @@ export function RouteRow({
   readonly route: ConversationRouteView;
   /** The session target read against the caller's sessions, on a route the caller owns; else `null`. */
   readonly session: SessionTargetView | null;
-  /** The caller owns the route: its edit, share and delete are offered. */
-  readonly owned: boolean;
-  readonly canWrite: boolean;
-  readonly canDelete: boolean;
   readonly onEdit: () => void;
   readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const mayAct = (act: Parameters<typeof coversOwnerAct>[2]): boolean =>
+    coversOwnerAct(state, route.owner, act);
   return (
     <TR>
       <TD>
@@ -95,17 +93,17 @@ export function RouteRow({
         <div
           style={{ display: 'inline-flex', gap: 'var(--tai-space-2)', justifyContent: 'flex-end' }}
         >
-          {owned && canWrite ? (
+          {mayAct(apiRoutes.post_api_conversations_route_name) ? (
             <Button aria-label={`Edit route ${route.route_name}`} onClick={onEdit}>
               Edit
             </Button>
           ) : null}
-          {owned ? (
+          {mayAct(apiRoutes.post_api_conversations_route_name_share) ? (
             <Button aria-label={`Share route ${route.route_name}`} onClick={onShare}>
               Share…
             </Button>
           ) : null}
-          {owned && canDelete ? (
+          {mayAct(apiRoutes.delete_api_conversations_route_name) ? (
             <Button
               variant="ghost"
               aria-label={`Delete route ${route.route_name}`}

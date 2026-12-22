@@ -10,12 +10,14 @@ import {
   ExplorerView,
   type Folder,
   OwnershipBadges,
+  ownsRecord,
   TD,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { deriveFolders, parentPrefix } from './folders';
-import { basename, EMPTY_STATES, SEARCH_LABEL, STORAGE_VIEW_SURFACE } from './storage-view';
+import { basename, emptyStatesOf, SEARCH_LABEL, STORAGE_VIEW_SURFACE } from './storage-view';
 
 /** The resource table's column; folder rows span the table. */
 const RESOURCE_COLUMN: ExplorerColumn = { key: 'resource', header: 'Resource' };
@@ -58,7 +60,8 @@ function ResourceLink({
 
 /** The resource id list explored through the shared {@link ExplorerView}: path-shaped
  * ids fold into virtual folders, and a folder carries the delete-directory action for
- * its own prefix when the caller reaches a delete door. */
+ * its own prefix when the caller reaches a delete door and owns a file under it. The
+ * templates door names no owner, so there every folder carries it. */
 export function ResourceExplorer({
   ids,
   fileRows,
@@ -70,6 +73,7 @@ export function ResourceExplorer({
   onQueryChange,
   onOpen,
   onDeleteDir,
+  canUpload,
 }: {
   readonly ids: readonly string[];
   /** The stored files' rows by id, on the storage door; the templates door has none. */
@@ -82,7 +86,21 @@ export function ResourceExplorer({
   readonly onQueryChange: (q: string) => void;
   readonly onOpen: (id: string) => void;
   readonly onDeleteDir: ((dir: string) => void) | null;
+  /** Whether the page offers Upload. */
+  readonly canUpload: boolean;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const ownFolderIds =
+    fileRows === undefined
+      ? null
+      : new Set(
+          deriveFolders(
+            [...fileRows.values()]
+              .filter((row) => ownsRecord(state, row.owner))
+              .map((row) => row.id),
+          ).map((folder) => folder.id),
+        );
+
   const renderRow = (id: string): ReactNode => (
     <>
       <TD className="tai-table-id" style={{ overflowWrap: 'anywhere' }}>
@@ -124,17 +142,18 @@ export function ResourceExplorer({
   const renderFolderActions =
     onDeleteDir === null
       ? undefined
-      : (folder: Folder): ReactNode => (
-          <Button
-            variant="ghost"
-            aria-label={`Delete directory ${folder.id}`}
-            onClick={() => {
-              onDeleteDir(folder.id);
-            }}
-          >
-            Delete
-          </Button>
-        );
+      : (folder: Folder): ReactNode =>
+          ownFolderIds !== null && !ownFolderIds.has(folder.id) ? null : (
+            <Button
+              variant="ghost"
+              aria-label={`Delete files under ${folder.id}`}
+              onClick={() => {
+                onDeleteDir(folder.id);
+              }}
+            >
+              Delete
+            </Button>
+          );
 
   return (
     <ExplorerView<string>
@@ -160,7 +179,7 @@ export function ResourceExplorer({
         placeholder: 'Substring of the resource id',
       }}
       renderFolderActions={renderFolderActions}
-      emptyStates={EMPTY_STATES}
+      emptyStates={emptyStatesOf(canUpload)}
     />
   );
 }

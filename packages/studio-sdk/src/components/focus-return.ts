@@ -1,6 +1,6 @@
 /**
  * Focus return: for a modal that renders no Radix `Trigger`, and for a block that
- * leaves the document while focus is inside it.
+ * leaves the document while focus is inside it, or inside the list or dialog it opened.
  *
  * Radix composes its own close handler AFTER the consumer's — `composeEventHandlers`
  * runs the consumer's `onCloseAutoFocus` first and skips Radix's only when that
@@ -81,10 +81,10 @@ function ancestorChain(element: HTMLElement): HTMLElement[] {
  *
  * @returns whether the focus actually landed.
  */
-export function focusAsFallback(element: HTMLElement): boolean {
+export function focusAsFallback(element: HTMLElement, options?: FocusOptions): boolean {
   const borrowed = !element.hasAttribute('tabindex');
   if (borrowed) element.setAttribute('tabindex', '-1');
-  element.focus();
+  element.focus(options);
   if (element.ownerDocument.activeElement !== element) {
     if (borrowed) element.removeAttribute('tabindex');
     return false;
@@ -112,16 +112,30 @@ function returnFocusToChain(
 ): void {
   if (activeElement !== null && activeElement !== body) return;
   for (const element of chain) {
-    if (element.isConnected && focusAsFallback(element)) return;
+    if (element.isConnected && focusAsFallback(element, { preventScroll: true })) return;
   }
 }
 
 /**
- * When `root` leaves the document with focus inside it, the reader is put back at its
- * nearest ancestor still in the document, unless the page itself placed the focus.
+ * Whether `active` is inside `root` or inside an element `root` names in its
+ * `aria-controls`, as a trigger names its open list, which a portal draws outside it.
+ */
+function holdsFocus(root: HTMLElement, active: HTMLElement): boolean {
+  if (root.contains(active)) return true;
+  const controlled = root.getAttribute('aria-controls')?.split(/\s+/) ?? [];
+  return controlled.some((id) => root.ownerDocument.getElementById(id)?.contains(active) === true);
+}
+
+/**
+ * When `root` leaves the document with focus inside it or inside what its
+ * `aria-controls` names, the reader is put back at its nearest ancestor still in the
+ * document, unless the page itself placed the focus. The landing does not scroll the
+ * page, and a place the page takes only when nothing holds the focus comes after it.
  *
- * The cleanup runs before React detaches anything, so which ancestors leave too is
- * known only once the commit is done: the landing waits for the microtask after it.
+ * The cleanup runs before React detaches `root` and what is drawn after it, so what
+ * `root` controls is drawn after `root`, a portal too: one drawn before it is already
+ * gone, and the focus with it. Which ancestors leave is known only once the commit is
+ * done: the landing waits for the microtask after it.
  */
 export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void {
   useLayoutEffect(
@@ -129,7 +143,7 @@ export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void
       const element = root.current;
       if (element === null) return;
       const active = element.ownerDocument.activeElement;
-      if (!(active instanceof HTMLElement) || !element.contains(active)) return;
+      if (!(active instanceof HTMLElement) || !holdsFocus(element, active)) return;
       const chain = ancestorChain(element);
       queueMicrotask(() => {
         returnFocusToChain(element.ownerDocument, chain);

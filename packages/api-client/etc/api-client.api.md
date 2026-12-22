@@ -11769,6 +11769,7 @@ export function createApiClient(config: ApiConfig): {
     readonly isMcpNotLoadedError: (error: unknown) => boolean;
     readonly isReloadingError: (error: unknown) => boolean;
     readonly isWorkerLeavingError: (error: unknown) => boolean;
+    readonly isCompletionOwedError: (error: unknown) => boolean;
     readonly failedReplyRoll: typeof failedReplyRoll;
 };
 
@@ -13773,6 +13774,9 @@ export function isFleetReportFailure(summary: FleetReportSummary | null): boolea
 export function isMcpStarting(record: {
     readonly category?: string | undefined;
 }): boolean;
+
+// @public
+export const isRefusedBeforeWriting: (error: unknown) => boolean;
 
 // @public
 export function isSafeApiPath(path: string): boolean;
@@ -18281,6 +18285,8 @@ declare namespace schemas {
         jsonValue,
         tokensPayload,
         TokensPayload,
+        serverOwnedPolicyClaims,
+        ServerOwnedPolicyClaim,
         createdApiKey,
         editApiKeyResult,
         revokeApiKeyResult,
@@ -26391,6 +26397,12 @@ const serverDateTime: z.ZodObject<{
     local: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
     system: z.ZodOptional<z.ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>;
 }, z.core.$loose>;
+
+// @public (undocumented)
+export type ServerOwnedPolicyClaim = (typeof serverOwnedPolicyClaims)[number];
+
+// @public
+export const serverOwnedPolicyClaims: readonly ["key_fingerprint", "owner_user_id", "disabled"];
 
 // @public (undocumented)
 export type Session = z.infer<typeof session>;

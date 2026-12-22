@@ -4,13 +4,22 @@
  * house confirm. A stub client records each call; the capability projection gates
  * whether the card renders at all.
  */
-import { reportHeading } from '@tai42/test-support';
+import { cancelDialog, heldWrite, reportHeading } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
 import { ToolAdminCard } from './ToolAdminCard';
+
+/** A broadcast one worker never confirmed. */
+const unconverged = (op: string) => ({
+  op,
+  reachable: true,
+  local_only: false,
+  results: [{ name: 'serve-b', outcome: 'timed_out', payload: null, error: null, detail: null }],
+  error: null,
+});
 
 const fleetOk = (op: string) => ({
   op,
@@ -115,14 +124,14 @@ describe('ToolAdminCard', () => {
     await user.type(screen.getByLabelText('Name'), 'echo');
     await user.click(screen.getByRole('button', { name: 'Reload tool' }));
     const heading = (scope: string) => reportHeading(`1 worker did not converge — ${scope}`);
-    await screen.findByText(heading('reload'));
+    await screen.findByText(heading('reload tool echo'));
 
     await user.click(screen.getByRole('button', { name: 'Remove tool' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Remove tool' }));
 
-    expect(await screen.findByText(heading('remove'))).toBeVisible();
-    expect(screen.getByText(heading('reload'))).toBeVisible();
+    expect(await screen.findByText(heading('remove tool echo'))).toBeVisible();
+    expect(screen.getByText(heading('reload tool echo'))).toBeVisible();
   });
 
   it('disables both actions until kind AND name are filled', async () => {
@@ -178,5 +187,110 @@ describe('ToolAdminCard', () => {
     await screen.findByText('App tool administration');
     expect(screen.getByRole('button', { name: 'Remove tool' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reload tool' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ToolAdminCard — a remove that ends after its confirm was cancelled', () => {
+  async function removeEcho(removeTool: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<ToolAdminCard />, {
+      client: { removeTool },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByText('App tool administration');
+    await user.type(screen.getByLabelText('Kind'), 'example_tool');
+    await user.type(screen.getByLabelText('Name'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    return user;
+  }
+
+  it('leaves the confirm opened since', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+
+    await remove.land(fleetOk('remove_tool'));
+    expect(screen.getByRole('dialog', { name: 'Remove app tool' })).toBeInTheDocument();
+  });
+
+  it('says a refusal on the card, naming the tool, until the next remove opens', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.type(screen.getByLabelText('Name'), '-two');
+
+    await remove.refuse(new Error('unknown kind'));
+    const line = 'Could not remove tool echo: unknown kind';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  /** Cancel `echo`'s remove while it runs, then send `echo-two`'s. */
+  async function removeBoth() {
+    const echo = heldWrite();
+    const two = heldWrite();
+    const user = await removeEcho(
+      vi.fn((tool: unknown) =>
+        (tool as { name: string }).name === 'echo' ? echo.write() : two.write(),
+      ),
+    );
+    await user.type(screen.getByLabelText('Name'), '-two');
+    await user.click(screen.getByRole('button', { name: 'Remove tool' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool' }),
+    );
+    return { echo, two };
+  }
+
+  it('keeps a refusal where a later remove lands', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.refuse(new Error('unknown kind'));
+    await two.land(fleetOk('remove_tool'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Could not remove tool echo: unknown kind')).toBeInTheDocument();
+  });
+
+  it('keeps the report of a remove that did not converge where a later one converges, naming its tool', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.land(unconverged('remove_tool'));
+    await two.land(fleetOk('remove_tool'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText(reportHeading('1 worker did not converge — remove tool echo')),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('ToolAdminCard — a reload names the tool it was sent for', () => {
+  async function reloadEcho() {
+    const reload = heldWrite();
+    renderWithProviders(<ToolAdminCard />, {
+      client: { reloadTool: reload.write },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.type(await screen.findByLabelText('Kind'), 'example_tool');
+    await user.type(screen.getByLabelText('Name'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Reload tool' }));
+    await user.type(screen.getByLabelText('Name'), '-two');
+    return reload;
+  }
+
+  it('in its refusal', async () => {
+    const reload = await reloadEcho();
+    await reload.refuse(new Error('unknown kind'));
+    expect(screen.getByText('Could not reload tool echo: unknown kind')).toBeInTheDocument();
+  });
+
+  it('in its report', async () => {
+    const reload = await reloadEcho();
+    await reload.land(unconverged('reload_tool'));
+    expect(
+      screen.getByText(reportHeading('1 worker did not converge — reload tool echo')),
+    ).toBeInTheDocument();
   });
 });

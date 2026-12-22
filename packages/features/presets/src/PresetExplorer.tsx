@@ -29,6 +29,7 @@ import {
   useSearchCommit,
   useSearchDraft,
   useToolMetaWriteAccess,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 
@@ -53,11 +54,13 @@ const UNTAGGED_LABEL = 'Untagged';
 /** How many tag chips the filter row shows before collapsing the rest into "+N more". */
 const MAX_VISIBLE_TAG_CHIPS = 8;
 
-/** No preset exists at all. */
-const NO_PRESETS: ExplorerEmptyState = {
+/** No preset exists at all; the description names Create preset where it is offered. */
+const noPresets = (canCreate: boolean): ExplorerEmptyState => ({
   title: 'No presets yet',
-  description: 'Create a preset to bind a base tool with fixed kwargs into a new named tool.',
-};
+  description: canCreate
+    ? 'Create a preset to bind a base tool with fixed kwargs into a new named tool.'
+    : undefined,
+});
 
 /** Presets exist, but every one is conflicted. */
 const NO_ACTIVE_PRESETS: ExplorerEmptyState = {
@@ -70,6 +73,8 @@ export interface PresetExplorerProps {
   readonly presets: readonly PresetRecord[];
   /** Conflicted presets exist (listed outside the explorer). */
   readonly hasConflicted: boolean;
+  /** Whether the screen offers Create preset. */
+  readonly canCreate: boolean;
   /** The full overlay read (every folder, every row, hidden ones included);
    *  `undefined` while it loads or after it failed. */
   readonly overlay: ToolMetaOverlay | undefined;
@@ -82,17 +87,21 @@ export interface PresetExplorerProps {
   readonly onFoldersChanged: FoldersChanged;
   /** The overlay has been read, so the folder actions act on a known tree. */
   readonly overlayLoaded: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 export function PresetExplorer({
   presets,
   hasConflicted,
+  canCreate,
   overlay,
   overlayByTool,
   search,
   tagsAvailable,
   onFoldersChanged,
   overlayLoaded,
+  lineEnds,
 }: PresetExplorerProps): ReactNode {
   const navigate = useAppNavigate();
   const { editTool: canFilePresets } = useToolMetaWriteAccess();
@@ -171,6 +180,7 @@ export function PresetExplorer({
                   folder={folder}
                   folders={allFolders}
                   onFoldersChanged={onFoldersChanged}
+                  lineEnds={lineEnds}
                 />
               )
             : undefined
@@ -205,7 +215,7 @@ export function PresetExplorer({
             : undefined
         }
         emptyStates={{
-          empty: hasConflicted ? NO_ACTIVE_PRESETS : NO_PRESETS,
+          empty: hasConflicted ? NO_ACTIVE_PRESETS : noPresets(canCreate),
           emptyFolder: {
             title: 'This folder is empty',
             // The hint names an action only for a caller who has it.

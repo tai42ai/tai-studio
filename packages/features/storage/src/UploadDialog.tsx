@@ -9,14 +9,16 @@ import {
   Textarea,
   TextInput,
   useApi,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type CSSProperties, type ReactNode, useState } from 'react';
 
 import { listKey, storageEntryKey, templateNamesKey } from './keys';
 import { monoStyle } from './storage-view';
-import { STATUS_BADGE, type UploadMode } from './upload-data';
-import { useFilesUpload } from './use-files-upload';
+import { STATUS_BADGE, type UploadFailure, type UploadMode } from './upload-data';
+import { type FilesUpload, useFilesUpload } from './use-files-upload';
 import type { StorageDoor } from './use-storage-doors';
 
 const endRowStyle: CSSProperties = {
@@ -25,24 +27,21 @@ const endRowStyle: CSSProperties = {
   gap: 'var(--tai-space-2)',
 };
 
-/** FILES mode's fields: the picker, each file's status and the batch's refusals. */
+/** The page's line of a refused upload. */
+function uploadRefusal({ error, what }: UploadFailure): Required<WriteFailureProps> {
+  return { error, scope: 'upload resource', about: `upload ${what}` };
+}
+
+/** FILES mode's fields: the picker, each file's status and the batch's refusals. It draws the
+ *  dialog's batch, which outlives a look at TEXT mode. */
 function FilesUploadPanel({
-  door,
-  existingIds,
-  onWritten,
+  upload,
   onClose,
 }: {
-  readonly door: StorageDoor;
-  readonly existingIds: readonly string[];
-  readonly onWritten: (ids: readonly string[]) => void;
+  readonly upload: FilesUpload;
   readonly onClose: () => void;
 }): ReactNode {
-  const { entries, conflicts, notText, canSubmit, submitting, choose, submit } = useFilesUpload({
-    door,
-    existingIds,
-    onWritten,
-    onClose,
-  });
+  const { entries, conflicts, notText, canSubmit, submitting, choose, submit } = upload;
   const conflictSet = new Set(conflicts);
 
   return (
@@ -52,6 +51,7 @@ function FilesUploadPanel({
           type="file"
           multiple
           aria-label="Choose files"
+          disabled={submitting}
           onChange={(event) => {
             choose(Array.from(event.target.files ?? []));
           }}
@@ -131,15 +131,19 @@ function FilesUploadPanel({
  * The upload dialog. TEXT mode authors one resource: an id + its text content
  * (`content_text`). FILES mode picks one or more files (see {@link FilesUploadPanel}).
  * Uploading an existing id overwrites its content. It posts through the upload door
- * the caller reaches. Server errors render verbatim.
+ * the caller reaches; while an upload runs, the source and the files cannot be changed; the
+ * dialog can still be left. Server errors render verbatim.
  */
 export function UploadDialog({
   door,
   existingIds,
+  onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
   readonly existingIds: readonly string[];
+  /** Told every refused upload. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -157,19 +161,32 @@ export function UploadDialog({
   };
 
   const textUpload = useMutation({
-    mutationFn: async (): Promise<void> => {
+    mutationFn: async (sent: { readonly id: string; readonly text: string }): Promise<void> => {
       if (door === 'storage') {
-        await api.uploadStorageResource({ id: id.trim(), content_text: text });
+        await api.uploadStorageResource({ id: sent.id, content_text: sent.text });
       } else {
-        await api.uploadTemplate(id.trim(), text);
+        await api.uploadTemplate(sent.id, sent.text);
       }
     },
-    onSuccess: () => {
-      onWritten([id.trim()]);
+    onSuccess: (_result, sent) => {
+      onWritten([sent.id]);
       onClose();
     },
+    onError: (error, sent) => {
+      onFailed(uploadRefusal({ error, what: sent.id }));
+    },
   });
-  const canSubmitText = id.trim().length > 0 && text.length > 0 && !textUpload.isPending;
+  const filesUpload = useFilesUpload({
+    door,
+    existingIds,
+    onWritten,
+    onFailed: (failure) => {
+      onFailed(uploadRefusal(failure));
+    },
+    onClose,
+  });
+  const uploading = textUpload.isPending || filesUpload.submitting;
+  const canSubmitText = id.trim().length > 0 && text.length > 0;
 
   return (
     <Dialog
@@ -187,6 +204,7 @@ export function UploadDialog({
           <RadioGroup
             name="upload-mode"
             value={mode}
+            disabled={uploading}
             onValueChange={(next) => {
               setMode(next as UploadMode);
             }}
@@ -225,8 +243,10 @@ export function UploadDialog({
                 type="button"
                 variant="primary"
                 disabled={!canSubmitText}
+                pending={textUpload.isPending}
+                pendingLabel="Uploading"
                 onClick={() => {
-                  textUpload.mutate();
+                  textUpload.mutate({ id: id.trim(), text });
                 }}
               >
                 Upload
@@ -234,12 +254,7 @@ export function UploadDialog({
             </div>
           </>
         ) : (
-          <FilesUploadPanel
-            door={door}
-            existingIds={existingIds}
-            onWritten={onWritten}
-            onClose={onClose}
-          />
+          <FilesUploadPanel upload={filesUpload} onClose={onClose} />
         )}
       </div>
     </Dialog>

@@ -202,7 +202,7 @@ function EditForm({
       />
       <ToolMetaWriteError error={writeError} />
       <div className="tai-row">
-        <Button variant="primary" onClick={submit} disabled={saving}>
+        <Button variant="primary" onClick={submit} pending={saving} pendingLabel="Saving">
           Save
         </Button>
         <Button variant="ghost" onClick={onCancel} disabled={saving}>

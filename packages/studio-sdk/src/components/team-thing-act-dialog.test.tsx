@@ -21,8 +21,7 @@ describe('TeamThingActDialog', () => {
           error: new Error('directory down'),
           refetch,
         })}
-        isPending={false}
-        onConfirm={vi.fn()}
+        onConfirm={vi.fn().mockResolvedValue(undefined)}
         onClose={vi.fn()}
       />,
     );
@@ -42,8 +41,7 @@ describe('TeamThingActDialog', () => {
         row={NIGHTLY}
         told="owner"
         directory={directoryRead([memberRow('m-1', 'alice@example.com', ['p-a'])])}
-        isPending={false}
-        onConfirm={vi.fn()}
+        onConfirm={vi.fn().mockResolvedValue(undefined)}
         onClose={vi.fn()}
       />,
     );
@@ -55,14 +53,13 @@ describe('TeamThingActDialog', () => {
   });
 
   it('sends the picked person with Transfer', async () => {
-    const onConfirm = vi.fn();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
     renderAsAdmin(
       <TeamThingActDialog
         act="transfer"
         row={NIGHTLY}
         told="administrators"
         directory={directoryRead([memberRow('m-1', 'alice@example.com', ['p-a'])])}
-        isPending={false}
         onConfirm={onConfirm}
         onClose={vi.fn()}
       />,

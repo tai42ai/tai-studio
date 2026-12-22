@@ -15,6 +15,8 @@ import {
   routeItemsOf,
   Skeleton,
   Stack,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -29,17 +31,23 @@ import {
   VersionsCard,
 } from './plugin-detail-cards';
 import { PluginDetailDialogs } from './plugin-detail-dialogs';
+import { RefusedActionLine } from './refused-action-line';
 import { usePluginDetail } from './use-plugin-detail';
 
 export function PluginDetail({
   refValue,
+  lineEnds,
+  refusalLine,
   onBack,
 }: {
   readonly refValue: string;
+  /** The page's line of an action refused once its dialog is gone, and what stands on it. */
+  readonly lineEnds: WriteLineEnds;
+  readonly refusalLine: Required<WriteFailureProps> | null;
   readonly onBack: () => void;
 }): ReactNode {
-  const detail = usePluginDetail(refValue);
-  const { detailQuery, installedQuery, advisoriesQuery } = detail;
+  const detail = usePluginDetail(refValue, lineEnds);
+  const { detailQuery, installedQuery, advisoriesQuery, actions } = detail;
 
   if (detail.slash < 0) {
     return (
@@ -100,7 +108,7 @@ export function PluginDetail({
         <ActionsCard
           detail={plugin}
           installedQuery={installedQuery}
-          storeRefusalMessage={detail.storeRefusalMessage}
+          storeRefusalMessage={actions.storeRefusalMessage}
           onOpen={detail.openAction}
         />
 
@@ -111,7 +119,8 @@ export function PluginDetail({
           </Card>
         ) : null}
 
-        {detail.result !== null ? <ActionResultCard result={detail.result} /> : null}
+        {actions.result !== null ? <ActionResultCard result={actions.result} /> : null}
+        <RefusedActionLine line={refusalLine} storeOffSaid={actions.storeRefusalMessage !== null} />
 
         <AdvisoriesStrip
           isLoadingError={advisoriesQuery.isLoadingError}
@@ -126,15 +135,14 @@ export function PluginDetail({
         <VersionsCard versions={plugin.versions} />
 
         <PluginDetailDialogs
-          activeAction={detail.activeAction}
+          dialogs={detail.dialogs}
+          actions={actions}
+          lineEnds={lineEnds}
           refValue={refValue}
           detail={plugin}
           routeItems={routeItems}
           version={version}
           installedMounts={installedMounts}
-          callbacks={detail.actions}
-          uninstallMutation={detail.actions.uninstallMutation}
-          onClose={detail.closeAction}
         />
       </FailedRefreshBoundary>
     </Stack>

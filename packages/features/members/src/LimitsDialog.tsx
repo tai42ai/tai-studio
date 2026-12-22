@@ -5,7 +5,7 @@
  * with "Use default" clearing an override; "Save" writes `PUT /api/limits/{person}`
  * with the rows the administrator changed and closes. A refused save keeps the dialog
  * open with the server's text under the rows it names, or once under the rows where it
- * names none. The minutes and the hours take any fraction, so a stored value of no
+ * names none, and is told to the host for once the dialog is gone. The minutes and the hours take any fraction, so a stored value of no
  * whole unit never blocks a save.
  */
 import type { EnvironmentReach, NetworkReach, PersonLimits } from '@tai42/api-client';
@@ -22,6 +22,7 @@ import {
   TextInput,
   useApi,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -56,7 +57,7 @@ const REACH_ROW = {
   environment_reach: {
     label: 'Environment',
     description:
-      "Base image only: agents this person saves from now on run their kind's base image as it is, with no packages and no image of their own",
+      "Base image only: agents this person saves or opens from now on run their kind's base image as it is, with no packages and no image of their own",
     options: reachOptions<EnvironmentReach>(ENVIRONMENT_LABEL),
   },
 } as const;
@@ -64,30 +65,34 @@ const REACH_ROW = {
 const DISK_CLASS_LINE =
   "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open";
 
+const SAVE_SCOPE = 'save limits';
+
 export interface LimitsDialogProps {
   /** The member id or principal id the server resolves to the person's row. */
   readonly person: string;
   /** The person's name in the title: an email or a display name. */
   readonly name: string;
   readonly onSaved: () => void;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
 function UseDefault({
   label,
   onClick,
-  disabled,
+  held,
 }: {
   readonly label: string;
   readonly onClick: () => void;
-  readonly disabled: boolean;
+  readonly held: boolean;
 }): ReactNode {
   return (
     <ActionButton
       type="button"
       className="tai-link tai-link-button"
       aria-label={`Use default ${label}`}
-      disabled={disabled}
+      aria-disabled={held}
       onClick={onClick}
     >
       Use default
@@ -100,7 +105,8 @@ interface RowsProps {
   readonly setDraft: (next: LimitsDraft) => void;
   readonly placeholders: Record<LimitMember, string>;
   readonly errors: Partial<Record<LimitMember, string>>;
-  readonly disabled: boolean;
+  /** A save is in flight: every row keeps its value, and the control in use the focus. */
+  readonly held: boolean;
 }
 
 /** A count takes whole numbers from 1; the idle shutdown takes any positive number of minutes. */
@@ -120,7 +126,7 @@ function CountRow({
   readonly label: string;
   readonly unit?: string;
 }): ReactNode {
-  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { draft, setDraft, placeholders, errors, held } = props;
   return (
     <Field label={label} error={errors[member]} group>
       <div className="tai-row">
@@ -130,7 +136,7 @@ function CountRow({
             step={NUMBER_RULE[member].step}
             value={draft[member]}
             placeholder={placeholders[member]}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({ ...draft, [member]: event.target.value });
             }}
@@ -139,7 +145,7 @@ function CountRow({
         {unit === undefined ? null : <span className="tai-muted">{unit}</span>}
         <UseDefault
           label={label}
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
           }}
@@ -149,7 +155,7 @@ function CountRow({
   );
 }
 
-function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function LifetimeRow({ draft, setDraft, placeholders, errors, held }: RowsProps): ReactNode {
   const lifetime = draft.max_lifetime_seconds;
   return (
     <Field label="Longest session" error={errors.max_lifetime_seconds} group>
@@ -159,7 +165,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
             min={0}
             value={lifetime.days}
             placeholder={placeholders.max_lifetime_seconds}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({
                 ...draft,
@@ -174,7 +180,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
             min={0}
             step="any"
             value={lifetime.hours}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({
                 ...draft,
@@ -186,7 +192,7 @@ function LifetimeRow({ draft, setDraft, placeholders, errors, disabled }: RowsPr
         <span className="tai-muted">hours</span>
         <UseDefault
           label="Longest session"
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, max_lifetime_seconds: DEFAULT_DRAFT.max_lifetime_seconds });
           }}
@@ -200,7 +206,7 @@ function ReachRow({
   member,
   ...props
 }: RowsProps & { readonly member: keyof typeof REACH_ROW }): ReactNode {
-  const { draft, setDraft, placeholders, errors, disabled } = props;
+  const { draft, setDraft, placeholders, errors, held } = props;
   const { label, description, options } = REACH_ROW[member];
   return (
     <Field label={label} description={description} error={errors[member]} group>
@@ -210,7 +216,8 @@ function ReachRow({
             options={options}
             value={draft[member]}
             placeholder={placeholders[member]}
-            disabled={disabled}
+            // No save starts from here, so it holds no focus to lose.
+            disabled={held}
             onValueChange={(next) => {
               const option = options.find((candidate) => candidate.value === next);
               if (option !== undefined) setDraft({ ...draft, [member]: option.value });
@@ -219,7 +226,7 @@ function ReachRow({
         </Field>
         <UseDefault
           label={label}
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, [member]: DEFAULT_DRAFT[member] });
           }}
@@ -229,7 +236,7 @@ function ReachRow({
   );
 }
 
-function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsProps): ReactNode {
+function DiskClassRow({ draft, setDraft, placeholders, errors, held }: RowsProps): ReactNode {
   return (
     <Field label="Disk class" description={DISK_CLASS_LINE} error={errors.disk_class} group>
       <div className="tai-row">
@@ -237,7 +244,7 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
           <TextInput
             value={draft.disk_class}
             placeholder={placeholders.disk_class}
-            disabled={disabled}
+            readOnly={held}
             onChange={(event) => {
               setDraft({ ...draft, disk_class: event.target.value });
             }}
@@ -245,7 +252,7 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
         </Field>
         <UseDefault
           label="Disk class"
-          disabled={disabled}
+          held={held}
           onClick={() => {
             setDraft({ ...draft, disk_class: DEFAULT_DRAFT.disk_class });
           }}
@@ -257,15 +264,20 @@ function DiskClassRow({ draft, setDraft, placeholders, errors, disabled }: RowsP
 
 function LimitsForm({
   person,
+  name,
   limits,
   onSaved,
+  onFailed,
   onClose,
-}: Omit<LimitsDialogProps, 'name'> & { readonly limits: PersonLimits }): ReactNode {
+}: LimitsDialogProps & { readonly limits: PersonLimits }): ReactNode {
   const api = useApi();
   const [draft, setDraft] = useState<LimitsDraft>(() => draftOf(limits.override));
   const save = useMutation({
     mutationFn: () => api.setLimits(person, changedMembers(limits.override, draft)),
     onSuccess: onSaved,
+    onError: (error) => {
+      onFailed({ error, scope: SAVE_SCOPE, about: `save the limits of ${name}` });
+    },
   });
   const refusal = save.error === null ? null : errorMessage(save.error);
   const named = refusal === null ? [] : membersNamedBy(refusal);
@@ -276,7 +288,7 @@ function LimitsForm({
     setDraft,
     placeholders: defaultPlaceholders(limits),
     errors,
-    disabled: save.isPending,
+    held: save.isPending,
   };
   return (
     <form
@@ -294,7 +306,7 @@ function LimitsForm({
       <ReachRow {...rows} member="environment_reach" />
       <DiskClassRow {...rows} />
       {save.error !== null && named.length === 0 ? (
-        <WriteFailure error={save.error} scope="save limits" />
+        <WriteFailure error={save.error} scope={SAVE_SCOPE} />
       ) : null}
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
@@ -308,7 +320,13 @@ function LimitsForm({
   );
 }
 
-export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogProps): ReactNode {
+export function LimitsDialog({
+  person,
+  name,
+  onSaved,
+  onFailed,
+  onClose,
+}: LimitsDialogProps): ReactNode {
   const api = useApi();
   const limits = useQuery({
     queryKey: personLimitsKey(person),
@@ -323,7 +341,16 @@ export function LimitsDialog({ person, name, onSaved, onClose }: LimitsDialogPro
       <ErrorState message={errorMessage(limits.error)} onRetry={() => void limits.refetch()} />
     );
   } else {
-    body = <LimitsForm person={person} limits={limits.data} onSaved={onSaved} onClose={onClose} />;
+    body = (
+      <LimitsForm
+        person={person}
+        name={name}
+        limits={limits.data}
+        onSaved={onSaved}
+        onFailed={onFailed}
+        onClose={onClose}
+      />
+    );
   }
   return (
     <Dialog

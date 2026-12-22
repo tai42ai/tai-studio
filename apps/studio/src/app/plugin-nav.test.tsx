@@ -1,8 +1,8 @@
 /**
  * Plugin-contributed nav: entries + pages gate on their optional
  * `requiredCapabilities`, entries render in their targeted core section or the generic
- * Plugins section, and the eager load pass skips for a scoped session that cannot reach
- * the registry route.
+ * Plugins section, and the eager load pass is settled empty for a scoped session that
+ * cannot reach the registry route.
  */
 import type { NavEntrySection, PluginContext } from '@tai42/studio-sdk';
 import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
@@ -101,19 +101,18 @@ describe('plugin capability gating', () => {
     expect(await screen.findByRole('link', { name: 'Reference' })).toBeInTheDocument();
   });
 
-  it('a scoped session that cannot reach the registry route SKIPS the load pass (info, no error)', async () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    // No `/api/plugins` handler: if the loader fired it would 500 on an unhandled
-    // request; the skip means it never fires.
+  it('a scoped session that cannot reach the registry route settles the load pass empty (no nav, no error)', async () => {
+    // No `/api/plugins` handler: a registry read would fail as an unhandled request and
+    // leave its error on the loader.
     server.use(meHandler(scoped(['/api/tools'])), okChannels);
-    renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
+    const { studio } = renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
     await screen.findByRole('link', { name: 'Tools' });
     await waitFor(() => {
-      expect(info).toHaveBeenCalled();
+      expect(studio.pluginLoader.store.getState().status).toBe('ready');
     });
+    expect(studio.pluginLoader.store.getState().registryError).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Plugins' })).toBeNull();
-    info.mockRestore();
   });
 
   it('a plugin PAGE gated by requiredCapabilities the session lacks renders "Not available"', async () => {

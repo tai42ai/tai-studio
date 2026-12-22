@@ -5,7 +5,7 @@
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { cancelDialog, refocusWindow } from '@tai42/test-support';
+import { cancelDialog, goBack, refocusWindow, standOn } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -305,7 +305,10 @@ describe('a route change under the open pane', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
-    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Loading…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     rerender(<ConversationsPage search={{ route: 'account' }} />);
 
@@ -1005,10 +1008,10 @@ describe('a landing write that ends after its dialog is gone', () => {
     expect(screen.queryByText(/^Could not delete route chat/)).toBeNull();
   });
 
-  it("a route save closed with Escape then refused shows on the page's line", async () => {
+  /** Send the save of route `chat`, answered by `saved`, and press Escape while it runs. */
+  async function saveThenEscape(saved: Promise<unknown>) {
     const user = userEvent.setup();
-    const saved = deferred<unknown>();
-    const createOrReplaceConversationRoute = vi.fn(() => saved.promise);
+    const createOrReplaceConversationRoute = vi.fn(() => saved);
     renderWithProviders(<ConversationsPage search={{}} />, {
       client: landingClient({ createOrReplaceConversationRoute }),
       projection: fullProjection(),
@@ -1020,13 +1023,33 @@ describe('a landing write that ends after its dialog is gone', () => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalled();
     });
     await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    return { user, dialog };
+  }
+
+  it('a route save cannot be left while it runs, so its one-time secret is shown', async () => {
+    const saved = deferred<unknown>();
+    standOn('/conversations');
+    const { user } = await saveThenEscape(saved.promise);
+    await goBack();
+    expect(window.location.pathname).toBe('/conversations');
+    saved.resolve({ route_name: 'chat', callback_secret: 'cb-once' });
+    expect(await screen.findByText('cb-once')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await goBack();
+    expect(window.location.pathname).toBe('/conversations');
+    expect(screen.getByText('cb-once')).toBeInTheDocument();
+  });
+
+  it('a refused route save shows in its dialog, which can then be left', async () => {
+    const saved = deferred<unknown>();
+    const { user, dialog } = await saveThenEscape(saved.promise);
+    saved.reject(new ApiError('target missing', 422));
+    expect(await within(dialog).findByText(/target missing/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    saved.reject(new ApiError('target missing', 422));
-    expect(
-      await screen.findByText('Could not save route chat: target missing'),
-    ).toBeInTheDocument();
   });
 
   it("a route share cancelled then refused shows on the page's line", async () => {
@@ -1080,4 +1103,39 @@ describe('a landing write that ends after its dialog is gone', () => {
       expect(await screen.findByText(`Could not ${about}: config locked`)).toBeInTheDocument();
     },
   );
+});
+
+describe("ConversationsPage: one thread's pane on two routes", () => {
+  it("does not carry the text typed in a linked person's thread to that thread on another route", async () => {
+    const thread = 'bridge:@person:per-1';
+    const sendConversationThreadMessage = vi.fn();
+    const { rerender } = renderWithProviders(
+      <ConversationsPage search={{ route: 'chat', thread }} />,
+      {
+        projection: fullProjection(),
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({
+            items: [makeRoute(), makeRoute({ route_name: 'mail' })],
+            total: 2,
+          }),
+          listConversationThreads: vi
+            .fn()
+            .mockResolvedValue(page([makeThread({ thread_id: thread })])),
+          readConversationTranscript: vi.fn().mockResolvedValue(transcriptPage([makeMessage()])),
+          getConversationThreadMode: vi
+            .fn()
+            .mockResolvedValue({ mode: 'operator', source: 'route' }),
+          sendConversationThreadMessage,
+        },
+      },
+    );
+    await screen.findByRole('textbox', { name: 'Message' });
+    rerender(<ConversationsPage search={{ route: 'mail', thread }} />);
+    await userEvent
+      .setup()
+      .type(await screen.findByRole('textbox', { name: 'Message' }), 'for mail');
+    rerender(<ConversationsPage search={{ route: 'chat', thread }} />);
+    expect(await screen.findByRole('textbox', { name: 'Message' })).toHaveValue('');
+    expect(sendConversationThreadMessage).not.toHaveBeenCalled();
+  });
 });

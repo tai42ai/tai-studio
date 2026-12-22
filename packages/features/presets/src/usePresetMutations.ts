@@ -10,7 +10,12 @@ import type {
   StateBinding,
   TemplatedText,
 } from '@tai42/api-client';
-import { isFeatureDisabled, type SchemaEditorDraft, useApi } from '@tai42/studio-sdk';
+import {
+  isFeatureDisabled,
+  type SchemaEditorDraft,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
@@ -90,17 +95,19 @@ function draftGates(draft: CreateDraft, parsed: ReturnType<typeof parseJsonObjec
 export function usePresetMutations({
   draft,
   tags,
-  onClose,
+  onCreated,
+  onFailed,
   setKwargsError,
 }: {
   readonly draft: CreateDraft;
   readonly tags: string[];
-  readonly onClose: () => void;
+  readonly onCreated: (name: string) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly setKwargsError: (message: string | undefined) => void;
 }) {
   const api = useApi();
 
-  const create = useCreatePreset({ tags, onClose });
+  const create = useCreatePreset({ tags, onCreated, onFailed });
 
   // The dry-run validate door: the SAME pre-store verdict create would run, without a
   // write. Its result is cleared on any further edit (a stale verdict lies).

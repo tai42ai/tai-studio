@@ -14,7 +14,7 @@ import { PRIVATE_LINE, SHARED_LINE } from './connection-text';
 import type { ConnectionWords } from './connection-words';
 import type { OAuthNotice } from './oauth';
 import { StateBadge } from './state-badge';
-import type { ConnectSubject } from './use-connect-flow';
+import type { ConnectRefusal, ConnectSubject } from './use-connect-flow';
 
 /** The line under a subject's title. */
 export function subjectLine(subject: ConnectSubject): string {
@@ -43,6 +43,7 @@ export function ConnectDialog({
   ask,
   settled,
   onConnected,
+  onConnectFailed,
   onNotConnected,
   onClose,
 }: {
@@ -55,6 +56,8 @@ export function ConnectDialog({
   /** The outcome of the subject's sign-in that settled before the dialog opened. */
   readonly settled: OAuthNotice | null;
   readonly onConnected: (answer: FlowAnswer) => void;
+  /** The server refused the connect or the reconnect, whatever became of this dialog. */
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   /** A sign-in that ended without a connection, whatever became of this dialog. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onClose: () => void;
@@ -77,8 +80,7 @@ export function ConnectDialog({
         words={words}
         ask={ask}
         settled={settled}
-        onConnected={onConnected}
-        onNotConnected={onNotConnected}
+        ends={{ onConnected, onConnectFailed, onNotConnected }}
         onCancel={onClose}
       />
     </Dialog>

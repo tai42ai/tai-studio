@@ -10,6 +10,8 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 
 import type { OAuthNotice } from './oauth';
 import { dropConnection, refreshConnection } from './refresh-connection';
+import type { ReloadingActEnds } from './reload-outcome';
+import type { ConnectRefusal, ConnectSubject } from './use-connect-flow';
 
 /** Whether the session is an administrator: the share act is fenced. */
 export function useIsConnectionsAdmin(): boolean {
@@ -23,7 +25,7 @@ export type ShareAct = 'share' | 'unshare';
 export type ConnectionAct = ShareAct | 'disconnect';
 
 /** An act a view runs whose refusal its line names. */
-export type ViewAct = ConnectionAct | 'sub-services' | 'install';
+export type ViewAct = ConnectionAct | ConnectSubject['mode'] | 'sub-services' | 'install';
 
 /** An act on a listed connection the server refused: the connection it named, and how. */
 export interface ConnectionActFailure {
@@ -31,15 +33,26 @@ export interface ConnectionActFailure {
   readonly error: unknown;
 }
 
+/** An install the server refused: the listing it named, and how. */
+export interface InstallRefusal {
+  readonly name: string;
+  readonly error: unknown;
+}
+
+/** The ends of an install: gone through or refused, and its reload where it fell short. */
+export type InstallEnds = ReloadingActEnds<InstallRefusal>;
+
 /** The ends of the acts a view runs on its listed connections. */
 export interface ConnectionActEnds {
   readonly share: ActEnd<void, ConnectionActFailure>;
   readonly unshare: ActEnd<void, ConnectionActFailure>;
   readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
+  /** A connect or a reconnect the server refused. */
+  readonly connect: ActFailure<ConnectRefusal>;
   /** A sign-in that ended without a connection. */
   readonly signIn: ActFailure<OAuthNotice>;
-  /** An install the server refused; one that goes through carries on in its dialog. */
-  readonly install: ActFailure<unknown>;
+  /** The install's ends; one that goes through carries on in its dialog. */
+  readonly install: InstallEnds;
 }
 
 /**

@@ -15,9 +15,10 @@
  * route). Absent, the field is paste-only.
  */
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Field } from '../components/field';
+import { focusAsFallback } from '../components/focus-return';
 import { EyeIcon, EyeOffIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
@@ -110,11 +111,14 @@ export function SecretRefField({
     setRevealed(false);
   }, [valueSignature]);
 
+  const root = useRef<HTMLDivElement>(null);
   const effectiveMode = canPick ? mode : 'paste';
 
   const commitKey = (key: string): void => {
     setPickedKey(key);
     if (key === '') return;
+    // The picked option leaves with its listbox, in a portal outside the field.
+    if (root.current !== null) focusAsFallback(root.current, { preventScroll: true });
     onChange({ source: 'key', key });
     setEditing(false);
   };
@@ -135,7 +139,7 @@ export function SecretRefField({
 
   if (!editing && value !== undefined) {
     return (
-      <div data-testid={idPrefix}>
+      <div ref={root} data-testid={idPrefix}>
         <SecretChip
           value={value}
           revealed={revealed}
@@ -151,7 +155,7 @@ export function SecretRefField({
   }
 
   return (
-    <div data-testid={idPrefix}>
+    <div ref={root} data-testid={idPrefix}>
       {canPick ? (
         <SecretSourceToggle label={label} effectiveMode={effectiveMode} onMode={setMode} />
       ) : null}

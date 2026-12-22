@@ -8,7 +8,7 @@
  * downloads.
  */
 import { ApiError, type RunSpan, type RunTrace } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -463,6 +463,25 @@ describe('TraceView', () => {
       expect(exportTrace).toHaveBeenCalledWith('t1', { resolve: true });
     });
   });
+
+  it.each([{ name: 'Export trace' }, { name: 'Download resolved' }])(
+    'keeps the focus on $name while the export runs, and asks for it once',
+    async ({ name }) => {
+      const user = userEvent.setup();
+      const exportTrace = vi.fn(() => new Promise<never>(() => undefined));
+      const client: StubApiClient = {
+        getRunTrace: vi.fn().mockResolvedValue(traceFixture()),
+        exportTrace,
+      };
+      renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
+
+      const button = await screen.findByRole('button', { name });
+      await user.click(button);
+      expect(button).toHaveTextContent('Exporting…');
+      await pressHeld(button);
+      expect(exportTrace).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('surfaces an export failure loudly and re-enables the button', async () => {
     const user = userEvent.setup();

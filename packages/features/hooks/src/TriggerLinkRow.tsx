@@ -1,11 +1,19 @@
 /**
  * One trigger-link table row: name, topic, the key it runs as, the trigger-auth door,
  * expiry, a params indicator, the token hash prefix, its visibility and — for its
- * owner — "Share…" and the revoke (shown only to a writer). The raw token is never
+ * owner, where their access reaches each — "Share…" and the revoke. The raw token is never
  * shown — only its hash prefix.
  */
-import type { TriggerLinkRecord } from '@tai42/api-client';
-import { Badge, Button, OwnershipBadges, TD, TR } from '@tai42/studio-sdk';
+import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
+import {
+  Badge,
+  Button,
+  coversOwnerAct,
+  OwnershipBadges,
+  TD,
+  TR,
+  useCapabilities,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { formatExpiry } from './expiry';
@@ -19,21 +27,22 @@ function hasParams(record: TriggerLinkRecord): boolean {
 
 export interface TriggerLinkRowProps {
   readonly record: TriggerLinkRecord;
-  /** Whether the caller's projection reaches the revoke route. */
-  readonly canRevoke: boolean;
-  /** The caller owns the link: its share and revoke are offered. */
-  readonly owned: boolean;
   readonly onShare: (record: TriggerLinkRecord) => void;
   readonly onRevoke: (name: string) => void;
 }
 
-export function TriggerLinkRow({
-  record,
-  canRevoke,
-  owned,
-  onShare,
-  onRevoke,
-}: TriggerLinkRowProps): ReactNode {
+export function TriggerLinkRow({ record, onShare, onRevoke }: TriggerLinkRowProps): ReactNode {
+  const { state } = useCapabilities();
+  const canShare = coversOwnerAct(
+    state,
+    record.owner,
+    apiRoutes.post_api_hooks_trigger_links_name_share,
+  );
+  const canRevoke = coversOwnerAct(
+    state,
+    record.owner,
+    apiRoutes.delete_api_hooks_trigger_links_name,
+  );
   return (
     <TR>
       <TD>{record.name}</TD>
@@ -53,7 +62,7 @@ export function TriggerLinkRow({
         <OwnershipBadges sharedWith={record.shared_with} enabled={record.enabled} />
       </TD>
       <TD style={{ textAlign: 'right' }}>
-        {owned ? (
+        {canShare ? (
           <Button
             aria-label={`Share trigger link ${record.name}`}
             onClick={() => {
@@ -63,7 +72,7 @@ export function TriggerLinkRow({
             Share…
           </Button>
         ) : null}
-        {owned && canRevoke ? (
+        {canRevoke ? (
           <Button
             variant="ghost"
             aria-label={`Revoke trigger link ${record.name}`}

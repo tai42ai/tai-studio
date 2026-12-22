@@ -13,9 +13,10 @@
  */
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
 import { CloseIcon } from './icons';
 import { TextInput } from './inputs';
-import { Button } from './primitives';
+import { ActionButton, Button } from './primitives';
 
 /** A tag and its remove control read as one unit, tighter than the row default. */
 const tagGroupStyle: CSSProperties = { gap: 'var(--tai-space-1)' };
@@ -79,6 +80,7 @@ export function TagsInput({
   itemNoun = 'tag',
 }: TagsInputProps): ReactNode {
   const [draft, setDraft] = useState('');
+  const focus = useFocusAfterRemove(value.map((_, position) => position));
 
   const add = (): void => {
     const tag = draft.trim();
@@ -116,26 +118,28 @@ export function TagsInput({
             disabled={disabled}
           />
         </div>
-        <Button type="button" onClick={add} disabled={disabled}>
+        <Button ref={focus.addRef} type="button" onClick={add} disabled={disabled}>
           Add {itemNoun}
         </Button>
       </div>
       {value.length > 0 ? (
         <div className="tai-row">
-          {value.map((tag) => (
+          {value.map((tag, position) => (
             <span key={tag} className="tai-row" style={tagGroupStyle}>
               <span className="tai-chip tai-chip-static">{tag}</span>
-              <button
+              <ActionButton
+                ref={focus.removeRef(position)}
                 type="button"
                 className="tai-icon-btn"
                 aria-label={`Remove ${itemNoun} ${tag}`}
                 onClick={() => {
+                  focus.removed(position);
                   remove(tag);
                 }}
                 disabled={disabled}
               >
                 <CloseIcon />
-              </button>
+              </ActionButton>
             </span>
           ))}
         </div>

@@ -6,7 +6,9 @@
  */
 import { ApiError } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -22,6 +24,9 @@ const applyResult = {
   status: 'ok',
   env_keys: 0,
   awaiting_respawn: [],
+  span_release_error: null,
+  roll_deferred: false,
+  roll_deferred_to: null,
   recycle: null,
   fanout: { mode: 'local-only', note: 'only this worker reloaded' },
 };
@@ -290,7 +295,9 @@ describe('ManifestSectionsCard', () => {
     expect(screen.getByTestId('recycle-stopped')).toHaveTextContent('old life still present');
     expect(
       screen.getByText(
-        reportHeading('1 worker needs a restart to apply some settings — remove agent entry'),
+        reportHeading(
+          '1 worker needs a restart to apply some settings — remove agent entry helper',
+        ),
       ),
     ).toBeVisible();
   });
@@ -464,7 +471,9 @@ describe('ManifestSectionsCard — a failed write that carries a recycle roll', 
     await user.click(within(dialog).getByRole('button', { name: 'Remove agent entry' }));
 
     expect(
-      await within(dialog).findByRole('region', { name: 'Worker recycle — remove agent entry' }),
+      await within(dialog).findByRole('region', {
+        name: 'Worker recycle — remove agent entry helper',
+      }),
     ).toBeVisible();
   });
 });
@@ -493,7 +502,7 @@ describe('ManifestSectionsCard — the reports of several writes', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove tool entry' }));
 
     expect(
-      await screen.findByRole('region', { name: 'Worker recycle — remove tool entry' }),
+      await screen.findByRole('region', { name: 'Worker recycle — remove tool entry helper' }),
     ).toBeVisible();
     expect(screen.getByRole('region', { name: 'Worker recycle — add tool entries' })).toBeVisible();
     expect(
@@ -503,8 +512,98 @@ describe('ManifestSectionsCard — the reports of several writes', () => {
     ).toBeVisible();
     expect(
       screen.getByText(
-        reportHeading('1 worker needs a restart to apply some settings — remove tool entry'),
+        reportHeading('1 worker needs a restart to apply some settings — remove tool entry helper'),
       ),
     ).toBeVisible();
+  });
+});
+
+describe('ManifestSectionsCard — a removal that ends after its confirm was cancelled', () => {
+  async function removeEcho(removeToolsEntry: ReturnType<typeof heldWrite>['write']) {
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { removeToolsEntry },
+      projection: fullProjection(),
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByText('Manifest sections');
+    await user.type(screen.getByLabelText('Remove tool entry'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool entry' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    return user;
+  }
+
+  it('leaves the confirm opened since, and the title typed since', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+    await user.type(screen.getByLabelText('Remove tool entry'), '-two');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+
+    await remove.land(applyResult);
+    expect(within(screen.getByRole('dialog')).getByText('echo-two')).toBeInTheDocument();
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByLabelText('Remove tool entry')).toHaveValue('echo-two');
+  });
+
+  it('says a refusal in its section, naming the entry, until the next removal opens', async () => {
+    const remove = heldWrite();
+    const user = await removeEcho(remove.write);
+
+    await remove.refuse(new ApiError('the manifest is locked', 409));
+    const line = 'Could not remove tool entry echo: the manifest is locked';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  /** Cancel `echo`'s removal while it runs, then send `echo-two`'s. */
+  async function removeBoth() {
+    const echo = heldWrite();
+    const two = heldWrite();
+    const user = await removeEcho(
+      vi.fn((title: unknown) => (title === 'echo' ? echo.write() : two.write())),
+    );
+    await user.type(screen.getByLabelText('Remove tool entry'), '-two');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove tool entry' }),
+    );
+    return { echo, two };
+  }
+
+  it('keeps a refusal where a later removal lands', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.refuse(new ApiError('the manifest is locked', 409));
+    await two.land(applyResult);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText('Could not remove tool entry echo: the manifest is locked'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the report of a removal that did not converge where a later one converges, naming its entry', async () => {
+    const { echo, two } = await removeBoth();
+    await echo.land({
+      ...applyResult,
+      fanout: {
+        mode: 'fleet',
+        op: 'reload_config',
+        reachable: true,
+        local_only: false,
+        results: [
+          { name: 'serve-b', outcome: 'timed_out', payload: null, error: null, detail: null },
+        ],
+        error: null,
+      },
+    });
+    await two.land(applyResult);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText(
+        reportHeading('Change saved, but 1 worker did not converge — remove tool entry echo'),
+      ),
+    ).toBeInTheDocument();
   });
 });

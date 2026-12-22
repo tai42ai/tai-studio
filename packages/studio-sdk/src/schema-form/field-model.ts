@@ -153,8 +153,8 @@ export type FieldModel =
       readonly kind: 'array';
       readonly items: JsonSchema;
       /** True when the items are the platform's attachment type (their schema carries
-       *  `x-tai42-attachment`): the attach control draws the field, with no text box
-       *  per item. */
+       *  `x-tai42-attachment`): where an API client is provided, the attach control
+       *  draws the field, with no text box per item; elsewhere it is the plain list. */
       readonly attachments: boolean;
     }
   | {

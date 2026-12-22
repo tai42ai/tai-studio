@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { refocusWindow, settleReads, unheldLineEnds } from '@tai42/test-support';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -55,7 +55,7 @@ function profileServer() {
 }
 
 function renderTab(client: ApiClient, queryClient?: QueryClient): void {
-  renderWithProviders(<ProfilesTab readOnly={false} />, {
+  renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
     client,
     projection: fullProjection(),
     queryClient,
@@ -368,7 +368,12 @@ describe('ProfileFormDialog — a refused save', () => {
     putSettingsProfile.mockRejectedValue(new ApiError('settings store is down', 503));
     const onClose = vi.fn();
     renderWithProviders(
-      <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
+      <ProfileFormDialog
+        onFailed={vi.fn()}
+        name="prod"
+        ownedSecret={new Map()}
+        onClose={onClose}
+      />,
       { client },
     );
     const user = userEvent.setup();
@@ -393,7 +398,12 @@ describe('ProfileFormDialog — close', () => {
     );
     const onClose = vi.fn();
     renderWithProviders(
-      <ProfileFormDialog name="prod" ownedSecret={new Map()} onClose={onClose} />,
+      <ProfileFormDialog
+        onFailed={vi.fn()}
+        name="prod"
+        ownedSecret={new Map()}
+        onClose={onClose}
+      />,
       { client },
     );
     const user = userEvent.setup();

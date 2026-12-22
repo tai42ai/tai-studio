@@ -24,7 +24,7 @@ import {
 } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
-import { CONNECTORS_KEY } from './keys';
+import { connectorsKey } from './keys';
 
 /** How long the wait holds for the installed connector to show before it gives up. */
 export const INSTALL_SETTLE_TIMEOUT_MS = 60_000;
@@ -169,7 +169,7 @@ export function ConnectorWait({
   const [handedOn, setHandedOn] = useState(false);
   const { query, found, settle } = useSettle(
     {
-      queryKey: CONNECTORS_KEY,
+      queryKey: connectorsKey,
       queryFn: ({ signal }) => api.listConnectors(signal),
       isFound: (data) => data.connectors.some((connector) => connector.id === connectorId),
     },

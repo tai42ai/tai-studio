@@ -1,6 +1,6 @@
 /**
  * The create-preset write: the create, then its overlay categorization tags, then the
- * caches it changes refreshed, the dialog closed and the new preset opened.
+ * caches it changes refreshed.
  */
 import type { CreatePresetBody } from '@tai42/api-client';
 import {
@@ -9,7 +9,7 @@ import {
   toolMetaKey,
   toolsListKey,
   useApi,
-  useAppNavigate,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -17,14 +17,16 @@ import { presetsListKey } from './keys';
 
 export function useCreatePreset({
   tags,
-  onClose,
+  onCreated,
+  onFailed,
 }: {
   readonly tags: string[];
-  readonly onClose: () => void;
+  readonly onCreated: (name: string) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
 }) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const navigate = useAppNavigate();
 
   return useMutation({
     mutationFn: async (body: CreatePresetBody) => {
@@ -50,8 +52,10 @@ export function useCreatePreset({
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
       // A create clears any stale overlay row under the name and files the tags.
       void queryClient.invalidateQueries({ queryKey: toolMetaKey });
-      onClose();
-      navigate('presets', { preset: record.name });
+      onCreated(record.name);
+    },
+    onError: (error, body) => {
+      onFailed({ error, scope: 'create preset', about: `create preset ${body.name}` });
     },
   });
 }

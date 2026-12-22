@@ -10,6 +10,7 @@ import { Checkbox } from '../components/checkbox';
 import { Field } from '../components/field';
 import { NumberInput, TextInput } from '../components/inputs';
 import { isRecord, ownValue } from '../guards';
+import { useApiIfProvided } from '../hooks/useApi';
 import { ArrayField } from './array-field';
 import { AttachmentsField } from './attachments-field';
 import { classifySchema } from './classify';
@@ -72,6 +73,7 @@ function labelText(explicit: string | undefined, label: string | undefined): str
 function FieldNodeImpl(props: FieldNodeProps): ReactNode {
   const { root, value, onChange, path, required, idPrefix, errors } = props;
   const expanded = useContext(ExpandedShapesContext);
+  const canUpload = useApiIfProvided() !== null;
   const classified = classifySchema(props.schema, root);
   const base = labelText(classified.title, props.label);
   const heading = props.markRequired === true && required ? `${base} *` : base;
@@ -80,6 +82,7 @@ function FieldNodeImpl(props: FieldNodeProps): ReactNode {
     model,
     definition: classified.schema,
     expanded,
+    canUpload,
     nullable: classified.nullable,
     heading,
     description,
@@ -104,6 +107,8 @@ interface RenderFieldArgs {
   readonly definition: JsonSchema;
   /** The object shapes the fields above this one are drawing. */
   readonly expanded: ReadonlySet<object>;
+  /** Whether an API client is provided for the attach control to upload through. */
+  readonly canUpload: boolean;
   readonly nullable: boolean;
   readonly heading: string;
   readonly description: string | undefined;
@@ -236,7 +241,7 @@ function renderCompositeField(
   const { fieldWording } = args;
   switch (model.kind) {
     case 'array':
-      if (model.attachments) {
+      if (model.attachments && args.canUpload) {
         return (
           <AttachmentsField
             heading={heading}

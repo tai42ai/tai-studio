@@ -10,9 +10,8 @@
  * under another kind is kept for a switch back and not sent.
  *
  * Two modes on one form. With no `initial` it is the blank create form. With an
- * `initial` hook (the per-row Edit door) it starts prefilled and saves back over it;
- * in edit mode it is chrome-free (its host `Dialog` supplies the surface) and closes
- * via `onClose` on success. A register POST is an upsert: the form watches the full
+ * `initial` hook (the per-row Edit door) it starts prefilled, saves back over it and
+ * closes via `onClose` on success. Its host supplies the surface and the heading. A register POST is an upsert: the form watches the full
  * hooks list and shows an inline replace notice the moment the typed name hits
  * another hook (never the one being edited). A failed request surfaces loudly and
  * inline: under the control of the member it names while that control is on screen,
@@ -22,11 +21,11 @@ import { type HookParams, refusedFieldFromError } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
-  Card,
   ErrorState,
   placeRefusal,
   StateBindingSection,
   type TargetKind,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
 
@@ -67,9 +66,15 @@ export interface RegisterHookFormProps {
    * only in edit mode; a blank create form resets in place instead.
    */
   readonly onClose?: () => void;
+  /** Told each refusal, for the seat of a host whose dialog may be gone. */
+  readonly onFailed?: WriteLineEnds['failed'];
 }
 
-export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {}): ReactNode {
+export function RegisterHookForm({
+  initial,
+  onClose,
+  onFailed,
+}: RegisterHookFormProps = {}): ReactNode {
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
   const kind = fields.target.target_kind;
@@ -78,10 +83,39 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     subjectOpen: fields.subjectOpen,
     stateBinding: fields.stateBinding,
   });
-  const mutation = useRegisterHook({ onClose, onReset: fields.reset });
 
   const trimmedName = fields.name.trim();
   const executionKey = boundExecutionKey(fields.executionKey, data.binding);
+  /** What a submit of the form as it stands makes. */
+  const built = (targetKind: TargetKind): ReturnType<typeof buildHookParams> =>
+    buildHookParams({
+      name: fields.name,
+      topic: fields.topic,
+      targetKind,
+      targetName: fields.target.target_name ?? '',
+      executionKey,
+      toolKwargs: fields.toolKwargs,
+      input: fields.input,
+      subjectTarget: fields.subjectTarget,
+      subjectKind: fields.subjectKind,
+      subjectKeyExpr: fields.subjectKeyExpr,
+      condition: fields.condition,
+      startExpr: fields.startExpr,
+      cancelExpr: fields.cancelExpr,
+      resumeExpr: fields.resumeExpr,
+      extrasExpr: fields.extrasExpr,
+      sessionStartExpr: fields.sessionStartExpr,
+      stateBinding: fields.stateBinding,
+    });
+  const mutation = useRegisterHook({
+    onClose,
+    onFailed,
+    onRegistered: (sent) => {
+      // A form edited while the create ran is the next hook's.
+      const now = kind === undefined ? undefined : built(kind);
+      if (now?.ok === true && JSON.stringify(now.params) === JSON.stringify(sent)) fields.reset();
+    },
+  });
   const missing = {
     name: trimmedName === '',
     topic: fields.topic.trim() === '',
@@ -109,25 +143,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     if (kind === undefined || missing.name || missing.topic || missing.target || unsatisfiable) {
       return;
     }
-    const result = buildHookParams({
-      name: fields.name,
-      topic: fields.topic,
-      targetKind: kind,
-      targetName: fields.target.target_name ?? '',
-      executionKey,
-      toolKwargs: fields.toolKwargs,
-      input: fields.input,
-      subjectTarget: fields.subjectTarget,
-      subjectKind: fields.subjectKind,
-      subjectKeyExpr: fields.subjectKeyExpr,
-      condition: fields.condition,
-      startExpr: fields.startExpr,
-      cancelExpr: fields.cancelExpr,
-      resumeExpr: fields.resumeExpr,
-      extrasExpr: fields.extrasExpr,
-      sessionStartExpr: fields.sessionStartExpr,
-      stateBinding: fields.stateBinding,
-    });
+    const result = built(kind);
     if (!result.ok) {
       if (result.field === 'kwargs') fields.setKwargsError(result.message);
       else if (result.field === 'input') fields.setInputError(result.message);
@@ -137,7 +153,7 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
     mutation.mutate(result.params);
   };
 
-  const form = (
+  return (
     <form
       aria-label={editing ? 'Edit hook' : 'Register hook'}
       onSubmit={onSubmit}
@@ -196,17 +212,5 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
         </Button>
       </div>
     </form>
-  );
-
-  // Edit mode renders chrome-free: the host `Dialog` supplies the panel and title.
-  if (editing) return form;
-
-  return (
-    <Card>
-      <h2 style={{ margin: '0 0 var(--tai-space-4)', fontSize: 'var(--tai-text-lg)' }}>
-        Register hook
-      </h2>
-      {form}
-    </Card>
   );
 }

@@ -1,26 +1,14 @@
 /**
- * The STATUS surfaces over the mounted MCP servers: the bound-server table (with a
- * per-server reload) and the dedicated unbound-server health section (reload one,
- * reload all, or deregister behind the house confirm).
+ * The STATUS surface over the mounted MCP servers: the bound-server table, with a per-server
+ * reload.
  */
-import type { FailedMcpEntry, FleetReportSummary, McpReloadResult } from '@tai42/api-client';
-import {
-  apiRoutes,
-  failedMcpsFromReport,
-  isFleetReportFailure,
-  isMcpStarting,
-  summarizeFleetResult,
-} from '@tai42/api-client';
+import { apiRoutes } from '@tai42/api-client';
 import {
   Badge,
   Button,
-  Card,
-  ConfirmDialog,
   EmptyState,
   errorMessage,
   ErrorState,
-  FleetReport,
-  mcpFailedKey,
   mcpStatusKey,
   ScrollRegion,
   Skeleton,
@@ -34,10 +22,17 @@ import {
   useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import type { QueryClient } from '@tanstack/react-query';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+
+import {
+  departedServers,
+  DepartedVerdicts,
+  DepartedVerdictsRow,
+  ReloadVerdictRow,
+  type ReloadVerdicts,
+  useServerReload,
+} from './mcp-server-reloads';
 
 /** One bound server's row: its title and its tool count. */
 interface ServerRow {
@@ -45,61 +40,19 @@ interface ServerRow {
   readonly detail: string;
 }
 
-/** Refreshes the mounted status and the unbound roster, each read once: the status key
- *  is a prefix of the roster's, so one invalidation covers both. Both refresh because a
- *  re-attached or newly failed server moves between the two views. */
-async function invalidateMcpStatus(queryClient: QueryClient): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: mcpStatusKey });
-}
-
-/** The full-width row under a server's row carrying its reload's verdict — the refused
- *  request, or a broadcast that did not converge — and no row when there is nothing to
- *  show. A single-MCP reload broadcasts to the fleet; any failed propagation surfaces
- *  honestly (nothing on a converged reload). */
-function ReloadVerdictRow({
-  error,
-  result,
-  scope,
-  colSpan,
-}: {
-  readonly error: Error | null;
-  readonly result: McpReloadResult | undefined;
-  readonly scope: string;
-  readonly colSpan: number;
-}): ReactNode {
-  if (error !== null) {
-    return (
-      <TR>
-        <TD colSpan={colSpan}>
-          <ErrorState message={errorMessage(error)} />
-        </TD>
-      </TR>
-    );
-  }
-  if (result === undefined) return null;
-  const summary = summarizeFleetResult(result);
-  if (!isFleetReportFailure(summary)) return null;
-  return (
-    <TR>
-      <TD colSpan={colSpan}>
-        <FleetReport summary={summary} action="reload" scope={scope} />
-      </TD>
-    </TR>
-  );
-}
-
 /** One bound server's row; it owns that server's reload write — pending disables this
  *  row's Reload alone, and its verdict shows under this row. */
-function BoundServerRow({ row }: { readonly row: ServerRow }): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
+function BoundServerRow({
+  row,
+  verdicts,
+}: {
+  readonly row: ServerRow;
+  readonly verdicts: ReloadVerdicts;
+}): ReactNode {
   // The per-title reload rides a templated route, so it gates on its template path
   // (a door that can only refuse is never offered).
   const canReload = useCanWrite(apiRoutes.post_api_mcp_status_title_reload.path, 'POST');
-  const reload = useMutation({
-    mutationFn: () => api.reloadMcp(row.title),
-    onSuccess: () => invalidateMcpStatus(queryClient),
-  });
+  const reload = useServerReload(row.title, 'bound', verdicts);
   const pending = reload.isPending;
   return (
     <>
@@ -124,19 +77,23 @@ function BoundServerRow({ row }: { readonly row: ServerRow }): ReactNode {
           ) : null}
         </TD>
       </TR>
-      <ReloadVerdictRow
-        error={reload.error}
-        result={reload.data}
-        scope="reload bound server"
-        colSpan={4}
-      />
+      <ReloadVerdictRow title={row.title} table="bound" verdicts={verdicts} colSpan={4} />
     </>
   );
 }
 
-function ServerStatusTable({ rows }: { rows: readonly ServerRow[] }): ReactNode {
+function ServerStatusTable({
+  rows,
+  departed,
+  verdicts,
+}: {
+  readonly rows: readonly ServerRow[];
+  /** The servers reloaded here that have left the table with a verdict to say. */
+  readonly departed: readonly string[];
+  readonly verdicts: ReloadVerdicts;
+}): ReactNode {
   return (
-    <ScrollRegion label="MCP servers">
+    <ScrollRegion label="MCP servers, table">
       <Table>
         <THead>
           <TR>
@@ -150,16 +107,18 @@ function ServerStatusTable({ rows }: { rows: readonly ServerRow[] }): ReactNode 
         </THead>
         <TBody>
           {rows.map((row) => (
-            <BoundServerRow key={row.title} row={row} />
+            <BoundServerRow key={row.title} row={row} verdicts={verdicts} />
           ))}
+          <DepartedVerdictsRow titles={departed} verdicts={verdicts} colSpan={4} />
         </TBody>
       </Table>
     </ScrollRegion>
   );
 }
 
-export function McpStatusSection(): ReactNode {
+export function McpStatusSection({ verdicts }: { readonly verdicts: ReloadVerdicts }): ReactNode {
   const api = useApi();
+  const canSaveConfig = useCanWrite(apiRoutes.post_api_mcp_config.path, 'POST');
   const query = useQuery({
     queryKey: mcpStatusKey,
     queryFn: ({ signal }) => api.getMcpStatus(signal),
@@ -179,319 +138,23 @@ export function McpStatusSection(): ReactNode {
     detail: `${String(tools.length)} tool${tools.length === 1 ? '' : 's'}`,
   }));
 
+  const departed = departedServers(
+    verdicts,
+    'bound',
+    rows.map((row) => row.title),
+  );
+
   if (rows.length === 0) {
     return (
-      <EmptyState
-        title="No MCP servers are bound"
-        description="Add a server in the config below, then save. Servers still starting or that fail to bind appear under Unbound servers."
-      />
+      <div className="tai-stack tai-stack-3">
+        <DepartedVerdicts titles={departed} verdicts={verdicts} />
+        <EmptyState
+          title="No MCP servers are bound"
+          description={`${canSaveConfig ? 'Add a server in the config below, then save. ' : ''}Servers still starting or that fail to bind appear under Unbound servers.`}
+        />
+      </div>
     );
   }
 
-  return <ServerStatusTable rows={rows} />;
-}
-
-/** The unbound row's secondary message line: the existing muted style (via
- *  `tai-muted`), held to a single ellipsised line — the full redacted message rides the
- *  element's `title` tooltip. */
-const unboundMessageStyle = {
-  marginTop: 'var(--tai-space-1)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  fontSize: 'var(--tai-text-sm)',
-} as const;
-
-/** The Server column fills the row's free width up to the Status column: `width: 100%`
- *  makes it greedy so Status and the actions stay snug at the right, and `maxWidth: 0`
- *  stops the single-line message from widening the column past that fill — it ellipsises
- *  at the Status edge instead of at a fraction of the row. Applied to the header cell
- *  and the body cell together so the `Server | Status` column boundary stays aligned. */
-const unboundServerHeaderStyle = { width: '100%' } as const;
-const unboundServerCellStyle = { width: '100%', maxWidth: 0 } as const;
-
-/** One unbound-server row: its title, coarse status, and the per-server remediation
- *  (Reload re-probes it; Deregister — a destructive detach — asks the house confirm).
- *  A server start still in progress ({@link isMcpStarting}) is not a failure: its
- *  category and status draw in the neutral tint, a failure's in the danger tint. Both
- *  keep Reload and Deregister — a reload re-checks a start, a deregister drops it.
- *  Each affordance is gated on its OWN door: a caller whose projection cannot reach
- *  `<verb> path` is never shown a control that can only 403 on submit (projection ⊆
- *  gate). The per-server routes are templated (`/api/mcp-status/{title}/…`) and gate on
- *  their template paths with their methods. The row owns its reload write and shows the
- *  reload's verdict under the row; Deregister goes back to the section's confirm. */
-function UnboundServerRow({
-  entry,
-  onDeregister,
-}: {
-  readonly entry: FailedMcpEntry;
-  readonly onDeregister: (title: string) => void;
-}): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const reload = useMutation({
-    mutationFn: () => api.reloadMcp(entry.title),
-    onSuccess: () => invalidateMcpStatus(queryClient),
-  });
-  const canReload = useCanWrite(apiRoutes.post_api_mcp_status_title_reload.path, 'POST');
-  const canDeregister = useCanWrite(apiRoutes.post_api_mcp_status_title_deregister.path, 'POST');
-  const tint = isMcpStarting(entry) ? 'neutral' : 'danger';
-  return (
-    <>
-      <TR>
-        <TD style={unboundServerCellStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}>
-            <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{entry.title}</span>
-            {/* The coarse, credential-free category (`preset_store` / `auth` /
-              `unreachable` / `starting` / `error`) in the row's tint; absent on a server
-              that omits it, which leaves the row unchanged. */}
-            {entry.category !== undefined ? <Badge variant={tint}>{entry.category}</Badge> : null}
-          </div>
-          {/* The record's redacted message (a failure's cause, or a start's progress) as a
-            single muted, ellipsised secondary line (full text in the `title` tooltip); no
-            line when the server omits it. */}
-          {entry.message !== undefined ? (
-            <div className="tai-muted" style={unboundMessageStyle} title={entry.message}>
-              {entry.message}
-            </div>
-          ) : null}
-        </TD>
-        <TD>
-          <Badge variant={tint}>{entry.status}</Badge>
-        </TD>
-        <TD>
-          <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-            {canReload ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  reload.mutate();
-                }}
-                pending={reload.isPending}
-                pendingLabel={`Reloading ${entry.title}`}
-              >
-                Reload
-              </Button>
-            ) : null}
-            {canDeregister ? (
-              <Button
-                type="button"
-                variant="danger"
-                aria-label={`Deregister ${entry.title}`}
-                onClick={() => {
-                  onDeregister(entry.title);
-                }}
-              >
-                Deregister
-              </Button>
-            ) : null}
-          </div>
-        </TD>
-      </TR>
-      <ReloadVerdictRow
-        error={reload.error}
-        result={reload.data}
-        scope="reload unbound server"
-        colSpan={3}
-      />
-    </>
-  );
-}
-
-/** The unbound-server table: one gated row per skipped server, each owning its reload;
- *  Deregister goes back to the section that owns the confirm. */
-function UnboundServersTable({
-  unbound,
-  onDeregister,
-}: {
-  readonly unbound: readonly FailedMcpEntry[];
-  readonly onDeregister: (title: string) => void;
-}): ReactNode {
-  return (
-    <ScrollRegion label="Unbound MCP servers">
-      <Table>
-        <THead>
-          <TR>
-            <TH style={unboundServerHeaderStyle}>Server</TH>
-            <TH>Status</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {unbound.map((entry) => (
-            <UnboundServerRow key={entry.title} entry={entry} onDeregister={onDeregister} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
-  );
-}
-
-/** The deregister confirm: a destructive detach behind the house confirm. On a
- *  non-converged fan-out the honest report stays IN the dialog so the operator sees
- *  the stranded worker in context and closes explicitly; a converged detach closes it. */
-function DeregisterConfirmDialog({
-  target,
-  report,
-  isPending,
-  error,
-  onConfirm,
-  onClose,
-}: {
-  readonly target: string;
-  readonly report: FleetReportSummary | null;
-  readonly isPending: boolean;
-  readonly error: Error | null;
-  readonly onConfirm: () => void;
-  readonly onClose: () => void;
-}): ReactNode {
-  return (
-    <ConfirmDialog
-      title="Deregister MCP server"
-      confirmLabel="Deregister"
-      pendingLabel={`Deregistering ${target}`}
-      onConfirm={onConfirm}
-      onClose={onClose}
-      isPending={isPending}
-      failure={{ error, scope: 'deregister' }}
-    >
-      <p style={{ margin: 0 }}>
-        Detach <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{target}</strong> and its
-        tools from the live registry? This leaves the manifest entry in place — reload it once the
-        server is healthy to re-attach.
-      </p>
-      {report !== null ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <FleetReport summary={report} action="deregister" scope="deregister" />
-        </div>
-      ) : null}
-    </ConfirmDialog>
-  );
-}
-
-/**
- * The unbound-MCP health section: the servers the viability check skipped — failed, or
- * with a start still in progress — read from the fleet-wide `GET /api/mcp-status/failed`
- * door (a server unbound on ANY worker is listed). Each row carries Reload (re-probe one)
- * and Deregister (detach one's tools, a destructive op behind the house confirm); a
- * Reload-all-unbound button re-probes the whole roster. Every remediation invalidates
- * both the unbound roster and the mounted status, since a re-attached server moves
- * between the two views. An empty roster is a quiet healthy state — the section renders
- * nothing.
- */
-export function UnboundServersSection(): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const [deregisterTarget, setDeregisterTarget] = useState<string | null>(null);
-  // A deregister that landed but whose fleet broadcast did NOT converge keeps the
-  // confirm dialog open showing the honest report in context, so the operator sees
-  // the stranded worker and closes explicitly. `null` on a converged (or lone-worker)
-  // detach, which closes the dialog.
-  const [deregisterReport, setDeregisterReport] = useState<FleetReportSummary | null>(null);
-  // Reload-all rides a CONCRETE, method-expressible route, so it gates exactly on
-  // `POST /api/mcp-status/reload-failed` (projection ⊆ gate); the per-row Reload and
-  // Deregister gates live in `UnboundServerRow` on their own dynamic doors.
-  const canReloadAll = useCanWrite(apiRoutes.post_api_mcp_status_reload_failed.path, 'POST');
-
-  const query = useQuery({
-    queryKey: mcpFailedKey,
-    queryFn: ({ signal }) => api.listFailedMcps(signal),
-  });
-
-  const reloadAll = useMutation({
-    mutationFn: () => api.reloadFailedMcps(),
-    onSuccess: () => invalidateMcpStatus(queryClient),
-  });
-  const deregister = useMutation({
-    mutationFn: (title: string) => api.deregisterMcp(title),
-    onSuccess: async (result) => {
-      await invalidateMcpStatus(queryClient);
-      const summary = summarizeFleetResult(result);
-      if (isFleetReportFailure(summary)) {
-        // Non-converged: keep the dialog open rendering the report in context.
-        setDeregisterReport(summary);
-        return;
-      }
-      // Converged (or lone-worker) detach: close the dialog.
-      setDeregisterReport(null);
-      setDeregisterTarget(null);
-    },
-  });
-
-  useRegisterRefreshableRead(query);
-  if (query.isPending) return <Skeleton height={72} />;
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
-
-  const unbound = failedMcpsFromReport(query.data);
-  if (unbound.length === 0) return null;
-
-  const openDeregister = (title: string): void => {
-    // A shared mutation drives every row's confirm, so clear any stale error and any
-    // prior fleet report before opening (the reset-on-open precedent).
-    deregister.reset();
-    setDeregisterReport(null);
-    setDeregisterTarget(title);
-  };
-
-  return (
-    <Card>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 'var(--tai-space-3)',
-          marginBottom: 'var(--tai-space-3)',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Unbound servers</h3>
-        {canReloadAll ? (
-          <Button
-            type="button"
-            onClick={() => {
-              reloadAll.mutate();
-            }}
-            pending={reloadAll.isPending}
-            pendingLabel="Reloading all unbound servers"
-          >
-            Reload all unbound
-          </Button>
-        ) : null}
-      </div>
-      <UnboundServersTable unbound={unbound} onDeregister={openDeregister} />
-      {reloadAll.isError ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <ErrorState message={errorMessage(reloadAll.error)} />
-        </div>
-      ) : null}
-      {reloadAll.isSuccess ? (
-        <div style={{ marginTop: 'var(--tai-space-3)' }}>
-          <FleetReport
-            summary={summarizeFleetResult(reloadAll.data)}
-            action="reload"
-            scope="reload all unbound"
-          />
-        </div>
-      ) : null}
-      {deregisterTarget !== null ? (
-        <DeregisterConfirmDialog
-          target={deregisterTarget}
-          report={deregisterReport}
-          isPending={deregister.isPending}
-          error={deregister.error}
-          onConfirm={() => {
-            deregister.mutate(deregisterTarget);
-          }}
-          onClose={() => {
-            setDeregisterTarget(null);
-            setDeregisterReport(null);
-          }}
-        />
-      ) : null}
-    </Card>
-  );
+  return <ServerStatusTable rows={rows} departed={departed} verdicts={verdicts} />;
 }

@@ -1,14 +1,14 @@
 /**
  * Pending saves — the writes and deferred calls runs saved before their reply that have not
  * applied yet. A failed save holds its subjects (every read and run on them is refused) until an
- * operator retries it, after repairing its cause, or discards it; a save held for its turn's reply
- * (awaiting the reply's outcome, or parked with its turn) waits to apply and can be discarded. The
- * card lists the saves newest first under one tab per server filter (opening on the failed ones
- * when there are any), refreshes every 10 s, offers Retry on a failed row and Discard on a failed
- * or held row. A discard refused after its confirm is gone is said on the page's write line, which
- * outlives the row.
+ * operator retries it, after repairing its cause, or discards it; a save held for its turn's
+ * reply (awaiting the reply's outcome, or parked with its turn) waits to apply and can be
+ * discarded. The card lists the saves newest first under one tab per server filter (opening on
+ * the failed ones when there are any), refreshes every 10 s, offers Retry on a failed row and
+ * Discard on a failed or held row, each where the caller's grant reaches its route. A discard
+ * refused after its confirm is gone is said on the page's write line, which outlives the row.
  */
-import type { PendingSave, PendingSaveRetried } from '@tai42/api-client';
+import { apiRoutes, type PendingSave, type PendingSaveRetried } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -17,6 +17,7 @@ import {
   errorMessage,
   ErrorState,
   RunIdCell,
+  ScrollRegion,
   Skeleton,
   Spinner,
   Table,
@@ -27,12 +28,14 @@ import {
   THead,
   TR,
   useApi,
+  useCanWrite,
+  useFocusReturnOnLeave,
   useOpenDialog,
   useRegisterRefreshableRead,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { formatAge } from './formatAge';
 import { type PendingSavesFilter, statePendingSavesKey, STATES_KEY_ROOT } from './keys';
@@ -219,28 +222,32 @@ function PendingSavesTable({
     return <p style={MUTED}>{empty}</p>;
   }
   return (
-    <Table>
-      <THead>
-        <TR>
-          <TH>Save</TH>
-          <TH>Status</TH>
-          <TH>Subjects</TH>
-          <TH>Calls</TH>
-          <TH>Run</TH>
-          <TH>Age</TH>
-          <TH>Attempts</TH>
-          <TH>Last error</TH>
-          <TH>Actions</TH>
-        </TR>
-      </THead>
-      <TBody>
-        {rows.map((row) => (
-          <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
-        ))}
-      </TBody>
-    </Table>
+    <ScrollRegion label="Pending saves">
+      <Table>
+        <THead>
+          <TR>
+            <TH>Save</TH>
+            <TH>Status</TH>
+            <TH>Subjects</TH>
+            <TH>Calls</TH>
+            <TH>Run</TH>
+            <TH>Age</TH>
+            <TH>Attempts</TH>
+            <TH>Last error</TH>
+            <TH>Actions</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((row) => (
+            <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
+          ))}
+        </TBody>
+      </Table>
+    </ScrollRegion>
   );
 }
+
+const DISCARD = 'discard pending save';
 
 /** The confirm a save's row holds open. */
 interface DiscardDialog {
@@ -248,9 +255,9 @@ interface DiscardDialog {
 }
 
 /**
- * Discarding one save, behind a confirmation that says what is lost: a failed save's writes never
- * apply and its subjects are released; a held save's writes no longer apply when its turn's reply
- * arrives or the turn resumes.
+ * Discarding one save, behind a confirmation that says what is lost: what a failed save has not
+ * applied, its subjects released and the records already applied kept; a held save's writes, which
+ * no longer apply when its turn's reply arrives or the turn resumes.
  */
 function DiscardPendingSave({
   row,
@@ -270,14 +277,11 @@ function DiscardPendingSave({
       dialogs.close(from);
       await onDiscarded();
     },
-    onError: (failure, from) => {
-      dialogs.failureOfDialogAct(from, (error: unknown) => {
-        writeEnds.failed({
-          scope: 'discard pending save',
-          about: `discard pending save ${row.id}`,
-          error,
-        });
-      })(failure);
+    onError: (error, from) => {
+      dialogs.failureOfDialogAct(
+        from,
+        writeEnds.failed,
+      )({ error, scope: DISCARD, about: `${DISCARD} ${row.id}` });
     },
   });
   return (
@@ -301,7 +305,7 @@ function DiscardPendingSave({
           pendingLabel="Discarding"
           confirmVariant="danger"
           isPending={discard.isPending}
-          failure={{ error: discard.error, scope: 'discard pending save' }}
+          failure={{ error: discard.error, scope: DISCARD }}
           onConfirm={() => {
             discard.mutate(dialog);
           }}
@@ -310,7 +314,7 @@ function DiscardPendingSave({
           }}
         >
           {row.status === 'failed'
-            ? 'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.'
+            ? 'What it has not applied is dropped; records already applied stay. The held subjects are released.'
             : 'Its record writes and deferred calls are dropped and will not apply when the reply arrives or the turn resumes.'}
         </ConfirmDialog>
       ) : null}
@@ -327,6 +331,9 @@ function PendingSaveRow({
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  // A Retry that leaves gives the focus to its cell, which leaves later with the row.
+  const root = useRef<HTMLTableRowElement>(null);
+  useFocusReturnOnLeave(root);
   const [line, setLine] = useState<{ readonly ok: boolean; readonly text: string } | null>(null);
 
   const refresh = async (): Promise<void> => {
@@ -344,12 +351,14 @@ function PendingSaveRow({
     },
   });
 
+  const canRetry = useCanWrite(apiRoutes.post_api_state_pending_saves_id_retry.path);
+  const canDiscard = useCanWrite(apiRoutes.delete_api_state_pending_saves_id.path, 'DELETE');
   const badge = STATUS_BADGE[row.status];
   const [first, ...more] = row.subjects;
   const calls = row.calls.map((call) => call.target).join(', ');
   return (
     <>
-      <TR>
+      <TR ref={root}>
         <TD style={MONO}>{row.id}</TD>
         <TD>
           <Badge variant={badge.variant}>{badge.label}</Badge>
@@ -372,7 +381,7 @@ function PendingSaveRow({
         <TD>
           {DISCARDABLE.has(row.status) ? (
             <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-              {row.status === 'failed' ? (
+              {canRetry && row.status === 'failed' ? (
                 <Button
                   type="button"
                   variant="secondary"
@@ -386,7 +395,9 @@ function PendingSaveRow({
                   Retry
                 </Button>
               ) : null}
-              <DiscardPendingSave row={row} writeEnds={writeEnds} onDiscarded={refresh} />
+              {canDiscard ? (
+                <DiscardPendingSave row={row} writeEnds={writeEnds} onDiscarded={refresh} />
+              ) : null}
             </div>
           ) : null}
         </TD>

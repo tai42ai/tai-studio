@@ -4,15 +4,20 @@ import {
   type MarketplaceInstallResult,
 } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
+  pressHeld,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MarketplacePage } from './MarketplacePage';
 import { PluginDetail } from './PluginDetail';
 import {
   advisory,
@@ -23,6 +28,7 @@ import {
   noop,
   pending,
   reads,
+  renderWithLiveUrl,
   renderWithProviders,
   type StubApiClient,
 } from './test-utils';
@@ -30,13 +36,29 @@ import {
 describe('PluginDetail — install state', () => {
   it('offers Install when the plugin is not installed', async () => {
     const client = reads(detailFixture(), []);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
     expect(await screen.findByRole('button', { name: 'Install' })).toBeInTheDocument();
   });
 
   it('shows the installed badge and Uninstall for an up-to-date install', async () => {
     const client = reads(detailFixture(), [installedRow()]);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     expect(await screen.findByText('Installed v1.2.0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Uninstall' })).toBeInTheDocument();
@@ -47,7 +69,15 @@ describe('PluginDetail — install state', () => {
     const client = reads(detailFixture(), [
       installedRow({ update_available: true, latest: '2.0.0' }),
     ]);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     expect(await screen.findByText('Update available: v2.0.0')).toBeInTheDocument();
     // `←`/`→` are in NO shipped font subset, so a literal arrow paints in a
@@ -58,7 +88,15 @@ describe('PluginDetail — install state', () => {
 
   it('renders the not-in-registry badge for a missing-upstream install', async () => {
     const client = reads(detailFixture(), [installedRow({ missing_upstream: true })]);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     expect(await screen.findByText('Not in the registry')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
@@ -70,7 +108,15 @@ describe('PluginDetail — install state', () => {
       listInstalledMarketplacePlugins: vi.fn(() => pending<MarketplaceInstalled>()),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(emptyAdvisories),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     expect(await screen.findByText('Toolbox')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
@@ -83,7 +129,15 @@ describe('PluginDetail — install state', () => {
       listInstalledMarketplacePlugins: vi.fn().mockRejectedValue(new Error('boom: installed')),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(emptyAdvisories),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     expect(await screen.findByText('Toolbox')).toBeInTheDocument();
     expect(await screen.findByText('boom: installed')).toBeInTheDocument();
@@ -102,7 +156,12 @@ describe('PluginDetail — install flow', () => {
     });
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
     const { navigate: _n, queryClient } = renderWithProviders(
-      <PluginDetail refValue="tai42/toolbox" onBack={noop} />,
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
       { client },
     );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -136,7 +195,15 @@ describe('PluginDetail — install flow', () => {
         ),
       );
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -155,7 +222,7 @@ describe('PluginDetail — install flow', () => {
 
     // The actions-card Install button is disabled. `hidden: true` reaches it: while the
     // confirm dialog is open, Radix marks the page background aria-hidden, so the plain
-    // accessibility-tree query would skip the (disabled) button behind the dialog.
+    // accessibility-tree query would skip the button behind the dialog.
     const outerInstall = screen
       .getAllByRole('button', { name: 'Install', hidden: true })
       .find((button) => !dialog.contains(button));
@@ -174,7 +241,15 @@ describe('PluginDetail — install flow', () => {
         ),
       );
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -189,15 +264,24 @@ describe('PluginDetail — install flow', () => {
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
 
-    // The confirm button can no longer re-fire the certain-to-refuse install.
-    expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
+    // The confirm button can no longer re-fire the certain-to-refuse install, and keeps the focus.
+    await pressHeld(within(dialog).getByRole('button', { name: 'Install' }));
+    expect(installMarketplacePlugin).toHaveBeenCalledTimes(1);
   });
 
   it('holds the confirm button while the install is pending', async () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn(() => pending<MarketplaceInstallResult>());
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -215,7 +299,15 @@ describe('PluginDetail — install flow', () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn().mockRejectedValue(new Error('boom: install'));
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -249,7 +341,15 @@ describe('PluginDetail — update and uninstall flows', () => {
         reload: { ...receipt.reload, fanout: UNCONVERGED_FANOUT },
       }),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -273,7 +373,15 @@ describe('PluginDetail — update and uninstall flows', () => {
         reload: { ...receipt.reload, fanout: UNCONVERGED_FANOUT },
       }),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Uninstall' }));
     const dialog = await screen.findByRole('dialog');
@@ -297,7 +405,15 @@ describe('PluginDetail — update and uninstall flows', () => {
       ...reads(detailFixture(), [installedRow({ update_available: true, latest: '2.0.0' })]),
       updateMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -338,7 +454,15 @@ describe('PluginDetail — update and uninstall flows', () => {
       }),
       [installedRow({ delivery: 'descriptor', update_available: true, latest: '2.0.0' })],
     );
-    renderWithProviders(<PluginDetail refValue="iota/relay" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="iota/relay"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -360,7 +484,15 @@ describe('PluginDetail — update and uninstall flows', () => {
       ...reads(detailFixture(), [installedRow()]),
       uninstallMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Uninstall' }));
     const dialog = await screen.findByRole('dialog');
@@ -380,7 +512,15 @@ describe('PluginDetail — update and uninstall flows', () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn();
     const client: StubApiClient = { ...reads(detailFixture(), []), installMarketplacePlugin };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -404,7 +544,15 @@ describe('PluginDetail — install snippet', () => {
     const user = userEvent.setup();
     const writeText = mockClipboard();
     const client = reads(detailFixture({ package: 'tai42-toolbox' }), []);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await screen.findByText('Toolbox');
     await user.click(screen.getByRole('button', { name: 'Copy' }));
@@ -432,7 +580,15 @@ describe('PluginDetail — update store-off note and dialog cancels', () => {
       ...reads(detailFixture(), [installedRow({ update_available: true, latest: '2.0.0' })]),
       updateMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -452,7 +608,15 @@ describe('PluginDetail — update store-off note and dialog cancels', () => {
       ...reads(detailFixture(), [installedRow({ update_available: true, latest: '2.0.0' })]),
       updateMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -471,7 +635,15 @@ describe('PluginDetail — update store-off note and dialog cancels', () => {
       ...reads(detailFixture(), [installedRow()]),
       uninstallMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Uninstall' }));
     const dialog = await screen.findByRole('dialog');
@@ -491,7 +663,15 @@ describe('PluginDetail — a failed write that carries a recycle roll', () => {
       ...reads(detailFixture(), [installedRow({ update_available: true, latest: '2.0.0' })]),
       updateMarketplacePlugin: vi.fn().mockRejectedValue(failureWithRoll(409)),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -509,7 +689,15 @@ describe('PluginDetail — a failed write that carries a recycle roll', () => {
       ...reads(detailFixture(), [installedRow()]),
       uninstallMarketplacePlugin: vi.fn().mockRejectedValue(failureWithRoll()),
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Uninstall' }));
     const dialog = await screen.findByRole('dialog');
@@ -519,5 +707,134 @@ describe('PluginDetail — a failed write that carries a recycle roll', () => {
       await within(dialog).findByText(reportHeading(`${ROLL_FAILURE_HEADING} — uninstall`)),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(ROLL_FAILURE_MESSAGE)).toBeInTheDocument();
+  });
+});
+
+describe('PluginDetail — an action that ends after its dialog was cancelled', () => {
+  async function cancelAction(
+    name: string,
+    overrides: StubApiClient,
+    rows: Parameters<typeof reads>[1],
+  ) {
+    renderWithLiveUrl<'marketplace'>((search) => <MarketplacePage search={search} />, {
+      client: {
+        ...reads(detailFixture(), rows),
+        searchMarketplace: vi
+          .fn()
+          .mockResolvedValue({ listings: [], total: 0, page: 1, page_size: 20 }),
+        ...overrides,
+      },
+      initialSearch: { plugin: 'tai42/toolbox' },
+    });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const opener = await screen.findByRole('button', { name });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+    await cancelDialog(screen.getByRole('dialog'));
+    return { user, opener };
+  }
+  const updatable = () => [installedRow({ update_available: true, latest: '1.2.0' })];
+
+  it('leaves the uninstall confirm opened since where an update lands, with its receipt', async () => {
+    const update = heldWrite();
+    const { user } = await cancelAction(
+      'Update',
+      { updateMarketplacePlugin: update.write },
+      updatable(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Uninstall' }));
+
+    await update.land({ ...installReceipt('tai42/toolbox'), version: '1.2.0' });
+    expect(screen.getByRole('dialog', { name: 'Uninstall plugin' })).toBeInTheDocument();
+    expect(screen.getByText('Updated tai42/toolbox 1.2.0')).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where an uninstall lands', async () => {
+    const uninstall = heldWrite();
+    const { user, opener } = await cancelAction(
+      'Uninstall',
+      { uninstallMarketplacePlugin: uninstall.write },
+      updatable(),
+    );
+    await user.click(opener);
+
+    await uninstall.land({ ref: 'tai42/toolbox', notes: [], reload: null });
+    expect(screen.getByRole('dialog', { name: 'Uninstall plugin' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Install', 'installMarketplacePlugin', () => [], 'install'],
+    ['Update', 'updateMarketplacePlugin', updatable, 'update'],
+    ['Uninstall', 'uninstallMarketplacePlugin', updatable, 'uninstall'],
+  ])(
+    'says a refused %s on the page until the next action opens',
+    async (name, route, rows, act) => {
+      const write = heldWrite();
+      const { user, opener } = await cancelAction(name, { [route]: write.write }, rows());
+
+      await write.refuse(new ApiError('the index is unreachable', 502));
+      const line = `Could not ${act} tai42/toolbox: the index is unreachable`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(opener);
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['Install', 'installMarketplacePlugin', () => []],
+    ['Update', 'updateMarketplacePlugin', updatable],
+  ])('keeps the focus on %s once the store says it is off', async (name, route, rows) => {
+    const write = heldWrite();
+    const { opener } = await cancelAction(name, { [route]: write.write }, rows());
+    expect(opener).toHaveFocus();
+
+    await write.refuse(
+      new ApiError('the store is not configured', 501, 'marketplace-not-configured'),
+    );
+    await pressHeld(opener);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('says an unconfigured store as the off note alone', async () => {
+    const uninstall = heldWrite();
+    await cancelAction('Uninstall', { uninstallMarketplacePlugin: uninstall.write }, updatable());
+
+    await uninstall.refuse(
+      new ApiError('the store is not configured', 501, 'marketplace-not-configured'),
+    );
+    expect(screen.getByText(/the store is not configured/)).toBeInTheDocument();
+    expect(screen.queryByText(/Could not uninstall/)).not.toBeInTheDocument();
+  });
+
+  it('says a refused uninstall on the list the person went back to', async () => {
+    const uninstall = heldWrite();
+    const { user } = await cancelAction(
+      'Uninstall',
+      { uninstallMarketplacePlugin: uninstall.write },
+      updatable(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Back to marketplace' }));
+    await screen.findByRole('heading', { name: 'Marketplace' });
+
+    await uninstall.refuse(new ApiError('the index is unreachable', 502));
+    expect(
+      screen.getByText('Could not uninstall tai42/toolbox: the index is unreachable'),
+    ).toBeInTheDocument();
+  });
+
+  it('says an unconfigured store on the list the person went back to', async () => {
+    const uninstall = heldWrite();
+    const { user } = await cancelAction(
+      'Uninstall',
+      { uninstallMarketplacePlugin: uninstall.write },
+      updatable(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Back to marketplace' }));
+    await screen.findByRole('heading', { name: 'Marketplace' });
+
+    await uninstall.refuse(
+      new ApiError('the store is not configured', 501, 'marketplace-not-configured'),
+    );
+    expect(screen.getByText(/the store is not configured/)).toBeInTheDocument();
   });
 });

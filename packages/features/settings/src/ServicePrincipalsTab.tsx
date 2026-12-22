@@ -2,7 +2,8 @@
  * The Settings "Service principals" tab: the deployment's principals no person is behind,
  * one row per `kind: service` principal of the shared principals listing, in display-name
  * order. Each row opens its "Team things…" dialog and carries the principal's own acts; the
- * header creates one. A landed act or create reads the listing again.
+ * header creates one. A landed act or create reads the listing again, and a completion it owes
+ * is the page's to say; one refused once its dialog is gone is said on the page's line.
  */
 import type { ListedPrincipal, Principal } from '@tai42/api-client';
 import {
@@ -16,7 +17,6 @@ import {
   FailedRefreshBoundary,
   formatInstant,
   membersQuery,
-  OwedCompletionLine,
   PrincipalActionMenu,
   principalsKey,
   principalsQuery,
@@ -34,6 +34,8 @@ import {
   THead,
   TR,
   useApi,
+  useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -76,9 +78,11 @@ function PrincipalsFrame({ children }: { readonly children: ReactNode }): ReactN
 /** The "Team things…" dialog over one service principal, with its two reads. */
 function PrincipalTeamThings({
   principal,
+  onFailed,
   onClose,
 }: {
   readonly principal: ListedPrincipal;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -90,6 +94,7 @@ function PrincipalTeamThings({
       subject={{ name: principal.display_name, owners, isOwn: false, told: 'administrators' }}
       view={view}
       directory={directory}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
@@ -98,12 +103,15 @@ function PrincipalTeamThings({
 function PrincipalRow({
   principal,
   onLanded,
+  lineEnds,
 }: {
   readonly principal: ListedPrincipal;
   readonly onLanded: (owed: string | null) => void;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
-  const [teamThings, setTeamThings] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'team-things' }>();
+  const { dialog } = dialogs;
   const [rolesNeeded, setRolesNeeded] = useState(false);
   const roles = useQuery({ ...rolesQuery(api), enabled: rolesNeeded });
   const name = principal.display_name;
@@ -129,7 +137,8 @@ function PrincipalRow({
           <Button
             type="button"
             onClick={() => {
-              setTeamThings(true);
+              lineEnds.opened();
+              dialogs.open({ kind: 'team-things' });
             }}
           >
             Team things…
@@ -145,13 +154,16 @@ function PrincipalRow({
             roles={roles}
             onRolesNeeded={setRolesNeeded}
             onLanded={onLanded}
+            lineEnds={lineEnds}
           />
         </div>
-        {teamThings ? (
+        {dialog !== null ? (
           <PrincipalTeamThings
+            key={dialogs.key}
             principal={principal}
+            onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
             onClose={() => {
-              setTeamThings(false);
+              dialogs.close(dialog);
             }}
           />
         ) : null}
@@ -163,9 +175,13 @@ function PrincipalRow({
 /** The header's create: the dialog over a `service`, with its roles read. */
 function CreateServicePrincipal({
   onCreated,
+  onOwed,
+  onFailed,
   onClose,
 }: {
   readonly onCreated: (principal: Principal) => void;
+  readonly onOwed: (text: string) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -177,22 +193,31 @@ function CreateServicePrincipal({
       kind="service"
       roles={roles}
       onCreated={onCreated}
+      onOwed={onOwed}
+      onFailed={onFailed}
       onClose={onClose}
     />
   );
 }
 
-export function ServicePrincipalsTab(): ReactNode {
+export interface ServicePrincipalsTabProps {
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of an act that landed with its completion owed, its row read again. */
+  readonly onOwed: (text: string) => void;
+}
+
+export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
-  const [creating, setCreating] = useState(false);
-  const [owed, setOwed] = useState<string | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog } = dialogs;
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: principalsKey });
   const onLanded = async (text: string | null): Promise<void> => {
     await readAgain();
-    setOwed(text);
+    if (text !== null) onOwed(text);
   };
 
   let body: ReactNode;
@@ -225,6 +250,7 @@ export function ServicePrincipalsTab(): ReactNode {
               key={principal.user_id}
               principal={principal}
               onLanded={(text) => void onLanded(text)}
+              lineEnds={lineEnds}
             />
           ))}
         </PrincipalsFrame>
@@ -239,7 +265,8 @@ export function ServicePrincipalsTab(): ReactNode {
           type="button"
           variant="primary"
           onClick={() => {
-            setCreating(true);
+            lineEnds.opened();
+            dialogs.open({ kind: 'create' });
           }}
         >
           Create a service principal
@@ -252,22 +279,22 @@ export function ServicePrincipalsTab(): ReactNode {
       <FailedRefreshBoundary noun="service principals" reads={[listing]}>
         {body}
       </FailedRefreshBoundary>
-      {owed === null ? null : (
-        <OwedCompletionLine
-          text={owed}
-          onDismiss={() => {
-            setOwed(null);
-          }}
-        />
-      )}
-      {creating ? (
+      {dialog !== null ? (
         <CreateServicePrincipal
+          key={dialogs.key}
           onCreated={(principal) => {
-            setCreating(false);
+            dialogs.close(dialog);
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
+          onOwed={(text) => {
+            dialogs.close(dialog);
+            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
+              onOwed(text);
+            });
+          }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
-            setCreating(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

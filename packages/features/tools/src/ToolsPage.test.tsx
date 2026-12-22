@@ -10,12 +10,18 @@
  */
 import { ApiError, type MeProjection, type ToolTagEntry } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
-import { __resetContributions, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+  StaticToolDisplayNamesProvider,
+} from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   fullProjection,
@@ -25,8 +31,13 @@ import {
 } from './test-utils';
 import { ToolsPage } from './ToolsPage';
 
+beforeEach(() => {
+  setPluginHostState(pluginHostStateAt('ready'));
+});
+
 afterEach(() => {
   __resetContributions();
+  __resetPluginHostState();
   vi.unstubAllGlobals();
   // The explorer persists its list/card choice per surface in localStorage; clear it
   // so each test starts in the default list view.
@@ -488,7 +499,7 @@ describe('ToolsPage — capability projection', () => {
       projection: scopedProjection({ tools: ['echo'] }),
     });
 
-    expect(await screen.findByTestId('schema-form')).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: 'Input schema' })).toBeInTheDocument();
     expect(screen.queryByText('Tool not available')).not.toBeInTheDocument();
   });
 

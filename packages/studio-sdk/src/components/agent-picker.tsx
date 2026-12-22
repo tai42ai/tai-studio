@@ -1,7 +1,7 @@
 /**
  * `AgentPicker` — picks a registered agent by name from the agent list read
  * (`GET /api/agents`) the host owns and hands in, each row "<agent> v<version>" (the
- * template's newest version). Presentational: it fetches nothing and names no query
+ * template's active version). Presentational: it fetches nothing and names no query
  * library. It draws the read's states and its own copy, and flags a stored agent the
  * loaded list does not hold as "not registered".
  */

@@ -18,6 +18,7 @@ import {
   Button,
   Card,
   EmptyState,
+  OutsideAccessNote,
   ownSessionRowsQuery,
   ownsRecord,
   RecordShareDialog,
@@ -43,7 +44,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { DeleteRouteDialog } from './DeleteRouteDialog';
 import { conversationRoutesKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
-import { RouteFormDialog, type RouteSaveFailure } from './RouteFormDialog';
+import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
 import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
@@ -114,11 +115,6 @@ function OpenRouteDialog({
           key={dialogs.key}
           {...(dialog.kind === 'edit' ? { initial: dialog.route } : {})}
           onClose={close}
-          onFailed={failedAfterClose(({ error, routeName }: RouteSaveFailure) => ({
-            scope: 'save route',
-            about: `${dialog.kind === 'create' ? 'create' : 'save'} route ${routeName}`,
-            error,
-          }))}
         />
       );
     case 'share':
@@ -173,7 +169,6 @@ export function RoutesTable({
   const sessionTargets = useSessionTargets(owned, sessions);
 
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
-  const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
 
   const dialogs = useOpenDialog<RouteDialog>();
   const open = (next: RouteDialog): void => {
@@ -197,7 +192,7 @@ export function RoutesTable({
     body = (
       <EmptyState
         title="No conversation routes"
-        description="A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it. Create one to start monitoring conversations."
+        description={`A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it.${canWrite ? ' Create one to start monitoring conversations.' : ''}`}
       />
     );
   } else {
@@ -223,9 +218,6 @@ export function RoutesTable({
                   key={route.route_name}
                   route={route}
                   session={sessionTargets.targetOf(route)}
-                  owned={owned(route)}
-                  canWrite={canWrite}
-                  canDelete={canDelete}
                   onEdit={() => {
                     open({ kind: 'edit', route });
                   }}
@@ -260,7 +252,14 @@ export function RoutesTable({
             </Button>
           ) : null}
         </div>
-        {body}
+        <div className="tai-stack tai-stack-3">
+          {canWrite ? null : (
+            <OutsideAccessNote>
+              Creating a conversation route is outside your access.
+            </OutsideAccessNote>
+          )}
+          {body}
+        </div>
       </Card>
       <OpenRouteDialog dialogs={dialogs} line={line} />
     </div>

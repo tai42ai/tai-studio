@@ -3,7 +3,7 @@
  * their first read fails the Agent filter is disabled under the server's text, with Retry.
  */
 import type { AgentListing } from '@tai42/api-client';
-import { errorMessage, Field, LeavingButton, SearchableSelect, Select } from '@tai42/studio-sdk';
+import { Button, errorMessage, Field, SearchableSelect, Select } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -31,14 +31,15 @@ export function ClearFiltersButton({
   variant,
 }: Pick<SessionsFilterRowProps, 'onChange'> & { readonly variant?: 'ghost' }): ReactNode {
   return (
-    <LeavingButton
+    <Button
+      type="button"
       variant={variant}
       onClick={() => {
         onChange({});
       }}
     >
       Clear filters
-    </LeavingButton>
+    </Button>
   );
 }
 
@@ -80,7 +81,9 @@ export function SessionsFilterRow({ filter, onChange, agents }: SessionsFilterRo
         />
       </Field>
       {agents.isLoadingError ? (
-        <LeavingButton onClick={() => void agents.refetch()}>Retry</LeavingButton>
+        <Button type="button" onClick={() => void agents.refetch()}>
+          Retry
+        </Button>
       ) : null}
       {isFiltered(filter) ? <ClearFiltersButton onChange={onChange} variant="ghost" /> : null}
     </div>

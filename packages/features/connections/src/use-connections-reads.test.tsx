@@ -2,15 +2,16 @@
  * The Connections screen's reads. The marketplace's: every search page is read once for
  * the visit, and an act on a connection reads none of them again. The agent kinds': read
  * once as the screen opens and once at each regain of the window's focus, as its siblings.
- * The connections': a landed list says whether it is being read again.
+ * The connections': a landed list says whether it is being read again; the listings do of
+ * either read they are combined from.
  */
-import { readAgain } from '@tai42/studio-sdk';
+import { installedMarketplacePluginsKey, readAgain } from '@tai42/studio-sdk';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { connectionsKey } from './keys';
+import { connectableListingsKey, connectionsKey } from './keys';
 import {
   agentKind,
   connection,
@@ -164,6 +165,30 @@ describe('the connections', () => {
       data: [connection()],
       rereading: false,
     });
+  });
+});
+
+describe('the listings', () => {
+  it.each([
+    { read: 'installed rows', queryKey: installedMarketplacePluginsKey },
+    { read: 'search pages', queryKey: connectableListingsKey },
+  ])('say that they are being read again while the $read are', async ({ queryKey }) => {
+    const again = deferred<never>();
+    let landed = false;
+    const once = <T,>(answer: T) => vi.fn(() => (landed ? again.promise : Promise.resolve(answer)));
+    const { queryClient, reads } = await renderReads({
+      listInstalledMarketplacePlugins: once({ installed: [] }),
+      searchMarketplace: once(searchPage([listing()])),
+    });
+    await waitFor(() => {
+      expect(reads().listings).toMatchObject({ status: 'ready', rereading: false });
+    });
+    landed = true;
+    act(() => {
+      void readAgain(queryClient, queryKey);
+    });
+    await readsDelivered();
+    expect(reads().listings).toMatchObject({ status: 'ready', rereading: true });
   });
 });
 

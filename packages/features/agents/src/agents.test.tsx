@@ -35,7 +35,7 @@ describe('AgentsPage header', () => {
 });
 
 describe('AgentsPage list', () => {
-  it('lists each template with its kind, newest version and visibility, its name a link to its editor', async () => {
+  it('lists each template with its kind, active version and visibility, its name a link to its editor', async () => {
     const client = stubClient({
       listAgents: listOf(
         agent({ name: 'writer', kind: 'claude-code', version: 3 }),
@@ -43,7 +43,7 @@ describe('AgentsPage list', () => {
         agent({ name: 'triad', visibility: 'shared', shared_with: ['a', 'b', 'c'] }),
       ),
     });
-    renderWithProviders(<AgentsPage search={{}} />, client);
+    renderWithProviders(<AgentsPage search={{}} />, client, { projection: scopedProjection() });
 
     expect(await findAgentNames()).toEqual(['writer', 'relay', 'triad']);
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);

@@ -7,6 +7,7 @@
 import type { FleetReportSummary } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
+import { hasFleetOutcome } from './fleet-outcome';
 import { FleetReport, type FleetReportProps } from './fleet-report';
 import { RecycleRollSection, type RecycleRollSectionProps } from './recycle-roll';
 
@@ -26,6 +27,7 @@ export function FleetOutcomeReport({
   action,
   scope,
 }: FleetOutcomeReportProps): ReactNode {
+  if (!hasFleetOutcome(summary, recycle)) return null;
   if (recycle === null) return <FleetReport summary={summary} action={action} scope={scope} />;
   return (
     <div className="tai-stack tai-stack-3">

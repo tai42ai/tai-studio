@@ -6,7 +6,7 @@
  * mismatched type LOUDLY — never silently truncated or accepted.
  */
 import type { ReactNode } from 'react';
-import { useContext, useId, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field, type FieldControlProps, useFieldControl } from '../components/field';
@@ -15,6 +15,7 @@ import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { MaxUploadBytesContext } from './context';
 import type { MediaUpload } from './field-model';
+import { useFormReadyHold } from './form-readiness';
 import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
 
 /**
@@ -45,19 +46,23 @@ function withUploadError(
  * The drag-drop surface + file input. Split out so its `useFieldControl` call
  * runs INSIDE the enclosing {@link Field}, wiring the input's id/aria to the
  * field label (a hook at {@link MediaField}'s top level would read the outer,
- * label-less context instead).
+ * label-less context instead). It takes no file while its input is disabled, by the
+ * input's own `disabled` or by a disabled fieldset around it.
  */
 function UploadDropZone({
   accept,
   uploadErrorId,
-  onFile,
+  onFiles,
 }: {
   accept: string | undefined;
   /** Set while an upload error stands, so the input points at it and reads invalid. */
   uploadErrorId: string | undefined;
-  onFile: (file: File | undefined) => void;
+  /** Every file dropped or chosen at once. */
+  onFiles: (files: readonly File[]) => void;
 }): ReactNode {
   const field = withUploadError(useFieldControl(), uploadErrorId);
+  const input = useRef<HTMLInputElement>(null);
+  const held = (): boolean => input.current?.matches(':disabled') === true;
   return (
     <div
       className="tai-card tai-stack tai-stack-2"
@@ -67,18 +72,23 @@ function UploadDropZone({
       style={{ borderStyle: 'dashed', borderColor: 'var(--tai-color-control-border)' }}
       onDragOver={(event) => {
         event.preventDefault();
+        event.dataTransfer.dropEffect = held() ? 'none' : 'copy';
       }}
       onDrop={(event) => {
         event.preventDefault();
-        onFile(event.dataTransfer.files[0]);
+        if (!held()) onFiles(Array.from(event.dataTransfer.files));
       }}
     >
       <input
         {...field}
+        ref={input}
         type="file"
         accept={accept}
+        // A percentage width gives the input no minimum of its own: a `<fieldset>` around the
+        // field grows to its content's minimum, and the browser's own file input is wide.
+        style={{ width: '100%' }}
         onChange={(event) => {
-          onFile(event.target.files?.[0]);
+          onFiles(Array.from(event.target.files ?? []));
           // Reset so re-picking the same file fires `change` again.
           event.target.value = '';
         }}
@@ -86,6 +96,51 @@ function UploadDropZone({
       <span className="tai-field-hint">Drag &amp; drop a file here, or choose one above.</span>
     </div>
   );
+}
+
+interface NewestRead {
+  /** The name of the file being read; undefined while none is. */
+  readonly reading: string | undefined;
+  /** Runs `settle` once `work`, the read of the file `name`, ends, unless a later `start` or `drop`, or the field leaving, came first. */
+  readonly start: <T>(
+    name: string,
+    work: Promise<T>,
+    settle: { readonly done: (result: T) => void; readonly failed: (reason: unknown) => void },
+  ) => void;
+  /** Ends the read under way: what it brings changes nothing. */
+  readonly drop: () => void;
+}
+
+/** The read of the newest chosen file. It holds the enclosing form not ready until it ends. */
+function useNewestRead(): NewestRead {
+  const newest = useRef(0);
+  const [reading, setReading] = useState<string | undefined>(undefined);
+  useFormReadyHold(reading === undefined);
+  useEffect(
+    () => () => {
+      newest.current += 1;
+    },
+    [],
+  );
+  return {
+    reading,
+    start: (name, work, { done, failed }) => {
+      const own = ++newest.current;
+      const whenNewest =
+        <A,>(settle: (outcome: A) => void) =>
+        (outcome: A): void => {
+          if (newest.current !== own) return;
+          setReading(undefined);
+          settle(outcome);
+        };
+      setReading(name);
+      void work.then(whenNewest(done), whenNewest(failed));
+    },
+    drop: () => {
+      newest.current += 1;
+      setReading(undefined);
+    },
+  };
 }
 
 /**
@@ -116,22 +171,34 @@ export function MediaField({
   const [uploadError, setUploadError] = useState<string | undefined>(undefined);
   const [attached, setAttached] = useState<AttachedMedia | undefined>(undefined);
 
-  const accept = (file: File | undefined): void => {
+  const newestRead = useNewestRead();
+
+  const accept = (files: readonly File[]): void => {
+    if (files.length > 1) {
+      newestRead.drop();
+      setUploadError(
+        `This field takes one file, and ${String(files.length)} were dropped. Drop one.`,
+      );
+      return;
+    }
+    const [file] = files;
     if (file === undefined) return;
-    void readMediaFile(file, media, maxBytes).then(
-      ({ value: encoded, previewUrl }) => {
+    setUploadError(undefined);
+    newestRead.start(file.name, readMediaFile(file, media, maxBytes), {
+      done: ({ value: encoded, previewUrl }) => {
         setUploadError(undefined);
         setAttached({ name: file.name, previewUrl, value: encoded });
         onChange(encoded);
       },
-      (reason: unknown) => {
+      failed: (reason) => {
         // Reject loudly; keep any previously accepted value untouched.
         setUploadError(reason instanceof Error ? reason.message : String(reason));
       },
-    );
+    });
   };
 
   const clear = (): void => {
+    newestRead.drop();
     setUploadError(undefined);
     setAttached(undefined);
     onChange('');
@@ -144,10 +211,14 @@ export function MediaField({
       <UploadDropZone
         accept={media.mediaType}
         uploadErrorId={uploadError === undefined ? undefined : uploadErrorId}
-        onFile={accept}
+        onFiles={accept}
       />
 
+      <span role="status" className="tai-visually-hidden">
+        {newestRead.reading === undefined ? null : `Reading ${newestRead.reading}…`}
+      </span>
       <AttachedPreview
+        reading={newestRead.reading}
         fileName={fileName}
         isImage={isImage}
         previewUrl={previewUrl}
@@ -168,6 +239,7 @@ export function MediaField({
         uploadErrorId={uploadError === undefined ? undefined : uploadErrorId}
         onReject={setUploadError}
         onAccept={(next) => {
+          newestRead.drop();
           setUploadError(undefined);
           setAttached(undefined);
           onChange(next);
@@ -206,25 +278,32 @@ function mediaPreview(
   return { previewUrl, isImage, fileName };
 }
 
-/** The attached-file chip: an image thumbnail when previewable, else a filename badge, plus Remove. */
+/**
+ * The attached-file chip: an image thumbnail when previewable, else a filename badge, plus
+ * Remove. A file being read stands here in place of the attached one, by its name.
+ */
 function AttachedPreview({
+  reading,
   fileName,
   isImage,
   previewUrl,
   onClear,
 }: {
+  /** The name of the file being read. */
+  reading: string | undefined;
   fileName: string | undefined;
   isImage: boolean;
   previewUrl: string | undefined;
   onClear: () => void;
 }): ReactNode {
-  if (fileName === undefined) return null;
+  const shownName = reading ?? fileName;
+  if (shownName === undefined) return null;
   return (
     <div className="tai-row">
-      {isImage && previewUrl !== undefined ? (
+      {reading === undefined && isImage && previewUrl !== undefined ? (
         <img
           src={previewUrl}
-          alt={fileName}
+          alt={shownName}
           // A thumbnail is per-instance geometry: it is capped to a fixed height and
           // can never exceed the width it is given.
           style={{
@@ -235,7 +314,12 @@ function AttachedPreview({
           }}
         />
       ) : (
-        <Badge>{fileName}</Badge>
+        <Badge>{shownName}</Badge>
+      )}
+      {reading === undefined ? null : (
+        <span className="tai-muted" aria-hidden="true">
+          Reading…
+        </span>
       )}
       <Button type="button" variant="secondary" onClick={onClear}>
         Remove

@@ -16,8 +16,10 @@ interface ConnectActWords {
   readonly submit: string;
   /** The submit while its request is in flight. */
   readonly submitting: string;
-  /** The act as its failure names it. */
+  /** The act as its failure names it in its own dialog. */
   readonly failed: string;
+  /** The act and its service, as its failure names them on a view's line. */
+  readonly failedOn: (service: string) => string;
 }
 
 export interface ConnectionWords {
@@ -53,6 +55,7 @@ export const GENERIC_WORDS: ConnectionWords = {
     submit: 'Connect',
     submitting: 'Connecting',
     failed: 'connect',
+    failedOn: (service) => `connect ${service}`,
   },
   reconnect: {
     act: 'Reconnect',
@@ -60,6 +63,7 @@ export const GENERIC_WORDS: ConnectionWords = {
     submit: 'Reconnect',
     submitting: 'Reconnecting',
     failed: 'reconnect',
+    failedOn: (service) => `reconnect ${service}`,
   },
   disconnect: {
     act: 'Disconnect',
@@ -102,6 +106,7 @@ export function signInWords(kinds: readonly string[]): ConnectionWords {
       submit: 'Sign in',
       submitting: 'Signing in',
       failed: 'sign in',
+      failedOn: (service) => `sign in to ${service}`,
     },
     reconnect: {
       act: 'Sign in again',
@@ -109,6 +114,7 @@ export function signInWords(kinds: readonly string[]): ConnectionWords {
       submit: 'Sign in',
       submitting: 'Signing in',
       failed: 'sign in again',
+      failedOn: (service) => `sign in again to ${service}`,
     },
     disconnect: {
       act: 'Sign out',

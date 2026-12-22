@@ -18,7 +18,11 @@
  * render only when the caller's projection reaches their backing read route; the API
  * keys tab is an own-key surface the server self-limits, so it is always shown. Each
  * tab owns its own server reads; this container reads only the mode. A failed opening
- * read of the mode walls the page; a failed re-read of it is said above the content.
+ * read of the mode walls the page; a failed re-read of it is said above the content. The page
+ * holds under its header what a write says once the dialog or form that sent it is gone, since
+ * switching tabs unmounts a tab: one line for a refusal, one for the completion a landed act
+ * still owes. It holds the backup import too, whose dialog stands beside the content: a restore
+ * can change what the caller may see, and the tabs with it.
  *
  * The route carries no search parameters, so the props are unused; the typed
  * signature keeps this page interchangeable with every other feature the shell mounts.
@@ -31,16 +35,20 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   GuardedTabs,
+  OwedCompletionLine,
   PageHeader,
   Skeleton,
   Stack,
   useApi,
   useCapabilities,
+  useWriteLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
+import { BackupImportDialog } from './BackupImportDialog';
 import { configModeKey } from './keys';
 import { ReloadConfigButton } from './ReloadConfigButton';
 import {
@@ -52,6 +60,7 @@ import {
   PROFILES_READ_ROUTES,
   ROLES_READ_ROUTE,
 } from './settings-tabs';
+import { useBackupImport } from './use-backup-import';
 
 /** The loading placeholder: a skeleton stand-in for the mode card. */
 function SettingsLoading(): ReactNode {
@@ -73,6 +82,9 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const api = useApi();
   const { status, contributions } = usePluginContributions();
   const { state: capabilityState } = useCapabilities();
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const [owed, setOwed] = useState<string | null>(null);
+  const backupImport = useBackupImport();
 
   // Tab VISIBILITY and the mode read share one gate: the Settings/Environment tabs
   // read the deployment's ADMIN-ONLY `secret` config routes, and the mode read is
@@ -120,6 +132,9 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       pluginStatus: status,
       contributions,
       projection: capabilityState.projection,
+      lineEnds,
+      onOwed: setOwed,
+      backupImport,
     });
     body = (
       <>
@@ -148,9 +163,17 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   return (
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      <OwedCompletionLine
+        text={owed}
+        onDismiss={() => {
+          setOwed(null);
+        }}
+      />
       <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
         {body}
       </FailedRefreshBoundary>
+      <BackupImportDialog backupImport={backupImport} />
     </Stack>
   );
 }

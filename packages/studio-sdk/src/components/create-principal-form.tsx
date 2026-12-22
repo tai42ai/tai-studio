@@ -4,14 +4,17 @@
  * its opener fixes. It is PRESENTATIONAL over its one read: the opener makes the roles listing
  * (`rolesQuery`) on its query client and hands it in; the create is the form's own over the
  * API client. On success the new principal is handed back, for the opener to read again what the
- * create changes. Every failure surfaces inline — a duplicate id (409) gets its own line;
- * anything else shows the server message.
+ * create changes; of a create that landed and did not finish, the server's text is, which the
+ * answer carries in the principal's place. Every refusal surfaces inline — a duplicate id (409)
+ * gets its own line; anything else shows the server message — and is told to the opener in the
+ * same words.
  */
 import type { Principal } from '@tai42/api-client';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { errorMessage, errorStatus } from '../errors';
 import { useApi } from '../hooks/useApi';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { TextInput } from './inputs';
@@ -52,6 +55,10 @@ export interface CreatePrincipalFormProps {
   readonly label: string;
   readonly roles: RolesRead;
   readonly onCreated: (principal: Principal) => void;
+  /** Told the server's text where the principal was created and the create did not finish. */
+  readonly onOwed: (text: string) => void;
+  /** Told every refusal of the create. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onCancel: () => void;
 }
 
@@ -60,6 +67,8 @@ export function CreatePrincipalForm({
   label,
   roles,
   onCreated,
+  onOwed,
+  onFailed,
   onCancel,
 }: CreatePrincipalFormProps): ReactNode {
   const api = useApi();
@@ -68,7 +77,7 @@ export function CreatePrincipalForm({
   const [userId, setUserId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   useRegisterRefreshableRead(roles);
 
   const create = async (body: Parameters<typeof api.createPrincipal>[0]): Promise<void> => {
@@ -76,7 +85,17 @@ export function CreatePrincipalForm({
     try {
       onCreated(await api.createPrincipal(body));
     } catch (error) {
-      setFailure(error);
+      if (api.isCompletionOwedError(error)) {
+        onOwed(errorMessage(error));
+        return;
+      }
+      const message = createErrorMessage(error);
+      setFailure(message);
+      onFailed({
+        error: message,
+        scope: 'create principal',
+        about: `create principal ${body.display_name}`,
+      });
     } finally {
       setIsPending(false);
     }
@@ -152,7 +171,7 @@ export function CreatePrincipalForm({
           {formError}
         </p>
       ) : null}
-      {failure === null ? null : <ErrorState message={createErrorMessage(failure)} />}
+      {failure === null ? null : <ErrorState message={failure} />}
       <div style={actionsStyle}>
         <Button type="button" onClick={onCancel}>
           Cancel

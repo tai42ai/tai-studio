@@ -15,6 +15,7 @@ import {
   Select,
   TextInput,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -42,9 +43,12 @@ const actionsStyle = {
 
 export function CreateRoleDialog({
   onCreated,
+  onFailed,
   onClose,
 }: {
   readonly onCreated: (name: string) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -60,6 +64,9 @@ export function CreateRoleDialog({
     onSuccess: (role) => {
       void queryClient.invalidateQueries({ queryKey: rolesKey });
       onCreated(role.name);
+    },
+    onError: (error, { name: sent }) => {
+      onFailed({ error, scope: 'create role', about: `create role ${sent}` });
     },
   });
 

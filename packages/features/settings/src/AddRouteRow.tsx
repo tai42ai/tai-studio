@@ -14,6 +14,12 @@ const inlineFormStyle: CSSProperties = {
   marginTop: 'var(--tai-space-3)',
 };
 
+/** Send one route's add, and tell the row how it ended. */
+export type AddRoute = (
+  body: AddUrlToScopeBody,
+  ends: { readonly onSuccess: () => void; readonly onSettled: () => void },
+) => void;
+
 export function AddRouteRow({
   scopeId,
   disabled,
@@ -24,12 +30,14 @@ export function AddRouteRow({
   readonly disabled: boolean;
   /** A submit began, before the row's own checks. */
   readonly onSubmitStart: () => void;
-  readonly onAdd: (body: AddUrlToScopeBody) => void;
+  readonly onAdd: AddRoute;
 }): ReactNode {
   const [url, setUrl] = useState('');
   const [usePattern, setUsePattern] = useState(false);
   const [pattern, setPattern] = useState('');
   const [error, setError] = useState<string | null>(null);
+  /** This row's own add is in flight; `disabled` covers every write of the mapper. */
+  const [adding, setAdding] = useState(false);
 
   const submit = (): void => {
     onSubmitStart();
@@ -42,11 +50,19 @@ export function AddRouteRow({
       usePattern && pattern.trim().length > 0
         ? { scope_id: scopeId, url: trimmed, pattern: pattern.trim() }
         : { scope_id: scopeId, url: trimmed };
-    onAdd(body);
-    setUrl('');
-    setPattern('');
-    setUsePattern(false);
+    setAdding(true);
     setError(null);
+    onAdd(body, {
+      // A refused route stays in the row, to be corrected and sent again.
+      onSuccess: () => {
+        setUrl('');
+        setPattern('');
+        setUsePattern(false);
+      },
+      onSettled: () => {
+        setAdding(false);
+      },
+    });
   };
 
   return (
@@ -83,7 +99,14 @@ export function AddRouteRow({
           />
         </Field>
       ) : null}
-      <Button type="button" variant="primary" disabled={disabled} onClick={submit}>
+      <Button
+        type="button"
+        variant="primary"
+        disabled={disabled}
+        pending={adding}
+        pendingLabel="Saving"
+        onClick={submit}
+      >
         Add route
       </Button>
     </div>

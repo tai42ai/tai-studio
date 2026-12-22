@@ -8,7 +8,7 @@ import type { ReactNode, SyntheticEvent } from 'react';
 
 import { ConfirmDialog } from '../components/confirm-dialog';
 import { Button } from '../components/primitives';
-import { WriteFailure } from '../components/write-failure';
+import { WriteFailure, type WriteFailureProps } from '../components/write-failure';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 
 export type InstallLayout = 'panel' | 'dialog';
@@ -23,14 +23,8 @@ export function storeOffNote(error: unknown): ReactNode {
 }
 
 /** A failed call's surface: the store-off note, else the failure read as a `WriteFailure`. */
-export function InstallFailure({
-  error,
-  scope,
-}: {
-  readonly error: unknown;
-  readonly scope: string;
-}): ReactNode {
-  return storeOffNote(error) ?? <WriteFailure error={error} scope={scope} />;
+export function InstallFailure({ error, scope, about }: WriteFailureProps): ReactNode {
+  return storeOffNote(error) ?? <WriteFailure error={error} scope={scope} about={about} />;
 }
 
 export interface InstallShellProps {

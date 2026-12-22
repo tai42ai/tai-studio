@@ -14,13 +14,16 @@ import type {
   Wording,
 } from '@tai42/api-client';
 import { render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { seedItem } from '../../hooks/test-interactions-stream';
+import { projectionReaching } from '../../hooks/test-write-session';
 import { useAnswerInteraction } from '../../hooks/useAnswerInteraction';
 import { ApiProvider } from '../../hooks/useApi';
+import { AuthProvider } from '../../hooks/useAuth';
+import { CapabilityProvider } from '../../hooks/useCapabilities';
 import { MEDIA_GRAMMAR } from '../test-media-grammar';
 import { InteractionCard } from './interaction-card';
 
@@ -119,15 +122,18 @@ export function question({
 
 function CardHost({
   interaction,
+  mayAnswer,
   onCancel,
 }: {
   readonly interaction: StreamInteraction;
+  readonly mayAnswer: boolean;
   readonly onCancel?: () => void;
 }): ReactNode {
   const { submit, reset, pending, failure } = useAnswerInteraction(interaction.interaction_id);
   return (
     <InteractionCard
       interaction={interaction}
+      mayAnswer={mayAnswer}
       onSubmit={submit}
       onSubmitStart={reset}
       onCancel={onCancel}
@@ -141,6 +147,8 @@ export interface CardOptions {
   readonly answer?: ApiClient['answerInteraction'];
   readonly react?: ApiClient['reactInteraction'];
   readonly baseUrl?: string;
+  /** Whether the session may answer; it may where a test does not say. */
+  readonly mayAnswer?: boolean;
   readonly onCancel?: () => void;
 }
 
@@ -151,6 +159,7 @@ export function renderCard(
     answer = vi.fn().mockResolvedValue(undefined),
     react,
     baseUrl = '',
+    mayAnswer = true,
     onCancel,
   }: CardOptions = {},
 ): { container: HTMLElement; update: (next: StreamInteraction) => void } {
@@ -159,19 +168,26 @@ export function renderCard(
     constants: MEDIA_GRAMMAR,
     answerInteraction: answer,
     reactInteraction: react,
+    getMe: () => Promise.resolve(projectionReaching()),
   } as unknown as ApiClient;
-  const { container, rerender } = render(
-    <CardHost interaction={interaction} onCancel={onCancel} />,
-    {
-      wrapper: ({ children }: { readonly children: ReactNode }) => (
-        <ApiProvider value={client}>{children}</ApiProvider>
-      ),
-    },
+  // A session that may not answer is told so once its access is known, so it is signed in.
+  if (!mayAnswer) globalThis.sessionStorage.setItem('tai-studio.apiKey', 'sk-test');
+  const host = (shown: StreamInteraction): ReactElement => (
+    <CardHost interaction={shown} mayAnswer={mayAnswer} onCancel={onCancel} />
   );
+  const { container, rerender } = render(host(interaction), {
+    wrapper: ({ children }: { readonly children: ReactNode }) => (
+      <ApiProvider value={client}>
+        <AuthProvider>
+          <CapabilityProvider>{children}</CapabilityProvider>
+        </AuthProvider>
+      </ApiProvider>
+    ),
+  });
   return {
     container,
     update: (next) => {
-      rerender(<CardHost interaction={next} onCancel={onCancel} />);
+      rerender(host(next));
     },
   };
 }

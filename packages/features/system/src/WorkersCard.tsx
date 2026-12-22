@@ -21,7 +21,10 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  useWriteLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -38,6 +41,12 @@ const FLEET_POLL_MS = 5000;
 /** The admin-fenced reload route the reload control gates on (projection ⊆ gate). */
 const FLEET_RELOAD_ROUTE = apiRoutes.post_api_fleet_reload_config.path;
 
+/** The newest landed reload, whose per-worker report the card keeps once its dialog closes. */
+interface LandedReload {
+  readonly reply: FleetReloadResult;
+  readonly targets: string[] | null;
+}
+
 export function WorkersCard(): ReactNode {
   const api = useApi();
   const workers = useQuery({
@@ -51,13 +60,10 @@ export function WorkersCard(): ReactNode {
   const canReloadFleet = useCanWrite(FLEET_RELOAD_ROUTE, 'POST');
   const hideReload = state.status === 'ready' && !canReloadFleet;
 
-  const [confirming, setConfirming] = useState(false);
-  // The last successful reload's per-worker report, kept so it persists after the
-  // dialog closes; cleared when the operator opens a fresh reload.
-  const [lastReloaded, setLastReloaded] = useState<{
-    readonly reply: FleetReloadResult;
-    readonly targets: string[] | null;
-  } | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
+  const { dialog } = dialogs;
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [landed, setLanded] = useState<LandedReload | null>(null);
 
   const rows = workers.data?.workers ?? [];
   const selection = useWorkerSelection(rows);
@@ -112,9 +118,10 @@ export function WorkersCard(): ReactNode {
               variant="primary"
               disabled={!canReloadFleet}
               onClick={() => {
-                // Starting a fresh reload clears any prior report before the clean dialog mounts.
-                setLastReloaded(null);
-                setConfirming(true);
+                // Starting a fresh reload clears any prior outcome before the clean dialog mounts.
+                ends.opened();
+                setLanded(null);
+                dialogs.open({ kind: 'reload' });
               }}
             >
               {selection.reloadLabel}
@@ -133,27 +140,34 @@ export function WorkersCard(): ReactNode {
         </p>
       ) : null}
 
-      {lastReloaded !== null ? (
+      {landed === null ? null : (
         <div style={{ marginBottom: 'var(--tai-space-4)' }}>
           <FleetReloadReport
-            summary={summarizeFleetReload(lastReloaded.reply, lastReloaded.targets)}
-            recycle={lastReloaded.reply.recycle}
+            summary={summarizeFleetReload(landed.reply, landed.targets)}
+            recycle={landed.reply.recycle}
             scope="reload"
           />
         </div>
-      ) : null}
+      )}
+      {refusalLine === null ? null : (
+        <div style={{ marginBottom: 'var(--tai-space-4)' }}>
+          <WriteFailure {...refusalLine} />
+        </div>
+      )}
 
       {body}
 
-      {confirming ? (
+      {dialog !== null ? (
         <ReloadConfigDialog
+          key={dialogs.key}
           targets={selection.targets}
           onReloaded={(reply, targets) => {
-            setLastReloaded({ reply, targets });
-            setConfirming(false);
+            setLanded({ reply, targets });
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
-            setConfirming(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

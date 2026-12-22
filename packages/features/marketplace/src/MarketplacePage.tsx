@@ -1,11 +1,12 @@
 /**
  * The marketplace shell page. It owns the tab (browse / installed) and the
  * drill-in `plugin` search param: when a plugin is selected the detail view
- * replaces the browse chrome. Browse is a text search + facet chips (kind,
- * category, tags) + a sort control over a server-paged ("Load more") set of
- * listings, shown as a card grid or a table by the shared list/card switch, whose
- * choice persists per tab. Every filter lives in the URL; the page number
- * does not (the infinite query owns it).
+ * replaces the browse chrome. It holds what outlives a tab or a plugin's view: the
+ * upgrade-all run, and the line of an action refused once its dialog was gone. Browse is
+ * a text search + facet chips (kind, category, tags) + a sort control over a server-paged
+ * ("Load more") set of listings, shown as a card grid or a table by the shared list/card switch,
+ * whose choice persists per tab. Every filter lives in the URL; the page number does not (the
+ * infinite query owns it).
  */
 import {
   Button,
@@ -22,6 +23,7 @@ import {
   useAppNavigate,
   useRegisterRefreshableRead,
   useViewMode,
+  useWriteLine,
   ViewToggle,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -40,6 +42,8 @@ import {
   vocabularyWith,
 } from './marketplace-facets';
 import { PluginDetail } from './PluginDetail';
+import { RefusedActionLine } from './refused-action-line';
+import { useUpgradeAll } from './use-upgrade-all';
 
 function BrowseSection({ search }: { readonly search: MarketplaceSearch }): ReactNode {
   const api = useApi();
@@ -168,11 +172,18 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
 
 export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode {
   const navigate = useAppNavigate();
+  const upgradeAll = useUpgradeAll();
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(search.plugin ?? null);
 
   if (search.plugin !== undefined) {
+    // One plugin's page is one view: nothing of it, an open confirm among them, carries to
+    // another's.
     return (
       <PluginDetail
+        key={search.plugin}
         refValue={search.plugin}
+        lineEnds={lineEnds}
+        refusalLine={refusalLine}
         onBack={() => {
           navigate('marketplace', mergeSearch(search, { plugin: undefined }));
         }}
@@ -185,6 +196,7 @@ export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Administration" title="Marketplace" />
+      <RefusedActionLine line={refusalLine} />
 
       <FailedRefreshBoundary noun="marketplace">
         <Tabs
@@ -197,7 +209,11 @@ export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode
           }}
           items={[
             { value: 'browse', label: 'Browse', content: <BrowseSection search={search} /> },
-            { value: 'installed', label: 'Installed', content: <InstalledTab search={search} /> },
+            {
+              value: 'installed',
+              label: 'Installed',
+              content: <InstalledTab search={search} upgradeAll={upgradeAll} />,
+            },
           ]}
         />
       </FailedRefreshBoundary>

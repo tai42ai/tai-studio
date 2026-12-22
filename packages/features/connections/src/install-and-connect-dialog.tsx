@@ -41,10 +41,11 @@ import type { ConnectionWords } from './connection-words';
 import { type PendingAct, useFinishFlow } from './finish-flow';
 import { InstallStep } from './install-step';
 import type { OAuthNotice } from './oauth';
-import { reloadOutcome, unsettledReload } from './reload-outcome';
+import { reloadOutcome, type ReloadShort, unsettledReload } from './reload-outcome';
 import { connectSubjectOf, replacedSharedOf } from './services';
 import { listingName } from './services-panel';
-import type { ConnectionActFailure } from './use-connection-acts';
+import type { ConnectRefusal } from './use-connect-flow';
+import type { ConnectionActFailure, InstallRefusal } from './use-connection-acts';
 
 export const WHO_LABEL = 'Who uses it';
 export const ONLY_ME = 'Only me';
@@ -125,6 +126,7 @@ function ConnectStep({
   onConnected,
   onFinished,
   onShareFailed,
+  onConnectFailed,
   onNotConnected,
   onCancel,
 }: {
@@ -137,6 +139,7 @@ function ConnectStep({
   readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
   readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
@@ -154,11 +157,14 @@ function ConnectStep({
         ask={ask}
         pendingAct={pendingAct}
         finishing={finishing.pending}
-        onConnected={(answer) => {
-          onConnected(answer, connector.id);
-          finishing.finish(answer, connector.id, pendingAct);
+        ends={{
+          onConnected: (answer) => {
+            onConnected(answer, connector.id);
+            finishing.finish(answer, connector.id, pendingAct);
+          },
+          onConnectFailed,
+          onNotConnected,
         }}
-        onNotConnected={onNotConnected}
         onCancel={onCancel}
       />
     </>
@@ -174,8 +180,11 @@ export function InstallAndConnectDialog({
   onConnected,
   onFinished,
   onShareFailed,
+  onConnectFailed,
   onNotConnected,
+  onInstallDone,
   onInstallFailed,
+  onInstallReloadShort,
   onClose,
 }: {
   readonly listing: MarketplaceSearchRow;
@@ -196,10 +205,16 @@ export function InstallAndConnectDialog({
   readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
   /** The share's refusal; this dialog shows it itself while it is open. */
   readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  /** The connect's refusal; this dialog shows it itself while it is open. */
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
   /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
   readonly onNotConnected: (notice: OAuthNotice) => void;
+  /** The install went through, whatever became of this dialog. */
+  readonly onInstallDone: () => void;
   /** The install's refusal; this dialog shows it itself while it is open. */
-  readonly onInstallFailed: (error: unknown) => void;
+  readonly onInstallFailed: (refusal: InstallRefusal) => void;
+  /** The install's reload that fell short; this dialog reports it itself while it is open. */
+  readonly onInstallReloadShort: (short: ReloadShort) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const queryClient = useQueryClient();
@@ -222,7 +237,9 @@ export function InstallAndConnectDialog({
         <InstallStep
           listing={listing}
           onReady={onReady}
+          onDone={onInstallDone}
           onFailed={onInstallFailed}
+          onReloadShort={onInstallReloadShort}
           onClose={onClose}
         />
       );
@@ -250,6 +267,7 @@ export function InstallAndConnectDialog({
           onConnected={onConnected}
           onFinished={onFinished}
           onShareFailed={onShareFailed}
+          onConnectFailed={onConnectFailed}
           onNotConnected={onNotConnected}
           onCancel={onClose}
         />

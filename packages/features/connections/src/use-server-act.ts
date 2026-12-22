@@ -5,44 +5,34 @@
  * runs whatever became of the dialog that started it.
  */
 import type { MarketplaceInstallResult } from '@tai42/api-client';
-import type { ActEnd, ActFailure } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { refreshServers } from './refresh-connection';
-import { unsettledReload } from './reload-outcome';
+import {
+  type ReloadingActEnds,
+  type ReloadingChange,
+  type ReloadShort,
+  reloadShortOf,
+} from './reload-outcome';
 
 type Reload = MarketplaceInstallResult['reload'];
 
 /** An act that adds or removes a server, as the reports of its write name it. */
-export type ServerChange = 'add server' | 'remove server';
+export type ServerChange = Exclude<ReloadingChange, 'install'>;
 
 /** An act on a server, as the reports of its write name it. */
 export type ServerAct = ServerChange | 'client credentials';
 
 /** An act on a server the server refused; `service` is the server's name. */
 export interface ServerActRefusal {
-  readonly kind: 'refused';
+  readonly kind: 'server-refused';
   readonly act: ServerAct;
   readonly service: string;
   readonly error: unknown;
 }
 
-/** A change that went through whose reload did not reach every worker. */
-export interface ReloadShort {
-  readonly kind: 'reload-short';
-  readonly act: ServerChange;
-  readonly service: string;
-  readonly reload: Reload;
-}
-
-/** What an act on a server leaves to say, as the page's line holds it. */
-export type ServerActSaid = ServerActRefusal | ReloadShort;
-
-/** The ends of an act on a server: the act's own, and its reload's where one ran and fell short. */
-export interface ServerActEnds {
-  readonly act: ActEnd<void, ServerActRefusal>;
-  readonly reload: ActFailure<ReloadShort>;
-}
+/** The ends of an act on a server. */
+export type ServerActEnds = ReloadingActEnds<ServerActRefusal>;
 
 /**
  * Tells `ends` how the act whose `answer` is awaited ended: its act went through or was refused, and,
@@ -62,7 +52,7 @@ export function tellServerActEnd<R>(
       if (short !== null) ends.reload.onFailed(short);
     },
     (error: unknown) => {
-      ends.act.onFailed({ kind: 'refused', act, service, error });
+      ends.act.onFailed({ kind: 'server-refused', act, service, error });
     },
   );
 }
@@ -83,12 +73,9 @@ export function useServerChange<R extends { readonly reload: Reload | null }, V 
   return useMutation<R, Error, V>({
     mutationFn: (body) => {
       const answer = change(body);
-      void tellServerActEnd(ends, { act, service }, answer, ({ reload }) => {
-        const unsettled = unsettledReload(reload);
-        return unsettled === null
-          ? null
-          : { kind: 'reload-short', act, service, reload: unsettled };
-      });
+      void tellServerActEnd(ends, { act, service }, answer, ({ reload }) =>
+        reloadShortOf(act, service, reload),
+      );
       return answer;
     },
     onSuccess: () => {

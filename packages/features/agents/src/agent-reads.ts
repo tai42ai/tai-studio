@@ -63,11 +63,12 @@ export function useStoredFolders() {
   return useQuery({ ...storedFilesQuery(api), select: selectStoredFolders });
 }
 
-export function useAgentDefaults() {
+export function useAgentDefaults({ enabled }: { readonly enabled: boolean }) {
   const api = useApi();
   return useQuery({
     queryKey: agentDefaultsKey,
     queryFn: ({ signal }) => api.getAgentDefaults(signal),
+    enabled,
   });
 }
 

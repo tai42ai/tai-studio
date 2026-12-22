@@ -16,6 +16,8 @@ import {
   Button,
   EditIcon,
   EmptyState,
+  OutsideAccessNote,
+  ScrollRegion,
   Table,
   TBody,
   TD,
@@ -24,11 +26,11 @@ import {
   TR,
   UnplugIcon,
   useCanWrite,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
 import { DetachTemplateDialog } from './DetachTemplateDialog';
-import { OutsideAccessNote } from './OutsideAccessNote';
 
 export interface AttachmentsTableProps {
   readonly state: StateDetail;
@@ -37,6 +39,8 @@ export interface AttachmentsTableProps {
   /** Runs as each detach starts, before its answer. */
   readonly onDetachAttempt: () => void;
   readonly onDetached: (detached: StateDetached) => void;
+  /** The page's write line, told of a refusal once the detach's dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
 /** The attachment rows, each with its Edit-declarations and Detach actions. */
@@ -128,6 +132,7 @@ export function AttachmentsTable({
   onEdit,
   onDetachAttempt,
   onDetached,
+  writeEnds,
 }: AttachmentsTableProps): ReactNode {
   const [detach, setDetach] = useState<string | null>(null);
   const canAttach = useCanWrite(apiRoutes.put_api_states_name_attachments_template.path, 'PUT');
@@ -156,14 +161,17 @@ export function AttachmentsTable({
       {state.attachments.length === 0 ? (
         <EmptyState
           title="No templates attached"
-          description="Attach a template to add its structure, template jq and declarations to this state."
+          description={
+            canAttach
+              ? 'Attach a template to add its structure, template jq and declarations to this state.'
+              : undefined
+          }
           action={attachButton}
         />
       ) : (
-        // Wide content scrolls INSIDE the card rather than clipping the split-view pane.
-        <div style={{ overflowX: 'auto' }}>
+        <ScrollRegion label="Attachments">
           <AttachmentRows attachments={state.attachments} onEdit={onEdit} onDetach={setDetach} />
-        </div>
+        </ScrollRegion>
       )}
 
       {detach !== null ? (
@@ -174,6 +182,7 @@ export function AttachmentsTable({
             setDetach(null);
           }}
           onAttempt={onDetachAttempt}
+          writeEnds={writeEnds}
           onDetached={(detached) => {
             setDetach(null);
             onDetached(detached);

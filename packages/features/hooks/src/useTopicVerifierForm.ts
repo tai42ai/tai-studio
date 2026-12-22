@@ -18,6 +18,12 @@ import { type SyntheticEvent, useState } from 'react';
 import { parseJsonObject } from './jsonObjectField';
 import { HOOKS_KEY_ROOT, hooksListKey, hookVerifiersKey } from './keys';
 
+/** One bind: the form as it was typed, and the body made of it. */
+export interface TopicBind {
+  readonly typed: { readonly topic: string; readonly verifier: string; readonly config: string };
+  readonly body: TopicVerifierBody;
+}
+
 export interface TopicVerifierFormState {
   readonly topic: string;
   readonly setTopic: (value: string) => void;
@@ -29,7 +35,7 @@ export interface TopicVerifierFormState {
   readonly configError: string | null;
   readonly verifiersQuery: UseQueryResult<readonly string[]>;
   readonly hooksQuery: UseQueryResult<HookList>;
-  readonly mutation: UseMutationResult<unknown, Error, TopicVerifierBody>;
+  readonly mutation: UseMutationResult<unknown, Error, TopicBind>;
   readonly catalogEmpty: boolean;
   readonly topicMissing: boolean;
   readonly verifierMissing: boolean;
@@ -60,13 +66,16 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
   useRegisterRefreshableRead(hooksQuery);
 
   const mutation = useMutation({
-    mutationFn: (body: TopicVerifierBody) => api.setTopicVerifier(topic.trim(), body),
-    onSuccess: () => {
-      setTopic('');
-      setVerifier('');
-      setConfig('');
-      setSubmitted(false);
-      setConfigError(null);
+    mutationFn: ({ typed, body }: TopicBind) => api.setTopicVerifier(typed.topic.trim(), body),
+    onSuccess: (_bound, { typed }) => {
+      // A form edited while the bind ran is the next bind's.
+      if (topic === typed.topic && verifier === typed.verifier && config === typed.config) {
+        setTopic('');
+        setVerifier('');
+        setConfig('');
+        setSubmitted(false);
+        setConfigError(null);
+      }
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
     },
   });
@@ -105,7 +114,7 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
       Object.keys(configValue).length > 0
         ? { verifier: verifier.trim(), config: configValue }
         : { verifier: verifier.trim() };
-    mutation.mutate(body);
+    mutation.mutate({ typed: { topic, verifier, config }, body });
   };
 
   return {

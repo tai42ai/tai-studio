@@ -8,7 +8,6 @@ import {
   Button,
   ownsRecord,
   RecordShareDialog,
-  type ShareRefusal,
   shareRefusalLine,
   storedFilesKey,
   storedFilesQuery,
@@ -20,10 +19,13 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import type { StorageDoor, StorageDoors } from './use-storage-doors';
+
 /**
- * The stored file's ownership: none on a door that holds no stored files; unknown while
- * its row is unread, where the read failed and where it holds no row of the file;
- * otherwise its row and whether the caller owns it.
+ * The stored file's ownership as the list door tells it: `none` on the templates door,
+ * which serves the same stored files but names no owner; `unknown` while the file's row is
+ * unread, where the read failed and where it holds no row of the file; otherwise its row
+ * and whether the caller owns it.
  */
 export type StoredFileOwnership =
   | { readonly kind: 'none' }
@@ -44,13 +46,28 @@ export function useStoredFileOwnership(id: string, onStorageDoor: boolean): Stor
   return { kind: 'known', row: row.data, owned: ownsRecord(state, row.data.owner) };
 }
 
+/**
+ * The row "Share…" acts on and the door Delete goes through, each `null` where the act is not
+ * offered. A stored file is shared and deleted by its owner alone: neither while its ownership
+ * is unknown; on the templates door, which names no owner, only the delete.
+ */
+export function storedFileActs(
+  ownership: StoredFileOwnership,
+  doors: StorageDoors,
+): { readonly shareRow: StoredFileRow | null; readonly deleteDoor: StorageDoor | null } {
+  if (ownership.kind === 'none') return { shareRow: null, deleteDoor: doors.deleteFile };
+  if (ownership.kind === 'unknown' || !ownership.owned) return { shareRow: null, deleteDoor: null };
+  return { shareRow: doors.share ? ownership.row : null, deleteDoor: doors.deleteFile };
+}
+
 function StoredFileShareDialog({
   row,
   onFailed,
   onClose,
 }: {
   readonly row: StoredFileRow;
-  readonly onFailed: (refusal: ShareRefusal) => void;
+  /** Told every refused share and unshare. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -62,7 +79,9 @@ function StoredFileShareDialog({
       share={(audience) => api.shareFile(row.id, { with: audience })}
       unshare={() => api.unshareFile(row.id)}
       onLanded={() => queryClient.invalidateQueries({ queryKey: storedFilesKey })}
-      onFailed={onFailed}
+      onFailed={(refusal) => {
+        onFailed(shareRefusalLine(refusal, `file ${row.id}`));
+      }}
       onClose={onClose}
     />
   );
@@ -92,9 +111,7 @@ export function StoredFileShareAction({
         <StoredFileShareDialog
           key={dialogs.key}
           row={row}
-          onFailed={dialogs.failureOfDialogAct(dialog, (refusal: ShareRefusal) => {
-            ends.failed(shareRefusalLine(refusal, `file ${row.id}`));
-          })}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
             dialogs.close(dialog);
           }}

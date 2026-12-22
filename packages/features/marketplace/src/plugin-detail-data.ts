@@ -1,18 +1,19 @@
 /** The plugin detail's action state and its pure version-status tiers. */
-import type { MarketplaceInstallResult, MarketplaceUninstallResult } from '@tai42/api-client';
-import type { UseMutationResult } from '@tanstack/react-query';
+import type { MarketplaceInstallResult } from '@tai42/api-client';
 
-/** Which mutation dialog is open (each is mounted only while active). */
+/** The writes the detail offers, each run from its own dialog. */
 export type ActiveAction = 'install' | 'update' | 'uninstall';
 
-/** The uninstall mutation: no variables (the ref is closed over). */
-export type UninstallMutation = UseMutationResult<MarketplaceUninstallResult, Error, void>;
+/** The dialog the detail holds open. */
+export interface ActionDialog {
+  readonly kind: ActiveAction;
+}
 
 /** The last completed action's receipt, rendered as an inline success line. */
 export interface ActionResult {
   readonly verb: string;
   // The write the receipt's fleet report names, as a failure of the same write names it.
-  readonly write: 'install' | 'update' | 'uninstall';
+  readonly write: ActiveAction;
   readonly ref: string;
   readonly version: string | null;
   readonly notes: readonly string[];

@@ -1,12 +1,13 @@
 // The edit dialog mounts the full policy editor plus the template and condition
 // seams, so its flows are a heavy render chain; userEvent runs without its inter-key delay.
 import { type ApiClient, ApiError, type TokensPayload } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiKeysTab } from './ApiKeysTab';
+import { POLICY_DATA_KEPT } from './PolicySection';
 import { clickWhenInteractable, fullProjection, renderWithProviders } from './test-utils';
 
 function tokens(): TokensPayload {
@@ -78,7 +79,9 @@ describe('ApiKeysTab — edit key', () => {
     const listTokensPayload = vi.fn(() =>
       down ? Promise.reject(new ApiError('keys down', 502)) : Promise.resolve(tokens()),
     );
-    renderTab(<ApiKeysTab publicId="public" />, { client: baseStub({ listTokensPayload }) });
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ listTokensPayload }),
+    });
     await screen.findByText('alice');
     await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
     const desc = screen.getByLabelText('Description');
@@ -103,7 +106,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '.policy.limit > 0' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ listTokensPayload: vi.fn(() => Promise.resolve(withPolicy)) }),
     });
 
@@ -118,7 +121,7 @@ describe('ApiKeysTab — edit key', () => {
   it('edits a key description and scopes', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -141,7 +144,7 @@ describe('ApiKeysTab — edit key', () => {
   it('a description-only edit omits scopes, so the stored scopes are kept', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -164,7 +167,7 @@ describe('ApiKeysTab — edit key', () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'scope ghost is not served';
     const editApiKey = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey }),
     });
 
@@ -187,7 +190,7 @@ describe('ApiKeysTab — edit key', () => {
   it('"Remove condition" sends an explicit null clear for the whole condition', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -213,7 +216,7 @@ describe('ApiKeysTab — edit key', () => {
   it('a plain emptied condition textarea preserves the saved condition (no null clear)', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -237,7 +240,7 @@ describe('ApiKeysTab — edit key', () => {
   it('"Clear policy data" sends an explicit policy_data null clear', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -262,7 +265,7 @@ describe('ApiKeysTab — edit key', () => {
   it('removing all policy_data rows without the explicit clear preserves the saved value', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(seededTokens())),
@@ -286,13 +289,10 @@ describe('ApiKeysTab — edit key', () => {
     expect(body).not.toHaveProperty('policy_data');
   });
 
-  it('re-emits untouched string-valued policy_data VERBATIM (no JSON-type coercion)', async () => {
+  it('omits untouched policy_data, so the save keeps what is stored', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
-    // A stored STRING that LOOKS like a JSON literal — the row editor cannot tell it
-    // from the number 7, so re-serializing an untouched editor would coerce it and
-    // silently change the enforced `.policy.*` value (and append a phantom version).
-    const stringSeed: TokensPayload = [
+    const policySeed: TokensPayload = [
       {
         principal: null,
         orphaned: false,
@@ -303,8 +303,8 @@ describe('ApiKeysTab — edit key', () => {
         condition: null,
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
-      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(stringSeed)) }),
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(policySeed)) }),
     });
 
     await screen.findByText('alice');
@@ -319,7 +319,111 @@ describe('ApiKeysTab — edit key', () => {
       expect(editApiKey).toHaveBeenCalled();
     });
     const body = editApiKey.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(body.policy_data).toEqual({ limit: '7' });
+    expect(body).not.toHaveProperty('policy_data');
+  });
+
+  it('keeps the stored value of a policy_data row when only another row is edited', async () => {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
+    const seed = seededTokens().map((key) => ({ ...key, policy_data: { level: '7', team: 'x' } }));
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+    await user.type(screen.getByLabelText('Policy data value 2'), 'y');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(editApiKey).toHaveBeenCalledWith('alice', {
+        description: 'Alice key',
+        policy_data: { level: '7', team: 'xy' },
+      });
+    });
+  });
+
+  /** Opens the edit dialog of a minted key whose `policy_data` holds the server's claims and `own`. */
+  async function openMinted(own: Record<string, unknown>) {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
+    const minted: TokensPayload = [
+      {
+        principal: { user_id: 'root', kind: 'human', display_name: 'Root' },
+        orphaned: false,
+        user_id: 'alice',
+        description: 'Alice key',
+        scopes: ['admin'],
+        policy_data: {
+          ...own,
+          key_fingerprint: '0f8b4c1d2e3a4b5c8d9e0f1a2b3c4d5e',
+          owner_user_id: 'root',
+          disabled: false,
+        },
+        condition: null,
+      },
+    ];
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(minted)) }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit key alice' }));
+    const saved = async (): Promise<unknown> => {
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => {
+        expect(editApiKey).toHaveBeenCalledOnce();
+      });
+      return editApiKey.mock.calls[0]?.[1];
+    };
+    return { user, saved };
+  }
+
+  it('shows a stored text that reads as a number in quotes, and keeps it text when edited', async () => {
+    const { user, saved } = await openMinted({ level: '7', limit: 7 });
+    const level = screen.getByLabelText('Policy data value 1');
+    expect(level).toHaveValue('"7"');
+    expect(screen.getByLabelText('Policy data value 2')).toHaveValue('7');
+    await user.type(level, '8', { initialSelectionStart: 1, initialSelectionEnd: 2 });
+    expect(level).toHaveValue('"8"');
+    expect(await saved()).toEqual({
+      description: 'Alice key',
+      policy_data: { level: '8', limit: 7 },
+    });
+  });
+
+  it('sends the name of a policy_data row nobody edited as it is stored, blank or spaced', async () => {
+    const { user, saved } = await openMinted({ ' a': 1, a: 2, '': 3, b: 'x' });
+    await user.type(screen.getByLabelText('Policy data value 4'), 'y');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await saved()).toEqual({
+      description: 'Alice key',
+      policy_data: { ' a': 1, a: 2, '': 3, b: 'xy' },
+    });
+  });
+
+  it("shows and sends a minted key's own policy values, never the claims the server owns", async () => {
+    const { user, saved } = await openMinted({ level: 5, team: 'x' });
+    expect(
+      screen.getAllByLabelText(/^Policy data key/).map((key) => (key as HTMLInputElement).value),
+    ).toEqual(['level', 'team']);
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 2' }));
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+    expect(await saved()).toEqual({ description: 'Alice key', policy_data: { level: 5 } });
+  });
+
+  it("says a minted key's policy data is kept once its last own row is removed", async () => {
+    const { user, saved } = await openMinted({ level: 5 });
+    await user.click(screen.getByRole('button', { name: 'Remove Policy data row 1' }));
+    expect(screen.getByText(POLICY_DATA_KEPT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear policy data' })).toBeInTheDocument();
+    expect(await saved()).toEqual({ description: 'Alice key' });
+  });
+
+  it('offers a minted key with no policy value of its own nothing to clear or keep', async () => {
+    const { user } = await openMinted({});
+    expect(screen.queryByLabelText(/^Policy data key/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add Policy data row' }));
+    expect(screen.queryByText(POLICY_DATA_KEPT)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear policy data' })).not.toBeInTheDocument();
   });
 
   it('omits an untouched stored-template condition on a description-only save', async () => {
@@ -336,7 +440,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(templateSeed)),
@@ -360,7 +464,7 @@ describe('ApiKeysTab — edit key', () => {
     expect(body).not.toHaveProperty('condition');
   });
 
-  it('re-emits an untouched inline condition VERBATIM (no whitespace normalization)', async () => {
+  it('omits an untouched inline condition (no whitespace normalization)', async () => {
     const user = userEvent.setup({ delay: null });
     const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
     // A stored condition carrying surrounding whitespace: a pristine save (only the
@@ -376,7 +480,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '  .policy.limit > 0  ' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -414,7 +518,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { content: '.policy.limit > {{ min }}', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -451,7 +555,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier' },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(seed)) }),
     });
 
@@ -484,7 +588,7 @@ describe('ApiKeysTab — edit key', () => {
         condition: { id: 'ac_tier', kwargs: { min: '7' } },
       },
     ];
-    renderTab(<ApiKeysTab publicId="public" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
       client: baseStub({
         editApiKey,
         listTokensPayload: vi.fn(() => Promise.resolve(templateSeed)),
@@ -528,7 +632,7 @@ describe('ApiKeysTab — edit key', () => {
         policy_data: {},
       },
     ];
-    renderTab(<ApiKeysTab publicId="open" />, {
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="open" />, {
       client: baseStub({
         editApiKey,
         listScopes: vi.fn(() => Promise.resolve(renamedMarkerScopes)),

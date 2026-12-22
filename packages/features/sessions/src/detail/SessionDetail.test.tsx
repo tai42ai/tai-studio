@@ -92,7 +92,7 @@ async function open({
     client: { ...api, listAgents: () => new Promise(() => undefined), ...inbox.client },
     projection,
   });
-  // Past the paint that shows the frames.
+  // The reads land here; the frames show at a later paint, which a test of them waits for.
   await settle();
   await settle(() => undefined);
   await waitFor(() => {
@@ -418,7 +418,7 @@ describe("the writes the caller's grant reaches", () => {
     await waitFor(() => {
       expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'a.md');
     });
-    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Refresh' })).not.toHaveAttribute('aria-disabled');
   });
 });
 
@@ -530,7 +530,9 @@ describe('the acts', () => {
     expect(await screen.findByText('the session is held')).toBeVisible();
     drop.reject(new Error('the network went'));
     expect(await screen.findByText('The history was replayed from the start.')).toBeVisible();
-    expect(await screen.findByRole('button', { name: 'Close with force' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Close with force' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
     expect(screen.queryByText('the session is held')).toBeNull();
   });
 });
@@ -594,8 +596,11 @@ describe('the questions', () => {
       .mockResolvedValue(openConnection(asked('a')));
     renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
       client: { ...api, ...inbox.client },
+      projection: { ...sessionsProjection(), admin: true },
     });
-    const answer = within(await screen.findByTestId('interaction-card')).getByRole('textbox');
+    const answer = await within(await screen.findByTestId('interaction-card')).findByRole(
+      'textbox',
+    );
     await userEvent.setup().type(answer, 'half');
     drop.reject(new Error('the network went'));
     await waitFor(() => {
@@ -627,8 +632,10 @@ describe('the reads', () => {
 
   it('beside the record are one of each per open and per focus regained, none by an event', async () => {
     await open({ events: EVENTS });
+    await waitFor(() => {
+      expect(api.getSession.mock.calls.length).toBeGreaterThan(1);
+    });
     expect(othersMade()).toEqual([1, 1, 1, 1]);
-    expect(api.getSession.mock.calls.length).toBeGreaterThan(1);
     refocusWindow();
     await settle();
     expect(othersMade()).toEqual([2, 2, 2, 2]);
@@ -638,7 +645,9 @@ describe('the reads', () => {
   it('of the questions are one connection and its two reads per open, however many cards', async () => {
     inbox.hold(question('a'), question('b'));
     await open({ events: EVENTS });
-    expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    await waitFor(() => {
+      expect(screen.getAllByRole('textbox')).toHaveLength(3);
+    });
     expect(inbox.stream).toHaveBeenCalledTimes(1);
     expect(inbox.list).toHaveBeenCalledTimes(2);
     refocusWindow();

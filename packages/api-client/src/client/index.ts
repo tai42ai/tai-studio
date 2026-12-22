@@ -5,7 +5,7 @@ import type { ApiConfig } from '../http';
 import { isMcpNotLoadedError, isMcpStartingError } from '../mcp-failure';
 import { servedConstants } from '../schemas';
 import { stateMigrationRefusalFromError } from '../state-refusals';
-import { isReloadingError, isWorkerLeavingError } from '../worker-refusal';
+import { isCompletionOwedError, isReloadingError, isWorkerLeavingError } from '../worker-refusal';
 import { agentsClient } from './agents-client';
 import { authClient } from './auth-client';
 import { backendClient } from './backend-client';
@@ -117,6 +117,7 @@ export function createApiClient(config: ApiConfig) {
     isMcpNotLoadedError,
     isReloadingError,
     isWorkerLeavingError,
+    isCompletionOwedError,
     failedReplyRoll,
     ...toolsClient(t),
     ...presetsClient(t),

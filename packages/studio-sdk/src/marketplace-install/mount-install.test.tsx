@@ -470,7 +470,10 @@ describe('MountInstallForm — the same fields in place', () => {
     const note = await within(form).findByTestId('feature-disabled');
     expect(note).toHaveTextContent('No marketplace store is configured on this server.');
     expect(within(form).queryByRole('alert')).toBeNull();
-    expect(within(form).getByRole('button', { name: 'Install' })).toBeDisabled();
+    expect(within(form).getByRole('button', { name: 'Install' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('dismisses on Cancel', async () => {

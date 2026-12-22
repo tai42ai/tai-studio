@@ -10,9 +10,10 @@ import {
   type AgentTemplateVersion,
   ApiConflictError,
   ApiError,
+  type MeProjection,
 } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { cancelDialog, heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,6 +27,7 @@ import {
   kind,
   renderWithProviders,
   sandbox,
+  scopedProjection,
   stubClient,
   template,
 } from './test-utils';
@@ -592,7 +594,8 @@ describe('the editor of an existing agent', () => {
     const save = await enabledSave('Save as v3');
     const entry = await screen.findByRole('textbox', { name: 'Image URL or stored file' });
     await user.type(entry, 'ftp://example.com/a.png{Enter}');
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('disabled');
     await user.click(save);
     const form = save.closest('form');
     if (form === null) throw new Error('no form');
@@ -1762,7 +1765,9 @@ describe('the editor of an agent shared with the session', () => {
       }),
       { projection: sharee },
     );
-    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    expect(file).toHaveAttribute('readonly');
+    expect(file).toBeEnabled();
     expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
       'Shared with you. Only its owner can change this agent.',
     );
@@ -1781,5 +1786,173 @@ describe('the editor of an agent shared with the session', () => {
     expect(await enabledSave('Save as v3')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+  });
+});
+
+describe("the editor of the owner's agent, by the role's grants", () => {
+  const READ: MeProjection['routes'] = [
+    { path: '/api/agents', methods: ['GET'] },
+    { path: '/api/agents/{name}', methods: ['GET'] },
+    { path: '/api/agents/{name}/versions', methods: ['GET'] },
+  ];
+  const openWriter = (routes: MeProjection['routes']) =>
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listAgentVersions: () => Promise.resolve([version(1, false), version(2, true)]),
+      }),
+      { projection: scopedProjection({ routes }) },
+    );
+
+  it('a role that only reads agents offers no act, and says saving is outside the access', async () => {
+    openWriter(READ);
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    expect(file).toHaveAttribute('readonly');
+    expect(file).toBeEnabled();
+    expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
+      'Saving this agent is outside your access — it is shown read-only.',
+    );
+    expect(await screen.findAllByTestId('agent-version')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Save as/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Roll back to v1…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share…' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('a role that writes agents offers every act, with no line', async () => {
+    openWriter([
+      { path: '/api/agents/{name}', methods: ['GET', 'DELETE'] },
+      { path: '/api/agents/{name}/versions', methods: ['GET', 'POST'] },
+      { path: '/api/agents/{name}/rollback', methods: ['POST'] },
+      { path: '/api/agents/{name}/share', methods: ['POST'] },
+    ]);
+    expect(await screen.findByRole('button', { name: /^Save as/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Roll back to v1…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share…' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-read-only')).toBeNull();
+  });
+});
+
+describe('an act on an existing agent that ends after its dialog was cancelled', () => {
+  const HISTORY = () => Promise.resolve([version(1, false), version(2, true), version(3, false)]);
+
+  it('a rollback leaves the confirm opened since, and the unsaved edits', async () => {
+    const rollback = heldWrite();
+    const getAgent = vi.fn((name: string) => Promise.resolve(template({ name, version: 2 })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ getAgent, listAgentVersions: HISTORY, rollbackAgent: rollback.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Roll back to v1…' }));
+    await user.click(screen.getByRole('button', { name: 'Roll back' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.type(screen.getByRole('textbox', { name: 'Agent file' }), ' More.');
+    await user.click(screen.getByRole('button', { name: 'Roll back to v3…' }));
+    const reads = getAgent.mock.calls.length;
+
+    await rollback.land(template({ version: 1 }));
+    expect(screen.getByRole('dialog', { name: 'Roll back writer to v3?' })).toBeInTheDocument();
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByRole('textbox', { name: 'Agent file' })).toHaveValue(
+      'Write the notes. More.',
+    );
+    expect(getAgent.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('a delete leaves the person on the agent they opened since', async () => {
+    const remove = heldWrite();
+    const { navigate, rerender } = renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ deleteAgent: remove.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    rerender(<AgentsPage search={{ agent: 'planner' }} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'planner' })).toBeInTheDocument();
+
+    await remove.land({ name: 'writer' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rollbackAgent', 'Roll back to v1…', 'Roll back', 'roll back agent writer to version 1'],
+    ['deleteAgent', 'Delete', 'Delete agent', 'delete agent writer'],
+  ])(
+    'a refused %s is said under the header until the next dialog opens',
+    async (route, opener, confirm, about) => {
+      const act = heldWrite();
+      renderWithProviders(
+        <AgentsPage search={{ agent: 'writer' }} />,
+        stubClient({ listAgentVersions: HISTORY, [route]: act.write }),
+        asOwner,
+      );
+      const user = userEvent.setup({ pointerEventsCheck: 0 });
+      await user.click(await screen.findByRole('button', { name: opener }));
+      await user.click(screen.getByRole('button', { name: confirm }));
+      await cancelDialog(screen.getByRole('dialog'));
+
+      await act.refuse(new ApiConflictError('agent writer has 2 open sessions'));
+      const line = `Could not ${about}: agent writer has 2 open sessions`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(screen.queryByText(line)).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['another agent', { agent: 'planner' }, 'planner'],
+    ['the explorer', {}, 'Agents'],
+  ])('a refused delete is said on %s the person moved to', async (_where, search, heading) => {
+    const remove = heldWrite();
+    const { rerender } = renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({ deleteAgent: remove.write }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete agent' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    rerender(<AgentsPage search={search} />);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+
+    await remove.refuse(new ApiConflictError('agent writer has 2 open sessions'));
+    expect(
+      screen.getByText('Could not delete agent writer: agent writer has 2 open sessions'),
+    ).toBeInTheDocument();
+    rerender(<AgentsPage search={{ create: true }} />);
+    expect(screen.queryByText(/^Could not delete agent writer/)).not.toBeInTheDocument();
+  });
+
+  it('a refused folder delete is said under the explorer header until the next dialog opens', async () => {
+    const remove = heldWrite();
+    renderWithProviders(
+      <AgentsPage search={{}} />,
+      stubClient({
+        listToolMeta: () =>
+          Promise.resolve({
+            folders: [{ id: 'f1', name: 'Writing', parent_id: null }],
+            meta: [],
+          }),
+        deleteFolder: remove.write,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Delete folder Writing' }));
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await remove.refuse(new ApiConflictError('the folder is not empty'));
+    const line = 'Could not delete folder Writing: the folder is not empty';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rename folder Writing' }));
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
   });
 });

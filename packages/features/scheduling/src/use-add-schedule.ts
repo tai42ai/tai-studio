@@ -12,6 +12,7 @@ import {
   type TargetChoice,
   type TargetKind,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -45,7 +46,14 @@ export interface AddScheduleRequest {
 
 type FireRead = { readonly ok: true; readonly fire: ScheduleFire } | { readonly ok: false };
 
-export function useAddSchedule(onClose: () => void) {
+export function useAddSchedule({
+  onClose,
+  onFailed,
+}: {
+  readonly onClose: () => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
+}) {
   const api = useApi();
   const queryClient = useQueryClient();
   const [submitted, setSubmitted] = useState(false);
@@ -53,11 +61,15 @@ export function useAddSchedule(onClose: () => void) {
   const [inputError, setInputError] = useState<string | null>(null);
 
   const add = useMutation({
-    mutationFn: (body: ScheduleBody) => api.addSchedule(body),
-    onSuccess: (_added, body) => {
+    mutationFn: ({ body }: { readonly name: string; readonly body: ScheduleBody }) =>
+      api.addSchedule(body),
+    onSuccess: (_added, { body }) => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
+    },
+    onError: (error, { name }) => {
+      onFailed({ error, scope: 'add schedule', about: `add schedule ${name}` });
     },
   });
 
@@ -103,7 +115,7 @@ export function useAddSchedule(onClose: () => void) {
       request.setSubjectError(built.message);
       return;
     }
-    add.mutate(built.body);
+    add.mutate({ name: request.body.name.trim(), body: built.body });
   }
 
   return { add, submitted, kwargsError, inputError, submit };

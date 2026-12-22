@@ -6,6 +6,7 @@
  * Rendered output is shown as ESCAPED text — a `<script>` payload is displayed
  * verbatim, never injected — and a rejected render surfaces in an `ErrorState`.
  */
+import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -32,6 +33,19 @@ describe('RenderPreview', () => {
       });
     });
     expect(await screen.findByText('Hello Ada')).toBeInTheDocument();
+  });
+
+  it('keeps the focus on Render while the render runs, and sends it once', async () => {
+    const user = userEvent.setup();
+    const renderTemplate = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<RenderPreview templateId="prompts/a.md" />, {
+      client: { renderTemplate },
+    });
+
+    const render = screen.getByRole('button', { name: 'Render' });
+    await user.click(render);
+    await pressHeld(render);
+    expect(renderTemplate).toHaveBeenCalledTimes(1);
   });
 
   it('treats an empty kwargs box as an empty object', async () => {

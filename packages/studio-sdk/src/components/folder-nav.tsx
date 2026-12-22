@@ -226,7 +226,7 @@ export function FolderPicker({
               }}
               placeholder="New folder name…"
               aria-label="New folder name"
-              disabled={busy}
+              readOnly={busy}
             />
           </div>
           <Button
@@ -235,7 +235,9 @@ export function FolderPicker({
             onClick={() => {
               void create();
             }}
-            disabled={busy || draft.trim() === ''}
+            disabled={draft.trim() === ''}
+            pending={busy}
+            pendingLabel="Creating"
           >
             Create
           </Button>

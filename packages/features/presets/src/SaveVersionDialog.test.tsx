@@ -5,7 +5,7 @@
  * side; and a 409 renders verbatim.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
-import { refocusWindow } from '@tai42/test-support';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -77,16 +77,22 @@ function client(overrides: StubApiClient = {}): StubApiClient {
 
 describe('SaveVersionDialog', () => {
   it('disables submit until at least one field is dirty', () => {
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client(),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client(),
+      },
+    );
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeDisabled();
   });
 
   it('states in the Fixed kwargs help that a secret reference stores only the variable name', () => {
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client(),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client(),
+      },
+    );
     const help = screen.getByText(/stores only the environment variable's name/i);
     expect(help).toHaveTextContent('stored in the clear');
   });
@@ -100,9 +106,12 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     // Editing the kwargs to a marker sends it verbatim: the client never resolves it.
     // The raw-JSON view is where a full object is pasted; switch to it, then edit.
@@ -119,14 +128,17 @@ describe('SaveVersionDialog', () => {
 
   it("keeps the typed draft over a failed re-read, said on the dialog's line", async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({
-        listPresetVersions: vi
-          .fn()
-          .mockResolvedValueOnce([currentVersion(null)])
-          .mockRejectedValue(new Error('versions down')),
-      }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({
+          listPresetVersions: vi
+            .fn()
+            .mockResolvedValueOnce([currentVersion(null)])
+            .mockRejectedValue(new Error('versions down')),
+        }),
+      },
+    );
     const description = screen.getByLabelText('Description');
     await user.clear(description);
     await user.type(description, 'Updated');
@@ -141,9 +153,12 @@ describe('SaveVersionDialog', () => {
   it('reads "Saving version…" on its held submit while the save runs', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn().mockReturnValue(new Promise(() => undefined));
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     const description = screen.getByLabelText('Description');
     await user.clear(description);
@@ -165,7 +180,7 @@ describe('SaveVersionDialog', () => {
       is_current: true,
     });
     const { queryClient } = renderWithProviders(
-      <SaveVersionDialog detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
       { client: client({ savePresetVersion }) },
     );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -188,9 +203,12 @@ describe('SaveVersionDialog', () => {
   it('rejects an edited-blank description client side (inline error, submit blocked)', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     // Clearing the seeded description to blank is a certain 422 (the route rejects an
     // explicit empty description), so the client blocks it with a loud inline error.
@@ -212,9 +230,12 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     // The seeded combo renders with a Remove; clearing it makes extensions dirty.
     await user.click(await screen.findByRole('button', { name: 'Remove extension set chain' }));
@@ -237,15 +258,18 @@ describe('SaveVersionDialog', () => {
       ...detail,
       extensions: [[{ name: 'chain', config: { verifier: 'x' } }], ['batch']],
     };
-    renderWithProviders(<SaveVersionDialog detail={configDetail} onClose={vi.fn()} />, {
-      client: client({
-        savePresetVersion,
-        listExtensions: vi.fn().mockResolvedValue([
-          { name: 'chain', kind: 'wrapper', multiple: true, config_schema: null },
-          { name: 'batch', kind: 'wrapper', multiple: true, config_schema: null },
-        ]),
-      }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={configDetail} onClose={vi.fn()} />,
+      {
+        client: client({
+          savePresetVersion,
+          listExtensions: vi.fn().mockResolvedValue([
+            { name: 'chain', kind: 'wrapper', multiple: true, config_schema: null },
+            { name: 'batch', kind: 'wrapper', multiple: true, config_schema: null },
+          ]),
+        }),
+      },
+    );
 
     // Remove the SECOND combo; the first (config-bearing) combo is untouched.
     await user.click(await screen.findByRole('button', { name: 'Remove extension set batch' }));
@@ -271,9 +295,12 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     const schema = { type: 'object', title: 'Weather', properties: {} };
     fireEvent.change(screen.getByLabelText('Output schema JSON'), {
@@ -293,9 +320,12 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={withSchema} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={withSchema} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     // Change only the description; the seeded output_schema is untouched, so it is NOT sent.
     await user.clear(screen.getByLabelText('Description'));
@@ -315,9 +345,12 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={withSchema} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={withSchema} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     // Clear the seeded schema → an explicit clear, sent as null.
     fireEvent.change(screen.getByLabelText('Output schema JSON'), { target: { value: '' } });
@@ -331,9 +364,12 @@ describe('SaveVersionDialog', () => {
     const message =
       'output_schema cannot be set both as a field and as an explicit output_schema extension';
     const savePresetVersion = vi.fn().mockRejectedValue(new Error(message));
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     fireEvent.change(screen.getByLabelText('Output schema JSON'), {
       target: { value: '{"type":"object","title":"X"}' },
@@ -346,9 +382,12 @@ describe('SaveVersionDialog', () => {
   it('blocks submit and shows the parser message on malformed fixed_kwargs JSON', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     await user.click(screen.getByRole('button', { name: 'JSON' }));
     const textarea = screen.getByLabelText('Fixed kwargs JSON');
@@ -367,9 +406,12 @@ describe('SaveVersionDialog', () => {
     const savePresetVersion = vi
       .fn()
       .mockRejectedValue(new Error("preset 'paris_weather' is conflicted and is delete-only"));
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     await user.clear(screen.getByLabelText('Description'));
     await user.type(screen.getByLabelText('Description'), 'Updated');
@@ -383,9 +425,12 @@ describe('SaveVersionDialog', () => {
   it('validate — sends the MERGED editable draft (seed + edits, no base_tool/description)', async () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ validatePreset }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ validatePreset }),
+      },
+    );
 
     // Validate is enabled even before any edit; it sends the current editable set.
     await user.click(await screen.findByRole('button', { name: 'Validate' }));
@@ -404,20 +449,36 @@ describe('SaveVersionDialog', () => {
     expect(await screen.findByText('Draft binds cleanly')).toBeInTheDocument();
   });
 
+  it('validate — keeps the focus on Validate while the dry run runs, and sends it once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const validatePreset = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      { client: client({ validatePreset }) },
+    );
+    const validate = await screen.findByRole('button', { name: 'Validate' });
+    await user.click(validate);
+    await pressHeld(validate);
+    expect(validatePreset).toHaveBeenCalledTimes(1);
+  });
+
   it('flags a seeded stale combo (unknown name) with ZERO edits and blocks submit', async () => {
     const user = userEvent.setup({ delay: null });
     // The catalog resolves WITHOUT `chain`, so the seeded `[['chain']]` is stale.
     const savePresetVersion = vi.fn();
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({
-        listExtensions: vi
-          .fn()
-          .mockResolvedValue([
-            { name: 'other', kind: 'wrapper', multiple: true, config_schema: null },
-          ]),
-        savePresetVersion,
-      }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({
+          listExtensions: vi
+            .fn()
+            .mockResolvedValue([
+              { name: 'other', kind: 'wrapper', multiple: true, config_schema: null },
+            ]),
+          savePresetVersion,
+        }),
+      },
+    );
 
     // The unknown-name note surfaces with no combo edit at all.
     expect(await screen.findByText('Unknown extension: chain.')).toBeInTheDocument();
@@ -431,11 +492,14 @@ describe('SaveVersionDialog', () => {
 
   it('stays quiet (no unknown-name note) while the extension catalog is still loading', () => {
     // A never-resolving catalog keeps the builder in its loading state.
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({
-        listExtensions: vi.fn().mockReturnValue(new Promise<never>(() => undefined)),
-      }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({
+          listExtensions: vi.fn().mockReturnValue(new Promise<never>(() => undefined)),
+        }),
+      },
+    );
 
     expect(screen.queryByText(/unknown extension/i)).toBeNull();
   });
@@ -449,11 +513,14 @@ describe('SaveVersionDialog', () => {
       created_at: 'now',
       is_current: true,
     });
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      // A seeded session lets the kind table settle, so the map editors draw.
-      projection: fullProjection(),
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        // A seeded session lets the kind table settle, so the map editors draw.
+        projection: fullProjection(),
+        client: client({ savePresetVersion }),
+      },
+    );
 
     const inputSchema = { type: 'object', properties: { town: { type: 'string' } } };
     fireEvent.change(screen.getByLabelText('Input schema JSON'), {
@@ -478,7 +545,11 @@ describe('SaveVersionDialog', () => {
       is_current: true,
     });
     renderWithProviders(
-      <SaveVersionDialog detail={{ ...detail, output_map: '.temp' }} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        detail={{ ...detail, output_map: '.temp' }}
+        onClose={vi.fn()}
+      />,
       { projection: fullProjection(), client: client({ savePresetVersion }) },
     );
 
@@ -495,9 +566,12 @@ describe('SaveVersionDialog', () => {
   it('blocks submit while the input schema is invalid JSON', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
-    renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-      client: client({ savePresetVersion }),
-    });
+    renderWithProviders(
+      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      {
+        client: client({ savePresetVersion }),
+      },
+    );
 
     fireEvent.change(screen.getByLabelText('Input schema JSON'), { target: { value: '{ broken' } });
     expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -519,14 +593,17 @@ describe('SaveVersionDialog', () => {
     it('prefills the editor from the current version body binding', async () => {
       // The active binding rides the version body, not the record — the dialog reads it
       // from the `is_current` row and opens the disclosure on a non-empty binding.
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({
-          listPresetVersions: vi
-            .fn()
-            .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
-          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({
+            listPresetVersions: vi
+              .fn()
+              .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
+            listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          }),
+        },
+      );
 
       // The seeded state row is present (its Remove control names the bound state).
       expect(
@@ -535,23 +612,32 @@ describe('SaveVersionDialog', () => {
     });
 
     it('says an outcome update applies only on a conversation turn: a preset run may start outside one', async () => {
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({
-          listPresetVersions: vi.fn().mockResolvedValue([
-            currentVersion({
-              states: [
-                {
-                  ...boundAttach,
-                  updates: [
-                    { template_jq: 'settle', jq: null, adapter: null, op_id: null, on: 'outcome' },
-                  ],
-                },
-              ],
-            }),
-          ]),
-          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({
+            listPresetVersions: vi.fn().mockResolvedValue([
+              currentVersion({
+                states: [
+                  {
+                    ...boundAttach,
+                    updates: [
+                      {
+                        template_jq: 'settle',
+                        jq: null,
+                        adapter: null,
+                        op_id: null,
+                        on: 'outcome',
+                      },
+                    ],
+                  },
+                ],
+              }),
+            ]),
+            listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          }),
+        },
+      );
 
       expect(await screen.findByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
         "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
@@ -567,12 +653,15 @@ describe('SaveVersionDialog', () => {
         created_at: 'now',
         is_current: true,
       });
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({
-          savePresetVersion,
-          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({
+            savePresetVersion,
+            listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          }),
+        },
+      );
 
       // Seed is empty (no binding); attach a state, then save.
       await user.click(await screen.findByRole('button', { name: 'Bind state (optional)' }));
@@ -606,15 +695,18 @@ describe('SaveVersionDialog', () => {
         created_at: 'now',
         is_current: true,
       });
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({
-          savePresetVersion,
-          listPresetVersions: vi
-            .fn()
-            .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
-          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({
+            savePresetVersion,
+            listPresetVersions: vi
+              .fn()
+              .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
+            listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          }),
+        },
+      );
 
       // Remove the seeded state → the editor emits null → the save sends an explicit
       // clear (distinct from an omitted key, which would carry the active binding forward).
@@ -627,15 +719,18 @@ describe('SaveVersionDialog', () => {
     it('validate — sends an explicit null state_binding when the seeded binding is cleared', async () => {
       const user = userEvent.setup({ delay: null });
       const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({
-          validatePreset,
-          listPresetVersions: vi
-            .fn()
-            .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
-          listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({
+            validatePreset,
+            listPresetVersions: vi
+              .fn()
+              .mockResolvedValue([currentVersion({ states: [boundAttach] })]),
+            listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+          }),
+        },
+      );
 
       // Remove the seeded binding, then validate: the changed binding rides the draft as
       // an explicit clear (an untouched one would be omitted → carried forward).
@@ -660,9 +755,12 @@ describe('SaveVersionDialog', () => {
         valid: false,
         error: 'invalid state_binding: state "counters" is not declared',
       });
-      renderWithProviders(<SaveVersionDialog detail={detail} onClose={vi.fn()} />, {
-        client: client({ validatePreset }),
-      });
+      renderWithProviders(
+        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        {
+          client: client({ validatePreset }),
+        },
+      );
 
       await user.click(await screen.findByRole('button', { name: 'Validate' }));
 

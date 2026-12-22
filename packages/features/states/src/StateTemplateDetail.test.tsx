@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StateTemplateDetail } from './StateTemplateDetail';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { expectInScrollRegion, renderWithProviders, type StubApiClient } from './test-utils';
 
 function doc(overrides: Partial<StateTemplateDocument> = {}): StateTemplateDocument {
   return {
@@ -81,6 +81,15 @@ describe('StateTemplateDetail', () => {
     expect(floorRow?.textContent).toContain('—');
     expect(floorRow?.textContent).not.toContain('null');
     expect(screen.getByTestId('template-trace')).toHaveTextContent('Trace writes: Off');
+  });
+
+  it('scrolls each table of the Template tab in its own named region', async () => {
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const regime = await screen.findByRole('columnheader', { name: 'Regime' });
+    expectInScrollRegion(regime.closest('table') as HTMLElement, 'Write policies');
+    const schema = screen.getByRole('columnheader', { name: 'Schema' });
+    expectInScrollRegion(schema.closest('table') as HTMLElement, 'Parameters');
   });
 
   it('joins a nested regime path and shows traced writes', async () => {
@@ -158,11 +167,24 @@ describe('StateTemplateDetail', () => {
     expect(screen.getByText('Stored template')).toBeInTheDocument();
     expect(screen.getByText('prefs-schema')).toBeInTheDocument();
     // The render parameters are shown, and the source is named (a template serves no resolved
-    // schema, so the note states the schema is rendered from the stored template).
+    // schema, so the note states the schema is rendered from the template).
     expect(screen.getByText('locale')).toBeInTheDocument();
-    expect(
-      screen.getByText('The schema is rendered from this stored template.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('The schema is rendered from this template.')).toBeInTheDocument();
+  });
+
+  it('renders a fragment schema written as template text', async () => {
+    const content = '{"type":"object","properties":{{ fields | tojson }}}';
+    const client: StubApiClient = {
+      getStateTemplate: vi
+        .fn()
+        .mockResolvedValue(stored({ schema: { content, kwargs: { locale: 'en' } } })),
+    };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    expect(screen.getByRole('heading', { name: 'Fields' })).toBeInTheDocument();
+    expect(screen.getByText('Template text')).toBeInTheDocument();
+    expect(screen.getByText(content)).toBeInTheDocument();
+    expect(screen.getByText('locale')).toBeInTheDocument();
   });
 
   it('lists template jq by name, purpose, description and params/writes on the Jq tab', async () => {
@@ -179,6 +201,15 @@ describe('StateTemplateDetail', () => {
     expect(screen.getAllByText('tally').length).toBeGreaterThan(0);
     // Each row's jq is behind a keyboard-native disclosure.
     expect(screen.getByLabelText('Show jq for bump')).toBeInTheDocument();
+  });
+
+  it('scrolls the Jq tab table in its own named region', async () => {
+    const user = userEvent.setup({ delay: null });
+    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
+    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    await screen.findByTestId('state-template-detail');
+    await user.click(screen.getByRole('tab', { name: 'Jq' }));
+    expectInScrollRegion(screen.getByRole('table'), 'Template jq');
   });
 
   it('shows the empty jq state when the template declares none', async () => {

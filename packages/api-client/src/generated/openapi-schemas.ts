@@ -358,6 +358,9 @@ export type CompatStatus = z.infer<typeof compatStatus>;
 export const completedOrigin = z.object({ "actor": z.string().nullable().default(null), "consumer": z.string().nullable().default(null), "door": z.string().min(1), "inbound_id": z.string().nullable().default(null), "meta": z.record(z.string(), z.unknown()).nullable().default(null), "op_id": z.string().nullable().default(null), "run_id": z.string().nullable().default(null), "turn_id": z.string().nullable().default(null) }).strict();
 export type CompletedOrigin = z.infer<typeof completedOrigin>;
 
+export const completionOwedError = z.object({ "completion_owed": z.literal(true), "error": z.string() });
+export type CompletionOwedError = z.infer<typeof completionOwedError>;
+
 export const conditionCheckResult = z.object({ "ok": z.boolean(), "result": z.boolean().nullable() });
 export type ConditionCheckResult = z.infer<typeof conditionCheckResult>;
 

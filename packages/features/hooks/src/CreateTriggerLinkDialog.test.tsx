@@ -7,6 +7,7 @@
  * pass-role / token-free-evaluable refusals included — renders verbatim.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
+import { goBack, heldWrite, standOn } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -111,6 +112,45 @@ describe('CreateTriggerLinkDialog — create + QR', () => {
 
     // The explicit Done is the only way out.
     await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('cannot be left while the create runs, so the minted link is shown', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClose = vi.fn();
+    const create = heldWrite();
+    standOn('/hooks');
+    renderWithProviders(<CreateTriggerLinkDialog onClose={onClose} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(create.write),
+    });
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(create.write).toHaveBeenCalledTimes(1);
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    await goBack();
+    expect(window.location.pathname).toBe('/hooks');
+    await create.land(CREATED);
+    expect(screen.getByTestId('trigger-link-qr')).toBeInTheDocument();
+    await goBack();
+    expect(window.location.pathname).toBe('/hooks');
+    expect(screen.getByTestId('trigger-link-qr')).toBeInTheDocument();
+  });
+
+  it('can be left once the create is refused', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClose = vi.fn();
+    const createTriggerLink = vi.fn().mockRejectedValue(new ApiError('topic is taken', 409));
+    renderWithProviders(<CreateTriggerLinkDialog onClose={onClose} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(createTriggerLink),
+    });
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByText('topic is taken')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
   });
 

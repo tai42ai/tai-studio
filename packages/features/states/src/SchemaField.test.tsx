@@ -9,7 +9,7 @@ import type { TemplatedTextCatalog } from '@tai42/studio-sdk';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SchemaField, type SchemaFieldChange, storedSchemaRef } from './SchemaField';
+import { SchemaField, type SchemaFieldChange, schemaTemplate } from './SchemaField';
 
 /** A minimal valid served declaration, its `schema` swapped per case. */
 function declaration(schema: unknown): Record<string, unknown> {
@@ -45,10 +45,11 @@ describe('served-schema union arms', () => {
     expect(schemas.stateTemplateDocument.parse(template(STORED)).schema).toEqual(STORED);
   });
 
-  it('storedSchemaRef distinguishes a stored reference from an inline dict', () => {
-    expect(storedSchemaRef(STORED)?.id).toBe('profile-schema');
-    expect(storedSchemaRef(INLINE)).toBeNull();
-    expect(storedSchemaRef(null)).toBeNull();
+  it('schemaTemplate distinguishes a template from a schema dict', () => {
+    expect(schemaTemplate(STORED)?.id).toBe('profile-schema');
+    expect(schemaTemplate({ content: '{}' })?.content).toBe('{}');
+    expect(schemaTemplate(INLINE)).toBeNull();
+    expect(schemaTemplate(null)).toBeNull();
   });
 });
 

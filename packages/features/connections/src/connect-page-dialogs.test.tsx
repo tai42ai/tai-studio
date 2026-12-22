@@ -13,7 +13,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { EVERYONE, WHO_LABEL } from './install-and-connect-dialog';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
 import type { StartedFlow } from './oauth-callback';
 import {
   connection,
@@ -31,7 +30,7 @@ import {
   signedIn,
   trustedCallback,
 } from './test-utils';
-import { part, renderRoutedPage } from './test-utils-page';
+import { part, renderRoutedPage, returnSignIn, stashSignIn } from './test-utils-page';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -483,6 +482,42 @@ describe('a connect dialog opened on the list', () => {
 });
 
 describe("the page's own dialog", () => {
+  it('of a link naming another ask for the same connector is a new one, which the answer to the former ask leaves standing with its page', async () => {
+    const connect = deferred<unknown>();
+    const startConnect = vi.fn().mockReturnValue(connect.promise);
+    const { visit, search } = renderRoutedPage(
+      {
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector({ ways: keyWay })])),
+        startConnect,
+      },
+      { connect: 'acme_files', ask: 'ask-1' },
+    );
+    const former = await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    fireEvent.change(within(former).getByLabelText('Key *'), { target: { value: 'k' } });
+    fireEvent.click(within(former).getByRole('button', { name: 'Connect' }));
+    await waitFor(() => {
+      expect(startConnect).toHaveBeenCalledExactlyOnceWith({
+        connector_id: 'acme_files',
+        fields: { key: 'k' },
+        ask: 'ask-1',
+      });
+    });
+
+    visit({ connect: 'acme_files', ask: 'ask-2' });
+    await readsDelivered();
+    expect(former).not.toBeInTheDocument();
+    const own = screen.getByRole('dialog', { name: 'Connect Acme Files' });
+    expect(within(own).getByLabelText('Key *')).toHaveValue('');
+
+    await act(async () => {
+      connect.resolve({ ...connection({ way: 'key' }), ask_held: null, ask_closed: null });
+      await connect.promise;
+    });
+    await readsDelivered();
+    expect(own).toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-2' });
+  });
+
   it('signs in by popup with the ask of the link and ends the page at its callback', async () => {
     const popup = makeFakePopup();
     const opened = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
@@ -528,13 +563,9 @@ describe('a sign-in returning to the page by redirect', () => {
     flow: StartedFlow,
     overrides: Parameters<typeof renderRoutedPage>[0] = {},
   ) {
-    const path = `/connections?connect=${connect}&ask=ask-9`;
-    window.sessionStorage.setItem(OAUTH_REDIRECT_STORAGE_KEY, JSON.stringify({ path, flow }));
-    window.history.replaceState(
-      null,
-      '',
-      `${path}&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+    const query = `connect=${connect}&ask=ask-9`;
+    stashSignIn(`/connections?${query}`, flow.connector, flow.ask, flow.pendingAct);
+    returnSignIn(query);
     return renderRoutedPage(
       {
         listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([files, mail])),
@@ -622,12 +653,8 @@ describe('a connect the person opened while a sign-in returning to the page stil
   const held = connection({ way: 'key', kind: 'form' });
 
   /** The connect page of Acme Files with its returning sign-in in flight; `fail` ends that. */
-  async function pageResuming(connections = [held]) {
-    window.history.replaceState(
-      null,
-      '',
-      `/connections?connect=acme_files&ask=ask-9&${OAUTH_RESUME_PARAMS.state}=st&${OAUTH_RESUME_PARAMS.code}=cd`,
-    );
+  async function pageResuming(connections = [held], services = [acme]) {
+    returnSignIn('connect=acme_files&ask=ask-9');
     const completed = deferred<unknown>();
     const answer = { ...held, ask_held: null, ask_closed: null };
     const startConnect = vi.fn().mockResolvedValue(answer);
@@ -635,7 +662,7 @@ describe('a connect the person opened while a sign-in returning to the page stil
     const page = renderRoutedPage(
       {
         completeOAuth: vi.fn().mockReturnValue(completed.promise),
-        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([acme])),
+        listConnectors: vi.fn().mockResolvedValue(connectorsAnswer(services)),
         listConnections: vi.fn().mockResolvedValue(connectionsAnswer(connections)),
         startConnect,
         reconnectConnection,
@@ -666,9 +693,11 @@ describe('a connect the person opened while a sign-in returning to the page stil
     const { startConnect, fail, search } = await pageResuming([]);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
     await fail();
-    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
     submitKey('Connect');
     expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
     expect(startConnect).toHaveBeenCalledExactlyOnceWith({
       connector_id: 'acme_files',
       fields: { key: 'k' },
@@ -698,5 +727,60 @@ describe('a connect the person opened while a sign-in returning to the page stil
     expect(await screen.findByText('Connected. Your session continues.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(search()).toEqual({});
+  });
+
+  it("on another service: the page's failed sign-in stands under the person's dialog until that connect's line replaces it; the page's dialog then opens plain", async () => {
+    const { fail, search } = await pageResuming([], [acme, mail]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
+    await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
+    submitKey('Connect');
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+    expect(screen.getByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+  });
+
+  it("on a third service, where the sign-in was another service's: its failure is said while the person's dialog is open, until that connect's line replaces it", async () => {
+    stashSignIn('/connections?connect=acme_files&ask=ask-9', 'acme_mail', null);
+    const drive = connector({ id: 'acme_drive', display_name: 'Acme Drive', ways: keyWay });
+    const { fail, search } = await pageResuming([], [acme, mail, drive]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Drive' }));
+    await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    expect(screen.getByText('denied')).toBeInTheDocument();
+    expect(theDialog().queryByText('Sign-in failed')).not.toBeInTheDocument();
+    submitKey('Connect');
+    expect(await screen.findByRole('dialog', { name: 'Connect Acme Files' })).toBeInTheDocument();
+    expect(screen.getByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    expect(search()).toEqual({ connect: 'acme_files', ask: 'ask-9' });
+  });
+
+  it("on another service, where no service carries the page's connector, replaces the sign-in's notice by its line, and one Dismiss ends that", async () => {
+    const { fail } = await pageResuming([], [mail]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Mail' }));
+    await fail();
+    expect(screen.getByText('Sign-in failed')).toBeInTheDocument();
+    submitKey('Connect');
+    expect(await screen.findByText('Connected.')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notice' }));
+    expect(screen.queryByText('Connected.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
+  });
+
+  it("on the page's service ends the failed sign-in's notice: the page visited again says nothing of it", async () => {
+    const { fail, visit, search } = await pageResuming([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect Acme Files' }));
+    await fail();
+    submitKey('Connect');
+    await waitFor(() => {
+      expect(search()).toEqual({});
+    });
+    visit({ connect: 'acme_files' });
+    await screen.findByRole('dialog', { name: 'Connect Acme Files' });
+    expect(screen.queryByText('Sign-in failed')).not.toBeInTheDocument();
   });
 });

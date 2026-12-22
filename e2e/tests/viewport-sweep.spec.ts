@@ -25,21 +25,12 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import {
   FEATURE_ROUTES,
+  horizontalOverflow,
   openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
   seedCredential,
 } from './helpers';
-
-/** The document's horizontal overflow in CSS px (<= 0 means it does not scroll
- * sideways). `clientWidth` already excludes the vertical scrollbar, so a page
- * that only scrolls DOWN reports 0 here. */
-async function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => {
-    const root = document.documentElement;
-    return root.scrollWidth - root.clientWidth;
-  });
-}
 
 /** Wait for the authed shell to have committed a routed page: every feature page
  * renders its title through `PageHeader`, so its `<h1>` inside `#main-content` is

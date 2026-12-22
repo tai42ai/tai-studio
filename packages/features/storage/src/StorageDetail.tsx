@@ -20,22 +20,28 @@ import {
   featureDisabledMessage,
   formatBytes,
   isFeatureDisabled,
+  OutsideAccessNote,
   OwnershipBadges,
   Skeleton,
-  Spinner,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
   useRegisterRefreshableRead,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 
 import { storageEntryKey } from './keys';
 import { RenderPreview } from './RenderPreview';
 import { DeleteResourceDialog } from './storage-dialogs';
 import { basename } from './storage-view';
-import { StoredFileShareAction, useStoredFileOwnership } from './stored-file-ownership';
+import {
+  storedFileActs,
+  StoredFileShareAction,
+  useStoredFileOwnership,
+} from './stored-file-ownership';
 import type { StorageDoors } from './use-storage-doors';
 
 type Entry = StoredEntry | TemplateEntry;
@@ -83,9 +89,9 @@ function EntryBody({
         doors.render ? (
           <RenderPreview templateId={entry.id} blocked={schemaError !== null} />
         ) : doors.templatesMounted ? (
-          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+          <OutsideAccessNote>
             Render preview is outside your access — it needs the templates write grant.
-          </p>
+          </OutsideAccessNote>
         ) : null
       ) : null}
     </>
@@ -121,9 +127,9 @@ function EntryRead({
   });
   if (door === null) {
     return (
-      <p role="status" className="tai-muted" style={{ margin: 0 }}>
+      <OutsideAccessNote>
         Opening a stored object needs the storage read grant or the templates write grant.
-      </p>
+      </OutsideAccessNote>
     );
   }
   if (entry.isPending) return <Skeleton height={160} />;
@@ -157,11 +163,11 @@ export function StorageDetail({
   doors,
   filter,
   headingRef,
-  shareEnds,
+  lineEnds,
 }: {
   readonly id: string;
-  /** The page's ends of a share, whose refusal outlives the share dialog. */
-  readonly shareEnds: WriteLineEnds;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;
@@ -170,7 +176,11 @@ export function StorageDetail({
   const api = useApi();
   const navigate = useAppNavigate();
   const headingId = useId();
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const deleting = useOpenDialog<{ readonly kind: 'delete' }>();
+  const { dialog: deleteDialog } = deleting;
+  const leaveDeleted = useLeaveWhereStillOn(id, () => {
+    navigate('storage', { q: filter });
+  });
   const ownership = useStoredFileOwnership(id, doors.list === 'storage');
   const download = useMutation({
     mutationFn: async () => {
@@ -178,11 +188,7 @@ export function StorageDetail({
       downloadBlob(blob, basename(id));
     },
   });
-  // A stored file is deleted by its owner alone: no delete while its ownership is unknown.
-  const deleteDoor =
-    ownership.kind === 'none' || (ownership.kind === 'known' && ownership.owned)
-      ? doors.deleteDoor
-      : null;
+  const { shareRow, deleteDoor } = storedFileActs(ownership, doors);
 
   return (
     <Card>
@@ -205,29 +211,28 @@ export function StorageDetail({
           </span>
         )}
         <EntryRead id={id} doors={doors} filter={filter} />
-        {doors.download || deleteDoor !== null ? (
+        {doors.download || shareRow !== null || deleteDoor !== null ? (
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
             {doors.download ? (
               <Button
-                aria-label={`Download ${id}`}
-                disabled={download.isPending}
+                aria-label={download.isPending ? undefined : `Download ${id}`}
+                pending={download.isPending}
+                pendingLabel="Downloading"
                 onClick={() => {
                   download.mutate();
                 }}
               >
-                {download.isPending ? <Spinner label="Downloading" /> : null}
                 Download
               </Button>
             ) : null}
-            {ownership.kind === 'known' && ownership.owned ? (
-              <StoredFileShareAction row={ownership.row} ends={shareEnds} />
-            ) : null}
+            {shareRow !== null ? <StoredFileShareAction row={shareRow} ends={lineEnds} /> : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"
                 aria-label={`Delete ${id}`}
                 onClick={() => {
-                  setDeleteOpen(true);
+                  lineEnds.opened();
+                  deleting.open({ kind: 'delete' });
                 }}
               >
                 Delete
@@ -237,15 +242,18 @@ export function StorageDetail({
         ) : null}
         {download.isError ? <ErrorState message={errorMessage(download.error)} /> : null}
       </section>
-      {deleteOpen && deleteDoor !== null ? (
+      {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteResourceDialog
+          key={deleting.key}
           id={id}
           door={deleteDoor}
           onDeleted={() => {
-            navigate('storage', { q: filter });
+            deleting.close(deleteDialog);
+            leaveDeleted(id);
           }}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
           onClose={() => {
-            setDeleteOpen(false);
+            deleting.close(deleteDialog);
           }}
         />
       ) : null}

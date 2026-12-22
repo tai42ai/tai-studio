@@ -22,11 +22,15 @@ pnpm add @tai42/studio-sdk
 - `@tai42/studio-sdk` — the plugin API, design system, hooks, and the
   schema-driven `SchemaForm`. It exports **no jq**: the visual jq editor is the
   separately published `@tai42/jq-studio`, which consumers import directly (see
-  [Expression fields](#expression-fields)).
+  [Expression fields](#expression-fields)). One form edits one record: its fields
+  hold work the value does not carry yet, so a host that shows another record in
+  the same place gives the form a `key` naming that record.
 - `@tai42/studio-sdk/host` — the host-only plugin registry.
 - `@tai42/studio-sdk/schema-form` — a form-only `SchemaForm` entry for bundling
   consumers that want the form without the barrel. It imports no CSS by design —
-  a subpath consumer loads `tokens.css` and `components.css` explicitly.
+  a subpath consumer loads `tokens.css` and `components.css` explicitly. A list of
+  attachments draws the attach control under an `ApiProvider` and a plain list of
+  its items without one.
 - `@tai42/studio-sdk/testing` — test-only helpers: a registry reset,
   `installJsdomStubs()`, which fills the browser APIs jsdom omits, and
   `destructiveColorOffences()`, the destructive-emphasis rule below.
@@ -523,7 +527,8 @@ what could not be read and why. A control inside a form follows the picker rules
 instead.
 
 **No grant.** What the caller's access does not reach is not drawn. A write
-control is hidden through `useCanWrite`, never shown disabled, and in its place,
+control is hidden through `useCanWrite` (an act that is a record's owner's alone,
+through `coversOwnerAct`), never shown disabled, and in its place,
 where the reader would look for it, a muted `role="status"` line says what is out
 of reach and, where the screen knows it, the access it needs ("Running this tool
 is outside your access — it is shown read-only."). A whole region the caller
@@ -611,7 +616,9 @@ the FULL tree. `FolderActionsMenu` (Rename, Move, Delete) goes on each drawn
 folder, `MoveToFolderDialog` files a single tool where the row has no edit dialog
 of its own, and `useCreateFolder` backs a `FolderPicker`'s inline create. Each
 takes the screen's `onFoldersChanged` refresh. A failed create or write is shown
-in its dialog or picker. Every screen reads the overlay under the one query key
+in its dialog or picker; a menu's or dialog's write refused once its dialog is gone goes
+to the screen's own line (`useWriteLine`: `FolderActionsMenu` takes its ends as
+`lineEnds`, `MoveToFolderDialog` tells `onFailed`). Every screen reads the overlay under the one query key
 `toolMetaKey` and every overlay or folder write invalidates it, so a move made on
 one screen shows on every other without a reload.
 

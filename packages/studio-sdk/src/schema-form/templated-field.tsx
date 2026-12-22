@@ -20,6 +20,7 @@ import { isRecord } from '../guards';
 import { ExpressionFieldContext, TemplatedTextCatalogContext } from './context';
 import { ExpressionField } from './expression-field';
 import type { ExpressionAnnotation } from './field-model';
+import { useNewestValue } from './newest-value';
 
 /** The form value read as a templated text: its string source(s) and its kwargs. */
 function templatedTextOf(value: unknown): TemplatedText | null {
@@ -30,17 +31,6 @@ function templatedTextOf(value: unknown): TemplatedText | null {
     ...(typeof id === 'string' ? { id } : {}),
     ...(isRecord(kwargs) ? { kwargs } : {}),
   };
-}
-
-/**
- * Which mount of the field is current. The field seeds its editing state from the
- * value once, so a value the caller REPLACES (not one this field emitted) mounts a
- * fresh field seeded from it.
- */
-interface Mount {
-  readonly value: unknown;
-  readonly emitted: unknown;
-  readonly generation: number;
 }
 
 export function TemplatedField({
@@ -65,22 +55,17 @@ export function TemplatedField({
   const useCatalog = useContext(TemplatedTextCatalogContext);
   const catalog = useCatalog();
   const door = useContext(ExpressionFieldContext);
-  const [mount, setMount] = useState<Mount>({ value, emitted: value, generation: 0 });
-  if (mount.value !== value) {
-    setMount({
-      value,
-      emitted: mount.emitted,
-      generation: value === mount.emitted ? mount.generation : mount.generation + 1,
-    });
-  }
+  const newest = useNewestValue(value, onChange);
+  // The field seeds its editing state from the value once, so a value another owner set
+  // mounts a fresh field seeded from it.
+  const [generation, setGeneration] = useState(0);
+  if (newest.foreign) setGeneration(generation + 1);
 
   // An emptied optional field drops its key; a required one keeps its empty source
   // (the shared field emits it), so validation names the missing source and a union
   // member stays the chosen one.
   const emit = (next: TemplatedText | null): void => {
-    const formValue = next ?? undefined;
-    setMount((current) => ({ ...current, emitted: formValue }));
-    onChange(formValue);
+    newest.emit(next ?? undefined);
   };
 
   const renderInline =
@@ -105,7 +90,7 @@ export function TemplatedField({
 
   return (
     <TemplatedTextField
-      key={mount.generation}
+      key={generation}
       label={heading}
       description={description}
       error={error}

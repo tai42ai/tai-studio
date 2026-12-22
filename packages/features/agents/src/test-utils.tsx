@@ -36,8 +36,8 @@ export function renderWithProviders(
   ui: ReactNode,
   client: ApiClient,
   {
-    projection,
-    systemKinds,
+    projection = fullProjection(),
+    systemKinds = [],
   }: { projection?: MeProjection; systemKinds?: readonly KindStatus[] } = {},
 ): RenderResult & { navigate: Mock } {
   const queryClient = new QueryClient({
@@ -46,22 +46,14 @@ export function renderWithProviders(
   // Hoisted so a test can assert a route-token write (e.g. a whole-row open).
   const navigate = vi.fn();
 
-  // A projection drives the capability context to `ready`, and a `systemKinds` table
-  // drives the kind-status context to `ready`: either seeds a session key so
-  // `AuthProvider` is authenticated and the providers fetch. With neither the two
-  // contexts stay `loading` and the page renders unfiltered / every feature not-off.
-  if (projection !== undefined || systemKinds !== undefined) {
-    globalThis.sessionStorage.setItem(SESSION_KEY, 'sk-test');
-  } else {
-    globalThis.sessionStorage.removeItem(SESSION_KEY);
-  }
-  // Once a session key is seeded BOTH providers fetch, so give each a benign default
-  // (a full projection / an empty kind table) unless the test drives it explicitly —
-  // otherwise the un-driven provider calls a stub method that is not defined.
+  // The session key authenticates `AuthProvider`, so the capability and kind-status
+  // providers both fetch: a total projection and an empty kind table unless the test
+  // drives them.
+  globalThis.sessionStorage.setItem(SESSION_KEY, 'sk-test');
   const apiClient = {
     ...client,
-    getMe: () => Promise.resolve(projection ?? fullProjection()),
-    getSystemKinds: () => Promise.resolve<KindStatus[]>(systemKinds ? [...systemKinds] : []),
+    getMe: () => Promise.resolve(projection),
+    getSystemKinds: () => Promise.resolve<KindStatus[]>([...systemKinds]),
   };
 
   function Wrapper({ children }: { children: ReactNode }): ReactNode {

@@ -3,9 +3,10 @@
  * (kept while the dialog is open, whichever way is shown), and the flow — the start or
  * the reconnect call, then, for an `oauth` way, the sign-in popup. The way is sent as
  * the body's `way` only for a connector that declares several. A finished flow hands its
- * answer, the ask its call named among it, to `onConnected`, and a sign-in that ends
- * without a connection its notice to `onNotConnected`, whatever became of the dialog; a
- * sign-in starts only while the dialog that asked for it is open.
+ * answer, the ask its call named among it, to `onConnected`, a call the server refused its
+ * refusal to `onConnectFailed`, and a sign-in that ends without a connection its notice to
+ * `onNotConnected`, whatever became of the dialog; a sign-in starts only while the dialog
+ * that asked for it is open.
  */
 import type {
   ConnectionView,
@@ -32,6 +33,21 @@ export type ConnectSubject =
       readonly connector: ConnectorView;
       readonly connection: ConnectionView;
     };
+
+/** A connect or a reconnect the server refused: the subject it named, and how. */
+export interface ConnectRefusal {
+  readonly subject: ConnectSubject;
+  readonly error: unknown;
+}
+
+/** How a subject's flow ends, told whatever became of the view that started it. */
+export interface ConnectFlowEnds {
+  readonly onConnected: (answer: FlowAnswer) => void;
+  /** The server refused the connect or the reconnect. */
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
+  /** A sign-in ended without a connection. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
+}
 
 /** The way a subject's dialog opens on: a reconnect's own way, else the connector's first. */
 export function initialWayOf(subject: ConnectSubject): string {
@@ -77,8 +93,7 @@ function isAuthorize(
 export function useConnectFlow(
   subject: ConnectSubject,
   ask: string | null,
-  onConnected: (answer: FlowAnswer) => void,
-  onNotConnected: (notice: OAuthNotice) => void,
+  { onConnected, onConnectFailed, onNotConnected }: ConnectFlowEnds,
   pendingAct: PendingAct | null,
   settled: OAuthNotice | null,
 ) {
@@ -112,6 +127,9 @@ export function useConnectFlow(
         askClosed: result.ask_closed,
         ask: args.ask ?? null,
       });
+    },
+    onError: (error) => {
+      onConnectFailed({ subject, error });
     },
   });
 

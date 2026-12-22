@@ -275,4 +275,37 @@ describe('InjectionList', () => {
     expect(saves.at(-1)).toEqual([{ ...WITH_PARAMS, params: null }]);
     expect(screen.queryByRole('textbox', { name: 'Injection params 1' })).not.toBeInTheDocument();
   });
+
+  it('keeps the text of the input left when the first is removed', async () => {
+    const user = userEvent.setup();
+    const saves: (readonly StateInjection[])[] = [];
+    const custom = (name: string): StateInjection => ({
+      template_jq: null,
+      jq: { content: `.${name}` },
+      params: null,
+      into: name,
+    });
+    render(
+      <Harness initial={[custom('one'), custom('two')]} onSave={(next) => saves.push(next)} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove input 1' }));
+    expect(screen.getByRole('button', { name: 'Remove input 1' })).toHaveFocus();
+    const jq = screen.getByRole('textbox', { name: 'Custom injection jq 1' });
+    expect(jq).toHaveValue('.two');
+    await user.type(jq, 'x');
+    expect(saves.at(-1)).toEqual([{ ...custom('two'), jq: { content: '.twox' } }]);
+  });
+
+  it('keeps the focus in the page as each input is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add input' }));
+    await user.click(screen.getByRole('button', { name: 'Add input' }));
+    for (const name of ['Remove input 2', 'Remove input 1']) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
+  });
 });

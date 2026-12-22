@@ -1,31 +1,32 @@
 /**
  * The Sessions page's one open dialog: opened by the page's button, and by an address that names
- * an agent in `open`, for as long as it names it. A refusal that lands once its dialog left is
- * the page's to show, until the dialog opens again.
+ * an agent in `open`, for as long as it names it. Its opening ends the page's line.
  */
-import { type RouteSearch, useOpenDialog } from '@tai42/studio-sdk';
-import { useCallback, useEffect, useState } from 'react';
+import { type RouteSearch, useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
+import { useCallback, useEffect } from 'react';
 
 interface SessionDialog {
   readonly kind: 'open';
 }
 
-export function useOpenSessionDialog(asked: RouteSearch<'sessions'>['open']) {
+export function useOpenSessionDialog(
+  asked: RouteSearch<'sessions'>['open'],
+  { opened }: Pick<WriteLineEnds, 'opened'>,
+) {
   const { open, close, ...dialogs } = useOpenDialog<SessionDialog>();
-  const [refusal, setRefusal] = useState<{ readonly error: unknown } | null>(null);
 
   const openDialog = useCallback((): SessionDialog => {
     const next: SessionDialog = { kind: 'open' };
-    setRefusal(null);
+    opened();
     open(next);
     return next;
-  }, [open]);
+  }, [open, opened]);
 
   useEffect(() => {
     if (asked === undefined) return undefined;
-    const opened = openDialog();
+    const asking = openDialog();
     return () => {
-      close(opened);
+      close(asking);
     };
   }, [asked, openDialog, close]);
 
@@ -33,10 +34,5 @@ export function useOpenSessionDialog(asked: RouteSearch<'sessions'>['open']) {
     ...dialogs,
     openDialog,
     close,
-    /** The refusal that landed after its dialog left. */
-    refusal,
-    refuse: (error: unknown): void => {
-      setRefusal({ error });
-    },
   };
 }

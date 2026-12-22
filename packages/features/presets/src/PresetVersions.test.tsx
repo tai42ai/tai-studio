@@ -3,6 +3,7 @@
  * rollback confirm calls `rollbackPreset` and invalidates the list + detail keys.
  */
 import { toolsListKey } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,10 +40,13 @@ describe('PresetVersions', () => {
     const client: StubApiClient = {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
     };
-    const { container } = renderWithProviders(<PresetVersions name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { container } = renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await screen.findByTestId('version-row-2');
     const rows = [...container.querySelectorAll('[data-testid^="version-row-"]')];
@@ -56,10 +60,13 @@ describe('PresetVersions', () => {
     const client: StubApiClient = {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), tagged]),
     };
-    renderWithProviders(<PresetVersions name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await screen.findByTestId('version-row-2');
     expect(screen.getByRole('columnheader', { name: 'Tags' })).toBeInTheDocument();
@@ -76,10 +83,13 @@ describe('PresetVersions', () => {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), tagged]),
       setPresetVersionTags,
     };
-    const { queryClient } = renderWithProviders(<PresetVersions name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { queryClient } = renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Edit tags for version 2' }));
@@ -99,10 +109,13 @@ describe('PresetVersions', () => {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
       rollbackPreset,
     };
-    const { queryClient } = renderWithProviders(<PresetVersions name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { queryClient } = renderWithProviders(
+      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Roll back to version 1' }));

@@ -1,15 +1,16 @@
 import type { ApiClient } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deferred } from '../testing';
 import {
   PrincipalActionMenu,
   type PrincipalActionSubject,
   type RolesRead,
 } from './principal-action-menu';
 import { stubQuery } from './test-picker-reads';
-import { renderAsAdmin } from './test-principal-harness';
+import { completionOwed, renderAsAdmin, UNLANDED } from './test-principal-harness';
 
 /** A rejection the API client would throw for `status`. */
 function refusal(message: string, status: number): Error {
@@ -42,16 +43,18 @@ function renderMenu(
   };
   const onLanded = vi.fn();
   const onRolesNeeded = vi.fn();
+  const lineEnds = { opened: vi.fn(), failed: vi.fn() };
   renderAsAdmin(
     <PrincipalActionMenu
       subject={subject}
       roles={roles}
       onRolesNeeded={onRolesNeeded}
       onLanded={onLanded}
+      lineEnds={lineEnds}
     />,
     api,
   );
-  return { api, onLanded, onRolesNeeded };
+  return { api, onLanded, onRolesNeeded, lineEnds };
 }
 
 async function choose(item: string, name = 'Robot'): Promise<void> {
@@ -97,6 +100,36 @@ describe('PrincipalActionMenu', () => {
     });
     expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { display_name: 'Robot two' });
     expect(screen.queryByRole('dialog', { name: 'Rename Robot' })).toBeNull();
+  });
+
+  it('keeps the focus in the name field when Enter renames, and renames once', async () => {
+    const user = userEvent.setup();
+    let refuse: (error: Error) => void = () => undefined;
+    const updatePrincipal = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          refuse = reject;
+        }),
+    );
+    renderMenu({ updatePrincipal });
+    await choose('Rename…');
+    const name = screen.getByLabelText('Display name');
+    await user.clear(name);
+    await user.type(name, 'Helper{Enter}');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    });
+    expect(name).not.toHaveAttribute('disabled');
+    expect(name).toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+    await user.keyboard('x{Enter}');
+    expect(name).toHaveValue('Helper');
+    expect(updatePrincipal).toHaveBeenCalledTimes(1);
+
+    refuse(refusal('name taken', 409));
+    expect(await screen.findByText('name taken')).toBeInTheDocument();
+    expect(name).not.toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
   });
 
   it('asks once before disabling, with the line for another principal', async () => {
@@ -207,10 +240,10 @@ describe('PrincipalActionMenu', () => {
     expect(onLanded).not.toHaveBeenCalled();
   });
 
-  it("closes on a 503 and hands back the server's text: the act landed, its completion owed", async () => {
+  it("closes on an act that landed with its completion owed and hands back the server's text", async () => {
     const text = 'the principal was disabled; its enforcement was not refreshed';
     const { onLanded } = renderMenu({
-      updatePrincipal: vi.fn().mockRejectedValue(refusal(text, 503)),
+      updatePrincipal: vi.fn().mockRejectedValue(completionOwed(text)),
     });
     await choose('Disable');
     await userEvent.setup().click(
@@ -222,5 +255,123 @@ describe('PrincipalActionMenu', () => {
       expect(onLanded).toHaveBeenCalledWith(text);
     });
     expect(screen.queryByRole('dialog', { name: 'Disable Robot' })).toBeNull();
+  });
+
+  it('leaves the dialog opened since where a cancelled act lands', async () => {
+    const user = userEvent.setup();
+    let land = (): void => undefined;
+    const updatePrincipal = vi.fn(
+      () =>
+        new Promise<never>((resolve) => {
+          land = () => {
+            resolve({} as never);
+          };
+        }),
+    );
+    const { onLanded, onRolesNeeded } = renderMenu({ updatePrincipal });
+    await choose('Disable');
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    expect(updatePrincipal).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await choose('Change role…');
+
+    land();
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(null);
+    });
+    expect(screen.getByRole('dialog', { name: 'Change role of Robot' })).toBeInTheDocument();
+    expect(onRolesNeeded).toHaveBeenLastCalledWith(true);
+  });
+
+  /** What each act's dialog needs before its confirm, and the words its line reads. */
+  const ACTS: readonly [
+    string,
+    string,
+    boolean,
+    (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+    string,
+  ][] = [
+    [
+      'Rename…',
+      'Save',
+      false,
+      async (user) => {
+        await user.type(screen.getByRole('textbox', { name: 'Display name' }), ' two');
+      },
+      'rename Robot',
+    ],
+    [
+      'Change role…',
+      'Save',
+      false,
+      async (user) => {
+        await user.click(screen.getByRole('combobox', { name: 'Role' }));
+        await user.click(screen.getByRole('option', { name: 'editor' }));
+      },
+      'change role of Robot',
+    ],
+    ['Disable', 'Disable', false, () => Promise.resolve(), 'disable Robot'],
+    ['Enable', 'Enable', true, () => Promise.resolve(), 'enable Robot'],
+    ['Remove…', 'Remove', false, () => Promise.resolve(), 'remove Robot'],
+  ];
+
+  it.each(ACTS)(
+    "tells a refused %s to the page's line only once its dialog is cancelled",
+    async (item, confirm, disabled, prepare, about) => {
+      const user = userEvent.setup();
+      const refused = refusal(LAST_ADMIN, 409);
+      const late = deferred<never>();
+      const write = vi.fn().mockRejectedValueOnce(refused).mockReturnValueOnce(late.promise);
+      const { lineEnds, onLanded } = renderMenu(
+        { updatePrincipal: write, deletePrincipal: write },
+        { ...SUBJECT, disabled },
+      );
+      await choose(item);
+      expect(lineEnds.opened).toHaveBeenCalledTimes(1);
+      await prepare(user);
+      await user.click(screen.getByRole('button', { name: confirm }));
+      expect(await screen.findByText(LAST_ADMIN)).toBeInTheDocument();
+      expect(lineEnds.failed).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: confirm }));
+      expect(write).toHaveBeenCalledTimes(2);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await choose('Rename…');
+      expect(lineEnds.opened).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        late.reject(refused);
+        await Promise.resolve();
+      });
+      expect(lineEnds.failed).toHaveBeenCalledTimes(1);
+      expect(lineEnds.failed).toHaveBeenCalledWith(
+        expect.objectContaining({ error: refused, about }),
+      );
+      expect(screen.queryByText(LAST_ADMIN)).not.toBeInTheDocument();
+      expect(onLanded).not.toHaveBeenCalled();
+    },
+  );
+
+  it("hands a cancelled act that landed with its completion owed back as landed, never to the page's line", async () => {
+    const user = userEvent.setup();
+    const late = deferred<never>();
+    const { lineEnds, onLanded } = renderMenu({ updatePrincipal: vi.fn(() => late.promise) });
+    await choose('Disable');
+    await user.click(screen.getByRole('button', { name: 'Disable' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      late.reject(completionOwed('its enforcement was not refreshed'));
+      await Promise.resolve();
+    });
+    expect(onLanded).toHaveBeenCalledWith('its enforcement was not refreshed');
+    expect(lineEnds.failed).not.toHaveBeenCalled();
+  });
+
+  it.each(UNLANDED)('keeps the dialog open on %s: the act did not land', async (_what, answer) => {
+    const { onLanded } = renderMenu({ updatePrincipal: vi.fn().mockRejectedValue(answer) });
+    await choose('Disable');
+    const dialog = screen.getByRole('dialog', { name: 'Disable Robot' });
+    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Disable' }));
+    expect(await within(dialog).findByText(answer.message)).toBeInTheDocument();
+    expect(onLanded).not.toHaveBeenCalled();
   });
 });

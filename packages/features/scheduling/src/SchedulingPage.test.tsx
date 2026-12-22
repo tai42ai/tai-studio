@@ -248,7 +248,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');

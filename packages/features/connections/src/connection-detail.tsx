@@ -1,6 +1,6 @@
 /**
  * The connection detail view: the record (no secret is present) and, for its owner,
- * the sub-services and the acts on it.
+ * the sub-services and the acts on it, each where their access reaches it.
  */
 import type { ConnectionView, ConnectorView, DisconnectResult } from '@tai42/api-client';
 import {
@@ -27,6 +27,7 @@ import { ConnectionSubServices, type SubServicesEnds } from './connection-sub-se
 import { connectionWordsOf } from './connection-words';
 import { connectionKey } from './keys';
 import { carriageOf, connectorsById, serviceNameOf, wayLabelOf } from './services';
+import type { ConnectRefusal } from './use-connect-flow';
 import type { ConnectionActFailure } from './use-connection-acts';
 import type { ConnectionsReads } from './use-connections-reads';
 
@@ -53,6 +54,8 @@ export interface DetailLines extends SubServicesEnds {
   /** The line a finished act left on this detail, while it stands. */
   readonly line: ActLine | null;
   readonly onDismiss: () => void;
+  /** A reconnect of this record the server refused. */
+  readonly connectFailed: (refusal: ConnectRefusal) => void;
   /** How this record's disconnect ended. */
   readonly disconnect: ActEnd<DisconnectResult, ConnectionActFailure>;
 }
@@ -112,6 +115,7 @@ function DetailBody({
           words={words}
           servicesRead={reads.rereads.services}
           onConnected={lines.connected}
+          onConnectFailed={lines.connectFailed}
           onNotConnected={lines.notConnected}
           disconnected={lines.disconnect}
         />

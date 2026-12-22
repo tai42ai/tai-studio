@@ -11,6 +11,7 @@ import {
   ErrorBoundary,
   isFullProjection,
   type TabItem,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { contributionCovered, type usePluginContributions } from '@tai42/studio-sdk/host';
 import type { ReactNode } from 'react';
@@ -22,6 +23,7 @@ import { ProfilesTab } from './ProfilesTab';
 import { RolesTab } from './RolesTab';
 import { ServicePrincipalsTab } from './ServicePrincipalsTab';
 import { SettingsTab } from './SettingsTab';
+import type { BackupImport } from './use-backup-import';
 
 type PluginContributions = ReturnType<typeof usePluginContributions>;
 
@@ -65,7 +67,9 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
  * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
  * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
  * read-only flows to the core tabs other than API keys, which gates its writes on the
- * caller's mint grant; a plugin tab's contract is `{ pluginId }`.
+ * caller's mint grant. What a write must still say once its tab is gone is the page's: its line
+ * and its owed text; so is the backup import, whose dialog is the page's too; a plugin tab's
+ * contract is `{ pluginId }`.
  */
 export function buildSettingsTabs(input: {
   readonly readOnly: boolean;
@@ -77,16 +81,24 @@ export function buildSettingsTabs(input: {
   readonly pluginStatus: PluginContributions['status'];
   readonly contributions: PluginContributions['contributions'];
   readonly projection: MeProjection;
+  readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of an act that landed with its completion owed. */
+  readonly onOwed: (text: string) => void;
+  readonly backupImport: BackupImport;
 }): TabItem[] {
-  const { readOnly } = input;
+  const { readOnly, lineEnds } = input;
   const tabs: TabItem[] = [];
   if (input.configVisible) {
     tabs.push(
-      { value: 'settings', label: 'Settings', content: <SettingsTab readOnly={readOnly} /> },
+      {
+        value: 'settings',
+        label: 'Settings',
+        content: <SettingsTab readOnly={readOnly} lineEnds={lineEnds} />,
+      },
       {
         value: 'environment',
         label: 'Environment',
-        content: <EnvironmentTab readOnly={readOnly} />,
+        content: <EnvironmentTab readOnly={readOnly} lineEnds={lineEnds} />,
       },
     );
   }
@@ -94,26 +106,40 @@ export function buildSettingsTabs(input: {
     tabs.push({
       value: 'profiles',
       label: 'Profiles',
-      content: <ProfilesTab readOnly={readOnly} />,
+      content: <ProfilesTab readOnly={readOnly} lineEnds={lineEnds} />,
     });
   }
   tabs.push({
     value: 'api-keys',
     label: 'API keys',
-    content: <ApiKeysTab publicId={input.projection.public_resource_id} />,
+    content: (
+      <ApiKeysTab
+        publicId={input.projection.public_resource_id}
+        lineEnds={lineEnds}
+        onOwed={input.onOwed}
+      />
+    ),
   });
   if (input.principalsVisible) {
     tabs.push({
       value: 'service-principals',
       label: 'Service principals',
-      content: <ServicePrincipalsTab />,
+      content: <ServicePrincipalsTab lineEnds={lineEnds} onOwed={input.onOwed} />,
     });
   }
   if (input.backupVisible) {
-    tabs.push({ value: 'backup', label: 'Backup', content: <BackupTab readOnly={readOnly} /> });
+    tabs.push({
+      value: 'backup',
+      label: 'Backup',
+      content: <BackupTab readOnly={readOnly} backupImport={input.backupImport} />,
+    });
   }
   if (input.rolesVisible) {
-    tabs.push({ value: 'roles', label: 'Roles', content: <RolesTab readOnly={readOnly} /> });
+    tabs.push({
+      value: 'roles',
+      label: 'Roles',
+      content: <RolesTab readOnly={readOnly} lineEnds={lineEnds} />,
+    });
   }
 
   // Plugin tabs appear only once the load pass has committed them; until then the tab

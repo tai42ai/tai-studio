@@ -4,6 +4,8 @@
  * - DELETE THREAD (every thread): forget this one thread's transcript on every route it
  *   spans, closing its current session on a route that targets an agent. Uses the route
  *   the thread is open under; the `thread_id` rides the query value the client encodes once.
+ *   No read says whose session the thread has, so a delete over another person's session is
+ *   offered and the server refuses it.
  * - ERASE PERSON (only a thread whose transcript names a person): the GDPR
  *   right-to-erasure action, with a WIDE blast radius — it erases the person ENTIRELY,
  *   forgetting their aggregated thread, their person row, and every address→person link,

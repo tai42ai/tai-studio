@@ -174,6 +174,15 @@ describe('JsonTree', () => {
       expect(screen.queryByRole('button', { name: /Show \d+ more/ })).not.toBeInTheDocument();
     });
 
+    it('keeps the focus in the page once the last page is shown by keyboard', async () => {
+      const user = userEvent.setup();
+      render(<JsonTree data={Array.from({ length: 150 }, (_, index) => index)} label="Body" />);
+      screen.getByRole('button', { name: 'Show 50 more' }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name: /Show \d+ more/ })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    });
+
     it('caps expand-all at a depth, past which a node opens only on an explicit click', async () => {
       const user = userEvent.setup();
       render(<JsonTree data={nest(0, 8)} label="Body" />);

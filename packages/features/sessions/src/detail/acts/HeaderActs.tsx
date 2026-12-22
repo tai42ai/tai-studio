@@ -1,47 +1,38 @@
 /** The header's acts on a session, each where the session takes it. */
-import { Button, type ButtonProps, useFocusReturnOnLeave } from '@tai42/studio-sdk';
-import { type ReactNode, useRef } from 'react';
+import { Button } from '@tai42/studio-sdk';
+import type { ReactNode } from 'react';
 
 import type { SessionActs } from './use-session-acts';
-
-/** An act's button; where the session's state takes it off with the focus on it, the focus stays near. */
-function ActButton(
-  props: Pick<
-    ButtonProps,
-    'variant' | 'disabled' | 'pending' | 'pendingLabel' | 'onClick' | 'children'
-  >,
-): ReactNode {
-  const root = useRef<HTMLButtonElement>(null);
-  useFocusReturnOnLeave(root);
-  return <Button type="button" ref={root} {...props} />;
-}
 
 export function HeaderActs({ acts }: { readonly acts: SessionActs }): ReactNode {
   const { offers, ask, pending, move } = acts;
   return (
     <>
       {offers('stop') ? (
-        <ActButton
+        <Button
+          type="button"
           variant="secondary"
           pending={acts.stopping}
           pendingLabel="Stopping"
           onClick={acts.stop}
         >
           Stop
-        </ActButton>
+        </Button>
       ) : null}
       {offers('fork') ? (
-        <ActButton
+        <Button
+          type="button"
           variant="secondary"
           onClick={() => {
             ask({ kind: 'fork' });
           }}
         >
           Fork…
-        </ActButton>
+        </Button>
       ) : null}
       {move.state === 'absent' ? null : (
-        <ActButton
+        <Button
+          type="button"
           variant="secondary"
           disabled={move.state === 'failed' || pending.move !== undefined}
           onClick={() => {
@@ -49,10 +40,11 @@ export function HeaderActs({ acts }: { readonly acts: SessionActs }): ReactNode 
           }}
         >
           Move to version…
-        </ActButton>
+        </Button>
       )}
       {offers('close') ? (
-        <ActButton
+        <Button
+          type="button"
           variant="danger"
           disabled={pending.close !== undefined}
           onClick={() => {
@@ -60,7 +52,7 @@ export function HeaderActs({ acts }: { readonly acts: SessionActs }): ReactNode 
           }}
         >
           Close…
-        </ActButton>
+        </Button>
       ) : null}
     </>
   );

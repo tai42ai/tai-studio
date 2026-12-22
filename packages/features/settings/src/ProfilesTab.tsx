@@ -26,10 +26,12 @@ import {
   Spinner,
   useApi,
   useCapabilities,
+  useOpenDialog,
   useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { settingsProfilesKey, settingsSchemaKey } from './keys';
 import { type OpenDialog, ProfileDialogHost } from './ProfileDialogHost';
@@ -44,9 +46,11 @@ const stackStyle: CSSProperties = {
 
 export interface ProfilesTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
+export function ProfilesTab({ readOnly, lineEnds }: ProfilesTabProps): ReactNode {
   const api = useApi();
   const { state: capabilityState } = useCapabilities();
 
@@ -71,9 +75,10 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
   useRegisterRefreshableRead(listQuery);
   useRegisterRefreshableRead(schemaQuery);
 
-  const [open, setOpen] = useState<OpenDialog | null>(null);
-  const close = (): void => {
-    setOpen(null);
+  const dialogs = useOpenDialog<OpenDialog>();
+  const open = (dialog: OpenDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
   };
 
   if (listQuery.isLoadingError) {
@@ -113,33 +118,33 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
         canManage={canManage}
         canWrite={canWrite}
         onCreate={() => {
-          setOpen({ kind: 'create' });
+          open({ kind: 'create' });
         }}
         onRevert={() => {
-          setOpen({ kind: 'revert' });
+          open({ kind: 'revert' });
         }}
         onDiff={(name) => {
-          setOpen({ kind: 'diff', name });
+          open({ kind: 'diff', name });
         }}
         onHistory={(name) => {
-          setOpen({ kind: 'versions', name });
+          open({ kind: 'versions', name });
         }}
         onEdit={(name) => {
-          setOpen({ kind: 'edit', name });
+          open({ kind: 'edit', name });
         }}
         onApply={(name) => {
-          setOpen({ kind: 'apply', name });
+          open({ kind: 'apply', name });
         }}
         onDelete={(name) => {
-          setOpen({ kind: 'delete', name });
+          open({ kind: 'delete', name });
         }}
       />
 
       <ProfileDialogHost
-        open={open}
+        dialogs={dialogs}
         ownedSecret={ownedSecret}
         readOnly={readOnly}
-        onClose={close}
+        lineEnds={lineEnds}
       />
     </div>
   );

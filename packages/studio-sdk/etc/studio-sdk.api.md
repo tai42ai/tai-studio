@@ -49,7 +49,7 @@ import { ProviderProps } from 'react';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RecycleRoll } from '@tai42/api-client';
-import type { Ref } from 'react';
+import { Ref } from 'react';
 import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
@@ -271,6 +271,7 @@ export function answeringControlOf(card: HTMLElement): HTMLElement | undefined;
 // @public (undocumented)
 export interface AnswerInteraction {
     readonly failure: string | null;
+    readonly mayAnswer: boolean;
     // (undocumented)
     readonly pending: boolean;
     readonly reset: () => void;
@@ -733,6 +734,7 @@ export function Checkbox(input: CheckboxProps): JSX.Element;
 // @public (undocumented)
 export interface CheckboxProps {
     readonly 'aria-describedby'?: string;
+    readonly 'aria-disabled'?: boolean;
     readonly 'aria-label'?: string;
     readonly checked?: boolean | 'indeterminate';
     // (undocumented)
@@ -906,6 +908,12 @@ export const CopyIcon: IconComponent;
 export function coversAnyRoute(projection: MeProjection, prefixes: readonly string[]): boolean;
 
 // @public
+export function coversOwnerAct(state: CapabilityState, owner: string, act: {
+    readonly path: string;
+    readonly method: string;
+}): boolean;
+
+// @public
 export function coversRoute(projection: MeProjection, path: string, method: string): boolean;
 
 // @public
@@ -929,6 +937,8 @@ export interface CreatePrincipalDialogProps {
     readonly onClose: () => void;
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
     // (undocumented)
     readonly roles: RolesRead;
     // (undocumented)
@@ -947,6 +957,8 @@ export interface CreatePrincipalFormProps {
     readonly onCancel: () => void;
     // (undocumented)
     readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
     // (undocumented)
     readonly roles: RolesRead;
 }
@@ -1659,6 +1671,13 @@ export interface FleetReportProps {
 
 export { FleetReportSummary }
 
+// @public (undocumented)
+export interface FocusAfterRemove {
+    readonly addRef: RefObject<HTMLButtonElement | null>;
+    readonly removed: (position: number) => void;
+    readonly removeRef: (id: number) => Ref<HTMLButtonElement>;
+}
+
 // @public
 export interface Folder {
     // (undocumented)
@@ -1676,6 +1695,7 @@ export function FolderActionsMenu(input: FolderActionsMenuProps): ReactNode;
 export interface FolderActionsMenuProps {
     readonly folder: Folder;
     readonly folders: readonly Folder[];
+    readonly lineEnds: WriteLineEnds;
     readonly onFoldersChanged: FoldersChanged;
 }
 
@@ -1813,6 +1833,12 @@ export interface FormReadiness {
 export const FormReadyScope: Provider<HoldFormReady>;
 
 // @public
+export interface FormValueChange {
+    readonly changed: readonly string[];
+    readonly value: unknown;
+}
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
@@ -1841,6 +1867,9 @@ export function GuardedTabs(input: {
     readonly items: readonly TabItem[];
     readonly defaultValue?: string;
 }): ReactNode;
+
+// @public
+export function hasFleetOutcome(summary: FleetReportSummary | null, recycle: RecycleRollSectionProps['roll'] | null): boolean;
 
 // @public
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -1988,10 +2017,7 @@ export type InstallActionState = {
 export const installedMarketplacePluginsKey: readonly ["marketplace", "installed"];
 
 // @public
-export function InstallFailure(input: {
-    readonly error: unknown;
-    readonly scope: string;
-}): ReactNode;
+export function InstallFailure(input: WriteFailureProps): ReactNode;
 
 export { Interaction }
 
@@ -2005,6 +2031,7 @@ export interface InteractionCardProps {
     readonly failure: string | null;
     // (undocumented)
     readonly interaction: StreamInteraction;
+    readonly mayAnswer: boolean;
     readonly onCancel?: () => void;
     readonly onSubmit: (body: InteractionAnswerBody) => void;
     readonly onSubmitStart: () => void;
@@ -2201,6 +2228,24 @@ export interface JsonTreeProps {
     readonly openPaths?: readonly (readonly string[])[];
 }
 
+// @public
+export const KEY_VALUE_HINT: string;
+
+// @public
+export interface KeyValueRow {
+    // (undocumented)
+    readonly key: string;
+    readonly originalKey?: string;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
+export function keyValueRowOmission(rows: readonly KeyValueRow[], index: number, noun: string): string | undefined;
+
+// @public
+export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<string, unknown>;
+
 export { KindStatus }
 
 // @public
@@ -2211,12 +2256,6 @@ export interface LayoutElementProps {
     // (undocumented)
     readonly style?: CSSProperties;
 }
-
-// @public
-export function LeavingButton(props: LeavingButtonProps): ReactNode;
-
-// @public (undocumented)
-export type LeavingButtonProps = Omit<ButtonProps, 'ref' | 'type'>;
 
 // @public
 export interface LinkButtonProps extends ButtonVariantProps, AnchorHTMLAttributes<HTMLAnchorElement> {
@@ -2490,6 +2529,7 @@ export interface MoveToFolderDialogProps {
     readonly folders: readonly Folder[];
     readonly label: string;
     readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
     readonly onFoldersChanged: FoldersChanged;
     readonly toolName: string;
 }
@@ -2597,6 +2637,16 @@ export interface NumericColumnProps {
     readonly numeric?: boolean;
 }
 
+// @public
+export function objectToKeyValueRows(stored: Record<string, unknown> | undefined): KeyValueRow[];
+
+// @public
+export interface OpenFormValue {
+    readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
+    readonly update: (update: FormValueUpdate) => void;
+    readonly value: unknown;
+}
+
 // @public (undocumented)
 export interface OpenTargetOptions {
     readonly ignoreWithin?: string;
@@ -2615,6 +2665,11 @@ export interface OpenTargetProps {
 
 // @public
 export function openTargetProps(input: OpenTargetOptions): OpenTargetProps;
+
+// @public (undocumented)
+export function OutsideAccessNote(input: {
+    readonly children: ReactNode;
+}): ReactNode;
 
 // @public
 export type OverflowAxis = 'horizontal' | 'vertical';
@@ -2642,7 +2697,6 @@ export function OverlayDetailsFields(input: OverlayDetailsFieldsProps): ReactNod
 
 // @public (undocumented)
 export interface OverlayDetailsFieldsProps {
-    // (undocumented)
     readonly disabled?: boolean;
     readonly namePlaceholder?: string;
     readonly nativeTags?: readonly string[];
@@ -2665,7 +2719,7 @@ export function OwedCompletionLine(input: OwedCompletionLineProps): ReactNode;
 export interface OwedCompletionLineProps {
     // (undocumented)
     readonly onDismiss: () => void;
-    readonly text: string;
+    readonly text: string | null;
 }
 
 // @public
@@ -3009,6 +3063,7 @@ export function PrincipalActionMenu(input: PrincipalActionMenuProps): ReactNode;
 
 // @public (undocumented)
 export interface PrincipalActionMenuProps {
+    readonly lineEnds: WriteLineEnds;
     readonly onLanded: (owed: string | null) => void;
     readonly onRolesNeeded: (needed: boolean) => void;
     // (undocumented)
@@ -3618,7 +3673,7 @@ export interface SchemaEditorProps {
     readonly label?: string;
     readonly onChange: (change: SchemaEditorChange) => void;
     readonly requireTitle: boolean;
-    readonly value: Record<string, unknown> | null;
+    readonly value: Record<string, unknown> | string | null;
 }
 
 // @public
@@ -4147,6 +4202,7 @@ export interface StateAttachRowProps {
     // (undocumented)
     readonly onRemove: () => void;
     readonly outcomeOnlyOnTurn: boolean;
+    readonly removeRef?: Ref<HTMLButtonElement>;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)
@@ -4676,10 +4732,8 @@ export interface TeamThingActDialogProps {
     readonly act: TeamThingAct;
     readonly directory: DirectoryRead;
     // (undocumented)
-    readonly isPending: boolean;
-    // (undocumented)
     readonly onClose: () => void;
-    readonly onConfirm: (to: string) => void;
+    readonly onConfirm: (to: string) => Promise<void>;
     // (undocumented)
     readonly row: TeamThing;
     readonly told: TeamThingsSubject['told'];
@@ -4694,6 +4748,7 @@ export interface TeamThingsDialogProps {
     readonly directory: DirectoryRead;
     // (undocumented)
     readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
     // (undocumented)
     readonly subject: TeamThingsSubject;
     // (undocumented)
@@ -4780,6 +4835,7 @@ export interface TemplatedTextFieldProps {
     // (undocumented)
     readonly disabled?: boolean;
     readonly error?: string;
+    readonly inlineTakesKwargs?: boolean;
     readonly label: string;
     // (undocumented)
     readonly onChange: (value: TemplatedText | null) => void;
@@ -5179,6 +5235,9 @@ export function useFieldControl(): FieldControlProps;
 export function useFillViewport(): void;
 
 // @public
+export function useFocusAfterRemove(rowIds: readonly number[]): FocusAfterRemove;
+
+// @public
 export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void;
 
 // @public
@@ -5228,6 +5287,9 @@ export function useOpenDialog<D extends object>(): {
     readonly failureOfDialogAct: <F>(dialog: D, onFailed: (failure: F) => void) => (failure: F) => void;
     readonly endOfDialogAct: <R, F = unknown>(dialog: D, end: ActEnd<R, F>) => ActEnd<R, F>;
 };
+
+// @public
+export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): OpenFormValue;
 
 // @public
 export function useOverflowRegion(ref: Ref<HTMLElement> | undefined, label: string, axis?: OverflowAxis): OverflowRegionAttributes;
@@ -5297,6 +5359,9 @@ export type UseTemplatedTextCatalog = () => TemplatedTextCatalog | undefined;
 // @public (undocumented)
 export function useTheme(): ThemeState;
 
+// @public (undocumented)
+export function useToldOnceGone<T>(tell: (told: T) => void): (told: T) => void;
+
 // @public
 export function useToolDisplayNames(): Readonly<Record<string, string>>;
 
@@ -5348,13 +5413,13 @@ export function VersionHistoryPanel(input: VersionHistoryPanelProps): ReactNode;
 // @public (undocumented)
 export interface VersionHistoryPanelProps {
     readonly highlightVersion?: number;
+    readonly lineEnds: WriteLineEnds;
     readonly onEditTags?: (version: number, tags: string[]) => Promise<void>;
-    readonly onRollback: (version: number) => void;
+    readonly onRollback: (version: number) => Promise<void>;
     readonly onView?: (version: number) => void;
     readonly readOnly?: boolean;
+    readonly record: string;
     readonly rollbackConfirmDescription?: string;
-    readonly rollbackError?: string;
-    readonly rollbackPending?: boolean;
     // (undocumented)
     readonly versions: readonly VersionHistoryEntry[];
 }

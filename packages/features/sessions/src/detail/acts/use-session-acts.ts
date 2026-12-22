@@ -4,7 +4,7 @@
  * dialogs; the host keys it by the session. Without a record nothing is offered.
  */
 import type { AgentTemplateVersion, schemas } from '@tai42/api-client';
-import { useOpenDialog } from '@tai42/studio-sdk';
+import { useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import { type SessionAct, stateRow } from '../state/state-table';
@@ -44,6 +44,8 @@ export interface SessionActsOptions {
   readonly pendingActs: PendingActsControl;
   /** How many times the history was read again from its start, as the timeline counts them. */
   readonly replays: number;
+  /** The page's line of an act refused once the screen is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 export function useSessionActs({
@@ -53,10 +55,11 @@ export function useSessionActs({
   versions,
   pendingActs: { pending, send },
   replays,
+  lineEnds,
 }: SessionActsOptions): SessionActs {
   const dialogs = useOpenDialog<ActDialog>();
   const runs = useActRuns(replays);
-  const writes = useActWrites({ sessionId, send, dialogs, runs });
+  const writes = useActWrites({ sessionId, send, dialogs, runs, lineEnds });
 
   const offers = (act: SessionAct): boolean =>
     session !== undefined && granted[act] && stateRow(session.state).acts.includes(act);

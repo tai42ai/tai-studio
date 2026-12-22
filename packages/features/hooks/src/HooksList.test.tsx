@@ -4,7 +4,7 @@
  * dialog, and a save posts through `registerHook` and closes on success.
  */
 import { ApiError } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,11 +14,11 @@ import {
   accountSessionProjection,
   apiKey,
   clickWhenInteractable,
+  fullProjection,
   hook,
   keySessionProjection,
   renderWithProviders,
   type StubApiClient,
-  unheldShareEnds,
 } from './test-utils';
 
 describe('HooksList — row doors', () => {
@@ -30,7 +30,7 @@ describe('HooksList — row doors', () => {
         trigger_auth: {},
       }),
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -49,7 +49,7 @@ describe('HooksList — row doors', () => {
         trigger_auth: {},
       }),
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -71,7 +71,7 @@ describe('HooksList — row doors', () => {
         trigger_auth: {},
       }),
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -107,7 +107,7 @@ describe('HooksList — row doors', () => {
       }),
       registerHook,
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -150,9 +150,9 @@ describe('HooksList — low-emphasis row destructive controls', () => {
         },
       }),
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
-      projection: accountSessionProjection(),
+      projection: fullProjection({ user_id: 'alice' }),
     });
 
     // Routine destructive controls in a persistent table/list stay low-emphasis; the
@@ -208,7 +208,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
       vi.fn().mockResolvedValue([apiKey({ user_id: 'svc-a' })]),
       registerHook,
     );
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: keySessionProjection({ user_id: 'alice' }),
     });
@@ -245,7 +245,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
   it('an account session over no keys keeps the stored key as the sole flagged option', async () => {
     const user = userEvent.setup({ delay: null });
     const { client } = editClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -271,7 +271,7 @@ describe('HooksList — editing a hook bound to an unlisted key', () => {
     const { client, registerHook } = editClient(
       vi.fn().mockRejectedValue(new ApiError('forbidden', 403)),
     );
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: keySessionProjection({ user_id: 'alice' }),
     });
@@ -329,7 +329,7 @@ describe('HooksList — each row names its target', () => {
       }),
       listSessions,
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -357,7 +357,7 @@ describe('HooksList — each row names its target', () => {
       }),
       listSessions,
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -380,7 +380,7 @@ describe('HooksList — each row names its target', () => {
       }),
       listSessions,
     };
-    renderWithProviders(<HooksList shareEnds={unheldShareEnds} topic="" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
       client,
       projection: accountSessionProjection(),
     });
