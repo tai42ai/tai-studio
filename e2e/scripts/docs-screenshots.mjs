@@ -12,7 +12,9 @@
  * Every image is a REAL capture of the REAL running Studio. Viewport is pinned at
  * 1440x900 and each page is captured in BOTH light and dark themes. The Studio's
  * `useTheme` seeds its initial theme from `prefers-color-scheme`, so the browser
- * context's `colorScheme` selects the theme with no UI clicks.
+ * context's `colorScheme` selects the theme with no UI clicks. A frame that writes the
+ * running backend's stores undoes its write after its shot (`teardown`), except the web
+ * words two frames store alike, so both themes draw the same rows.
  *
  * PAGE SET — the core Studio screens, each populated by the docs-demo backend. Each
  * `wait` selector asserts POPULATED content (a real row, card, chart, or result),
@@ -533,32 +535,39 @@ async function storeWebWords(page, identity) {
   if (!stored.ok()) throw new Error(`storing the words on ${identity} failed (${stored.status()})`);
 }
 
+/** Delete the record at the `door` path through the real door. */
+async function deleteRecord(page, door) {
+  const deleted = await page.request.delete(`${STUDIO_URL}${door}`, {
+    headers: { 'x-api-key': DEMO_KEY },
+  });
+  if (!deleted.ok()) throw new Error(`deleting ${door} failed (${deleted.status()})`);
+}
+
 /** Revoke every live entry code on the web route `identity` through the real gate doors. */
 async function revokeEntryCodes(page, identity) {
-  const doors = `${STUDIO_URL}${ENTRY_GATE_DOORS}/${encodeURIComponent(identity)}`;
-  const headers = { 'x-api-key': DEMO_KEY };
-  const gate = await page.request.get(doors, { headers });
+  const door = `${ENTRY_GATE_DOORS}/${encodeURIComponent(identity)}`;
+  const gate = await page.request.get(`${STUDIO_URL}${door}`, {
+    headers: { 'x-api-key': DEMO_KEY },
+  });
   if (!gate.ok())
     throw new Error(`reading the entry gate on ${identity} failed (${gate.status()})`);
   for (const code of (await gate.json()).data.codes) {
-    const revoked = await page.request.delete(
-      `${doors}/codes/${encodeURIComponent(code.code_id)}`,
-      { headers },
-    );
-    if (!revoked.ok()) {
-      throw new Error(
-        `revoking entry code ${code.code_id} on ${identity} failed (${revoked.status()})`,
-      );
-    }
+    await deleteRecord(page, `${door}/codes/${encodeURIComponent(code.code_id)}`);
   }
 }
+
+/** The API key the `mint-claim-link` frame creates and its teardown deletes. */
+const CLAIM_LINK_KEY_ID = 'svc-demo';
+/** The trigger link the `hooks-trigger-link` frame creates and its teardown deletes. */
+const TRIGGER_LINK_NAME = 'events-link';
 
 /**
  * Pages captured while SIGNED IN. `wait` is a selector proving the screen rendered
  * its POPULATED content (a real row/card, not a spinner or empty state) before the
  * shot. `action`, when present, drives the page into its captured state. `setup`,
  * when present, runs before navigation (e.g. to register a route override that
- * forces a payload the live backend does not produce). `canvas`,
+ * forces a payload the live backend does not produce). `teardown`, when present, runs
+ * after the shot and undoes what the frame wrote through the real doors. `canvas`,
  * when true, marks a route whose main surface is a React Flow pane: the shot frames
  * the whole graph first (see `frameCanvasContent`) so a tall canvas is captured
  * complete rather than clipped at the pane's fitView min-zoom.
@@ -3944,28 +3953,18 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The panel on the ungated `relay-open` route, which holds no code. A code an earlier
-    // `entry-gate-mint` frame minted on it (the other theme's pass) is revoked first, so
-    // the frame always shows the empty state.
+    // The panel on the ungated `relay-open` route, which holds no code.
     name: 'entry-gate-empty',
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_OPEN_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} >> text=No entry codes`,
-    setup: async (page) => {
-      await revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE);
-    },
   },
   {
     // The shown-once mint dialog on `relay-open`, after a real mint through the panel.
     // Nondeterministic: the minted code (and the chat link carrying it) is fresh each run.
-    // The other theme's pass minted on this route too, so its codes are revoked first and
-    // the dialog opens over the same empty panel in both themes.
     name: 'entry-gate-mint',
     nondeterministic: true,
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_OPEN_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} >> text=No entry codes`,
-    setup: async (page) => {
-      await revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE);
-    },
     action: async (page) => {
       await page.locator(WEB_CHAT_PANEL).getByRole('button', { name: 'Mint entry code' }).click();
       const dialog = page.getByRole('dialog', { name: 'Mint entry code' });
@@ -3974,6 +3973,7 @@ const AUTHED_PAGES = [
         .getByText('This code is shown once', { exact: false })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE),
   },
   {
     // The panel's unavailable card: the real `GET /api/plugins` answer with the web
@@ -4090,11 +4090,7 @@ const AUTHED_PAGES = [
     action: async (page) => {
       await page.getByRole('tab', { name: 'API keys' }).click();
       await page.getByRole('button', { name: 'Create key' }).click();
-      // A UNIQUE user_id per invocation: the mint door rejects a duplicate, and this
-      // action runs once per theme against the SAME live backend, so a fixed id would
-      // 400 on the second pass. The id is cosmetic here — the shot frames the minted-
-      // key dialog's QR, not the create form.
-      await page.getByLabel('Key user ID').fill(`svc-demo-${Date.now()}`);
+      await page.getByLabel('Key user ID').fill(CLAIM_LINK_KEY_ID);
       await page.getByLabel('Description').fill('Demo service key');
       // Grant the boot's one route-mapped scope (`studio`). A key with no scope and no
       // condition is no policy at all, so the claim-link door refuses it as "not a valid
@@ -4110,6 +4106,7 @@ const AUTHED_PAGES = [
         .locator('[data-testid="claim-link-qr"]')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => deleteRecord(page, `/api/auth/api-keys/${CLAIM_LINK_KEY_ID}`),
   },
   {
     // The Hooks registry: the seeded consumer hook's row above the register form.
@@ -4122,11 +4119,6 @@ const AUTHED_PAGES = [
     // control show for a full/admin projection), the shot frames the create dialog's
     // QR step; the QR wait is the stable signal.
     //
-    // The Name is left blank on purpose: the light and dark passes run against the
-    // same booted server, so a fixed name would be taken on the second pass and the
-    // create would fail. Blank lets the server mint a unique name each pass (the QR
-    // step frames only the URL + QR, so the name never shows in the shot).
-    //
     // Nondeterministic (like mint-claim-link): the QR encodes a freshly-minted random
     // token every run, so the automated pipeline skips it (SKIP_NONDETERMINISTIC_SHOTS).
     name: 'hooks-trigger-link',
@@ -4137,6 +4129,7 @@ const AUTHED_PAGES = [
       await page.getByRole('button', { name: 'Create trigger link' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Topic').fill('events.created');
+      await dialog.getByLabel('Name', { exact: true }).fill(TRIGGER_LINK_NAME);
       await pickFirstExecutionKey(page, dialog);
       await dialog.getByRole('radio', { name: 'Permanent' }).click();
       await dialog.getByLabel('Tool params (JSON)').fill('{ "priority": "high" }');
@@ -4145,6 +4138,7 @@ const AUTHED_PAGES = [
         .locator('[data-testid="trigger-link-qr"]')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => deleteRecord(page, `/api/hooks/trigger-links/${TRIGGER_LINK_NAME}`),
   },
   {
     // The register form's execution-key picker with a key chosen. Nothing is
@@ -4389,6 +4383,7 @@ async function shoot(page, entry, theme, { awaitPluginNav }) {
   // past the viewport); otherwise the shot is the fixed viewport.
   if (entry.frame) await entry.frame(page).screenshot({ path: file });
   else await page.screenshot({ path: file, fullPage: false });
+  if (entry.teardown) await entry.teardown(page);
   console.log(`  ✓ ${file}`);
 }
 
