@@ -364,7 +364,7 @@ describe('RecordsTab — check records against the schema', () => {
   it('keeps the focus on Check records while the check runs, and starts it once', async () => {
     const user = userEvent.setup({ delay: null });
     const checkStateRecords = vi.fn(() => new Promise<never>(() => undefined));
-    renderWithProviders(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ checkStateRecords }) });
     const check = await screen.findByRole('button', { name: 'Check records' });
     await user.click(check);
     await pressHeld(check);

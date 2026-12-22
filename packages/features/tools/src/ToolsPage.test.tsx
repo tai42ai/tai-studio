@@ -499,7 +499,7 @@ describe('ToolsPage — capability projection', () => {
       projection: scopedProjection({ tools: ['echo'] }),
     });
 
-    expect(await screen.findByTestId('schema-form')).toBeInTheDocument();
+    expect(await screen.findByRole('group', { name: 'Input schema' })).toBeInTheDocument();
     expect(screen.queryByText('Tool not available')).not.toBeInTheDocument();
   });
 

@@ -12,16 +12,11 @@
  * every record fits. A schema that narrows the stored one is refused unless the save carries
  * a migration program that rewrites every record to fit it: the migration's refusals show
  * beneath the schema, with the program; any other refusal shows by Save, and one that lands once
- * the tab is gone on the page's write line.
+ * the tab is gone on the page's write line. A caller who may not save sees the declaration as
+ * content ({@link DeclarationReadout}), not as a form.
  */
+import { apiRoutes, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
 import {
-  apiRoutes,
-  servedConstants,
-  type StateDeclarationBody,
-  type StateDetail,
-} from '@tai42/api-client';
-import {
-  Badge,
   Button,
   errorMessage,
   ErrorState,
@@ -30,7 +25,6 @@ import {
   Field,
   FormDialog,
   isFeatureDisabled,
-  JsonTree,
   NumberInput,
   OutsideAccessNote,
   Select,
@@ -48,6 +42,8 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
+import { type AttachedSubtree, AttachedSubtrees, ResolvedSchema } from './ComposedSchema';
+import { DeclarationReadout } from './DeclarationReadout';
 import { stateStatsKey } from './keys';
 import { MigrationProgramSection } from './MigrationProgramSection';
 import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
@@ -57,10 +53,9 @@ import {
   type SchemaUnion,
   storedSchemaRef,
 } from './SchemaField';
+import { subjectKindsDescription } from './subjectKinds';
 import { useMigrationProgram } from './useMigrationProgram';
 import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
-
-const PERSON_KIND = servedConstants.PERSON_KIND;
 
 /** The mutable declaration fields the editor authors, shared by create and edit. */
 interface DeclarationDraft {
@@ -113,38 +108,23 @@ function draftReady(draft: DeclarationDraft): boolean {
 function SubjectSection({
   subjectKinds,
   defaultKind,
-  disabled,
   onKinds,
   onDefault,
 }: {
   readonly subjectKinds: string[];
   readonly defaultKind: string;
-  readonly disabled: boolean;
   readonly onKinds: (next: string[]) => void;
   readonly onDefault: (next: string) => void;
 }): ReactNode {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <Field
-        label="Subject kinds"
-        description={
-          subjectKinds.includes(PERSON_KIND)
-            ? 'Keys are person ids from the conversations identity store.'
-            : 'The subject families this state serves.'
-        }
-      >
-        <TagsInput
-          value={subjectKinds}
-          onChange={onKinds}
-          disabled={disabled}
-          aria-label="Subject kinds"
-        />
+      <Field label="Subject kinds" description={subjectKindsDescription(subjectKinds)}>
+        <TagsInput value={subjectKinds} onChange={onKinds} aria-label="Subject kinds" />
       </Field>
       <Field label="Default subject kind">
         <Select
           value={defaultKind}
           onValueChange={onDefault}
-          disabled={disabled}
           aria-label="Default subject kind"
           placeholder="Choose a kind"
           options={subjectKinds.map((kind) => ({ value: kind, label: kind }))}
@@ -157,11 +137,9 @@ function SubjectSection({
 /** The retention field: an optional positive day count; blank keeps records forever. */
 function RetentionField({
   value,
-  disabled,
   onChange,
 }: {
   readonly value: string;
-  readonly disabled: boolean;
   readonly onChange: (next: string) => void;
 }): ReactNode {
   return (
@@ -172,7 +150,6 @@ function RetentionField({
       <NumberInput
         value={value}
         min={1}
-        disabled={disabled}
         onChange={(event) => {
           onChange(event.target.value);
         }}
@@ -261,17 +238,14 @@ export function DeclareStateDialog({
 /** The schema + subject + retention editor body, shared by the dialog and the tab. */
 function DeclarationEditorBody({
   draft,
-  disabled = false,
   onDraft,
   attachments,
   resolvedSchema,
   belowSchema,
 }: {
   readonly draft: DeclarationDraft;
-  /** The fields show the declaration and take no edit. */
-  readonly disabled?: boolean;
   readonly onDraft: (updater: (d: DeclarationDraft) => DeclarationDraft) => void;
-  readonly attachments?: readonly { template: string; path: string[] }[];
+  readonly attachments?: readonly AttachedSubtree[];
   /**
    * The platform-resolved `effective_schema` of the SAVED declaration, shown read-only when
    * its base schema is a stored template reference (an `id` alone does not reveal the shape).
@@ -300,41 +274,17 @@ function DeclarationEditorBody({
         label="Base schema"
         description="The document shape for a subject before any template is attached."
         value={draft.schema}
-        disabled={disabled}
         onChange={onSchema}
         catalog={catalog}
       />
       {storedBase !== null && resolvedSchema !== undefined && resolvedSchema !== null ? (
-        <Field label="Resolved schema" description="Resolved from the stored template." group>
-          <JsonTree data={resolvedSchema} label="Resolved schema" />
-        </Field>
+        <ResolvedSchema schema={resolvedSchema} />
       ) : null}
       {belowSchema}
-      {attachments !== undefined && attachments.length > 0 ? (
-        <Field
-          label="Attached subtrees"
-          description="Edited on the Templates tab; read-only here."
-          group
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-            {attachments.map((attachment) => (
-              <div
-                key={`${attachment.template}:${attachment.path.join('/')}`}
-                style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}
-              >
-                <Badge variant="primary">{attachment.template}</Badge>
-                <span style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                  {attachment.path.length > 0 ? attachment.path.join(' / ') : '(root)'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Field>
-      ) : null}
+      {attachments !== undefined ? <AttachedSubtrees attachments={attachments} /> : null}
       <SubjectSection
         subjectKinds={draft.subjectKinds}
         defaultKind={draft.defaultKind}
-        disabled={disabled}
         onKinds={(next) => {
           onDraft((d) => ({
             ...d,
@@ -352,7 +302,6 @@ function DeclarationEditorBody({
       />
       <RetentionField
         value={draft.retentionDays}
-        disabled={disabled}
         onChange={(next) => {
           onDraft((d) => ({ ...d, retentionDays: next }));
         }}
@@ -464,16 +413,17 @@ export function DeclarationTab({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
       {statsQuery.isPending ? <Skeleton height={16} /> : null}
-      <DeclarationEditorBody
-        draft={draft}
-        disabled={!canSave}
-        onDraft={setDraft}
-        attachments={state.attachments.map((a) => ({ template: a.template, path: a.path }))}
-        resolvedSchema={state.effective_schema}
-        belowSchema={
-          canSave ? <MigrationProgramSection migration={migration} input="document" /> : null
-        }
-      />
+      {canSave ? (
+        <DeclarationEditorBody
+          draft={draft}
+          onDraft={setDraft}
+          attachments={state.attachments}
+          resolvedSchema={state.effective_schema}
+          belowSchema={<MigrationProgramSection migration={migration} input="document" />}
+        />
+      ) : (
+        <DeclarationReadout state={state} />
+      )}
       <DeclarationSave
         canSave={canSave}
         ready={dirty && draftReady(draft)}

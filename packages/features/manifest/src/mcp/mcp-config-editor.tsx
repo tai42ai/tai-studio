@@ -209,7 +209,7 @@ function McpConfigEditor(props: {
 
       {draft.conflict ? <ConflictBanner onLoadServerVersion={draft.loadServerVersion} /> : null}
 
-      {draft.view === 'form' || !draft.canSave ? (
+      {draft.view === 'form' ? (
         <FormReadyScope value={readiness.hold}>
           <EntryList
             schema={props.schema}
@@ -362,9 +362,9 @@ export function McpConfigSection(): ReactNode {
     queryFn: ({ signal }) => api.listExtensions(signal),
   });
   // The env config feeds SecretRefField's env-key picker (`secret_keys`) and gates
-  // whether picking is offered at all. A caller whose projection cannot reach the
-  // env route gets a failed query — the field FAILS CLOSED to paste-only rather than
-  // walling the editor. `secret_keys` also scopes the orphan-key cleanup on save.
+  // whether picking is offered at all. The read is an administrator's: where theirs fails,
+  // the field offers paste only; any other caller's fails too, and no secret field is
+  // offered to them. `secret_keys` also scopes the orphan-key cleanup on save.
   const envConfig = useQuery({
     queryKey: envConfigKey,
     queryFn: ({ signal }) => api.getEnvConfig(signal),

@@ -49,6 +49,7 @@ import type { ReactNode } from 'react';
 
 import { stateTemplateDetailKey } from './keys';
 import { storedSchemaRef } from './SchemaField';
+import { StoredSchemaReference } from './StoredSchemaReference';
 import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
@@ -120,33 +121,10 @@ function SchemaSection({
   const hasInline = Object.keys(inline).length > 0;
 
   if (reference !== null) {
-    const kwargs = reference.kwargs ?? {};
-    const kwargEntries = Object.entries(kwargs);
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fields</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-          <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
-            Stored template
-          </span>
-          <code style={{ fontFamily: 'var(--tai-font-mono)', wordBreak: 'break-all' }}>
-            {reference.id}
-          </code>
-        </div>
-        {kwargEntries.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-            <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
-              Render parameters
-            </span>
-            {kwargEntries.map(([key, raw]) => (
-              <div key={key} style={{ fontFamily: 'var(--tai-font-mono)', wordBreak: 'break-all' }}>
-                <code>{key}</code>
-                <span style={{ color: 'var(--tai-color-text-muted)' }}>: </span>
-                <code>{typeof raw === 'string' ? raw : JSON.stringify(raw)}</code>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <StoredSchemaReference reference={reference} />
         <p
           style={{
             margin: 0,

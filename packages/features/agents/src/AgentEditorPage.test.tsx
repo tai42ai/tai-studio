@@ -1765,7 +1765,9 @@ describe('the editor of an agent shared with the session', () => {
       }),
       { projection: sharee },
     );
-    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    expect(file).toHaveAttribute('readonly');
+    expect(file).toBeEnabled();
     expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
       'Shared with you. Only its owner can change this agent.',
     );
@@ -1804,7 +1806,9 @@ describe("the editor of the owner's agent, by the role's grants", () => {
 
   it('a role that only reads agents offers no act, and says saving is outside the access', async () => {
     openWriter(READ);
-    expect(await screen.findByRole('textbox', { name: 'Agent file' })).toBeDisabled();
+    const file = await screen.findByRole('textbox', { name: 'Agent file' });
+    expect(file).toHaveAttribute('readonly');
+    expect(file).toBeEnabled();
     expect(screen.getByTestId('agent-read-only')).toHaveTextContent(
       'Saving this agent is outside your access — it is shown read-only.',
     );

@@ -67,6 +67,24 @@ const EVERY_CONTROL_SCHEMA = {
   },
 } as const;
 
+/** What a form shows only once a control is used: a long choice, a list item, a variant. */
+const EVERY_CHOICE_SCHEMA = {
+  type: 'object',
+  properties: {
+    size: { enum: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'] },
+    rows: {
+      type: 'array',
+      items: { type: 'object', properties: { note: { type: 'string', title: 'Item note' } } },
+    },
+    shape: {
+      anyOf: [
+        { type: 'object', title: 'Circle', properties: { r: { type: 'number', title: 'Radius' } } },
+        { type: 'object', title: 'Square', properties: { w: { type: 'number', title: 'Width' } } },
+      ],
+    },
+  },
+} as const;
+
 /** Every control of the generated form. */
 function formControls(): Element[] {
   return [...screen.getByTestId('schema-form').querySelectorAll('input, textarea, select, button')];
@@ -584,17 +602,22 @@ describe('AutoFormRunPanel — run-door capability gate', () => {
     expect(screen.queryByRole('button', { name: 'Run in background' })).toBeNull();
   });
 
-  it('shows a caller who reaches NEITHER run door the form disabled, with no subject to set', async () => {
-    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CONTROL_SCHEMA} />, {
+  it('shows a caller who reaches NEITHER run door the whole input schema and no form', async () => {
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EVERY_CHOICE_SCHEMA} />, {
       client: runClient(),
       projection: scopedProjection({ routes: [] }),
     });
 
     await screen.findByTestId('run-read-only-note');
-    expect(screen.getByLabelText('City')).toBeDisabled();
-    const controls = formControls();
-    expect(controls.length).toBeGreaterThan(3);
-    for (const control of controls) expect(control).toBeDisabled();
+    const schema = screen.getByRole('group', { name: 'Input schema' });
+    for (const text of ['"seventh"', '"Item note"', '"Circle"', '"Square"']) {
+      expect(schema).toHaveTextContent(text);
+    }
+    // A node past the tree's opening depth opens on a click.
+    fireEvent.click(within(schema).getByText('r:'));
+    expect(schema).toHaveTextContent('"Radius"');
+    expect(within(schema).getByRole('button', { name: 'Copy' })).toBeEnabled();
+    expect(screen.queryByTestId('schema-form')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Subject/ })).not.toBeInTheDocument();
   });
 

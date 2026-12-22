@@ -11,7 +11,8 @@
  * validates BEFORE calling `runTool`. The run is a synchronous POST under a client
  * timeout (see {@link useAutoFormRun}): pending → a loud running state; success → the
  * typed `ResultViewer`; a timeout → a DISTINCT "still executing server-side" notice;
- * any other failure → the generic loud `ErrorState`.
+ * any other failure → the generic loud `ErrorState`. A caller who reaches no run door reads
+ * the input schema as content in the form's place.
  */
 import { ApiSchemaError } from '@tai42/api-client';
 import {
@@ -20,8 +21,10 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
+  Field,
   FormReadyScope,
   type JsonSchema,
+  JsonTree,
   SchemaForm,
   Skeleton,
   SubjectSection,
@@ -68,16 +71,8 @@ function TimeoutNotice({ canStart }: { readonly canStart: boolean }): ReactNode 
   );
 }
 
-/** The run doors: the read-only note when no door is reachable, else the Run / Run in
- * background buttons (each gated on its own door). */
+/** The Run / Run in background buttons, each gated on its own door. */
 function RunActions({ run }: { readonly run: AutoFormRun }): ReactNode {
-  if (run.noRunDoor) {
-    return (
-      <p role="status" data-testid="run-read-only-note" className="tai-muted" style={{ margin: 0 }}>
-        Running this tool is outside your access — it is shown read-only.
-      </p>
-    );
-  }
   return (
     <div className="tai-row">
       {run.showSyncButton ? (
@@ -156,6 +151,55 @@ function RunOutcome({ run }: { readonly run: AutoFormRun }): ReactNode {
   );
 }
 
+/** A tool for a caller who reaches no run door: its input schema whole, as content. */
+function RunReadOnly({ schema }: { readonly schema: JsonSchema }): ReactNode {
+  return (
+    <>
+      <Field label="Input schema" group>
+        <JsonTree data={schema} label="Input schema" defaultExpanded />
+      </Field>
+      <p role="status" data-testid="run-read-only-note" className="tai-muted" style={{ margin: 0 }}>
+        Running this tool is outside your access — it is shown read-only.
+      </p>
+    </>
+  );
+}
+
+/** The generated form, the run's subject and the run doors. */
+function RunForm({
+  schema,
+  run,
+}: {
+  readonly schema: JsonSchema;
+  readonly run: AutoFormRun;
+}): ReactNode {
+  return (
+    <form onSubmit={run.onSubmit} className="tai-stack">
+      <FormReadyScope value={run.readyHold}>
+        <SchemaForm schema={schema} value={run.value} onChange={run.setValue} errors={run.errors} />
+      </FormReadyScope>
+      <SubjectSection
+        open={run.subject.open}
+        onToggle={() => {
+          run.subject.setOpen((open) => !open);
+        }}
+        target={run.subject.target}
+        onTargetChange={run.subject.setTarget}
+        kind={run.subject.kind}
+        onKindChange={run.subject.setKind}
+        subjectKey={run.subject.key}
+        onKeyChange={run.subject.setKey}
+        error={run.subject.error}
+        targets={run.subject.targets}
+        caption="Track this run’s result on a conversation subject so a later run can pick it up."
+        targetPlaceholder="No subject"
+        subjectKeyDescription="A literal key within the subject family."
+      />
+      <RunActions run={run} />
+    </form>
+  );
+}
+
 /** The schema-driven auto-form run path. Exported for direct unit testing. */
 export function AutoFormRunPanel({
   toolName,
@@ -176,41 +220,7 @@ export function AutoFormRunPanel({
         </p>
       ) : null}
 
-      <form onSubmit={run.onSubmit} className="tai-stack">
-        <FormReadyScope value={run.readyHold}>
-          <fieldset
-            disabled={run.noRunDoor}
-            style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
-          >
-            <SchemaForm
-              schema={schema}
-              value={run.value}
-              onChange={run.setValue}
-              errors={run.errors}
-            />
-          </fieldset>
-        </FormReadyScope>
-        {run.noRunDoor ? null : (
-          <SubjectSection
-            open={run.subject.open}
-            onToggle={() => {
-              run.subject.setOpen((open) => !open);
-            }}
-            target={run.subject.target}
-            onTargetChange={run.subject.setTarget}
-            kind={run.subject.kind}
-            onKindChange={run.subject.setKind}
-            subjectKey={run.subject.key}
-            onKeyChange={run.subject.setKey}
-            error={run.subject.error}
-            targets={run.subject.targets}
-            caption="Track this run’s result on a conversation subject so a later run can pick it up."
-            targetPlaceholder="No subject"
-            subjectKeyDescription="A literal key within the subject family."
-          />
-        )}
-        <RunActions run={run} />
-      </form>
+      {run.noRunDoor ? <RunReadOnly schema={schema} /> : <RunForm schema={schema} run={run} />}
 
       <RunOutcome run={run} />
 

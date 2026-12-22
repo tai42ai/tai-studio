@@ -257,7 +257,7 @@ describe('DeclarationTab', () => {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 3 }), putState }),
       projection: fullProjection(),
     });
-    await user.type(await screen.findByLabelText('Subject kinds'), 'thread{Enter}');
+    await user.type(await screen.findByRole('textbox', { name: 'Subject kinds' }), 'thread{Enter}');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(putState).toHaveBeenCalled();
@@ -320,7 +320,7 @@ describe('DeclarationTab', () => {
     expect(screen.getByText('Resolved schema')).toBeInTheDocument();
   });
 
-  it('shows a caller without the write every field of the declaration disabled', async () => {
+  it('shows a caller without the write the whole declaration as content, with no field', async () => {
     renderWithProviders(<DeclarationTab state={DECLARED} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
       projection: fullProjection({ admin: false }),
@@ -328,8 +328,28 @@ describe('DeclarationTab', () => {
     expect(
       await screen.findByText('Saving a declaration is outside your access.'),
     ).toBeInTheDocument();
-    expect(await screen.findByLabelText('Base schema JSON')).toHaveTextContent('nickname');
-    for (const field of declarationFields()) expect(field).toBeDisabled();
+    const schema = screen.getByRole('group', { name: 'Base schema' });
+    expect(schema).toHaveTextContent('nickname');
+    expect(schema).toHaveTextContent('"string"');
+    expect(within(schema).getByRole('button', { name: 'Copy' })).toBeEnabled();
+    expect(screen.getByRole('group', { name: 'Subject kinds' })).toHaveTextContent('person, team');
+    expect(screen.getByRole('group', { name: 'Default subject kind' })).toHaveTextContent('person');
+    expect(screen.getByRole('group', { name: 'Retention' })).toHaveTextContent('30 days');
+    for (const role of ['textbox', 'combobox', 'spinbutton', 'radio']) {
+      expect(screen.queryByRole(role)).not.toBeInTheDocument();
+    }
+  });
+
+  it('says so where the declaration has no base schema and keeps its records', async () => {
+    const state = detail({ schema: {}, retention_days: null });
+    renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+      projection: fullProjection({ admin: false }),
+    });
+    expect(await screen.findByRole('group', { name: 'Base schema' })).toHaveTextContent('—');
+    expect(screen.getByRole('group', { name: 'Retention' })).toHaveTextContent(
+      'Records are kept forever.',
+    );
   });
 
   it('keeps the resolved schema of a stored reference usable to a caller without the write', async () => {

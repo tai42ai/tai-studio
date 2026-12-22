@@ -4,13 +4,14 @@
  * the installed kinds are read. A refused save shows the server's text under the field it
  * names, or under the footer; a conflict adds "Reload". A refusal under a field scrolls its
  * control into view and focuses it. A form that is read only — a template the session does
- * not own — opens on a line saying so, has every control disabled and no footer. The form
- * holds a draft over the copy it opened on: while the draft is unchanged the form follows
- * that copy as it is read again, and once changed it holds the draft until a save has
- * landed — its re-read settled — or the page reopens it; a form the page reopened opens with
- * focus on Save. The form registers its unsaved edits with the page's dirty guard, and a
- * save that lands clears them before the page moves on. The form sits in the editor's
- * sectioned page, its section nav naming *Kind settings* only for a kind that has settings.
+ * not own — opens on a line saying so, has every control disabled, the instructions
+ * read-only, and has no footer. The form holds a draft over the copy it opened on: while the
+ * draft is unchanged the form follows that copy as it is read again, and once changed it
+ * holds the draft until a save has landed — its re-read settled — or the page reopens it; a
+ * form the page reopened opens with focus on Save. The form registers its unsaved edits with
+ * the page's dirty guard, and a save that lands clears them before the page moves on. The
+ * form sits in the editor's sectioned page, its section nav naming *Kind settings* only for
+ * a kind that has settings.
  */
 import type { AgentTemplate } from '@tai42/api-client';
 import {
@@ -39,7 +40,7 @@ export interface AgentEditorFormProps {
   readonly isNew: boolean;
   /**
    * Why the session may only read the template, said above the form: every control disabled,
-   * no footer. `null` where it may save.
+   * the instructions read-only, no footer. `null` where it may save.
    */
   readonly readOnlyLine: string | null;
   /** The newest version the template has; `0` for a new agent. */

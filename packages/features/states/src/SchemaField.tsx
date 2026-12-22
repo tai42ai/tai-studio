@@ -89,7 +89,6 @@ export interface SchemaFieldProps {
   readonly onChange: (change: SchemaFieldChange) => void;
   /** The storage-presence + stored-template catalog the picker reads (built once per form). */
   readonly catalog: TemplatedTextCatalog;
-  readonly disabled?: boolean;
 }
 
 export function SchemaField({
@@ -98,7 +97,6 @@ export function SchemaField({
   value,
   onChange,
   catalog,
-  disabled,
 }: SchemaFieldProps): ReactNode {
   const inlineSeed = inlineDict(value);
   // The latest inline-editor result, seeded from the value's inline arm. The control emits
@@ -119,7 +117,6 @@ export function SchemaField({
       onTemplatesRetry={catalog.onRetry}
       storageAbsent={catalog.storageAbsent}
       storagePresenceLoading={catalog.storagePresenceLoading}
-      disabled={disabled}
       onChange={(next) => {
         if (next === null) {
           onChange({ schema: null, valid: true });
@@ -140,7 +137,6 @@ export function SchemaField({
           requireTitle={false}
           label={inlineLabel}
           hideLabel={hideLabel}
-          disabled={disabled}
           onChange={(change: SchemaEditorChange) => {
             inline.current = { schema: change.schema, valid: change.valid };
             onInline(
