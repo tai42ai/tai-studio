@@ -132,7 +132,8 @@ export function SteppedForm({
   readonly submitting: boolean;
   /** That round trip is this page's own reaction, started by its Next. */
   readonly checking: boolean;
-  readonly onChange: (value: unknown) => void;
+  /** One of the page's forms changed: the value as that form holds it, and the fields it draws. */
+  readonly onChange: (value: unknown, names: readonly string[]) => void;
   readonly onBack: () => void;
   readonly onNext: () => void;
   readonly onSubmit: () => void;
@@ -149,7 +150,9 @@ export function SteppedForm({
             key={`fields-${String(index)}`}
             schema={fieldsInputSchema(drawnSchema, stretch.names)}
             value={value}
-            onChange={onChange}
+            onChange={(next) => {
+              onChange(next, stretch.names);
+            }}
             errors={errors}
             fieldWording={fieldWording}
           />

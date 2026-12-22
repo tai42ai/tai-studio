@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
 import { isRecord } from '../../guards';
-import { changedTopLevelKeys } from '../../schema-form/changed-fields';
+import { changedTopLevelKeys, withFieldsOf } from '../../schema-form/changed-fields';
 import { firstPageWithError } from '../../schema-form/error-pages';
 import { FormReadyScope, useFormReadiness } from '../../schema-form/form-readiness';
 import { schemaWithSendOptions, withFoldedUpdate } from '../../schema-form/offered-choices';
@@ -157,13 +157,24 @@ function SchemaFormAnswer({
     showErrors: setValidationErrors,
   });
 
-  const handleChange = (next: unknown): void => {
+  const fireFieldReaction = (next: unknown): void => {
     const changed = changedTopLevelKeys(value, next);
-    setValue(next);
     const triggered = changed.find((key) => reactions.field_changed.includes(key));
     if (triggered !== undefined) {
       void fireReaction({ kind: 'field_changed', field: triggered }, next);
     }
+  };
+
+  const handleChange = (next: unknown): void => {
+    setValue(next);
+    fireFieldReaction(next);
+  };
+
+  /** A change of one of a page's forms: it writes its own fields alone, so two forms that
+   * change before one render both keep theirs. */
+  const handleStretchChange = (next: unknown, names: readonly string[]): void => {
+    setValue((current: unknown) => withFieldsOf(current, next, names));
+    fireFieldReaction(next);
   };
 
   /** Validate the whole answer against `answerSchema`; on errors show them (turning a
@@ -249,7 +260,7 @@ function SchemaFormAnswer({
         busy={busy}
         submitting={submitting}
         checking={checking}
-        onChange={handleChange}
+        onChange={handleStretchChange}
         onBack={back}
         onNext={() => void advance(currentPage)}
         onSubmit={() => void submit()}

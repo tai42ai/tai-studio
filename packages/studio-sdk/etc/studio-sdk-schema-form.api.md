@@ -433,6 +433,9 @@ export interface VisibleWhen {
 }
 
 // @public
+export function withFieldsOf(value: unknown, next: unknown, names: readonly string[]): Record<string, unknown>;
+
+// @public
 export function withFoldedUpdate(schema: JsonSchema, value: unknown, update: FormValueUpdate): Record<string, unknown>;
 
 // (No @packageDocumentation comment for this package)

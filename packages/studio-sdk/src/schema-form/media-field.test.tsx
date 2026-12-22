@@ -90,10 +90,18 @@ async function failRead(index: number, message: string): Promise<void> {
 
 const image = (name: string) => new File(['x'], name, { type: 'image/png' });
 const dropZone = () => screen.getByText(/^Drag & drop a file here/);
-const dropFile = (name: string) =>
-  fireEvent.drop(dropZone(), { dataTransfer: { files: [image(name)] } });
+const dropFiles = (...names: string[]) =>
+  fireEvent.drop(dropZone(), { dataTransfer: { files: names.map(image) } });
+const dropFile = (name: string) => dropFiles(name);
 const emitted = () => screen.getByTestId('value').textContent;
 const ready = () => screen.getByTestId('ready').textContent;
+
+/** The field's status region; the host's `<output>`s are status regions too. */
+function readingStatus(): HTMLElement {
+  const region = screen.getAllByRole('status').find((status) => status.tagName === 'SPAN');
+  if (region === undefined) throw new Error('The field has no status region.');
+  return region;
+}
 
 /** The effect the field gives a file dragged over it, and whether the browser's own is off. */
 function dragOver(): { readonly dropEffect: string; readonly prevented: boolean } {
@@ -143,6 +151,62 @@ describe('the file field while a file is read', () => {
     expect(screen.getByText('the disk is gone')).toBeInTheDocument();
   });
 
+  it('says which file it is reading, and shows it with a way out', async () => {
+    render(<Host />);
+    const status = readingStatus();
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+
+    dropFile('a.png');
+    expect(status).toHaveTextContent('Reading a.png…');
+    expect(screen.getByText('a.png')).toBeInTheDocument();
+    expect(screen.getByText('Reading…')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+
+    await endRead(0, FIRST_READ);
+    expect(readingStatus()).toBe(status);
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.queryByText('Reading…')).toBeNull();
+    expect(screen.getByRole('img', { name: 'a.png' })).toBeInTheDocument();
+  });
+
+  it('shows the new file over an earlier one, and the earlier one again when the read fails', async () => {
+    render(<Host />);
+    dropFile('first.png');
+    await endRead(0, FIRST_READ);
+
+    dropFile('second.png');
+    expect(screen.getByText('second.png')).toBeInTheDocument();
+    expect(screen.queryByRole('img')).toBeNull();
+
+    await failRead(1, 'the disk is gone');
+    expect(screen.getByRole('img', { name: 'first.png' })).toBeInTheDocument();
+    expect(screen.queryByText('second.png')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('the disk is gone');
+    expect(emitted()).toBe(JSON.stringify({ avatar: FIRST_READ }));
+  });
+
+  it('takes none of two files dropped together, and says so', () => {
+    render(<Host initial={{ avatar: FIRST_READ }} />);
+    dropFiles('a.png', 'b.png');
+    expect(HeldFileReader.started).toHaveLength(0);
+    expect(ready()).toBe('true');
+    expect(emitted()).toBe(JSON.stringify({ avatar: FIRST_READ }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This field takes one file, and 2 were dropped. Drop one.',
+    );
+  });
+
+  it('ends the read under way when two files are dropped together', async () => {
+    render(<Host />);
+    dropFile('a.png');
+    dropFiles('b.png', 'c.png');
+    expect(ready()).toBe('true');
+    expect(readingStatus()).toBeEmptyDOMElement();
+    await endRead(0, FIRST_READ);
+    expect(emitted()).toBe(JSON.stringify({}));
+  });
+
   it('keeps the newest of two files when the first read ends last', async () => {
     render(<Host />);
     dropFile('first.png');
@@ -159,6 +223,19 @@ describe('the file field while a file is read', () => {
     dropFile('a.png');
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     expect(ready()).toBe('true');
+    const afterRemove = emitted();
+    await endRead(0, FIRST_READ);
+    expect(emitted()).toBe(afterRemove);
+  });
+
+  it('is freed by Remove over an empty field, and the late read writes nothing', async () => {
+    const user = userEvent.setup();
+    render(<Host />);
+    dropFile('a.png');
+    expect(ready()).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(ready()).toBe('true');
+    expect(screen.queryByText('a.png')).toBeNull();
     const afterRemove = emitted();
     await endRead(0, FIRST_READ);
     expect(emitted()).toBe(afterRemove);

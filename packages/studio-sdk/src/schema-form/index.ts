@@ -31,7 +31,7 @@
  */
 export type { TemplatedTextTemplateOption } from '../components/templated-text-field';
 export type { TemplatedTextCatalog } from '../state-binding/types';
-export { changedTopLevelKeys } from './changed-fields';
+export { changedTopLevelKeys, withFieldsOf } from './changed-fields';
 export type { RecordEntryContext, RecordEntryRenderer } from './context';
 export type {
   ExpressionFieldComponent,

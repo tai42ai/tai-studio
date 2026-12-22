@@ -1,7 +1,7 @@
 import type { DisplayBlock, FormUpdate } from '@tai42/api-client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { StreamInteraction } from '../../hooks/interactions-stream';
 import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../../schema-form/test-attachment-form';
@@ -2365,6 +2365,73 @@ describe("Form answer — a text slot's value", () => {
     await user.click(screen.getByRole('radio', { name: 's' }));
     await waitFor(() => {
       expect(screen.getByTestId('form-slot-total')).toHaveTextContent('Pending');
+    });
+  });
+});
+
+describe('Form answer — a page drawn as several forms', () => {
+  it('posts a file whose read ends in the same moment another field changes', async () => {
+    const user = userEvent.setup();
+    const answer = vi.fn().mockResolvedValue(undefined);
+    const started: { result: string | null; onload: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        result: string | null = null;
+        onload: (() => void) | null = null;
+        readAsDataURL(): void {
+          started.push(this);
+        }
+      },
+    );
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    renderCard(
+      question({
+        interaction_id: 'q-form-stretches',
+        answer_format: 'form',
+        question: 'Add the file',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              file: { type: 'string', contentEncoding: 'base64', contentMediaType: 'text/plain' },
+              note: { type: 'string' },
+            },
+          },
+        },
+        pages: [
+          {
+            title: 'File',
+            elements: [
+              { kind: 'field', name: 'file' },
+              { kind: 'heading', text: 'And a note' },
+              { kind: 'field', name: 'note' },
+            ],
+          },
+        ],
+      }),
+      { answer },
+    );
+    fireEvent.drop(screen.getByText(/^Drag & drop a file here/), {
+      dataTransfer: { files: [new File(['hi'], 'a.txt', { type: 'text/plain' })] },
+    });
+    const [reader] = started;
+    if (reader === undefined) throw new Error('The read has not started.');
+    await act(async () => {
+      reader.result = 'data:text/plain;base64,aGk=';
+      reader.onload?.();
+      // The read settles over a few promise turns; the note changes once it has.
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+      fireEvent.change(screen.getByLabelText('note'), { target: { value: 'x' } });
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-form-stretches', {
+        answer: { file: 'aGk=', note: 'x' },
+      });
     });
   });
 });
