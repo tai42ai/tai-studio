@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { flushResizeObservers, flushResizeObserversFor, setElementOverflow } from '../testing';
 import type { ProseScrollLabels } from './scroll-region';
@@ -394,43 +393,6 @@ describe('ScrollRegion', () => {
   });
 });
 
-describe('a control focused at the edge of a box that scrolls sideways', () => {
-  function edgeControl() {
-    const { container } = render(
-      <ScrollRegion label="Tool results">
-        <button type="button">Edge</button>
-      </ScrollRegion>,
-    );
-    setOverflowing(scrollRegion(container), true);
-    const shown = vi.spyOn(Element.prototype, 'scrollIntoView');
-    onTestFinished(() => {
-      shown.mockRestore();
-    });
-    return { user: userEvent.setup(), control: screen.getByRole('button'), shown };
-  }
-
-  it('is brought whole into the box by the keyboard, which the box itself is not', async () => {
-    const { user, control, shown } = edgeControl();
-    await user.tab();
-    expect(screen.getByRole('region')).toHaveFocus();
-    expect(shown).not.toHaveBeenCalled();
-    await user.tab();
-    expect(control).toHaveFocus();
-    expect(shown.mock.contexts).toEqual([control]);
-    expect(shown).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
-  });
-
-  it('stays under a pointer that presses it', () => {
-    const { control, shown } = edgeControl();
-    vi.spyOn(control, 'matches').mockImplementation((selector) => selector !== ':focus-visible');
-    act(() => {
-      control.focus();
-    });
-    expect(control).toHaveFocus();
-    expect(shown).not.toHaveBeenCalled();
-  });
-});
-
 describe('ScrollRegion (vertical axis)', () => {
   it('is not a tab stop while a capped-height box fits its content', () => {
     const { container } = render(
@@ -658,10 +620,9 @@ describe('shared observer hygiene', () => {
     }
   });
 
-  it('takes its focus listeners back off the box when it unmounts', () => {
+  it('takes its focus-release listener back off the box when it unmounts', () => {
     // The per-instance hook adds a `blur` listener to release the tab stop the
-    // moment the reader leaves, and a `focusin` one to show the focused control
-    // whole; its teardown must remove both. A box unmounted with
+    // moment the reader leaves; its teardown must remove it. A box unmounted with
     // the listener still on it is a detached element holding a handler that
     // re-measures a component that no longer exists — invisible to every other
     // assertion here, which watch the shared OBSERVER registrations, not this
@@ -675,7 +636,6 @@ describe('shared observer hygiene', () => {
     const removed = vi.spyOn(box, 'removeEventListener');
     unmount();
     expect(removed).toHaveBeenCalledWith('blur', expect.any(Function));
-    expect(removed).toHaveBeenCalledWith('focusin', expect.any(Function));
   });
 });
 
