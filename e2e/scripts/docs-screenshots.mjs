@@ -516,7 +516,7 @@ async function frameKwargsEditor(page) {
 
 /** The web channel's words doors, keyed by a web route's identity. */
 const WEB_WORDS_DOORS = '/api/channels/web/words';
-/** The words the `web-words` frame stores on its route. */
+/** The words the frames of the gated route store on it. */
 const WEB_WORDS = {
   page: {
     entry_refused: { heading: 'Members only', text: 'Ask for a fresh link to join.' },
@@ -3933,10 +3933,15 @@ const AUTHED_PAGES = [
     // The entry-gate panel on the gated `relay` route: the "Require an entry code" box
     // ticked and the seeded `launch` code's row. Nondeterministic: the row's Created
     // instant is stamped when the runner mints the code, so it differs every run.
+    // The words section under it draws a line only while the route has no words; `web-words`
+    // stores them on this route, so they are stored first and both themes show the same.
     name: 'entry-gate',
     nondeterministic: true,
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} td:text-is("launch")`,
+    setup: async (page) => {
+      await storeWebWords(page, ENTRY_GATE_ROUTE);
+    },
   },
   {
     // The panel on the ungated `relay-open` route, which holds no code. A code an earlier
