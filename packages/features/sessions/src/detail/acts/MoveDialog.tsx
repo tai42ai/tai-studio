@@ -67,8 +67,9 @@ export function MoveDialog({
           />
         </Field>
         <p className="tai-muted" style={{ margin: 0 }}>
-          The instructions and skills are rebuilt from the chosen version. The workspace&apos;s
-          other files and the home stay.
+          The sandbox starts again in the chosen version&apos;s environment, with that
+          version&apos;s instructions and skills. The workspace&apos;s other files and the home
+          stay.
         </p>
       </div>
     </FormDialog>
