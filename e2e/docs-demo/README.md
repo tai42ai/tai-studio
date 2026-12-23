@@ -48,7 +48,6 @@ router plus the real plugins so no screen is empty:
 | session-open                                  | the seeded `assistant` agent, on the scripted kind; the runner also opens two sessions of it             |
 | session-detail                                | a forced running session: its reads, its event stream and the question it waits on                       |
 | session-expired                               | a forced expired session: its reads and its event stream                                                 |
-| session-calls-not-stored                      | a forced session whose log kept no call's arguments and no platform call's result                        |
 | presets                                       | two seeded presets of the reference plugin's echo tool and a seeded saved model call, `status_summary`   |
 | preset-model-call                             | the create-preset dialog filled over the live `model_call` tool                                          |
 | dashboard                                     | the seeded `docs_demo_monitoring` backend (real trend + by-model)                                        |

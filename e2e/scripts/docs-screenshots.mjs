@@ -77,9 +77,6 @@
  *                  its workspace (forced reads and a forced event stream).
  *   - session-expired — the page of an expired session: the line that says why it expired and
  *                  what is left of it, and its workspace, its files there to download (forced).
- *   - session-calls-not-stored — the page of a session whose turn holds a call whose arguments
- *                  its log did not keep and a platform call whose result it did not keep: each
- *                  card's "not stored" line (forced reads and a forced event stream).
  *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
  *                  `studio_demo_echo` presets and the seeded saved model call, the master
@@ -1005,53 +1002,6 @@ const EXPIRED_SESSION_EVENTS = [
     event: 'session.expired',
     data: { expires_at: EXPIRED_SESSION.expires_at, cause: EXPIRED_SESSION.expiry_cause },
   },
-];
-
-/** The session of the `session-calls-not-stored` frame: its one turn has ended. */
-const CALLS_SESSION = {
-  ...RUNNING_SESSION,
-  id: 'ses-relay-calls',
-  state: 'idle',
-  open_work: {},
-};
-
-/** One turn whose log kept neither a call's arguments nor a platform call's result. */
-const CALLS_SESSION_EVENTS = [
-  openedEvent(CALLS_SESSION),
-  lineMessage('in-1', 'Post the relay-1 note to the team.'),
-  { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
-  { event: 'tool.call', turn: 1, data: { call_id: 'call-1', name: 'read_alerts' } },
-  {
-    event: 'tool.result',
-    turn: 1,
-    data: {
-      call_id: 'call-1',
-      name: 'read_alerts',
-      ok: true,
-      result: 'relay-1 recovered at 09:12',
-    },
-  },
-  {
-    event: 'bridge.call',
-    turn: 1,
-    data: {
-      call_id: 'call-2',
-      name: 'studio_demo_echo',
-      arguments: { message: 'relay-1 recovered at 09:12 and is healthy.' },
-    },
-  },
-  {
-    event: 'bridge.result',
-    turn: 1,
-    data: { call_id: 'call-2', name: 'studio_demo_echo', ok: true, cost_usd: 0.0021 },
-  },
-  { event: 'message.final', turn: 1, data: { text: 'Posted the relay-1 note to the team.' } },
-  {
-    event: 'usage',
-    turn: 1,
-    data: { input_tokens: 1280, output_tokens: 88, cost_usd: 0.0104 },
-  },
-  { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 3100 } },
 ];
 
 /** The root of the sessions' workspaces. */
@@ -3026,20 +2976,6 @@ const AUTHED_PAGES = [
     wait: 'p[role="status"]:has-text("Expired")',
     setup: (page) => stubSessionPage(page, EXPIRED_SESSION, EXPIRED_SESSION_EVENTS),
     action: (page) => settleSessionPage(page, EXPIRED_SESSION),
-  },
-  {
-    // A session's page whose turn holds a call its log kept no arguments of and a platform
-    // call its log kept no result of: each card says what was not stored.
-    name: 'session-calls-not-stored',
-    path: `/sessions?session=${CALLS_SESSION.id}`,
-    wait: 'span:has-text("Result not stored")',
-    setup: (page) => stubSessionPage(page, CALLS_SESSION, CALLS_SESSION_EVENTS),
-    action: async (page) => {
-      await page
-        .getByText('Arguments not stored', { exact: true })
-        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
-      await settleSessionPage(page, CALLS_SESSION);
-    },
   },
   // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
   // core always registers its doors, so the first row is the settled signal.
