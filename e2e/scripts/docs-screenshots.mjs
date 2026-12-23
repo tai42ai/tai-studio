@@ -3689,12 +3689,14 @@ const AUTHED_PAGES = [
   },
   {
     // The Your connections section while a row's share with everyone is in flight: the
-    // row's actions trigger reads "Sharing…". The share is held unanswered.
+    // row's actions trigger reads "Sharing…". The session acts as the row's owner, and the
+    // share is held unanswered.
     name: 'connections-sharing',
     path: '/connections',
     wait: 'text=Shared connections',
     setup: async (page) => {
       await stubConnectionsScene(page);
+      await stubSessionFields(page, { owner_user_id: 'alice' });
       await holdPostForPageLife(page, '/api/connections/conn-files/share');
     },
     action: (page) =>
