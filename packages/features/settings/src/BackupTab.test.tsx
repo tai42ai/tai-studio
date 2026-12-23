@@ -1,10 +1,13 @@
-import { type ApiClient, type BackupImportReport, schemas } from '@tai42/api-client';
+import { type ApiClient, ApiError, type BackupImportReport } from '@tai42/api-client';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 import { BackupTab } from './BackupTab';
 import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
+import { useBackupImport } from './use-backup-import';
 
 function sectionsFixture(): { name: string; secret: boolean }[] {
   return [
@@ -53,10 +56,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** The tab under the page's import. */
+function BackupTabOnPage({ readOnly }: { readonly readOnly: boolean }): ReactNode {
+  return <BackupTab readOnly={readOnly} backupImport={useBackupImport()} />;
+}
+
 describe('BackupTab', () => {
+  it("keeps the sections and the chosen ones over a failed re-read, said on the screen's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
+      client: baseStub({
+        listBackupSections: vi.fn(() =>
+          down
+            ? Promise.reject(new ApiError('sections down', 502))
+            : Promise.resolve(sectionsFixture()),
+        ),
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'env' }));
+    down = true;
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh settings: sections down'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'env' })).toBeChecked();
+  });
+
   it('defaults secret sections unchecked and warns when one is checked', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -88,7 +118,7 @@ describe('BackupTab', () => {
     // the download wiring is still asserted for real via the captured anchor.
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const appendChild = vi.spyOn(document.body, 'appendChild');
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ exportBackup }),
       projection: fullProjection(),
     });
@@ -107,6 +137,20 @@ describe('BackupTab', () => {
     expect(anchor?.download).toMatch(/^tai-backup-.*\.json$/);
   });
 
+  it('keeps the focus on Export backup while the export runs, and asks for it once', async () => {
+    const user = userEvent.setup();
+    const exportBackup = vi.fn(() => new Promise<never>(() => undefined));
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
+      client: baseStub({ exportBackup }),
+      projection: fullProjection(),
+    });
+    await screen.findByRole('checkbox', { name: 'manifest' });
+    const button = screen.getByRole('button', { name: 'Export backup' });
+    await user.click(button);
+    await pressHeld(button);
+    expect(exportBackup).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the download and names each section the export dropped with its message', async () => {
     const user = userEvent.setup();
     const exported = {
@@ -122,7 +166,7 @@ describe('BackupTab', () => {
       Promise.resolve(new Blob([JSON.stringify(exported)], { type: 'application/json' })),
     );
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ exportBackup }),
       projection: fullProjection(),
     });
@@ -180,7 +224,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -197,50 +241,6 @@ describe('BackupTab', () => {
     }
     expect(within(errorRow).getByText('env var rejected')).toBeInTheDocument();
     expect(screen.getByTestId('report-row-manifest')).toBeInTheDocument();
-  });
-
-  it('shows the API keys an access-control restore minted, from the reply as the server sends it', async () => {
-    const user = userEvent.setup();
-    // The server reply: every report field present, the minted keys in the open `details`.
-    const report = schemas.backupImportReport.parse({
-      ok: true,
-      sections: {
-        access_control: {
-          created: 1,
-          updated: 0,
-          skipped: 0,
-          errors: [],
-          details: {
-            skipped_existing: 0,
-            new_api_keys: [
-              { user_id: 'svc-alpha', description: 'Relay key', api_key: 'tai-minted-alpha' },
-            ],
-          },
-          fanout: null,
-          recycle: null,
-          awaiting_respawn: [],
-        },
-      },
-    });
-    const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
-      client: baseStub({ importBackup }),
-      projection: fullProjection(),
-    });
-
-    await screen.findByRole('button', { name: 'Choose backup file' });
-    await uploadBackup(user);
-    await user.click(await screen.findByRole('button', { name: 'Import selected' }));
-
-    await screen.findByTestId('report-row-access_control');
-    expect(
-      screen.getByText(
-        'New API keys were minted during restore — copy them now, they cannot be retrieved again.',
-      ),
-    ).toBeInTheDocument();
-    const minted = screen.getByTestId('minted-svc-alpha');
-    expect(within(minted).getByText('svc-alpha — Relay key')).toBeInTheDocument();
-    expect(within(minted).getByText('tai-minted-alpha')).toBeInTheDocument();
   });
 
   it('escapes untrusted per-section error strings', async () => {
@@ -264,7 +264,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -298,7 +298,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -371,7 +371,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -445,7 +445,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -513,7 +513,7 @@ describe('BackupTab', () => {
       },
     };
     const importBackup = vi.fn().mockResolvedValue(report);
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -529,7 +529,7 @@ describe('BackupTab', () => {
 
   it('fronts the import surface with a danger-zone note and a danger restore button', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -545,7 +545,7 @@ describe('BackupTab', () => {
   });
 
   it('hides the danger zone in read-only mode', async () => {
-    renderWithProviders(<BackupTab readOnly />, {
+    renderWithProviders(<BackupTabOnPage readOnly />, {
       client: baseStub(),
       projection: fullProjection(),
     });
@@ -559,7 +559,7 @@ describe('BackupTab', () => {
   it('surfaces malformed JSON loudly and does not import', async () => {
     const user = userEvent.setup();
     const importBackup = vi.fn();
-    renderWithProviders(<BackupTab readOnly={false} />, {
+    renderWithProviders(<BackupTabOnPage readOnly={false} />, {
       client: baseStub({ importBackup }),
       projection: fullProjection(),
     });
@@ -578,7 +578,7 @@ describe('BackupTab', () => {
     });
 
     it('lists the sections and names both admin actions to a caller without them', async () => {
-      renderWithProviders(<BackupTab readOnly />, {
+      renderWithProviders(<BackupTabOnPage readOnly />, {
         client: baseStub(),
         projection: SECTIONS_ONLY,
       });
@@ -602,7 +602,7 @@ describe('BackupTab', () => {
     });
 
     it('keeps export and shows the mode sentence to an admin on a read-only deployment', async () => {
-      renderWithProviders(<BackupTab readOnly />, {
+      renderWithProviders(<BackupTabOnPage readOnly />, {
         client: baseStub(),
         projection: fullProjection(),
       });
@@ -613,7 +613,7 @@ describe('BackupTab', () => {
     });
 
     it('shows both actions to an admin on a writable deployment', async () => {
-      renderWithProviders(<BackupTab readOnly={false} />, {
+      renderWithProviders(<BackupTabOnPage readOnly={false} />, {
         client: baseStub(),
         projection: fullProjection(),
       });

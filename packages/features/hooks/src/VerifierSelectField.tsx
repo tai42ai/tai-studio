@@ -32,9 +32,9 @@ export function VerifierSelectField({
       error={submitted && verifierMissing && !catalogEmpty ? 'A verifier is required.' : undefined}
       // Only the Select branch claims the field's control id; the error and
       // empty branches render no labelable element, so `for` would dangle.
-      group={verifiersQuery.isError || catalogEmpty}
+      group={verifiersQuery.isLoadingError || catalogEmpty}
     >
-      {verifiersQuery.isError ? (
+      {verifiersQuery.isLoadingError ? (
         <ErrorState
           message={errorMessage(verifiersQuery.error)}
           onRetry={() => void verifiersQuery.refetch()}

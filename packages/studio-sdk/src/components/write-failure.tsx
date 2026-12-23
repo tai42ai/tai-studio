@@ -3,7 +3,7 @@
  * refusal because the answering worker holds no listing for an MCP server the write must
  * check (its start still in progress, or the server not loaded there) shows as
  * `McpListingRefusal`; any other failure shows its message in the loud `ErrorState`, beside
- * the recycle roll its reply carries.
+ * the recycle roll its reply carries, opening on "Could not <about>:" where `about` is given.
  */
 import type { ReactNode } from 'react';
 
@@ -18,16 +18,18 @@ export interface WriteFailureProps {
   readonly error: unknown;
   /** The name of the write that failed. */
   readonly scope: string;
+  /** What failed, named where its control is not beside the failure. */
+  readonly about?: string;
 }
 
-export function WriteFailure({ error, scope }: WriteFailureProps): ReactNode {
+export function WriteFailure({ error, scope, about }: WriteFailureProps): ReactNode {
   const api = useApi();
   const message = errorMessage(error);
   const refusal = mcpListingRefusalOf(api, error);
   if (refusal !== null) return <McpListingRefusal reason={refusal} message={message} />;
   return (
     <div className="tai-stack tai-stack-3">
-      <ErrorState message={message} />
+      <ErrorState message={about === undefined ? message : `Could not ${about}: ${message}`} />
       <FailedReplyOutcome error={error} scope={scope} />
     </div>
   );

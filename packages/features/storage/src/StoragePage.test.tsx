@@ -2,6 +2,7 @@
  * navigation, and the in-memory filter with its URL commit. */
 import type { ApiClient } from '@tai42/api-client';
 import type { RouteSearch, RouteToken } from '@tai42/studio-sdk';
+import { refocusWindow } from '@tai42/test-support';
 import { render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useMemo, useState } from 'react';
@@ -13,6 +14,7 @@ import {
   newQueryClient,
   renderWithProviders,
   StorageProviders,
+  storedFile,
 } from './test-utils';
 
 afterEach(() => {
@@ -93,7 +95,9 @@ describe('StoragePage', () => {
   it('renders the provider identity and the current-directory listing', async () => {
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'nested/b.bin'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('nested/b.bin')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client });
 
@@ -109,11 +113,32 @@ describe('StoragePage', () => {
     expect(within(table).queryByText('nested/b.bin')).not.toBeInTheDocument();
   });
 
+  it("keeps the listing over a failed re-read, said on the page's line under its header", async () => {
+    const client = stubClient({
+      getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+      listStorageResources: vi
+        .fn()
+        .mockResolvedValueOnce({ resources: [storedFile('a.txt')] })
+        .mockRejectedValue(new Error('listing down')),
+    });
+    renderPage(<StoragePage search={{}} />, { client });
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('a.txt')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText('Could not refresh storage: listing down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Storage' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(within(screen.getByRole('table')).getByText('a.txt')).toBeInTheDocument();
+  });
+
   it('navigates into a virtual folder to its members', async () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'nested/b.bin'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('nested/b.bin')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client });
 
@@ -129,7 +154,9 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'nested/b.bin'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('nested/b.bin')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client });
 
@@ -143,7 +170,9 @@ describe('StoragePage', () => {
   });
 
   it('filters the fetched id list in memory without refetching', async () => {
-    const list = vi.fn().mockResolvedValue({ resources: ['alpha.txt', 'beta.txt'] });
+    const list = vi.fn().mockResolvedValue({
+      resources: [storedFile('alpha.txt'), storedFile('beta.txt')],
+    });
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
       listStorageResources: list,
@@ -161,7 +190,9 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['alpha.txt', 'beta.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('alpha.txt'), storedFile('beta.txt')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client });
 
@@ -177,7 +208,9 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['Alpha.txt', 'beta.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('Alpha.txt'), storedFile('beta.txt')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client });
 
@@ -192,7 +225,9 @@ describe('StoragePage', () => {
   it('re-seeds the filter box when the url filter changes underneath it', async () => {
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'zulu.log'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('zulu.log')],
+      }),
     });
     const { rerender } = renderPage(<StoragePage search={{}} />, { client });
 
@@ -219,7 +254,9 @@ describe('StoragePage', () => {
   it('renders the no-match empty state when the filter excludes every resource', async () => {
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['alpha.txt', 'beta.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('alpha.txt'), storedFile('beta.txt')],
+      }),
     });
     renderPage(<StoragePage search={{ q: 'zzz' }} />, { client });
 
@@ -232,7 +269,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client, navigate });
 
@@ -246,7 +285,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client, navigate });
 
@@ -261,7 +302,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'zulu.log'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('zulu.log')],
+      }),
     });
     renderPage(<StoragePage search={{ q: 'zulu' }} />, { client, navigate });
 
@@ -278,7 +321,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['alpha.txt', 'beta.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('alpha.txt'), storedFile('beta.txt')],
+      }),
     });
     renderPage(<StoragePage search={{}} />, { client, navigate });
 
@@ -294,7 +339,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt')],
+      }),
     });
     renderPage(<StoragePage search={{ q: 'a.tx' }} />, { client, navigate });
 
@@ -310,7 +357,9 @@ describe('StoragePage', () => {
     const navigate = vi.fn();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt')],
+      }),
     });
     renderPage(<StoragePage search={{ q: ' a.tx ' }} />, { client, navigate });
 
@@ -326,7 +375,9 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'zulu.log'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt'), storedFile('zulu.log')],
+      }),
     });
     render(<LiveUrlStoragePage client={client} />);
 
@@ -361,7 +412,9 @@ describe('StoragePage', () => {
     const user = userEvent.setup();
     const client = stubClient({
       getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('a.txt')],
+      }),
       readStorageResource: vi.fn().mockResolvedValue({
         kind: 'text',
         id: 'a.txt',

@@ -5,6 +5,7 @@
  * Driven on the dialog directly.
  */
 import type { StateBinding } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -61,7 +62,9 @@ function sentBody(spy: StubApiClient['setConversationConfig']): { state_binding?
 
 describe('ConfigFormDialog — state binding section', () => {
   it('shows the binding section for an agent target on create', async () => {
-    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} />, { client: bindingClient() });
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+      client: bindingClient(),
+    });
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByRole('button', { name: 'Bind state (optional)' })).toBeInTheDocument();
   });
@@ -71,6 +74,7 @@ describe('ConfigFormDialog — state binding section', () => {
       <ConfigFormDialog
         initial={makeConfig({ target_kind: 'tool', target_name: 'lookup' })}
         onClose={vi.fn()}
+        onFailed={vi.fn()}
       />,
       { client: bindingClient() },
     );
@@ -80,7 +84,11 @@ describe('ConfigFormDialog — state binding section', () => {
 
   it('prefills the editor from the stored binding on edit', async () => {
     renderWithProviders(
-      <ConfigFormDialog initial={makeConfig({ state_binding: storedBinding })} onClose={vi.fn()} />,
+      <ConfigFormDialog
+        initial={makeConfig({ state_binding: storedBinding })}
+        onClose={vi.fn()}
+        onFailed={vi.fn()}
+      />,
       { client: bindingClient() },
     );
     const dialog = within(await screen.findByRole('dialog'));
@@ -105,6 +113,7 @@ describe('ConfigFormDialog — state binding on the wire', () => {
         <ConfigFormDialog
           initial={makeConfig({ state_binding: storedBinding })}
           onClose={vi.fn()}
+          onFailed={vi.fn()}
         />,
         { client },
       );
@@ -131,6 +140,7 @@ describe('ConfigFormDialog — state binding on the wire', () => {
         <ConfigFormDialog
           initial={makeConfig({ state_binding: storedBinding })}
           onClose={vi.fn()}
+          onFailed={vi.fn()}
         />,
         { client },
       );
@@ -154,6 +164,7 @@ describe('ConfigFormDialog — state binding on the wire', () => {
         <ConfigFormDialog
           initial={makeConfig({ state_binding: storedBinding })}
           onClose={vi.fn()}
+          onFailed={vi.fn()}
         />,
         { client },
       );
@@ -186,6 +197,7 @@ describe('ConfigFormDialog — state binding on the wire', () => {
         <ConfigFormDialog
           initial={makeConfig({ state_binding: storedBinding })}
           onClose={vi.fn()}
+          onFailed={vi.fn()}
         />,
         { client },
       );
@@ -210,6 +222,7 @@ describe('ConfigFormDialog — state binding field sources', () => {
       <ConfigFormDialog
         initial={makeConfig({ target_kind: 'tool', target_name: 'lookup' })}
         onClose={vi.fn()}
+        onFailed={vi.fn()}
       />,
       { client: toolClient },
     );
@@ -219,9 +232,12 @@ describe('ConfigFormDialog — state binding field sources', () => {
     unmount();
 
     const agentClient = bindingClient();
-    renderWithProviders(<ConfigFormDialog initial={makeConfig()} onClose={vi.fn()} />, {
-      client: agentClient,
-    });
+    renderWithProviders(
+      <ConfigFormDialog initial={makeConfig()} onClose={vi.fn()} onFailed={vi.fn()} />,
+      {
+        client: agentClient,
+      },
+    );
     await screen.findByRole('dialog');
     expect(agentClient.getToolSchema).not.toHaveBeenCalled();
   });
@@ -230,7 +246,7 @@ describe('ConfigFormDialog — state binding field sources', () => {
 describe('ConfigFormDialog — state binding catalogs and inheritance', () => {
   it('lists the stored templates once a storage backend is present', async () => {
     const listTemplates = vi.fn().mockResolvedValue([]);
-    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} />, {
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
       client: bindingClient({
         getStorageInfo: vi.fn().mockResolvedValue({ present: true }),
         listTemplates,
@@ -250,6 +266,7 @@ describe('ConfigFormDialog — state binding catalogs and inheritance', () => {
           state_binding: storedBinding,
         })}
         onClose={vi.fn()}
+        onFailed={vi.fn()}
       />,
       {
         client: bindingClient({
@@ -275,15 +292,55 @@ describe('ConfigFormDialog — state binding catalogs and inheritance', () => {
     );
     expect(await screen.findByText('Overrides the preset’s subject')).toBeInTheDocument();
   });
+
+  it("keeps the edited binding over a failed re-read of its states, said on the dialog's line", async () => {
+    const listStates = vi
+      .fn()
+      .mockResolvedValueOnce([{ name: 'counters' }, { name: 'tally' }])
+      .mockRejectedValue(new Error('states down'));
+    renderWithProviders(
+      <ConfigFormDialog
+        initial={makeConfig({ state_binding: storedBinding })}
+        onClose={vi.fn()}
+        onFailed={vi.fn()}
+      />,
+      { client: bindingClient({ listStates }) },
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await waitFor(() => {
+      expect(listStates).toHaveBeenCalledTimes(1);
+    });
+    refocusWindow();
+    expect(await dialog.findByText('Could not refresh this form: states down')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Bind state (optional)' })).toBeInTheDocument();
+  });
 });
 
 describe('ConfigFormDialog — target picked on create', () => {
+  it("says a failed re-read of the tool descriptions on the dialog's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listToolTags = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValue(new Error('tags down'));
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+      client: bindingClient({ listToolTags }),
+    });
+    const dialog = within(await screen.findByRole('dialog'));
+    await pickOption(user, 'Target kind', 'Tool');
+    await waitFor(() => {
+      expect(listToolTags).toHaveBeenCalledTimes(1);
+    });
+    refocusWindow();
+    expect(await dialog.findByText('Could not refresh this form: tags down')).toBeInTheDocument();
+  });
+
   it(
     "reads no tool schema while the tool is searched, and the chosen tool's once picked",
     async () => {
       const user = userEvent.setup({ delay: null });
       const client = bindingClient();
-      renderWithProviders(<ConfigFormDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, { client });
       const dialog = within(await screen.findByRole('dialog'));
       await user.click(dialog.getByRole('button', { name: 'Bind state (optional)' }));
 
@@ -304,7 +361,9 @@ describe('ConfigFormDialog — target picked on create', () => {
 
   it('clears the chosen name when the target kind changes', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} />, { client: bindingClient() });
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+      client: bindingClient(),
+    });
     await screen.findByRole('dialog');
 
     await pickOption(user, 'Target kind', 'Tool');
@@ -329,7 +388,11 @@ describe('ConfigFormDialog — when a bound update applies', () => {
       ],
     };
     renderWithProviders(
-      <ConfigFormDialog initial={makeConfig({ state_binding: binding })} onClose={vi.fn()} />,
+      <ConfigFormDialog
+        initial={makeConfig({ state_binding: binding })}
+        onClose={vi.fn()}
+        onFailed={vi.fn()}
+      />,
       { client: bindingClient() },
     );
     const dialog = within(await screen.findByRole('dialog'));

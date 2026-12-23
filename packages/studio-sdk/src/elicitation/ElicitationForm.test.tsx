@@ -1,7 +1,10 @@
+import type { ApiClient } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApiProvider } from '../hooks/useApi';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import type { JsonSchema } from '../schema-form/types';
 import { ElicitationForm } from './ElicitationForm';
 
@@ -60,17 +63,31 @@ describe('ElicitationForm', () => {
     expect(within(actions as HTMLElement).getByRole('button', { name: 'Cancel' })).toBeVisible();
   });
 
-  it('disables both actions while an answer is in flight', () => {
-    render(
+  it('keeps the focus on Submit while an answer is in flight, and submits once', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const form = (busy: boolean) => (
       <ElicitationForm
         message="Where to?"
         schema={schema}
-        onSubmit={vi.fn()}
+        onSubmit={onSubmit}
         onCancel={vi.fn()}
-        busy
-      />,
+        busy={busy}
+      />
     );
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    const { rerender } = render(form(false));
+    await user.type(screen.getByRole('textbox', { name: 'City' }), 'London');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    submit.focus();
+    await user.keyboard('{Enter}');
+    rerender(form(true));
+
+    expect(submit).not.toHaveAttribute('disabled');
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveAccessibleName('Submitting…');
+    expect(submit).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
   });
 
@@ -81,5 +98,25 @@ describe('ElicitationForm', () => {
     expect(screen.getByText('Where to?')).toBeVisible();
     expect(screen.getByRole('textbox', { name: 'City' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Submit' })).toHaveAccessibleName('Submit');
+  });
+
+  it('holds its submit while a field of the answer is not ready', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <ApiProvider value={{} as ApiClient}>
+        <ElicitationForm message="m" schema={ATTACHMENTS_ONLY_SCHEMA} onSubmit={onSubmit} />
+      </ApiProvider>,
+    );
+    const entry = await refuseTypedEntry(user);
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).not.toHaveAttribute('disabled');
+    await user.click(submit);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(entry);
+    await user.click(submit);
+    expect(onSubmit).toHaveBeenCalledWith({});
   });
 });

@@ -1,19 +1,20 @@
 /**
  * The create-key dialog: collects user_id, description, scopes (or Full access) and
  * policy fields, refuses before sending what the server would refuse, mints a new
- * key, and hands the raw `sk-…` string back to the caller exactly once before
- * clearing the form and mutation state.
+ * key, and hands the raw `sk-…` string back to the caller exactly once. The answer
+ * is the key's only showing, so the dialog cannot be left while the create runs.
  */
-import type { ApiClient, MeProjection, PrincipalRef } from '@tai42/api-client';
+import type { MeProjection, PrincipalRef } from '@tai42/api-client';
 import {
   Button,
   Dialog,
   errorMessage,
   ErrorState,
   isFullProjection,
-  Spinner,
   useApi,
   useCapabilities,
+  useNavigationGuard,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -27,12 +28,12 @@ import {
   formStyle,
   ownerLineStyle,
 } from './api-keys-styles';
-import { keyFormError, keyScopes } from './key-form-rules';
-import { KEY_USER_ID_LABEL, KeyFormFields } from './KeyFormFields';
+import { type CreateKeyBody, createKeyRequest } from './create-key-request';
+import { KeyFormFields } from './KeyFormFields';
+import { KeyOwnerPicker } from './KeyOwnerPicker';
 import { tokensPayloadKey } from './keys';
 import type { PolicyFields } from './policy-data';
 import { PolicySection } from './PolicySection';
-import { PrincipalPicker } from './PrincipalPicker';
 
 export const PRINCIPAL_HINT =
   "Required. Who owns the key: yourself, or a service principal for automation. The key never reaches past its owner's access.";
@@ -48,11 +49,15 @@ function KeyOwnerField({
   projection,
   owner,
   onOwnerChange,
+  onOwed,
+  onFailed,
 }: {
   readonly isAdmin: boolean;
   readonly projection: MeProjection | null;
   readonly owner: PrincipalRef | null;
   readonly onOwnerChange: (owner: PrincipalRef | null) => void;
+  readonly onOwed: (text: string) => void;
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   return (
     <div>
@@ -62,11 +67,13 @@ function KeyOwnerField({
           <p id={PRINCIPAL_HINT_ID} className="tai-field-hint" style={fieldHintStyle}>
             {PRINCIPAL_HINT}
           </p>
-          <PrincipalPicker
+          <KeyOwnerPicker
             selfPrincipal={projection.principal ?? null}
             value={owner}
             describedBy={PRINCIPAL_HINT_ID}
             onChange={onOwnerChange}
+            onOwed={onOwed}
+            onFailed={onFailed}
           />
         </>
       ) : (
@@ -80,18 +87,24 @@ function KeyOwnerField({
 }
 
 export function CreateKeyDialog({
-  open,
-  onOpenChange,
   scopeIds,
   fullAccessAvailable,
   onMinted,
+  onOwed,
+  onFailed,
+  onClose,
 }: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
   readonly scopeIds: readonly string[];
   /** Whether the caller may grant Full access (the universal scope). */
   readonly fullAccessAvailable: boolean;
+  /** The key was minted: the host closes the dialog. */
   readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
+  /** Told the server's text of a principal the owner picker created whose create did not finish,
+   *  once the dialog is gone. */
+  readonly onOwed: (text: string) => void;
+  /** Told a principal's refused create in the owner picker whose form is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -108,80 +121,46 @@ export function CreateKeyDialog({
   // The principal that will own the minted key: the caller's own principal by
   // default (self-ownership), swapped by the admin picker to a service principal.
   const [owner, setOwner] = useState<PrincipalRef | null>(projection?.principal ?? null);
-  // Remount the policy section (resetting its internal editors) on each open.
-  const [policyNonce, setPolicyNonce] = useState(0);
-
-  const clearForm = (): void => {
-    setUserId('');
-    setDescription('');
-    setSelected(new Set());
-    setFullAccess(false);
-    setPolicyFields({});
-    setConditionTestFailed(false);
-    setFormError(null);
-    setOwner(projection?.principal ?? null);
-    setPolicyNonce((n) => n + 1);
-  };
-
   const mutation = useMutation({
-    mutationFn: (body: Parameters<ApiClient['createApiKey']>[0]) => api.createApiKey(body),
-    onSuccess: (apiKey) => {
+    mutationFn: ({ body }: { readonly body: CreateKeyBody; readonly owner: PrincipalRef | null }) =>
+      api.createApiKey(body),
+    onSuccess: (apiKey, sent) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
-      onMinted(apiKey, owner);
-      // Clear the form AND the mutation so the minted `sk-…` key never lingers in
-      // `mutation.data` past this dialog's lifetime and the next open starts blank.
-      clearForm();
-      mutation.reset();
-      onOpenChange(false);
+      onMinted(apiKey, sent.owner);
     },
   });
-
-  const reset = (): void => {
-    clearForm();
-    mutation.reset();
-  };
+  useNavigationGuard(mutation.isPending, () => false);
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     setFormError(null);
-    if (userId.trim().length === 0) {
-      setFormError(`${KEY_USER_ID_LABEL} is required.`);
-      return;
-    }
-    // An admin names the owning principal (self by default); a non-admin sends none
-    // and the server forces self-ownership. A cleared admin picker blocks the mint.
-    if (isAdmin && owner === null) {
-      setFormError('Choose the principal that owns this key.');
-      return;
-    }
-    const scopes = keyScopes(fullAccess, selected);
-    const refusal = keyFormError({
+    const request = createKeyRequest({
+      userId,
       description,
-      scopes,
-      condition: policyFields.condition,
-      fullAccessOffered: fullAccessAvailable,
+      fullAccess,
+      selected,
+      policyFields,
+      isAdmin,
+      owner,
+      fullAccessAvailable,
     });
-    if (refusal !== null) {
-      setFormError(refusal);
+    if ('refusal' in request) {
+      setFormError(request.refusal);
       return;
     }
     // A failed condition Test does NOT block save — the server re-validates at
     // enforcement; a non-blocking warning next to Save is the only signal.
-    mutation.mutate({
-      user_id: userId,
-      description,
-      scopes,
-      ...(isAdmin && owner !== null ? { owner_user_id: owner.user_id } : {}),
-      ...policyFields,
-    });
+    mutation.mutate({ body: request.body, owner });
   };
 
   return (
     <Dialog
       title="Create API key"
-      open={open}
+      open
+      dismissable={!mutation.isPending}
       onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
+        if (!next) onClose();
       }}
     >
       <div style={formStyle}>
@@ -190,6 +169,8 @@ export function CreateKeyDialog({
           projection={projection}
           owner={owner}
           onOwnerChange={setOwner}
+          onOwed={onOwed}
+          onFailed={onFailed}
         />
         <KeyFormFields
           userId={userId}
@@ -204,7 +185,6 @@ export function CreateKeyDialog({
           onFullAccessChange={setFullAccess}
         />
         <PolicySection
-          key={policyNonce}
           idPrefix="create-key"
           onChange={setPolicyFields}
           onConditionTestFailedChange={setConditionTestFailed}
@@ -223,17 +203,16 @@ export function CreateKeyDialog({
         </p>
       ) : null}
       <div style={dialogActionsStyle}>
-        <Button
-          type="button"
-          onClick={() => {
-            reset();
-            onOpenChange(false);
-          }}
-        >
+        <Button type="button" onClick={onClose} disabled={mutation.isPending}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={mutation.isPending} onClick={submit}>
-          {mutation.isPending ? <Spinner label="Creating" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={mutation.isPending}
+          pendingLabel="Creating"
+        >
           Create
         </Button>
       </div>

@@ -3,16 +3,7 @@
  * (secret ones start unchecked) and downloads the backup file; a caller without it
  * sees the sections listed read-only and a status line naming the access it needs.
  */
-import {
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  errorMessage,
-  ErrorState,
-  Spinner,
-  useApi,
-} from '@tai42/studio-sdk';
+import { Badge, Button, Card, Checkbox, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -149,12 +140,13 @@ export function ExportCard({
       <Button
         type="button"
         variant="primary"
-        disabled={selected.size === 0 || mutation.isPending}
+        disabled={selected.size === 0}
+        pending={mutation.isPending}
+        pendingLabel="Exporting"
         onClick={() => {
           mutation.mutate([...selected]);
         }}
       >
-        {mutation.isPending ? <Spinner label="Exporting" /> : null}
         Export backup
       </Button>
     </Card>

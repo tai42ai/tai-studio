@@ -6,7 +6,7 @@ import type { Transport } from './transport';
 export function capabilitiesGetMe(t: Transport) {
   const { req } = t;
   return {
-    // The derived (path, method) surface + tools/agents the caller can reach
+    // The derived (path, method) surface + tools the caller can reach
     // right now — the projection the Studio filters its nav and pages on.
     getMe: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_auth_me.path, s.meProjection, { signal }),

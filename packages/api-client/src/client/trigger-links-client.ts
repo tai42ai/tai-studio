@@ -1,6 +1,7 @@
 /** Trigger-link mint, listing and revoke sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -13,7 +14,8 @@ import type { Transport } from './transport';
 export interface TriggerLinkCreateBody {
   readonly topic: string;
   readonly name?: string;
-  readonly execution_key: string;
+  /** The key a fire runs as; omitted, the link runs as its owner. */
+  readonly runs_as?: string;
   // The link is a token door; this is its only auth knob (token → token+api_key).
   readonly require_api_key: boolean;
   readonly ttl_seconds: number | null;
@@ -33,7 +35,7 @@ export function triggerLinksClient(t: Transport) {
         body: {
           topic: body.topic,
           name: body.name,
-          execution_key: body.execution_key,
+          runs_as: body.runs_as,
           require_api_key: body.require_api_key,
           ttl_seconds: body.ttl_seconds,
           tool_kwargs: body.tool_kwargs,
@@ -50,6 +52,18 @@ export function triggerLinksClient(t: Transport) {
         {
           method: 'DELETE',
         },
+      ),
+    shareTriggerLink: (name: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_hooks_trigger_links_name_share.path, { name }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareTriggerLink: (name: string) =>
+      req(
+        buildPath(apiRoutes.post_api_hooks_trigger_links_name_unshare.path, { name }),
+        sharedRecord,
+        { method: 'POST' },
       ),
   };
 }

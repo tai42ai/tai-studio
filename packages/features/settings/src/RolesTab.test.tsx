@@ -6,8 +6,22 @@
  * mixed group too), the reserved-admin read-only guard, the save-as-grant-map flow,
  * and the read-only effective-access view.
  */
-import type { ApiClient, AuthRoute, RoleBody, RoleGrants } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  type ApiClient,
+  ApiError,
+  type AuthRoute,
+  type RoleBody,
+  type RoleGrants,
+} from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import {
+  cancelDialog,
+  heldWrite,
+  refocusWindow,
+  settleReads,
+  unheldLineEnds,
+} from '@tai42/test-support';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -200,9 +214,52 @@ describe('RolesTab helpers', () => {
 // -- rendered surface --------------------------------------------------------
 
 describe('RolesTab', () => {
+  it("keeps the tab, the open create dialog and its draft over a failed re-read, said on the screen's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const listRoles = vi.fn(() =>
+      down ? Promise.reject(new ApiError('roles down', 502)) : Promise.resolve([role()]),
+    );
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], { listRoles }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Create role' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Role name'), 'auditor');
+    down = true;
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh settings: roles down')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByLabelText('Role name')).toHaveValue('auditor');
+  });
+
+  it('walls the tab with the server text when its opening read fails', async () => {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], {
+        listRoles: vi.fn(() => Promise.reject(new ApiError('roles down', 502))),
+      }),
+    });
+    expect(await screen.findByText('roles down')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it.each([
+    ['invites to create one', false, 1],
+    ['invites to nothing where the tab is read-only', true, 0],
+  ])('an empty list of roles %s', async (_name, readOnly, invitations) => {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={readOnly} />, {
+      client: baseStub([]),
+    });
+    expect(await screen.findByText('No roles')).toBeInTheDocument();
+    expect(screen.queryAllByText('Create a role to grant per-feature access.')).toHaveLength(
+      invitations,
+    );
+    expect(screen.queryAllByRole('button', { name: 'Create role' })).toHaveLength(invitations);
+  });
+
   it('renders one tri-state selector per grantable group, none for a group no level governs', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'editor');
@@ -238,7 +295,7 @@ describe('RolesTab', () => {
   it('lists a public-only group without a level and badges public routes in a mixed group', async () => {
     const user = userEvent.setup();
     const updateRole = vi.fn(() => Promise.resolve(role({ grants: { tools: 'read' } })));
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
     });
     await selectRole(user, 'editor');
@@ -273,7 +330,7 @@ describe('RolesTab', () => {
 
   it('seeds the selector from the role grant map', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'editor');
@@ -287,7 +344,7 @@ describe('RolesTab', () => {
   it('setting a group to a level and saving PUTs the whole grant map', async () => {
     const user = userEvent.setup();
     const updateRole = vi.fn(() => Promise.resolve(role({ grants: { tools: 'read' } })));
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })], { updateRole }),
     });
     await selectRole(user, 'editor');
@@ -301,9 +358,31 @@ describe('RolesTab', () => {
     });
   });
 
+  it('after a refused role create, a create blocked by a blank name shows that error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = "role 'auditor' already exists";
+    const createRole = vi.fn(() => Promise.reject(new ApiError(refusal, 409)));
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role()], { createRole }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create role' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Role name'), 'auditor');
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+    expect(await dialog.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(dialog.getByLabelText('Role name'));
+    await user.click(dialog.getByRole('button', { name: 'Create' }));
+
+    expect(await dialog.findByText('A role name is required.')).toBeInTheDocument();
+    expect(dialog.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createRole).toHaveBeenCalledOnce();
+  });
+
   it('disables the grant editor for the reserved admin role and hides its delete', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([adminRole, role({ grants: { tools: 'write' } })]),
     });
     await selectRole(user, 'admin');
@@ -318,7 +397,7 @@ describe('RolesTab', () => {
     const user = userEvent.setup();
     // A `write` grant under a `viewer` base: the per-tag level is shown as-is and the
     // ceiling that caps it is surfaced as the role's tier badge (no client re-compute).
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([
         role({ name: 'reporter', base_tier: 'viewer', grants: { tools: 'write' } }),
       ]),
@@ -336,11 +415,47 @@ describe('RolesTab', () => {
 
   it('renders the reserved admin with an un-lockable full-access note in the effective view', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<RolesTab readOnly={false} />, { client: baseStub([adminRole]) });
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([adminRole]),
+    });
     await selectRole(user, 'admin');
     expect(
       screen.getByText(/reaches every feature group — full access, un-lockable/),
     ).toBeInTheDocument();
+  });
+
+  it("keeps a role's versions over a failed re-read, said on the history dialog's line", async () => {
+    const user = userEvent.setup();
+    let down = false;
+    const listRoleVersions = vi.fn(() =>
+      down
+        ? Promise.reject(new ApiError('history down', 502))
+        : Promise.resolve({
+            versions: [
+              {
+                version: 1,
+                body: role(),
+                tags: [],
+                created_at: '2026-07-21T00:00:01Z',
+                is_current: true,
+              },
+            ],
+            audit: [],
+          }),
+    );
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role()], { listRoleVersions }),
+    });
+    await selectRole(user, 'editor');
+    await user.click(screen.getByRole('button', { name: 'Version history for editor' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('version-row-1')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh role versions — editor: history down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('version-row-1')).toBeInTheDocument();
   });
 
   it('re-seeds the grant editor after an external rollback (never re-PUTs the stale map)', async () => {
@@ -374,7 +489,7 @@ describe('RolesTab', () => {
       grants = { tools: 'read' };
       return Promise.resolve(role({ grants }));
     });
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([], { listRoles, listRoleVersions, rollbackRole }),
     });
     await selectRole(user, 'editor');
@@ -393,9 +508,8 @@ describe('RolesTab', () => {
       expect(rollbackRole).toHaveBeenCalledWith('editor', 1);
     });
 
-    // Dismiss the confirm sub-dialog then the history dialog so the underlying editor is
-    // no longer aria-hidden (the rollback has already fired and invalidated the list).
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    // The landed rollback closes its confirm; dismiss the history dialog so the underlying
+    // editor is no longer aria-hidden.
     await user.click(await screen.findByRole('button', { name: 'Close' }));
 
     // The editor now reflects the rolled-back grants — NOT the pre-rollback draft.
@@ -403,7 +517,7 @@ describe('RolesTab', () => {
       const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
       expect(within(tools).getByRole('radio', { name: 'read' })).toBeChecked();
     });
-    // ...and it is not dirty (the baseline moved with it), so Save is disabled — the
+    // ...and it is not dirty (the baseline moved with it), so Save takes no press — the
     // stale pre-rollback map can never be re-PUT over the restored one.
     expect(screen.getByRole('button', { name: 'Save grants' })).toBeDisabled();
   });
@@ -420,7 +534,7 @@ describe('RolesTab', () => {
       grants = body.grants;
       return Promise.resolve(role({ grants }));
     });
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([], { listRoles, updateRole }),
     });
     await selectRole(user, 'editor');
@@ -428,7 +542,8 @@ describe('RolesTab', () => {
     const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
     await user.click(within(tools).getByRole('radio', { name: 'read' }));
     const save = screen.getByRole('button', { name: 'Save grants' });
-    await user.click(save);
+    save.focus();
+    await user.keyboard('{Enter}');
 
     // The refetched baseline moved with the save, so the editor reads clean again.
     await waitFor(() => {
@@ -442,16 +557,189 @@ describe('RolesTab', () => {
     // The very button the operator pressed is still the one on screen, still focused.
     expect(screen.getByRole('button', { name: 'Save grants' })).toBe(save);
     expect(save).toHaveFocus();
+    expect(save).not.toHaveAttribute('disabled');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(updateRole).toHaveBeenCalledOnce();
+  });
+
+  describe('a level picked while the list is read again after a save', () => {
+    const saved = role({ grants: { tools: 'read', config: 'none', hooks: 'none' } });
+
+    async function saveThenPick() {
+      const user = userEvent.setup();
+      const reread = deferred<RoleBody[]>();
+      const listRoles = vi
+        .fn(() => Promise.resolve([saved]))
+        .mockResolvedValueOnce([role({ grants: { tools: 'write' } })])
+        .mockReturnValueOnce(reread.promise);
+      renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+        client: baseStub([], { listRoles, updateRole: vi.fn().mockResolvedValue(saved) }),
+      });
+      await selectRole(user, 'editor');
+      const level = (group: string): HTMLElement =>
+        within(screen.getByRole('group', { name: group })).getByRole('radio', {
+          name: 'read',
+        });
+      await user.click(level('tools'));
+      await user.click(screen.getByRole('button', { name: 'Save grants' }));
+      await waitFor(() => {
+        expect(listRoles).toHaveBeenCalledTimes(2);
+      });
+      await settleReads();
+      await user.click(level('config'));
+      return { reread, listRoles, level };
+    }
+
+    it('stands once it lands', async () => {
+      const { reread, level } = await saveThenPick();
+      await act(async () => {
+        reread.resolve([saved]);
+        await reread.promise;
+      });
+      await settleReads();
+      expect(level('config')).toBeChecked();
+      expect(level('tools')).toBeChecked();
+    });
+
+    it('stands over a re-read that failed, and over the next good one', async () => {
+      const { reread, listRoles, level } = await saveThenPick();
+      await act(async () => {
+        reread.reject(new ApiError('bad gateway', 502));
+        await reread.promise.catch(() => undefined);
+      });
+      await settleReads();
+      refocusWindow();
+      await settleReads();
+      expect(listRoles).toHaveBeenCalledTimes(3);
+      expect(level('config')).toBeChecked();
+      expect(level('tools')).toBeChecked();
+    });
+  });
+
+  it('puts a saved role in place of itself alone in the list', async () => {
+    const user = userEvent.setup();
+    const listRoles = vi
+      .fn(() => new Promise<RoleBody[]>(() => undefined))
+      .mockResolvedValueOnce([
+        role({ grants: { tools: 'write' } }),
+        role({ name: 'reviewer', grants: { tools: 'none' } }),
+      ]);
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], {
+        listRoles,
+        updateRole: vi.fn().mockResolvedValue(role({ grants: { tools: 'read' } })),
+      }),
+    });
+    await selectRole(user, 'editor');
+    const toolsLevel = (name: string): HTMLElement =>
+      within(screen.getByRole('group', { name: 'tools' })).getByRole('radio', { name });
+    await user.click(toolsLevel('read'));
+    await user.click(screen.getByRole('button', { name: 'Save grants' }));
+    await waitFor(() => {
+      expect(listRoles).toHaveBeenCalledTimes(2);
+    });
+    await settleReads();
+
+    await selectRole(user, 'reviewer');
+    expect(toolsLevel('none')).toBeChecked();
+    await selectRole(user, 'editor');
+    expect(toolsLevel('read')).toBeChecked();
+  });
+
+  it('holds the levels while a save runs', async () => {
+    const user = userEvent.setup();
+    const write = heldWrite();
+    const stored = role({ grants: { tools: 'read' } });
+    const listRoles = vi
+      .fn(() => Promise.resolve([stored]))
+      .mockResolvedValueOnce([role({ grants: { tools: 'write' } })]);
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([], { listRoles, updateRole: write.write }),
+    });
+    await selectRole(user, 'editor');
+    const levels = (): HTMLElement[] =>
+      within(screen.getByRole('group', { name: 'tools' })).getAllByRole('radio');
+    await user.click(
+      within(screen.getByRole('group', { name: 'tools' })).getByRole('radio', { name: 'read' }),
+    );
+    for (const level of levels()) expect(level).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Save grants' }));
+    for (const level of levels()) expect(level).toBeDisabled();
+    await write.land(stored);
+    for (const level of levels()) expect(level).toBeEnabled();
+  });
+
+  it('keeps the focus on Save grants, free to press again, after a refusal', async () => {
+    const user = userEvent.setup();
+    const write = heldWrite();
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role({ grants: { tools: 'write' } })], { updateRole: write.write }),
+    });
+    await selectRole(user, 'editor');
+    const tools = within(screen.getByRole('group', { name: 'tools' })).getByRole('radiogroup');
+    await user.click(within(tools).getByRole('radio', { name: 'read' }));
+    const save = screen.getByRole('button', { name: 'Save grants' });
+    save.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+    });
+    await write.refuse(new ApiError('refused', 409));
+
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+    expect(save).toHaveFocus();
+    expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute('aria-disabled');
   });
 
   it('draws every role control with the contrast-safe border, never the decorative one', async () => {
     // `tokens.css`: the decorative border sits below 3:1 and may never be a
     // control's only boundary. Derived over the whole rendered tab.
-    renderWithProviders(<RolesTab readOnly={false} />, {
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub([role({ grants: { tools: 'write' } })]),
     });
 
     await screen.findByRole('option', { name: /^editor/ });
     expect(decorBorderedControls(document.body)).toEqual([]);
+  });
+
+  it('leaves the create dialog opened since, and what is typed there, where a cancelled delete lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const remove = heldWrite();
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role()], { deleteRole: remove.write }),
+    });
+    await user.click(await screen.findByRole('button', { name: `Delete role ${role().name}` }));
+    const confirm = screen.getByRole('dialog');
+    await user.click(within(confirm).getByRole('button', { name: 'Delete role' }));
+    await cancelDialog(confirm);
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'auditor');
+
+    await remove.land({});
+    expect(screen.getByLabelText('Role name')).toHaveValue('auditor');
+  });
+
+  it('keeps the selected role and the dialog opened since where a cancelled create lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const create = heldWrite();
+    renderWithProviders(<RolesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub([role({ name: 'auditor' }), role({ name: 'viewer' })], {
+        createRole: create.write,
+      }),
+    });
+    await user.click(await screen.findByRole('option', { name: /viewer/ }));
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'auditor');
+    await user.click(screen.getByRole('button', { name: 'Create' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Create role' }));
+    await user.type(screen.getByLabelText('Role name'), 'editor');
+
+    await create.land(role({ name: 'auditor' }));
+    expect(screen.getByLabelText('Role name')).toHaveValue('editor');
+    await cancelDialog(screen.getByRole('dialog'));
+    expect(screen.getByRole('option', { name: /viewer/ })).toHaveAttribute('aria-selected', 'true');
   });
 });

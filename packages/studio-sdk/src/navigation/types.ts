@@ -12,7 +12,13 @@
  * supplies the runtime resolution via {@link NavigationContextValue}; features
  * consume it type-safely.
  */
-import type { ConversationDeliveryStatus, ReferenceHolder } from '@tai42/api-client';
+import type {
+  AgentVisibility,
+  ConversationDeliveryStatus,
+  ReferenceHolder,
+  RunOutcome,
+  SessionState,
+} from '@tai42/api-client';
 
 /**
  * Every top-level route the shell owns, mapped to its typed search parameters.
@@ -23,8 +29,25 @@ import type { ConversationDeliveryStatus, ReferenceHolder } from '@tai42/api-cli
 export interface RouteSearchByToken {
   login: Record<string, never>;
   tools: { tool?: string; tags?: string[]; q?: string };
-  // `tags` and `q` filter the agents explorer, as on tools.
-  agents: { tags?: string[]; q?: string };
+  // `agent` opens one agent template's editor page and `create` the editor of a new one;
+  // `kind` and `visibility` filter the agents explorer, and `tags` and `q` filter it as on
+  // tools.
+  agents: {
+    agent?: string;
+    create?: boolean;
+    kind?: string;
+    visibility?: AgentVisibility;
+    tags?: string[];
+    q?: string;
+  };
+  // `session` opens one session's detail; `state` and `agent` filter the list; `open` opens
+  // the open-a-session dialog with that agent chosen.
+  sessions: {
+    session?: string;
+    state?: SessionState;
+    agent?: string;
+    open?: string;
+  };
   // `preset` opens one preset; `version` marks one row of its version history;
   // `tags` and `q` filter the presets explorer, as on tools.
   presets: { preset?: string; version?: number; tags?: string[]; q?: string };
@@ -59,7 +82,11 @@ export interface RouteSearchByToken {
     // per-target configs tab and marks that config's row.
     config?: string;
   };
-  connectors: { connection?: string };
+  // `connection` opens one connection's detail. `connect` opens the connect dialog for
+  // that connector id (the connect page), `ask` the session's connect ask it completes.
+  connections: { connection?: string; connect?: string; ask?: string };
+  // The door registry, read-only. No search parameters.
+  doors: Record<string, never>;
   // The Served Endpoints surface (the promoted sub-MCP servers): a curated subset
   // of tools served on a transport. No search parameters — a flat list + create form.
   servedEndpoints: Record<string, never>;
@@ -75,20 +102,16 @@ export interface RouteSearchByToken {
   system: Record<string, never>;
   // `schedule` marks one schedule's row.
   scheduling: { schedule?: string };
+  // `from` and `to` bound the window of both tabs; `principal`, `preset`, `session` and
+  // `outcome` filter the runs; `trace` opens one run's trace.
   observability: {
-    tab?: 'dashboard' | 'tracing';
+    tab?: 'dashboard' | 'runs';
     from?: string;
     to?: string;
-    tags?: string[];
-    status?: 'error' | 'success';
-    minCost?: number;
-    maxCost?: number;
-    minTokens?: number;
-    maxTokens?: number;
-    minLatencyMs?: number;
-    maxLatencyMs?: number;
-    sort?: 'createdAt' | 'cost' | 'latencyMs' | 'totalTokens';
-    dir?: 'asc' | 'desc';
+    principal?: string;
+    preset?: string;
+    session?: string;
+    outcome?: RunOutcome;
     trace?: string;
   };
   marketplace: {

@@ -2,25 +2,41 @@
  * The server data the register form reads: the session's execution-key binding and
  * the api-key list it runs as (read only under a checked binding), the full
  * hooks list (overwrite detection), the registered tools with their display names and
- * declared descriptions (the Tool picker), the templated-text template catalog, the
+ * declared descriptions (the Tool picker), the agents and the caller's sessions (each read
+ * only while its target kind is picked), the templated-text template catalog, the
  * conversation targets a subject may point at, and the state-binding editor's
- * catalogs, inherited binding and tool-schema field sources. Every fetch is a
- * shared React Query so the page serves each once.
+ * catalogs, inherited binding and tool-schema field sources — read for a tool target
+ * alone, since the binding binds a started tool's arguments. Every fetch is a shared
+ * React Query so the page serves each once.
  */
-import type { HookList, StateBinding, TokensPayload, ToolTagEntry } from '@tai42/api-client';
+import type {
+  AgentListing,
+  HookList,
+  SessionListing,
+  StateBinding,
+  TokensPayload,
+  ToolTagEntry,
+} from '@tai42/api-client';
 import {
+  agentPickerQuery,
   boundStateNames,
   type ExecutionKeyBinding,
   inheritedBindingReads,
+  sessionPickerQuery,
   type StateBindingEditorData,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
+  type SubjectTargetsRead,
+  type TargetChoice,
   type TemplatedTextCatalog,
   toolDescriptionsByName,
   toolsListKey,
   toolTagsKey,
   useApi,
   useExecutionKeyBinding,
+  useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
@@ -39,10 +55,15 @@ export interface HookFormData {
   readonly toolTagsQuery: UseQueryResult<ToolTagEntry[]>;
   /** The raw-name → declared-description map the Tool picker draws and searches. */
   readonly toolDescriptions: Readonly<Record<string, string>>;
+  /** The agents the Agent picker offers, read while Agent is picked. */
+  readonly agentsQuery: UseQueryResult<AgentListing>;
+  /** The caller's sessions the Session picker offers, read while Session is picked. */
+  readonly sessionsQuery: UseQueryResult<SessionListing>;
   readonly binding: ExecutionKeyBinding;
   readonly existingNames: ReadonlySet<string>;
   readonly templatedTextTemplates: TemplatedTextCatalog;
-  readonly targetOptions: readonly { readonly value: string; readonly label: string }[];
+  /** The subject's conversation-targets read, open-gated. */
+  readonly targets: SubjectTargetsRead;
   readonly stateBinding: StateBindingEditorData;
 }
 
@@ -63,7 +84,7 @@ function useStateBinding(tool: string, stateBinding: StateBinding | null): State
   });
   const presets = useQuery(inherited.presets);
   const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  return stateBindingEditorData({
+  const results = {
     tool,
     states,
     stateTemplates,
@@ -72,41 +93,41 @@ function useStateBinding(tool: string, stateBinding: StateBinding | null): State
     storage,
     templateNames,
     toolSchema,
-    presetVersions,
-  });
+    inherited: { presets, presetVersions },
+  };
+  useRegisterRefreshableReads(stateBindingRefreshReads(results));
+  return stateBindingEditorData(results);
 }
 
 /** The conversation targets a subject may point at; fetched only while the group is open. */
-function useConversationTargets(
-  subjectOpen: boolean,
-): readonly { readonly value: string; readonly label: string }[] {
+function useConversationTargets(subjectOpen: boolean): SubjectTargetsRead {
   const api = useApi();
   const targetsQuery = useQuery({
     queryKey: ['hooks', 'conversation-targets'],
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
     enabled: subjectOpen,
   });
-  return (targetsQuery.data?.items ?? []).map((route) => ({
-    value: `${route.target_kind}:${route.target_name}`,
-    label: `${route.target_kind} · ${route.target_name}`,
-  }));
+  useRegisterRefreshableRead(targetsQuery);
+  return targetsQuery;
 }
 
 export function useHookFormData({
-  tool,
+  target,
   subjectOpen,
   stateBinding: bindingValue,
 }: {
-  readonly tool: string;
+  readonly target: TargetChoice;
   readonly subjectOpen: boolean;
   /** The form's state binding; its states' attachments are read. */
   readonly stateBinding: StateBinding | null;
 }): HookFormData {
   const api = useApi();
-  const stateBinding = useStateBinding(tool.trim(), bindingValue);
+  const kind = target.target_kind;
+  const boundTool = kind === 'tool' ? (target.target_name ?? '') : '';
+  const stateBinding = useStateBinding(boundTool, bindingValue);
   // The condition/expr id pickers offer the same stored templates the binding editor resolved.
   const templatedTextTemplates = stateBinding.templatedTextTemplates;
-  const targetOptions = useConversationTargets(subjectOpen);
+  const targets = useConversationTargets(subjectOpen);
   const binding = useExecutionKeyBinding();
   const keysQuery = useExecutionKeys(binding.mode === 'checked');
   const hooksQuery = useQuery({
@@ -118,10 +139,14 @@ export function useHookFormData({
     queryFn: ({ signal }) => api.listTools(signal),
   });
   const toolDisplayNames = useToolDisplayNames();
+  const agentsQuery = useQuery(agentPickerQuery(api, kind));
+  const sessionsQuery = useQuery(sessionPickerQuery(api, kind));
   const toolTagsQuery = useQuery({
     queryKey: toolTagsKey,
     queryFn: ({ signal }) => api.listToolTags(signal),
   });
+  useRegisterRefreshableRead(hooksQuery);
+  useRegisterRefreshableRead(toolTagsQuery);
   const toolDescriptions = useMemo(
     () => toolDescriptionsByName(toolTagsQuery.data ?? []),
     [toolTagsQuery.data],
@@ -138,10 +163,12 @@ export function useHookFormData({
     toolDisplayNames,
     toolTagsQuery,
     toolDescriptions,
+    agentsQuery,
+    sessionsQuery,
     binding,
     existingNames,
     templatedTextTemplates,
-    targetOptions,
+    targets,
     stateBinding,
   };
 }

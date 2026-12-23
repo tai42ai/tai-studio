@@ -5,6 +5,7 @@
 import type { Extension } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import type { JsonSchema } from '../schema-form/types';
 import { type ExtensionConfigChange, ExtensionConfigEditor } from './extension-config-editor';
 import { ExtensionPicker } from './extension-picker';
@@ -48,6 +49,8 @@ export function ComboDraftEditor({
   readonly onCommit: () => void;
   readonly onReset: () => void;
 }): ReactNode {
+  // A settings form holding work its value does not carry yet (an upload) holds the commit.
+  const readiness = useFormReadiness();
   return (
     <div className="tai-stack tai-stack-2">
       <ExtensionPicker
@@ -58,21 +61,23 @@ export function ComboDraftEditor({
         idPrefix={`${idPrefix}-draft`}
       />
 
-      {configurable.map(({ name, schema }) => (
-        <ExtensionConfigEditor
-          // Re-seed the form when the draft target changes (a new draft vs a
-          // specific combo pulled in for edit).
-          key={`${editing === null ? 'new' : String(editing)}-${name}`}
-          name={name}
-          schema={schema}
-          value={draftConfigs[name]}
-          onChange={(change) => {
-            onDraftConfigChange(name, change);
-          }}
-          disabled={disabled}
-          idPrefix={`${idPrefix}-settings-${name}`}
-        />
-      ))}
+      <FormReadyScope value={readiness.hold}>
+        {configurable.map(({ name, schema }) => (
+          <ExtensionConfigEditor
+            // Re-seed the form when the draft target changes (a new draft vs a
+            // specific combo pulled in for edit).
+            key={`${editing === null ? 'new' : String(editing)}-${name}`}
+            name={name}
+            schema={schema}
+            value={draftConfigs[name]}
+            onChange={(change) => {
+              onDraftConfigChange(name, change);
+            }}
+            disabled={disabled}
+            idPrefix={`${idPrefix}-settings-${name}`}
+          />
+        ))}
+      </FormReadyScope>
 
       {isDuplicate ? (
         <p role="alert" className="tai-field-error">
@@ -82,7 +87,13 @@ export function ComboDraftEditor({
       ) : null}
 
       <div className="tai-row">
-        <Button type="button" variant="primary" onClick={onCommit} disabled={!canAdd}>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onCommit}
+          disabled={!canAdd}
+          aria-disabled={!readiness.ready}
+        >
           {editing === null ? 'Add extension set' : 'Update extension set'}
         </Button>
         {editing !== null ? (

@@ -1,9 +1,9 @@
 /**
  * The declarative capability map behind shell nav filtering: each feature token
  * names the API surface a session must be able to reach for that nav entry to be
- * shown. The UI is a projection of the caller's capabilities — a token renders
- * only when the projection covers its backing route(s), and the server stays the
- * sole authority (nav hides, direct URLs still render, 403s stay loud).
+ * shown. A nav entry renders only when the projection covers its backing route(s); a
+ * page the projection does not cover, reached by its URL, renders "This area isn't
+ * available for your session."
  *
  * The map is exhaustively `satisfies Record<FeatureToken, TokenRequirement>`, so a
  * new feature token FAILS THE BUILD until it is classified here — there is no
@@ -30,12 +30,14 @@ export type TokenRequirement = 'always' | { readonly anyOf: readonly string[] };
 export const TOKEN_REQUIREMENTS = {
   tools: { anyOf: ['/api/tools'] },
   agents: { anyOf: ['/api/agents'] },
+  sessions: { anyOf: ['/api/sessions'] },
   presets: { anyOf: ['/api/presets'] },
   states: { anyOf: ['/api/states', '/api/state-templates'] },
   interactions: { anyOf: ['/api/interactions'] },
   notifications: { anyOf: ['/api/notifications'] },
   conversations: { anyOf: ['/api/conversations'] },
-  connectors: { anyOf: ['/api/connectors', '/api/mcp-status'] },
+  connections: { anyOf: ['/api/connections'] },
+  doors: { anyOf: ['/api/doors'] },
   servedEndpoints: { anyOf: ['/api/sub-mcp'] },
   hooks: { anyOf: ['/api/hooks'] },
   // Either grant's list opens the screen. The presence read `/api/storage` is
@@ -49,7 +51,8 @@ export const TOKEN_REQUIREMENTS = {
   settings: 'always',
   system: { anyOf: ['/api/system'] },
   scheduling: { anyOf: ['/api/schedules'] },
-  observability: { anyOf: ['/api/observability'] },
+  // The dashboard reads the metrics; its Runs tab reads the runs index.
+  observability: { anyOf: ['/api/observability', '/api/runs'] },
   marketplace: { anyOf: ['/api/marketplace'] },
 } satisfies Record<FeatureToken, TokenRequirement>;
 

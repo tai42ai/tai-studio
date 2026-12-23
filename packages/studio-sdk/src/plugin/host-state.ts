@@ -33,7 +33,11 @@ export interface LoadedPlugin {
  * contributions are complete, and the error fields carry the loud failures.
  */
 export interface PluginLoaderState {
-  /** `idle` before the first pass, `loading` while it runs, `ready` once done. */
+  /**
+   * `idle` while no pass stands: before the first, and after one that loaded nothing
+   * was forgotten; `loading` while it runs, `ready` once done. `ready` is reached under
+   * every projection: a pass the projection cannot make is settled empty.
+   */
   readonly status: 'idle' | 'loading' | 'ready';
   /** Names of plugins whose bundle imported and registered successfully. */
   readonly loaded: readonly string[];
@@ -102,8 +106,9 @@ export interface PluginContributionsSnapshot {
 /**
  * Subscribe to the plugin host state and read the committed contributions. The
  * status drives re-renders as the load pass advances; `contributions` is only
- * meaningful once `status === 'ready'` (before then the pass has committed
- * nothing, so callers render their non-plugin content).
+ * meaningful once `status === 'ready'`. Until then a caller whose content depends on
+ * the contributions draws its loading state; one whose content only gains contributed
+ * parts draws its own and adds them at `ready`.
  */
 export function usePluginContributions(): PluginContributionsSnapshot {
   const status = useSyncExternalStore(subscribePluginHost, () => getPluginHostState().status);

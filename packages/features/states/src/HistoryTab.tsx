@@ -1,11 +1,13 @@
 /**
  * The History tab: the migrations a state's records went through
  * (`GET /api/states/{name}/migrations`), newest first, with the selected migration's jq
- * program read-only beneath the table. The newest is selected until a row is picked.
+ * program read-only beneath the table. The newest is selected until a row is picked; each row's
+ * version button is its keyboard way, and a click anywhere on the row picks it too.
  */
 import type { StateDetail } from '@tai42/api-client';
 import {
   Badge,
+  Button,
   CodeBlock,
   EmptyState,
   errorMessage,
@@ -28,6 +30,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { stateMigrationsKey } from './keys';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 /** Where the template sits in the document; a re-declare has no path. */
 function AttachPath({ path }: { readonly path: readonly string[] | null }): ReactNode {
@@ -44,12 +47,13 @@ export function HistoryTab({ state }: { readonly state: StateDetail }): ReactNod
     queryKey: stateMigrationsKey(state.name),
     queryFn: ({ signal }) => api.listStateMigrations(state.name, signal),
   });
+  useRegisterStatesRead(query);
 
   if (query.isError && isFeatureDisabled(query.error)) {
     return <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />;
   }
   if (query.isPending) return <Skeleton height={160} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -91,13 +95,20 @@ export function HistoryTab({ state }: { readonly state: StateDetail }): ReactNod
                     onOpen: () => {
                       setPicked(row.to_version);
                     },
-                    keyboard: true,
                   })}
                 >
                   <TD>
-                    <span className="tai-mono">
-                      {row.from_version} to {row.to_version}
-                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setPicked(row.to_version);
+                      }}
+                    >
+                      <span className="tai-mono">
+                        {row.from_version} to {row.to_version}
+                      </span>
+                    </Button>
                   </TD>
                   <TD numeric>{row.records}</TD>
                   <TD>

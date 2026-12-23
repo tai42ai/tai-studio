@@ -43,10 +43,17 @@ describe('templatedTextReads', () => {
   });
 });
 
-function query<T>(over: { data?: T; isPending?: boolean; isError?: boolean; error?: unknown }) {
+function query<T>(over: {
+  data?: T;
+  isPending?: boolean;
+  isError?: boolean;
+  isLoadingError?: boolean;
+  error?: unknown;
+}) {
   return {
     isPending: false,
     isError: false,
+    isLoadingError: false,
     error: null,
     refetch: vi.fn(),
     ...over,
@@ -103,12 +110,26 @@ describe('templatedTextCatalog', () => {
 
   it('surfaces a names failure once presence is known and retries the names', () => {
     const storage = query({ data: { present: true }, isError: true, error: new Error('later') });
-    const templates = query<string[]>({ isError: true, error: new Error('names down') });
+    const templates = query<string[]>({
+      isError: true,
+      isLoadingError: true,
+      error: new Error('names down'),
+    });
     const catalog = templatedTextCatalog(storage, templates);
 
     expect(catalog.error).toBe('names down');
     catalog.onRetry?.();
     expect(templates.refetch).toHaveBeenCalledOnce();
     expect(storage.refetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps the names over a failed re-read, which its host says', () => {
+    const catalog = templatedTextCatalog(
+      query({ data: { present: true } }),
+      query({ data: ['digest'], isError: true, error: new Error('templates down') }),
+    );
+
+    expect(catalog.error).toBeUndefined();
+    expect(catalog.templates).toEqual([{ id: 'digest' }]);
   });
 });

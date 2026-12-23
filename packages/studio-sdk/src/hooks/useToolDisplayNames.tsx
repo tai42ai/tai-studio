@@ -8,9 +8,8 @@
  * the SDK is the shared leaf across the plugin boundary and holds no query context,
  * exactly as `useSystemKinds` and `useCapabilities` do. It is DELIBERATELY
  * non-blocking — the map reads empty until the overlay is `ready`, and a failed fetch
- * settles into `failed` QUIETLY (no unauthorized routing, no loud error) because a
- * display name is cosmetic: a picker with an empty map falls back to the bare raw
- * name, never a hard-failed page.
+ * settles into `failed` QUIETLY (no loud error) because a display name is cosmetic: a
+ * picker with an empty map falls back to the bare raw name, never a hard-failed page.
  */
 import type { ToolMetaOverlay } from '@tai42/api-client';
 import {

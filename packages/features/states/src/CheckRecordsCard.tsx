@@ -2,8 +2,8 @@
  * The "Check records against the schema" card, under the subjects table. It walks every stored
  * record of a chosen kind against the state's current effective schema and lists the misfits.
  *
- * The walk is LIVE — an `AbortController`-guarded loop over `checkStateRecords(name, {kind, limit,
- * cursor})` that follows `next_cursor` to the end, aggregating each page's `checked`/`items`/
+ * The walk is LIVE — an `AbortController`-guarded loop over `checkStateRecords(name, {kind,
+ * page_size, cursor})` that follows `next_cursor` to the end, aggregating each page's `checked`/`items`/
  * `held` — never a react-query cache, so it re-reads the records on every click. A mid-walk page
  * error stops the walk LOUDLY (an `ErrorState` whose Retry resumes from the last good cursor, so a
  * failure is never a silent short count); a 501 reads as a muted "not enabled" note.
@@ -18,8 +18,8 @@ import {
   featureDisabledMessage,
   Field,
   isFeatureDisabled,
+  ScrollRegion,
   Select,
-  Spinner,
   Table,
   TBody,
   TD,
@@ -88,7 +88,7 @@ function useRecordCheckWalk(stateName: string, kind: string) {
         for (;;) {
           const page = await api.checkStateRecords(
             stateName,
-            { kind, limit: 500, cursor: cursorRef.current },
+            { kind, page_size: 500, cursor: cursorRef.current },
             controller.signal,
           );
           if (controller.signal.aborted) return;
@@ -127,58 +127,60 @@ function CheckMisfitsTable({
   readonly onOpen: (subject: StateSubject) => void;
 }): ReactNode {
   return (
-    <Table>
-      <THead>
-        <TR>
-          <TH>Subject</TH>
-          <TH>Target</TH>
-          <TH>Updated</TH>
-          <TH>Reasons</TH>
-        </TR>
-      </THead>
-      <TBody>
-        {misfits.map((item) => (
-          <TR
-            key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
-          >
-            <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-              <button
-                type="button"
-                className="tai-link"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  font: 'inherit',
-                  cursor: 'pointer',
-                }}
-                onClick={() => {
-                  onOpen(item.subject);
-                }}
-              >
-                {item.subject.key}
-              </button>
-            </TD>
-            <TD>
-              {item.subject.target_kind} {item.subject.target_name}
-            </TD>
-            <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-              {formatWhen(item.updated_at)}
-            </TD>
-            <TD>
-              <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
-                {item.reasons.map((reason) => (
-                  <li key={`${reason.path}|${reason.message}`}>
-                    <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{reason.path}</span> —{' '}
-                    {reason.message}
-                  </li>
-                ))}
-              </ul>
-            </TD>
+    <ScrollRegion label="Records that do not fit">
+      <Table>
+        <THead>
+          <TR>
+            <TH>Subject</TH>
+            <TH>Target</TH>
+            <TH>Updated</TH>
+            <TH>Reasons</TH>
           </TR>
-        ))}
-      </TBody>
-    </Table>
+        </THead>
+        <TBody>
+          {misfits.map((item) => (
+            <TR
+              key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+            >
+              <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                <button
+                  type="button"
+                  className="tai-link"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    font: 'inherit',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => {
+                    onOpen(item.subject);
+                  }}
+                >
+                  {item.subject.key}
+                </button>
+              </TD>
+              <TD>
+                {item.subject.target_kind} {item.subject.target_name}
+              </TD>
+              <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                {formatWhen(item.updated_at)}
+              </TD>
+              <TD>
+                <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
+                  {item.reasons.map((reason) => (
+                    <li key={`${reason.path}|${reason.message}`}>
+                      <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{reason.path}</span> —{' '}
+                      {reason.message}
+                    </li>
+                  ))}
+                </ul>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </ScrollRegion>
   );
 }
 
@@ -227,12 +229,13 @@ export function CheckRecordsCard({
             <Button
               type="button"
               variant="primary"
-              disabled={kind === '' || status === 'running'}
+              disabled={kind === ''}
+              pending={status === 'running'}
+              pendingLabel="Checking"
               onClick={() => {
                 run(false);
               }}
             >
-              {status === 'running' ? <Spinner label="Checking" /> : null}
               Check records
             </Button>
           </div>

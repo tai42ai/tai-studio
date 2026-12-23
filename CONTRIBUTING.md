@@ -65,8 +65,9 @@ provisions pnpm via corepack, Homebrew, or a global npm install.
 `uv`, and one checkout beside this repo: the `tai42` monorepo. It runs the
 skeleton (`core/skeleton`) from the monorepo's uv workspace venv (`tai42/.venv`),
 which `uv sync --package tai42-skeleton` builds with every first-party dependency
-resolved from the workspace; boot.sh installs the reference plugin and
-`plugins/webhook-verifier-github` into that venv. CI runs it for you on every
+resolved from the workspace; boot.sh installs the reference plugin, the docs-demo
+monitoring backend and the monorepo's `plugins/webhook-verifier-github`,
+`plugins/backend-rq` and `e2e` packages into that venv. CI runs it for you on every
 pull request from this repo. To pair a change here with one in the tai42
 monorepo, add a `tai42-ref: <branch-or-sha>` line to the pull request body and
 the cross-repo e2e gate runs the monorepo's harness at that ref instead of
@@ -82,17 +83,28 @@ boot the stack as above. A target file (see `e2e/targets/example.yml`) gives the
 stack's `url`, the name of the environment variable holding its login key (`key_env`,
 default `TAI_E2E_KEY`), and any facts it cannot report about itself under `provides`.
 
-Each spec declares what it needs from the stack with `needs(...)` at the top of the
-file. A need is reported by the stack (`kind:<kind>`, read from
-`GET /api/system/kinds`), declared by the target file (`probe-tools`, `mutable`), or
-met only by a stack the run builds itself (`no-stack`, `setting:…`, and the rest); for
-example `needs('kind:states', 'mutable')` runs only against a stack that reports the
-states kind and permits stack-wide writes. On a target, a spec whose needs are not met
-is skipped with the missing need as its reason.
+The tests of each spec declare what they need from the stack as the tags of a
+`test.describe`: `{ tag: needs(...) }`, with `needs` from the
+`@tai42/e2e-playwright-target` package, whose README holds every need. A need is
+reported by the stack (`kind:<kind>`, read from `GET /api/system/kinds`), declared by
+the target file (`probe-tools`, `mutable`), or met only by a stack the run builds
+itself (`no-stack`, `setting:…`, and the rest); for example `needs('kind:states',
+'mutable')` runs only against a stack that reports the states kind and permits
+stack-wide writes. A run against a target leaves out each test whose needs the target
+does not meet, and each that declares none, and prints how many it left out per
+reason. That selection is made by a reporter in the Playwright config, so a run that
+passes `--reporter` leaves nothing out, and the tests the target cannot serve run and
+fail.
+
+One built need keeps a test off every target, so such a test names the built need it
+uses and need list nothing more. A test a target can serve names everything it uses that
+a target may lack. It gives the records it saves names of their own, deletes them, and
+puts back what it changed, also when it fails: in a `finally`, or in an `afterAll` where
+the tests of a group share them.
 
 Either way each run writes a JUnit report (`junit.xml` beside the Playwright config),
-which CI uploads as an artifact and shows in the job summary — the skip reasons among
-them. To point one CI run at a stack, use the workflow's `workflow_dispatch`
+which CI uploads as an artifact and shows in the job summary; it holds the tests that
+ran. To point one CI run at a stack, use the workflow's `workflow_dispatch`
 `e2e_target` input.
 
 Before any commit, run a secret scan over the tree (e.g. `detect-secrets scan`) —

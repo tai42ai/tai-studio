@@ -13,9 +13,9 @@ import {
   ErrorState,
   Field,
   Select,
-  Spinner,
   TextInput,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -43,9 +43,12 @@ const actionsStyle = {
 
 export function CreateRoleDialog({
   onCreated,
+  onFailed,
   onClose,
 }: {
   readonly onCreated: (name: string) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -62,9 +65,14 @@ export function CreateRoleDialog({
       void queryClient.invalidateQueries({ queryKey: rolesKey });
       onCreated(role.name);
     },
+    onError: (error, { name: sent }) => {
+      onFailed({ error, scope: 'create role', about: `create role ${sent}` });
+    },
   });
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     setFormError(null);
     const trimmed = name.trim();
     if (trimmed.length === 0) {
@@ -122,8 +130,13 @@ export function CreateRoleDialog({
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={create.isPending} onClick={submit}>
-          {create.isPending ? <Spinner label="Creating" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={create.isPending}
+          pendingLabel="Creating"
+        >
           Create
         </Button>
       </div>

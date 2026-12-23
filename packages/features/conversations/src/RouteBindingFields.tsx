@@ -1,8 +1,8 @@
 /**
  * The route form's binding fields, in order: the route name, the target (its kind and
- * the agent or tool it runs), the door (a channel and the address on it, or a callback
+ * the agent, tool or session it runs), the door (a channel and the address on it, or a callback
  * URL) and the execution key. Each name is picked from the deployment's own list through
- * the SDK pickers (the target's through the shared `TargetFields`), which draw the read's
+ * the SDK pickers (the target's through `ConversationTargetFields`), which draw the read's
  * loading, empty, refused and failed states and flag a stored value the list does not
  * hold. The rest of the route is the dialog's schema-driven settings form.
  */
@@ -14,16 +14,18 @@ import {
   isForbiddenError,
   type SchemaFormErrors,
   Select,
+  type TargetKind,
   TextInput,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { ConversationTargetFields } from './ConversationTargetFields';
 import {
   CALLBACK_URL_DESCRIPTION,
   ROUTE_NAME_DESCRIPTION,
   type RouteFormValue,
 } from './route-schema';
-import { TargetFields } from './TargetFields';
 import type { RoutePickers } from './use-route-pickers';
 
 export interface RouteBindingFieldsProps {
@@ -38,14 +40,14 @@ export interface RouteBindingFieldsProps {
 const TARGET_DESCRIPTION = {
   agent: 'Each turn runs this agent as a threaded conversation.',
   tool: 'Each message dispatches this tool on its own, with no thread memory.',
+  session: 'Each message reaches one of your open sessions.',
   none: 'What an inbound turn on this route runs.',
 } as const;
 
+const ROUTE_TARGET_KINDS: readonly TargetKind[] = ['agent', 'tool', 'session'];
+
 const DOOR_DESCRIPTION =
   'Where messages arrive and how the answer goes back: a channel answers on its own medium; the API door answers to a callback URL, or the caller polls.';
-
-const EXECUTION_KEY_DESCRIPTION =
-  "The api key each turn runs AS. Every tool call the turn makes is authorized against that key's live grants — prefer a least-privilege service key over a human's broad one.";
 
 const IDENTITY_FALLBACK = 'The address on this channel that clients message.';
 
@@ -55,11 +57,11 @@ export function ourIdentityDescription(
   channel: string,
 ): string {
   if (channel === '') return 'Pick a channel to see what to enter here.';
-  if (channels.isError) {
-    return isForbiddenError(channels.error)
-      ? `${IDENTITY_FALLBACK} This session cannot read the channel list, so no hint is shown.`
-      : `${IDENTITY_FALLBACK} The channel's hint could not be loaded.`;
+  if (channels.isError && isForbiddenError(channels.error)) {
+    return `${IDENTITY_FALLBACK} This session cannot read the channel list, so no hint is shown.`;
   }
+  if (channels.isLoadingError)
+    return `${IDENTITY_FALLBACK} The channel's hint could not be loaded.`;
   if (channels.data === undefined) return "Loading this channel's hint…";
   const hint = channelIdentityHint(channels.data, channel);
   if (hint === undefined)
@@ -162,6 +164,11 @@ function DoorFields({
 
 export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
   const { value, onChange, errors, pickers } = props;
+  useRegisterRefreshableRead({
+    isRefetchError: pickers.channels.isRefetchError && !isForbiddenError(pickers.channels.error),
+    error: pickers.channels.error,
+    refetch: pickers.channels.refetch,
+  });
   return (
     <>
       <RouteNameField
@@ -170,7 +177,7 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         errors={errors}
         fixedRouteName={props.fixedRouteName}
       />
-      <TargetFields
+      <ConversationTargetFields
         value={value.target ?? {}}
         onChange={(next) => {
           onChange({ ...value, target: next });
@@ -179,17 +186,18 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         kindError={errors?.target}
         nameError={errors?.['target.target_name']}
         pickers={pickers}
+        kinds={ROUTE_TARGET_KINDS}
       />
       <DoorFields value={value} onChange={onChange} errors={errors} pickers={pickers} />
       <ExecutionKeyPicker
         query={pickers.keys}
         binding={pickers.binding}
-        value={value.execution_key ?? ''}
+        value={value.runs_as ?? ''}
         onValueChange={(next) => {
-          onChange({ ...value, execution_key: next });
+          onChange({ ...value, runs_as: next });
         }}
-        error={errors?.execution_key}
-        description={EXECUTION_KEY_DESCRIPTION}
+        error={errors?.runs_as}
+        recordKind="route"
       />
     </>
   );

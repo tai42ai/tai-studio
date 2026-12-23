@@ -7,6 +7,7 @@ import type {
   TemplatedText,
 } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -152,5 +153,14 @@ export function presetsClient(t: Transport) {
         s.presetVersionTags,
         { method: 'PUT', body: { tags } },
       ),
+    sharePreset: (name: string, body: ShareRequest) =>
+      req(buildPath(apiRoutes.post_api_presets_name_share.path, { name }), sharedRecord, {
+        method: 'POST',
+        body,
+      }),
+    unsharePreset: (name: string) =>
+      req(buildPath(apiRoutes.post_api_presets_name_unshare.path, { name }), sharedRecord, {
+        method: 'POST',
+      }),
   };
 }

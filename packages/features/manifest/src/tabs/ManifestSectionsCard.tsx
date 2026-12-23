@@ -25,20 +25,153 @@ import {
   ConfirmDialog,
   Field,
   FleetOutcomeReport,
+  hasFleetOutcome,
   Select,
-  Spinner,
   Stack,
   Textarea,
   TextInput,
   useApi,
   useCanWrite,
+  useOpenDialog,
+  useWriteLine,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { manifestKey } from '../keys';
 import { type ApplyFanout, useEntrySection } from './use-entry-section';
+
+/** The removal of one entry, as its report and its failure name it. */
+const removalOf = (noun: string, title: string): string => `remove ${noun} entry ${title}`;
+
+function RemoveEntryDialog({
+  noun,
+  title,
+  remove,
+  onRemoved,
+  onFailed,
+  onClose,
+}: {
+  readonly noun: string;
+  readonly title: string;
+  readonly remove: (title: string) => Promise<ApplyFanout>;
+  readonly onRemoved: (result: ApplyFanout) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
+}): ReactNode {
+  const queryClient = useQueryClient();
+  const scope = removalOf(noun, title);
+  const removal = useMutation({
+    mutationFn: () => remove(title),
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: manifestKey });
+      onRemoved(result);
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: scope });
+    },
+  });
+  return (
+    <ConfirmDialog
+      title={`Remove ${noun} entry`}
+      confirmLabel={`Remove ${noun} entry`}
+      pendingLabel={`Removing ${title}`}
+      onConfirm={() => {
+        removal.mutate();
+      }}
+      onClose={onClose}
+      isPending={removal.isPending}
+      failure={{ error: removal.error, scope }}
+    >
+      <p style={{ margin: 0 }}>
+        Remove the {noun} entry{' '}
+        <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{title}</strong> from the manifest?
+        This reloads the fleet.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+/** A removal with something to report, with the name its report carries. */
+interface RemovalReport {
+  readonly scope: string;
+  readonly result: ApplyFanout;
+}
+
+/** One section's remove-by-title control, its confirm, the last removal with something to
+ *  report, and the refusal of one whose dialog was gone. */
+function EntryRemoval({
+  noun,
+  remove,
+}: {
+  readonly noun: string;
+  readonly remove: (title: string) => Promise<ApplyFanout>;
+}): ReactNode {
+  const [draft, setDraft] = useState('');
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [report, setReport] = useState<RemovalReport | null>(null);
+  const dialogs = useOpenDialog<{ readonly title: string }>();
+  const { dialog } = dialogs;
+  const title = draft.trim();
+  return (
+    <>
+      <Field label={`Remove ${noun} entry`} description="The title of the entry to remove.">
+        <TextInput
+          value={draft}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+        />
+      </Field>
+      <div>
+        <Button
+          type="button"
+          variant="danger"
+          disabled={title === ''}
+          onClick={() => {
+            ends.opened();
+            setReport(null);
+            dialogs.open({ title });
+          }}
+        >
+          Remove {noun} entry
+        </Button>
+      </div>
+      {report === null ? null : (
+        <FleetOutcomeReport
+          summary={summarizeFleetFanout(report.result)}
+          recycle={report.result.recycle}
+          scope={report.scope}
+        />
+      )}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      {dialog !== null ? (
+        <RemoveEntryDialog
+          key={dialogs.key}
+          noun={noun}
+          title={dialog.title}
+          remove={remove}
+          onRemoved={(result) => {
+            if (hasFleetOutcome(summarizeFleetFanout(result), result.recycle)) {
+              setReport({ scope: removalOf(noun, dialog.title), result });
+            }
+            // A title typed since the dialog was left is another removal's.
+            if (dialogs.close(dialog)) setDraft('');
+          }}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
+          onClose={() => {
+            dialogs.close(dialog);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
 
 /** One section's add-entries + remove-by-title surface (tools or agents). The remove
  *  affordance rides its OWN door (a DELETE, distinct from add's POST), so it is gated
@@ -58,23 +191,9 @@ function EntrySectionEditor({
   readonly add: (entries: unknown[], replace: boolean) => Promise<ApplyFanout>;
   readonly remove: (title: string) => Promise<ApplyFanout>;
 }): ReactNode {
-  const {
-    text,
-    setText,
-    replace,
-    setReplace,
-    parseError,
-    removeTitle,
-    setRemoveTitle,
-    confirmTitle,
-    setConfirmTitle,
-    addMutation,
-    removeMutation,
-    onAdd,
-    trimmedRemove,
-  } = useEntrySection(add, remove);
+  const { text, setText, replace, setReplace, parseError, addMutation, onAdd } =
+    useEntrySection(add);
   const addWrite = `add ${addLabel} entries`;
-  const removeWrite = `remove ${addLabel} entry`;
 
   return (
     <Stack>
@@ -107,11 +226,18 @@ function EntrySectionEditor({
         </span>
       </label>
       <div style={{ display: 'flex', gap: 'var(--tai-space-3)', alignItems: 'center' }}>
-        <Button type="button" variant="primary" disabled={addMutation.isPending} onClick={onAdd}>
-          {addMutation.isPending ? <Spinner label={`Adding ${addLabel} entries`} /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onAdd}
+          pending={addMutation.isPending}
+          pendingLabel={`Adding ${addLabel} entries`}
+        >
           Add {addLabel} entries
         </Button>
-        {addMutation.isSuccess ? <Badge variant="success">Added</Badge> : null}
+        <span role="status">
+          {addMutation.isSuccess ? <Badge variant="success">Added</Badge> : null}
+        </span>
       </div>
       {addMutation.isError ? <WriteFailure error={addMutation.error} scope={addWrite} /> : null}
       {addMutation.isSuccess ? (
@@ -124,62 +250,7 @@ function EntrySectionEditor({
 
       {/* The remove door (a DELETE) is gated apart from add — a caller who can add but
           not delete is never shown a remove control that can only 403 on submit. */}
-      {canRemove ? (
-        <>
-          <Field label={`Remove ${addLabel} entry`} description="The title of the entry to remove.">
-            <TextInput
-              value={removeTitle}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                setRemoveTitle(event.target.value);
-              }}
-            />
-          </Field>
-          <div>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={trimmedRemove === ''}
-              onClick={() => {
-                removeMutation.reset();
-                setConfirmTitle(trimmedRemove);
-              }}
-            >
-              Remove {addLabel} entry
-            </Button>
-          </div>
-          {removeMutation.isSuccess ? (
-            <FleetOutcomeReport
-              summary={summarizeFleetFanout(removeMutation.data)}
-              recycle={removeMutation.data.recycle}
-              scope={removeWrite}
-            />
-          ) : null}
-
-          {confirmTitle !== null ? (
-            <ConfirmDialog
-              title={`Remove ${addLabel} entry`}
-              confirmLabel={`Remove ${addLabel} entry`}
-              pendingLabel={`Removing ${confirmTitle}`}
-              onConfirm={() => {
-                removeMutation.mutate(confirmTitle);
-              }}
-              onClose={() => {
-                setConfirmTitle(null);
-              }}
-              isPending={removeMutation.isPending}
-              failure={{ error: removeMutation.error, scope: removeWrite }}
-            >
-              <p style={{ margin: 0 }}>
-                Remove the {addLabel} entry{' '}
-                <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{confirmTitle}</strong> from
-                the manifest? This reloads the fleet.
-              </p>
-            </ConfirmDialog>
-          ) : null}
-        </>
-      ) : null}
+      {canRemove ? <EntryRemoval noun={addLabel} remove={remove} /> : null}
     </Stack>
   );
 }
@@ -202,9 +273,10 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
       const field = `${args.list}_${args.action}` as const;
       return api.updateApiTools({ [field]: [args.name] });
     },
-    onSuccess: async () => {
+    onSuccess: async (_reply, sent) => {
       await queryClient.invalidateQueries({ queryKey: manifestKey });
-      setName('');
+      // A name typed while the edit ran is the next edit's.
+      setName((current) => (current.trim() === sent.name ? '' : current));
     },
   });
 
@@ -213,6 +285,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
     if (trimmed === '') return;
     edit.mutate({ list, action, name: trimmed });
   };
+  const inFlight = edit.isPending ? edit.variables.action : undefined;
 
   return (
     <Stack>
@@ -252,8 +325,9 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
           onClick={() => {
             run('add');
           }}
+          pending={inFlight === 'add'}
+          pendingLabel="Updating api_tools"
         >
-          {edit.isPending ? <Spinner label="Updating api_tools" /> : null}
           Add name
         </Button>
         <Button
@@ -263,10 +337,14 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
           onClick={() => {
             run('remove');
           }}
+          pending={inFlight === 'remove'}
+          pendingLabel="Updating api_tools"
         >
           Remove name
         </Button>
-        {edit.isSuccess ? <Badge variant="success">Updated</Badge> : null}
+        <span role="status">
+          {edit.isSuccess ? <Badge variant="success">Updated</Badge> : null}
+        </span>
       </div>
       {edit.isError ? <WriteFailure error={edit.error} scope={API_TOOLS_WRITE} /> : null}
       {edit.isSuccess ? (

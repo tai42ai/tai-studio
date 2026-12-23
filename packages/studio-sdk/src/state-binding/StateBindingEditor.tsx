@@ -13,8 +13,11 @@ import type { StateAttach, StateBinding } from '@tai42/api-client';
 import { type ReactNode, useMemo } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
+import { errorMessage } from '../errors';
+import { useListRows } from '../schema-form/list-rows';
 import { blankAttachBase, type StateAttachBase, type StateBindingBase } from './binding-value';
 import type { TemplateCallNaming, TemplateJqTarget } from './catalog';
+import { type BindingOpeningRead, retryOf } from './opening-read';
 import { type AttachInjections, StateAttachRow } from './StateAttachRow';
 import type {
   BindingSourceSchemas,
@@ -37,10 +40,15 @@ export interface StateBindingEditorBaseProps {
    * also names shows a precedence warning on its card.
    */
   readonly inherited?: StateBindingBase | null;
+  /**
+   * The reads the door makes for `inherited`; while one's opening read has failed the
+   * target's own binding is unknown, and the editor says so with Retry.
+   */
+  readonly inheritedReads?: readonly BindingOpeningRead[];
   /** The catalog fetch is in flight. */
   readonly loading?: boolean;
-  /** The catalog fetch failed. */
-  readonly error?: string;
+  /** The reads the states and templates catalogs come from; a failed opening read is said with Retry. */
+  readonly catalogReads?: readonly BindingOpeningRead[];
   /** The stored templates a templated-text field's id picker offers, resolved by the door. */
   readonly templatedTextTemplates?: TemplatedTextCatalog;
   /**
@@ -97,14 +105,25 @@ function attachInjections(
 export function StateBindingEditor(props: StateBindingEditorProps): ReactNode {
   if (props.loading === true) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
+      <div
+        role="status"
+        aria-label="Loading the state binding"
+        aria-busy="true"
+        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}
+      >
         <Skeleton height={32} />
         <Skeleton height={32} />
       </div>
     );
   }
-  if (props.error !== undefined) {
-    return <ErrorState message="Couldn't load states and templates." />;
+  const catalogFailed = (props.catalogReads ?? []).find((read) => read.isLoadingError);
+  if (catalogFailed !== undefined) {
+    return (
+      <ErrorState
+        message={`Could not load the states and templates: ${errorMessage(catalogFailed.error)}`}
+        onRetry={retryOf(catalogFailed)}
+      />
+    );
   }
   if (props.inputInjections) {
     return (
@@ -146,10 +165,11 @@ function AttachList<A extends StateAttachBase>({
   readonly injectionsOf?: (attach: A, onChange: (attach: A) => void) => AttachInjections;
   readonly emptyDescription: string;
 }): ReactNode {
-  const setStates = (next: readonly A[]): void => {
+  const list = useListRows(states, (next) => {
     onChange(next.length === 0 ? null : { states: [...next] });
-  };
+  });
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
+  const inheritedFailed = (editor.inheritedReads ?? []).find((read) => read.isLoadingError);
   const naming = editor.templateCallName;
   // The host names a call over the whole binding, so every card's names follow it.
   const templateCallName = useMemo(() => {
@@ -160,16 +180,23 @@ function AttachList<A extends StateAttachBase>({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
+      {inheritedFailed === undefined ? null : (
+        <ErrorState
+          message={`Could not read the target's own state binding: ${errorMessage(inheritedFailed.error)}`}
+          onRetry={retryOf(inheritedFailed)}
+        />
+      )}
       {states.length === 0 ? (
         <EmptyState
           title="No state bound"
           description={emptyDescription}
           action={
             <Button
+              ref={list.addRef}
               type="button"
               variant="primary"
               onClick={() => {
-                setStates([blank()]);
+                list.add(blank());
               }}
             >
               Attach a state
@@ -178,9 +205,9 @@ function AttachList<A extends StateAttachBase>({
         />
       ) : (
         <>
-          {states.map((attach, index) => {
+          {list.rows.map(({ id, item: attach }) => {
             const setAttach = (next: A): void => {
-              setStates(states.map((current, position) => (position === index ? next : current)));
+              list.set(id, next);
             };
             const inheritedAttach =
               attach.state === ''
@@ -188,8 +215,8 @@ function AttachList<A extends StateAttachBase>({
                 : inherited?.states.find((entry) => entry.state === attach.state);
             return (
               <StateAttachRow
-                // Positional identity within a save; a state name may be blank while picking.
-                key={index}
+                key={id}
+                removeRef={list.removeRef(id)}
                 attach={attach}
                 statesCatalog={statesCatalog}
                 templatesCatalog={templatesCatalog}
@@ -210,17 +237,18 @@ function AttachList<A extends StateAttachBase>({
                 }}
                 injections={injectionsOf?.(attach, setAttach)}
                 onRemove={() => {
-                  setStates(states.filter((_, position) => position !== index));
+                  list.remove(id);
                 }}
               />
             );
           })}
           <div>
             <Button
+              ref={list.addRef}
               type="button"
               variant="ghost"
               onClick={() => {
-                setStates([...states, blank()]);
+                list.add(blank());
               }}
             >
               Attach a state

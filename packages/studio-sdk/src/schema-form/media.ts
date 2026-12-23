@@ -10,6 +10,7 @@
  * boundary. The SERVER MUST independently validate the decoded size of any
  * uploaded content.
  */
+import { formatBytes } from '../format';
 
 /**
  * Default cap for a media-upload field when neither the schema's `contentMaxBytes`
@@ -49,14 +50,6 @@ export function decodedByteSize(value: string): number {
   if (compact === '') return 0;
   const padding = compact.endsWith('==') ? 2 : compact.endsWith('=') ? 1 : 0;
   return Math.floor((compact.length * 3) / 4) - padding;
-}
-
-/** Human-readable byte size for a cap/overage message (`5 B`, `1.5 KB`, `2.0 MB`). */
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
 }
 
 /**

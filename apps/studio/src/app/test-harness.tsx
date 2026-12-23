@@ -9,15 +9,21 @@
  * live interactions, so an empty stream keeps them from needing an SSE mock.
  */
 import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
-import { createMemoryHistory } from '@tanstack/react-router';
-import { cleanup, render, type RenderResult } from '@testing-library/react';
+import {
+  createBrowserHistory,
+  createMemoryHistory,
+  type RouterHistory,
+} from '@tanstack/react-router';
+import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { type SetupServer, setupServer } from 'msw/node';
 import { StrictMode } from 'react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, onTestFinished } from 'vitest';
 
-import { createStudio, type Studio } from './create-studio';
+import { createStudio, type Studio, type StudioDeps } from './create-studio';
 import type { ImportModule, LoadStylesheet } from './plugin-loader';
+import { CORE_DOOR_REGISTRY } from './test-door-registry';
 
 const SESSION_KEY = 'tai-studio.apiKey';
 
@@ -38,7 +44,6 @@ export const FULL_PROJECTION: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: true,
 };
 
@@ -89,12 +94,14 @@ const defaultHandlers = [
   // the tool-meta overlay on mount; an empty overlay (no display names) is the
   // default, and the strict `onUnhandledFrame` guard would fail without it.
   http.get('*/api/tool-meta', () => HttpResponse.json({ data: { folders: [], meta: [] } })),
+  // The nav builds its Doors group from the door registry on every authenticated render.
+  http.get('*/api/doors', () => HttpResponse.json({ data: CORE_DOOR_REGISTRY })),
   // The shell-mounted interactions badge reads the paged pending base on mount
   // (`GET /api/interactions`); an empty page (nothing pending) is the default, and
   // the strict `onUnhandledFrame` guard would fail without an answer here.
   http.get('*/api/interactions', () =>
     HttpResponse.json({
-      data: { items: [], total: 0, page: 1, page_size: 50, next_page: null, truncated: false },
+      data: { items: [], total: 0, page_size: 50, next_cursor: null, truncated: false },
     }),
   ),
 ];
@@ -141,6 +148,8 @@ const stripSignalFetch: typeof fetch = (input, init) => {
 
 export interface HarnessOptions {
   readonly initialPath?: string;
+  /** The history the router drives; a memory history on `initialPath` without it. */
+  readonly history?: RouterHistory;
   /** Seed a "remembered" credential into sessionStorage before the shell mounts. */
   readonly sessionKey?: string | null;
   readonly importModule?: ImportModule;
@@ -161,15 +170,16 @@ export function makeStudio(options: HarnessOptions = {}): Studio {
   const streamInteractions =
     options.streamInteractions ??
     ((): Promise<AsyncGenerator<never>> => Promise.resolve(emptyStream()));
-  const createClient = (getToken: () => string | null): ApiClient => {
-    const base = createApiClient({ getToken, fetch: stripSignalFetch });
+  const createClient: StudioDeps['createClient'] = (config) => {
+    const base = createApiClient({ ...config, fetch: stripSignalFetch });
     return { ...base, streamInteractions };
   };
   return createStudio({
     createClient,
     importModule: options.importModule,
     loadStylesheet: options.loadStylesheet,
-    history: createMemoryHistory({ initialEntries: [options.initialPath ?? '/'] }),
+    history:
+      options.history ?? createMemoryHistory({ initialEntries: [options.initialPath ?? '/'] }),
   });
 }
 
@@ -187,4 +197,25 @@ export function renderStudio(options: HarnessOptions = {}): HarnessResult {
   );
   const result = render(app);
   return { ...result, studio };
+}
+
+/** The shell on the last of `entries` in the browser's own history, the earlier ones behind Back. */
+export function renderInBrowser(...entries: string[]): HarnessResult {
+  for (const entry of entries) window.history.pushState({}, '', entry);
+  const history = createBrowserHistory();
+  onTestFinished(() => {
+    history.destroy();
+  });
+  return renderStudio({ history, sessionKey: 'k-browser' });
+}
+
+/** Where the browser stands. */
+export const address = (): string => window.location.pathname + window.location.search;
+
+/** Sign in with an API key on the login screen. */
+export async function signIn(key: string): Promise<void> {
+  const user = userEvent.setup();
+  const input = await screen.findByLabelText('API key');
+  await user.type(input, key);
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }

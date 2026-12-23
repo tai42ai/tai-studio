@@ -1,6 +1,6 @@
-/** Run metrics, listing, trace and export sub-client. */
+/** Run metrics, monitoring capabilities and trace sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import { apiDownload, type RequestOptions } from '../http';
+import { apiDownload } from '../http';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -9,48 +9,6 @@ export interface MetricsQuery {
   readonly from?: string;
   readonly to?: string;
   readonly granularity?: string;
-}
-
-/**
- * The observability runs filter. List/dict-valued params (`tags`) are
- * JSON-encoded into the query string; scalars are sent verbatim. Shared by
- * `listRuns` and the `exportRuns` download.
- */
-export interface RunsQuery {
-  readonly from?: string;
-  readonly to?: string;
-  readonly tags?: string[];
-  readonly status?: 'error' | 'success';
-  readonly minCost?: number;
-  readonly maxCost?: number;
-  readonly minTokens?: number;
-  readonly maxTokens?: number;
-  readonly minLatencyMs?: number;
-  readonly maxLatencyMs?: number;
-  readonly sort?: string;
-  readonly dir?: 'asc' | 'desc';
-  readonly page?: number;
-  readonly pageSize?: number;
-}
-
-/** Flatten a `RunsQuery` to transport params, JSON-encoding the `tags` list. */
-function runsQueryToParams(query: RunsQuery): Required<RequestOptions>['query'] {
-  return {
-    from: query.from,
-    to: query.to,
-    tags: query.tags === undefined ? undefined : JSON.stringify(query.tags),
-    status: query.status,
-    minCost: query.minCost,
-    maxCost: query.maxCost,
-    minTokens: query.minTokens,
-    maxTokens: query.maxTokens,
-    minLatencyMs: query.minLatencyMs,
-    maxLatencyMs: query.maxLatencyMs,
-    sort: query.sort,
-    dir: query.dir,
-    page: query.page,
-    pageSize: query.pageSize,
-  };
 }
 
 export function observabilityClient(t: Transport) {
@@ -63,12 +21,7 @@ export function observabilityClient(t: Transport) {
         query: { from: params.from, to: params.to, granularity: params.granularity },
         signal,
       }),
-    listRuns: (params: RunsQuery = {}, signal?: AbortSignal) =>
-      req(apiRoutes.get_api_observability_runs.path, s.runsPage, {
-        query: runsQueryToParams(params),
-        signal,
-      }),
-    // What the monitoring backend serves: page ceiling, sorts, sort/filter combinations, metrics.
+    // What the monitoring backend serves: the metrics measures and dimensions.
     getObservabilityCapabilities: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_observability_capabilities.path, s.observabilityCapabilities, {
         signal,
@@ -122,13 +75,5 @@ export function observabilityClient(t: Transport) {
           signal,
         },
       ),
-    exportRuns: (
-      params: RunsQuery & { format: 'csv' | 'json' },
-      signal?: AbortSignal,
-    ): Promise<Blob> =>
-      apiDownload(config, apiRoutes.get_api_observability_runs_export.path, {
-        query: { ...runsQueryToParams(params), format: params.format },
-        signal,
-      }),
   };
 }

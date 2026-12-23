@@ -19,19 +19,14 @@
  * On success it invalidates the presets list AND the tools master list (a create
  * binds a live tool), closes, and navigates the detail to the new preset.
  */
-import {
-  apiRoutes,
-  type PresetExtensionElement,
-  type StateBinding,
-  type TemplatedText,
-} from '@tai42/api-client';
+import { apiRoutes } from '@tai42/api-client';
 import {
   Dialog,
   Field,
-  type SchemaEditorDraft,
   StateBindingSection,
   useCanWrite,
   useFeatureOff,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
@@ -44,12 +39,23 @@ import { PresetIoFields } from './PresetIoFields';
 import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { PresetSubmitFeedback } from './PresetSubmitFeedback';
 import { TagsInput } from './tags';
+import { useCreatePresetDraft } from './useCreatePresetDraft';
 import { usePresetEnvKeys } from './usePresetEnvKeys';
-import { usePresetMutations } from './usePresetMutations';
+import { draftSchemasValid, usePresetMutations } from './usePresetMutations';
 import { usePresetToolCatalog } from './usePresetToolCatalog';
 import { useStateBindingSources } from './useStateBindingSources';
 
-export function CreatePresetForm({ onClose }: { readonly onClose: () => void }): ReactNode {
+export function CreatePresetForm({
+  onClose,
+  onCreated,
+  onFailed,
+}: {
+  readonly onClose: () => void;
+  /** The preset was created: the host closes the dialog. */
+  readonly onCreated: (name: string) => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
+}): ReactNode {
   // The overlay tags input is HIDDEN when the tool_meta store is OFF: an author must
   // not type categorization tags that the OFF overlay would silently drop.
   const toolMetaOff = useFeatureOff('tool_meta');
@@ -58,36 +64,19 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   const canWriteTags = useCanWrite(apiRoutes.patch_api_tool_meta_tools_tool_name.path, 'PATCH');
   const showTags = !toolMetaOff && canWriteTags;
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [base, setBase] = useState<string | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
-  const [combos, setCombos] = useState<PresetExtensionElement[][]>([]);
-  const [inputSchema, setInputSchema] = useState<SchemaEditorDraft>({
-    schema: null,
-    valid: true,
-  });
-  const [inputMap, setInputMap] = useState<TemplatedText | null>(null);
-  const [outputSchema, setOutputSchema] = useState<SchemaEditorDraft>({
-    schema: null,
-    valid: true,
-  });
-  const [outputMap, setOutputMap] = useState<TemplatedText | null>(null);
-  // The optional door-layer state binding applied around every run of this preset.
-  const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
-  const [kwargsText, setKwargsText] = useState('{}');
-  const [kwargsError, setKwargsError] = useState<string | undefined>(undefined);
-  // Whether the fixed-kwargs editor's rows are all valid; a half-edited row blocks submit.
-  const [kwargsRowsValid, setKwargsRowsValid] = useState(true);
+  const fields = useCreatePresetDraft();
+  const { draft } = fields;
   const [submitted, setSubmitted] = useState(false);
-  // Whether the extension combos carry only known names; an unknown name blocks submit.
-  const [extensionsValid, setExtensionsValid] = useState(true);
 
-  const catalog = usePresetToolCatalog(base);
+  const catalog = usePresetToolCatalog(draft.base);
   // The secret-reference key list: an enrichment read gated on a picked base (like the
   // catalog's reads), fed to the kwargs editor; it fails closed to a bare variable input.
-  const envKeys = usePresetEnvKeys(base !== null && base !== '');
-  const binding = useStateBindingSources(base, outputSchema.schema, stateBinding);
+  const envKeys = usePresetEnvKeys(draft.base !== null && draft.base !== '');
+  const { reads: bindingReads, ...binding } = useStateBindingSources(
+    draft.base,
+    draft.outputSchema.schema,
+    draft.stateBinding,
+  );
   const {
     create,
     validate,
@@ -97,23 +86,11 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
     versioningDisabled,
     versioningRefusal,
   } = usePresetMutations({
-    draft: {
-      name,
-      description,
-      base,
-      combos,
-      kwargsText,
-      inputSchema,
-      inputMap,
-      outputSchema,
-      outputMap,
-      stateBinding,
-      extensionsValid,
-      kwargsRowsValid,
-    },
-    tags: showTags ? tags : [],
-    onClose,
-    setKwargsError,
+    draft,
+    tags: showTags ? fields.tags : [],
+    onCreated,
+    onFailed,
+    setKwargsError: fields.setKwargsError,
   });
 
   const onSubmit = (event: SyntheticEvent): void => {
@@ -125,6 +102,7 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
   return (
     <Dialog
       title="Create preset"
+      refreshReads={[...catalog.reads, envKeys.read, ...bindingReads]}
       description="Bind a base tool with fixed kwargs into a new named preset tool."
       open
       onOpenChange={(next) => {
@@ -136,28 +114,28 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
       >
         <PresetIdentityFields
-          name={name}
-          onNameChange={setName}
-          description={description}
-          onDescriptionChange={setDescription}
+          name={draft.name}
+          onNameChange={fields.setName}
+          description={draft.description}
+          onDescriptionChange={fields.setDescription}
           submitted={submitted}
         />
 
         <PresetBaseToolField
           catalog={catalog}
-          base={base}
-          onChange={setBase}
+          base={draft.base}
+          onChange={fields.setBase}
           submitted={submitted}
         />
 
-        <PresetEnrichmentErrors catalog={catalog} base={base} />
+        <PresetEnrichmentErrors catalog={catalog} base={draft.base} />
 
         <PresetKwargsEditor
           hints={catalog.hints}
-          value={kwargsText}
-          onChange={setKwargsText}
-          onValidityChange={setKwargsRowsValid}
-          error={kwargsError}
+          value={draft.kwargsText}
+          onChange={fields.setKwargsText}
+          onValidityChange={fields.setKwargsRowsValid}
+          error={fields.kwargsError}
           availableKeys={envKeys.availableKeys}
           keyPickingAvailable={envKeys.keyPickingAvailable}
           idPrefix="create-preset-kwargs"
@@ -165,25 +143,25 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
 
         {showTags ? (
           <Field label="Tags" description="Categorization labels for this preset.">
-            <TagsInput value={tags} onChange={setTags} />
+            <TagsInput value={fields.tags} onChange={fields.setTags} />
           </Field>
         ) : null}
 
         <ExtensionsField
-          value={combos}
-          onChange={setCombos}
-          onValidityChange={setExtensionsValid}
+          value={draft.combos}
+          onChange={fields.setCombos}
+          onValidityChange={fields.setExtensionsValid}
         />
 
         <PresetIoFields
-          inputSchema={inputSchema}
-          onInputSchemaChange={setInputSchema}
-          inputMap={inputMap}
-          onInputMapChange={setInputMap}
-          outputSchema={outputSchema}
-          onOutputSchemaChange={setOutputSchema}
-          outputMap={outputMap}
-          onOutputMapChange={setOutputMap}
+          inputSchema={draft.inputSchema}
+          onInputSchemaChange={fields.setInputSchema}
+          inputMap={draft.inputMap}
+          onInputMapChange={fields.setInputMap}
+          outputSchema={draft.outputSchema}
+          onOutputSchemaChange={fields.setOutputSchema}
+          outputMap={draft.outputMap}
+          onOutputMapChange={fields.setOutputMap}
           inputSchemaDescription="An optional JSON Schema for what callers send. An input map needs one."
           outputSchemaDescription="An optional JSON Schema the preset enforces on its tool's structured output."
           templates={binding.templatedTextTemplates}
@@ -193,8 +171,8 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
         <StateBindingSection
           inputInjections
           outcomeOnlyOnTurn
-          value={stateBinding}
-          onChange={setStateBinding}
+          value={draft.stateBinding}
+          onChange={fields.setStateBinding}
           {...binding}
         />
 
@@ -211,9 +189,9 @@ export function CreatePresetForm({ onClose }: { readonly onClose: () => void }):
           canValidate={canValidate}
           validatePending={validate.isPending}
           createPending={create.isPending}
-          schemasValid={inputSchema.valid && outputSchema.valid}
-          extensionsValid={extensionsValid}
-          kwargsRowsValid={kwargsRowsValid}
+          schemasValid={draftSchemasValid(draft)}
+          extensionsValid={draft.extensionsValid}
+          kwargsRowsValid={draft.kwargsRowsValid}
           versioningDisabled={versioningDisabled}
         />
       </form>

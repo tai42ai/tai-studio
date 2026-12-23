@@ -1,10 +1,11 @@
 # @tai42/feature-agents
 
-The agents surface for the Studio. Lists the skeleton's registered agents and
-runs one with a live streaming timeline that renders each event as it arrives,
-and stacks an authoring surface on top for composing and running your own
-authored agents. Depends only on `@tai42/studio-sdk`, `@tai42/api-client`, and
-TanStack Query.
+The agents surface for the Studio: the explorer of the caller's agent
+templates, each with its kind and version, filed in the shared folder tree and
+filtered by kind, visibility, name and tags; the agent editor page, with its
+identity, instructions, environment, skills, tools, network, sessions and kind
+settings, its version history and its sharing; and the agent's delete. Depends
+only on `@tai42/studio-sdk`, `@tai42/api-client`, and TanStack Query.
 
 ## Usage
 

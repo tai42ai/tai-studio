@@ -177,7 +177,7 @@ function ExplorerControls<T>({
  * ({@link openTargetProps}): present only when `onOpenItem` is set, it yields to
  * the item's own nested interactive elements (its name link, an actions kebab)
  * and to a text-selection drag. The accessible activation path stays that nested
- * name link, so no `keyboard` here — the row is never itself a focus stop.
+ * name link; the row is never itself a focus stop.
  */
 function itemOpenProps<T>(item: T, onOpenItem: ((item: T) => void) | undefined): OpenTargetProps {
   return openTargetProps({

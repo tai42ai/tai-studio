@@ -4,12 +4,18 @@
  * for a failed and a held save, and Load more.
  */
 import { ApiError, type PendingSave } from '@tai42/api-client';
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PendingSavesCard } from './PendingSavesCard';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  expectInScrollRegion,
+  renderWithFullAccess,
+  type StubApiClient,
+} from './test-utils';
 
 const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'thread', key: 't-1' };
 
@@ -17,7 +23,7 @@ function save(over: Partial<PendingSave> = {}): PendingSave {
   return {
     id: '17',
     status: 'failed',
-    run_id: 'run-0123456789abcdef',
+    run_id: 'Zq3vK8mP2xL9wT4nR7bY1c',
     states: ['profile'],
     subjects: [
       { state: 'profile', subject },
@@ -68,7 +74,7 @@ function client(over: Partial<StubApiClient> = {}): StubApiClient {
 
 describe('PendingSavesCard', () => {
   it('shows a skeleton while loading', () => {
-    renderWithProviders(<PendingSavesCard />, {
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
       client: client({ listPendingSaves: vi.fn().mockReturnValue(new Promise(() => undefined)) }),
     });
     expect(screen.getByText('Pending saves')).toBeInTheDocument();
@@ -76,7 +82,7 @@ describe('PendingSavesCard', () => {
   });
 
   it('shows the error with a retry', async () => {
-    renderWithProviders(<PendingSavesCard />, {
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
       client: client({
         listPendingSaves: vi.fn().mockRejectedValue(new ApiError('store down', 503)),
       }),
@@ -86,7 +92,7 @@ describe('PendingSavesCard', () => {
   });
 
   it('shows one muted line when nothing is pending', async () => {
-    renderWithProviders(<PendingSavesCard />, {
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
       client: client({ listPendingSaves: vi.fn().mockResolvedValue(page([])) }),
     });
     expect(
@@ -104,7 +110,9 @@ describe('PendingSavesCard', () => {
           status === 'failed' ? page([], { outstanding: 1, failed: 0 }) : page([pending]),
         ),
       );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByText('Pending')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Failed (0)' }));
     expect(await screen.findByText('No failed saves.')).toBeInTheDocument();
@@ -116,7 +124,9 @@ describe('PendingSavesCard', () => {
       { outstanding: [pending] },
       { outstanding: 1, failed: 0, awaiting_outcome: 0, parked: 0 },
     );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByText('Pending')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Awaiting reply (0)' }));
     expect(
@@ -137,7 +147,9 @@ describe('PendingSavesCard', () => {
           status === 'failed' ? page([failed]) : page([], { outstanding: 1, failed: 1 }),
         ),
       );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByText('17')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'All outstanding (1)' }));
     expect(
@@ -148,13 +160,15 @@ describe('PendingSavesCard', () => {
 
   it('opens on the failed saves and renders every cell of a row', async () => {
     const list = vi.fn().mockResolvedValue(page([save()], { outstanding: 3, failed: 1 }));
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByTestId('pending-saves-summary')).toHaveTextContent(
       '3 outstanding · 1 failed · 0 awaiting reply · 0 parked',
     );
     expect(screen.getByRole('tab', { name: 'Failed (1)' })).toHaveAttribute('data-state', 'active');
     expect(list).toHaveBeenCalledWith(
-      { status: 'failed', limit: 50, cursor: undefined },
+      { status: 'failed', page_size: 50, cursor: undefined },
       expect.anything(),
     );
     const row = screen.getByText('17').closest('tr');
@@ -164,10 +178,15 @@ describe('PendingSavesCard', () => {
     expect(cells.getByText('profile · thread/t-1')).toBeInTheDocument();
     expect(cells.getByText(/\+1 more/)).toBeInTheDocument();
     expect(cells.getByText('notify')).toBeInTheDocument();
-    expect(cells.getByText('run-01234567…')).toHaveAttribute('title', 'run-0123456789abcdef');
+    expect(cells.getByText('Zq3vK8mP2xL9…')).toHaveAttribute('title', 'Zq3vK8mP2xL9wT4nR7bY1c');
     expect(cells.getByText(/3 minutes ago/)).toBeInTheDocument();
     expect(cells.getByText('2')).toBeInTheDocument();
     expect(cells.getByText(/^ValueValidationError: x+…$/)).toBeInTheDocument();
+  });
+
+  it('scrolls the table in its own named region', async () => {
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, { client: client() });
+    expectInScrollRegion(await screen.findByRole('table'), 'Pending saves');
   });
 
   it('opens on all outstanding saves when none failed, with a badge per status', async () => {
@@ -187,7 +206,9 @@ describe('PendingSavesCard', () => {
             : page(outstanding, { failed: 0 }),
         ),
       );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByText('Calls queued')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'All outstanding (5)' })).toHaveAttribute(
       'data-state',
@@ -209,7 +230,9 @@ describe('PendingSavesCard', () => {
       .mockResolvedValue(
         page([save()], { outstanding: 6, failed: 1, awaiting_outcome: 2, parked: 1 }),
       );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     expect(await screen.findByTestId('pending-saves-summary')).toHaveTextContent(
       '6 outstanding · 1 failed · 2 awaiting reply · 1 parked',
     );
@@ -229,19 +252,21 @@ describe('PendingSavesCard', () => {
       { awaiting_outcome: [awaiting], parked: [parked], outstanding: [awaiting, parked] },
       HELD_TOTALS,
     );
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     await user.click(await screen.findByRole('tab', { name: 'Awaiting reply (2)' }));
     expect(await screen.findByText('8')).toBeInTheDocument();
     expect(screen.queryByText('9')).toBeNull();
     expect(list).toHaveBeenCalledWith(
-      { status: 'awaiting_outcome', limit: 50, cursor: undefined },
+      { status: 'awaiting_outcome', page_size: 50, cursor: undefined },
       expect.anything(),
     );
     await user.click(screen.getByRole('tab', { name: 'Parked (1)' }));
     expect(await screen.findByText('9')).toBeInTheDocument();
     expect(screen.queryByText('8')).toBeNull();
     expect(list).toHaveBeenCalledWith(
-      { status: 'parked', limit: 50, cursor: undefined },
+      { status: 'parked', page_size: 50, cursor: undefined },
       expect.anything(),
     );
   });
@@ -251,7 +276,9 @@ describe('PendingSavesCard', () => {
     const parked = save({ id: '9', status: 'parked', last_error: null, attempts: 0 });
     const running = save({ id: '3', status: 'running', last_error: null });
     const list = byStatus({ outstanding: [awaiting, parked, running] }, HELD_TOTALS);
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     for (const id of ['8', '9']) {
       const row = (await screen.findByText(id)).closest('tr');
       if (row === null) throw new Error('no row');
@@ -270,7 +297,7 @@ describe('PendingSavesCard', () => {
       listPendingSaves: byStatus({ outstanding: [awaiting] }, HELD_TOTALS),
       discardPendingSave: vi.fn().mockResolvedValue({ discarded: '8' }),
     });
-    renderWithProviders(<PendingSavesCard />, { client: api });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, { client: api });
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog', { name: 'Discard pending save 8?' });
     expect(dialog).toHaveTextContent(
@@ -285,7 +312,7 @@ describe('PendingSavesCard', () => {
   it('retries a failed save and reports it applied', async () => {
     const user = userEvent.setup({ delay: null });
     const api = client();
-    renderWithProviders(<PendingSavesCard />, { client: api });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, { client: api });
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Save 17 applied.')).toBeInTheDocument();
     expect(api.retryPendingSave).toHaveBeenCalledWith('17');
@@ -301,7 +328,9 @@ describe('PendingSavesCard', () => {
         status: 'failed',
         last_error: 'ValueValidationError: still refused',
       });
-    renderWithProviders(<PendingSavesCard />, { client: client({ retryPendingSave: retry }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ retryPendingSave: retry }),
+    });
     await user.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Save 17 is queued again.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
@@ -312,7 +341,7 @@ describe('PendingSavesCard', () => {
 
   it('shows a failed retry under its row', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<PendingSavesCard />, {
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
       client: client({
         retryPendingSave: vi
           .fn()
@@ -328,11 +357,11 @@ describe('PendingSavesCard', () => {
   it('discards a failed save after the confirmation', async () => {
     const user = userEvent.setup({ delay: null });
     const api = client();
-    renderWithProviders(<PendingSavesCard />, { client: api });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, { client: api });
     await user.click(await screen.findByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog', { name: 'Discard pending save 17?' });
     expect(dialog).toHaveTextContent(
-      'Its record writes and deferred calls are dropped and will never be applied. The held subjects are released.',
+      'What it has not applied is dropped; records already applied stay. The held subjects are released.',
     );
     expect(api.discardPendingSave).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: 'Discard save' }));
@@ -344,6 +373,37 @@ describe('PendingSavesCard', () => {
     });
   });
 
+  it('a discard answered after its Cancel keeps the confirm open now, and reads the saves again', async () => {
+    const user = userEvent.setup({ delay: null });
+    let land: () => void = () => undefined;
+    const discardPendingSave = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({ discarded: '17' });
+        };
+      }),
+    );
+    const listPendingSaves = vi
+      .fn()
+      .mockResolvedValueOnce(page([save()]))
+      .mockResolvedValue(page([save({ attempts: 7 })]));
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ discardPendingSave, listPendingSaves }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
+    await user.click(await screen.findByRole('button', { name: 'Discard save' }));
+    await waitFor(() => {
+      expect(discardPendingSave).toHaveBeenCalledOnce();
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Discard' }));
+    await screen.findByRole('dialog', { name: 'Discard pending save 17?' });
+
+    land();
+    expect(await screen.findByText('7')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Discard pending save 17?' })).toBeInTheDocument();
+  });
+
   it('loads the next page and hides Load more at the end', async () => {
     const user = userEvent.setup({ delay: null });
     const list = vi
@@ -352,14 +412,46 @@ describe('PendingSavesCard', () => {
         page([save({ id: '20' })], { next_cursor: '20', outstanding: 2, failed: 2 }),
       )
       .mockResolvedValueOnce(page([save({ id: '19' })], { outstanding: 2, failed: 2 }));
-    renderWithProviders(<PendingSavesCard />, { client: client({ listPendingSaves: list }) });
+    renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({ listPendingSaves: list }),
+    });
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
     expect(await screen.findByText('19')).toBeInTheDocument();
     expect(screen.getByText('20')).toBeInTheDocument();
     expect(list).toHaveBeenLastCalledWith(
-      { status: 'failed', limit: 50, cursor: '20' },
+      { status: 'failed', page_size: 50, cursor: '20' },
       expect.anything(),
     );
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('keeps the focus in the list when a save retried by keyboard is queued, then leaves', async () => {
+    const user = userEvent.setup();
+    const other = save({ id: '18' });
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce(page([save(), other]))
+      .mockResolvedValueOnce(page([save({ status: 'pending' }), other]))
+      .mockResolvedValue(page([other]));
+    const { queryClient } = renderWithFullAccess(<PendingSavesCard writeEnds={unheldLineEnds} />, {
+      client: client({
+        listPendingSaves: list,
+        retryPendingSave: vi
+          .fn()
+          .mockResolvedValue({ id: '17', status: 'pending', last_error: null }),
+      }),
+    });
+    const row = (await screen.findByRole('cell', { name: '17' })).closest('tr') as HTMLElement;
+    within(row).getByRole('button', { name: 'Retry' }).focus();
+    await user.keyboard('{Enter}');
+    await within(row).findByText('Pending');
+    expect(row).toContainElement(document.activeElement as HTMLElement);
+
+    await queryClient.invalidateQueries();
+    await waitFor(() => {
+      expect(row).not.toBeInTheDocument();
+    });
+    expect(document.body).not.toHaveFocus();
+    expect(screen.getByRole('table')).toContainElement(document.activeElement as HTMLElement);
   });
 });

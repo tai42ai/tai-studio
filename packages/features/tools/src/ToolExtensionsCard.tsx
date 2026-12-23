@@ -4,7 +4,8 @@
  * reads the tool's authored combos and its extension catalog (see
  * {@link useToolExtensions}), shows the current combos as ordered `Badge` rows, and
  * opens a `Dialog` mounting the shared `ExtensionComboBuilder` to author the FULL list.
- * Save writes every combo at once; an empty list CLEARS them behind a confirm.
+ * Save writes every combo at once; an empty list CLEARS them behind a confirm. A caller
+ * whose grant does not reach the write reads a line in the edit's place.
  *
  * A PRESET tool is provided by no manifest config, so the card shows a static hint
  * linking to the presets page instead of the editor — keyed off the preset list, never
@@ -12,7 +13,7 @@
  * STATED with a retry, and the card falls through to the manifest editor rather than
  * walling. Every 400/409 on save renders VERBATIM in the dialog.
  */
-import { type PresetExtensionElement, summarizeFleetFanout } from '@tai42/api-client';
+import { apiRoutes, type PresetExtensionElement, summarizeFleetFanout } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
@@ -24,9 +25,12 @@ import {
   ErrorState,
   ExtensionComboBuilder,
   FleetOutcomeReport,
+  OutsideAccessNote,
   Skeleton,
-  Spinner,
+  useCanWrite,
+  useRegisterRefreshableRead,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -55,9 +59,11 @@ function CombosView({
   tool,
   isPresetTool,
   combos,
+  canEdit,
 }: {
   readonly tool: string;
   readonly isPresetTool: boolean;
+  readonly canEdit: boolean;
   readonly combos: readonly (readonly PresetExtensionElement[])[];
 }): ReactNode {
   if (isPresetTool) {
@@ -76,7 +82,11 @@ function CombosView({
     return (
       <EmptyState
         title="No extension sets"
-        description={`${tool} carries no extension sets. Add one to compose a branch tool.`}
+        description={
+          canEdit
+            ? `${tool} carries no extension sets. Add one to compose a branch tool.`
+            : `${tool} carries no extension sets.`
+        }
       />
     );
   }
@@ -98,17 +108,16 @@ function EditExtensionsDialog({
   tool,
   ext,
   available,
-  availableReady,
 }: {
   readonly tool: string;
   readonly ext: ToolExtensionsController;
   readonly available: Parameters<typeof ExtensionComboBuilder>[0]['available'];
-  readonly availableReady: boolean;
 }): ReactNode {
   const { save } = ext;
   return (
     <Dialog
       title={`Edit extension sets — ${tool}`}
+      refreshReads={[ext.extensionsQuery]}
       description="Author the full list of extension sets for this tool. Each extension set composes a branch tool; saving replaces the whole list."
       open={ext.open}
       onOpenChange={(next) => {
@@ -126,7 +135,6 @@ function EditExtensionsDialog({
           }}
           disabled={save.isPending}
           idPrefix="tool-extensions-combo-builder"
-          availableReady={availableReady}
         />
 
         {save.isError ? <WriteFailure error={save.error} scope="extensions" /> : null}
@@ -139,8 +147,13 @@ function EditExtensionsDialog({
         ) : null}
 
         <div className="tai-row">
-          <Button type="button" variant="primary" disabled={save.isPending} onClick={ext.onSave}>
-            {save.isPending ? <Spinner label="Saving extensions" /> : null}
+          <Button
+            type="button"
+            variant="primary"
+            onClick={ext.onSave}
+            pending={save.isPending}
+            pendingLabel="Saving extensions"
+          >
             {ext.confirmingClear ? 'Confirm clear' : 'Save'}
           </Button>
           <Button
@@ -158,13 +171,23 @@ function EditExtensionsDialog({
   );
 }
 
-export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNode {
-  const ext = useToolExtensions(tool);
+export function ToolExtensionsCard({
+  tool,
+  lineEnds,
+}: {
+  readonly tool: string;
+  /** The page's line, told of a save refused once this card is gone. */
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const ext = useToolExtensions(tool, lineEnds);
   const { extensionsQuery, presetsQuery, save } = ext;
+  const canEdit = useCanWrite(apiRoutes.post_api_tools_name_extensions.path);
+  useRegisterRefreshableRead(extensionsQuery);
+  useRegisterRefreshableRead(presetsQuery);
 
   // The extensions read is this card's own data: a rejected load surfaces LOUDLY before
   // the pending skeleton, so an error is never masked while presets is still in flight.
-  if (extensionsQuery.isError) {
+  if (extensionsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(extensionsQuery.error)}
@@ -197,7 +220,7 @@ export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNo
         <h3 id="tool-extensions-heading" className="tai-card-title">
           Extension sets
         </h3>
-        {!ext.isPresetTool ? (
+        {ext.isPresetTool ? null : canEdit ? (
           <Button
             type="button"
             onClick={() => {
@@ -206,13 +229,17 @@ export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNo
           >
             Edit extension sets
           </Button>
-        ) : null}
+        ) : (
+          <OutsideAccessNote>
+            Editing extension sets is outside your access — they are shown read-only.
+          </OutsideAccessNote>
+        )}
       </div>
 
       {/* The presets read is not load-bearing, so its failure does not wall the card —
           but with no preset info a PRESET tool looks like a manifest tool, so state the
           failure and offer the retry that restores the distinction. */}
-      {presetsQuery.isError ? (
+      {presetsQuery.isLoadingError ? (
         <ErrorState
           message={`Preset tools cannot be identified: ${errorMessage(presetsQuery.error)}`}
           onRetry={() => void presetsQuery.refetch()}
@@ -232,14 +259,9 @@ export function ToolExtensionsCard({ tool }: { readonly tool: string }): ReactNo
         </>
       ) : null}
 
-      <CombosView tool={tool} isPresetTool={ext.isPresetTool} combos={combos} />
+      <CombosView tool={tool} isPresetTool={ext.isPresetTool} combos={combos} canEdit={canEdit} />
 
-      <EditExtensionsDialog
-        tool={tool}
-        ext={ext}
-        available={available}
-        availableReady={extensionsQuery.isSuccess}
-      />
+      <EditExtensionsDialog tool={tool} ext={ext} available={available} />
     </section>
   );
 }

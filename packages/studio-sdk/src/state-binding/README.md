@@ -110,6 +110,26 @@ const props = stateBindingEditorData({
 });
 ```
 
+The same results, the preset reads under `inherited` where the door runs them, go to
+`stateBindingRefreshReads`, which lists every read behind the editor, so a failed re-read
+of any of them shows on the door's failed-refresh line. A door hands that list to its
+dialog's `refreshReads`, or registers it with `useRegisterRefreshableReads` inside the
+`FailedRefreshBoundary` that holds the editor; a read left off the list fails its re-read
+with no line saying so:
+
+```tsx
+useRegisterRefreshableReads(
+  stateBindingRefreshReads({
+    states,
+    stateTemplates,
+    stateAttachments,
+    storage,
+    templateNames,
+    toolSchema,
+  }),
+);
+```
+
 A save attaches every checked template the state does not carry yet, so the door's save
 success calls `invalidateBoundStateAttachments(queryClient, savedBinding)`: it invalidates
 each bound state's attachments read and its composite read, and the next form or States

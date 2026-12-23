@@ -3,24 +3,21 @@
  * document (`GET /api/state-templates/{name}`), over two tabs:
  *
  *  - Template: the fields (`schema`) as a read-only tree — or, when the fragment schema is
- *    a stored template reference, that reference read-only — the write policies
- *    (`regimes`) as a table, the read policy (`reads`) with what it allows, the
- *    check jq behind a disclosure, the parameters
- *    as a table, and whether writes are traced.
+ *    a template, that template read-only — the write policies (`regimes`) as a table, the
+ *    read policy (`reads`) with what it allows, the check jq behind a disclosure, the
+ *    parameters as a table, and whether writes are traced.
  *  - Jq: every template jq by name, purpose, description, and its declared
  *    params / writes, each with its jq behind a disclosure.
  *
  * The document is uploaded whole by `tai state-templates put`; this screen never
  * edits it.
  */
-import {
-  ApiError,
-  schemas,
-  type StateRegimeRule,
-  type StateTemplateDocument,
-  type StateTemplateParameter,
-  type TemplatedText,
-  type TemplateJq,
+import type {
+  StateRegimeRule,
+  StateTemplateDocument,
+  StateTemplateParameter,
+  TemplatedText,
+  TemplateJq,
 } from '@tai42/api-client';
 import {
   AppLink,
@@ -34,6 +31,7 @@ import {
   featureDisabledMessage,
   isFeatureDisabled,
   JsonTree,
+  ScrollRegion,
   Skeleton,
   Table,
   Tabs,
@@ -48,7 +46,9 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { stateTemplateDetailKey } from './keys';
-import { storedSchemaRef } from './SchemaField';
+import { schemaTemplate } from './SchemaField';
+import { TemplatedSchema } from './TemplatedSchema';
+import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
 function checkBody(document: StateTemplateDocument): TemplatedText | null {
@@ -102,50 +102,22 @@ function Chips({ items }: { readonly items: readonly string[] }): ReactNode {
 }
 
 /**
- * The template's fragment schema, served as the `TemplatedText | dict` union: a stored
- * template reference (`id` + kwargs) resolved to the fragment at platform time, or an inline
- * fragment dict. A stored reference shows its id and render parameters read-only with a note
- * that the schema is rendered from that stored template (a template serves no resolved
- * schema); an inline dict shows its fields.
+ * The template's fragment schema, served as the `TemplatedText | dict` union. A templated one
+ * shows its source and render parameters read-only with a note that the schema is rendered
+ * from it (a state template serves no resolved schema); an inline dict shows its fields.
  */
 function SchemaSection({
   schema,
 }: {
   readonly schema: StateTemplateDocument['schema'];
 }): ReactNode {
-  const reference = storedSchemaRef(schema);
-  const templated = schema !== undefined && schemas.templatedText.safeParse(schema).success;
-  const inline = !templated && schema !== undefined ? schema : {};
-  const hasInline = Object.keys(inline).length > 0;
+  const template = schemaTemplate(schema);
 
-  if (reference !== null) {
-    const kwargs = reference.kwargs ?? {};
-    const kwargEntries = Object.entries(kwargs);
+  if (template !== null) {
     return (
       <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fields</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-          <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
-            Stored template
-          </span>
-          <code style={{ fontFamily: 'var(--tai-font-mono)', wordBreak: 'break-all' }}>
-            {reference.id}
-          </code>
-        </div>
-        {kwargEntries.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-            <span style={{ fontSize: 'var(--tai-text-sm)', color: 'var(--tai-color-text-muted)' }}>
-              Render parameters
-            </span>
-            {kwargEntries.map(([key, raw]) => (
-              <div key={key} style={{ fontFamily: 'var(--tai-font-mono)', wordBreak: 'break-all' }}>
-                <code>{key}</code>
-                <span style={{ color: 'var(--tai-color-text-muted)' }}>: </span>
-                <code>{typeof raw === 'string' ? raw : JSON.stringify(raw)}</code>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <TemplatedSchema template={template} />
         <p
           style={{
             margin: 0,
@@ -153,16 +125,16 @@ function SchemaSection({
             color: 'var(--tai-color-text-muted)',
           }}
         >
-          The schema is rendered from this stored template.
+          The schema is rendered from this template.
         </p>
       </section>
     );
   }
-  if (!hasInline) return null;
+  if (schema === undefined || Object.keys(schema).length === 0) return null;
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
       <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fields</h3>
-      <JsonTree data={inline} label="Fields" />
+      <JsonTree data={schema} label="Fields" />
     </section>
   );
 }
@@ -186,22 +158,24 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {regimes.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Write policies</h3>
-          <Table>
-            <THead>
-              <TR>
-                <TH>Path</TH>
-                <TH>Regime</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {regimes.map((rule, index) => (
-                <TR key={`${regimePath(rule)}:${String(index)}`}>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
-                  <TD>{rule.regime}</TD>
+          <ScrollRegion label="Write policies">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Path</TH>
+                  <TH>Regime</TH>
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {regimes.map((rule, index) => (
+                  <TR key={`${regimePath(rule)}:${String(index)}`}>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
+                    <TD>{rule.regime}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </ScrollRegion>
         </section>
       ) : null}
 
@@ -231,28 +205,30 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {parameterEntries.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Parameters</h3>
-          <Table>
-            <THead>
-              <TR>
-                <TH>Name</TH>
-                <TH>Schema</TH>
-                <TH>Default</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {parameterEntries.map(([name, parameter]) => (
-                <TR key={name}>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                    {JSON.stringify(parameter.schema)}
-                  </TD>
-                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                    {parameterDefault(parameter)}
-                  </TD>
+          <ScrollRegion label="Parameters">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Name</TH>
+                  <TH>Schema</TH>
+                  <TH>Default</TH>
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {parameterEntries.map(([name, parameter]) => (
+                  <TR key={name}>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                      {JSON.stringify(parameter.schema)}
+                    </TD>
+                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                      {parameterDefault(parameter)}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </ScrollRegion>
         </section>
       ) : null}
 
@@ -274,7 +250,7 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
   }
 
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <ScrollRegion label="Template jq">
       <Table>
         <THead>
           <TR>
@@ -307,7 +283,7 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
           ))}
         </TBody>
       </Table>
-    </div>
+    </ScrollRegion>
   );
 }
 
@@ -318,6 +294,9 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
     queryFn: ({ signal }) => api.getStateTemplate(name, signal),
   });
 
+  const notFound = isMissingStatesRecord(query.error);
+  useRegisterStatesRecordRead(query);
+
   if (query.isError && isFeatureDisabled(query.error)) {
     return (
       <Card>
@@ -325,7 +304,7 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
       </Card>
     );
   }
-  if (query.isError && query.error instanceof ApiError && query.error.status === 404) {
+  if (notFound) {
     return (
       <Card>
         <EmptyState
@@ -342,7 +321,7 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
       </Card>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <Card>
         <ErrorState message="Couldn't load this template." onRetry={() => void query.refetch()} />

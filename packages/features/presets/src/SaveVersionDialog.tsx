@@ -21,6 +21,7 @@ import {
   Spinner,
   StateBindingSection,
   TextInput,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode, SyntheticEvent } from 'react';
 
@@ -35,12 +36,15 @@ import { ValidateVerdict } from './verdict';
 export function SaveVersionDialog({
   detail,
   onClose,
+  onFailed,
 }: {
   readonly detail: PresetDetail;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
-  const draft = useSaveVersionDraft(detail, onClose);
-  const binding = useStateBindingSources(
+  const draft = useSaveVersionDraft(detail, { onClose, onFailed });
+  const { reads: bindingReads, ...binding } = useStateBindingSources(
     detail.base_tool,
     draft.outputSchema.schema,
     draft.stateBinding,
@@ -59,6 +63,7 @@ export function SaveVersionDialog({
   return (
     <Dialog
       title={`Save version — ${detail.name}`}
+      refreshReads={[versionsQuery, envKeys.read, ...bindingReads]}
       description="Author a new version. Only the fields you change are sent; the rest carry forward."
       open
       onOpenChange={(next) => {
@@ -119,7 +124,7 @@ export function SaveVersionDialog({
             leaves it unseedable, so the editor is withheld behind a loud error with
             retry rather than shown empty. The section mounts only once seeded, so its
             disclosure opens correctly when the active binding is non-empty. */}
-        {versionsQuery.isError ? (
+        {versionsQuery.isLoadingError ? (
           <ErrorState
             message={errorMessage(versionsQuery.error)}
             onRetry={() => void versionsQuery.refetch()}
@@ -153,24 +158,25 @@ export function SaveVersionDialog({
           <Button
             type="button"
             onClick={draft.runValidate}
-            disabled={!canValidate || validate.isPending}
+            disabled={!canValidate}
+            pending={validate.isPending}
+            pendingLabel="Validating draft"
           >
-            {validate.isPending ? <Spinner label="Validating draft" /> : null}
             Validate
           </Button>
           <Button
             type="submit"
             variant="primary"
             disabled={
-              save.isPending ||
               !dirty ||
               !draft.schemasValid ||
               !draft.extensionsValid ||
               !draft.kwargsRowsValid ||
               descriptionInvalid
             }
+            pending={save.isPending}
+            pendingLabel="Saving version"
           >
-            {save.isPending ? <Spinner label="Saving version" /> : null}
             Save as new version
           </Button>
         </div>

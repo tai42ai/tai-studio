@@ -47,11 +47,12 @@ describe('generated served-document schemas parse served payloads', () => {
   it('parses a tool ConversationRoute whose start_expr is a templated text', () => {
     const parsed = schemas.conversationRoute.parse({
       route_name: 'r',
-      door: 'api',
+      door: 'api:conversations-messages',
+      owner: 'alice',
       target_kind: 'tool',
       target_name: 't',
-      execution_key: 'k',
-      execution_key_fingerprint: 'fp',
+      runs_as: 'k',
+      runs_as_fingerprint: 'fp',
       start_expr: { content: '{ message }' },
     });
     expect(parsed.start_expr).toEqual({ content: '{ message }' });
@@ -62,13 +63,13 @@ describe('generated served-document schemas parse served payloads', () => {
   it('defaults a ConversationRoute overlap the payload omits, and keeps a supplied one', () => {
     const base = {
       route_name: 'r',
-      door: 'channel',
-      channel: 'sms',
+      door: 'channel:sms',
+      owner: 'alice',
       our_identity: '+1',
       target_kind: 'agent',
       target_name: 't',
-      execution_key: 'k',
-      execution_key_fingerprint: 'fp',
+      runs_as: 'k',
+      runs_as_fingerprint: 'fp',
     } as const;
     expect(schemas.conversationRoute.parse(base).overlap).toEqual({
       running: 'continue',
@@ -86,12 +87,24 @@ describe('generated served-document schemas parse served payloads', () => {
   it('parses a poll-only api route create, with no callback URL', () => {
     const created = schemas.conversationRouteCreate.parse({
       route_name: 'r',
-      door: 'api',
+      door: 'api:conversations-messages',
       target_kind: 'agent',
       target_name: 't',
-      execution_key: 'k',
     });
-    expect(created).toMatchObject({ door: 'api', callback_url: null });
+    expect(created).toMatchObject({
+      door: 'api:conversations-messages',
+      callback_url: null,
+      runs_as: null,
+    });
+  });
+
+  it("tells the two route shapes apart by the door's family", () => {
+    const base = { route_name: 'r', target_kind: 'agent', target_name: 't' } as const;
+    expect(
+      schemas.conversationRouteCreate.parse({ ...base, door: 'channel:sms', our_identity: '+1' }),
+    ).toMatchObject({ door: 'channel:sms', our_identity: '+1' });
+    // A channel door needs its identity; the api door's shape takes none of it.
+    expect(() => schemas.conversationRouteCreate.parse({ ...base, door: 'channel:sms' })).toThrow();
   });
 
   it('refuses a route create for an unknown door', () => {
@@ -101,7 +114,7 @@ describe('generated served-document schemas parse served payloads', () => {
         door: 'email',
         target_kind: 'agent',
         target_name: 't',
-        execution_key: 'k',
+        runs_as: 'k',
       }),
     ).toThrow();
   });
@@ -109,12 +122,11 @@ describe('generated served-document schemas parse served payloads', () => {
   it('makes overlap optional on a ConversationRouteCreate body, defaulting the policy', () => {
     const created = schemas.conversationRouteCreate.parse({
       route_name: 'r',
-      door: 'channel',
-      channel: 'sms',
+      door: 'channel:sms',
       our_identity: '+1',
       target_kind: 'agent',
       target_name: 't',
-      execution_key: 'k',
+      runs_as: 'k',
     });
     expect(created.overlap).toEqual({ running: 'continue', deliver: 'one', settle_seconds: 0 });
   });
@@ -148,11 +160,12 @@ describe('a served body is a templated text, never a bare string (the marker gua
     expect(() =>
       schemas.conversationRoute.parse({
         route_name: 'r',
-        door: 'api',
+        door: 'api:conversations-messages',
+        owner: 'alice',
         target_kind: 'tool',
         target_name: 't',
-        execution_key: 'k',
-        execution_key_fingerprint: 'fp',
+        runs_as: 'k',
+        runs_as_fingerprint: 'fp',
         start_expr: '{ message }',
       }),
     ).toThrow();

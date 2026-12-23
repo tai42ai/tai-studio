@@ -1,17 +1,19 @@
 /**
  * The marketplace shell page. It owns the tab (browse / installed) and the
  * drill-in `plugin` search param: when a plugin is selected the detail view
- * replaces the browse chrome. Browse is a text search + facet chips (kind,
- * category, tags) + a sort control over a server-paged ("Load more") set of
- * listings, shown as a card grid or a table by the shared list/card switch, whose
- * choice persists per tab. Every filter lives in the URL; the page number
- * does not (the infinite query owns it).
+ * replaces the browse chrome. It holds what outlives a tab or a plugin's view: the
+ * upgrade-all run, and the line of an action refused once its dialog was gone. Browse is
+ * a text search + facet chips (kind, category, tags) + a sort control over a server-paged
+ * ("Load more") set of listings, shown as a card grid or a table by the shared list/card switch,
+ * whose choice persists per tab. Every filter lives in the URL; the page number does not (the
+ * infinite query owns it).
  */
 import {
   Button,
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   PageHeader,
   type PageProps,
   Skeleton,
@@ -19,7 +21,9 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
   useViewMode,
+  useWriteLine,
   ViewToggle,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -38,6 +42,8 @@ import {
   vocabularyWith,
 } from './marketplace-facets';
 import { PluginDetail } from './PluginDetail';
+import { RefusedActionLine } from './refused-action-line';
+import { useUpgradeAll } from './use-upgrade-all';
 
 function BrowseSection({ search }: { readonly search: MarketplaceSearch }): ReactNode {
   const api = useApi();
@@ -51,6 +57,7 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
     getNextPageParam: (last) =>
       last.page * last.page_size < last.total ? last.page + 1 : undefined,
   });
+  useRegisterRefreshableRead(query);
 
   const [viewMode, setViewMode] = useViewMode(BROWSE_VIEW_SURFACE, 'cards');
 
@@ -116,23 +123,11 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
         </div>
       ) : query.isLoadingError ? (
         // Only the initial-load failure (no pages loaded) blanks the list. Once
-        // pages are loaded, failures are surfaced inline without discarding the
-        // retained results: a background-refetch failure above the list and a
-        // failed Load-more near the Load-more control.
+        // pages are loaded, the retained results stay: a failed re-read is the
+        // page's line, a failed Load-more sits by the Load-more control.
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <div className="tai-stack tai-stack-3">
-          {query.isError && !query.isFetchNextPageError ? (
-            // A background refetch (e.g. window-focus) failed while pages are
-            // retained. A Load-more failure is also an error with data present,
-            // so it is excluded here and handled by its own inline retry below.
-            <div role="alert" className="tai-row">
-              <span className="tai-status tai-status-err">
-                Could not refresh results: {errorMessage(query.error)}
-              </span>
-              <Button onClick={() => void query.refetch()}>Retry</Button>
-            </div>
-          ) : null}
           {rows.length === 0 ? (
             <EmptyState
               title="No plugins match"
@@ -177,11 +172,18 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
 
 export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode {
   const navigate = useAppNavigate();
+  const upgradeAll = useUpgradeAll();
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(search.plugin ?? null);
 
   if (search.plugin !== undefined) {
+    // One plugin's page is one view: nothing of it, an open confirm among them, carries to
+    // another's.
     return (
       <PluginDetail
+        key={search.plugin}
         refValue={search.plugin}
+        lineEnds={lineEnds}
+        refusalLine={refusalLine}
         onBack={() => {
           navigate('marketplace', mergeSearch(search, { plugin: undefined }));
         }}
@@ -194,20 +196,27 @@ export function MarketplacePage({ search }: PageProps<'marketplace'>): ReactNode
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Administration" title="Marketplace" />
+      <RefusedActionLine line={refusalLine} />
 
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          navigate(
-            'marketplace',
-            mergeSearch(search, { tab: next === 'browse' ? undefined : (next as 'installed') }),
-          );
-        }}
-        items={[
-          { value: 'browse', label: 'Browse', content: <BrowseSection search={search} /> },
-          { value: 'installed', label: 'Installed', content: <InstalledTab search={search} /> },
-        ]}
-      />
+      <FailedRefreshBoundary noun="marketplace">
+        <Tabs
+          value={tab}
+          onValueChange={(next) => {
+            navigate(
+              'marketplace',
+              mergeSearch(search, { tab: next === 'browse' ? undefined : (next as 'installed') }),
+            );
+          }}
+          items={[
+            { value: 'browse', label: 'Browse', content: <BrowseSection search={search} /> },
+            {
+              value: 'installed',
+              label: 'Installed',
+              content: <InstalledTab search={search} upgradeAll={upgradeAll} />,
+            },
+          ]}
+        />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

@@ -6,24 +6,19 @@ import {
   ErrorState,
   Field,
   RadioGroup,
-  Spinner,
   Textarea,
   TextInput,
   useApi,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, type CSSProperties, type ReactNode, useRef, useState } from 'react';
+import { type ChangeEvent, type CSSProperties, type ReactNode, useState } from 'react';
 
 import { listKey, storageEntryKey, templateNamesKey } from './keys';
 import { monoStyle } from './storage-view';
-import {
-  type FileEntry,
-  readFileBase64,
-  readFileUtf8,
-  STATUS_BADGE,
-  uploadConflicts,
-  type UploadMode,
-} from './upload-data';
+import { STATUS_BADGE, type UploadFailure, type UploadMode } from './upload-data';
+import { type FilesUpload, useFilesUpload } from './use-files-upload';
 import type { StorageDoor } from './use-storage-doors';
 
 const endRowStyle: CSSProperties = {
@@ -32,103 +27,34 @@ const endRowStyle: CSSProperties = {
   gap: 'var(--tai-space-2)',
 };
 
-/**
- * FILES mode picks one or MORE files at once; the backend door stays single-item, so
- * the UI LOOPS it — one `content_base64` request per file, each id derived from the
- * file name — reporting per-file success/failure. A conflict check (an id already
- * stored, or a name picked twice) blocks the whole batch first. The dialog closes only
- * when every file succeeded; a partial failure keeps the failed files listed to retry.
- * The templates door stores text only, so on it every file must decode as UTF-8 and a
- * file that does not blocks the batch.
- */
+/** The page's line of a refused upload. */
+function uploadRefusal({ error, what }: UploadFailure): Required<WriteFailureProps> {
+  return { error, scope: 'upload resource', about: `upload ${what}` };
+}
+
+/** FILES mode's fields: the picker, each file's status and the batch's refusals. It draws the
+ *  dialog's batch, which outlives a look at TEXT mode. */
 function FilesUploadPanel({
-  door,
-  existingIds,
-  onWritten,
+  upload,
   onClose,
 }: {
-  readonly door: StorageDoor;
-  readonly existingIds: readonly string[];
-  readonly onWritten: (ids: readonly string[]) => void;
+  readonly upload: FilesUpload;
   readonly onClose: () => void;
 }): ReactNode {
-  const api = useApi();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [entries, setEntries] = useState<FileEntry[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [notText, setNotText] = useState<readonly string[]>([]);
-
-  const outstanding = entries.filter((entry) => entry.status !== 'done');
-  const conflicts = uploadConflicts(outstanding, existingIds);
+  const { entries, conflicts, notText, canSubmit, submitting, choose, submit } = upload;
   const conflictSet = new Set(conflicts);
-
-  const onFilesChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const files = Array.from(event.target.files ?? []);
-    setEntries(files.map((file) => ({ id: file.name, file, status: 'pending', error: null })));
-    setNotText([]);
-  };
-
-  const patch = (entryId: string, next: Partial<FileEntry>): void => {
-    setEntries((prev) =>
-      prev.map((entry) => (entry.id === entryId ? { ...entry, ...next } : entry)),
-    );
-  };
-
-  const canSubmitFiles =
-    outstanding.length > 0 && conflicts.length === 0 && notText.length === 0 && !submitting;
-
-  const submitFiles = async (): Promise<void> => {
-    if (!canSubmitFiles) return;
-    setSubmitting(true);
-    const texts = new Map<string, string>();
-    if (door === 'templates') {
-      const undecodable: string[] = [];
-      for (const entry of outstanding) {
-        const text = await readFileUtf8(entry.file);
-        if (text === null) undecodable.push(entry.id);
-        else texts.set(entry.id, text);
-      }
-      if (undecodable.length > 0) {
-        setNotText(undecodable);
-        setSubmitting(false);
-        return;
-      }
-    }
-    const written: string[] = [];
-    let anyFailure = false;
-    for (const entry of outstanding) {
-      patch(entry.id, { status: 'uploading', error: null });
-      try {
-        const text = texts.get(entry.id);
-        if (text !== undefined) {
-          await api.uploadTemplate(entry.id, text);
-        } else {
-          const content = await readFileBase64(entry.file);
-          await api.uploadStorageResource({ id: entry.id, content_base64: content });
-        }
-        patch(entry.id, { status: 'done', error: null });
-        written.push(entry.id);
-      } catch (err) {
-        patch(entry.id, { status: 'error', error: errorMessage(err) });
-        anyFailure = true;
-      }
-    }
-    setSubmitting(false);
-    if (written.length > 0) onWritten(written);
-    // Close ONLY when the whole batch succeeded; a partial failure stays open with the
-    // failed files listed so they alone can be retried.
-    if (!anyFailure) onClose();
-  };
 
   return (
     <>
       <Field label="Files" description="Each file becomes a resource id from its name." group>
         <input
-          ref={inputRef}
           type="file"
           multiple
           aria-label="Choose files"
-          onChange={onFilesChange}
+          disabled={submitting}
+          onChange={(event) => {
+            choose(Array.from(event.target.files ?? []));
+          }}
         />
       </Field>
 
@@ -187,12 +113,13 @@ function FilesUploadPanel({
         <Button
           type="button"
           variant="primary"
-          disabled={!canSubmitFiles}
+          disabled={!canSubmit}
           onClick={() => {
-            void submitFiles();
+            void submit();
           }}
+          pending={submitting}
+          pendingLabel="Uploading"
         >
-          {submitting ? <Spinner label="Uploading" /> : null}
           Upload
         </Button>
       </div>
@@ -204,15 +131,19 @@ function FilesUploadPanel({
  * The upload dialog. TEXT mode authors one resource: an id + its text content
  * (`content_text`). FILES mode picks one or more files (see {@link FilesUploadPanel}).
  * Uploading an existing id overwrites its content. It posts through the upload door
- * the caller reaches. Server errors render verbatim.
+ * the caller reaches; while an upload runs, the source and the files cannot be changed; the
+ * dialog can still be left. Server errors render verbatim.
  */
 export function UploadDialog({
   door,
   existingIds,
+  onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
   readonly existingIds: readonly string[];
+  /** Told every refused upload. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -230,19 +161,32 @@ export function UploadDialog({
   };
 
   const textUpload = useMutation({
-    mutationFn: async (): Promise<void> => {
+    mutationFn: async (sent: { readonly id: string; readonly text: string }): Promise<void> => {
       if (door === 'storage') {
-        await api.uploadStorageResource({ id: id.trim(), content_text: text });
+        await api.uploadStorageResource({ id: sent.id, content_text: sent.text });
       } else {
-        await api.uploadTemplate(id.trim(), text);
+        await api.uploadTemplate(sent.id, sent.text);
       }
     },
-    onSuccess: () => {
-      onWritten([id.trim()]);
+    onSuccess: (_result, sent) => {
+      onWritten([sent.id]);
       onClose();
     },
+    onError: (error, sent) => {
+      onFailed(uploadRefusal({ error, what: sent.id }));
+    },
   });
-  const canSubmitText = id.trim().length > 0 && text.length > 0 && !textUpload.isPending;
+  const filesUpload = useFilesUpload({
+    door,
+    existingIds,
+    onWritten,
+    onFailed: (failure) => {
+      onFailed(uploadRefusal(failure));
+    },
+    onClose,
+  });
+  const uploading = textUpload.isPending || filesUpload.submitting;
+  const canSubmitText = id.trim().length > 0 && text.length > 0;
 
   return (
     <Dialog
@@ -260,6 +204,7 @@ export function UploadDialog({
           <RadioGroup
             name="upload-mode"
             value={mode}
+            disabled={uploading}
             onValueChange={(next) => {
               setMode(next as UploadMode);
             }}
@@ -298,8 +243,10 @@ export function UploadDialog({
                 type="button"
                 variant="primary"
                 disabled={!canSubmitText}
+                pending={textUpload.isPending}
+                pendingLabel="Uploading"
                 onClick={() => {
-                  textUpload.mutate();
+                  textUpload.mutate({ id: id.trim(), text });
                 }}
               >
                 Upload
@@ -307,12 +254,7 @@ export function UploadDialog({
             </div>
           </>
         ) : (
-          <FilesUploadPanel
-            door={door}
-            existingIds={existingIds}
-            onWritten={onWritten}
-            onClose={onClose}
-          />
+          <FilesUploadPanel upload={filesUpload} onClose={onClose} />
         )}
       </div>
     </Dialog>

@@ -81,4 +81,22 @@ describe('OverlayDetailsFields', () => {
     render(<Harness initial={{ displayName: '', tags: [] }} />);
     expect(screen.queryByText('Native tags (read-only)')).not.toBeInTheDocument();
   });
+
+  it('holds the name read-only, never disabled, while the write is in flight', () => {
+    const fields = (disabled: boolean) => (
+      <OverlayDetailsFields
+        value={{ displayName: 'Paris', tags: ['geo'] }}
+        onChange={() => undefined}
+        disabled={disabled}
+      />
+    );
+    const { rerender } = render(fields(false));
+    const name = screen.getByLabelText('Display name');
+    name.focus();
+    rerender(fields(true));
+    expect(name).not.toHaveAttribute('disabled');
+    expect(name).toHaveAttribute('readonly');
+    expect(name).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Tags' })).toBeDisabled();
+  });
 });

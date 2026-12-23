@@ -1,12 +1,10 @@
 /**
  * Dashboard tab — KPI tiles, a trend chart with a metric switcher, and a
  * by-model breakdown, all sourced from `getObservabilityMetrics(from,to,
- * granularity)`. A "View runs" action drills through to the tracing tab carrying
- * the current filter set in the URL. A 501 from the reader renders the dedicated
- * read-not-supported state; a too-broad or not-served refusal renders the backend's
- * message inline beside the range picker, and a too-broad answer to a range or
- * granularity change made on this page moves focus to the range picker; every other
- * failure is a loud, visible error.
+ * granularity)`. A "View runs" action drills through to the runs tab. A 501 from the
+ * reader renders the dedicated read-not-supported state; a not-served refusal renders the
+ * backend's message inline beside the range picker; every other failure is a loud, visible
+ * error.
  */
 import type { DashboardMetrics } from '@tai42/api-client';
 import {
@@ -16,13 +14,18 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  formatCost,
+  formatLatencyMs,
+  formatTimestamp,
+  formatTokenCount,
   Select,
   Skeleton,
   useApi,
   useAppNavigate,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { AreaChart, type AreaPoint, type BarItem, BarList } from './charts';
 import {
@@ -33,23 +36,14 @@ import {
   rangeToPatch,
   searchToRange,
 } from './filters';
-import {
-  formatCost,
-  formatLatencyMs,
-  formatMetricValue,
-  formatTimestamp,
-  formatTokenCount,
-} from './format';
+import { formatMetricValue } from './format';
 import { metricsKey } from './keys';
 import {
   isReadNotServed,
   isReadNotSupported,
-  isReadTooBroad,
   ReadNotServedNotice,
   ReadNotSupported,
-  ReadTooBroadNotice,
 } from './read-support';
-import { useFocusRangeOnTooBroad } from './time-range-focus';
 
 type TrendMetric = 'runs' | 'cost' | 'avgLatencyMs' | 'totalTokens';
 
@@ -174,7 +168,13 @@ function Populated({ metrics }: { readonly metrics: DashboardMetrics }): ReactNo
   );
 }
 
-export function StatsTab({ search }: { readonly search: ObservabilitySearch }): ReactNode {
+export function StatsTab({
+  search,
+  onViewRuns,
+}: {
+  readonly search: ObservabilitySearch;
+  readonly onViewRuns: () => void;
+}): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
   const [granularity, setGranularity] = useState<Granularity>('day');
@@ -183,13 +183,12 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
     queryKey: metricsKey(params),
     queryFn: ({ signal }) => api.getObservabilityMetrics(params, signal),
   });
-  const rangeRef = useRef<HTMLDivElement>(null);
-  const tooBroad = !query.isPending && isReadTooBroad(query.error);
-  useFocusRangeOnTooBroad({
-    tooBroad,
-    hasResult: query.data !== undefined,
-    requestKey: JSON.stringify(params),
-    rangeRef,
+  // A refusal by kind keeps its own state; any other failed re-read is the page's line.
+  const kinded = isReadNotSupported(query.error) || isReadNotServed(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !kinded,
+    error: query.error,
+    refetch: query.refetch,
   });
 
   // The full-page marketplace pitch is only the right answer before metrics have
@@ -202,16 +201,14 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
   return (
     <div className="tai-stack tai-stack-6">
       <Card>
-        <div ref={rangeRef}>
-          <DateRangePicker
-            aria-label="Metrics time range"
-            value={searchToRange(search)}
-            onValueChange={(value) => {
-              navigate('observability', mergeSearch(search, rangeToPatch(value)));
-            }}
-            disabled={query.isFetching}
-          />
-        </div>
+        <DateRangePicker
+          aria-label="Metrics time range"
+          value={searchToRange(search)}
+          onValueChange={(value) => {
+            navigate('observability', mergeSearch(search, rangeToPatch(value)));
+          }}
+          disabled={query.isFetching}
+        />
       </Card>
 
       <div className="tai-row">
@@ -225,12 +222,7 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
             }}
           />
         </div>
-        <Button
-          style={{ marginLeft: 'auto' }}
-          onClick={() => {
-            navigate('observability', mergeSearch(search, { tab: 'tracing', trace: undefined }));
-          }}
-        >
+        <Button style={{ marginLeft: 'auto' }} onClick={onViewRuns}>
           View runs
         </Button>
       </div>
@@ -240,14 +232,9 @@ export function StatsTab({ search }: { readonly search: ObservabilitySearch }): 
           <Skeleton height={96} />
           <Skeleton height={160} />
         </div>
-      ) : tooBroad ? (
-        // A considered "too broad" refusal: the backend can read, this window is
-        // just too wide. Show its exact guidance inline with the range picker still
-        // above — never the marketplace pitch, never a blanked dashboard.
-        <ReadTooBroadNotice message={errorMessage(query.error)} />
       ) : isReadNotServed(query.error) ? (
         <ReadNotServedNotice message={errorMessage(query.error)} />
-      ) : query.isError ? (
+      ) : query.isLoadingError || isReadNotSupported(query.error) ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Populated metrics={query.data} />

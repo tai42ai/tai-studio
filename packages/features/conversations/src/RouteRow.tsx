@@ -1,11 +1,23 @@
 /**
  * One conversation-route row: its name (a link that drills into the route's
  * threads), the door it listens on, the identity that medium reaches us at, its
- * target, and the write-gated Edit / Delete actions. Every server-supplied value
- * renders as escaped React text; no route field is interpreted as markup.
+ * target, its visibility, and — for its owner — the write-gated Edit / Share… /
+ * Delete actions. Every server-supplied value renders as escaped React text; no route
+ * field is interpreted as markup.
  */
-import type { ConversationRouteView } from '@tai42/api-client';
-import { AppLink, Badge, Button, TD, TR } from '@tai42/studio-sdk';
+import { apiRoutes, type ConversationRouteView, doorChannel } from '@tai42/api-client';
+import {
+  AppLink,
+  Badge,
+  Button,
+  coversOwnerAct,
+  OwnershipBadges,
+  RecordTarget,
+  type SessionTargetView,
+  TD,
+  TR,
+  useCapabilities,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { EMPTY_PLACEHOLDER } from './format';
@@ -35,17 +47,21 @@ function routeOverlapSummary(overlap: ConversationRouteView['overlap']): string 
 
 export function RouteRow({
   route,
-  canWrite,
-  canDelete,
+  session,
   onEdit,
+  onShare,
   onDelete,
 }: {
   readonly route: ConversationRouteView;
-  readonly canWrite: boolean;
-  readonly canDelete: boolean;
+  /** The session target read against the caller's sessions, on a route the caller owns; else `null`. */
+  readonly session: SessionTargetView | null;
   readonly onEdit: () => void;
+  readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
+  const { state } = useCapabilities();
+  const mayAct = (act: Parameters<typeof coversOwnerAct>[2]): boolean =>
+    coversOwnerAct(state, route.owner, act);
   return (
     <TR>
       <TD>
@@ -59,27 +75,35 @@ export function RouteRow({
         </AppLink>
       </TD>
       <TD>
-        <Badge>{route.channel ?? route.door}</Badge>
+        <Badge>{doorChannel(route.door) ?? 'api'}</Badge>
       </TD>
       <TD>
         <span className="tai-mono">{route.our_identity ?? EMPTY_PLACEHOLDER}</span>
       </TD>
       <TD>
-        <span className="tai-mono">{`${route.target_kind}: ${route.target_name}`}</span>
+        <RecordTarget record={route} session={session} />
       </TD>
       <TD>
         <span className="tai-mono">{routeOverlapSummary(route.overlap) ?? EMPTY_PLACEHOLDER}</span>
+      </TD>
+      <TD>
+        <OwnershipBadges sharedWith={route.shared_with} enabled={route.enabled} />
       </TD>
       <TD style={{ textAlign: 'right' }}>
         <div
           style={{ display: 'inline-flex', gap: 'var(--tai-space-2)', justifyContent: 'flex-end' }}
         >
-          {canWrite ? (
+          {mayAct(apiRoutes.post_api_conversations_route_name) ? (
             <Button aria-label={`Edit route ${route.route_name}`} onClick={onEdit}>
               Edit
             </Button>
           ) : null}
-          {canDelete ? (
+          {mayAct(apiRoutes.post_api_conversations_route_name_share) ? (
+            <Button aria-label={`Share route ${route.route_name}`} onClick={onShare}>
+              Share…
+            </Button>
+          ) : null}
+          {mayAct(apiRoutes.delete_api_conversations_route_name) ? (
             <Button
               variant="ghost"
               aria-label={`Delete route ${route.route_name}`}

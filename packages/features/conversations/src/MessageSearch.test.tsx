@@ -1,8 +1,8 @@
 /**
  * The route-wide message search: it reads the search door with the needle, renders
  * each hit with a link into its thread, surfaces a LOUD partial-set notice when the
- * result set is capped, shows the empty copy when nothing matches, retries a failed
- * read, and pages forward through the matches without blanking the hits on screen
+ * result set is capped, shows the empty copy when nothing matches, reads a 403 as the
+ * role's refusal and a 404 as not there or not yours, retries a failed read, and pages forward through the matches without blanking the hits on screen
  * even when a further page fails.
  */
 import { ApiError } from '@tai42/api-client';
@@ -28,7 +28,7 @@ describe('MessageSearch', () => {
 
     await screen.findByTestId('conversation-message-search');
     expect(search).toHaveBeenCalledWith(
-      expect.objectContaining({ routeName: 'chat', q: 'widget', page: 1 }),
+      expect.objectContaining({ routeName: 'chat', q: 'widget' }),
       expect.anything(),
     );
   });
@@ -45,10 +45,28 @@ describe('MessageSearch', () => {
   });
 
   it('surfaces a LOUD partial-set notice when the result set is capped', async () => {
-    renderSearch(vi.fn().mockResolvedValue(page([makeMessage()], null, 1, true)));
+    renderSearch(vi.fn().mockResolvedValue(page([makeMessage()], null, true)));
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
       'Showing a partial set',
     );
+  });
+
+  it("reads a 403 as the role's refusal, not a failure", async () => {
+    renderSearch(vi.fn().mockRejectedValue(new ApiError('forbidden', 403)));
+    expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
+    expect(
+      screen.getByText("Searching a route's messages needs your role to read conversations."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reads the 404 as "not there, or not yours", with no retry', async () => {
+    renderSearch(vi.fn().mockRejectedValue(new ApiError('conversation route not found', 404)));
+    expect(await screen.findByText('No longer available')).toBeInTheDocument();
+    expect(
+      screen.getByText('This route does not exist, or it is not yours or shared with you.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   it('retries the initial read after a failure', async () => {
@@ -74,8 +92,8 @@ describe('MessageSearch', () => {
     });
     const search = vi
       .fn()
-      .mockResolvedValueOnce(page([first], 2))
-      .mockResolvedValueOnce(page([second], null, 2));
+      .mockResolvedValueOnce(page([first], 'c1'))
+      .mockResolvedValueOnce(page([second]));
     renderSearch(search);
 
     await user.click(await screen.findByRole('button', { name: 'Load more matches' }));
@@ -84,10 +102,24 @@ describe('MessageSearch', () => {
       await screen.findByRole('link', { name: `Open thread ${second.thread_id}` }),
     ).toBeInTheDocument();
     expect(search).toHaveBeenLastCalledWith(
-      expect.objectContaining({ routeName: 'chat', q: 'widget', page: 2 }),
+      expect.objectContaining({ routeName: 'chat', q: 'widget', cursor: 'c1' }),
       expect.anything(),
     );
     expect(screen.queryByRole('button', { name: 'Load more matches' })).toBeNull();
+  });
+
+  it('lists a record two pages return once, as the later page read it', async () => {
+    const user = userEvent.setup();
+    const search = vi
+      .fn()
+      .mockResolvedValueOnce(page([makeMessage({ message_id: 'm1', answer: 'first copy' })], 'c1'))
+      .mockResolvedValueOnce(page([makeMessage({ message_id: 'm1', answer: 'last copy' })]));
+    renderSearch(search);
+
+    await user.click(await screen.findByRole('button', { name: 'Load more matches' }));
+
+    expect(await screen.findByText('last copy')).toBeInTheDocument();
+    expect(screen.queryByText('first copy')).toBeNull();
   });
 
   it('keeps the hits on screen when a further page fails, and offers that page a retry', async () => {
@@ -100,9 +132,9 @@ describe('MessageSearch', () => {
     });
     const search = vi
       .fn()
-      .mockResolvedValueOnce(page([first], 2))
+      .mockResolvedValueOnce(page([first], 'c1'))
       .mockRejectedValueOnce(new ApiError('page gone', 500))
-      .mockResolvedValueOnce(page([second], null, 2));
+      .mockResolvedValueOnce(page([second]));
     renderSearch(search);
 
     await user.click(await screen.findByRole('button', { name: 'Load more matches' }));

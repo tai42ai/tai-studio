@@ -6,23 +6,18 @@ import { presetExtensionElement } from './extensions';
 import { fleetReportFanout } from './fleet';
 
 /**
- * The back-reference a connector writes onto a manifest MCP entry to mark it
- * connector-owned: the connection and the provider sub-service that own it.
+ * The marker the install writes onto a connector-managed manifest MCP entry: the connector
+ * the entry is served with and its sub-service (`null` on an `mcp-server` item's own entry).
  * Hand-authored entries carry no `managed` marker.
  */
-export const connectorRef = z.object({
-  connection_id: z.string(),
-  provider_id: z.string(),
-  sub_service: z.string(),
-});
+export const connectorRef = openapi.connectorRef;
 export type ConnectorRef = z.infer<typeof connectorRef>;
 
 /**
  * One entry of the live manifest's MCP section, hand-typed: the spec publishes an entry as
- * an open object. Only the `managed` provenance
- * marker is typed — the connect/disconnect flows write it server-side to point a
- * connector-owned entry back at its connection, and the editor renders such
- * entries read-only. `.nullish()` because a hand-authored entry carries `null`
+ * an open object. Only the `managed` provenance marker is typed — the install writes it
+ * server-side to point a connector-managed entry back at its connector, and the editor
+ * renders such entries read-only. `.nullish()` because a hand-authored entry carries `null`
  * (present) or omits the key. Every other field (title, config, extensions) rides
  * through `.loose()` unmodeled so the config editor keeps editing the whole
  * entry — narrowing it to a typed subset would silently strip the fields it saves.

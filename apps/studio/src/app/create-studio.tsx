@@ -1,18 +1,18 @@
 /**
- * Composition root. Wires the provider stack, the TanStack Query client
- * (with the global 401→`/login` handler), the router, and the Studio-plugin
- * loader into one `App`. Kept injectable so the shell tests drive the real tree:
- * `createClient` receives the live token getter, `importModule` resolves plugin
- * bundles, and `history` supplies a memory history.
+ * Composition root. Wires the provider stack, the API client (with the global
+ * 401→`/login` handler), the TanStack Query client, the router, and the
+ * Studio-plugin loader into one `App`. Kept injectable so the shell tests drive the
+ * real tree: `createClient` receives the live token getter and the 401 handler,
+ * `importModule` resolves plugin bundles, and `history` supplies a memory history.
  *
  * Provider order (outermost→inner): ThemeProvider ▸ AuthProvider ▸
- * QueryClientProvider ▸ ApiProvider ▸ UnauthorizedProvider ▸ CapabilityProvider ▸
- * SystemKindsProvider ▸ ToolDisplayNamesProvider ▸ NavigationProvider ▸
- * JqPrimitivesProvider ▸ ExpressionFieldContext ▸ RouterProvider.
+ * QueryClientProvider ▸ ApiProvider ▸ CapabilityProvider ▸ SystemKindsProvider ▸
+ * ToolDisplayNamesProvider ▸ ShellNavigationProvider ▸ JqPrimitivesProvider ▸
+ * ExpressionFieldContext ▸ TemplatedTextCatalogContext ▸ RouterProvider.
  */
-import { type ApiClient, ApiUnauthorizedError } from '@tai42/api-client';
+import type { ApiClient, ApiConfig } from '@tai42/api-client';
 import { type AuthState, type NavigationContextValue } from '@tai42/studio-sdk';
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { type RouterHistory } from '@tanstack/react-router';
 import { type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -30,8 +30,8 @@ import { PATH } from './routes';
 import { createStudioApp } from './studio-app';
 
 export interface StudioDeps {
-  /** Build the typed client around the shell's live token getter. */
-  readonly createClient: (getToken: () => string | null) => ApiClient;
+  /** Build the typed client around the shell's live token getter and its 401 handler. */
+  readonly createClient: (config: Pick<ApiConfig, 'getToken' | 'onUnauthorized'>) => ApiClient;
   /** Resolve a Studio-plugin bundle URL to a module (defaults to native import). */
   readonly importModule?: ImportModule;
   /** Inject a plugin stylesheet link (defaults to the real DOM implementation). */
@@ -64,7 +64,6 @@ export function createStudio(deps: StudioDeps): Studio {
   // sees the credential the instant it changes (no post-login redirect loop).
   const tokenHolder: { current: string | null } = { current: null };
   const authHolder: { current: AuthState } = { current: LOGGED_OUT };
-  const apiClient = deps.createClient(() => tokenHolder.current);
 
   let routerRef: AppRouter | null = null;
 
@@ -91,11 +90,15 @@ export function createStudio(deps: StudioDeps): Studio {
     void router.navigate({ to: '/login', search: { redirect: location.href }, replace: true });
   };
 
+  const apiClient = deps.createClient({
+    getToken: () => tokenHolder.current,
+    onUnauthorized: handleUnauthorized,
+  });
+
   const pluginLoader = createPluginLoader({
     api: apiClient,
     importModule: deps.importModule ?? nativeImport,
     loadStylesheet: deps.loadStylesheet ?? nativeLoadStylesheet,
-    onUnauthorized: handleUnauthorized,
   });
 
   const router = buildRouter({
@@ -105,14 +108,8 @@ export function createStudio(deps: StudioDeps): Studio {
   });
   routerRef = router;
 
-  const onError = (error: unknown): void => {
-    if (error instanceof ApiUnauthorizedError) handleUnauthorized();
-  };
-
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-    queryCache: new QueryCache({ onError }),
-    mutationCache: new MutationCache({ onError }),
   });
 
   const navigation = createNavigation(router);
@@ -120,8 +117,8 @@ export function createStudio(deps: StudioDeps): Studio {
   const App = createStudioApp({
     apiClient,
     queryClient,
-    handleUnauthorized,
     router,
+    pluginLoader,
     navigation,
     tokenHolder,
     authHolder,

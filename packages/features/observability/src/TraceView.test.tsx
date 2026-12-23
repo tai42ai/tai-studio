@@ -8,6 +8,7 @@
  * downloads.
  */
 import { ApiError, type RunSpan, type RunTrace } from '@tai42/api-client';
+import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -107,6 +108,20 @@ describe('TraceView', () => {
     // `←`/`→` are in NO shipped font subset; the icon set carries the mark instead.
     expect(document.body.textContent).not.toMatch(/[←→]/u);
     expect(screen.queryByText('root-chain')).not.toBeInTheDocument();
+  });
+
+  it("keeps the trace over a failed re-read, said on the page's line", async () => {
+    const client: StubApiClient = {
+      getRunTrace: vi
+        .fn()
+        .mockResolvedValueOnce(traceFixture())
+        .mockRejectedValue(new ApiError('trace down', 500)),
+    };
+    renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
+    expect(await screen.findByText('root-chain')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh dashboard: trace down')).toBeInTheDocument();
+    expect(screen.getByText('root-chain')).toBeInTheDocument();
   });
 
   it('calls onBack when the back button is clicked', async () => {
@@ -360,21 +375,6 @@ describe('TraceView', () => {
     expect(await screen.findByTestId('observability-read-not-supported')).toBeInTheDocument();
   });
 
-  it('renders the backend guidance inline on a too-broad 400 — never the marketplace pitch', async () => {
-    const client: StubApiClient = {
-      getRunTrace: vi
-        .fn()
-        .mockRejectedValue(
-          new ApiError('Narrow the time range to under 7 days.', 400, 'monitoring-read-too-broad'),
-        ),
-    };
-    renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
-
-    const notice = await screen.findByTestId('observability-read-too-broad');
-    expect(notice).toHaveTextContent('Narrow the time range to under 7 days.');
-    expect(screen.queryByTestId('observability-read-not-supported')).not.toBeInTheDocument();
-  });
-
   it('renders the backend message in the not-served notice on a not-served 400', async () => {
     const client: StubApiClient = {
       getRunTrace: vi
@@ -396,13 +396,16 @@ describe('TraceView', () => {
     expect(screen.getByRole('button', { name: 'Back to runs' })).toBeInTheDocument();
   });
 
-  it('renders a 404 as a not-available state, never a retry-forever error', async () => {
+  it("renders a 404 as a not-available state printing the server's text, never a retry-forever error", async () => {
     const client: StubApiClient = {
-      getRunTrace: vi.fn().mockRejectedValue(new ApiError('trace not found', 404)),
+      getRunTrace: vi
+        .fn()
+        .mockRejectedValue(new ApiError('trace missing is not yours or does not exist', 404)),
     };
     renderWithProviders(<TraceView traceId="missing" onBack={vi.fn()} />, { client });
 
     expect(await screen.findByText('Trace not available')).toBeInTheDocument();
+    expect(screen.getByText('trace missing is not yours or does not exist')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
   });
 
@@ -460,6 +463,25 @@ describe('TraceView', () => {
       expect(exportTrace).toHaveBeenCalledWith('t1', { resolve: true });
     });
   });
+
+  it.each([{ name: 'Export trace' }, { name: 'Download resolved' }])(
+    'keeps the focus on $name while the export runs, and asks for it once',
+    async ({ name }) => {
+      const user = userEvent.setup();
+      const exportTrace = vi.fn(() => new Promise<never>(() => undefined));
+      const client: StubApiClient = {
+        getRunTrace: vi.fn().mockResolvedValue(traceFixture()),
+        exportTrace,
+      };
+      renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
+
+      const button = await screen.findByRole('button', { name });
+      await user.click(button);
+      expect(button).toHaveTextContent('Exporting…');
+      await pressHeld(button);
+      expect(exportTrace).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('surfaces an export failure loudly and re-enables the button', async () => {
     const user = userEvent.setup();

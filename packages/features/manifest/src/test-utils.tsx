@@ -3,7 +3,8 @@
  * provider stack the shell supplies — a retry-free TanStack Query client, the raw
  * `ApiProvider` carrying a stub client, the auth + capability contexts (so a page's
  * write-gated affordances resolve), the theme, and a stub navigation surface — so a
- * page renders against real providers with a fake transport.
+ * page renders against real providers with a fake transport, under the Manifest screen's
+ * line of a failed re-read as a unit renders in the shell.
  *
  * A test that exercises a write-gated surface passes a `projection`: it seeds a session
  * key so `CapabilityProvider` fetches it and reaches `ready`. With no projection the
@@ -17,6 +18,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -71,7 +73,9 @@ export function renderWithProviders(
         <ApiProvider value={resolvedClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{ui}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="manifest">{ui}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>
@@ -102,6 +106,5 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };

@@ -70,12 +70,9 @@ export type MarketplaceRoutesDecl = z.infer<typeof marketplaceRoutesDecl>;
  * (tool / agent / extension / …), name, description, free-form tags, and the
  * logical group it belongs to (`null` when ungrouped). `routes` is present only
  * on a route-carrying item (a router or channel); absent/null on every other.
- * `required_env` is the env vars the item needs before install — but the REGISTRY's
- * plugin-detail body does NOT carry it per item: required-env is server-computed
- * (`required_env_for_spec`) and rides the install PREVIEW, never the listing detail,
- * so the registry OMITS it here and it parses as `undefined`. Optional (not
- * defaulted) so the type mirrors the wire; the authority the install dialog collects
- * from is the preview's `required_env`/`missing_env`, never this field.
+ * `required_env` is the env vars the item declares it needs, `[]` where none; the
+ * install dialog collects from the preview's `required_env`/`missing_env`, never
+ * from this field.
  */
 export const marketplaceItem = z.object({
   kind: z.string(),
@@ -84,7 +81,9 @@ export const marketplaceItem = z.object({
   tags: z.array(z.string()),
   group: z.string().nullable(),
   routes: marketplaceRoutesDecl.nullish(),
-  required_env: z.array(marketplaceRequiredEnvVar).optional(),
+  required_env: z.array(marketplaceRequiredEnvVar),
+  // The `id` of the connector the item ships; null where it ships none.
+  connector: z.string().nullable(),
 });
 export type MarketplaceItem = z.infer<typeof marketplaceItem>;
 
@@ -113,12 +112,23 @@ export const marketplaceSearchGroup = z.object({
 export type MarketplaceSearchGroup = z.infer<typeof marketplaceSearchGroup>;
 
 /**
+ * One item of a search row's latest version that ships a connector: the item's `name`
+ * and the `id` of the connector it ships.
+ */
+export const marketplaceSearchConnector = z.object({
+  item: z.string(),
+  connector: z.string(),
+});
+export type MarketplaceSearchConnector = z.infer<typeof marketplaceSearchConnector>;
+
+/**
  * One listing-level search row (`GET /api/marketplace/search`). `ref` is the
  * "namespace/name" install target, so every row carries enough to link to its
  * plugin. `latest_version` is nullable defensively; the search relation only
  * emits listings with a published version. `kinds` summarizes that latest
  * version's UNGROUPED items; `groups` summarizes its logical groups (`[]` when
- * none). Both keys are always present.
+ * none). `connectors` names, per item of that version, grouped or not, the connector
+ * it ships (`[]` when none ships one). All three keys are always present.
  */
 export const marketplaceSearchRow = z.object({
   ref: z.string(),
@@ -140,6 +150,7 @@ export const marketplaceSearchRow = z.object({
   updated_at: z.string(),
   kinds: z.array(marketplaceSearchKind),
   groups: z.array(marketplaceSearchGroup),
+  connectors: z.array(marketplaceSearchConnector),
 });
 export type MarketplaceSearchRow = z.infer<typeof marketplaceSearchRow>;
 
@@ -171,14 +182,13 @@ export type MarketplaceVersion = z.infer<typeof marketplaceVersion>;
 
 /**
  * The listing's latest published version as embedded in its detail: the version
- * (with the `marketplaceVersion` lifecycle fields) and the items it contains. The
- * registry's detail body carries NO per-version `delivery` field — delivery is
- * server-computed from whether the spec names a package, and the detail surface
- * derives it from the listing's `package` (null ⇒ `descriptor`, else `package`).
- * Env to collect comes from the install preview (`required_env` / `missing_env`),
- * never from these items.
+ * (with the `marketplaceVersion` lifecycle fields), how it is delivered, and the
+ * items it contains. `delivery` is the registry's word for the version's stored
+ * spec, `null` where the version stores no spec. Env to collect comes from the
+ * install preview (`required_env` / `missing_env`), never from these items.
  */
 export const marketplaceLatestVersion = marketplaceVersion.extend({
+  delivery: marketplaceDelivery.nullable(),
   items: z.array(marketplaceItem),
 });
 export type MarketplaceLatestVersion = z.infer<typeof marketplaceLatestVersion>;
@@ -361,3 +371,29 @@ export const marketplaceUninstallResult = openapi.uninstallResult.extend({
   reload: reloadConfigResult.nullable(),
 });
 export type MarketplaceUninstallResult = z.infer<typeof marketplaceUninstallResult>;
+
+/**
+ * What a look-up of an MCP server's address found (`POST /api/marketplace/discover`): the
+ * server's protected resource, the sign-in services it lists and the `issuer` a new login
+ * would use. `automatic_client` says a login needs no client credentials from anyone.
+ */
+export const discoveredServer = openapi.discoveredServerView;
+export type DiscoveredServer = z.infer<typeof discoveredServer>;
+
+/** A connector's vendor app: its client id, method and issuer, and whether a secret is set. */
+export const vendorApp = openapi.vendorAppView;
+export type VendorApp = z.infer<typeof vendorApp>;
+
+/**
+ * The sign-in services a connector lists, the redirect URI an app registered by hand must
+ * allow (`null` when no sign-in can start from this origin), and whether a client is set.
+ */
+export const vendorAppDiscovery = openapi.vendorAppDiscoveryView;
+export type VendorAppDiscovery = z.infer<typeof vendorAppDiscovery>;
+
+/** The bodies the marketplace's acts take. */
+export const marketplaceInstall = openapi.marketplaceInstall;
+export const marketplaceInstallPreviewRequest = openapi.marketplaceInstallPreview;
+export const marketplaceUpdate = openapi.marketplaceUpdate;
+export const marketplaceUninstall = openapi.marketplaceUninstall;
+export const vendorAppRequest = openapi.vendorAppRequest;

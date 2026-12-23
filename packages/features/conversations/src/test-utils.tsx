@@ -4,8 +4,8 @@
  * its error state immediately), the SDK's `ApiProvider` fed a stub client, the
  * auth + capability contexts (so a unit's write-gated affordances resolve), the
  * theme, and a `NavigationProvider` whose `navigate` is a spy so URL writes can
- * be asserted. Only test dependencies are imported; no production module is
- * stubbed.
+ * be asserted, and the Conversations screen's line of a failed re-read every unit renders
+ * under. Only test dependencies are imported; no production module is stubbed.
  *
  * The write affordances (route/config create-edit-delete, thread delete, person
  * erasure) gate on the caller's capability projection. A test that exercises one
@@ -26,6 +26,7 @@ import {
   type MeProjection,
   schemas,
   servedConstants,
+  type Session,
   type TargetConversationConfig,
   type TokensPayload,
   type ToolTagEntry,
@@ -35,6 +36,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -45,7 +47,9 @@ import type userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
+import { type PageEnds, usePageEnds } from './page-ends';
 import type { ConversationsSearch } from './search';
+import { PageWriteLine } from './write-line';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -75,7 +79,6 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -144,7 +147,9 @@ export function renderWithProviders(
         <ApiProvider value={apiClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{children}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="conversations">{children}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>
@@ -269,7 +274,13 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
   // as the door union it stands for.
   return {
     route_name: 'chat',
-    door: 'channel',
+    door: 'channel:whatsapp',
+    // The caller's own route (the projections' `user_id`), so its owner acts show.
+    owner: 'u-test',
+    shared_with: null,
+    enabled: true,
+    transferred_at: null,
+    transferred_by: null,
     target_kind: 'agent',
     target_name: 'assistant',
     start_expr: null,
@@ -278,17 +289,30 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     resume_expr: null,
     extras_expr: null,
     initial_mode: 'agent',
-    execution_key: 'svc-chat',
-    channel: 'whatsapp',
+    runs_as: 'svc-chat',
     our_identity: '+15550000000',
     callback_url: null,
     turns_per_hour_override: null,
     reply_texts: null,
-    execution_key_fingerprint: 'fp-1',
+    runs_as_fingerprint: 'fp-1',
     locale: null,
     overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
     ...overrides,
   } as ConversationRouteView;
+}
+
+/** One of the caller's sessions, open until 2999: only the fields the route surfaces read. */
+export function makeSession(overrides: Partial<Session> = {}): Session {
+  return {
+    id: 'ses-1',
+    agent: 'assistant',
+    agent_version: 3,
+    state: 'idle',
+    owner: 'u-test',
+    opened_at: '2026-12-01T09:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z',
+    ...overrides,
+  } as Session;
 }
 
 export function makeConfig(
@@ -343,45 +367,45 @@ export function makeMessage(
 }
 
 /** One page of results, shaped as the paged read doors return it. */
-export function page<T>(
-  items: T[],
-  nextPage: number | null = null,
-  pageNumber = 1,
-  truncated = false,
-) {
+export function page<T>(items: T[], nextCursor: string | null = null, truncated = false) {
   return {
     items,
     total: items.length,
-    page: pageNumber,
     page_size: 50,
-    next_page: nextPage,
+    next_cursor: nextCursor,
     truncated,
     unreadable: 0,
   };
 }
 
 /**
+ * The number of the page read after `cursor`, for a stub that hands out the number
+ * of each page it returns as that page's `next_cursor`.
+ */
+export function pageNumberAfter(cursor: string | undefined): number {
+  return cursor === undefined ? 1 : Number(cursor) + 1;
+}
+
+/**
  * One transcript page. The door echoes the direction it was read in, and the
- * monitor always reads `desc` — page 1 is the newest page — so that is the
+ * monitor always reads `desc` — the first page is the newest — so that is the
  * default here too.
  */
 export function transcriptPage<T>(
   items: T[],
   {
-    nextPage = null,
-    pageNumber = 1,
+    nextCursor = null,
     order = 'desc',
     truncated = false,
     personId = null,
   }: {
-    nextPage?: number | null;
-    pageNumber?: number;
+    nextCursor?: string | null;
     order?: 'asc' | 'desc';
     truncated?: boolean;
     personId?: string | null;
   } = {},
 ) {
-  return { ...page(items, nextPage, pageNumber, truncated), order, person_id: personId };
+  return { ...page(items, nextCursor, truncated), order, person_id: personId };
 }
 
 // -- execution-key sessions and picker reads ---------------------------------
@@ -422,24 +446,24 @@ export function adminKeySessionProjection(overrides: Partial<MeProjection> = {})
   };
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     admin: true,
     ...overrides,
   };
 }
 
-/** One row of the api-key list. */
+/** One row of the api-key list: a key of `alice`, the key session's owner. */
 export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPayload[number] {
   return {
     user_id: 'svc-events',
     description: '',
     scopes: [],
-    policy_data: {},
+    policy_data: { owner_user_id: 'alice' },
     condition: null,
     principal: null,
     orphaned: false,
@@ -447,15 +471,17 @@ export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPa
   };
 }
 
-/** The registered-agent list holding `names`. */
+/** The agents list holding a template of each of `names`. */
 export function agentListing(names: readonly string[]): AgentListing {
   return {
     items: names.map((name) => ({
       name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
+      kind: 'claude-code',
+      version: 1,
+      owner: 'alice',
+      visibility: 'private',
+      shared_with: null,
+      enabled: true,
     })),
     total: names.length,
   };
@@ -497,4 +523,27 @@ export async function pickOption(
 ): Promise<void> {
   await openSelect(user, name);
   await user.click(await screen.findByRole('option', { name: option }));
+}
+
+/**
+ * Hosts a component under the Conversations page's write ends for the view `route` and
+ * `thread` name, with the page's line above it, as the page does; for a test that renders
+ * one of the page's writers alone.
+ */
+export function PageWriteEnds({
+  route,
+  thread,
+  children,
+}: {
+  readonly route?: string;
+  readonly thread?: string;
+  readonly children: (ends: PageEnds) => ReactNode;
+}): ReactNode {
+  const { view, ends } = usePageEnds(route, thread);
+  return (
+    <>
+      <PageWriteLine line={ends.line.line} view={view} />
+      {children(ends)}
+    </>
+  );
 }

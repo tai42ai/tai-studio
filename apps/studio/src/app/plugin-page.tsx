@@ -1,9 +1,11 @@
 /**
  * The `/plugins/$pluginId/$` surface. Studio-plugin pages are NOT part of the
  * compile-time route tree — they resolve at runtime from the registry the plugin
- * bundles populated at import time. The route loader awaits the load pass, so by
- * the time this renders the gate has resolved: a cold deep link suspends on the
- * loader, then paints (no 404 on first paint).
+ * bundles populated at import time. The page draws the content skeleton until a load
+ * pass stands and resolves against what that pass committed, again when a later pass
+ * completes. A plugin route starts a pass where none stands, so a cold deep link
+ * paints the skeleton, then the page, never a not-found card for a page the pass has
+ * not yet committed.
  *
  * Loud-error contract: a plugin whose bundle failed (version mismatch / load
  * error) or a broken registry renders an error card, never a blank page; a request
@@ -17,7 +19,13 @@
  * registry/plugin-error checks and the page's own contribution gate.
  */
 import type { RegisteredPage } from '@tai42/studio-sdk';
-import { EmptyState, ErrorState, useCapabilities } from '@tai42/studio-sdk';
+import {
+  EmptyState,
+  ErrorState,
+  FailedRefreshBoundary,
+  refreshNounOfTitle,
+  useCapabilities,
+} from '@tai42/studio-sdk';
 import { getContributions } from '@tai42/studio-sdk/host';
 import { useLocation } from '@tanstack/react-router';
 import { type ReactNode, useMemo } from 'react';
@@ -39,6 +47,7 @@ export function PluginPage({
 }): ReactNode {
   const registryError = useStore(loader.store, (s) => s.registryError);
   const errors = useStore(loader.store, (s) => s.errors);
+  const status = useStore(loader.store, (s) => s.status);
   const { state } = useCapabilities();
   // The RAW search of the current location. The plugin catch-all route declares no
   // `validateSearch` (TanStack's is compile-time per-route and cannot see a runtime
@@ -61,22 +70,24 @@ export function PluginPage({
     },
   });
 
-  const resolution = useMemo<PluginPageResolution>(() => {
-    // Contributions are registered by the bundle at import time; the route loader
-    // has already awaited the pass, so reading them here is deterministic. Resolution
-    // is LONGEST-registered-prefix-wins; a page with no params schema matches only its
-    // exact path (the pre-deep-link behavior).
+  const resolution = useMemo<PluginPageResolution | null>(() => {
+    // Contributions are what the standing pass committed. The pass's status is a key, so
+    // a later pass's commit (the earlier one forgotten at its sign-in's end) resolves
+    // again. Resolution is LONGEST-registered-prefix-wins; a page with no params schema
+    // matches only its exact path (the pre-deep-link behavior).
+    if (status !== 'ready') return null;
     const pages: readonly RegisteredPage[] = getContributions().pages.filter(
       (page) => page.pluginId === pluginId,
     );
     return resolvePluginPage(pages, path, rawSearch);
-  }, [pluginId, path, rawSearch]);
+  }, [status, pluginId, path, rawSearch]);
   // Mirror the route boundary's capability state machine before touching any
-  // plugin data: while the projection is LOADING show the same content skeleton the
-  // boundary uses (never the page), and on a FAILED projection render nothing (fail
-  // closed — the shell nav's ErrorState is the loud, single surface). Only a ready
-  // projection reaches the registry/plugin-error checks and the contribution gate.
-  if (state.status === 'loading') return <ContentSkeleton />;
+  // plugin data: while the projection is LOADING, or no load pass stands complete, show
+  // the same content skeleton the boundary uses (never the page), and on a FAILED
+  // projection render nothing (fail closed — the shell nav's ErrorState is the loud,
+  // single surface). Only a ready projection over a completed pass reaches the
+  // registry/plugin-error checks and the contribution gate.
+  if (state.status === 'loading' || resolution === null) return <ContentSkeleton />;
   if (state.status === 'failed') return null;
 
   if (registryError !== null) {
@@ -127,13 +138,16 @@ export function PluginPage({
   // Forward the validated sub-path `params` and `search` (present only when the page
   // declared a schema; a schemaless page receives neither, unchanged), plus this
   // plugin's own `entryState` slot (undefined when the channel was never used).
+  // Every plugin page is a screen whose reads' failed re-reads its one line says.
   const PageComponent = match.component;
   return (
-    <PageComponent
-      pluginId={pluginId}
-      params={resolution.params}
-      search={resolution.search}
-      entryState={entryState}
-    />
+    <FailedRefreshBoundary noun={refreshNounOfTitle(match.title)}>
+      <PageComponent
+        pluginId={pluginId}
+        params={resolution.params}
+        search={resolution.search}
+        entryState={entryState}
+      />
+    </FailedRefreshBoundary>
   );
 }

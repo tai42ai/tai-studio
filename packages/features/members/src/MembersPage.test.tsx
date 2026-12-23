@@ -1,43 +1,17 @@
-import type { ApiClient } from '@tai42/api-client';
-import { ApiProvider, AuthProvider, NavigationProvider, ThemeProvider } from '@tai42/studio-sdk';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type ApiClient, ApiError } from '@tai42/api-client';
+import {
+  cancelDialog,
+  completionOwed,
+  heldWrite,
+  refusalReaders,
+  settleReads,
+} from '@tai42/test-support';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MembersPage } from './MembersPage';
-
-/**
- * Wrap the page in the provider stack it expects at runtime: a retry-disabled
- * QueryClient (so an error state lands on the first rejection instead of after silent
- * retries), the auth context, the raw `ApiProvider` fed the stub client, the theme
- * context the design system reads, and a stub NavigationProvider. The page does no
- * capability filtering of its own, so no projection is needed.
- */
-function wrapper(client: ApiClient): (props: { children: ReactNode }) => ReactElement {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return ({ children }: { children: ReactNode }): ReactElement => (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ApiProvider value={client}>
-          <ThemeProvider>
-            <NavigationProvider
-              value={{
-                navigate: vi.fn(),
-                resolvePath: () => '/x',
-                navigatePlugin: vi.fn(),
-                resolvePluginPath: () => '/x',
-              }}
-            >
-              {children}
-            </NavigationProvider>
-          </ThemeProvider>
-        </ApiProvider>
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-}
+import { wrapper } from './test-utils';
 
 function renderPage(client: ApiClient): ReturnType<typeof render> {
   return render(<MembersPage search={{}} />, { wrapper: wrapper(client) });
@@ -46,6 +20,7 @@ function renderPage(client: ApiClient): ReturnType<typeof render> {
 /** A stub client exposing only what the page consumes: the two reads and the invoke. */
 function stubClient(overrides: Partial<ApiClient>): ApiClient {
   return {
+    ...refusalReaders,
     listMembers: vi.fn().mockResolvedValue({ members: [], invites: [] }),
     listMemberActions: vi.fn().mockResolvedValue({ actions: [] }),
     invokeMemberAction: vi.fn().mockResolvedValue({ result: {} }),
@@ -58,7 +33,7 @@ const member = {
   email: 'alice@example.com',
   role: 'editor',
   created_at: '2026-07-11T00:00:00Z',
-  principals: [{ user_id: 'p-1', disabled: false, role: 'editor' }],
+  principals: [{ user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' }],
   disabled: false,
   handle: 'handle-m-1',
   provider_name: 'Alpha',
@@ -90,7 +65,9 @@ describe('MembersPage listing', () => {
             email: 'carol@example.com',
             role: 'admin',
             disabled: true,
-            principals: [{ user_id: 'p-2', disabled: true, role: 'admin' }],
+            principals: [
+              { user_id: 'p-2', display_name: 'Name p-2', disabled: true, role: 'admin' },
+            ],
             handle: 'handle-m-2',
           },
         ],
@@ -124,7 +101,7 @@ describe('MembersPage listing', () => {
     expect(within(invitesTable).getByText('viewer')).toBeInTheDocument();
   });
 
-  it("shows each row's own provider name in the Provider column", async () => {
+  it("shows each row's own provider name in the Source column", async () => {
     const client = stubClient({
       listMembers: vi.fn().mockResolvedValue({
         members: [
@@ -155,7 +132,7 @@ describe('MembersPage listing', () => {
       const headers = within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent);
-      const column = headers.indexOf('Provider');
+      const column = headers.indexOf('Source');
       expect(column).toBe(1);
       return within(table)
         .getAllByRole('row')
@@ -170,7 +147,11 @@ describe('MembersPage listing', () => {
     const client = stubClient({
       listMembers: vi.fn().mockResolvedValue({
         members: [
-          { ...member, role: null, principals: [{ user_id: 'p-1', disabled: false, role: null }] },
+          {
+            ...member,
+            role: null,
+            principals: [{ user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: null }],
+          },
         ],
         invites: [{ ...invite, role: null }],
       }),
@@ -187,7 +168,7 @@ describe('MembersPage listing', () => {
     // Keyboard reachable: focusing the badge opens its explanation.
     memberBadge.focus();
     const note = await screen.findByRole('tooltip');
-    expect(note).toHaveTextContent("This member's access was set directly, not from a role.");
+    expect(note).toHaveTextContent('Access was set directly, not from a role.');
   });
 
   it('renders logins holding different roles as a "Mixed roles" warning with each login\'s role', async () => {
@@ -198,9 +179,9 @@ describe('MembersPage listing', () => {
             ...member,
             role: null,
             principals: [
-              { user_id: 'login-a', disabled: false, role: 'viewer' },
-              { user_id: 'login-b', disabled: false, role: 'admin' },
-              { user_id: 'login-c', disabled: false, role: null },
+              { user_id: 'login-a', display_name: 'Name login-a', disabled: false, role: 'viewer' },
+              { user_id: 'login-b', display_name: 'Name login-b', disabled: false, role: 'admin' },
+              { user_id: 'login-c', display_name: 'Name login-c', disabled: false, role: null },
             ],
           },
         ],
@@ -232,8 +213,8 @@ describe('MembersPage listing', () => {
             ...member,
             role: 'editor',
             principals: [
-              { user_id: 'p-1', disabled: false, role: 'editor' },
-              { user_id: 'p-1b', disabled: false, role: 'editor' },
+              { user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' },
+              { user_id: 'p-1b', display_name: 'Name p-1b', disabled: false, role: 'editor' },
             ],
           },
         ],
@@ -254,8 +235,8 @@ describe('MembersPage listing', () => {
           {
             ...member,
             principals: [
-              { user_id: 'p-1', disabled: false, role: 'editor' },
-              { user_id: 'p-1b', disabled: true, role: 'editor' },
+              { user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' },
+              { user_id: 'p-1b', display_name: 'Name p-1b', disabled: true, role: 'editor' },
             ],
             disabled: false,
           },
@@ -270,11 +251,50 @@ describe('MembersPage listing', () => {
     expect(within(peopleTable).getByText('Partially disabled')).toBeInTheDocument();
   });
 
+  it('lists a member with no principal as one who cannot sign in, with its actions but no Team things…', async () => {
+    const client = stubClient({
+      listMembers: vi.fn().mockResolvedValue({
+        members: [
+          { ...member, role: null, principals: [], disabled: true, action_keys: ['remove-key'] },
+        ],
+        invites: [],
+      }),
+      listMemberActions: vi.fn().mockResolvedValue({
+        actions: [
+          {
+            key: 'remove-key',
+            label: 'Remove user',
+            provider_name: 'Alpha',
+            scope: 'member_row',
+            destructive: true,
+            input_schema: emptySchema,
+            result_schema: emptySchema,
+          },
+        ],
+      }),
+    });
+    renderPage(client);
+
+    const row = await screen.findByTestId('member-row');
+    expect(within(row).getByText('Cannot sign in')).toHaveAttribute('data-variant', 'warning');
+    expect(within(row).getByRole('cell', { name: '—' })).toBeInTheDocument();
+    expect(within(row).queryByText('Disabled')).not.toBeInTheDocument();
+    expect(within(row).queryByText('No role')).not.toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Remove user' })).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Limits…' })).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Team things…' })).not.toBeInTheDocument();
+  });
+
   it('shows a whole-page empty state when there are no members and no invites', async () => {
     const client = stubClient({});
     renderPage(client);
 
-    expect(await screen.findByText('No members yet')).toBeInTheDocument();
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "People — an accounts provider's members and the persons added by hand — and outstanding invitations appear here.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId('members-table')).toBeNull();
     expect(screen.queryByTestId('invites-table')).toBeNull();
   });
@@ -285,7 +305,7 @@ describe('MembersPage listing', () => {
     });
     renderPage(client);
 
-    expect(await screen.findByText('No members')).toBeInTheDocument();
+    expect(await screen.findByText('No person has been added yet.')).toBeInTheDocument();
     expect(screen.getByTestId('invites-table')).toBeInTheDocument();
     expect(screen.getByText('bob@example.com')).toBeInTheDocument();
   });
@@ -430,7 +450,7 @@ describe('MembersPage actions', () => {
       within(pageGroup)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Invite Alpha', 'Invite Beta']);
+    ).toEqual(['Add a person', 'Invite Alpha', 'Invite Beta']);
 
     await userEvent.click(within(pageGroup).getByRole('button', { name: 'Invite Alpha' }));
     expect(await screen.findByRole('dialog', { name: 'Invite' })).toHaveAccessibleDescription(
@@ -686,5 +706,596 @@ describe('MembersPage actions', () => {
     });
     expect(invokeMemberAction).not.toHaveBeenCalled();
     expect(screen.getByTestId('members-table')).toBeInTheDocument();
+  });
+});
+
+describe('MembersPage person actions', () => {
+  it('leads each people row with Limits… and Team things…, and a saved limits write reads Limits saved', async () => {
+    const limits = {
+      person: 'm-1',
+      override: {
+        max_open_sessions: null,
+        max_agents: null,
+        max_lifetime_seconds: null,
+        idle_shutdown_seconds: null,
+        network_reach: null,
+        environment_reach: null,
+        disk_class: null,
+      },
+      defaults: {
+        max_open_sessions: 5,
+        max_agents: 20,
+        max_lifetime_seconds: 86400,
+        idle_shutdown_seconds: 600,
+        network_reach: 'open',
+        environment_reach: 'custom',
+        disk_class: null,
+      },
+      effective: {
+        max_open_sessions: 5,
+        max_agents: 20,
+        max_lifetime_seconds: 86400,
+        idle_shutdown_seconds: 600,
+        network_reach: 'open',
+        environment_reach: 'custom',
+        disk_class: null,
+      },
+    };
+    const setLimits = vi.fn().mockResolvedValue(limits);
+    const client = stubClient({
+      listMembers: vi.fn().mockResolvedValue({ members: [member], invites: [] }),
+      getLimits: vi.fn().mockResolvedValue(limits),
+      setLimits,
+    });
+    renderPage(client);
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for alice@example.com' });
+    expect(within(group).getByRole('button', { name: 'Team things…' })).toBeInTheDocument();
+    await user.click(within(group).getByRole('button', { name: 'Limits…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '25');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(group).findByRole('status')).toHaveTextContent('Limits saved');
+    expect(setLimits).toHaveBeenCalledWith('m-1', { max_agents: 25 });
+  });
+
+  it('shows a person the platform holds by its display name, its id on hover, "Platform" as its source and its own acts', async () => {
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    renderPage(
+      stubClient({ listMembers: vi.fn().mockResolvedValue({ members: [held], invites: [] }) }),
+    );
+    const peopleTable = await screen.findByTestId('members-table');
+    const header = within(peopleTable).getByRole('rowheader');
+    expect(header).toHaveTextContent('Ada');
+    expect(header).toHaveAttribute('title', 'p-hand');
+    expect(within(peopleTable).getByText('Platform')).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Actions for Ada' });
+    await userEvent.setup().click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Rename…',
+      'Disable',
+      'Change role…',
+      'Remove…',
+    ]);
+  });
+
+  it("offers a provider's member no principal menu", async () => {
+    renderPage(
+      stubClient({ listMembers: vi.fn().mockResolvedValue({ members: [member], invites: [] }) }),
+    );
+    const group = await screen.findByRole('group', { name: 'Actions for alice@example.com' });
+    expect(
+      within(group).queryByRole('button', { name: 'Actions for alice@example.com' }),
+    ).toBeNull();
+  });
+
+  it("reads the directory again after a landed act that owes its completion, then shows the server's text until dismissed", async () => {
+    const text = 'the principal was disabled; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi.fn().mockResolvedValue({ members: [held], invites: [] });
+    const updatePrincipal = vi.fn().mockRejectedValue(completionOwed(text));
+    renderPage(stubClient({ listMembers, updatePrincipal }));
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+    await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Disable Ada' })).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(updatePrincipal).toHaveBeenCalledWith('p-hand', { disabled: true });
+    expect(listMembers).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it("shows the server's owed-completion text over the empty state when the last person's removal answers 503", async () => {
+    const text = 'the principal was removed; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValue({ members: [], invites: [] });
+    const deletePrincipal = vi.fn().mockRejectedValue(completionOwed(text));
+    renderPage(stubClient({ listMembers, deletePrincipal }));
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+    await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+    expect(await screen.findByText('No people yet')).toBeInTheDocument();
+    expect(deletePrincipal).toHaveBeenCalledWith('p-hand');
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('places the owed-completion text under the People table, before Pending invitations, and with the empty state once the last person is gone', async () => {
+    const disabledText = 'the principal was disabled; its enforcement was not refreshed';
+    const removedText = 'the principal was removed; its enforcement was not refreshed';
+    const held = {
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+    };
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValueOnce({ members: [held], invites: [] })
+      .mockResolvedValue({ members: [], invites: [] });
+    const updatePrincipal = vi.fn().mockRejectedValue(completionOwed(disabledText));
+    const deletePrincipal = vi.fn().mockRejectedValue(completionOwed(removedText));
+    renderPage(stubClient({ listMembers, updatePrincipal, deletePrincipal }));
+    const user = userEvent.setup();
+    const openMenu = async (): Promise<void> => {
+      const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+      await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    };
+
+    await openMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Disable Ada' })).getByRole('button', {
+        name: 'Disable',
+      }),
+    );
+    const underTable = await screen.findByRole('alert');
+    expect(underTable).toHaveTextContent(disabledText);
+    const peopleSection = screen.getByRole('heading', { name: 'People' }).parentElement;
+    expect(peopleSection).toContainElement(underTable);
+    expect(
+      screen.getByTestId('members-table').compareDocumentPosition(underTable) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      underTable.compareDocumentPosition(
+        screen.getByRole('heading', { name: 'Pending invitations' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await openMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+        name: 'Remove',
+      }),
+    );
+    const empty = await screen.findByText('No people yet');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(removedText);
+    });
+    const emptyCard = empty.closest('.tai-card');
+    expect(emptyCard).toContainElement(screen.getByRole('alert'));
+  });
+});
+
+describe('MembersPage add a person', () => {
+  const created = {
+    user_id: 'p-new',
+    display_name: 'Ada',
+    kind: 'human',
+    created_at: '2026-07-11T00:00:00Z',
+    created_by: 'p-admin',
+    disabled: false,
+  };
+
+  it('adds a person by hand and reads the directory again', async () => {
+    const createPrincipal = vi.fn().mockResolvedValue(created);
+    const listMembers = vi.fn().mockResolvedValue({ members: [], invites: [] });
+    renderPage(
+      stubClient({
+        listMembers,
+        createPrincipal,
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    expect(dialog).toHaveAccessibleDescription(
+      "A person added here has a principal and a role before any sign-in: how they sign in is their accounts provider's; their API keys are minted on the API keys tab.",
+    );
+    await user.type(within(dialog).getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create principal' }));
+    await waitFor(() => {
+      expect(createPrincipal).toHaveBeenCalledWith({
+        kind: 'human',
+        display_name: 'Ada',
+        role: 'editor',
+      });
+    });
+    await waitFor(() => {
+      expect(listMembers).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
+  });
+
+  it('leaves the dialog opened since, and what is typed there, where a create lands after a Cancel', async () => {
+    const create = heldWrite();
+    renderPage(
+      stubClient({
+        createPrincipal: create.write,
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Typed');
+
+    await create.land(created);
+    expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Typed');
+  });
+
+  it('drops the Add a person dialog on Cancel, creating nothing', async () => {
+    const createPrincipal = vi.fn();
+    renderPage(
+      stubClient({ createPrincipal, listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]) }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Add a person' })).toBeNull();
+    });
+    expect(createPrincipal).not.toHaveBeenCalled();
+  });
+
+  it('keeps the rows shown under the refresh notice when a re-read fails', async () => {
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [member], invites: [] })
+      .mockRejectedValueOnce(new Error('directory down'));
+    renderPage(
+      stubClient({
+        listMembers: listMembers as ApiClient['listMembers'],
+        createPrincipal: vi.fn().mockResolvedValue(created),
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('group', { name: 'Member actions' });
+    await user.click(screen.getByRole('button', { name: 'Add a person' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create principal' }));
+    expect(await screen.findByText(/directory down/)).toBeInTheDocument();
+    expect(screen.getByTestId('members-table')).toBeInTheDocument();
+    expect(screen.getByText('alice@example.com')).toBeInTheDocument();
+  });
+});
+
+describe('MembersPage: a write refused after its dialog was cancelled', () => {
+  const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  const REFUSAL = 'the directory is read-only';
+  const NO_LIMITS = {
+    max_open_sessions: null,
+    max_agents: null,
+    max_lifetime_seconds: null,
+    idle_shutdown_seconds: null,
+    network_reach: null,
+    environment_reach: null,
+    disk_class: null,
+  };
+  const held = {
+    ...member,
+    id: 'p-hand',
+    email: null,
+    handle: null,
+    provider_name: null,
+    principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+  };
+  const PAGE_ACTION = {
+    key: 'act-sync',
+    label: 'Sync people',
+    provider_name: 'Alpha',
+    scope: 'page',
+    destructive: false,
+    input_schema: emptySchema,
+    result_schema: emptySchema,
+  };
+
+  const press = async (name: string): Promise<void> => {
+    const button = await screen.findByRole('button', { name });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await user.click(button);
+  };
+
+  interface Door {
+    readonly door: string;
+    readonly method: string;
+    readonly open: () => Promise<void>;
+    readonly send: () => Promise<void>;
+    readonly said: string;
+  }
+
+  const DOORS: readonly Door[] = [
+    {
+      door: 'person create',
+      method: 'createPrincipal',
+      open: () => press('Add a person'),
+      send: async () => {
+        await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Grace');
+        await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+        await user.click(await screen.findByRole('option', { name: 'editor' }));
+        await press('Create principal');
+      },
+      said: 'create principal Grace',
+    },
+    {
+      door: 'limits save',
+      method: 'setLimits',
+      open: () => press('Limits…'),
+      send: async () => {
+        await user.type(await screen.findByRole('spinbutton', { name: 'Agents' }), '25');
+        await press('Save');
+      },
+      said: 'save the limits of Ada',
+    },
+    {
+      door: 'removal',
+      method: 'deletePrincipal',
+      open: async () => {
+        await press('Actions for Ada');
+        await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+      },
+      send: () => press('Remove'),
+      said: 'remove Ada',
+    },
+  ];
+
+  async function renderHeld(method: string) {
+    const write = heldWrite();
+    const limits = { person: 'p-hand', override: NO_LIMITS, defaults: DEFAULT_LIMITS };
+    renderPage(
+      stubClient({
+        listMembers: vi.fn().mockResolvedValue({ members: [held], invites: [] }),
+        listMemberActions: vi.fn().mockResolvedValue({ actions: [PAGE_ACTION] }),
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+        getLimits: vi.fn().mockResolvedValue({ ...limits, effective: DEFAULT_LIMITS }),
+        listTeamThings: vi.fn().mockResolvedValue({
+          items: [{ kind: 'presets', name: 'digest', owner: 'p-hand', enabled: true }],
+          next: null,
+        }),
+        [method]: write.write,
+      }),
+    );
+    await screen.findByTestId('members-table');
+    return {
+      ...write,
+      sent: () =>
+        waitFor(() => {
+          expect(write.write).toHaveBeenCalledOnce();
+        }),
+    };
+  }
+  const DEFAULT_LIMITS = {
+    max_open_sessions: 5,
+    max_agents: 20,
+    max_lifetime_seconds: 86400,
+    idle_shutdown_seconds: 600,
+    network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
+  };
+
+  it.each(DOORS)(
+    'a $door is said under the header, until the next dialog opens',
+    async ({ method, open, send, said }) => {
+      const { refuse, sent } = await renderHeld(method);
+      await open();
+      await send();
+      await sent();
+      await cancelDialog(screen.getByRole('dialog'));
+      await refuse(new ApiError(REFUSAL, 400));
+      const line = `Could not ${said}: ${REFUSAL}`;
+      expect(screen.getByText(line)).toBeInTheDocument();
+      await press('Sync people Alpha');
+      expect(screen.queryByText(line)).toBeNull();
+    },
+  );
+
+  it.each(DOORS)(
+    'a $door still open keeps its refusal in the dialog',
+    async ({ method, open, send, said }) => {
+      const { refuse, sent } = await renderHeld(method);
+      await open();
+      await send();
+      await sent();
+      await refuse(new ApiError(REFUSAL, 400));
+      expect(within(screen.getByRole('dialog')).getByText(REFUSAL)).toBeInTheDocument();
+      expect(screen.queryByText(`Could not ${said}: ${REFUSAL}`)).toBeNull();
+    },
+  );
+
+  it('a team thing is said under the header once its dialogs are gone', async () => {
+    const { refuse, sent } = await renderHeld('disableTeamThing');
+    await press('Team things…');
+    await press('Actions for digest');
+    await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+    await press('Disable');
+    await sent();
+    await press('Cancel');
+    await press('Close');
+    await refuse(new ApiError(REFUSAL, 409));
+    expect(screen.getByText(`Could not disable digest (presets): ${REFUSAL}`)).toBeInTheDocument();
+  });
+});
+
+describe('MembersPage: the completion an act owes', () => {
+  const OWED = 'the change was made; its enforcement was not refreshed';
+  const ada = {
+    ...member,
+    id: 'p-hand',
+    email: null,
+    handle: null,
+    provider_name: null,
+    principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role: 'editor' }],
+  };
+
+  it('stays through a later act that owes nothing', async () => {
+    const updatePrincipal = vi.fn().mockRejectedValueOnce(completionOwed(OWED));
+    updatePrincipal.mockResolvedValue({});
+    renderPage(
+      stubClient({
+        listMembers: vi.fn().mockResolvedValue({ members: [ada], invites: [] }),
+        updatePrincipal,
+      }),
+    );
+    const user = userEvent.setup();
+    const disable = async (): Promise<void> => {
+      await user.click(await screen.findByRole('button', { name: 'Actions for Ada' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Disable' }));
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Disable Ada' })).getByRole('button', {
+          name: 'Disable',
+        }),
+      );
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    };
+    await disable();
+    expect(await screen.findByText(OWED)).toBeInTheDocument();
+    await disable();
+    expect(updatePrincipal).toHaveBeenCalledTimes(2);
+    await settleReads();
+    expect(screen.getByText(OWED)).toBeInTheDocument();
+  });
+
+  it('of a member action closes its dialog and is said on the page once the directory is read again', async () => {
+    const directory = { members: [{ ...member, action_keys: ['act-end'] }], invites: [] };
+    const again = heldWrite();
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce(directory)
+      .mockImplementation(() => again.write());
+    const listMemberActions = vi.fn().mockResolvedValue({
+      actions: [
+        {
+          key: 'act-end',
+          label: 'End access',
+          provider_name: 'Alpha',
+          scope: 'member_row',
+          destructive: false,
+          input_schema: emptySchema,
+          result_schema: emptySchema,
+        },
+      ],
+    });
+    renderPage(
+      stubClient({
+        listMembers,
+        listMemberActions,
+        invokeMemberAction: vi.fn().mockRejectedValue(completionOwed(OWED)),
+      }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'End access' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'End access' }),
+    );
+    await waitFor(() => {
+      expect(listMembers).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await settleReads();
+    expect(listMemberActions).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(OWED)).toBeNull();
+
+    await again.land(directory);
+    expect(screen.getByText(OWED)).toBeInTheDocument();
+  });
+
+  it('of a create closes its dialog and is said on the page once the directory is read again', async () => {
+    const directory = { members: [member], invites: [] };
+    const again = heldWrite();
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce(directory)
+      .mockImplementation(() => again.write());
+    renderPage(
+      stubClient({
+        listMembers,
+        listRoles: vi.fn().mockResolvedValue([{ name: 'editor' }]),
+        createPrincipal: vi.fn().mockRejectedValue(completionOwed(OWED)),
+      }),
+    );
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(await screen.findByRole('button', { name: 'Add a person' }));
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Ada');
+    await user.click(screen.getByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Create principal' }));
+    await waitFor(() => {
+      expect(listMembers).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(OWED)).toBeNull();
+
+    await again.land(directory);
+    expect(screen.getByText(OWED)).toBeInTheDocument();
   });
 });

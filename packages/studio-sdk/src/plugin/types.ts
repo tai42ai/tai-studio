@@ -20,7 +20,7 @@
  *     its own. Bundled third-party base CSS is exempt from rule (c) but rules
  *     (a) and (b) still bind it.
  */
-import type { ConversationRouteView, ReferenceHolder } from '@tai42/api-client';
+import type { API_ROUTE_DOOR, ConversationRouteView, ReferenceHolder } from '@tai42/api-client';
 import type { ComponentType } from 'react';
 
 import type { PluginSearch } from '../navigation/types';
@@ -219,13 +219,16 @@ export interface RegisteredSettingsTab extends SettingsTabContribution {
   readonly pluginId: string;
 }
 
-/** A conversation route row as `GET /api/conversations` lists it, on the `channel` door. */
-export type ChannelConversationRoute = Extract<ConversationRouteView, { readonly door: 'channel' }>;
+/** A conversation route row as `GET /api/conversations` lists it, on a `channel:<channel>` door. */
+export type ChannelConversationRoute = Exclude<
+  ConversationRouteView,
+  { readonly door: typeof API_ROUTE_DOOR }
+>;
 
 /** Props a contributed route panel receives. */
 export interface RoutePanelProps {
   readonly pluginId: string;
-  /** The route row the panel decorates; its `channel` is the contribution's channel. */
+  /** The route row the panel decorates; its door names the contribution's channel. */
   readonly route: ChannelConversationRoute;
 }
 
@@ -234,7 +237,7 @@ export interface RoutePanelProps {
  * one channel. One panel per channel deployment-wide.
  */
 export interface RoutePanelContribution {
-  /** The channel name whose routes this panel decorates (`ConversationRouteView.channel`). */
+  /** The channel name whose routes this panel decorates (`doorChannel` of the route's door). */
   readonly channel: string;
   /** Names the panel region (its aria-label and the error card label). */
   readonly title: string;
@@ -287,9 +290,9 @@ export interface PluginContributions {
  * Each method binds the contribution to the plugin the host is loading — the
  * plugin's identity is fixed by the host, not read from any ambient state — so a
  * contribution can never be misattributed to another plugin. Contributions are
- * staged and committed together once `register` settles; a `register` that throws
- * commits nothing. The context is SEALED once `register` settles: a call made
- * after that (a deferred timer, a post-resolve microtask) throws instead of
+ * staged and committed together once `register` settles; a `register` that throws, or
+ * that the host gives up on, commits nothing. The context is SEALED at that point: a
+ * call made after it (a deferred timer, a post-resolve microtask) throws instead of
  * silently dropping, so every registration must happen during `register`.
  */
 export interface PluginContext {
@@ -330,6 +333,7 @@ export interface PluginContext {
  * contributions flow through that context — there are no free registration
  * functions. The entry may be synchronous or `async`; the host awaits it before
  * committing, so an async entry must complete every registration before it
- * resolves (see the seal on {@link PluginContext}).
+ * resolves (see the seal on {@link PluginContext}). The host bounds the whole load: a
+ * plugin that does not finish in time fails to load and contributes nothing.
  */
 export type PluginEntry = (context: PluginContext) => void | Promise<void>;

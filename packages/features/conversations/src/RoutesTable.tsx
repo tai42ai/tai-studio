@@ -17,10 +17,15 @@ import { apiRoutes, type ConversationRouteView } from '@tai42/api-client';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
-  errorMessage,
+  OutsideAccessNote,
+  ownSessionRowsQuery,
+  ownsRecord,
+  RecordShareDialog,
   ScrollRegion,
+  SessionTargetsFailure,
+  type ShareRefusal,
+  shareRefusalLine,
   Skeleton,
   Table,
   TBody,
@@ -29,14 +34,19 @@ import {
   TR,
   useApi,
   useCanWrite,
+  useCapabilities,
+  useOpenDialog,
+  useSessionTargets,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, type RefObject, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 
+import { DeleteRouteDialog } from './DeleteRouteDialog';
 import { conversationRoutesKey } from './keys';
-import { ReadFailure } from './read-states';
+import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
+import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
 export { routeRowLabel } from './RouteRow';
 
@@ -48,43 +58,128 @@ const headerStyle: CSSProperties = {
   marginBottom: 'var(--tai-space-4)',
 };
 
-export function RoutesTable({
-  listRef,
+function RouteShareDialog({
+  route,
+  onFailed,
+  onClose,
 }: {
-  readonly listRef: RefObject<HTMLDivElement | null>;
+  readonly route: ConversationRouteView;
+  readonly onFailed: (refusal: ShareRefusal) => void;
+  readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  return (
+    <RecordShareDialog
+      name={route.route_name}
+      sharedWith={route.shared_with}
+      share={(audience) => api.shareRoute(route.route_name, { with: audience })}
+      unshare={() => api.unshareRoute(route.route_name)}
+      onLanded={() => queryClient.invalidateQueries({ queryKey: conversationRoutesKey })}
+      onFailed={onFailed}
+      onClose={onClose}
+    />
+  );
+}
+
+/** The dialog the routes table holds open. */
+type RouteDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly route: ConversationRouteView }
+  | { readonly kind: 'share'; readonly route: ConversationRouteView }
+  | { readonly kind: 'delete'; readonly name: string };
+
+type RouteDialogs = ReturnType<typeof useOpenDialog<RouteDialog>>;
+
+/** The dialog the routes table holds open, and where a refusal of its write lands: in the
+ *  dialog while it is open, on the page's line once it is gone. */
+function OpenRouteDialog({
+  dialogs,
+  line,
+}: {
+  readonly dialogs: RouteDialogs;
+  readonly line: WriteLineEnds;
+}): ReactNode {
+  const { dialog } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const failedAfterClose = <F,>(lineOf: (failure: F) => Omit<WriteLine, 'seat'>) =>
+    dialogs.failureOfDialogAct(dialog, failedOnPage(line, lineOf));
+  switch (dialog.kind) {
+    case 'create':
+    case 'edit':
+      return (
+        <RouteFormDialog
+          key={dialogs.key}
+          {...(dialog.kind === 'edit' ? { initial: dialog.route } : {})}
+          onClose={close}
+        />
+      );
+    case 'share':
+      return (
+        <RouteShareDialog
+          key={dialogs.key}
+          route={dialog.route}
+          onFailed={failedAfterClose((refusal: ShareRefusal) =>
+            shareRefusalLine(refusal, `route ${dialog.route.route_name}`),
+          )}
+          onClose={close}
+        />
+      );
+    case 'delete':
+      return (
+        <DeleteRouteDialog
+          key={dialogs.key}
+          routeName={dialog.name}
+          onClose={close}
+          onFailed={failedAfterClose((error: unknown) => ({
+            scope: 'delete route',
+            about: `delete route ${dialog.name}`,
+            error,
+          }))}
+        />
+      );
+  }
+}
+
+export function RoutesTable({
+  listRef,
+  line,
+}: {
+  readonly listRef: RefObject<HTMLDivElement | null>;
+  /** The page's write line: a write that ends after its dialog is gone says so there. */
+  readonly line: WriteLineEnds;
+}): ReactNode {
+  const api = useApi();
   const routes = useQuery({
     queryKey: conversationRoutesKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
+  useRegisterConversationRead(routes);
 
   // Create and edit ride the one UPSERT door (`POST /api/conversations/{route_name}`);
   // delete rides the `DELETE` on the same path. Both gate on the template path with
   // their method, which the projection lists when the caller's grant admits it
   // (projection ⊆ gate). The read table below is unaffected; only the write controls gate.
+  const { state } = useCapabilities();
+  const owned = (route: ConversationRouteView): boolean => ownsRecord(state, route.owner);
+  const sessions = useQuery(ownSessionRowsQuery(api, routes.data?.items ?? [], owned));
+  const sessionTargets = useSessionTargets(owned, sessions);
+
   const canWrite = useCanWrite(apiRoutes.post_api_conversations_route_name.path, 'POST');
-  const canDelete = useCanWrite(apiRoutes.delete_api_conversations_route_name.path, 'DELETE');
 
-  // `creating` opens the blank form; `editing` opens it prefilled from a row;
-  // `pendingDelete` names the row awaiting a destructive-delete confirm.
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<ConversationRouteView | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-
-  const deleteMutation = useMutation({
-    mutationFn: (routeName: string) => api.deleteConversationRoute(routeName),
-    onSuccess: () => {
-      setPendingDelete(null);
-      void queryClient.invalidateQueries({ queryKey: conversationRoutesKey });
-    },
-  });
+  const dialogs = useOpenDialog<RouteDialog>();
+  const open = (next: RouteDialog): void => {
+    line.started();
+    dialogs.open(next);
+  };
 
   let body: ReactNode;
   if (routes.isPending) {
     body = <Skeleton height={160} />;
-  } else if (routes.isError) {
+  } else if (routes.isLoadingError || failedByKind(routes)) {
     body = (
       <ReadFailure
         error={routes.error}
@@ -97,51 +192,52 @@ export function RoutesTable({
     body = (
       <EmptyState
         title="No conversation routes"
-        description="A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it. Create one to start monitoring conversations."
+        description={`A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it.${canWrite ? ' Create one to start monitoring conversations.' : ''}`}
       />
     );
   } else {
     body = (
-      <ScrollRegion label="Conversation routes">
-        <Table data-testid="conversation-routes-table">
-          <THead>
-            <TR>
-              <TH>Route</TH>
-              <TH>Door</TH>
-              <TH>Identity</TH>
-              <TH>Target</TH>
-              <TH>Overlap</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {routes.data.items.map((route) => (
-              <RouteRow
-                key={route.route_name}
-                route={route}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                onEdit={() => {
-                  setEditing(route);
-                }}
-                onDelete={() => {
-                  // Clear any prior delete failure so this confirm opens clean, never
-                  // carrying a stale error from a different route's attempt.
-                  deleteMutation.reset();
-                  setPendingDelete(route.route_name);
-                }}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <>
+        <SessionTargetsFailure failure={sessionTargets.failure} />
+        <ScrollRegion label="Conversation routes">
+          <Table data-testid="conversation-routes-table">
+            <THead>
+              <TR>
+                <TH>Route</TH>
+                <TH>Door</TH>
+                <TH>Identity</TH>
+                <TH>Target</TH>
+                <TH>Overlap</TH>
+                <TH>Visibility</TH>
+                <TH aria-label="Actions" />
+              </TR>
+            </THead>
+            <TBody>
+              {routes.data.items.map((route) => (
+                <RouteRow
+                  key={route.route_name}
+                  route={route}
+                  session={sessionTargets.targetOf(route)}
+                  onEdit={() => {
+                    open({ kind: 'edit', route });
+                  }}
+                  onShare={() => {
+                    open({ kind: 'share', route });
+                  }}
+                  onDelete={() => {
+                    open({ kind: 'delete', name: route.route_name });
+                  }}
+                />
+              ))}
+            </TBody>
+          </Table>
+        </ScrollRegion>
+      </>
     );
   }
 
   return (
-    // Focusable, unreachable by Tab: where focus lands on the way back from a route
-    // whose row is no longer listed. Unnamed on purpose.
-    <div ref={listRef} tabIndex={-1} data-testid="conversation-routes-list">
+    <div ref={listRef} data-testid="conversation-routes-list">
       <Card>
         <div style={headerStyle}>
           <h2 style={{ margin: 0, fontSize: 'var(--tai-text-lg)' }}>Conversation routes</h2>
@@ -149,53 +245,23 @@ export function RoutesTable({
             <Button
               variant="primary"
               onClick={() => {
-                setCreating(true);
+                open({ kind: 'create' });
               }}
             >
               Create route
             </Button>
           ) : null}
         </div>
-        {body}
+        <div className="tai-stack tai-stack-3">
+          {canWrite ? null : (
+            <OutsideAccessNote>
+              Creating a conversation route is outside your access.
+            </OutsideAccessNote>
+          )}
+          {body}
+        </div>
       </Card>
-      {creating ? (
-        <RouteFormDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-        />
-      ) : null}
-      {editing !== null ? (
-        <RouteFormDialog
-          initial={editing}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      ) : null}
-      {pendingDelete !== null ? (
-        <ConfirmDialog
-          title="Delete route"
-          confirmLabel="Delete route"
-          pendingLabel="Deleting"
-          isPending={deleteMutation.isPending}
-          failure={{
-            error: deleteMutation.isError ? errorMessage(deleteMutation.error) : null,
-            scope: 'delete route',
-          }}
-          onConfirm={() => {
-            deleteMutation.mutate(pendingDelete);
-          }}
-          onClose={() => {
-            setPendingDelete(null);
-          }}
-        >
-          <p style={{ margin: 0 }}>
-            Delete the route <strong>{pendingDelete}</strong>? This drops the routing row and
-            forgets the threads it owned. It cannot be undone.
-          </p>
-        </ConfirmDialog>
-      ) : null}
+      <OpenRouteDialog dialogs={dialogs} line={line} />
     </div>
   );
 }

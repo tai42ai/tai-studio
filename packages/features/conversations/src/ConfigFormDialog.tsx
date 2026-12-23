@@ -2,7 +2,7 @@
  * Create / edit a per-target conversation config. `PUT
  * /api/conversation-configs/{target_kind}/{target_name}` is an UPSERT, so this one
  * dialog is both paths: with no `initial` it is the blank create form, whose target is
- * picked through the shared `TargetFields` (so the binding reads only ever a chosen
+ * picked through `ConversationTargetFields` (so the binding reads only ever a chosen
  * target); with an `initial` config it starts prefilled and saves back over it (its
  * `(target_kind, target_name)` key shown read-only, because the key IS the config's
  * identity).
@@ -20,8 +20,8 @@ import {
   invalidateBoundStateAttachments,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   StateBindingSection,
+  type TargetKind,
   useApi,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
@@ -37,19 +37,27 @@ import {
   formValueToBody,
   requiredFieldErrors,
 } from './config-schema';
+import { ConversationTargetFields } from './ConversationTargetFields';
 import { conversationConfigsKey } from './keys';
-import { TargetFields } from './TargetFields';
 import { useConfigBinding } from './use-config-binding';
 import { useTargetPickers } from './use-target-pickers';
+
+/** A save the server refused: the config it wrote, by its kind and name, and how. */
+export interface ConfigSaveFailure {
+  readonly error: unknown;
+  readonly target: string;
+}
 
 export interface ConfigFormDialogProps {
   /** A config to edit; absent renders the blank create form. */
   readonly initial?: TargetConversationConfig;
   /** Called on Cancel, any close gesture, and after a successful save. */
   readonly onClose: () => void;
+  /** Told a refused save; the dialog shows it itself while it is open. */
+  readonly onFailed: (failure: ConfigSaveFailure) => void;
 }
 
-export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): ReactNode {
+export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
@@ -71,7 +79,7 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     initial === undefined ? blankConfigValue() : configToFormValue(initial),
   );
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
-  const binding = useConfigBinding(
+  const { reads: bindingReads, ...binding } = useConfigBinding(
     value.target_kind,
     value.target_name,
     value.state_binding ?? null,
@@ -84,10 +92,15 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
       void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
       onClose();
     },
+    onError: (error, body) => {
+      onFailed({ error, target: `${body.target_kind} ${body.target_name}` });
+    },
   });
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     const found: SchemaFormErrors = {
       ...validateAgainstSchema(schema, value),
       ...requiredFieldErrors(value, editing),
@@ -105,6 +118,8 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     <Dialog
       title={title}
       open
+      refreshReads={bindingReads}
+      refreshNoun="this form"
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -138,8 +153,12 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
           <Button type="button" onClick={onClose} disabled={mutation.isPending}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={mutation.isPending}>
-            {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Creating'} /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            pending={mutation.isPending}
+            pendingLabel={editing ? 'Saving' : 'Creating'}
+          >
             {editing ? 'Save changes' : 'Create config'}
           </Button>
         </div>
@@ -147,6 +166,8 @@ export function ConfigFormDialog({ initial, onClose }: ConfigFormDialogProps): R
     </Dialog>
   );
 }
+
+const CONFIG_TARGET_KINDS: readonly TargetKind[] = ['agent', 'tool'];
 
 /**
  * The create path's target picker; mounted only there, so the picker lists are read
@@ -161,15 +182,16 @@ function CreateTargetFields({
   readonly onChange: (next: ConfigFormValue) => void;
   readonly errors: SchemaFormErrors | undefined;
 }): ReactNode {
-  const pickers = useTargetPickers();
+  const pickers = useTargetPickers(value.target_kind);
   return (
-    <TargetFields
+    <ConversationTargetFields
       value={value}
       onChange={onChange}
       description={CONFIG_TARGET_DESCRIPTION}
       kindError={errors?.target_kind}
       nameError={errors?.target_name}
       pickers={pickers}
+      kinds={CONFIG_TARGET_KINDS}
     />
   );
 }

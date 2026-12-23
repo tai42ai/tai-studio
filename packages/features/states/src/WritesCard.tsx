@@ -11,6 +11,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  ScrollRegion,
   Skeleton,
   Spinner,
   Table,
@@ -20,6 +21,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -46,6 +48,7 @@ export function WritesCard({ stateName, subject }: WritesCardProps): ReactNode {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
+  useRegisterRefreshableRead(query);
 
   // The pages are disjoint keyset slices (each strictly older than the last row before it), so
   // no row repeats. A row carries no unique field (`seq` is shared, e.g. every erase row reads
@@ -58,77 +61,84 @@ export function WritesCard({ stateName, subject }: WritesCardProps): ReactNode {
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Writes</h3>
         {query.isPending ? (
           <Skeleton height={120} />
-        ) : query.isError ? (
+        ) : query.isLoadingError ? (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState title="No writes yet" description="No door has written this document." />
         ) : (
           <>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>At</TH>
-                  <TH>Door</TH>
-                  <TH>Actor</TH>
-                  <TH>Consumer</TH>
-                  <TH>Run</TH>
-                  <TH>Paths</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {rows.map((entry, index) => (
-                  <TR key={index}>
-                    <TD>{entry.at}</TD>
-                    <TD>
-                      <Badge variant="neutral">{entry.origin.door}</Badge>
-                    </TD>
-                    <TD>{entry.origin.actor ?? '—'}</TD>
-                    <TD>
-                      <div>{entry.origin.consumer ?? '—'}</div>
-                      {entry.origin.meta !== null ? (
-                        <div
-                          title={JSON.stringify(entry.origin.meta)}
-                          style={{
-                            fontFamily: 'var(--tai-font-mono)',
-                            fontSize: 'var(--tai-text-xs)',
-                            color: 'var(--tai-color-text-muted)',
-                            display: 'block',
-                            maxWidth: '24ch',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {JSON.stringify(entry.origin.meta)}
-                        </div>
-                      ) : null}
-                    </TD>
-                    <TD>
-                      {entry.origin.run_id !== null ? (
-                        <span
-                          title={entry.origin.run_id}
-                          style={{
-                            fontFamily: 'var(--tai-font-mono)',
-                            display: 'inline-block',
-                            maxWidth: '10ch',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            verticalAlign: 'bottom',
-                          }}
-                        >
-                          {entry.origin.run_id}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </TD>
-                    <TD>{entry.paths.map((path) => path.join(' / ')).join(', ') || '—'}</TD>
+            <ScrollRegion label="Writes">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>At</TH>
+                    <TH>Door</TH>
+                    <TH>Actor</TH>
+                    <TH>Consumer</TH>
+                    <TH>Run</TH>
+                    <TH>Paths</TH>
                   </TR>
-                ))}
-              </TBody>
-            </Table>
-            {query.hasNextPage ? (
+                </THead>
+                <TBody>
+                  {rows.map((entry, index) => (
+                    <TR key={index}>
+                      <TD>{entry.at}</TD>
+                      <TD>
+                        <Badge variant="neutral">{entry.origin.door}</Badge>
+                      </TD>
+                      <TD>{entry.origin.actor ?? '—'}</TD>
+                      <TD>
+                        <div>{entry.origin.consumer ?? '—'}</div>
+                        {entry.origin.meta !== null ? (
+                          <div
+                            title={JSON.stringify(entry.origin.meta)}
+                            style={{
+                              fontFamily: 'var(--tai-font-mono)',
+                              fontSize: 'var(--tai-text-xs)',
+                              color: 'var(--tai-color-text-muted)',
+                              display: 'block',
+                              maxWidth: '24ch',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {JSON.stringify(entry.origin.meta)}
+                          </div>
+                        ) : null}
+                      </TD>
+                      <TD>
+                        {entry.origin.run_id !== null ? (
+                          <span
+                            title={entry.origin.run_id}
+                            style={{
+                              fontFamily: 'var(--tai-font-mono)',
+                              display: 'inline-block',
+                              maxWidth: '10ch',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              verticalAlign: 'bottom',
+                            }}
+                          >
+                            {entry.origin.run_id}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </TD>
+                      <TD>{entry.paths.map((path) => path.join(' / ')).join(', ') || '—'}</TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </ScrollRegion>
+            {query.isFetchNextPageError ? (
+              <ErrorState
+                message={errorMessage(query.error)}
+                onRetry={() => void query.fetchNextPage()}
+              />
+            ) : query.hasNextPage ? (
               <div>
                 <Button
                   type="button"

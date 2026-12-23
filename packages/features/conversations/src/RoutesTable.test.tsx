@@ -3,7 +3,8 @@
  * catalogue, and the rows themselves, including the api-door row that carries no
  * channel identity.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type ConversationRouteView, type MeProjection } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -13,26 +14,52 @@ import { RoutesTable } from './RoutesTable';
 import {
   fullProjection,
   makeRoute,
+  PageWriteEnds,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
 } from './test-utils';
 
 function renderTable(listConversationRoutes: unknown) {
-  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-    client: { listConversationRoutes } as never,
-  });
+  return renderWithProviders(
+    <PageWriteEnds>
+      {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+    </PageWriteEnds>,
+    {
+      client: { listConversationRoutes } as never,
+    },
+  );
 }
 
 /** Render the table under a full (admin) projection, so its write affordances show. */
 function renderCrud(client: StubApiClient) {
-  return renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-    client,
-    projection: fullProjection(),
-  });
+  return renderWithProviders(
+    <PageWriteEnds>
+      {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+    </PageWriteEnds>,
+    {
+      client,
+      projection: fullProjection(),
+    },
+  );
 }
 
 describe('RoutesTable', () => {
+  it("keeps the routes over a failed re-read, said on the screen's line", async () => {
+    renderTable(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeRoute()], total: 1 })
+        .mockRejectedValue(new ApiError('routes down', 502)),
+    );
+    const table = await screen.findByTestId('conversation-routes-table');
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: routes down'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('whatsapp')).toBeInTheDocument();
+  });
+
   it('shows a skeleton while the catalogue loads', () => {
     renderTable(vi.fn().mockReturnValue(new Promise(() => undefined)));
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
@@ -44,7 +71,7 @@ describe('RoutesTable', () => {
     const table = await screen.findByTestId('conversation-routes-table');
     expect(within(table).getByText('whatsapp')).toBeInTheDocument();
     expect(within(table).getByText('+15550000000')).toBeInTheDocument();
-    expect(within(table).getByText('agent: assistant')).toBeInTheDocument();
+    expect(within(table).getByText('Agent · assistant')).toBeInTheDocument();
   });
 
   it('renders an api-door row with a placeholder where it has no identity', async () => {
@@ -53,8 +80,7 @@ describe('RoutesTable', () => {
         items: [
           makeRoute({
             route_name: 'account',
-            door: 'api',
-            channel: null,
+            door: 'api:conversations-messages',
             our_identity: null,
             callback_url: 'https://sink.example/answers',
             target_kind: 'tool',
@@ -69,7 +95,7 @@ describe('RoutesTable', () => {
     expect(within(table).getByText('api')).toBeInTheDocument();
     // Both the identity (no channel) and the default overlap policy show the placeholder.
     expect(within(table).getAllByText('—')).toHaveLength(2);
-    expect(within(table).getByText('tool: lookup_account')).toBeInTheDocument();
+    expect(within(table).getByText('lookup_account')).toBeInTheDocument();
   });
 
   it('shows the overlap placeholder for a default-policy route', async () => {
@@ -273,21 +299,27 @@ describe('RoutesTable — CRUD', () => {
 });
 
 describe('RoutesTable — write gating (projection ⊆ gate)', () => {
-  it('withdraws create, edit and delete for a read-only projection', async () => {
+  it('withdraws create, edit, share and delete for a read-only projection', async () => {
     // A scoped, non-admin projection reaches no route write door, so every control that
     // could only 403 on submit is withdrawn — the read table itself stays visible.
-    renderWithProviders(<RoutesTable listRef={createRef<HTMLDivElement>()} />, {
-      client: {
-        listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),
+    renderWithProviders(
+      <PageWriteEnds>
+        {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+      </PageWriteEnds>,
+      {
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({ items: [makeRoute()], total: 1 }),
+        },
+        projection: scopedProjection(),
       },
-      projection: scopedProjection(),
-    });
+    );
 
     // The row (a read surface) renders…
     expect(await screen.findByRole('link', { name: 'Open route chat' })).toBeInTheDocument();
     // …but no write affordance is offered.
     expect(screen.queryByRole('button', { name: 'Create route' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit route chat' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Share route chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete route chat' })).not.toBeInTheDocument();
   });
 
@@ -299,5 +331,47 @@ describe('RoutesTable — write gating (projection ⊆ gate)', () => {
     expect(await screen.findByRole('button', { name: 'Edit route chat' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete route chat' })).toBeInTheDocument();
+  });
+});
+
+describe('RoutesTable — the create grant', () => {
+  const FIRST =
+    'A route binds an inbound door — a channel medium or the authed API — to the agent or tool that answers it.';
+  const INVITATION = 'Create one to start monitoring conversations.';
+  const CREATE_LINE = 'Creating a conversation route is outside your access.';
+
+  function renderAs(projection: MeProjection, items: ConversationRouteView[] = []) {
+    renderWithProviders(
+      <PageWriteEnds>
+        {(ends) => <RoutesTable listRef={createRef<HTMLDivElement>()} line={ends.line} />}
+      </PageWriteEnds>,
+      {
+        client: {
+          listConversationRoutes: vi.fn().mockResolvedValue({ items, total: items.length }),
+        },
+        projection,
+      },
+    );
+  }
+
+  it('an empty table invites a caller who may create one', async () => {
+    renderAs(fullProjection());
+    expect(await screen.findByText('No conversation routes')).toBeInTheDocument();
+    expect(await screen.findByText(`${FIRST} ${INVITATION}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create route' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty table invites no caller who may not, and says why', async () => {
+    renderAs(scopedProjection());
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
+    expect(await screen.findByText('No conversation routes')).toBeInTheDocument();
+    expect(screen.getByText(FIRST)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a table with rows too', async () => {
+    renderAs(scopedProjection(), [makeRoute()]);
+    expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

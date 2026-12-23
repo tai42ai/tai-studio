@@ -2,6 +2,7 @@
  * given projection and set of mounted surfaces, each entry kind's body, and the
  * entry read's failure states. */
 import { ApiError, type MeProjection } from '@tai42/api-client';
+import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -11,6 +12,7 @@ import {
   fullProjection,
   renderWithProviders,
   scopedProjection,
+  storedFile,
   type StubApiClient,
 } from './test-utils';
 
@@ -59,7 +61,12 @@ const TEMPLATES_WRITE: readonly (readonly [string, string])[] = [
 
 const STORAGE_ONLY: readonly (readonly [string, string])[] = [
   ['GET', '/api/storage/resources'],
+  ['GET', '/api/storage/entries/{resource_id:path}'],
+  ['GET', '/api/storage/resources/{resource_id:path}/content'],
   ['POST', '/api/storage/resources'],
+  ['POST', '/api/storage/resources/{resource_id:path}/share'],
+  ['DELETE', '/api/storage/resources/{resource_id:path}'],
+  ['DELETE', '/api/storage/dirs/{dir_path:path}'],
 ];
 
 /** The 501 message a deployment without the files extra answers. */
@@ -96,7 +103,7 @@ describe('Storage detail: entry kinds', () => {
   it('a text entry shows Content, Render preview, Download and Delete', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockResolvedValue(text),
     });
 
@@ -109,11 +116,27 @@ describe('Storage detail: entry kinds', () => {
     expect(within(region).getByRole('button', { name: `Delete ${text.id}` })).toBeInTheDocument();
   });
 
+  it('keeps the focus on Download while the file is read, and asks for it once', async () => {
+    const user = userEvent.setup();
+    const downloadStorageResource = vi.fn(() => new Promise<never>(() => undefined));
+    renderDetail({
+      getStorageInfo: vi.fn().mockResolvedValue(info()),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
+      readStorageResource: vi.fn().mockResolvedValue(text),
+      downloadStorageResource,
+    });
+    const download = await screen.findByRole('button', { name: `Download ${text.id}` });
+    await user.click(download);
+    await pressHeld(download);
+    expect(download).toHaveAccessibleName('Downloading…');
+    expect(downloadStorageResource).toHaveBeenCalledTimes(1);
+  });
+
   it('a binary entry shows the no-preview line and Download, with no preview', async () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: [binary.id] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(binary.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(binary),
       },
       { id: binary.id },
@@ -136,7 +159,7 @@ describe('Storage detail: entry kinds', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: [pdf.id] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(pdf.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(pdf),
       },
       { id: pdf.id },
@@ -153,7 +176,8 @@ describe('Storage detail: entry kinds', () => {
     expect(
       within(region).queryByRole('heading', { name: 'Render preview' }),
     ).not.toBeInTheDocument();
-    expect(within(region).queryByRole('status')).not.toBeInTheDocument();
+    // Download's own status region is the only one, and it says nothing at rest.
+    expect(within(region).getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('broken Jinja shows the content, the template error and a disabled Render', async () => {
@@ -235,8 +259,45 @@ describe('Storage detail: doors by projection and surfaces', () => {
         'These files are not UTF-8 text: logo.png. Your access stores text only; ask for the storage grant to upload other files.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Upload' })).toBeDisabled();
+    await pressHeld(submit);
     expect(uploadTemplate).not.toHaveBeenCalled();
+  });
+
+  it('a templates-write-only upload fails a file that cannot be read, and sends the others', async () => {
+    const user = userEvent.setup();
+    const uploadTemplate = vi.fn().mockResolvedValue({});
+    renderDetail(
+      {
+        getStorageInfo: vi.fn().mockResolvedValue(info()),
+        listTemplates: vi.fn().mockResolvedValue([]),
+        uploadTemplate,
+      },
+      { id: null, projection: scopedProjection(TEMPLATES_WRITE) },
+    );
+    const gone = new File(['x'], 'gone.txt', { type: 'text/plain' });
+    const read = vi
+      .spyOn(gone, 'arrayBuffer')
+      .mockRejectedValueOnce(new DOMException('moved', 'NotFoundError'));
+
+    await user.click(await screen.findByRole('button', { name: 'Upload' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Files' }));
+    await user.upload(within(dialog).getByLabelText('Choose files'), [
+      gone,
+      new File(['hello'], 'note.txt', { type: 'text/plain' }),
+    ]);
+    const press = () => user.click(within(dialog).getByRole('button', { name: 'Upload' }));
+    await press();
+
+    expect(await within(dialog).findByText('Could not read gone.txt')).toBeInTheDocument();
+    expect(within(dialog).getByText('Failed')).toBeInTheDocument();
+    expect(uploadTemplate.mock.calls).toEqual([['note.txt', 'hello']]);
+
+    read.mockResolvedValueOnce(new TextEncoder().encode('back').buffer);
+    await press();
+    await waitFor(() => {
+      expect(uploadTemplate).toHaveBeenLastCalledWith('gone.txt', 'back');
+    });
   });
 
   it('a templates-read-only projection lists and shows the no-grant detail line', async () => {
@@ -264,7 +325,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+        listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
         readStorageResource: vi.fn().mockResolvedValue(text),
       },
       { projection: scopedProjection(STORAGE_ONLY) },
@@ -299,14 +360,15 @@ describe('Storage detail: doors by projection and surfaces', () => {
     const readStorageResource = vi.fn().mockResolvedValue(text);
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource,
     });
 
     expect(await screen.findByRole('heading', { name: 'Content' })).toBeInTheDocument();
     expect(readStorageResource).toHaveBeenCalledWith(text.id, expect.any(AbortSignal));
     expect(screen.queryByRole('heading', { name: 'Render preview' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // Download's own status region is the only one, and it says nothing at rest.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.queryByRole('button', { name: 'Clear cache' })).not.toBeInTheDocument();
   });
 
@@ -317,11 +379,13 @@ describe('Storage detail: doors by projection and surfaces', () => {
     expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
   });
 
-  it('file rows carry no action buttons; a folder row carries its Delete directory', async () => {
+  it('file rows carry no action buttons; a folder row carries its Delete', async () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt', 'jq/gate'] }),
+        listStorageResources: vi.fn().mockResolvedValue({
+          resources: [storedFile('a.txt'), storedFile('jq/gate')],
+        }),
       },
       { id: null },
     );
@@ -329,7 +393,9 @@ describe('Storage detail: doors by projection and surfaces', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByRole('link', { name: 'Open a.txt' })).toBeInTheDocument();
     expect(within(table).queryByRole('button', { name: /a\.txt/ })).not.toBeInTheDocument();
-    expect(within(table).getByRole('button', { name: 'Delete directory jq' })).toBeInTheDocument();
+    expect(
+      within(table).getByRole('button', { name: 'Delete files under jq' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -337,7 +403,7 @@ describe('Storage detail: navigation and header actions', () => {
   it('a ?id= deep link opens the detail', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockResolvedValue(text),
     });
 
@@ -388,12 +454,12 @@ describe('Storage detail: entry read failures', () => {
   it('the actions row stands while the entry is pending', async () => {
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource: vi.fn().mockReturnValue(new Promise(() => undefined)),
     });
 
     expect(await screen.findByRole('button', { name: `Download ${text.id}` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `Delete ${text.id}` })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: `Delete ${text.id}` })).toBeInTheDocument();
   });
 
   it('a 400 on the templates entry door shows the error, no Retry, and keeps Delete', async () => {
@@ -417,7 +483,9 @@ describe('Storage detail: entry read failures', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info()),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: ['docs/locked.pdf'] }),
+        listStorageResources: vi.fn().mockResolvedValue({
+          resources: [storedFile('docs/locked.pdf')],
+        }),
         readStorageResource: vi.fn().mockRejectedValue(new ApiError(message, 400)),
       },
       { id: 'docs/locked.pdf' },
@@ -437,7 +505,7 @@ describe('Storage detail: entry read failures', () => {
       .mockResolvedValue(text);
     renderDetail({
       getStorageInfo: vi.fn().mockResolvedValue(info()),
-      listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+      listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
       readStorageResource,
     });
 
@@ -458,7 +526,7 @@ describe('Storage detail: entry read failures', () => {
         surface === 'storage'
           ? {
               getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-              listStorageResources: vi.fn().mockResolvedValue({ resources: [text.id] }),
+              listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile(text.id)] }),
               downloadStorageResource: vi.fn(),
             }
           : {
@@ -545,7 +613,9 @@ describe('Storage detail: upload and held deletes', () => {
         surface === 'storage'
           ? {
               getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-              listStorageResources: vi.fn().mockResolvedValue({ resources: ['jq/gate'] }),
+              listStorageResources: vi.fn().mockResolvedValue({
+                resources: [storedFile('jq/gate')],
+              }),
               readStorageResource: vi.fn().mockResolvedValue({ ...text, id: 'jq/gate' }),
               [method]: remove,
             }
@@ -584,15 +654,17 @@ describe('Storage detail: upload and held deletes', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: ['jq/gate'] }),
+        listStorageResources: vi.fn().mockResolvedValue({
+          resources: [storedFile('jq/gate')],
+        }),
         deleteStorageDir: vi.fn().mockRejectedValue(held('jq/gate', headline)),
       },
       { id: null },
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Delete directory jq' }));
+    await user.click(await screen.findByRole('button', { name: 'Delete files under jq' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Delete directory' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Delete files' }));
 
     expect(await within(dialog).findByText(headline)).toBeInTheDocument();
     expect(within(dialog).getByRole('list', { name: 'Holders of jq' })).toBeInTheDocument();
@@ -606,7 +678,9 @@ describe('Storage detail: upload and held deletes', () => {
     renderDetail(
       {
         getStorageInfo: vi.fn().mockResolvedValue(info(['storage'])),
-        listStorageResources: vi.fn().mockResolvedValue({ resources: ['a.txt'] }),
+        listStorageResources: vi.fn().mockResolvedValue({
+          resources: [storedFile('a.txt')],
+        }),
         readStorageResource: vi.fn().mockResolvedValue({ ...text, id: 'a.txt' }),
         deleteStorageResource: vi.fn().mockRejectedValue(refusal),
       },

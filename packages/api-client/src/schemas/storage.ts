@@ -17,8 +17,9 @@ export type StorageInfo = z.infer<typeof storageInfo>;
 export const storedEntry = openapi.storedEntry;
 export type StoredEntry = z.infer<typeof storedEntry>;
 
-/** `GET /api/storage/resources` — the full sorted resource-id list. */
+/** `GET /api/storage/resources` — the caller's stored files, sorted by id, each with its owner and sharing. */
 export const storageResourceList = openapi.resourceList;
+export type StoredFileRow = z.infer<typeof storageResourceList>['resources'][number];
 
 /** `GET /api/storage/resources/{id}/stat` — an object's inferred content type. */
 export const storageResourceStat = openapi.resourceStat;
@@ -30,5 +31,5 @@ export const storageResourceStored = openapi.resourceStored;
 /** `DELETE /api/storage/resources/{id}` — the removed object's id. */
 export const storageResourceDeleted = openapi.resourceDeleted;
 
-/** `DELETE /api/storage/dirs/{path}` — the removed directory subtree. */
+/** `DELETE /api/storage/dirs/{path}` — the directory whose files the caller owns were removed. */
 export const storageDirDeleted = openapi.dirDeleted;

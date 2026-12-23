@@ -18,9 +18,12 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
 import { statesListKey } from './keys';
@@ -30,7 +33,14 @@ import { StatesTable } from './StatesTable';
 import { StatesToolbar } from './StatesToolbar';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 
-export function StatesList({ selected }: { readonly selected: string | undefined }): ReactNode {
+export function StatesList({
+  selected,
+  writeEnds,
+}: {
+  readonly selected: string | undefined;
+  /** The page's write line, told of a refused write once what would show it is gone. */
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
   // Split mode: a state is open on the detail pane, so the master pane is narrow.
@@ -39,13 +49,19 @@ export function StatesList({ selected }: { readonly selected: string | undefined
     queryKey: statesListKey,
     queryFn: ({ signal }) => api.listStates(signal),
   });
+  useRegisterRefreshableRead(query);
 
-  const [createOpen, setCreateOpen] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'declare' }>();
+  const { dialog } = dialogs;
+  const openDeclare = (): void => {
+    writeEnds.opened();
+    dialogs.open({ kind: 'declare' });
+  };
   const canPutState = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
   // Upload takes a state or a state template, so the write of either one offers it.
   const canPutTemplate = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
   const canUpload = canPutState || canPutTemplate;
-  const upload = useStateUpload();
+  const upload = useStateUpload(writeEnds);
   const { pendingReplace } = upload;
 
   return (
@@ -56,9 +72,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
         refreshing={query.isFetching}
         uploading={upload.uploading}
         onRefresh={() => void query.refetch()}
-        onDeclare={() => {
-          setCreateOpen(true);
-        }}
+        onDeclare={openDeclare}
         onFile={(event) => void upload.onFile(event)}
       />
 
@@ -71,22 +85,20 @@ export function StatesList({ selected }: { readonly selected: string | undefined
 
       {query.isPending ? (
         <Skeleton height={200} />
-      ) : query.isError ? (
+      ) : query.isLoadingError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : query.data.length === 0 ? (
         <Card>
           <EmptyState
             title="No states declared"
-            description="Declare a state to give every door one document per subject."
+            description={
+              canPutState
+                ? 'Declare a state to give every door one document per subject.'
+                : undefined
+            }
             action={
               canPutState ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    setCreateOpen(true);
-                  }}
-                >
+                <Button type="button" variant="primary" onClick={openDeclare}>
                   Declare state
                 </Button>
               ) : undefined
@@ -99,14 +111,16 @@ export function StatesList({ selected }: { readonly selected: string | undefined
         </Card>
       )}
 
-      {createOpen ? (
+      {dialog !== null ? (
         <DeclareStateDialog
+          key={dialogs.key}
           onClose={() => {
-            setCreateOpen(false);
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onCreated={(name) => {
-            setCreateOpen(false);
-            navigate('states', { state: name });
+            // A person who left the dialog before the answer stays where they are.
+            if (dialogs.close(dialog)) navigate('states', { state: name });
           }}
         />
       ) : null}
@@ -118,6 +132,7 @@ export function StatesList({ selected }: { readonly selected: string | undefined
             upload.setPendingReplace(null);
           }}
           onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
+          writeEnds={writeEnds}
         />
       ) : null}
     </div>

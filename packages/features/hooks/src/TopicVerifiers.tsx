@@ -1,6 +1,6 @@
 /**
  * Display of the per-topic verifier bindings the `/api/hooks` response carries, with
- * a per-topic UNBIND control. Each row shows the topic and the verifier bound to it;
+ * a per-topic UNBIND control where the caller may unbind. Each row shows the topic and the verifier bound to it;
  * the config's KEYS are listed (they never hold secret values, only a `secret_env`
  * name), never its values. Renders nothing when no topic has a bound verifier.
  *
@@ -8,9 +8,18 @@
  * topic's ingress is OPEN/unauthenticated) that calls `api.deleteTopicVerifier`;
  * success invalidates the whole hooks list. A 404 surfaces loudly — never swallowed.
  */
-import { Badge, Button, ConfirmDialog, useApi } from '@tai42/studio-sdk';
+import { apiRoutes } from '@tai42/api-client';
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  useApi,
+  useCanWrite,
+  useOpenDialog,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { HOOKS_KEY_ROOT } from './keys';
 
@@ -20,23 +29,62 @@ export interface TopicVerifier {
   readonly config: Record<string, unknown>;
 }
 
-export function TopicVerifiers({
-  verifiers,
+const UNBIND_SCOPE = 'unbind topic verifier';
+
+function UnbindVerifierDialog({
+  topic,
+  onFailed,
+  onClose,
 }: {
-  readonly verifiers: Record<string, TopicVerifier>;
+  readonly topic: string;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [pendingUnbind, setPendingUnbind] = useState<string | null>(null);
-
-  const unbindMutation = useMutation({
-    mutationFn: (topic: string) => api.deleteTopicVerifier(topic),
+  const unbind = useMutation({
+    mutationFn: () => api.deleteTopicVerifier(topic),
     onSuccess: () => {
-      setPendingUnbind(null);
+      onClose();
       void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
     },
+    onError: (error) => {
+      onFailed({ error, scope: UNBIND_SCOPE, about: `unbind the verifier from ${topic}` });
+    },
   });
+  return (
+    <ConfirmDialog
+      title="Unbind topic verifier"
+      confirmLabel="Unbind verifier"
+      pendingLabel="Unbinding"
+      onConfirm={() => {
+        unbind.mutate();
+      }}
+      onClose={onClose}
+      isPending={unbind.isPending}
+      failure={{ error: unbind.error, scope: UNBIND_SCOPE }}
+    >
+      <p style={{ margin: 0 }}>
+        Unbind the verifier from &ldquo;{topic}&rdquo;? Its webhook ingress becomes OPEN —
+        unauthenticated requests are accepted until a verifier is bound again.
+      </p>
+    </ConfirmDialog>
+  );
+}
 
+export function TopicVerifiers({
+  verifiers,
+  lineEnds,
+}: {
+  readonly verifiers: Record<string, TopicVerifier>;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const dialogs = useOpenDialog<{ readonly topic: string }>();
+  const { dialog } = dialogs;
+
+  const canUnbind = useCanWrite(apiRoutes.delete_api_hooks_topics_topic_verifier.path, 'DELETE');
   const entries = Object.entries(verifiers);
   if (entries.length === 0) return null;
   return (
@@ -73,41 +121,30 @@ export function TopicVerifiers({
                 config: {configKeys.join(', ')}
               </span>
             ) : null}
-            <Button
-              variant="ghost"
-              aria-label={`Unbind verifier from ${topic}`}
-              onClick={() => {
-                unbindMutation.reset();
-                setPendingUnbind(topic);
-              }}
-            >
-              Unbind
-            </Button>
+            {canUnbind ? (
+              <Button
+                variant="ghost"
+                aria-label={`Unbind verifier from ${topic}`}
+                onClick={() => {
+                  lineEnds.opened();
+                  dialogs.open({ topic });
+                }}
+              >
+                Unbind
+              </Button>
+            ) : null}
           </div>
         );
       })}
-      {pendingUnbind !== null ? (
-        <ConfirmDialog
-          title="Unbind topic verifier"
-          confirmLabel="Unbind verifier"
-          pendingLabel="Unbinding"
-          onConfirm={() => {
-            unbindMutation.mutate(pendingUnbind);
-          }}
+      {dialog !== null ? (
+        <UnbindVerifierDialog
+          key={dialogs.key}
+          topic={dialog.topic}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
-            setPendingUnbind(null);
+            dialogs.close(dialog);
           }}
-          isPending={unbindMutation.isPending}
-          failure={{
-            error: unbindMutation.isError ? unbindMutation.error : null,
-            scope: 'unbind topic verifier',
-          }}
-        >
-          <p style={{ margin: 0 }}>
-            Unbind the verifier from &ldquo;{pendingUnbind}&rdquo;? Its webhook ingress becomes OPEN
-            — unauthenticated requests are accepted until a verifier is bound again.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </div>
   );

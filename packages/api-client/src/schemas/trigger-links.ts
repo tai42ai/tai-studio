@@ -20,10 +20,9 @@ export type TriggerLinkCreated = z.infer<typeof triggerLinkCreated>;
 /**
  * One listed trigger-link record (`GET /api/hooks/trigger-links` item). `tool_kwargs`
  * is the per-link params merged last into every fire (`null` or `{}` = none);
- * `created_by` is the ambient creator identity (`null` on an identity-less,
- * gate-off deployment); `token_hash_prefix` is a short hash prefix for log
- * correlation — never a raw token (none is stored); `execution_key_fingerprint` names
- * the key a fire runs as, and `require_api_key` is whether a fire must also carry one.
+ * `owner` is the principal the link belongs to; `token_hash_prefix` is a short hash
+ * prefix for log correlation — never a raw token (none is stored); `runs_as_fingerprint`
+ * names the key a fire runs as (`null` when it runs as its owner), and `require_api_key` is whether a fire must also carry one.
  */
 export const triggerLinkRecord = openapi.triggerLinkView;
 export type TriggerLinkRecord = z.infer<typeof triggerLinkRecord>;

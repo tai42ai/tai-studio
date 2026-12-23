@@ -27,6 +27,7 @@ function row(overrides: Partial<MarketplaceSearchRow> = {}): MarketplaceSearchRo
     updated_at: '2026-07-01T00:00:00Z',
     kinds: [],
     groups: [],
+    connectors: [],
     ...overrides,
   };
 }
@@ -48,6 +49,7 @@ describe('listingBadges', () => {
     const badges = listingBadges(
       row({
         groups: [{ name: 'onboarding', count: 3 }],
+        connectors: [],
         kinds: [{ kind: 'agent', count: 1, names: ['echo'] }],
       }),
     );
@@ -59,6 +61,12 @@ describe('listingBadges', () => {
     expect(
       listingBadges(row({ kinds: [{ kind: 'channel', count: 2, names: ['slack', 'telegram'] }] })),
     ).toEqual(['slack', 'telegram']);
+  });
+
+  it('names each item of the `skill` kind instead of counting it', () => {
+    expect(
+      listingBadges(row({ kinds: [{ kind: 'skill', count: 2, names: ['review', 'deploy'] }] })),
+    ).toEqual(['review', 'deploy']);
   });
 
   it('omits a HIDDEN kind when other badges exist', () => {

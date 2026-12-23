@@ -155,14 +155,12 @@ export function manifestSecretEnvClient(t: Transport) {
         method: 'POST',
         body,
       }),
-    // The PRESERVED manifest (`!ENV` markers intact, no resolved secrets) — the
-    // connectors page's McpServersSection reads this so round-trips never inline
-    // resolved values.
+    // The PRESERVED manifest (`!ENV` markers intact, no resolved secrets), so an
+    // edit's round-trip never inlines resolved values.
     getManifestPreserved: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_manifest_preserved.path, s.manifestView, { signal }),
     // The manifest MCP section's `!ENV ${VAR[:default]}` marker refs — NAMES and
-    // set/unset BOOLEANS only, never values. Drives the McpServersSection env-refs
-    // checklist on the connectors page.
+    // set/unset BOOLEANS only, never values.
     getMcpEnvRefs: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_manifest_mcp_env_refs.path, s.mcpEnvRefs, { signal }),
   };

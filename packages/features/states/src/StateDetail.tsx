@@ -5,7 +5,7 @@
  * every tab, so a feature that is OFF surfaces once here as the muted `FeatureDisabled`
  * note; a name that does not resolve shows a not-found empty state.
  */
-import { ApiError, apiRoutes, servedConstants } from '@tai42/api-client';
+import { apiRoutes, servedConstants } from '@tai42/api-client';
 import {
   AppLink,
   ArrowLeftIcon,
@@ -25,6 +25,8 @@ import {
   useApi,
   useAppNavigate,
   useCanWrite,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -35,17 +37,23 @@ import { HistoryTab } from './HistoryTab';
 import { stateDetailKey, statesListKey } from './keys';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
+import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
+
+const DELETE = 'delete state';
 
 type StatesTab = NonNullable<RouteSearch<'states'>['tab']>;
 
 export function StateDetail({
   name,
   tab,
+  writeEnds,
 }: {
   readonly name: string;
   readonly tab: StatesTab | undefined;
+  /** The page's write line, told of a refused write once what would show it is gone. */
+  readonly writeEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
@@ -57,12 +65,18 @@ export function StateDetail({
     queryFn: ({ signal }) => api.getState(name, signal),
   });
 
+  const notFound = isMissingStatesRecord(query.error);
+  useRegisterStatesRecordRead(query);
   const canDelete = useCanWrite(apiRoutes.delete_api_states_name.path, 'DELETE');
+
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteState(name),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: statesListKey });
-      navigate('states', {});
+    },
+    onError: (error) => {
+      tellOnceGone({ error, scope: DELETE, about: `${DELETE} ${name}` });
     },
   });
 
@@ -73,7 +87,7 @@ export function StateDetail({
       </Card>
     );
   }
-  if (query.isError && query.error instanceof ApiError && query.error.status === 404) {
+  if (notFound) {
     return (
       <Card>
         <EmptyState
@@ -90,7 +104,7 @@ export function StateDetail({
       </Card>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return (
       <Card>
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
@@ -133,7 +147,13 @@ export function StateDetail({
               pending={deleteMutation.isPending}
               error={deleteMutation.error}
               onConfirm={() => {
-                deleteMutation.mutate();
+                writeEnds.opened();
+                deleteMutation.mutate(undefined, {
+                  // Runs only while this pane stands: a person who left it stays where they are.
+                  onSuccess: () => {
+                    navigate('states', {});
+                  },
+                });
               }}
             />
           ) : null}
@@ -159,9 +179,13 @@ export function StateDetail({
           {
             value: 'declaration',
             label: 'Declaration',
-            content: <DeclarationTab state={state} />,
+            content: <DeclarationTab state={state} writeEnds={writeEnds} />,
           },
-          { value: 'templates', label: 'Templates', content: <TemplatesTab state={state} /> },
+          {
+            value: 'templates',
+            label: 'Templates',
+            content: <TemplatesTab state={state} writeEnds={writeEnds} />,
+          },
           { value: 'records', label: 'Records', content: <RecordsTab state={state} /> },
           { value: 'consumers', label: 'Consumers', content: <ConsumersTab state={state} /> },
           { value: 'history', label: 'History', content: <HistoryTab state={state} /> },
@@ -201,8 +225,9 @@ function DeleteStateButton({
           confirmLabel="Delete"
           pendingLabel="Deleting"
           confirmVariant="danger"
+          cancelDisabled={pending}
           isPending={pending}
-          failure={{ error, scope: 'delete state' }}
+          failure={{ error, scope: DELETE }}
           onConfirm={onConfirm}
           onClose={() => {
             if (!pending) setOpen(false);

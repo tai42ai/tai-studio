@@ -12,7 +12,10 @@
  * Every image is a REAL capture of the REAL running Studio. Viewport is pinned at
  * 1440x900 and each page is captured in BOTH light and dark themes. The Studio's
  * `useTheme` seeds its initial theme from `prefers-color-scheme`, so the browser
- * context's `colorScheme` selects the theme with no UI clicks.
+ * context's `colorScheme` selects the theme with no UI clicks. A frame that creates a
+ * record on the running backend deletes it after its shot (`teardown`); the web words
+ * stay, stored alike by the two frames that show them. The runs that tool calls record
+ * stay too, so the Dashboard counts more of them in the second theme.
  *
  * PAGE SET — the core Studio screens, each populated by the docs-demo backend. Each
  * `wait` selector asserts POPULATED content (a real row, card, chart, or result),
@@ -24,13 +27,20 @@
  *   - tool-run   — `studio_demo_form`'s schema-driven auto-form, filled + run, so
  *                  the shot shows a populated result card (never a required-field
  *                  validation error). The auto-form is used rather than
- *                  `studio_demo_echo`'s plugin panel because core routes do not
- *                  wait on plugin load — the custom panel races the route mount —
- *                  whereas the auto-form always renders, keeping this reproducible.
+ *                  `studio_demo_echo`'s plugin panel because it is the form most tools
+ *                  have, and it needs no plugin.
+ *   - tool-run-in-flight — the same auto-form, filled + run, with the run's POST held
+ *                  unanswered: the Run button holds its pending state ("Running…").
+ *   - tool-run-attach — `model_call`'s run panel at its attachments field: an image link
+ *                  added through the typed entry as its "Image URL" chip, then a link of
+ *                  another scheme the entry refuses, its refusal line under it.
  *   - settings   — the config workbench from `GET /api/config/*` (settings schema).
  *   - profiles   — the Settings page's Profiles tab: the seeded `production` profile
  *                  row (name + description) from `GET /api/config/profiles`. The action
  *                  switches to the tab and waits on that row.
+ *   - settings-service-principals — the Settings page's Service principals tab over a
+ *                  forced principals listing: two service principals, one with no role and
+ *                  disabled (forced).
  *   - settings-access — the API keys tab's "Access control" card (the scopes mapper):
  *                  the scope zones, the Unassigned bucket of unmapped routes, and the Public
  *                  zone with its note, captured as the whole card.
@@ -47,13 +57,38 @@
  *   - settings-env-recycle — the Environment tab after a save that rolled a worker
  *                  recycle (a forced save response: the docs-demo stack runs bare): the
  *                  recycle rows, captured as the whole Environment variables card.
- *   - agents     — the registered `tools_agent` from `GET /api/agents`.
+ *   - agents     — the agents explorer over three agent templates (`GET /api/agents`, forced:
+ *                  the demo seeds one): their kinds, active versions and sharing.
+ *   - agent-skills-picker — a new agent's *Skills* picker open over its two groups, the
+ *                  installed skills (`GET /api/skills`, forced: the demo installs none) and the
+ *                  folders of the caller's stored files (forced), the installed skills' place left out.
+ *   - agent-skills — a saved agent's *Skills* section: an installed skill pinned at an older
+ *                  version than the one installed ("installed · v1.0.0 · saves as v1.2.0"), an
+ *                  installed skill chosen in the edit, and a folder of stored files.
+ *   - agent-kind-folders — a new agent's *Kind folders* section with a folder chosen, its
+ *                  picker open over its one group, *Your folders*.
+ *   - sessions   — the sessions list over three sessions in three states, one opened by a route,
+ *                  one by a schedule and one forked (`GET /api/sessions`, forced: a live one is
+ *                  stamped when the runner opens it), under the count of open sessions.
+ *   - session-open — the "Open a session" dialog on the seeded `assistant` agent: its one
+ *                  version and the version's "Keep running between turns".
+ *   - session-detail — the page of a running session: its timeline, the card of the question its
+ *                  background work asks, the composer, and the rail of its record, its usage and
+ *                  its workspace (forced reads and a forced event stream).
+ *   - session-expired — the page of an expired session: the line that says why it expired and
+ *                  what is left of it, and its workspace, its files there to download (forced).
+ *   - session-calls-not-stored — the page of a session whose turn holds a call whose arguments
+ *                  its log did not keep and a platform call whose result it did not keep: each
+ *                  card's "not stored" line (forced reads and a forced event stream).
+ *   - doors      — the door registry (`GET /api/doors`) on the Doors page.
  *   - presets    — the Presets list (`GET /api/presets`): the two seeded
- *                  `studio_demo_echo` presets, the master pane rendered full-width (no
- *                  selection). The version detail is NOT shot — its version panel stamps
- *                  a server `created_at` that would churn every run.
+ *                  `studio_demo_echo` presets and the seeded saved model call, the master
+ *                  pane rendered full-width (no selection). The version detail is NOT shot —
+ *                  its version panel stamps a server `created_at` that would churn every run.
  *   - preset-kwargs-{fields,json} — the create-preset dialog's fixed-kwargs editor, in
  *                  its fields view and its raw JSON view.
+ *   - preset-model-call — the create-preset dialog authoring a saved model call: the base tool
+ *                  `model_call`, its instructions, tools and step bound as the fixed kwargs.
  *   - preset-maps — the create-preset dialog after authoring an input schema, an input
  *                  map and an output map.
  *   - preset-state-updates — the create-preset dialog's state binding: one template update on
@@ -63,7 +98,7 @@
  *   - states-{list,declaration,templates,records,consumers,record} — the platform state
  *                  store (`GET /api/states*`, `/api/state-templates`): the seeded `notes`
  *                  state's list row, its Declaration / Templates / Records / Consumers
- *                  tabs, and one subject's record page (document + `api` Writes audit).
+ *                  tabs, and one subject's record page (document + `api:states` Writes audit).
  *   - state-template-typed — the state-template screen for the seeded `display` template: its
  *                  fields, Write policies, Parameters (name, schema, default) and the Trace writes line.
  *   - states-pending-saves — the States page's Pending saves card on its All outstanding tab:
@@ -86,15 +121,11 @@
  *   - dashboard-by-model-unavailable — the same Dashboard with the by-model card in
  *                  its degraded state, via a forced `byModelAvailable:false` payload
  *                  the live backend never returns.
- *   - tracing-sort-guard — the Tracing tab under a cost sort with the filters that sort
- *                  cannot carry disabled, via a forced `GET /api/observability/capabilities`
- *                  payload: a backend that declares exclusions, held in this script. The live
- *                  demo backend declares no sort × filter exclusion, so it never disables a
- *                  filter; the runs list, the sort and the rows stay live.
- *   - tracing-link-not-served — the Tracing tab opened from a link whose cost sort the same
- *                  forced declaration excludes with its status filter: the not-served notice
- *                  with its "Sort newest first" button in place of the table, the filter bar
- *                  keeping the link's values. No runs read is sent for that link.
+ *   - runs       — the Dashboard's Runs tab over the runs index: the owner's own rows read
+ *                  whole, each seeded one opening its trace, beside a member's runs of the
+ *                  demo presets, read as facts only.
+ *   - runs-error — the same Runs tab over a failed run (forced: every seeded run succeeds),
+ *                  its Outcome cell's Error disclosure open on the failure's text.
  *   - trace-llm-parts — the newest seeded trace's model-call span: its input and output
  *                  messages in the parts view (the user prompt, the assistant text and the
  *                  "finish: stop" footer).
@@ -108,6 +139,12 @@
  *   - manifest   — the manifest document, its "MCP servers" block and its Extensions
  *                  section (non-empty `user_tools`, the loaded `ask_external`, the
  *                  manifest's extension settings).
+ *   - manifest-managed-entries — the "MCP servers" block's Configuration card over three
+ *                  connector-managed entries (`GET /api/manifest/preserved`, the installed
+ *                  listing and the env refs, forced: the demo installs no connector): a
+ *                  connector item's sub-service entry and an mcp-server item's entry that uses
+ *                  a connector, each naming its install, the second with its env checklist,
+ *                  and an entry whose item the listing does not hold.
  *   - served-endpoints — the Served endpoints registry: the sub-MCP list (empty, the
  *                  runner seeds none) above its inline create form.
  *   - storage    — the Storage browser over the seeded files, with the seeded
@@ -121,7 +158,7 @@
  *                  populated from `GET /api/system/kinds`.
  *   - members    — the generic Members directory (`GET /api/auth/members` +
  *                  `GET /api/auth/member-actions`): the People table beside the Pending
- *                  invitations table, each row naming its provider in the Provider
+ *                  invitations table, each row naming its provider in the Source
  *                  column and its actions joined from the declared catalog, populated
  *                  by the runner's member-action seed.
  *   - marketplace — the Marketplace list with the seeded generic plugin
@@ -131,9 +168,14 @@
  *                  resolved routes, the per-item base-prefix remap input, and the
  *                  public-route acceptance checkbox, all from the minimal seeded
  *                  registry the runner boots (MARKETPLACE_URL).
- *   - connectors — the Connectors page: the directory (a provider with two stubbed
- *                  connections, a never-connected provider, the MCP entries, the
- *                  marketplace listings) above "Your connections".
+ *   - connections — the Connections screen: the services (a connector of two ways, one
+ *                  of one way, and an uninstalled listing that ships one, with Install
+ *                  and connect), a private connection, a replaced one with its reason,
+ *                  and a connection shared with the deployment.
+ *   - connections-sharing — the same scene's Your connections section while a row's share
+ *                  with everyone is in flight, its actions trigger reading "Sharing…".
+ *   - connections-unsharing — the same scene's Shared connections section while its owner's
+ *                  unshare is in flight, its actions trigger reading "Unsharing…".
  *   - conversations — the conversation monitor at its deepest level: a seeded route's
  *                  thread list beside one thread's transcript, both populated by the
  *                  real turns the runner drives through the authed api door.
@@ -171,28 +213,44 @@
  *   - web-words — the same panel's words section on `relay`, with the route's own words
  *                  for its entry-refused page and its busy sentence stored through the
  *                  real words door.
- *   - conversation-route-agent-contract — the route CREATE dialog for the `tools_agent`
- *                  target on the `web` channel door, framing the execution key (the first
+ *   - conversation-route-tool-contract — the route CREATE dialog for the `studio_demo_echo`
+ *                  tool on the `web` channel door, framing the execution key (the first
  *                  listed one) and the five door-contract jq fields.
- *   - conversation-route-reply-texts — the same CREATE dialog framing its Reply texts
- *                  group, with the failed-turn and pairing-code words filled in.
+ *   - conversation-route-reply-texts — the CREATE dialog for the `status-digest` agent
+ *                  template (forced) framing its Reply texts group, with the failed-turn
+ *                  and pairing-code words filled in.
  *   - conversation-route-channel-hint — the CREATE dialog's Door group on the `web`
  *                  channel, with that channel's identity hint under "Our identity".
  *   - conversation-route-no-grant — the CREATE dialog's Target group when `GET /api/agents`
  *                  answers 403 (forced): the Agent picker's refused note.
- *   - conversation-route-key-not-own — the EDIT dialog's Execution key field for an admin
- *                  session on a stub route bound to `svc-other`: the unlisted-key line and
+ *   - conversation-route-key-not-own — the EDIT dialog's Runs as field for a session
+ *                  on a stub route bound to `svc-other`: the unlisted-key line and
  *                  the not-your-identity line (the live session answer with a fixed `user_id`).
- *   - conversation-route-own-identity — the CREATE dialog's Execution key field with the
+ *   - conversation-route-own-identity — the CREATE dialog's Runs as field with the
  *                  session's own identity picked and an empty key list (forced): the own-
  *                  identity hint and the empty-list note.
+ *   - conversation-route-session-target — the CREATE dialog's Target group on a Session
+ *                  target, one open session picked from a stubbed session list (forced).
+ *   - conversation-route-reply-legend — the CREATE dialog's Reply expression on a tool target
+ *                  in the visual jq editor, its Legend open: what `.` and `$turn` hold.
+ *   - conversation-config-refresh-failed — the per-target config CREATE dialog on a tool
+ *                  target after a failed re-read of the tool descriptions and the states
+ *                  catalog (forced 503s): the dialog's failed-refresh line with its Retry.
+ *   - members-limits — a member's "Limits…" dialog over a stubbed person read: its seven
+ *                  rows, each setting's default as its placeholder (forced).
+ *   - members-team-things — a member's "Team things…" dialog over a stubbed view: one
+ *                  private and one disabled thing with their states (forced).
  *   - schedule-contract — the add-schedule dialog framing its door-contract section (the
  *                  execution-key picker + the four jq fields), backed by the RQ scheduling
  *                  backend the docs-demo boot installs.
+ *   - schedule-agent-target — the add-schedule dialog on an Agent target: the agent picked
+ *                  from a forced agent list, its line, the Input with its line and the Start
+ *                  expression in the place of the tool's fields (nothing is submitted).
  *   - scheduling-rows — the Scheduling page's schedules table with an interval row, a cron
- *                  row and a row carrying a backend error (its warning Error badge), via a
- *                  forced `GET /api/schedules` payload (the demo backend records no scheduling
- *                  failure and seeds no schedule).
+ *                  row, a row carrying a backend error (its warning Error badge), and a row
+ *                  each targeting an agent and one of the caller's sessions, via a forced
+ *                  `GET /api/schedules` payload and session list (the demo backend records no
+ *                  scheduling failure and seeds no schedule).
  *   - schedule-cron-error — the add-schedule dialog with a cron expression of the wrong
  *                  length, showing the field error (nothing is submitted).
  *   - hooks      — the Hooks registry with the seeded consumer hook (`notes-updater`).
@@ -201,17 +259,19 @@
  *                  row shows its server-stamped `created_at`).
  *   - hooks-trigger-link / -execution-key — the mint→QR dialog, and the register
  *                  form's execution-key picker.
+ *   - hook-session-target — the register form's Target group on a Session target, one open
+ *                  session picked from a stubbed session list (forced); nothing is submitted.
  *   - login      — the credential screen, captured signed out.
  *
  * SCOPED SET — authenticated as the seeded OWNED key (a capability-scoped session),
  * so the shell renders the projection-filtered view: a trimmed nav, list slices
- * limited to the projection, and inboxes limited to the identity's audience.
+ * limited to the projection, and inboxes limited to the key's own records.
  *   - scoped-tools         — `/tools` under the owned key: the trimmed nav plus the
  *                  catalog filtered to the projection's tools (one shot for both).
- *   - scoped-interactions  — `/interactions` under the owned key: only the seeded
- *                  audience-addressed question (the stream is audience-filtered).
- *   - scoped-notifications — `/notifications` under the owned key: only the seeded
- *                  audience-addressed notification (the read door is audience-filtered).
+ *   - scoped-interactions  — `/interactions` under the owned key: only the pending
+ *                  question it raised itself (it reads only the asks it raised).
+ *   - scoped-notifications — `/notifications` under the owned key: only the
+ *                  notification it recorded itself (it reads only its own records).
  *   - mint-claim-link      — the minted-key dialog's claim-link QR step (full key),
  *                  driven from the API-keys tab through the mint flow.
  *
@@ -304,12 +364,21 @@ const ERROR_SELECTOR = '[role="alert"]:has-text("Something went wrong")';
 
 /** Take the FIRST listed execution key inside `scope`. */
 async function pickFirstExecutionKey(page, scope) {
-  await scope.getByRole('combobox', { name: 'Execution key' }).click();
+  await scope.getByRole('combobox', { name: 'Runs as' }).click();
   await page.getByRole('option').first().click();
 }
 
 /** The fixed identity the session frames name in place of the minted key's own `user_id`. */
 const FRAMED_SESSION_USER = 'studio-docs-admin';
+
+/** The fixed owner the session frames lay over the minted key's own: the principal the
+ * framed session acts as, so a stub record it owns names this owner. */
+const FRAMED_SESSION_OWNER = 'docs-owner';
+const FRAMED_SESSION_FIELDS = {
+  user_id: FRAMED_SESSION_USER,
+  owner_user_id: FRAMED_SESSION_OWNER,
+  principal: { user_id: FRAMED_SESSION_OWNER, display_name: FRAMED_SESSION_OWNER, kind: 'human' },
+};
 
 /**
  * Serve `GET /api/auth/me` as the live projection with `fields` laid over it, so a frame
@@ -370,12 +439,12 @@ async function fitInDialogBody(page, first, last) {
   });
 }
 
-/** Open the route CREATE dialog and pick an agent target through the pickers. */
-async function openAgentRouteDialog(page) {
+/** Open the route CREATE dialog and pick the target kind (`Agent`, `Tool` or `Session`). */
+async function openRouteDialog(page, targetKind) {
   await page.getByRole('button', { name: 'Create route' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Route name' }).fill('events');
-  await pickRouteOption(page, dialog, 'Target kind', 'Agent');
+  await pickRouteOption(page, dialog, 'Target kind', targetKind);
   return dialog;
 }
 
@@ -398,15 +467,10 @@ async function fillWebDoor(page, dialog) {
  * the dialog locator. Shared by both preset-kwargs frames (fields + JSON view).
  *
  * The base tool is `studio_demo_form`, whose params (name/count/mood) are the row keys —
- * a preset's kwargs must name real base-tool params. The demo backend seeds no env key,
- * so an existing one is written through the real config door first; the create form's env
- * read then lists it in the picker.
+ * a preset's kwargs must name real base-tool params. The secret-reference row picks
+ * `SERVICE_API_TOKEN`, the env key the runner seeds before any run is parked.
  */
 async function authorPresetKwargs(page) {
-  await page.request.post(`${STUDIO_URL}/api/config/env`, {
-    headers: { 'x-api-key': DEMO_KEY, 'content-type': 'application/json' },
-    data: { env: { SERVICE_API_TOKEN: 's3cr3t' } },
-  });
   await page.getByRole('button', { name: 'Create preset' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name: 'Name' }).fill('daily_digest');
@@ -455,7 +519,7 @@ async function frameKwargsEditor(page) {
 
 /** The web channel's words doors, keyed by a web route's identity. */
 const WEB_WORDS_DOORS = '/api/channels/web/words';
-/** The words the `web-words` frame stores on its route. */
+/** The words the frames of the gated route store on it. */
 const WEB_WORDS = {
   page: {
     entry_refused: { heading: 'Members only', text: 'Ask for a fresh link to join.' },
@@ -472,32 +536,39 @@ async function storeWebWords(page, identity) {
   if (!stored.ok()) throw new Error(`storing the words on ${identity} failed (${stored.status()})`);
 }
 
+/** Delete the record at the `door` path through the real door. */
+async function deleteRecord(page, door) {
+  const deleted = await page.request.delete(`${STUDIO_URL}${door}`, {
+    headers: { 'x-api-key': DEMO_KEY },
+  });
+  if (!deleted.ok()) throw new Error(`deleting ${door} failed (${deleted.status()})`);
+}
+
 /** Revoke every live entry code on the web route `identity` through the real gate doors. */
 async function revokeEntryCodes(page, identity) {
-  const doors = `${STUDIO_URL}${ENTRY_GATE_DOORS}/${encodeURIComponent(identity)}`;
-  const headers = { 'x-api-key': DEMO_KEY };
-  const gate = await page.request.get(doors, { headers });
+  const door = `${ENTRY_GATE_DOORS}/${encodeURIComponent(identity)}`;
+  const gate = await page.request.get(`${STUDIO_URL}${door}`, {
+    headers: { 'x-api-key': DEMO_KEY },
+  });
   if (!gate.ok())
     throw new Error(`reading the entry gate on ${identity} failed (${gate.status()})`);
   for (const code of (await gate.json()).data.codes) {
-    const revoked = await page.request.delete(
-      `${doors}/codes/${encodeURIComponent(code.code_id)}`,
-      { headers },
-    );
-    if (!revoked.ok()) {
-      throw new Error(
-        `revoking entry code ${code.code_id} on ${identity} failed (${revoked.status()})`,
-      );
-    }
+    await deleteRecord(page, `${door}/codes/${encodeURIComponent(code.code_id)}`);
   }
 }
+
+/** The API key the `mint-claim-link` frame creates and its teardown deletes. */
+const CLAIM_LINK_KEY_ID = 'svc-demo';
+/** The trigger link the `hooks-trigger-link` frame creates and its teardown deletes. */
+const TRIGGER_LINK_NAME = 'events-link';
 
 /**
  * Pages captured while SIGNED IN. `wait` is a selector proving the screen rendered
  * its POPULATED content (a real row/card, not a spinner or empty state) before the
  * shot. `action`, when present, drives the page into its captured state. `setup`,
  * when present, runs before navigation (e.g. to register a route override that
- * forces a payload the live backend does not produce). `canvas`,
+ * forces a payload the live backend does not produce). `teardown`, when present, runs
+ * after the shot and undoes what the frame wrote through the real doors. `canvas`,
  * when true, marks a route whose main surface is a React Flow pane: the shot frames
  * the whole graph first (see `frameCanvasContent`) so a tall canvas is captured
  * complete rather than clipped at the pane's fitView min-zoom.
@@ -530,44 +601,70 @@ const BY_MODEL_UNAVAILABLE_METRICS = {
   granularity: 'day',
 };
 
-// A forced served-capabilities payload for the sort-guard and not-served states: a
-// backend that declares exclusions (its metric sorts cannot carry the status / cost /
-// token / latency / version filters). The live demo backend combines every sort with
-// every filter, so it never declares an exclusion.
-const METRIC_FILTERS = [
-  'maxCost',
-  'maxLatencyMs',
-  'maxTokens',
-  'minCost',
-  'minLatencyMs',
-  'minTokens',
-  'status',
-  'version',
-];
-const EXCLUDING_CAPABILITIES = {
-  pageSizeMax: 100,
-  sortKeys: ['createdAt', 'cost', 'latencyMs', 'totalTokens'],
-  incompatibleFilters: {
-    cost: METRIC_FILTERS,
-    latencyMs: METRIC_FILTERS,
-    totalTokens: METRIC_FILTERS,
-  },
-  metrics: { measures: ['cost', 'count', 'latency', 'tokens'], dimensions: ['model'] },
+/** The failed run of the `runs-error` frame, beside a run that succeeded (forced). */
+const FAILED_RUN_ID = 'run-docs-failed';
+const RUNS_WITH_ERROR = {
+  items: [
+    {
+      runId: FAILED_RUN_ID,
+      traceId: null,
+      kind: 'model-call',
+      door: 'api:tools',
+      tool: 'model_call',
+      preset: 'status_summary',
+      version: 1,
+      outcome: 'error',
+      error:
+        'The model provider refused the call: the image at https://example.com/status-chart.png could not be read (HTTP 404).',
+      principal: FRAMED_SESSION_OWNER,
+      key: null,
+      session: null,
+      turn: null,
+      startedAt: '2026-12-03T14:20:00Z',
+      endedAt: '2026-12-03T14:20:03Z',
+      costUsd: 0.0031,
+      inputTokens: 412,
+      outputTokens: 0,
+      interactionId: null,
+      resumedInteractions: null,
+      attempts: null,
+      calls: null,
+      connections: null,
+    },
+    {
+      runId: 'run-docs-done',
+      traceId: null,
+      kind: 'model-call',
+      door: 'api:tools',
+      tool: 'model_call',
+      preset: 'status_summary',
+      version: 1,
+      outcome: 'success',
+      error: null,
+      principal: FRAMED_SESSION_OWNER,
+      key: null,
+      session: null,
+      turn: null,
+      startedAt: '2026-12-03T14:05:00Z',
+      endedAt: '2026-12-03T14:05:04Z',
+      costUsd: 0.0089,
+      inputTokens: 1204,
+      outputTokens: 96,
+      interactionId: null,
+      resumedInteractions: null,
+      attempts: null,
+      calls: null,
+      connections: null,
+    },
+  ],
+  next_cursor: null,
 };
-
-/** Serve the declaration that excludes the metric filters under a metric sort. */
-async function forceExcludingCapabilities(page) {
-  await page.route(
-    (url) => url.pathname === '/api/observability/capabilities',
-    (route) => route.fulfill({ json: { data: EXCLUDING_CAPABILITIES } }),
-  );
-}
 
 // The newest seeded docs-demo trace: its model call records its prompt and answer in the
 // GenAI parts shape, its `summarise` step references that answer, and its `follow_up` step
 // references a record no trace holds.
 const SEEDED_TRACE_ID = 'docs-demo-024';
-const SEEDED_TRACE_PATH = `/observability?tab=tracing&trace=${SEEDED_TRACE_ID}`;
+const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 const seededSpanRow = (suffix) =>
   `[data-testid="waterfall-row"][data-span-id="${SEEDED_TRACE_ID}-${suffix}"]`;
 // The newest seeded trace's prompt, the model call's input message.
@@ -615,7 +712,7 @@ function pendingSavesPage(status) {
   const failed = {
     id: '41',
     status: 'failed',
-    run_id: '7c2e9a1f-4b6d-4e0a-9f3b-5c8d1e2a7b40',
+    run_id: 'Zq3vK8mP2xL9wT4nR7bY1c',
     states: ['notes'],
     subjects: [{ state: 'notes', subject: PENDING_SAVES_SUBJECT }],
     calls: [{ kind: 'tool', target: 'studio_demo_echo' }],
@@ -630,7 +727,7 @@ function pendingSavesPage(status) {
   const held = {
     id: '42',
     status: 'pending',
-    run_id: '0b8d3f6a-2c1e-4a7b-8e9f-0a1b2c3d4e5f',
+    run_id: 'Hf6tN2qW8eR4yU1iO9pA3s',
     states: ['notes'],
     subjects: [{ state: 'notes', subject: PENDING_SAVES_SUBJECT }],
     calls: [],
@@ -726,8 +823,13 @@ function withMixedRolesMember(directory) {
         email: 'dorothy.vaughan@demo.tai',
         role: null,
         principals: [
-          { user_id: 'usr-demo-login-1', disabled: false, role: 'viewer' },
-          { user_id: 'usr-demo-login-2', disabled: false, role: 'admin' },
+          { user_id: 'usr-demo-login-1', display_name: 'Dorothy', disabled: false, role: 'viewer' },
+          {
+            user_id: 'usr-demo-login-2',
+            display_name: 'Dorothy (lab)',
+            disabled: false,
+            role: 'admin',
+          },
         ],
         disabled: false,
       },
@@ -735,12 +837,249 @@ function withMixedRolesMember(directory) {
   };
 }
 
-// The forced schedules listing the `scheduling-rows` frame renders: one interval, one cron and one
-// row carrying a backend scheduling failure, as typed `ScheduleListRow` rows with fixed values.
+/** One open session of the caller's, the Session target frames' only option (forced). */
+const DOCS_SESSION = {
+  id: 'ses-docs',
+  agent: 'assistant',
+  agent_version: 2,
+  built_version: 2,
+  kind: 'assistant',
+  state: 'idle',
+  owner: FRAMED_SESSION_OWNER,
+  key: null,
+  holder: null,
+  opened_at: '2026-12-01T09:00:00Z',
+  expires_at: '2999-01-01T00:00:00Z',
+  expiry_cause: 'lifetime',
+  closed_at: null,
+  removal_at: null,
+  kind_state_until: null,
+  lease_until: null,
+  last_turn_at: null,
+  last_work_at: null,
+  last_files_at: null,
+  open_work: {},
+  compute: 'asleep',
+  network: 'none',
+  disk_class: null,
+  idle_shutdown_seconds: 900,
+  keep_running: false,
+  sandbox_session_id: null,
+  started_builds: [],
+  forked_from: null,
+  origin: null,
+};
+
+/** The sessions the `sessions` frame lists, newest first, with fixed times (forced). */
+const LISTED_SESSIONS = [
+  {
+    ...DOCS_SESSION,
+    id: 'ses-relay',
+    state: 'running',
+    compute: 'running',
+    opened_at: '2026-12-03T14:05:00Z',
+    last_turn_at: '2026-12-03T14:20:00Z',
+    origin: { key: '+15550000001', record: { kind: 'route', name: 'chat-line' } },
+  },
+  {
+    ...DOCS_SESSION,
+    id: 'ses-digest',
+    state: 'waiting',
+    opened_at: '2026-12-02T07:00:00Z',
+    last_turn_at: '2026-12-03T07:00:00Z',
+    origin: { key: 'nightly-digest', record: { kind: 'schedule', name: 'nightly-digest' } },
+  },
+  {
+    ...DOCS_SESSION,
+    id: 'ses-review',
+    opened_at: '2026-12-01T09:00:00Z',
+    last_turn_at: '2026-12-01T09:30:00Z',
+    forked_from: { session: 'ses-notes', turn: 3 },
+  },
+];
+
+/** The running session of the `session-detail` frame: its second turn runs beside a work of its first. */
+const RUNNING_SESSION = {
+  ...LISTED_SESSIONS[0],
+  kind: 'echo',
+  expires_at: '2026-12-04T14:05:00Z',
+  network: 'egress',
+  open_work: { 'work-1': 1 },
+};
+
+/** The question that session's background work waits on, as the caller's inbox holds it. */
+const SESSION_QUESTION = {
+  interaction_id: 'ask-1',
+  group_id: 'group-1',
+  answer_format: 'confirm',
+  question: 'relay-2 has not recovered. Restart it now?',
+  format_payload: {},
+  created_at: '2026-12-03T14:21:00Z',
+  timeout_at: '2026-12-03T15:21:00Z',
+  sensitive: false,
+};
+
+/** A message of the line the session was opened by, as the first event of its turn's log. */
+const lineMessage = (inputId, text) => ({
+  event: 'input.received',
+  data: { input_id: inputId, text, attachments: [], door: 'channel:web' },
+});
+
+/** The session's record as its log opens with it: without its compute. */
+const openedEvent = (session) => ({
+  event: 'session.opened',
+  data: { ...session, compute: undefined },
+});
+
+/** One whole turn over the alerts, up to its end. */
+const ALERTS_TURN = [
+  lineMessage('in-1', 'Which relays raised an alert today?'),
+  { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
+  {
+    event: 'tool.call',
+    turn: 1,
+    data: { call_id: 'call-1', name: 'read_alerts', arguments: { since: 'today' } },
+  },
+  {
+    event: 'tool.result',
+    turn: 1,
+    data: { call_id: 'call-1', name: 'read_alerts', ok: true, result: 'relay-1, relay-2' },
+  },
+  { event: 'background.started', turn: 1, data: { work_id: 'work-1', label: 'Watch relay-2' } },
+  {
+    event: 'message.final',
+    turn: 1,
+    data: {
+      text: 'Two relays today:\n\n- **relay-1** recovered by itself\n- **relay-2** is still down; I keep watching it',
+    },
+  },
+  {
+    event: 'usage',
+    turn: 1,
+    data: { input_tokens: 1840, output_tokens: 126, cost_usd: 0.0142 },
+  },
+  { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 4200 } },
+];
+
+const RUNNING_SESSION_EVENTS = [
+  openedEvent(RUNNING_SESSION),
+  ...ALERTS_TURN,
+  lineMessage('in-2', 'Write a short note on relay-1 for the team.'),
+  { event: 'turn.started', turn: 2, data: { input_id: 'in-2' } },
+  {
+    event: 'ask',
+    turn: 1,
+    work_id: 'work-1',
+    data: {
+      ask_id: SESSION_QUESTION.interaction_id,
+      question: SESSION_QUESTION.question,
+      answer_format: SESSION_QUESTION.answer_format,
+      expiry_at: SESSION_QUESTION.timeout_at,
+    },
+  },
+];
+
+/** The expired session of the `session-expired` frame; its sandbox is up for its files. */
+const EXPIRED_SESSION = {
+  ...DOCS_SESSION,
+  id: 'ses-alerts',
+  kind: 'echo',
+  state: 'expired',
+  compute: 'running',
+  network: 'egress',
+  expires_at: '2026-12-02T09:00:00Z',
+  removal_at: '2027-01-01T09:00:00Z',
+  last_turn_at: '2026-12-01T09:30:00Z',
+};
+
+const EXPIRED_SESSION_EVENTS = [
+  openedEvent(EXPIRED_SESSION),
+  ...ALERTS_TURN,
+  {
+    event: 'background.finished',
+    turn: 1,
+    work_id: 'work-1',
+    data: { work_id: 'work-1', ok: true, result: 'relay-2 recovered at 09:28' },
+  },
+  {
+    event: 'session.expired',
+    data: { expires_at: EXPIRED_SESSION.expires_at, cause: EXPIRED_SESSION.expiry_cause },
+  },
+];
+
+/** The session of the `session-calls-not-stored` frame: its one turn has ended. */
+const CALLS_SESSION = {
+  ...RUNNING_SESSION,
+  id: 'ses-relay-calls',
+  state: 'idle',
+  open_work: {},
+};
+
+/** One turn whose log kept neither a call's arguments nor a platform call's result. */
+const CALLS_SESSION_EVENTS = [
+  openedEvent(CALLS_SESSION),
+  lineMessage('in-1', 'Post the relay-1 note to the team.'),
+  { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
+  { event: 'tool.call', turn: 1, data: { call_id: 'call-1', name: 'read_alerts' } },
+  {
+    event: 'tool.result',
+    turn: 1,
+    data: {
+      call_id: 'call-1',
+      name: 'read_alerts',
+      ok: true,
+      result: 'relay-1 recovered at 09:12',
+    },
+  },
+  {
+    event: 'bridge.call',
+    turn: 1,
+    data: {
+      call_id: 'call-2',
+      name: 'studio_demo_echo',
+      arguments: { message: 'relay-1 recovered at 09:12 and is healthy.' },
+    },
+  },
+  {
+    event: 'bridge.result',
+    turn: 1,
+    data: { call_id: 'call-2', name: 'studio_demo_echo', ok: true, cost_usd: 0.0021 },
+  },
+  { event: 'message.final', turn: 1, data: { text: 'Posted the relay-1 note to the team.' } },
+  {
+    event: 'usage',
+    turn: 1,
+    data: { input_tokens: 1280, output_tokens: 88, cost_usd: 0.0104 },
+  },
+  { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 3100 } },
+];
+
+/** The root of the sessions' workspaces. */
+const SESSION_FILES = [
+  { name: 'notes', kind: 'dir', bytes: 0, modified_at: '2026-12-01T09:20:00Z' },
+  { name: 'alerts.csv', kind: 'file', bytes: 18432, modified_at: '2026-12-01T09:25:00Z' },
+  { name: 'summary.md', kind: 'file', bytes: 1536, modified_at: '2026-12-01T09:30:00Z' },
+];
+
+/** The picker row `DOCS_SESSION` reads as, in the browser's own date format. */
+const DOCS_SESSION_OPTION = /^assistant v2 · idle · opened /;
+
+// The forced schedules listing the `scheduling-rows` frame renders: one interval, one cron, one
+// row carrying a backend scheduling failure, and one each targeting an agent and the caller's
+// session (`DOCS_SESSION`), as typed `ScheduleListRow` rows with fixed values, each a private
+// schedule of the framed session's owner.
+const SCHEDULE_ROW_OWNERSHIP = {
+  owner: FRAMED_SESSION_OWNER,
+  visibility: 'private',
+  shared_with: null,
+  paused: false,
+};
 const SCHEDULE_ROWS = [
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'hourly-sync',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: { kind: 'interval', every: 3600, relative: false },
     enabled: true,
     next_run_at_ts: null,
@@ -748,8 +1087,10 @@ const SCHEDULE_ROWS = [
     error: null,
   },
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'nightly-refresh',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: {
       kind: 'crontab',
       minute: '0',
@@ -764,8 +1105,10 @@ const SCHEDULE_ROWS = [
     error: null,
   },
   {
+    ...SCHEDULE_ROW_OWNERSHIP,
     name: 'weekly-digest',
-    tool: 'studio_demo_echo',
+    target_kind: 'tool',
+    target_name: 'studio_demo_echo',
     cadence: {
       kind: 'crontab',
       minute: '30',
@@ -781,6 +1124,35 @@ const SCHEDULE_ROWS = [
       message: 'the worker could not re-arm the schedule',
       at_iso: '2026-01-05T06:30:00+00:00',
     },
+  },
+  {
+    ...SCHEDULE_ROW_OWNERSHIP,
+    name: 'morning-brief',
+    target_kind: 'agent',
+    target_name: 'status-digest',
+    cadence: {
+      kind: 'crontab',
+      minute: '0',
+      hour: '8',
+      day_of_month: '*',
+      month_of_year: '*',
+      day_of_week: '*',
+    },
+    enabled: true,
+    next_run_at_ts: null,
+    next_run_at_iso: null,
+    error: null,
+  },
+  {
+    ...SCHEDULE_ROW_OWNERSHIP,
+    name: 'standup-ping',
+    target_kind: 'session',
+    target_name: DOCS_SESSION.id,
+    cadence: { kind: 'interval', every: 86400, relative: false },
+    enabled: true,
+    next_run_at_ts: null,
+    next_run_at_iso: null,
+    error: null,
   },
 ];
 
@@ -798,7 +1170,7 @@ const ATTACHMENT_PNG = placeholderPng(240, 150);
 const ATTACHMENT_TRANSCRIPT_RECORD = {
   message_id: 'm-201',
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
   client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -823,7 +1195,7 @@ const ATTACHMENT_MINUTES_AGO = 8;
 // transcript's relative time labels read the same on every run.
 const SENDS_RECORD_BASE = {
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
   client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -975,7 +1347,7 @@ async function openDeliveryDetail(page, text) {
   await page
     .getByTestId('conversation-exchange')
     .filter({ hasText: text })
-    .getByTestId('exchange-admin-detail')
+    .getByTestId('exchange-owner-detail')
     .locator('summary')
     .click();
 }
@@ -985,9 +1357,8 @@ function pageOf(items, extra = {}) {
   return {
     items,
     total: items.length,
-    page: 1,
     page_size: 100,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
     ...extra,
   };
@@ -1008,25 +1379,489 @@ async function stubGet(page, pathname, data) {
   );
 }
 
+/**
+ * Answer every read of the event stream at `pathname` with the log of `events`, left open after
+ * them as a live stream is. A routed answer is whole, so its stream would end and the page would
+ * say it reconnects: the page's own `fetch` is what answers here.
+ */
+async function stubEventStream(page, pathname, events) {
+  const body = events
+    .map(
+      (event, index) =>
+        `event: ${event.event}\nid: ${index + 1}\ndata: ${JSON.stringify({ seq: index + 1, ...event })}\n\n`,
+    )
+    .join('');
+  await page.addInitScript(
+    ([streamed, log]) => {
+      const { fetch } = globalThis;
+      globalThis.fetch = (input, init) => {
+        const url = input instanceof globalThis.Request ? input.url : input;
+        if (new URL(url, globalThis.location.href).pathname !== streamed) return fetch(input, init);
+        const open = new globalThis.ReadableStream({
+          start: (stream) => stream.enqueue(new globalThis.TextEncoder().encode(log)),
+        });
+        return Promise.resolve(
+          new globalThis.Response(open, { headers: { 'content-type': 'text/event-stream' } }),
+        );
+      };
+    },
+    [pathname, body],
+  );
+}
+
+/**
+ * Serve every read the page of `session` makes: its record and usage, the stream of `events`, its
+ * workspace's root, the caller's pending `questions`, and what words its kind, its network and its
+ * agent's versions.
+ */
+async function stubSessionPage(page, session, events, questions = []) {
+  const path = `/api/sessions/${session.id}`;
+  await stubGet(page, path, {
+    ...session,
+    usage: { turns: 2, input_tokens: 3120, output_tokens: 214, cost_usd: 0.0246 },
+  });
+  await stubEventStream(
+    page,
+    `${path}/events`,
+    events.map((event) => ({
+      session_id: session.id,
+      turn: 0,
+      at: session.last_turn_at,
+      ...event,
+    })),
+  );
+  await stubGet(page, `${path}/files/`, { path: '', entries: SESSION_FILES });
+  await stubGet(page, '/api/interactions', pageOf(questions, { page_size: 200 }));
+  await stubAgentKinds(page);
+  await stubGet(page, '/api/connections', { items: [], total: 0, unhealthy: 0 });
+  await stubGet(page, '/api/sandbox', {
+    present: true,
+    provider: 'local',
+    module: null,
+    sessions: 1,
+    policy: {
+      egress: 'egress',
+      isolation: 'container',
+      scrub_transcript: true,
+      durable: false,
+    },
+    tiers_enforced: ['none', 'internal', 'egress'],
+    egress_allow_list: true,
+    prepared_environments: 0,
+  });
+  await stubGet(
+    page,
+    `/api/agents/${session.agent}/versions`,
+    [1, 2].map((version) => ({
+      version,
+      body: { kind: 'echo', instructions: 'Answer in one line.' },
+      created_at: '2026-11-30T09:00:00Z',
+      is_current: version === 2,
+      tags: [],
+    })),
+  );
+}
+
+/** Wait until the stream of `session`'s page is live and its files are listed, then frame it whole. */
+async function settleSessionPage(page, session) {
+  await page
+    .getByRole('heading', { level: 1, name: `${session.agent} v${session.agent_version}` })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page
+    .getByText('Live', { exact: true })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page
+    .getByText('summary.md', { exact: true })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await fitPage(page);
+}
+
+/**
+ * Fit the viewport to the page's whole content: measured under a viewport too tall for anything
+ * to scroll, since a session's timeline takes its height from the viewport's.
+ */
+async function fitPage(page) {
+  await page.setViewportSize({ width: VIEWPORT.width, height: CANVAS_MAX_DIMENSION });
+  const height = await page
+    .locator('#main-content > .tai-page')
+    .evaluate((el) => Math.ceil(el.getBoundingClientRect().height));
+  await page.setViewportSize({
+    width: VIEWPORT.width,
+    height: Math.max(VIEWPORT.height, height),
+  });
+}
+
+/**
+ * Answer every later `GET` on `pathnames` with a 503 carrying `message`, then re-read every
+ * stale read on the page as its return to the foreground does: a read already on screen
+ * keeps its data and its re-read fails.
+ */
+async function failRereads(page, pathnames, message) {
+  await page.route(
+    (url) => pathnames.includes(url.pathname),
+    async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      await route.fulfill({ status: 503, json: { error: message } });
+    },
+  );
+  await page.evaluate(() => {
+    globalThis.dispatchEvent(new globalThis.Event('visibilitychange'));
+  });
+}
+
+/** Leave every `POST` on `pathname` unanswered until the page closes, so the write it
+ * carries stays in flight for the capture; other methods fall through to the live skeleton. */
+async function holdPostForPageLife(page, pathname) {
+  await page.route(
+    (url) => url.pathname === pathname,
+    async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fallback();
+        return;
+      }
+      await new Promise((resolve) => page.once('close', resolve));
+    },
+  );
+}
+
+/** The member the Members frames open their dialogs on (forced). */
+const DOCS_MEMBER = {
+  id: 'm-docs',
+  email: 'member@example.com',
+  role: 'editor',
+  created_at: '2026-07-11T00:00:00Z',
+  principals: [{ user_id: 'p-docs', display_name: 'Member', disabled: false, role: 'editor' }],
+  disabled: false,
+  handle: 'handle-m-docs',
+  provider_name: 'Local',
+  action_keys: [],
+};
+
+/** The forced principals listing the `settings-service-principals` frame renders. */
+const DOCS_PRINCIPALS = [
+  {
+    user_id: 'svc-alerts-relay',
+    kind: 'service',
+    display_name: 'Alerts relay',
+    created_at: '2026-07-11T00:00:00Z',
+    created_by: 'p-docs',
+    disabled: false,
+    role: 'editor',
+  },
+  {
+    user_id: 'svc-nightly-export',
+    kind: 'service',
+    display_name: 'Nightly export',
+    created_at: '2026-07-12T00:00:00Z',
+    created_by: 'p-docs',
+    disabled: true,
+    role: null,
+  },
+  {
+    user_id: 'p-docs',
+    kind: 'human',
+    display_name: 'Member',
+    created_at: '2026-07-10T00:00:00Z',
+    created_by: null,
+    disabled: false,
+    role: 'admin',
+  },
+];
+
+/** `DOCS_MEMBER`'s limits: no override, the deployment's defaults in effect. */
+const DOCS_MEMBER_LIMITS = {
+  person: 'm-docs',
+  override: {
+    max_open_sessions: null,
+    max_agents: null,
+    max_lifetime_seconds: null,
+    idle_shutdown_seconds: null,
+    network_reach: null,
+    environment_reach: null,
+    disk_class: null,
+  },
+  defaults: {
+    max_open_sessions: 5,
+    max_agents: 30,
+    max_lifetime_seconds: 604800,
+    idle_shutdown_seconds: 1800,
+    network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
+  },
+  effective: {
+    max_open_sessions: 5,
+    max_agents: 30,
+    max_lifetime_seconds: 604800,
+    idle_shutdown_seconds: 1800,
+    network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
+  },
+};
+
+/** `DOCS_MEMBER`'s things the administrator's view lists: one private, one disabled. */
+const DOCS_TEAM_THINGS = [
+  { kind: 'schedules', name: 'nightly-digest', owner: 'p-docs', enabled: true },
+  { kind: 'presets', name: 'status-summary', owner: 'p-docs', enabled: false },
+];
+
+/** The agent templates the agents explorer frame draws (forced: the demo seeds one). */
+const AGENT_TEMPLATES = [
+  {
+    name: 'status-digest',
+    kind: 'echo',
+    version: 3,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    enabled: true,
+  },
+  {
+    name: 'release-notes',
+    kind: 'echo',
+    version: 1,
+    owner: 'alice',
+    visibility: 'shared',
+    shared_with: '*',
+    enabled: true,
+  },
+  {
+    name: 'alert-relay',
+    kind: 'echo',
+    version: 2,
+    owner: 'alice',
+    visibility: 'shared',
+    shared_with: ['bob', 'carol', 'dave'],
+    enabled: true,
+  },
+];
+
+/** Serve the agent kinds: `echo` alone. */
+async function stubAgentKinds(page) {
+  await stubGet(page, '/api/agent-kinds', {
+    items: [
+      {
+        name: 'echo',
+        description: 'Answers each turn with its input.',
+        capabilities: { custom_image: false, images: false, structured_output: false },
+        kind_settings_schema: {},
+        skills_path: 'skills',
+        signin_connector: null,
+      },
+    ],
+    total: 1,
+  });
+}
+
+/** Serve the agent templates, the kinds and the caller's limits. */
+async function stubAgentTemplates(page) {
+  await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+  await stubAgentKinds(page);
+  await stubOwnLimits(page, 1);
+}
+
+/** Serve the caller's own limits with `openSessions` of its five sessions open. */
+async function stubOwnLimits(page, openSessions) {
+  await stubGet(page, '/api/me/limits', {
+    max_open_sessions: { limit: 5, used: openSessions },
+    max_agents: { limit: 20, used: 3 },
+    max_lifetime_seconds: 86400,
+    idle_shutdown_seconds: 600,
+    network_reach: 'open',
+    environment_reach: 'custom',
+    disk_class: null,
+  });
+}
+
+/** The installed skills the agent editor's Skills picker offers (forced: the demo installs none). */
+const INSTALLED_SKILLS = [
+  { name: 'notes-helper', version: '1.2.0', description: 'Drafts notes from the open alerts.' },
+  { name: 'style-check', version: '0.4.0', description: '' },
+];
+
+/** The stored files the agent editor's pickers draw folders from: the installed skills' place
+ * among them, which the pickers leave out. */
+const PICKER_STORED_FILES = [
+  'guides/writing/README.md',
+  'guides/writing/tone.md',
+  'templates/status/summary.md',
+  '.tai42-skills/notes-helper/1.2.0/SKILL.md',
+].map((id) => ({
+  id,
+  owner: 'alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+  runs_as: null,
+  runs_as_fingerprint: null,
+  transferred_at: null,
+  transferred_by: null,
+}));
+
+/** The saved agent's version body the Skills section frame opens: an installed skill pinned at
+ * an older version than the one installed, and a folder of stored files. */
+const PICKER_TEMPLATE_BODY = {
+  kind: AGENT_TEMPLATES[0].kind,
+  instructions: 'Summarise the open alerts.',
+  environment: { image: null, packages: null },
+  skills: [
+    {
+      name: 'notes-helper',
+      item: 'notes-helper',
+      version: '1.0.0',
+      source: '.tai42-skills/notes-helper/1.0.0',
+      files: ['.tai42-skills/notes-helper/1.0.0/SKILL.md'],
+    },
+    {
+      name: 'writing',
+      item: null,
+      version: null,
+      source: 'guides/writing',
+      files: ['guides/writing/README.md', 'guides/writing/tone.md'],
+    },
+  ],
+  kind_folders: [],
+  tools: null,
+  network: null,
+  keep_running: false,
+  kind_settings: {},
+};
+
+/** The saved agent as `GET /api/agents/{name}` returns it. */
+const PICKER_TEMPLATE = {
+  ...AGENT_TEMPLATES[0],
+  ...PICKER_TEMPLATE_BODY,
+  transferred_at: null,
+  transferred_by: null,
+};
+
+/** Serve the agent editor's reads: the kinds, the installed skills, the stored files and the
+ * saved agent with its history, the session acting as the agent's owner. */
+async function stubAgentEditor(page) {
+  await stubAgentTemplates(page);
+  await stubSessionFields(page, { owner_user_id: PICKER_TEMPLATE.owner });
+  await stubGet(page, '/api/skills', INSTALLED_SKILLS);
+  await stubGet(page, '/api/storage/resources', { resources: PICKER_STORED_FILES });
+  await stubGet(page, `/api/agents/${PICKER_TEMPLATE.name}`, PICKER_TEMPLATE);
+  await stubGet(page, `/api/agents/${PICKER_TEMPLATE.name}/versions`, [
+    {
+      version: PICKER_TEMPLATE.version,
+      body: PICKER_TEMPLATE_BODY,
+      is_current: true,
+      created_at: '2026-01-01T00:00:00Z',
+      tags: [],
+    },
+  ]);
+}
+
+/** Open the agent editor picker whose field is `field`, in the section `section`. */
+async function openEditorPicker(page, section, field) {
+  const add = page.getByRole('region', { name: section }).getByRole('combobox', { name: field });
+  await add.scrollIntoViewIfNeeded();
+  await add.click();
+  await page.getByRole('listbox').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+}
+
+/** The manifest MCP section the managed-entries frame shows, in the shapes the install writes:
+ * a connector item's sub-service entry `<item>_<sub_service>`, an mcp-server item's own entry
+ * that uses a connector (no sub-service), and a sub-service entry whose item is not installed. */
+const MANAGED_MANIFEST = {
+  mcp: [
+    {
+      title: 'tracker_issues',
+      config: { type: 'http', url: 'https://mcp.example.com/issues' },
+      include: ['create_issue', 'list_issues'],
+      managed: { connector_id: 'tracker-oauth', sub_service: 'issues' },
+    },
+    {
+      title: 'relay',
+      config: { command: 'relay-server', env: { RELAY_REGION: '!ENV ${RELAY_REGION}' } },
+      managed: { connector_id: 'tracker-oauth', sub_service: null },
+    },
+    {
+      title: 'archive_files',
+      config: { type: 'http', url: 'https://mcp.example.com/files' },
+      managed: { connector_id: 'archive-oauth', sub_service: 'files' },
+    },
+  ],
+  user_tools: [],
+  extension_settings: {
+    extensions_modules: [],
+    backend_module: null,
+    tools: [],
+    mcp: [],
+    api_tools: {},
+  },
+};
+
+/** One installed-listing row of `ref` holding `items`. */
+function installedListingRow(ref, items) {
+  return {
+    ref,
+    version: '1.0.0',
+    source: 'marketplace',
+    delivery: 'package',
+    installed_at: '2026-01-01T00:00:00Z',
+    items,
+    route_mounts: {},
+    compat: { status: 'compatible', reason: null },
+    latest: null,
+    update_available: false,
+    missing_upstream: false,
+    incompatible_newer: null,
+  };
+}
+
+/** The "MCP servers" block's Configuration card, which holds the config editor's entries. */
+function managedEntriesCard(page) {
+  return page
+    .getByRole('region', { name: 'MCP servers' })
+    .locator('.tai-card')
+    .filter({ has: page.getByRole('heading', { name: 'Configuration', level: 3 }) });
+}
+
+/** Serve the MCP config editor's managed entries, the installs that wrote two of them, and the
+ * uses-connector entry's env ref. */
+async function stubManagedEntries(page) {
+  await stubGet(page, '/api/manifest/preserved', MANAGED_MANIFEST);
+  await stubGet(page, '/api/marketplace/installed', {
+    installed: [
+      installedListingRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }]),
+      installedListingRow('acme/relay-mcp', [{ kind: 'mcp-server', name: 'relay' }]),
+    ],
+  });
+  await stubGet(page, '/api/manifest/mcp-env-refs', [
+    {
+      var: 'RELAY_REGION',
+      pointer: '/mcp/1/config/env/RELAY_REGION',
+      has_default: false,
+      set: false,
+    },
+  ]);
+}
+
 /** The forced channel route the stubbed conversation frames list. The live seeded routes'
  * threads are stamped when the runner drives their turns, so a frame that needs fixed threads
  * or records serves this route and its reads instead. */
 const STUB_CHANNEL_ROUTE = {
   route_name: ATTACHMENT_TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
+  owner: 'studio-docs',
   target_kind: 'agent',
   target_name: 'assistant',
   start_expr: null,
   reply_expr: null,
-  execution_key: 'studio-docs',
-  execution_key_fingerprint: 'fp-docs',
+  runs_as: 'studio-docs',
+  runs_as_fingerprint: 'fp-docs',
   initial_mode: 'agent',
-  channel: 'whatsapp',
   our_identity: '+10000000000',
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 };
@@ -1113,96 +1948,133 @@ async function selectAllThreads(page) {
     .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
 }
 
-// The scene the `connectors` frame stubs: a provider with two connections (aliases
-// `work` and `personal`), one never-connected provider, and a hand-added server beside
-// the connections' entries; the marketplace listings come from the registry the runner
-// boots.
-const CONNECTORS_SCENE_PROVIDERS = [
+// The scene the `connections` frame stubs: two installed services — one connector of
+// two ways, one of one way —, one uninstalled marketplace listing that ships a connector,
+// a private connection, a replaced record beside it with its reason, and another
+// administrator's connection shared with the deployment.
+const CONNECTIONS_SCENE_CONNECTORS = [
   {
     id: 'acme_files',
+    item: 'acme-files',
     display_name: 'Acme files',
     description: 'Read and write files in an Acme workspace.',
     icon_url: null,
-    kind: 'oauth',
-    origin: 'system',
     category: 'tools',
+    cardinality: 'one',
+    ways: [
+      { id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] },
+      {
+        id: 'token',
+        label: 'Access token',
+        kind: 'form',
+        fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+      },
+    ],
     sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
-    config_fields: [],
   },
   {
     id: 'acme_calendar',
+    item: 'acme-calendar',
     display_name: 'Acme calendar',
     description: 'Read and create events in an Acme calendar.',
     icon_url: null,
-    kind: 'oauth',
-    origin: 'system',
     category: 'tools',
+    cardinality: 'one',
+    ways: [{ id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] }],
     sub_services: [{ id: 'default', display_name: 'Calendar', description: '', scopes: [] }],
-    config_fields: [],
   },
 ];
-const CONNECTORS_SCENE_CONNECTIONS = ['work', 'personal'].map((alias) => ({
-  connection_id: `conn-${alias}`,
-  provider_id: 'acme_files',
-  alias,
-  kind: 'oauth',
-  account_identity: `${alias}@example.com`,
-  enabled_sub_services: ['default'],
-  granted_scopes: [],
-  unreachable_sub_services: [],
-  auth_health_state: 'healthy',
-  created_at: '2026-08-01T00:00:00.000Z',
-}));
-const CONNECTORS_SCENE_SERVER = 'docs-search';
-const CONNECTORS_SCENE_TOOLS = ['search', 'fetch_page', 'list_sources'];
 
-/** A preserved-manifest MCP entry, managed by `connectionId` when one is given. */
-function sceneMcpEntry(title, connectionId) {
+/** The scene's uninstalled marketplace listing: a descriptor-only server shipping a connector. */
+const CONNECTIONS_SCENE_LISTING = {
+  ref: 'acme/notes',
+  namespace: 'acme',
+  name: 'notes',
+  display_name: 'Acme notes',
+  icon_url: null,
+  package: null,
+  description: 'Read and write notes in an Acme notebook.',
+  categories: ['tools'],
+  tags: ['notes'],
+  trust_tier: 'community',
+  pricing: 'free',
+  premium: false,
+  latest_version: '1.0.0',
+  downloads: 64,
+  updated_at: '2026-08-01T00:00:00.000Z',
+  kinds: [{ kind: 'mcp-server', count: 1, names: ['acme-notes'] }],
+  groups: [],
+  connectors: [{ item: 'acme-notes', connector: 'acme_notes' }],
+};
+
+/** A connection record of the scene. */
+function sceneConnection(id, overrides) {
   return {
-    title,
-    config: { type: 'http', url: `https://mcp.example.com/${title}` },
-    include: [],
-    exclude: [],
-    managed:
-      connectionId === null
-        ? null
-        : { connection_id: connectionId, provider_id: 'acme_files', sub_service: 'default' },
+    connection_id: id,
+    connector_id: 'acme_files',
+    owner: 'alice',
+    way: 'oauth',
+    kind: 'oauth',
+    visibility: 'private',
+    state: 'connected',
+    state_text: null,
+    holds_slot: true,
+    vendor_revocation: null,
+    account_identity: 'alice@example.com',
+    enabled_sub_services: ['default'],
+    granted_scopes: [],
+    scopes_wanted: [],
+    unreachable_sub_services: [],
+    created_at: '2026-08-01T00:00:00.000Z',
+    ...overrides,
   };
 }
 
-/** Stub the Connectors scene's providers, connections, manifest entries and live status. */
-async function stubConnectorsScene(page) {
-  const entries = [
-    ...CONNECTORS_SCENE_CONNECTIONS.map((c) =>
-      sceneMcpEntry(`acme-files-${c.alias}`, c.connection_id),
-    ),
-    sceneMcpEntry(CONNECTORS_SCENE_SERVER, null),
-  ];
-  await stubGet(page, '/api/connectors/providers', {
-    providers: CONNECTORS_SCENE_PROVIDERS,
+const CONNECTIONS_SCENE_CONNECTIONS = [
+  sceneConnection('conn-files', { way: 'token', kind: 'form' }),
+  sceneConnection('conn-calendar-replaced', {
+    connector_id: 'acme_calendar',
+    state: 'revoked',
+    state_text: "replaced by Bob's shared connection on 2026-08-02",
+    holds_slot: false,
+  }),
+  sceneConnection('conn-calendar-shared', {
+    connector_id: 'acme_calendar',
+    owner: 'bob',
+    visibility: 'shared',
+    account_identity: 'bob@example.com',
+  }),
+];
+
+/** Stub the Connections scene's services, its uninstalled listing and its connections. */
+async function stubConnectionsScene(page) {
+  await stubGet(page, '/api/connections/connectors', {
+    connectors: CONNECTIONS_SCENE_CONNECTORS,
     categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
   });
-  await stubGet(page, '/api/connectors/connections', {
-    items: CONNECTORS_SCENE_CONNECTIONS,
-    total: CONNECTORS_SCENE_CONNECTIONS.length,
-    unhealthy: 0,
+  await stubGet(page, '/api/marketplace/search', {
+    listings: [CONNECTIONS_SCENE_LISTING],
+    total: 1,
+    page: 1,
+    page_size: 100,
   });
-  await stubGet(page, '/api/manifest/preserved', {
-    mcp: entries,
-    user_tools: [],
-    extension_settings: {
-      extensions_modules: [],
-      backend_module: null,
-      tools: [],
-      mcp: [],
-      api_tools: {},
-    },
+  await stubGet(page, '/api/connections', {
+    items: CONNECTIONS_SCENE_CONNECTIONS,
+    total: CONNECTIONS_SCENE_CONNECTIONS.length,
+    unhealthy: 1,
   });
-  await stubGet(page, '/api/mcp-status', {
-    bound: Object.fromEntries(entries.map((entry) => [entry.title, CONNECTORS_SCENE_TOOLS])),
-    failed: [],
-    health: {},
-  });
+}
+
+/** Pick `item` from the `service` row's actions in the `part` section, then wait for the
+ * row's trigger to read `word` while its write is held in flight. */
+async function makeHeldRowWrite(page, part, service, item, word) {
+  const section = page.getByRole('region', { name: part });
+  await section.getByRole('button', { name: `Actions for ${service}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+  await section
+    .getByRole('button', { name: word })
+    .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+  await page.mouse.move(0, 0);
 }
 
 /** The stored environment the `settings-env-recycle` scene's tab reads (forced, so the
@@ -1427,20 +2299,63 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The conversation-route CREATE dialog for an AGENT target, framing the door-contract
+    // The same auto-form with its run in flight: the Run button holds its pending state,
+    // "Running…". The run's POST is held unanswered for the life of the page, so the
+    // frame never races the result.
+    name: 'tool-run-in-flight',
+    path: '/tools?tool=studio_demo_form',
+    wait: 'button:has-text("Run in background")',
+    setup: (page) => holdPostForPageLife(page, '/api/run-tool'),
+    action: async (page) => {
+      await page.getByLabel('name', { exact: true }).fill('Ada');
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Running…', exact: true })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      // Move the pointer off the button so it wears no hover paint.
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
+    // `model_call`'s run panel at its attachments field: an image link added through the
+    // typed entry stands as its "Image URL" chip, then a link of another scheme is refused
+    // and its refusal line stays under the entry. Nothing is run, so no model is called.
+    name: 'tool-run-attach',
+    path: '/tools?tool=model_call',
+    wait: 'button:has-text("Run in background")',
+    action: async (page) => {
+      const entry = page.getByRole('textbox', { name: 'Image URL or stored file' });
+      await entry.fill('https://example.com/status-chart.png');
+      await entry.press('Enter');
+      await page
+        .getByRole('listitem')
+        .filter({ hasText: 'https://example.com/status-chart.png' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await entry.fill('ftp://example.com/status-chart.png');
+      await entry.press('Enter');
+      await page
+        .getByRole('alert')
+        .filter({ hasText: "Type an image's http or https link" })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await entry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
+    // The conversation-route CREATE dialog for a TOOL target, framing the door-contract
     // section: the execution key and the five inline jq fields (Start / Reply / Cancel /
-    // Resume / Extras) an asking route carries. The action opens the dialog and drives the
-    // pickers: target `tools_agent`, the channel door on `web`, a typed identity and the
+    // Resume / Extras) a tool route carries. The action opens the dialog and drives the
+    // pickers: target `studio_demo_echo`, the channel door on `web`, a typed identity and the
     // first listed execution key, then scrolls the section into view. Nothing is
     // submitted, so no backend state is touched. The first listed key varies with the
     // keys' creation times, so the frame is nondeterministic.
-    name: 'conversation-route-agent-contract',
+    name: 'conversation-route-tool-contract',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     nondeterministic: true,
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
-      await pickRouteOption(page, dialog, 'Agent', 'tools_agent');
+      const dialog = await openRouteDialog(page, 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
       await fillWebDoor(page, dialog);
       await pickFirstExecutionKey(page, dialog);
       // The door-contract jq fields are the shot's subject: wait on the Reply-expression
@@ -1449,7 +2364,7 @@ const AUTHED_PAGES = [
         state: 'visible',
         timeout: 8000,
       });
-      await routeDialogField(page, 'Execution key').evaluate((el) => {
+      await routeDialogField(page, 'Runs as').evaluate((el) => {
         el.scrollIntoView({ block: 'start' });
       });
       // Move the pointer off the dialog so no field wears the hover border.
@@ -1457,16 +2372,17 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The same CREATE dialog framing its Reply texts group: the route's own words for the
-    // platform's fixed participant replies, each blank input drawing the built-in English.
-    // The action fills the required fields and two of the group's inputs. Nothing is
+    // The CREATE dialog for an agent target framing its Reply texts group: the route's own
+    // words for the platform's fixed participant replies, each blank input drawing the
+    // built-in English. The action fills the required fields and two of the group's inputs. Nothing is
     // submitted, so no backend state is touched and the frame is deterministic.
     name: 'conversation-route-reply-texts',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
+    setup: stubAgentTemplates,
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
-      await pickRouteOption(page, dialog, 'Agent', 'tools_agent');
+      const dialog = await openRouteDialog(page, 'Agent');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
       await replyTexts
@@ -1491,7 +2407,7 @@ const AUTHED_PAGES = [
     path: '/conversations',
     wait: 'button:has-text("Create route")',
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await fillWebDoor(page, dialog);
       await dialog
         .getByText('Any name you choose', { exact: false })
@@ -1521,7 +2437,7 @@ const AUTHED_PAGES = [
       );
     },
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await dialog
         .getByText('This session cannot list agents', { exact: false })
         .waitFor({ state: 'visible', timeout: 8000 });
@@ -1530,10 +2446,11 @@ const AUTHED_PAGES = [
     frame: (page) => routeDialogField(page, 'Target', { group: true }),
   },
   {
-    // The route EDIT dialog framing its Execution key field for an admin session whose
+    // The route EDIT dialog framing its Runs as field for a session whose
     // stored route runs as another identity: the key is not a listed key of this session,
     // and the field says whose identity it is not. The routes list carries one stub route
-    // bound to `svc-other`; the session answer is the live one with a fixed `user_id`.
+    // the framed session's owner owns, bound to `svc-other`; the session answer is the live
+    // one laid over with a fixed key and owner, so the owner's Edit shows on the row.
     name: 'conversation-route-key-not-own',
     path: '/conversations',
     wait: `button[aria-label="Edit route ${STUB_CHANNEL_ROUTE.route_name}"]`,
@@ -1541,9 +2458,9 @@ const AUTHED_PAGES = [
       await stubGet(
         page,
         '/api/conversations',
-        pageOf([{ ...STUB_CHANNEL_ROUTE, execution_key: 'svc-other' }]),
+        pageOf([{ ...STUB_CHANNEL_ROUTE, owner: FRAMED_SESSION_OWNER, runs_as: 'svc-other' }]),
       );
-      await stubSessionFields(page, { user_id: FRAMED_SESSION_USER });
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
     },
     action: async (page) => {
       await page
@@ -1551,14 +2468,16 @@ const AUTHED_PAGES = [
         .click();
       await page
         .getByRole('dialog')
-        .getByText(`svc-other is not this session's identity (${FRAMED_SESSION_USER}).`)
+        .getByText(
+          `svc-other is not this session's identity (${FRAMED_SESSION_USER}), so the server will refuse it on save.`,
+        )
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.mouse.move(0, 0);
     },
-    frame: (page) => routeDialogField(page, 'Execution key'),
+    frame: (page) => routeDialogField(page, 'Runs as'),
   },
   {
-    // The route CREATE dialog framing its Execution key field with this session's own
+    // The route CREATE dialog framing its Runs as field with this session's own
     // identity picked, for an api-key session whose owner holds no listed keys: the field
     // says the route runs as that identity with its live grants, and how to mint a
     // narrower key. The key list is stubbed empty and the session answer is the live one
@@ -1568,18 +2487,14 @@ const AUTHED_PAGES = [
     wait: 'button:has-text("Create route")',
     setup: async (page) => {
       await stubGet(page, '/api/auth/tokens-payload', []);
-      await stubSessionFields(page, {
-        user_id: FRAMED_SESSION_USER,
-        owner_user_id: 'docs-owner',
-        principal: { user_id: 'docs-owner', display_name: 'docs-owner', kind: 'human' },
-      });
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
     },
     action: async (page) => {
-      const dialog = await openAgentRouteDialog(page);
+      const dialog = await openRouteDialog(page, 'Agent');
       await pickRouteOption(
         page,
         dialog,
-        'Execution key',
+        'Runs as',
         `${FRAMED_SESSION_USER} — this session's identity`,
       );
       await dialog
@@ -1590,7 +2505,119 @@ const AUTHED_PAGES = [
         .waitFor({ state: 'visible', timeout: 8000 });
       await page.mouse.move(0, 0);
     },
-    frame: (page) => routeDialogField(page, 'Execution key'),
+    frame: (page) => routeDialogField(page, 'Runs as'),
+  },
+  {
+    // The route CREATE dialog framing its Target group on a Session target: the line under
+    // the picker and one of the caller's open sessions picked. The session list is
+    // stubbed; nothing is submitted.
+    name: 'conversation-route-session-target',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
+    },
+    action: async (page) => {
+      const dialog = await openRouteDialog(page, 'Session');
+      await pickRouteOption(page, dialog, 'Session', DOCS_SESSION_OPTION);
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => routeDialogField(page, 'Target', { group: true }),
+  },
+  {
+    // The route CREATE dialog's Reply expression on a tool target, opened in the visual jq
+    // editor with its Legend shown: the Data rows naming what `.` and `$turn` hold for a
+    // tool, an agent and a session target. Nothing is submitted.
+    name: 'conversation-route-reply-legend',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    action: async (page) => {
+      const dialog = await openRouteDialog(page, 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
+      await dialog
+        .getByRole('button', { name: 'Open the visual editor for Reply expression' })
+        .click();
+      await page.getByRole('button', { name: 'Legend', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: 'Legend' })
+        .getByText('Data', { exact: true })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog', { name: 'Legend' }),
+  },
+  {
+    // The per-target config CREATE dialog on a tool target once a re-read of the tool
+    // descriptions and of the states catalog failed: the dialog keeps the target and the
+    // binding it drew, and its line above the content says the failed re-read with a Retry.
+    // The re-reads are answered 503 (forced); nothing is submitted.
+    name: 'conversation-config-refresh-failed',
+    path: '/conversations',
+    wait: 'button:has-text("Create route")',
+    action: async (page) => {
+      await page.getByRole('tab', { name: 'Per-target configs' }).click();
+      const read = (pathname) =>
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === pathname &&
+            response.request().method() === 'GET' &&
+            response.ok(),
+          { timeout: WAIT_TIMEOUT },
+        );
+      const opened = Promise.all([read('/api/tools/tags'), read('/api/states')]);
+      await page.getByRole('button', { name: 'Create config' }).click();
+      const dialog = page.getByRole('dialog');
+      await pickRouteOption(page, dialog, 'Target kind', 'Tool');
+      await pickRouteOption(page, dialog, 'Tool', 'studio_demo_echo');
+      await opened;
+      await failRereads(page, ['/api/tools/tags', '/api/states'], 'The service is restarting.');
+      await dialog
+        .getByText('Could not refresh', { exact: false })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog'),
+  },
+  {
+    // A member's "Limits…" dialog: its seven rows, each with its deployment default as its
+    // placeholder, and the lines under the network reach, the environment reach and the
+    // disk class. The members list and the person's limits are stubbed; nothing is saved.
+    name: 'members-limits',
+    path: '/members',
+    wait: 'button:has-text("Limits…")',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/members', { members: [DOCS_MEMBER], invites: [] });
+      await stubGet(page, `/api/limits/${DOCS_MEMBER.id}`, DOCS_MEMBER_LIMITS);
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Limits…' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog
+        .getByRole('textbox', { name: 'Disk class' })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await fitInDialogBody(
+        page,
+        dialog.getByRole('heading', { name: 'Limits for' }),
+        dialog.getByRole('button', { name: 'Save' }),
+      );
+    },
+    frame: (page) => page.getByRole('dialog'),
+  },
+  {
+    // A member's "Team things…" dialog: one private thing and one disabled thing, each
+    // with its kind, owner and state. The members list and the view are stubbed.
+    name: 'members-team-things',
+    path: '/members',
+    wait: 'button:has-text("Team things…")',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/members', { members: [DOCS_MEMBER], invites: [] });
+      await stubGet(page, '/api/ownership/team-things', { items: DOCS_TEAM_THINGS, next: null });
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Team things…' }).click();
+      await page.getByRole('dialog').getByText('nightly-digest').waitFor({ state: 'visible' });
+    },
+    frame: (page) => page.getByRole('dialog'),
   },
   {
     // The add-schedule dialog framing its door-contract section: the execution-key picker
@@ -1614,21 +2641,45 @@ const AUTHED_PAGES = [
       // section's stable, unique signal (the jq field labels appear twice — a Field label
       // and the visual jq editor's own label). Pick the first key so the shot shows a bound
       // execution identity beside the four jq fields.
-      const executionKey = dialog.getByRole('combobox', { name: 'Execution key' });
+      const executionKey = dialog.getByRole('combobox', { name: 'Runs as' });
       await executionKey.waitFor({ state: 'visible', timeout: 8000 });
       await executionKey.click();
       await page.getByRole('option').first().click();
     },
   },
   {
-    // The schedules table with one row of each kind the page renders: an interval, a cron and a
-    // row carrying the backend's last scheduling failure. The listing is FORCED (the demo backend
+    // The add-schedule dialog on an Agent target: the agent picked from the forced agent list
+    // with the line under its picker, and the Input (with its line) and the Start expression
+    // in the place of the tool's arguments and four jq fields. Nothing is submitted.
+    name: 'schedule-agent-target',
+    path: '/scheduling',
+    wait: 'button:has-text("Add schedule")',
+    setup: async (page) => {
+      await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Add schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add schedule' });
+      await dialog.getByLabel('Name').fill('morning-brief');
+      await pickRouteOption(page, dialog, 'Target kind', 'Agent');
+      await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
+      await dialog.getByLabel('Input').fill('{ "text": "Summarise the night." }');
+      await page.mouse.move(0, 0);
+    },
+  },
+  {
+    // The schedules table with one row of each kind the page renders: an interval, a cron, a
+    // row carrying the backend's last scheduling failure, and a row each targeting an agent and
+    // the caller's session. The listing and the session list are FORCED (the demo backend
     // seeds no schedule and records no failure); the rows are fixed, so the frame is
-    // deterministic. The table's card is framed, leaving out the live server clock.
+    // deterministic. The session is laid over with the rows' owner, so each row shows its
+    // owner's actions. The table's card is framed, leaving out the live server clock.
     name: 'scheduling-rows',
     path: '/scheduling',
     wait: 'text=Every 3600s',
     setup: async (page) => {
+      await stubSessionFields(page, FRAMED_SESSION_FIELDS);
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
       await page.route(
         (url) => url.pathname === '/api/schedules',
         (route) =>
@@ -1641,6 +2692,7 @@ const AUTHED_PAGES = [
       await page
         .locator('[data-testid="schedule-error-badge"]')
         .waitFor({ state: 'visible', timeout: 8000 });
+      await page.getByText('Session · assistant v2').waitFor({ state: 'visible', timeout: 8000 });
     },
     frame: (page) => page.locator('.tai-card:has(table)'),
   },
@@ -1684,6 +2736,23 @@ const AUTHED_PAGES = [
       await page.getByRole('tab', { name: 'Profiles' }).click();
       await page
         .locator('[data-testid="profile-row-production"]')
+        .waitFor({ state: 'visible', timeout: 8000 });
+    },
+  },
+  {
+    // The Service principals tab: the principals no person is behind, beside the keys they
+    // hold. The listing is forced (two service principals, one with no role and disabled,
+    // and a person the tab does not list) so the frame is the same on every run.
+    name: 'settings-service-principals',
+    path: '/settings',
+    wait: 'text=LoggingSettings',
+    setup: async (page) => {
+      await stubGet(page, '/api/auth/principals', DOCS_PRINCIPALS);
+    },
+    action: async (page) => {
+      await page.getByRole('tab', { name: 'Service principals' }).click();
+      await page
+        .getByRole('rowheader', { name: 'Alerts relay' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
   },
@@ -1745,7 +2814,7 @@ const AUTHED_PAGES = [
     // rows (a recycled backend joined onto its fresh life, the writer's own self-deferred
     // line). The docs-demo stack runs bare, where a recycle-class save is refused, so the
     // save's response is the forced roll payload below, and the stored env the tab reads is
-    // forced too (the demo store is empty). The action opens the tab, saves,
+    // forced too, so the rows never depend on the seeded env. The action opens the tab, saves,
     // and waits for the "Worker recycle" region; the Environment variables card is
     // captured whole. Deterministic — the rows come entirely from the forced payload.
     name: 'settings-env-recycle',
@@ -1835,24 +2904,164 @@ const AUTHED_PAGES = [
         .locator('.tai-card')
         .filter({ has: page.getByRole('heading', { name: 'Export', level: 3 }) }),
   },
-  // The agents explorer marks every entry's name (`data-testid="agent-name"`).
-  { name: 'agents', path: '/agents', wait: '[data-testid="agent-name"]' },
+  {
+    // The agents explorer over the forced templates — one private, one shared with
+    // everyone, one shared with named people — each row's name marked
+    // (`data-testid="agent-name"`); the action waits for the last so the frame holds all three.
+    name: 'agents',
+    path: '/agents',
+    wait: '[data-testid="agent-name"]',
+    setup: stubAgentTemplates,
+    action: async (page) => {
+      await page
+        .locator('[data-testid="agent-name"][data-agent="alert-relay"]')
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+  },
+  {
+    // A new agent's Skills picker open: the Installed skills group, then Your folders, the
+    // installed skills' place left out. The open list is the settled signal; the shot is the
+    // viewport, which holds the list the popover draws outside the section.
+    name: 'agent-skills-picker',
+    path: '/agents?create=true',
+    wait: 'text=Add a skill',
+    setup: stubAgentEditor,
+    action: async (page) => {
+      await openEditorPicker(page, 'Skills', 'Add a skill');
+      await page
+        .getByRole('group', { name: 'Your folders' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+  },
+  {
+    // A saved agent's Skills section: its pinned installed skill reading the version a save
+    // takes, an installed skill chosen in this edit, and its folder; framed as the section.
+    name: 'agent-skills',
+    path: `/agents?agent=${PICKER_TEMPLATE.name}`,
+    wait: 'text=installed · v1.0.0 · saves as v1.2.0',
+    setup: stubAgentEditor,
+    action: async (page) => {
+      await openEditorPicker(page, 'Skills', 'Add a skill');
+      await page.getByRole('option', { name: 'style-check' }).click();
+      await page
+        .getByRole('region', { name: 'Skills' })
+        .getByText('installed · v0.4.0')
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+    frame: (page) => page.getByRole('region', { name: 'Skills' }),
+  },
+  {
+    // A new agent's Kind folders section with a folder chosen and its picker open over its
+    // one group, Your folders; the shot is the viewport, which holds the open list.
+    name: 'agent-kind-folders',
+    path: '/agents?create=true',
+    wait: 'text=Add a folder',
+    setup: stubAgentEditor,
+    action: async (page) => {
+      await openEditorPicker(page, 'Kind folders', 'Add a folder');
+      await page.getByRole('option', { name: 'templates/status' }).click();
+      await page
+        .getByRole('region', { name: 'Kind folders' })
+        .getByRole('listitem')
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await openEditorPicker(page, 'Kind folders', 'Add a folder');
+    },
+  },
+  {
+    // The sessions list: three sessions in three states under the count of open ones. The
+    // listing and the limits are stubbed, so the rows and their times are fixed.
+    name: 'sessions',
+    path: '/sessions',
+    wait: 'a[aria-label^="Open session ses-review,"]',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', {
+        items: LISTED_SESSIONS,
+        total: LISTED_SESSIONS.length,
+      });
+      await stubOwnLimits(page, LISTED_SESSIONS.length);
+    },
+    action: async (page) => {
+      await page
+        .getByText(`${LISTED_SESSIONS.length} of 5 sessions open`)
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+  },
+  {
+    // The open dialog on the seeded agent, its reads live; the box is enabled once the
+    // version's own read lands. Framed as the dialog: the live list behind it carries the
+    // times the runner opened its sessions at. Nothing is submitted.
+    name: 'session-open',
+    path: '/sessions',
+    wait: 'a[aria-label^="Open session "]',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Open a session' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Open a session' });
+      await pickRouteOption(page, dialog, 'Agent', 'assistant');
+      await dialog
+        .getByRole('combobox', { name: 'Version' })
+        .filter({ hasText: 'v1 (active)' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await dialog
+        .getByRole('checkbox', { name: 'Keep running between turns', disabled: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog'),
+  },
+  {
+    // One running session's page, whole: the timeline, the question its background work asks on
+    // its card, the composer, and the rail. Nothing is answered or sent.
+    name: 'session-detail',
+    path: `/sessions?session=${RUNNING_SESSION.id}`,
+    wait: '[data-testid="interaction-card"]',
+    setup: (page) =>
+      stubSessionPage(page, RUNNING_SESSION, RUNNING_SESSION_EVENTS, [SESSION_QUESTION]),
+    action: (page) => settleSessionPage(page, RUNNING_SESSION),
+  },
+  {
+    // An expired session's page: the line that says why, under its history, and its files, which
+    // it still serves.
+    name: 'session-expired',
+    path: `/sessions?session=${EXPIRED_SESSION.id}`,
+    wait: 'p[role="status"]:has-text("Expired")',
+    setup: (page) => stubSessionPage(page, EXPIRED_SESSION, EXPIRED_SESSION_EVENTS),
+    action: (page) => settleSessionPage(page, EXPIRED_SESSION),
+  },
+  {
+    // A session's page whose turn holds a call its log kept no arguments of and a platform
+    // call its log kept no result of: each card says what was not stored.
+    name: 'session-calls-not-stored',
+    path: `/sessions?session=${CALLS_SESSION.id}`,
+    wait: 'span:has-text("Result not stored")',
+    setup: (page) => stubSessionPage(page, CALLS_SESSION, CALLS_SESSION_EVENTS),
+    action: async (page) => {
+      await page
+        .getByText('Arguments not stored', { exact: true })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await settleSessionPage(page, CALLS_SESSION);
+    },
+  },
+  // The Doors page: the live door registry (`GET /api/doors`) as its read-only table; the
+  // core always registers its doors, so the first row is the settled signal.
+  { name: 'doors', path: '/doors', wait: 'table tbody tr' },
   {
     // The Presets screen's list — the two seeded `studio_demo_echo` presets (name +
-    // fixed `message`), rendered by the presets router the docs-demo manifest mounts.
-    // With NO `?preset=` selection the list is the FULL-WIDTH master pane; the detail
-    // is deliberately not shot because its version-history panel renders each version's
+    // fixed `message`) and the seeded saved model call, rendered by the presets router the
+    // docs-demo manifest mounts. With NO `?preset=` selection the list is the FULL-WIDTH
+    // master pane; the detail is deliberately not shot because its version-history panel renders each version's
     // server-stamped `created_at` (a per-run churn). The list columns (Name, Base tool,
     // Description, Active version, Tags, Extensions) carry no timestamps, so this shot is
     // deterministic — NO `nondeterministic` flag. Waits on the first seeded name link,
-    // and the action requires the second so the frame is always the full seeded table.
+    // and the action requires the others so the frame is always the full seeded table.
     name: 'presets',
     path: '/presets',
     wait: 'a[aria-label="Open preset morning_greeting"]',
     action: async (page) => {
-      await page
-        .getByRole('link', { name: 'Open preset shift_handover' })
-        .waitFor({ state: 'visible', timeout: 8000 });
+      for (const name of ['shift_handover', 'status_summary']) {
+        await page
+          .getByRole('link', { name: `Open preset ${name}` })
+          .waitFor({ state: 'visible', timeout: 8000 });
+      }
     },
   },
   {
@@ -1877,6 +3086,44 @@ const AUTHED_PAGES = [
       await dialog.getByRole('button', { name: 'JSON' }).click();
       await dialog.getByLabel('Fixed kwargs JSON').waitFor({ state: 'visible', timeout: 8000 });
       await frameKwargsEditor(page);
+    },
+  },
+  {
+    // The create-preset dialog authoring a saved model call, from its Base tool to its fixed
+    // kwargs in the JSON view. The kwargs description lists the model call's inputs once its
+    // schema is read. Nothing is submitted, so no model is called.
+    name: 'preset-model-call',
+    path: '/presets',
+    wait: 'button:has-text("Create preset")',
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Create preset' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('release_brief');
+      await dialog
+        .getByRole('textbox', { name: /Description/ })
+        .fill('Writes a short brief of a release.');
+      const baseTool = dialog.getByRole('combobox', { name: /Base tool/ });
+      await baseTool.click();
+      await page.getByRole('option', { name: 'model_call', exact: true }).click();
+      await dialog
+        .getByText('Base tool inputs: input, instructions, tools', { exact: false })
+        .waitFor({ state: 'visible', timeout: 8000 });
+      await dialog.getByRole('button', { name: 'JSON', exact: true }).click();
+      const kwargs = dialog.getByRole('textbox', { name: 'Fixed kwargs JSON' });
+      await kwargs.fill(
+        [
+          '{',
+          '  "instructions": {',
+          '    "content": "Write a brief of the release notes you are given."',
+          '  },',
+          '  "tools": ["studio_demo_echo"],',
+          '  "max_steps": 5',
+          '}',
+        ].join('\n'),
+      );
+      await kwargs.blur();
+      await page.mouse.move(0, 0);
+      await fitInDialogBody(page, dialog.getByText('Base tool', { exact: true }), kwargs);
     },
   },
   {
@@ -2031,15 +3278,16 @@ const AUTHED_PAGES = [
   },
   {
     // The record page for one subject: its document, the fold-into card, and the Writes
-    // audit. `t-002` was grown by a `set_by_key` delta, so the audit carries an `api`
-    // row. Waits on the loaded document (the Erase action shows only for a real record),
-    // then requires the `api` write badge so the audit table is framed populated.
+    // audit. `t-002` was grown by a `set_by_key` delta, so the audit carries an
+    // `api:states` row. Waits on the loaded document (the Erase action shows only for a
+    // real record), then requires the `api:states` write badge so the audit table is
+    // framed populated.
     name: 'states-record',
     path: '/states?state=notes&subject=thread:t-002&target=tool:studio_demo_echo',
     wait: 'button:has-text("Erase")',
     action: async (page) => {
       await page
-        .getByText('api', { exact: true })
+        .getByText('api:states', { exact: true })
         .first()
         .waitFor({ state: 'visible', timeout: 8000 });
     },
@@ -2172,53 +3420,32 @@ const AUTHED_PAGES = [
     },
   },
   {
-    name: 'tracing-sort-guard',
-    path: '/observability?tab=tracing&sort=cost&dir=desc',
-    // A seeded run row: the runs list is the live demo backend's, under the live cost sort.
-    wait: '[data-testid^="run-row-docs-demo-"]',
-    // Force the served capabilities to a declaration the live demo backend never makes
-    // (a backend that declares exclusions), so the filters a cost sort cannot carry render
-    // disabled. Matched on the pathname, registered before navigation.
-    setup: forceExcludingCapabilities,
-    // The guard is the shot: refuse to capture unless the excluded filters are disabled.
+    // Waits on the newest seeded trace's row. The runs the seeding itself made are newer
+    // and listed first, so the newest facts-only row, which follows that trace's row, is
+    // brought into view: the frame always holds both kinds.
+    name: 'runs',
+    path: '/observability?tab=runs',
+    wait: `[data-trace-id="${SEEDED_TRACE_ID}"]`,
     action: async (page) => {
-      for (const label of ['Min cost', 'Max latency (ms)']) {
-        await page
-          .getByLabel(label)
-          .and(page.locator(':disabled'))
-          .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT })
-          .catch((error) => {
-            throw new Error(
-              `tracing-sort-guard: the "${label}" filter is not disabled under the cost sort — refusing to ship a wrong screenshot`,
-              { cause: error },
-            );
-          });
-      }
+      const facts = page.getByTestId('run-row-facts').first();
+      await facts.waitFor({ state: 'visible', timeout: 8000 });
+      await facts.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
     },
   },
   {
-    name: 'tracing-link-not-served',
-    path: '/observability?tab=tracing&sort=cost&dir=desc&status=error',
-    wait: '[data-testid="observability-read-not-served"]',
-    // The same forced declaration: a cost sort cannot carry the status filter the link sets.
-    setup: forceExcludingCapabilities,
-    // The notice is the shot: refuse to capture unless it names the sort and offers the way out.
+    // The Runs tab over a failed run beside one that succeeded (forced: every seeded run
+    // succeeds), the failed row's Error disclosure open on the failure's text.
+    name: 'runs-error',
+    path: '/observability?tab=runs',
+    wait: `[data-run-id="${FAILED_RUN_ID}"]`,
+    setup: (page) => stubGet(page, '/api/runs', RUNS_WITH_ERROR),
     action: async (page) => {
-      const notice = page.getByTestId('observability-read-not-served');
-      const expected = [
-        notice.getByText(
-          'The monitoring backend does not sort runs by Cost with the filters in this link.',
-        ),
-        notice.getByRole('button', { name: 'Sort newest first' }),
-      ];
-      for (const locator of expected) {
-        await locator.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT }).catch((error) => {
-          throw new Error(
-            'tracing-link-not-served: the not-served notice does not show its message and its "Sort newest first" button — refusing to ship a wrong screenshot',
-            { cause: error },
-          );
-        });
-      }
+      const row = page.locator(`[data-run-id="${FAILED_RUN_ID}"]`);
+      await row.locator('summary', { hasText: 'Error' }).click();
+      await row
+        .getByText('could not be read (HTTP 404)', { exact: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.mouse.move(0, 0);
     },
   },
   {
@@ -2278,6 +3505,29 @@ const AUTHED_PAGES = [
     },
   },
   {
+    // The MCP configuration over three managed entries, each read-only with its note: two
+    // naming their install, the uses-connector one with its env checklist, and one whose
+    // item the listing does not hold. Framed as the Configuration card alone: the block's
+    // Mounted servers card reads the live MCP status, where the demo mounts none of them.
+    name: 'manifest-managed-entries',
+    path: '/manifest',
+    wait: 'text=Installed from acme/relay-mcp, uses connector tracker-oauth — uninstall to remove',
+    setup: stubManagedEntries,
+    action: async (page) => {
+      const section = managedEntriesCard(page);
+      await section
+        .getByText(
+          'Installed from acme/tracker-connector, uses connector tracker-oauth (sub-service issues) — uninstall to remove',
+        )
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await section.getByText('RELAY_REGION').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await section
+        .getByText('uninstall the item that installed this entry to remove', { exact: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    },
+    frame: managedEntriesCard,
+  },
+  {
     // The Served endpoints registry: the sub-MCP list above its inline create form. The
     // runner seeds no sub-MCP, so the list's empty state is the settled signal.
     name: 'served-endpoints',
@@ -2285,8 +3535,8 @@ const AUTHED_PAGES = [
     wait: 'text=No sub-MCP servers',
   },
   {
-    // The Storage browser over the storage-local root the runner points at the seeded
-    // files, deep-linked to one: the list row and the detail's content both render.
+    // The Storage browser over the files the runner uploads through the storage door,
+    // deep-linked to one: the list row and the detail's content both render.
     name: 'storage',
     path: '/storage?id=welcome-email.md',
     wait: '[aria-label="Open welcome-email.md"]',
@@ -2419,23 +3669,53 @@ const AUTHED_PAGES = [
     },
   },
   {
-    // The Connectors page: the directory (a provider with its two connections and "Add
-    // another account", a never-connected provider, the connections' and a hand-added
-    // server's entries, and the registry's marketplace listings) above "Your
-    // connections". The stubbed connections' rows are the settled signal.
-    name: 'connectors',
-    path: '/connectors',
-    wait: 'text=Your connections',
-    setup: stubConnectorsScene,
+    // The Connections screen: the services with their ways' badges and an uninstalled
+    // listing's Install and connect, a private connection, a replaced record with its
+    // reason, and a connection shared with the deployment. The shared row and the
+    // listing's button are the settled signals.
+    name: 'connections',
+    path: '/connections',
+    wait: 'text=Shared connections',
+    setup: stubConnectionsScene,
     action: async (page) => {
       await page
-        .getByRole('button', { name: 'Add another account' })
+        .getByRole('region', { name: 'Shared connections' })
+        .getByText('bob@example.com')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
       await page
-        .getByRole('list', { name: 'Connections to Acme files' })
-        .getByRole('button', { name: 'Pick tools for personal' })
+        .getByRole('button', { name: 'Install and connect Acme notes' })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+  },
+  {
+    // The Your connections section while a row's share with everyone is in flight: the
+    // row's actions trigger reads "Sharing…". The share is held unanswered.
+    name: 'connections-sharing',
+    path: '/connections',
+    wait: 'text=Shared connections',
+    setup: async (page) => {
+      await stubConnectionsScene(page);
+      await holdPostForPageLife(page, '/api/connections/conn-files/share');
+    },
+    action: (page) =>
+      makeHeldRowWrite(page, 'Your connections', 'Acme files', 'Share with everyone', 'Sharing…'),
+    frame: (page) => page.getByRole('region', { name: 'Your connections' }),
+  },
+  {
+    // The Shared connections section while its owner's unshare is in flight: the row's
+    // actions trigger reads "Unsharing…". The session acts as the shared row's owner (its
+    // live answer laid over with that owner) and the unshare is held unanswered.
+    name: 'connections-unsharing',
+    path: '/connections',
+    wait: 'text=Shared connections',
+    setup: async (page) => {
+      await stubConnectionsScene(page);
+      await stubSessionFields(page, { owner_user_id: 'bob' });
+      await holdPostForPageLife(page, '/api/connections/conn-calendar-shared/unshare');
+    },
+    action: (page) =>
+      makeHeldRowWrite(page, 'Shared connections', 'Acme calendar', 'Unshare', 'Unsharing…'),
+    frame: (page) => page.getByRole('region', { name: 'Shared connections' }),
   },
   {
     // The conversation monitor at its deepest level — the master/detail split the docs
@@ -2663,34 +3943,29 @@ const AUTHED_PAGES = [
     // The entry-gate panel on the gated `relay` route: the "Require an entry code" box
     // ticked and the seeded `launch` code's row. Nondeterministic: the row's Created
     // instant is stamped when the runner mints the code, so it differs every run.
+    // The words section under it draws a line only while the route has no words; `web-words`
+    // stores them on this route, so they are stored first and both themes show the same.
     name: 'entry-gate',
     nondeterministic: true,
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} td:text-is("launch")`,
+    setup: async (page) => {
+      await storeWebWords(page, ENTRY_GATE_ROUTE);
+    },
   },
   {
-    // The panel on the ungated `relay-open` route, which holds no code. A code an earlier
-    // `entry-gate-mint` frame minted on it (the other theme's pass) is revoked first, so
-    // the frame always shows the empty state.
+    // The panel on the ungated `relay-open` route, which holds no code.
     name: 'entry-gate-empty',
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_OPEN_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} >> text=No entry codes`,
-    setup: async (page) => {
-      await revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE);
-    },
   },
   {
     // The shown-once mint dialog on `relay-open`, after a real mint through the panel.
     // Nondeterministic: the minted code (and the chat link carrying it) is fresh each run.
-    // The other theme's pass minted on this route too, so its codes are revoked first and
-    // the dialog opens over the same empty panel in both themes.
     name: 'entry-gate-mint',
     nondeterministic: true,
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_OPEN_ROUTE)}`,
     wait: `${WEB_CHAT_PANEL} >> text=No entry codes`,
-    setup: async (page) => {
-      await revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE);
-    },
     action: async (page) => {
       await page.locator(WEB_CHAT_PANEL).getByRole('button', { name: 'Mint entry code' }).click();
       const dialog = page.getByRole('dialog', { name: 'Mint entry code' });
@@ -2699,6 +3974,7 @@ const AUTHED_PAGES = [
         .getByText('This code is shown once', { exact: false })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => revokeEntryCodes(page, ENTRY_GATE_OPEN_ROUTE),
   },
   {
     // The panel's unavailable card: the real `GET /api/plugins` answer with the web
@@ -2761,15 +4037,13 @@ const AUTHED_PAGES = [
     wait: 'text=/[1-9]\\d* tools\\b/',
   },
   {
-    // The interactions inbox under the full key. Waits on the pending question the runner
-    // seeds (docs-screenshots.sh).
+    // The interactions inbox under the full key. Waits on the seeded pending question.
     name: 'interactions',
     path: '/interactions',
     wait: 'text=Approve the staging deploy',
   },
   {
-    // The notifications inbox under the full key. Waits on the notification the runner
-    // seeds (docs-screenshots.sh).
+    // The notifications inbox under the full key. Waits on the seeded notification.
     //
     // Nondeterministic: the row renders its server-stamped `created_at`, so the shown
     // timestamp differs every run. Gated out of the automated pipeline
@@ -2780,18 +4054,16 @@ const AUTHED_PAGES = [
     wait: 'text=Your nightly export finished',
   },
   {
-    // The scoped interactions inbox: the server stream is audience-filtered to the
-    // owned identity, so only the seeded audience-addressed question renders. Waits
-    // on that question's text (seeded by docs-screenshots.sh).
+    // The scoped interactions inbox: the owned key reads only the asks it raised, so
+    // only the pending question it raised renders. Waits on that question's text.
     name: 'scoped-interactions',
     path: '/interactions',
     apiKey: OWNED_KEY,
     wait: 'text=Approve the staging deploy',
   },
   {
-    // The scoped notifications inbox: the read door is audience-filtered to the owned
-    // identity, so only the seeded audience-addressed notification renders. Waits on
-    // that notification's message (seeded by docs-screenshots.sh).
+    // The scoped notifications inbox: the owned key reads only the records it wrote, so
+    // only the notification it recorded renders. Waits on that notification's message.
     //
     // Nondeterministic: the row renders its `created_at`, which the sink stamps
     // server-side (`datetime.now()`) at seed time — so the shown timestamp differs every
@@ -2819,11 +4091,7 @@ const AUTHED_PAGES = [
     action: async (page) => {
       await page.getByRole('tab', { name: 'API keys' }).click();
       await page.getByRole('button', { name: 'Create key' }).click();
-      // A UNIQUE user_id per invocation: the mint door rejects a duplicate, and this
-      // action runs once per theme against the SAME live backend, so a fixed id would
-      // 400 on the second pass. The id is cosmetic here — the shot frames the minted-
-      // key dialog's QR, not the create form.
-      await page.getByLabel('Key user ID').fill(`svc-demo-${Date.now()}`);
+      await page.getByLabel('Key user ID').fill(CLAIM_LINK_KEY_ID);
       await page.getByLabel('Description').fill('Demo service key');
       // Grant the boot's one route-mapped scope (`studio`). A key with no scope and no
       // condition is no policy at all, so the claim-link door refuses it as "not a valid
@@ -2839,6 +4107,7 @@ const AUTHED_PAGES = [
         .locator('[data-testid="claim-link-qr"]')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => deleteRecord(page, `/api/auth/api-keys/${CLAIM_LINK_KEY_ID}`),
   },
   {
     // The Hooks registry: the seeded consumer hook's row above the register form.
@@ -2851,11 +4120,6 @@ const AUTHED_PAGES = [
     // control show for a full/admin projection), the shot frames the create dialog's
     // QR step; the QR wait is the stable signal.
     //
-    // The Name is left blank on purpose: the light and dark passes run against the
-    // same booted server, so a fixed name would be taken on the second pass and the
-    // create would fail. Blank lets the server mint a unique name each pass (the QR
-    // step frames only the URL + QR, so the name never shows in the shot).
-    //
     // Nondeterministic (like mint-claim-link): the QR encodes a freshly-minted random
     // token every run, so the automated pipeline skips it (SKIP_NONDETERMINISTIC_SHOTS).
     name: 'hooks-trigger-link',
@@ -2866,6 +4130,7 @@ const AUTHED_PAGES = [
       await page.getByRole('button', { name: 'Create trigger link' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Topic').fill('events.created');
+      await dialog.getByLabel('Name', { exact: true }).fill(TRIGGER_LINK_NAME);
       await pickFirstExecutionKey(page, dialog);
       await dialog.getByRole('radio', { name: 'Permanent' }).click();
       await dialog.getByLabel('Tool params (JSON)').fill('{ "priority": "high" }');
@@ -2874,6 +4139,7 @@ const AUTHED_PAGES = [
         .locator('[data-testid="trigger-link-qr"]')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
+    teardown: (page) => deleteRecord(page, `/api/hooks/trigger-links/${TRIGGER_LINK_NAME}`),
   },
   {
     // The register form's execution-key picker with a key chosen. Nothing is
@@ -2897,10 +4163,31 @@ const AUTHED_PAGES = [
       await pickFirstExecutionKey(page, form);
       // Wait on the picked value so the shot shows a bound key, not the placeholder.
       await form
-        .getByRole('combobox', { name: 'Execution key' })
-        .filter({ hasNotText: 'Select an execution key' })
+        .getByRole('combobox', { name: 'Runs as' })
+        .filter({ hasNotText: 'Select a key' })
         .waitFor({ state: 'visible', timeout: 8000 });
     },
+  },
+  {
+    // The register form's Target group on a Session target: the line under the picker and
+    // one of the caller's open sessions picked. The session list is stubbed; nothing is
+    // submitted.
+    name: 'hook-session-target',
+    path: '/hooks',
+    wait: 'text=Register hook',
+    setup: async (page) => {
+      await stubGet(page, '/api/sessions', { items: [DOCS_SESSION], total: 1 });
+    },
+    action: async (page) => {
+      const form = page.getByRole('form', { name: 'Register hook' });
+      await pickRouteOption(page, form, 'Target kind', 'Session');
+      await pickRouteOption(page, form, 'Session', DOCS_SESSION_OPTION);
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) =>
+      page
+        .getByRole('form', { name: 'Register hook' })
+        .locator('.tai-field:has(> span:text-is("Target"))'),
   },
 ];
 
@@ -3097,6 +4384,7 @@ async function shoot(page, entry, theme, { awaitPluginNav }) {
   // past the viewport); otherwise the shot is the fixed viewport.
   if (entry.frame) await entry.frame(page).screenshot({ path: file });
   else await page.screenshot({ path: file, fullPage: false });
+  if (entry.teardown) await entry.teardown(page);
   console.log(`  ✓ ${file}`);
 }
 

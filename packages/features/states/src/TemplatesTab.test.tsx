@@ -5,7 +5,14 @@
  * template attached elsewhere cannot be deleted; a 501 shows FeatureDisabled.
  */
 import { ApiError, apiRoutes, type StateDetached, type StateDetail } from '@tai42/api-client';
-import { failureWithRoll, reportHeading, ROLL_FAILURE_HEADING } from '@tai42/test-support';
+import {
+  failureWithRoll,
+  pressHeld,
+  refocusWindow,
+  reportHeading,
+  ROLL_FAILURE_HEADING,
+  unheldLineEnds,
+} from '@tai42/test-support';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,8 +29,11 @@ import { seedSchemaViews } from './schema-views-fixtures';
 import { TemplatesTab } from './TemplatesTab';
 import {
   clickWhenInteractable,
+  expectCancelHeld,
+  expectInScrollRegion,
   fullProjection,
   grantedProjection,
+  heldWrite,
   lastFileInput,
   renderWithFullAccess,
   type StubApiClient,
@@ -73,6 +83,7 @@ describe('TemplatesTab', () => {
   it('renders the attachments table and the template catalog', async () => {
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client() },
@@ -82,9 +93,32 @@ describe('TemplatesTab', () => {
     expect(screen.getByText('State templates')).toBeInTheDocument();
   });
 
+  it("keeps the catalog over a failed re-read, said on the attach dialog's line too", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValueOnce([templateDoc()])
+          .mockRejectedValue(new ApiError('catalog down', 502)),
+      }),
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    refocusWindow();
+    expect(
+      await within(dialog).findByText(
+        "Could not refresh attach template to 'profile': catalog down",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('the attachment action icons keep their accessible names', async () => {
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client() },
@@ -95,8 +129,23 @@ describe('TemplatesTab', () => {
     expect(screen.getByRole('button', { name: 'Detach' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['Attachments', 'Path'],
+    ['State templates', 'Shipped'],
+  ])('scrolls the %s table in its own named region', async (name, column) => {
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
+      />,
+      { client: client() },
+    );
+    const header = await screen.findByRole('columnheader', { name: column });
+    expectInScrollRegion(header.closest('table') as HTMLElement, name);
+  });
+
   it('the catalog Shipped column badges a shipped default and dashes the rest', async () => {
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi
           .fn()
@@ -120,7 +169,7 @@ describe('TemplatesTab', () => {
       parameters: {},
       declarations: {},
     });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({ attachStateTemplate }),
     });
     const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
@@ -143,6 +192,23 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('Attach template shows a refused attach in the dialog, which stays open', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({
+        attachStateTemplate: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
+      }),
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(user, within(dialog).getByLabelText('Template'));
+    await user.click(await screen.findByRole('option', { name: 'notes — A notes fragment' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Attach' }));
+    expect(await within(dialog).findByText('state store is down')).toBeInTheDocument();
+  });
+
   it('Attach template shows why a template whose parameters admit no finite value cannot be chosen', async () => {
     const user = userEvent.setup({ delay: null });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -152,7 +218,7 @@ describe('TemplatesTab', () => {
       properties: { r: { $ref: '#/$defs/R' } },
       required: ['r'],
     };
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ parameters: loop })]),
       }),
@@ -181,7 +247,7 @@ describe('TemplatesTab', () => {
       properties: { r: { $ref: '#/$defs/Missing' } },
       required: ['r'],
     };
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ parameters: broken })]),
       }),
@@ -220,6 +286,7 @@ describe('TemplatesTab', () => {
     });
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -234,6 +301,20 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('holds Cancel while a detach runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      { client: client({ detachStateTemplate: held.write }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    await expectCancelHeld(user, 'Detach', held);
+  });
+
   it('a detach vetoed by a live binding shows the platform refusal verbatim and keeps the row', async () => {
     const user = userEvent.setup({ delay: null });
     const veto =
@@ -241,6 +322,7 @@ describe('TemplatesTab', () => {
     const detachStateTemplate = vi.fn().mockRejectedValue(new ApiError(veto, 409));
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -263,7 +345,7 @@ describe('TemplatesTab', () => {
   });
 
   it('a template attached elsewhere cannot be deleted', async () => {
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ attached_to: 2 })]),
       }),
@@ -274,12 +356,70 @@ describe('TemplatesTab', () => {
   });
 
   it('a 501 shows FeatureDisabled', async () => {
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
       }),
     });
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+  });
+
+  it("says a store gone OFF on a catalog re-read by its own state, never on the screen's line", async () => {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValueOnce([templateDoc()])
+          .mockRejectedValue(new ApiError('no store', 501)),
+      }),
+    });
+    await screen.findAllByRole('button', { name: 'Attach template' });
+    refocusWindow();
+    expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it('says a failed opening catalog read in the attach dialog, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockRejectedValueOnce(new ApiError('catalog down', 502))
+          .mockResolvedValue([templateDoc()]),
+      }),
+    });
+    const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
+    if (attachBtn === undefined) throw new Error('no Attach template button');
+    await user.click(attachBtn);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('catalog down')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Template' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Template' })).toBeEnabled();
+    });
+  });
+
+  it('says a failed opening catalog read in the edit dialog, never an empty schema', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      {
+        client: client({
+          listStateTemplates: vi.fn().mockRejectedValue(new ApiError('catalog down', 502)),
+        }),
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('catalog down')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('This template declares nothing.')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
   it('Edit declarations saves the attachment when the template declares none', async () => {
@@ -292,6 +432,7 @@ describe('TemplatesTab', () => {
     });
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ patchStateAttachment }) },
@@ -304,10 +445,32 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('Edit declarations shows a refused save in the dialog, which stays open', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
+      />,
+      {
+        client: client({
+          patchStateAttachment: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
+        }),
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit declarations' }));
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      await within(dialog).findByRole('button', { name: 'Save changes' }),
+    );
+    expect(await within(dialog).findByText('state store is down')).toBeInTheDocument();
+  });
+
   it('deletes a detached template behind a confirm', async () => {
     const user = userEvent.setup({ delay: null });
     const deleteStateTemplate = vi.fn().mockResolvedValue({ name: 'notes', deleted: true });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({ deleteStateTemplate }),
     });
     await user.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -321,12 +484,25 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('holds Cancel while the delete of a template runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({ deleteStateTemplate: held.write }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Delete' }));
+    await expectCancelHeld(user, 'Delete template', held);
+  });
+
   it('Upload template PUTs the parsed document', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue(templateDoc());
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const templateInput = lastFileInput(container);
     const file = new File(
@@ -345,7 +521,9 @@ describe('TemplatesTab', () => {
 
   it('Upload template is a keyboard-reachable button that says it takes a .jq file too', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, { client: client() });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client(),
+    });
     const button = await screen.findByRole('button', { name: 'Upload template' });
     expect(button).toHaveAccessibleDescription(
       'Upload takes a .json template document; select its .jq file with it to upload both.',
@@ -358,9 +536,12 @@ describe('TemplatesTab', () => {
   it('Upload template PUTs the document and the .jq file selected with it', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockResolvedValue(templateDoc());
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const document = { kind: 'state-template', name: 'notes', schema: {} };
     await user.upload(lastFileInput(container), [
@@ -385,9 +566,12 @@ describe('TemplatesTab', () => {
     const getStateTemplate = vi
       .fn()
       .mockResolvedValue({ document: templateDoc(), jq: 'def kept: 1;\n' });
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate, getStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate, getStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const document = { name: 'notes', schema: {} };
     await user.upload(
@@ -412,9 +596,12 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockRejectedValueOnce(new ApiError('template_exists', 409));
     const getStateTemplate = vi.fn().mockRejectedValue(new Error('store offline'));
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate, getStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate, getStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     await user.upload(
       lastFileInput(container),
@@ -430,9 +617,12 @@ describe('TemplatesTab', () => {
 
   it('a bad template upload surfaces a loud alert', async () => {
     const user = userEvent.setup({ delay: null });
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client(),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client(),
+      },
+    );
     await screen.findByText('State templates');
     const templateInput = lastFileInput(container);
     await user.upload(templateInput, new File(['[]'], 'notes.json', { type: 'application/json' }));
@@ -441,7 +631,7 @@ describe('TemplatesTab', () => {
 
   it('the attach form renders the template parameter schema', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([
           templateDoc({
@@ -466,9 +656,12 @@ describe('TemplatesTab', () => {
       .fn()
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockResolvedValueOnce(templateDoc());
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
       type: 'application/json',
@@ -489,9 +682,12 @@ describe('TemplatesTab', () => {
   it('a template upload clash cancelled fires no second PUT', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateTemplate = vi.fn().mockRejectedValueOnce(new ApiError('template_exists', 409));
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
       type: 'application/json',
@@ -510,9 +706,12 @@ describe('TemplatesTab', () => {
       .fn()
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(new Error('replace denied'));
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
       type: 'application/json',
@@ -531,9 +730,12 @@ describe('TemplatesTab', () => {
       .fn()
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(failureWithRoll());
-    const { container } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
       type: 'application/json',
@@ -550,7 +752,7 @@ describe('TemplatesTab', () => {
 
   it('the attach form renders the template declaration schema up front', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([
           templateDoc({
@@ -573,6 +775,7 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       {
@@ -597,9 +800,12 @@ describe('TemplatesTab', () => {
       parameters: {},
       declarations: {},
     });
-    const { queryClient } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ attachStateTemplate }),
-    });
+    const { queryClient } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ attachStateTemplate }),
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
     if (attachBtn === undefined) throw new Error('no Attach template button');
@@ -621,6 +827,7 @@ describe('TemplatesTab', () => {
     const detachStateTemplate = vi.fn().mockResolvedValue({ name: 'notes', deleted: true });
     const { queryClient } = renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: [], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -638,7 +845,9 @@ describe('TemplatesTab', () => {
 
   it('the attachments empty state action opens the attach dialog', async () => {
     const user = userEvent.setup({ delay: null });
-    renderWithFullAccess(<TemplatesTab state={detail()} />, { client: client() });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client(),
+    });
     const buttons = await screen.findAllByRole('button', { name: 'Attach template' });
     const emptyAction = buttons[1];
     if (emptyAction === undefined) throw new Error('no empty-state Attach template button');
@@ -658,10 +867,10 @@ describe('TemplatesTab detach holder preview', () => {
     summary: "preset 'welcome' version 1",
   };
 
-  it('lists what still uses the attachment and holds Detach disabled', async () => {
+  it('lists what still uses the attachment and holds Detach', async () => {
     const user = userEvent.setup({ delay: null });
     const getStateTemplateReferees = vi.fn().mockResolvedValue({ holders: [presetHolder] });
-    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({ getStateTemplateReferees }),
       projection: fullProjection(),
     });
@@ -680,7 +889,7 @@ describe('TemplatesTab detach holder preview', () => {
   it('says the check is outside the access and leaves Detach enabled without the grant', async () => {
     const user = userEvent.setup({ delay: null });
     const getStateTemplateReferees = vi.fn();
-    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({ getStateTemplateReferees }),
       projection: fullProjection({
         admin: false,
@@ -703,6 +912,31 @@ describe('TemplatesTab detach holder preview', () => {
     expect(getStateTemplateReferees).not.toHaveBeenCalled();
   });
 
+  it("says a failed re-read of the holders on the confirm's line, naming the holders", async () => {
+    const user = userEvent.setup({ delay: null });
+    const getStateTemplateReferees = vi
+      .fn()
+      .mockResolvedValueOnce({ holders: [presetHolder] })
+      .mockRejectedValue(new Error('holders down'));
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
+      client: client({ getStateTemplateReferees }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Detach' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+    refocusWindow();
+
+    expect(
+      await within(dialog).findByText("Could not refresh the holders of 'notes': holders down"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
+    ).toBeInTheDocument();
+  });
+
   it('a refusal naming holders shows its first line and lists them', async () => {
     const user = userEvent.setup({ delay: null });
     const message =
@@ -713,7 +947,7 @@ describe('TemplatesTab detach holder preview', () => {
         holders: [presetHolder],
       }),
     );
-    renderWithFullAccess(<TemplatesTab state={attached()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={attached()} />, {
       client: client({
         getStateTemplateReferees: vi.fn().mockResolvedValue({ holders: [] }),
         detachStateTemplate,
@@ -722,7 +956,8 @@ describe('TemplatesTab detach holder preview', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Detach' }));
     const dialog = await screen.findByRole('dialog');
-    await clickWhenInteractable(user, within(dialog).getByRole('button', { name: 'Detach' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Detach' });
+    await clickWhenInteractable(user, confirm);
 
     expect(
       await within(dialog).findByText(
@@ -732,7 +967,8 @@ describe('TemplatesTab detach holder preview', () => {
     expect(
       within(dialog).getByRole('link', { name: "preset 'welcome' version 1" }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Detach' })).toBeDisabled();
+    await pressHeld(confirm);
+    expect(detachStateTemplate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -744,6 +980,7 @@ describe('TemplatesTab migration program', () => {
   async function openDetach(detachStateTemplate: StubApiClient['detachStateTemplate']) {
     const view = renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client({ detachStateTemplate }) },
@@ -754,9 +991,12 @@ describe('TemplatesTab migration program', () => {
 
   /** Opens the attach dialog with the template and its path chosen. */
   async function openAttach(attachStateTemplate: StubApiClient['attachStateTemplate']) {
-    const view = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ attachStateTemplate }),
-    });
+    const view = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ attachStateTemplate }),
+      },
+    );
     const [attachBtn] = await screen.findAllByRole('button', { name: 'Attach template' });
     if (attachBtn === undefined) throw new Error('no Attach template button');
     await user.click(attachBtn);
@@ -845,9 +1085,12 @@ describe('TemplatesTab migration program', () => {
       .mockRejectedValueOnce(new ApiError('template_exists', 409))
       .mockRejectedValueOnce(narrows())
       .mockResolvedValueOnce(templateDoc({ version: 3, migrated: 2 }));
-    const { container, queryClient } = renderWithFullAccess(<TemplatesTab state={detail()} />, {
-      client: client({ putStateTemplate }),
-    });
+    const { container, queryClient } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({ putStateTemplate }),
+      },
+    );
     await screen.findByText('State templates');
     const notRefreshed = seedSchemaViews(queryClient, 'profile');
     const file = new File([JSON.stringify({ name: 'notes', schema: {} })], 'notes.json', {
@@ -906,6 +1149,7 @@ describe('TemplatesTab saved line', () => {
       });
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       {
@@ -934,6 +1178,119 @@ describe('TemplatesTab saved line', () => {
   });
 });
 
+describe('TemplatesTab late answer of a cancelled dialog', () => {
+  const user = userEvent.setup({ delay: null });
+  const tagged = { schema: { type: 'object', properties: { tag: { type: 'string' } } } };
+
+  it('an edit answered after its Cancel keeps the edit open now, and refreshes the state', async () => {
+    let land: () => void = () => undefined;
+    const patchStateAttachment = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({});
+        };
+      }),
+    );
+    const { queryClient } = renderWithFullAccess(
+      <TemplatesTab
+        writeEnds={unheldLineEnds}
+        state={detail([
+          { template: 'notes', path: ['notes'], parameters: {}, declarations: {} },
+          { template: 'flags', path: ['flags'], parameters: {}, declarations: {} },
+        ])}
+      />,
+      {
+        client: client({
+          listStateTemplates: vi
+            .fn()
+            .mockResolvedValue([
+              templateDoc({ declarations: tagged }),
+              templateDoc({ name: 'flags', declarations: tagged }),
+            ]),
+          patchStateAttachment,
+        }),
+      },
+    );
+    await screen.findByRole('link', { name: 'Open template flags' });
+    const openEdit = async (row: number): Promise<HTMLElement> => {
+      const opener = screen.getAllByRole('button', { name: 'Edit declarations' })[row];
+      if (opener === undefined) throw new Error(`no attachment row ${String(row)}`);
+      await clickWhenInteractable(user, opener);
+      return screen.findByRole('dialog');
+    };
+    const first = await openEdit(0);
+    await user.click(within(first).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(patchStateAttachment).toHaveBeenCalledOnce();
+    });
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    const second = await openEdit(1);
+    await user.type(within(second).getByRole('textbox'), 'kept');
+    const stale = seedSchemaViews(queryClient, 'profile');
+    land();
+    await waitFor(() => {
+      expect(stale()).toEqual([]);
+    });
+    expect(
+      screen.getByRole('dialog', { name: "Edit declarations of 'flags'" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('kept');
+  });
+
+  it('an attach answered after its Cancel keeps the attach open now, and says what it rewrote', async () => {
+    let land: () => void = () => undefined;
+    const attachStateTemplate = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        land = () => {
+          resolve({ state: 'profile', template: 'notes', version: 3, migrated: 2 });
+        };
+      }),
+    );
+    const { queryClient } = renderWithFullAccess(
+      <TemplatesTab writeEnds={unheldLineEnds} state={detail()} />,
+      {
+        client: client({
+          listStateTemplates: vi
+            .fn()
+            .mockResolvedValue([
+              templateDoc(),
+              templateDoc({ name: 'flags', description: 'A flags fragment' }),
+            ]),
+          attachStateTemplate,
+        }),
+      },
+    );
+    await screen.findByRole('link', { name: 'Open template flags' });
+    const openAttach = async (option: string): Promise<HTMLElement> => {
+      const [opener] = screen.getAllByRole('button', { name: 'Attach template' });
+      if (opener === undefined) throw new Error('no Attach template button');
+      await clickWhenInteractable(user, opener);
+      const dialog = await screen.findByRole('dialog');
+      await clickWhenInteractable(user, within(dialog).getByLabelText('Template'));
+      await user.click(await screen.findByRole('option', { name: option }));
+      return dialog;
+    };
+    const first = await openAttach('notes — A notes fragment');
+    await user.click(within(first).getByRole('button', { name: 'Attach' }));
+    await waitFor(() => {
+      expect(attachStateTemplate).toHaveBeenCalledOnce();
+    });
+    await user.click(within(first).getByRole('button', { name: 'Cancel' }));
+
+    await openAttach('flags — A flags fragment');
+    const stale = seedSchemaViews(queryClient, 'profile');
+    land();
+    expect(await screen.findByText('Saved. 2 records rewritten to version 3.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(stale()).toEqual([]);
+    });
+    expect(within(screen.getByRole('dialog')).getByLabelText('Template')).toHaveTextContent(
+      'flags — A flags fragment',
+    );
+  });
+});
+
 describe('TemplatesTab access', () => {
   const controls = [
     'Attach template',
@@ -958,6 +1315,7 @@ describe('TemplatesTab access', () => {
   ] as const)('draws only %s for a caller granted only its route', async (name, route, notes) => {
     renderWithFullAccess(
       <TemplatesTab
+        writeEnds={unheldLineEnds}
         state={detail([{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }])}
       />,
       { client: client(), projection: grantedProjection(route) },
@@ -973,8 +1331,34 @@ describe('TemplatesTab access', () => {
     }
   });
 
+  const ATTACH_INVITATION =
+    'Attach a template to add its structure, template jq and declarations to this state.';
+  const UPLOAD_INVITATION =
+    'Upload a template document to give states a declared structure, template jq and declarations.';
+
+  it.each([
+    ['attach', apiRoutes.put_api_states_name_attachments_template, ATTACH_INVITATION],
+    ['upload', apiRoutes.put_api_state_templates_name, UPLOAD_INVITATION],
+  ] as const)(
+    'empty tables invite a caller who may only %s to that alone',
+    async (_act, route, invitation) => {
+      renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+        client: client({ listStateTemplates: vi.fn().mockResolvedValue([]) }),
+        projection: grantedProjection(route),
+      });
+      expect(await screen.findByText(invitation)).toBeInTheDocument();
+      expect(await screen.findByText('No templates yet')).toBeInTheDocument();
+      expect(screen.getByText('No templates attached')).toBeInTheDocument();
+      for (const other of [ATTACH_INVITATION, UPLOAD_INVITATION].filter(
+        (text) => text !== invitation,
+      )) {
+        expect(screen.queryByText(other)).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('a state with no attachments offers no attach without the grant', async () => {
-    renderWithFullAccess(<TemplatesTab state={detail()} />, {
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client(),
       projection: grantedProjection(apiRoutes.put_api_state_templates_name),
     });

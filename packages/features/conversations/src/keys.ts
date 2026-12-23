@@ -1,6 +1,6 @@
 /**
  * TanStack Query keys for the conversation monitor. Each key embeds the window it
- * queries with EXCEPT the page number: both paged reads are infinite queries, so
+ * queries with EXCEPT the page cursor: both paged reads are infinite queries, so
  * their accumulated pages live under one key and only a route/thread/page-size
  * change is a new cache entry.
  */
@@ -11,7 +11,7 @@ export const conversationRoutesKey = ['conversations', 'routes'] as const;
 /** Key for the stored per-target presentation configs (the config admin surface). */
 export const conversationConfigsKey = ['conversations', 'configs'] as const;
 
-/** Key for the admin failed-delivery listing (spans every route and caller). */
+/** Key for the failed-delivery listing (spans every route the session reads). */
 export const conversationFailedMessagesKey = ['conversations', 'failed-messages'] as const;
 
 /** Key for one route's thread listing. The status/address filters are part of the

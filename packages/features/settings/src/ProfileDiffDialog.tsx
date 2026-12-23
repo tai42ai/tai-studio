@@ -75,7 +75,7 @@ export function DiffDialog({
   let body: ReactNode;
   if (diffQuery.isPending) {
     body = <Spinner label="Computing diff" />;
-  } else if (diffQuery.isError) {
+  } else if (diffQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(diffQuery.error)}
@@ -97,6 +97,7 @@ export function DiffDialog({
   return (
     <Dialog
       title={`Diff — ${name}`}
+      refreshReads={[diffQuery]}
       description="The saved profile compared with the live environment. Values are masked."
       open
       onOpenChange={(next) => {

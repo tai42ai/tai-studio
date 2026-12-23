@@ -4,31 +4,34 @@
  *
  * STATE comes from `useInbox` — the paged base from `GET /api/interactions` overlaid
  * by the tail-only SSE stream. This page renders that state (loading → skeleton,
- * settled-empty → EmptyState, otherwise the grouped list) and drives the two writes:
+ * settled-empty → EmptyState, otherwise the grouped list). The two writes:
  *
- *   - ANSWER: `answerInteraction(id, answer)` in a `useMutation`; a 409
- *     (`ApiConflictError`) surfaces the specific "already answered elsewhere" copy.
+ *   - ANSWER: each pending card's own `useAnswerInteraction` (`InboxCard`); a refusal shows
+ *     the server's text on that card.
  *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without
  *     answering it and refetches the paged base. A failed cancel keeps the dialog
- *     open with its specific, non-retryable copy — never a half-open state.
+ *     open with its specific, non-retryable copy, said under the page's header once
+ *     the dialog is gone.
  */
 import type { PageProps, StreamInteraction } from '@tai42/studio-sdk';
 import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  FailedRefreshBoundary,
   FeatureDisabled,
   featureDisabledMessage,
-  isFullProjection,
   PageHeader,
   Stack,
   useApi,
-  useCapabilities,
+  useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import { ChannelsCard } from './ChannelsCard';
 import { resolveCancelError, resolveErrorMessage } from './inbox-messages';
@@ -36,49 +39,69 @@ import { InboxList, InboxLoading } from './InboxList';
 import { inboxKey } from './keys';
 import { INBOX_PAGE_SIZE, useInbox } from './use-inbox';
 
+const WITHDRAW_SCOPE = 'withdraw question';
+
+/** The confirm that withdraws one pending ask. The withdrawn card leaves the list on the
+ *  re-read of the paged base or on the server's `interaction.removed`, whichever lands first. */
+function WithdrawQuestionDialog({
+  interactionId,
+  onFailed,
+  onClose,
+}: {
+  readonly interactionId: string;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const withdraw = useMutation({
+    mutationFn: () => api.cancelInteraction(interactionId),
+    onSuccess: () => {
+      onClose();
+      void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
+    },
+    onError: (error) => {
+      onFailed({
+        error: resolveCancelError(error),
+        scope: WITHDRAW_SCOPE,
+        about: 'withdraw the question',
+      });
+    },
+  });
+  return (
+    <ConfirmDialog
+      title="Cancel question"
+      confirmLabel="Withdraw question"
+      pendingLabel="Cancelling"
+      isPending={withdraw.isPending}
+      failure={{ error: resolveCancelError(withdraw.error), scope: WITHDRAW_SCOPE }}
+      onConfirm={() => {
+        withdraw.mutate();
+      }}
+      onClose={onClose}
+    >
+      <p style={{ margin: 0 }}>
+        Withdraw this question without answering it? The ask ends unanswered: a run that asked it
+        will not resume; a session&apos;s agent is told the question was withdrawn. This cannot be
+        undone.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
 /**
  * The interactions inbox page. The `interactions` route carries no search params,
  * so the typed props are unused; the signature keeps the page interchangeable with
  * every other shell-mounted feature page.
  */
 export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const { state } = useCapabilities();
   const inbox = useInbox();
-  const mutation = useMutation({
-    mutationFn: (vars: { id: string; answer: unknown }) =>
-      api.answerInteraction(vars.id, vars.answer),
-  });
+  const dialogs = useOpenDialog<{ readonly interaction: StreamInteraction }>();
+  const { dialog } = dialogs;
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
-  // Withdrawing a pending ask: the question awaiting the confirm is `pendingCancel`;
-  // a successful cancel closes the dialog and refetches the paged base so the
-  // withdrawn card leaves the list (the server also emits an `interaction.removed` on
-  // the tail — whichever lands first drops it). A failed cancel keeps the dialog open
-  // with its error, never a half-open confusion.
-  const [pendingCancel, setPendingCancel] = useState<StreamInteraction | null>(null);
-  const cancelMutation = useMutation({
-    mutationFn: (id: string) => api.cancelInteraction(id),
-    onSuccess: () => {
-      setPendingCancel(null);
-      void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
-    },
-  });
-  const requestCancel = (interaction: StreamInteraction): void => {
-    // Clear any prior failure so this confirm opens clean, never carrying a stale
-    // error from a different question's attempt.
-    cancelMutation.reset();
-    setPendingCancel(interaction);
-  };
-  const submit = (interaction: StreamInteraction, answer: unknown): void => {
-    mutation.mutate({ id: interaction.interaction_id, answer });
-  };
-
-  const submittingId = mutation.isPending ? mutation.variables.id : undefined;
-  const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError, mutation.error);
-  // The server list/stream are `audience`-filtered, so a scoped caller sees only the
-  // questions addressed to it; the empty-state copy reflects that per-identity feed.
-  const scoped = state.status === 'ready' && !isFullProjection(state.projection);
+  const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
   // misleading "all caught up" empty state — the error alone speaks then.
   const readFailed = inbox.streamError !== null || inbox.loadError !== null;
@@ -88,22 +111,16 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     body = <InboxLoading />;
   } else if (inbox.interactions.length === 0) {
     body = readFailed ? null : (
-      <EmptyState
-        title="No pending questions"
-        description={
-          scoped
-            ? 'Questions addressed to you appear here.'
-            : 'Questions that need your input will appear here.'
-        }
-      />
+      <EmptyState title="No pending questions" description="Questions you may see appear here." />
     );
   } else {
     body = (
       <InboxList
         interactions={inbox.interactions}
-        submittingId={submittingId}
-        onSubmit={submit}
-        onCancel={requestCancel}
+        onCancel={(interaction) => {
+          lineEnds.opened();
+          dialogs.open({ interaction });
+        }}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}
         isFetchingNextPage={inbox.isFetchingNextPage}
@@ -117,40 +134,33 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   return (
     <Stack gap={4}>
       <PageHeader eyebrow="Activity" title="Interactions" />
-      <ChannelsCard />
-      {inbox.disabled ? (
-        // The interactions store is unconfigured (terminal 501): render the muted
-        // OFF note carrying the server's remediation message, never the loud red
-        // stream error.
-        <FeatureDisabled
-          feature="Interactions"
-          message={featureDisabledMessage(inbox.streamError)}
-        />
-      ) : (
-        <>
-          {errorMessage !== null ? <ErrorState message={errorMessage} /> : null}
-          {body}
-        </>
-      )}
-      {pendingCancel !== null ? (
-        <ConfirmDialog
-          title="Cancel question"
-          confirmLabel="Withdraw question"
-          pendingLabel="Cancelling"
-          isPending={cancelMutation.isPending}
-          failure={{ error: resolveCancelError(cancelMutation.error), scope: 'withdraw question' }}
-          onConfirm={() => {
-            cancelMutation.mutate(pendingCancel.interaction_id);
-          }}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      <FailedRefreshBoundary noun="interactions" reads={[inbox.reread]}>
+        <ChannelsCard />
+        {inbox.disabled ? (
+          // The interactions store is unconfigured (terminal 501): render the muted
+          // OFF note carrying the server's remediation message, never the loud red
+          // stream error.
+          <FeatureDisabled
+            feature="Interactions"
+            message={featureDisabledMessage(inbox.streamError)}
+          />
+        ) : (
+          <>
+            {errorMessage !== null ? <ErrorState message={errorMessage} /> : null}
+            {body}
+          </>
+        )}
+      </FailedRefreshBoundary>
+      {dialog !== null ? (
+        <WithdrawQuestionDialog
+          key={dialogs.key}
+          interactionId={dialog.interaction.interaction_id}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
-            setPendingCancel(null);
+            dialogs.close(dialog);
           }}
-        >
-          <p style={{ margin: 0 }}>
-            Withdraw this question without answering it? The ask is cancelled and the run that asked
-            it will not resume. This cannot be undone.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </Stack>
   );

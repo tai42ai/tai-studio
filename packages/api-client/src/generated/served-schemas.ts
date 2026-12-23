@@ -15,31 +15,31 @@ export type AccessPolicy = z.infer<typeof accessPolicy>;
 export const overlapPolicy = z.object({ "deliver": z.enum(["one","all"]).default("one"), "running": z.enum(["continue","cancel"]).default("continue"), "settle_seconds": z.number().int().gte(0).lte(30).default(0) });
 export type OverlapPolicy = z.infer<typeof overlapPolicy>;
 
-export const replyTexts = z.object({ "error": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code_invalid": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_link_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_not_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlink_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlinked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_choice_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_could_not_receive": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_too_large": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unreadable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unsupported_type": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "slow_down": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null) }).strict();
+export const replyTexts = z.object({ "error": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code_invalid": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_link_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_not_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlink_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlinked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_choice_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_could_not_receive": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_too_large": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unreadable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unsupported_type": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "slow_down": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null) }).strict();
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
-export const apiConversationRoute = z.object({ "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "channel": z.null().default(null), "door": z.literal("api"), "execution_key": z.string().min(1), "execution_key_fingerprint": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) });
+export const apiConversationRoute = z.object({ "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type ApiConversationRoute = z.infer<typeof apiConversationRoute>;
 
-export const apiConversationRouteCreate = z.object({ "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "channel": z.null().default(null), "door": z.literal("api"), "execution_key": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) });
+export const apiConversationRouteCreate = z.object({ "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
 export type ApiConversationRouteCreate = z.infer<typeof apiConversationRouteCreate>;
 
 export const callbackSchema = z.object({ "carried_kwargs": z.record(z.string(), z.unknown()).default({}), "condition": templatedText.nullable().default(null), "expr": templatedText.nullable().default(null), "tool": z.string().default("") });
 export type CallbackSchema = z.infer<typeof callbackSchema>;
 
-export const channelConversationRoute = z.object({ "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "channel": z.string().regex(new RegExp("^[^:]*[^:\\s][^:]*$")), "door": z.literal("channel"), "execution_key": z.string().min(1), "execution_key_fingerprint": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) });
+export const channelConversationRoute = z.object({ "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type ChannelConversationRoute = z.infer<typeof channelConversationRoute>;
 
-export const channelConversationRouteCreate = z.object({ "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "channel": z.string().regex(new RegExp("^[^:]*[^:\\s][^:]*$")), "door": z.literal("channel"), "execution_key": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) });
+export const channelConversationRouteCreate = z.object({ "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteCreate = z.infer<typeof channelConversationRouteCreate>;
 
 export const channelTemplate = z.object({ "language": z.string(), "name": z.string(), "parameters": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
 export type ChannelTemplate = z.infer<typeof channelTemplate>;
 
-export const conversationRoute = z.discriminatedUnion("door", [apiConversationRoute, channelConversationRoute]);
+export const conversationRoute = z.xor([apiConversationRoute, channelConversationRoute]);
 export type ConversationRoute = z.infer<typeof conversationRoute>;
 
-export const conversationRouteCreate = z.discriminatedUnion("door", [apiConversationRouteCreate, channelConversationRouteCreate]);
+export const conversationRouteCreate = z.xor([apiConversationRouteCreate, channelConversationRouteCreate]);
 export type ConversationRouteCreate = z.infer<typeof conversationRouteCreate>;
 
 export const crontabCadence = z.object({ "day_of_month": z.string().default("*"), "day_of_week": z.string().default("*"), "hour": z.string().default("*"), "kind": z.literal("crontab").default("crontab"), "minute": z.string().default("*"), "month_of_year": z.string().default("*") }).strict();
@@ -57,8 +57,11 @@ export type SubmittedEvent = z.infer<typeof submittedEvent>;
 export const formReactionEvent = z.discriminatedUnion("kind", [fieldChangedEvent, pageAdvancedEvent, submittedEvent]);
 export type FormReactionEvent = z.infer<typeof formReactionEvent>;
 
-export const hookSubject = z.object({ "key_expr": templatedText, "kind": z.string(), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1) }).strict();
+export const hookSubject = z.object({ "key_expr": templatedText, "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type HookSubject = z.infer<typeof hookSubject>;
+
+export const sessionInput = z.object({ "attachments": z.array(z.string().min(1)).default([]), "text": z.string().nullable().default(null) }).strict();
+export type SessionInput = z.infer<typeof sessionInput>;
 
 export const stateInjection = z.object({ "into": z.string().min(1), "jq": templatedText.nullable().default(null), "params": templatedText.nullable().default(null), "template_jq": z.string().nullable().default(null) }).strict();
 export type StateInjection = z.infer<typeof stateInjection>;
@@ -72,10 +75,10 @@ export type StateAttach = z.infer<typeof stateAttach>;
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
 export type StateBinding = z.infer<typeof stateBinding>;
 
-export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "execution_key": z.string().min(1), "execution_key_fingerprint": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "tool": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) });
+export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type HookParams = z.infer<typeof hookParams>;
 
-export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "execution_key": z.string().min(1), "extras_expr": templatedText.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "tool": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) });
+export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
 export type HookRegister = z.infer<typeof hookRegister>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -96,19 +99,22 @@ export type PreviousProfileName = z.infer<typeof previousProfileName>;
 export const roleDefinition = z.object({ "allow_all": z.boolean().default(false), "base_tier": z.string().nullable().default(null), "condition": templatedText.nullable().default(null), "description": z.string(), "grants": z.record(z.string(), z.enum(["none","read","write"])), "name": z.string(), "scopes": z.array(z.string()).default([]) });
 export type RoleDefinition = z.infer<typeof roleDefinition>;
 
-export const stateSubject = z.object({ "key": z.string(), "kind": z.string(), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1) }).strict();
+export const stateSubject = z.object({ "key": z.string(), "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type StateSubject = z.infer<typeof stateSubject>;
 
-export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "execution_key": z.string().min(1).nullable().default(null), "extras_expr": templatedText.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "tool_name": z.string().min(1) }).strict();
+export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}) }).strict();
 export type ScheduleCreate = z.infer<typeof scheduleCreate>;
 
 export const scheduleRowError = z.object({ "at_iso": z.string().nullable().default(null), "message": z.string() }).strict();
 export type ScheduleRowError = z.infer<typeof scheduleRowError>;
 
-export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "tool": z.string() }).strict();
+export const scheduleListRow = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "error": scheduleRowError.nullable().default(null), "name": z.string(), "next_run_at_iso": z.string().nullable().default(null), "next_run_at_ts": z.number().nullable().default(null), "owner": z.string().min(1), "paused": z.boolean(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)), z.literal("*"), z.null()]), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
 export type ScheduleListRow = z.infer<typeof scheduleListRow>;
 
-export const scheduleRecord = z.object({ "args": z.array(z.unknown()).default([]), "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "enabled": z.boolean(), "kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().min(1), "tool": z.string().min(1) }).strict();
+export const scheduleOwnership = z.object({ "enabled": z.boolean(), "owner": z.string().min(1), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
+export type ScheduleOwnership = z.infer<typeof scheduleOwnership>;
+
+export const scheduleRecord = z.object({ "args": z.array(z.unknown()).default([]), "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]), "kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().min(1), "ownership": scheduleOwnership, "paused": z.boolean(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type ScheduleRecord = z.infer<typeof scheduleRecord>;
 
 export const settingsProfileName = z.string().regex(new RegExp("^[^@]")).min(1);
@@ -141,14 +147,15 @@ export type StateTemplateTrace = z.infer<typeof stateTemplateTrace>;
 export const stateTemplateDocument = z.object({ "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
 export type StateTemplateDocument = z.infer<typeof stateTemplateDocument>;
 
-export const targetConversationConfig = z.object({ "greeting_template": z.string().nullable().default(null), "multichannel": z.boolean().default(false), "state_binding": stateBinding.nullable().default(null), "target_kind": z.enum(["agent","tool"]), "target_name": z.string().min(1) });
+export const targetConversationConfig = z.object({ "greeting_template": z.string().nullable().default(null), "multichannel": z.boolean().default(false), "state_binding": stateBinding.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) });
 export type TargetConversationConfig = z.infer<typeof targetConversationConfig>;
 
 /** The platform constants the contract serves, read instead of re-spelled. */
 export const servedConstants = {
   "MEDIA_ID_PATTERN": "[A-Za-z0-9_-]{43}",
   "MEDIA_ROUTE_PREFIX": "/api/interactions/media/",
-  "PERSON_KIND": "person"
+  "PERSON_KIND": "person",
+  "THREAD_KIND": "thread"
 } as const;
 
 /** The conformance vectors of the platform rules a browser mirrors. */
@@ -496,7 +503,8 @@ export const servedDocumentsJson = {
   "ConversationRoute": {
     "$defs": {
       "ApiConversationRoute": {
-        "description": "The stored ``api`` routing row: the create shape plus the two server-derived fields.\n\n``callback_secret`` (present only when the row declares a ``callback_url``) signs the\ndelivery callback; it is excluded from export and re-minted per row on import, so\ncallbacks signed with the pre-import secret no longer verify.\n``execution_key_fingerprint`` is the bound key's per-mint identity: a turn matches it\nagainst the live key, so a revoke+remint of the same ``user_id`` fails closed.",
+        "additionalProperties": false,
+        "description": "The stored ``api`` routing row: the create shape plus its ownership fields and the server-derived ones.\n\n``callback_secret`` (present only when the row declares a ``callback_url``) signs the\ndelivery callback; it is excluded from export and re-minted per row on import, so\ncallbacks signed with the pre-import secret no longer verify.\n``runs_as_fingerprint`` is the bound key's per-mint identity, present where ``runs_as`` is:\na turn matches it against the live key, so a revoke+remint of the same key fails closed.",
         "properties": {
           "callback_secret": {
             "anyOf": [
@@ -559,27 +567,15 @@ export const servedDocumentsJson = {
               ]
             }
           },
-          "channel": {
-            "default": null,
-            "title": "Channel",
-            "type": "null"
-          },
           "door": {
-            "const": "api",
+            "const": "api:conversations-messages",
             "title": "Door",
             "type": "string"
           },
-          "execution_key": {
-            "description": "The api-key ``user_id`` the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes.",
-            "minLength": 1,
-            "title": "Execution Key",
-            "type": "string"
-          },
-          "execution_key_fingerprint": {
-            "description": "The bound key's per-mint identity the turn resolves against, derived server-side at create and never client-supplied.",
-            "minLength": 1,
-            "title": "Execution Key Fingerprint",
-            "type": "string"
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
           },
           "extras_expr": {
             "anyOf": [
@@ -651,6 +647,11 @@ export const servedDocumentsJson = {
               "settle_seconds": 0
             }
           },
+          "owner": {
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
           "reply_expr": {
             "anyOf": [
               {
@@ -662,13 +663,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -677,6 +678,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -684,8 +697,8 @@ export const servedDocumentsJson = {
                     "subject": {
                       "locale": null,
                       "person": null,
-                      "target_kind": "agent",
-                      "target_name": "assistant",
+                      "target_kind": "tool",
+                      "target_name": "echo",
                       "thread": "t-1"
                     },
                     "unseen": {
@@ -700,11 +713,11 @@ export const servedDocumentsJson = {
                           },
                           "origin": "client",
                           "outcome": {
-                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "answer": "This line is not available right now.",
                             "parts": null,
                             "status": "error"
                           },
-                          "target_action": "started",
+                          "target_action": "none",
                           "target_kind": "agent",
                           "target_name": "assistant"
                         }
@@ -796,6 +809,55 @@ export const servedDocumentsJson = {
             "title": "Route Name",
             "type": "string"
           },
+          "runs_as": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "title": "Runs As"
+          },
+          "runs_as_fingerprint": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The bound key's per-mint identity the turn resolves against, derived server-side at create and never client-supplied, present where ``runs_as`` is.",
+            "title": "Runs As Fingerprint"
+          },
+          "shared_with": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "const": "*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shared With"
+          },
           "start_expr": {
             "anyOf": [
               {
@@ -807,7 +869,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -818,11 +880,11 @@ export const servedDocumentsJson = {
                   "name": "sender"
                 },
                 {
-                  "gloss": "door=channel: the medium address we are texted at",
+                  "gloss": "a channel door: the medium address we are texted at",
                   "name": "our_identity"
                 },
                 {
-                  "gloss": "door=channel: the registry channel name",
+                  "gloss": "a channel door: the channel name the door carries",
                   "name": "channel"
                 },
                 {
@@ -874,7 +936,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -884,7 +946,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -909,7 +971,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -918,6 +981,32 @@ export const servedDocumentsJson = {
             "minLength": 1,
             "title": "Target Name",
             "type": "string"
+          },
+          "transferred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred At"
+          },
+          "transferred_by": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred By"
           },
           "turns_per_hour_override": {
             "anyOf": [
@@ -931,21 +1020,30 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Turns Per Hour Override"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "shared"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
+          "owner",
           "route_name",
           "target_kind",
           "target_name",
-          "execution_key",
-          "door",
-          "execution_key_fingerprint"
+          "door"
         ],
         "title": "ApiConversationRoute",
         "type": "object"
       },
       "ChannelConversationRoute": {
-        "description": "The stored ``channel`` routing row: the create shape plus the bound key's fingerprint (no callback secret).",
+        "additionalProperties": false,
+        "description": "The stored ``channel`` routing row: the create shape plus its ownership fields and its key's fingerprint.",
         "properties": {
           "callback_secret": {
             "default": null,
@@ -993,27 +1091,15 @@ export const servedDocumentsJson = {
               ]
             }
           },
-          "channel": {
-            "pattern": "^[^:]*[^:\\s][^:]*$",
-            "title": "Channel",
-            "type": "string"
-          },
           "door": {
-            "const": "channel",
+            "pattern": "^channel:[^:]*[^:\\s][^:]*$",
             "title": "Door",
             "type": "string"
           },
-          "execution_key": {
-            "description": "The api-key ``user_id`` the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes.",
-            "minLength": 1,
-            "title": "Execution Key",
-            "type": "string"
-          },
-          "execution_key_fingerprint": {
-            "description": "The bound key's per-mint identity the turn resolves against, derived server-side at create and never client-supplied.",
-            "minLength": 1,
-            "title": "Execution Key Fingerprint",
-            "type": "string"
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
           },
           "extras_expr": {
             "anyOf": [
@@ -1085,6 +1171,11 @@ export const servedDocumentsJson = {
               "settle_seconds": 0
             }
           },
+          "owner": {
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
           "reply_expr": {
             "anyOf": [
               {
@@ -1096,13 +1187,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1111,6 +1202,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -1118,8 +1221,8 @@ export const servedDocumentsJson = {
                     "subject": {
                       "locale": null,
                       "person": null,
-                      "target_kind": "agent",
-                      "target_name": "assistant",
+                      "target_kind": "tool",
+                      "target_name": "echo",
                       "thread": "t-1"
                     },
                     "unseen": {
@@ -1134,11 +1237,11 @@ export const servedDocumentsJson = {
                           },
                           "origin": "client",
                           "outcome": {
-                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "answer": "This line is not available right now.",
                             "parts": null,
                             "status": "error"
                           },
-                          "target_action": "started",
+                          "target_action": "none",
                           "target_kind": "agent",
                           "target_name": "assistant"
                         }
@@ -1230,6 +1333,55 @@ export const servedDocumentsJson = {
             "title": "Route Name",
             "type": "string"
           },
+          "runs_as": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "title": "Runs As"
+          },
+          "runs_as_fingerprint": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The bound key's per-mint identity the turn resolves against, derived server-side at create and never client-supplied, present where ``runs_as`` is.",
+            "title": "Runs As Fingerprint"
+          },
+          "shared_with": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "const": "*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Shared With"
+          },
           "start_expr": {
             "anyOf": [
               {
@@ -1241,7 +1393,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -1252,11 +1404,11 @@ export const servedDocumentsJson = {
                   "name": "sender"
                 },
                 {
-                  "gloss": "door=channel: the medium address we are texted at",
+                  "gloss": "a channel door: the medium address we are texted at",
                   "name": "our_identity"
                 },
                 {
-                  "gloss": "door=channel: the registry channel name",
+                  "gloss": "a channel door: the channel name the door carries",
                   "name": "channel"
                 },
                 {
@@ -1308,7 +1460,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -1318,7 +1470,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -1343,7 +1495,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -1352,6 +1505,32 @@ export const servedDocumentsJson = {
             "minLength": 1,
             "title": "Target Name",
             "type": "string"
+          },
+          "transferred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred At"
+          },
+          "transferred_by": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred By"
           },
           "turns_per_hour_override": {
             "anyOf": [
@@ -1365,17 +1544,24 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Turns Per Hour Override"
+          },
+          "visibility": {
+            "default": "private",
+            "enum": [
+              "private",
+              "shared"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [
+          "owner",
           "route_name",
           "target_kind",
           "target_name",
-          "execution_key",
           "door",
-          "channel",
-          "our_identity",
-          "execution_key_fingerprint"
+          "our_identity"
         ],
         "title": "ChannelConversationRoute",
         "type": "object"
@@ -1415,7 +1601,7 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
         "properties": {
           "error": {
             "anyOf": [
@@ -1626,6 +1812,21 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Slow Down"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unavailable"
           }
         },
         "title": "ReplyTexts",
@@ -1673,13 +1874,6 @@ export const servedDocumentsJson = {
       }
     },
     "description": "The validating form of a stored route row: ``.root`` is the door's variant.",
-    "discriminator": {
-      "mapping": {
-        "api": "#/$defs/ApiConversationRoute",
-        "channel": "#/$defs/ChannelConversationRoute"
-      },
-      "propertyName": "door"
-    },
     "oneOf": [
       {
         "$ref": "#/$defs/ApiConversationRoute"
@@ -1693,6 +1887,7 @@ export const servedDocumentsJson = {
   "ConversationRouteCreate": {
     "$defs": {
       "ApiConversationRouteCreate": {
+        "additionalProperties": false,
         "description": "An ``api`` route: answers by signed callback to ``callback_url`` when set, else by the poll door.",
         "properties": {
           "callback_url": {
@@ -1744,20 +1939,9 @@ export const servedDocumentsJson = {
               ]
             }
           },
-          "channel": {
-            "default": null,
-            "title": "Channel",
-            "type": "null"
-          },
           "door": {
-            "const": "api",
+            "const": "api:conversations-messages",
             "title": "Door",
-            "type": "string"
-          },
-          "execution_key": {
-            "description": "The api-key ``user_id`` the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes.",
-            "minLength": 1,
-            "title": "Execution Key",
             "type": "string"
           },
           "extras_expr": {
@@ -1841,13 +2025,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -1856,6 +2040,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -1863,8 +2059,8 @@ export const servedDocumentsJson = {
                     "subject": {
                       "locale": null,
                       "person": null,
-                      "target_kind": "agent",
-                      "target_name": "assistant",
+                      "target_kind": "tool",
+                      "target_name": "echo",
                       "thread": "t-1"
                     },
                     "unseen": {
@@ -1879,11 +2075,11 @@ export const servedDocumentsJson = {
                           },
                           "origin": "client",
                           "outcome": {
-                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "answer": "This line is not available right now.",
                             "parts": null,
                             "status": "error"
                           },
-                          "target_action": "started",
+                          "target_action": "none",
                           "target_kind": "agent",
                           "target_name": "assistant"
                         }
@@ -1975,6 +2171,20 @@ export const servedDocumentsJson = {
             "title": "Route Name",
             "type": "string"
           },
+          "runs_as": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "title": "Runs As"
+          },
           "start_expr": {
             "anyOf": [
               {
@@ -1986,7 +2196,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -1997,11 +2207,11 @@ export const servedDocumentsJson = {
                   "name": "sender"
                 },
                 {
-                  "gloss": "door=channel: the medium address we are texted at",
+                  "gloss": "a channel door: the medium address we are texted at",
                   "name": "our_identity"
                 },
                 {
-                  "gloss": "door=channel: the registry channel name",
+                  "gloss": "a channel door: the channel name the door carries",
                   "name": "channel"
                 },
                 {
@@ -2053,7 +2263,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -2063,7 +2273,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -2088,7 +2298,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -2116,14 +2327,14 @@ export const servedDocumentsJson = {
           "route_name",
           "target_kind",
           "target_name",
-          "execution_key",
           "door"
         ],
         "title": "ApiConversationRouteCreate",
         "type": "object"
       },
       "ChannelConversationRouteCreate": {
-        "description": "A ``channel`` route: answers through the registry ``channel`` at the ``our_identity`` address.",
+        "additionalProperties": false,
+        "description": "A ``channel`` route: answers through its ``channel:<name>`` door at the ``our_identity`` address.",
         "properties": {
           "callback_url": {
             "default": null,
@@ -2166,20 +2377,9 @@ export const servedDocumentsJson = {
               ]
             }
           },
-          "channel": {
-            "pattern": "^[^:]*[^:\\s][^:]*$",
-            "title": "Channel",
-            "type": "string"
-          },
           "door": {
-            "const": "channel",
+            "pattern": "^channel:[^:]*[^:\\s][^:]*$",
             "title": "Door",
-            "type": "string"
-          },
-          "execution_key": {
-            "description": "The api-key ``user_id`` the turn runs AS; its live stored grants authorize the agent run or tool dispatch and every tool call the turn makes.",
-            "minLength": 1,
-            "title": "Execution Key",
             "type": "string"
           },
           "extras_expr": {
@@ -2263,13 +2463,13 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the started run's result (the SUCCESS shape) the route maps to the participant reply; null when the run asked its caller instead of finishing",
+              "blurb": "a tool target: the started run's result (the SUCCESS shape) the route maps to the participant reply, null when the run asked its caller instead of finishing; an agent or a session target: each message.final sent to the address, {text, structured?}",
               "label": "reply expression",
               "language": "jq",
               "returns": "the reply: null (silent), a string, or a list of answer parts",
               "variables": [
                 {
-                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; null when an out-of-band delivery's originating record has aged out",
+                  "blurb": "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out",
                   "name": "turn",
                   "sample": {
                     "id": "m-1",
@@ -2278,6 +2478,18 @@ export const servedDocumentsJson = {
                       "kind": "message",
                       "source": "chat-line"
                     },
+                    "lines": [
+                      {
+                        "attachments": [],
+                        "content": "show the status",
+                        "role": "user"
+                      },
+                      {
+                        "attachments": [],
+                        "content": "This line is not available right now.",
+                        "role": "assistant"
+                      }
+                    ],
                     "reply_window": {
                       "closes_at": "2026-01-02T09:30:00Z",
                       "state": "open"
@@ -2285,8 +2497,8 @@ export const servedDocumentsJson = {
                     "subject": {
                       "locale": null,
                       "person": null,
-                      "target_kind": "agent",
-                      "target_name": "assistant",
+                      "target_kind": "tool",
+                      "target_name": "echo",
                       "thread": "t-1"
                     },
                     "unseen": {
@@ -2301,11 +2513,11 @@ export const servedDocumentsJson = {
                           },
                           "origin": "client",
                           "outcome": {
-                            "answer": "Sorry, something went wrong handling your message. Please try again.",
+                            "answer": "This line is not available right now.",
                             "parts": null,
                             "status": "error"
                           },
-                          "target_action": "started",
+                          "target_action": "none",
                           "target_kind": "agent",
                           "target_name": "assistant"
                         }
@@ -2397,6 +2609,20 @@ export const servedDocumentsJson = {
             "title": "Route Name",
             "type": "string"
           },
+          "runs_as": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The api key the turn runs AS; its live stored grants authorize the tool dispatch or the session's input and every tool call the turn makes. Required with access control on, refused with it off, where the turn runs as the deployment.",
+            "title": "Runs As"
+          },
           "start_expr": {
             "anyOf": [
               {
@@ -2408,7 +2634,7 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "x-tai42-expression": {
-              "blurb": "the inbound turn payload the route maps to the started run's kwargs",
+              "blurb": "the inbound turn payload the route maps to the started run's kwargs on a tool target, or to the session's input on an agent or a session target",
               "keys": [
                 {
                   "gloss": "the inbound message text",
@@ -2419,11 +2645,11 @@ export const servedDocumentsJson = {
                   "name": "sender"
                 },
                 {
-                  "gloss": "door=channel: the medium address we are texted at",
+                  "gloss": "a channel door: the medium address we are texted at",
                   "name": "our_identity"
                 },
                 {
-                  "gloss": "door=channel: the registry channel name",
+                  "gloss": "a channel door: the channel name the door carries",
                   "name": "channel"
                 },
                 {
@@ -2475,7 +2701,7 @@ export const servedDocumentsJson = {
                   "name": "superseded"
                 },
                 {
-                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}",
+                  "gloss": "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id",
                   "name": "turn"
                 },
                 {
@@ -2485,7 +2711,7 @@ export const servedDocumentsJson = {
               ],
               "label": "start expression",
               "language": "jq",
-              "returns": "the JSON object dispatched as the started run's kwargs; null starts nothing",
+              "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
                   "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
@@ -2510,7 +2736,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -2538,9 +2765,7 @@ export const servedDocumentsJson = {
           "route_name",
           "target_kind",
           "target_name",
-          "execution_key",
           "door",
-          "channel",
           "our_identity"
         ],
         "title": "ChannelConversationRouteCreate",
@@ -2581,7 +2806,7 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
         "properties": {
           "error": {
             "anyOf": [
@@ -2792,6 +3017,21 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Slow Down"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Unavailable"
           }
         },
         "title": "ReplyTexts",
@@ -2839,13 +3079,6 @@ export const servedDocumentsJson = {
       }
     },
     "description": "The published, validating form of a route create: ``.root`` is the door's variant.",
-    "discriminator": {
-      "mapping": {
-        "api": "#/$defs/ApiConversationRouteCreate",
-        "channel": "#/$defs/ChannelConversationRouteCreate"
-      },
-      "propertyName": "door"
-    },
     "oneOf": [
       {
         "$ref": "#/$defs/ApiConversationRouteCreate"
@@ -2964,7 +3197,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -2982,6 +3216,35 @@ export const servedDocumentsJson = {
           "key_expr"
         ],
         "title": "HookSubject",
+        "type": "object"
+      },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
         "type": "object"
       },
       "StateAttach": {
@@ -3323,7 +3586,8 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "The stored hook record: :class:`HookRegister` plus the server-derived ``execution_key_fingerprint``.\n\nManagers persist this shape, never the request body.",
+    "additionalProperties": false,
+    "description": "The stored hook record: :class:`HookRegister` plus its ownership fields.\n\n``owner`` and the sharing fields are the platform's, never a request body's;\n``runs_as_fingerprint`` is server-derived at bind. Managers persist this shape, never\nthe request body.",
     "properties": {
       "cancel_expr": {
         "anyOf": [
@@ -3378,17 +3642,10 @@ export const servedDocumentsJson = {
           "returns": "truthy to proceed; a falsy result gates the surface's action off"
         }
       },
-      "execution_key": {
-        "description": "The api-key ``user_id`` the hook fires as; its live stored grants authorize every tool call the fire makes.",
-        "minLength": 1,
-        "title": "Execution Key",
-        "type": "string"
-      },
-      "execution_key_fingerprint": {
-        "description": "The bound key's per-mint identity, derived server-side at bind and never client-supplied. The fire matches it against the live key, so a revoke+remint of the same ``user_id`` fails closed.",
-        "minLength": 1,
-        "title": "Execution Key Fingerprint",
-        "type": "string"
+      "enabled": {
+        "default": true,
+        "title": "Enabled",
+        "type": "boolean"
       },
       "extras_expr": {
         "anyOf": [
@@ -3426,9 +3683,25 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
       "name": {
         "minLength": 1,
         "title": "Name",
+        "type": "string"
+      },
+      "owner": {
+        "minLength": 1,
+        "title": "Owner",
         "type": "string"
       },
       "resume_expr": {
@@ -3466,6 +3739,55 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "runs_as": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The api key the hook fires as; its live stored grants authorize every tool call the fire makes. Required with access control on, refused with it off, where the hook fires as the deployment.",
+        "title": "Runs As"
+      },
+      "runs_as_fingerprint": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The bound key's per-mint identity, derived server-side at bind and never client-supplied, present where ``runs_as`` is. The fire matches it against the live key, so a revoke+remint of the same key fails closed.",
+        "title": "Runs As Fingerprint"
+      },
+      "shared_with": {
+        "anyOf": [
+          {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          {
+            "const": "*",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Shared With"
       },
       "start_expr": {
         "anyOf": [
@@ -3525,9 +3847,18 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
-      "tool": {
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       },
       "tool_kwargs": {
@@ -3540,14 +3871,49 @@ export const servedDocumentsJson = {
         "minLength": 1,
         "title": "Topic",
         "type": "string"
+      },
+      "transferred_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transferred At"
+      },
+      "transferred_by": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transferred By"
+      },
+      "visibility": {
+        "default": "private",
+        "enum": [
+          "private",
+          "shared"
+        ],
+        "title": "Visibility",
+        "type": "string"
       }
     },
     "required": [
+      "owner",
       "name",
       "topic",
-      "tool",
-      "execution_key",
-      "execution_key_fingerprint"
+      "target_kind",
+      "target_name"
     ],
     "title": "HookParams",
     "type": "object"
@@ -3577,7 +3943,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -3595,6 +3962,35 @@ export const servedDocumentsJson = {
           "key_expr"
         ],
         "title": "HookSubject",
+        "type": "object"
+      },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
         "type": "object"
       },
       "StateAttach": {
@@ -3936,7 +4332,8 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\nA hook is a parkable-driving door: it carries the four :class:`ParkableDoorMixin`\njqs (``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr``\nact on the run's parked interactions; ``extras_expr`` builds the started run's extras),\neach evaluated over the event payload with the run's parked interactions bound as\n``$parked``.\n\n``execution_key_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field.",
+    "additionalProperties": false,
+    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.",
     "properties": {
       "cancel_expr": {
         "anyOf": [
@@ -3991,12 +4388,6 @@ export const servedDocumentsJson = {
           "returns": "truthy to proceed; a falsy result gates the surface's action off"
         }
       },
-      "execution_key": {
-        "description": "The api-key ``user_id`` the hook fires as; its live stored grants authorize every tool call the fire makes.",
-        "minLength": 1,
-        "title": "Execution Key",
-        "type": "string"
-      },
       "extras_expr": {
         "anyOf": [
           {
@@ -4032,6 +4423,17 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "name": {
         "minLength": 1,
@@ -4073,6 +4475,20 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "runs_as": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The api key the hook fires as; its live stored grants authorize every tool call the fire makes. Required with access control on, refused with it off, where the hook fires as the deployment.",
+        "title": "Runs As"
       },
       "start_expr": {
         "anyOf": [
@@ -4132,9 +4548,18 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
-      "tool": {
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       },
       "tool_kwargs": {
@@ -4152,8 +4577,8 @@ export const servedDocumentsJson = {
     "required": [
       "name",
       "topic",
-      "tool",
-      "execution_key"
+      "target_kind",
+      "target_name"
     ],
     "title": "HookRegister",
     "type": "object"
@@ -4223,7 +4648,8 @@ export const servedDocumentsJson = {
       "target_kind": {
         "enum": [
           "agent",
-          "tool"
+          "tool",
+          "session"
         ],
         "title": "Target Kind",
         "type": "string"
@@ -4584,7 +5010,7 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the validating view).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): on an AGENT base it is baked into the run tool's ``response_format``\nso the agent FORCES a structured output matching it; on a plain tool it is\nadvertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
+    "description": "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
     "properties": {
       "base_tool": {
         "title": "Base Tool",
@@ -5432,7 +5858,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -5495,6 +5921,35 @@ export const servedDocumentsJson = {
           "every"
         ],
         "title": "IntervalCadence",
+        "type": "object"
+      },
+      "SessionInput": {
+        "additionalProperties": false,
+        "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
+        "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Text"
+          }
+        },
+        "title": "SessionInput",
         "type": "object"
       },
       "StateAttach": {
@@ -5687,7 +6142,8 @@ export const servedDocumentsJson = {
           "target_kind": {
             "enum": [
               "agent",
-              "tool"
+              "tool",
+              "session"
             ],
             "title": "Target Kind",
             "type": "string"
@@ -5872,7 +6328,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "Create a schedule that runs ``tool_name`` on ``cadence``, or once now when no cadence is given.\n\n``tool_kwargs`` are the arguments each fire passes to the tool, the tool's alone and forwarded\nuntouched — a tool whose OWN argument is named ``subject`` carries it here like any argument.\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the tool, its arguments and the cadence.\n\nA schedule is a parkable-driving door: it carries the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the run's\nparked interactions; ``extras_expr`` builds the started run's extras), each evaluated over the\nfired tool's arguments with the run's parked interactions bound as ``$parked``. Any contract jq\nneeds an ``execution_key`` (the api-key ``user_id`` the recurring fire runs as, so a park it\nraises can be rebound and resumed under that authority).",
+    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments and the cadence.",
     "properties": {
       "cadence": {
         "anyOf": [
@@ -5898,7 +6354,7 @@ export const servedDocumentsJson = {
           }
         ],
         "default": null,
-        "description": "The cadence; none runs the tool once now.",
+        "description": "The cadence; none fires the target once now.",
         "title": "Cadence"
       },
       "cancel_expr": {
@@ -5937,20 +6393,6 @@ export const servedDocumentsJson = {
           ]
         }
       },
-      "execution_key": {
-        "anyOf": [
-          {
-            "minLength": 1,
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "The api-key user_id a contract-bearing recurring fire runs as (required with any contract jq).",
-        "title": "Execution Key"
-      },
       "extras_expr": {
         "anyOf": [
           {
@@ -5987,6 +6429,18 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "input": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionInput"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The input each fire delivers to a session or agent."
+      },
       "resume_expr": {
         "anyOf": [
           {
@@ -6022,6 +6476,20 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "runs_as": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The api key every fire of a recurring schedule runs as: required with access control on, refused with it off, where the schedule runs as the deployment. A run-once schedule carries none and runs as its caller.",
+        "title": "Runs As"
       },
       "schedule_name": {
         "anyOf": [
@@ -6094,21 +6562,31 @@ export const servedDocumentsJson = {
         ],
         "default": null
       },
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "description": "The base tool, the session's id or the agent template's name.",
+        "minLength": 1,
+        "title": "Target Name",
+        "type": "string"
+      },
       "tool_kwargs": {
         "additionalProperties": true,
         "default": {},
         "title": "Tool Kwargs",
         "type": "object"
-      },
-      "tool_name": {
-        "description": "The base tool to run.",
-        "minLength": 1,
-        "title": "Tool Name",
-        "type": "string"
       }
     },
     "required": [
-      "tool_name"
+      "target_kind",
+      "target_name"
     ],
     "title": "ScheduleCreate",
     "type": "object"
@@ -6117,7 +6595,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -6211,7 +6689,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
+    "description": "One row of the schedule listing: no arguments, no kwargs.\n\n``paused`` is the owner's pause; ``enabled``, ``owner``, ``visibility``, ``shared_with``,\n``runs_as``, ``runs_as_fingerprint``, ``transferred_by`` and ``transferred_at`` are the\nschedule's ownership fields; the ``runs_as`` pair is absent on a schedule that runs as no key.\n``next_run_at_ts`` is the next run's POSIX timestamp, ``None`` when the schedule has no next\nrun (``0.0`` is a timestamp like any other). ``next_run_at_iso`` is derived from it, the UTC\nISO-8601 form or ``None``: a row is built without it, and a given value that disagrees with\nthe timestamp is refused.",
     "properties": {
       "cadence": {
         "discriminator": {
@@ -6274,16 +6752,116 @@ export const servedDocumentsJson = {
         "default": null,
         "title": "Next Run At Ts"
       },
-      "tool": {
-        "title": "Tool",
+      "owner": {
+        "minLength": 1,
+        "title": "Owner",
+        "type": "string"
+      },
+      "paused": {
+        "title": "Paused",
+        "type": "boolean"
+      },
+      "runs_as": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Runs As"
+      },
+      "runs_as_fingerprint": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Runs As Fingerprint"
+      },
+      "shared_with": {
+        "anyOf": [
+          {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "const": "*",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Shared With"
+      },
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "title": "Target Name",
+        "type": "string"
+      },
+      "transferred_at": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transferred At"
+      },
+      "transferred_by": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Transferred By"
+      },
+      "visibility": {
+        "enum": [
+          "private",
+          "shared"
+        ],
+        "title": "Visibility",
         "type": "string"
       }
     },
     "required": [
       "name",
-      "tool",
+      "target_kind",
+      "target_name",
       "cadence",
-      "enabled"
+      "paused",
+      "enabled",
+      "owner",
+      "visibility",
+      "shared_with"
     ],
     "title": "ScheduleListRow",
     "type": "object"
@@ -6292,7 +6870,7 @@ export const servedDocumentsJson = {
     "$defs": {
       "CrontabCadence": {
         "additionalProperties": false,
-        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week).",
+        "description": "Fire on a five-field crontab (minute, hour, day of month, month, day of week), its fields matched in UTC.",
         "properties": {
           "day_of_month": {
             "default": "*",
@@ -6356,10 +6934,87 @@ export const servedDocumentsJson = {
         ],
         "title": "IntervalCadence",
         "type": "object"
+      },
+      "ScheduleOwnership": {
+        "additionalProperties": false,
+        "description": "The ownership fields a schedule's store holds beside its definition.\n\nThe record's ``runs_as`` key and its fingerprint ride its job kwargs, where its fire reads\nthem; :class:`OwnedSchedule` is the two together.",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "owner": {
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
+          "shared_with": {
+            "anyOf": [
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "const": "*",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared With"
+          },
+          "transferred_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred At"
+          },
+          "transferred_by": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Transferred By"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "shared"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "visibility",
+          "enabled",
+          "shared_with"
+        ],
+        "title": "ScheduleOwnership",
+        "type": "object"
       }
     },
     "additionalProperties": false,
-    "description": "One exported or imported schedule: the durable definition, never runtime state.",
+    "description": "One exported or imported schedule: the durable definition and its ownership, never runtime state.",
     "properties": {
       "args": {
         "default": [],
@@ -6385,10 +7040,6 @@ export const servedDocumentsJson = {
         ],
         "title": "Cadence"
       },
-      "enabled": {
-        "title": "Enabled",
-        "type": "boolean"
-      },
       "kwargs": {
         "additionalProperties": true,
         "default": {},
@@ -6401,18 +7052,36 @@ export const servedDocumentsJson = {
         "title": "Name",
         "type": "string"
       },
-      "tool": {
-        "description": "The name of the tool the schedule fires.",
+      "ownership": {
+        "$ref": "#/$defs/ScheduleOwnership"
+      },
+      "paused": {
+        "title": "Paused",
+        "type": "boolean"
+      },
+      "target_kind": {
+        "enum": [
+          "agent",
+          "tool",
+          "session"
+        ],
+        "title": "Target Kind",
+        "type": "string"
+      },
+      "target_name": {
+        "description": "The tool, session or agent template the schedule fires.",
         "minLength": 1,
-        "title": "Tool",
+        "title": "Target Name",
         "type": "string"
       }
     },
     "required": [
       "name",
-      "tool",
+      "target_kind",
+      "target_name",
       "cadence",
-      "enabled"
+      "paused",
+      "ownership"
     ],
     "title": "ScheduleRecord",
     "type": "object"
@@ -8437,7 +9106,7 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "Per-target configuration for the conversation bridge, keyed by ``(target_kind, target_name)``.\n\nThe key names the agent or tool an inbound turn is routed to.\n``multichannel`` opts the target into person linking; ``greeting_template`` is the\nfirst-contact greeting, which may reference at most the ``{pairing_code}`` placeholder\n(minted at greeting time). The row carries no server-derived fields, so it IS its own\ncreate payload — no Create/stored split. An unknown ``{...}`` placeholder is refused so\na typo cannot render literally; a blank template string is refused, because ``None`` is\nthe explicit spelling for \"no greeting\". Frozen.",
+    "description": "Per-target configuration for the conversation bridge, keyed by ``(target_kind, target_name)``.\n\nThe key names the agent template, session or tool an inbound turn is routed to.\n``multichannel`` opts the target into person linking; ``greeting_template`` is the\nfirst-contact greeting, which may reference at most the ``{pairing_code}`` placeholder\n(minted at greeting time). The row carries no server-derived fields, so it IS its own\ncreate payload — no Create/stored split. An unknown ``{...}`` placeholder is refused so\na typo cannot render literally; a blank template string is refused, because ``None`` is\nthe explicit spelling for \"no greeting\". Frozen.",
     "properties": {
       "greeting_template": {
         "anyOf": [
@@ -8470,7 +9139,8 @@ export const servedDocumentsJson = {
       "target_kind": {
         "enum": [
           "agent",
-          "tool"
+          "tool",
+          "session"
         ],
         "title": "Target Kind",
         "type": "string"

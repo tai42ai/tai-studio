@@ -1,7 +1,8 @@
 /**
  * The array field renderer. Each item is a nested {@link FieldNode}; edits map
- * the list to a new array (add appends a seeded item, remove filters by index).
- * The whole list re-renders as one controlled value, so index keys are correct.
+ * the list to a new array (add appends a seeded item, remove drops the item).
+ * An item's own field state (an upload in flight, a draft) stays with it when an earlier
+ * item leaves.
  *
  * `words` carries the field's own list words (a root field's only): `noItems` the
  * empty-list line, `itemLabel` each item's label (`{n}` the item's number), `removeItem`
@@ -18,6 +19,7 @@ import { defaultValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
+import { useListRows } from './list-rows';
 import { useSeedingAction } from './seeding-action';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
@@ -49,19 +51,18 @@ export function ArrayField({
   const removeWord = words?.removeItem ?? 'Remove';
   const itemLabel = (index: number): string =>
     (words?.itemLabel ?? 'Item {n}').split('{n}').join(String(index + 1));
-  const list = Array.isArray(value) ? (value as unknown[]) : [];
+  const list = listOf(value);
+  const listRows = useListRows<unknown>(list, onChange);
+
   const add = useSeedingAction(items);
   const addItem = (): void => {
     const item = add.seed(() => newItemValue(items, root));
-    if (item.ok) onChange([...list, item.value]);
+    if (item.ok) listRows.add(item.value);
   };
-  const removeItem = (index: number): void => {
-    onChange(list.filter((_, position) => position !== index));
-  };
-  const setItem = (index: number, next: unknown): void => {
-    onChange(list.map((item, position) => (position === index ? next : item)));
-  };
-  const changeFor = useKeyedCallbacks<number, unknown>(setItem, list.keys());
+  const changeFor = useKeyedCallbacks<number, unknown>(
+    listRows.set,
+    listRows.rows.map((row) => row.id),
+  );
 
   return (
     <FieldGroup
@@ -73,20 +74,15 @@ export function ArrayField({
       {list.length === 0 ? (
         <span className="tai-field-hint">{words?.noItems ?? 'No items'}</span>
       ) : null}
-      {list.map((item, index) => (
-        <div
-          // Index keys are correct here: items have no stable identity and the
-          // whole list re-renders as one controlled value on every edit.
-          key={index}
-          className="tai-row"
-        >
+      {listRows.rows.map(({ id, item }, index) => (
+        <div key={id} className="tai-row">
           {/* The item takes the row's spare width; the Remove button keeps its own. */}
           <div style={{ flex: 1 }}>
             <FieldNode
               schema={items}
               root={root}
               value={item}
-              onChange={changeFor(index)}
+              onChange={changeFor(id)}
               path={`${path}[${String(index)}]`}
               label={itemLabel(index)}
               required
@@ -95,11 +91,12 @@ export function ArrayField({
             />
           </div>
           <Button
+            ref={listRows.removeRef(id)}
             type="button"
             variant="secondary"
             aria-label={`${removeWord} ${itemLabel(index)}`}
             onClick={() => {
-              removeItem(index);
+              listRows.remove(id);
             }}
           >
             <CloseIcon />
@@ -108,12 +105,16 @@ export function ArrayField({
         </div>
       ))}
       <div>
-        <Button type="button" variant="secondary" onClick={addItem}>
+        <Button ref={listRows.addRef} type="button" variant="secondary" onClick={addItem}>
           {words?.addItem ?? 'Add item'}
         </Button>
       </div>
     </FieldGroup>
   );
+}
+
+function listOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? (value as unknown[]) : [];
 }
 
 function newItemValue(schema: JsonSchema, root: JsonSchema): unknown {

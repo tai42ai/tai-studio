@@ -2,7 +2,8 @@
  * The per-role grant editor: a tri-state selector per GRANTABLE feature group, the
  * groups no per-role level governs listed read-only below, and a Save that persists
  * the draft grant map via `updateRole`. Keyed by role name in the parent, so
- * switching roles remounts and re-seeds the draft from the selected role's grants.
+ * switching roles remounts and re-seeds the draft from the selected role's grants; a save
+ * refused after that is said on the page's line.
  *
  * A change to THIS role's stored grants — its own save, or an external rollback —
  * re-seeds the draft DURING RENDER (React's adjust-state-on-prop-change pattern)
@@ -17,8 +18,9 @@ import {
   ErrorState,
   Field,
   RadioGroup,
-  Spinner,
   useApi,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -64,11 +66,14 @@ export function RoleGrantEditor({
   grantableGroups,
   levelFreeGroups,
   disabled,
+  lineEnds,
 }: {
   readonly role: RoleBody;
   readonly grantableGroups: readonly FeatureGroup[];
   readonly levelFreeGroups: readonly FeatureGroup[];
   readonly disabled: boolean;
+  /** The page's line of a save refused once this editor is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -85,15 +90,24 @@ export function RoleGrantEditor({
     setDraft(effectiveLevelsOf(role.grants, grantableTags));
   }
 
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const save = useMutation({
     mutationFn: (grants: RoleGrants) => api.updateRole(role.name, { grants }),
     onSuccess: (updated) => {
-      // The saved body is the new baseline: re-seed the draft so the dirty check
-      // clears at once rather than waiting on the list refetch, and refresh the
-      // list (the effective-access view reads the same key).
-      setDraft(effectiveLevelsOf(updated.grants, grantableTags));
+      // The reply is the role as stored: it stands in the list at once, so a pick made after it
+      // is an edit over it, however the list's re-read ends.
+      queryClient.setQueryData<RoleBody[]>(rolesKey, (roles) =>
+        roles?.map((listed) => (listed.name === updated.name ? updated : listed)),
+      );
       void queryClient.invalidateQueries({ queryKey: rolesKey });
       void queryClient.invalidateQueries({ queryKey: roleVersionsKey(role.name) });
+    },
+    onError: (error) => {
+      failedOnceGone({
+        error,
+        scope: 'save grants',
+        about: `save the grants of role ${role.name}`,
+      });
     },
   });
 
@@ -158,12 +172,14 @@ export function RoleGrantEditor({
           <Button
             type="button"
             variant="primary"
-            disabled={!dirty || save.isPending}
+            disabled={!dirty}
             onClick={() => {
+              lineEnds.opened();
               save.mutate(draft);
             }}
+            pending={save.isPending}
+            pendingLabel="Saving"
           >
-            {save.isPending ? <Spinner label="Saving" /> : null}
             Save grants
           </Button>
         </div>

@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ConsumersTab } from './ConsumersTab';
-import { renderWithProviders } from './test-utils';
+import { expectInScrollRegion, renderWithProviders } from './test-utils';
 
 const state = {
   name: 'profile',
@@ -45,6 +45,15 @@ describe('ConsumersTab', () => {
     expect(screen.getByText('supplies kind person')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open hook notify' }));
     expect(navigate).toHaveBeenCalledWith('hooks', {});
+  });
+
+  it('scrolls the table in its own named region', async () => {
+    renderWithProviders(<ConsumersTab state={state} />, {
+      client: {
+        stateConsumers: vi.fn().mockResolvedValue([row({ kind: 'hook', name: 'notify' })]),
+      },
+    });
+    expectInScrollRegion(await screen.findByRole('table'), 'Consumers');
   });
 
   it('opens a plugin-path link through the plugin navigator', async () => {
@@ -125,7 +134,7 @@ describe('ConsumersTab', () => {
     renderWithProviders(<ConsumersTab state={state} />, {
       client: {
         stateConsumers: vi.fn().mockResolvedValue([
-          row({ kind: 'agent', name: 'noodle', detail: 'names a state_* builtin' }),
+          row({ kind: 'relay', name: 'noodle', detail: 'names a state_* builtin' }),
           row({
             kind: 'report',
             name: 'bare',

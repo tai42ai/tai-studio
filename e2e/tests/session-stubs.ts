@@ -23,19 +23,17 @@ export interface RouteReach {
   readonly methods: readonly string[];
 }
 
-/** The owner a key session is bound to: the live owner claim, or one named after the key. */
+/** The user id of the key a {@link keySession} signs in with, whatever the stack's own identity is. */
+export const SESSION_KEY_ID = 'e2e-session-key';
+
+/** The owner a key session is bound to: the live owner claim, or one named after the live identity. */
 function ownerOf(live: LiveSession): string {
   return live.owner_user_id ?? `${live.user_id}-owner`;
 }
 
-/** An access-checked key session: the boot's key with an owner claim, that owner its principal. */
+/** An access-checked key session: the key {@link SESSION_KEY_ID} with an owner claim, that owner its principal. */
 export function keySession(live: LiveSession): SessionFields {
-  const owner = ownerOf(live);
-  return {
-    access_control_enabled: true,
-    owner_user_id: owner,
-    principal: { user_id: owner, display_name: owner, kind: 'human' },
-  };
+  return { ...actingAsSession(ownerOf(live))(), user_id: SESSION_KEY_ID };
 }
 
 /** An access-checked account session: no owner claim, the account itself the principal. */
@@ -47,9 +45,18 @@ export function accountSession(live: LiveSession): SessionFields {
   };
 }
 
-/** A deployment with access control off: every session is the fill identity. */
+/** An access-checked key session acting as `owner`, so the rows a case serves as `owner`'s are its own. */
+export function actingAsSession(owner: string): () => SessionFields {
+  return () => ({
+    access_control_enabled: true,
+    owner_user_id: owner,
+    principal: { user_id: owner, display_name: owner, kind: 'human' },
+  });
+}
+
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffSession(): SessionFields {
-  return { access_control_enabled: false, user_id: '__no_auth__' };
+  return { access_control_enabled: false, user_id: 'deployment' };
 }
 
 /**
@@ -61,12 +68,11 @@ export function scopedKeySession(
   reach: readonly RouteReach[],
   owner = `${userId}-owner`,
 ): (live: LiveSession) => SessionFields {
+  const acting = actingAsSession(owner);
   return (live) => ({
-    access_control_enabled: true,
+    ...acting(),
     admin: false,
     user_id: userId,
-    owner_user_id: owner,
-    principal: { user_id: owner, display_name: owner, kind: 'human' },
     routes: [...live.routes, ...reach],
   });
 }
@@ -150,13 +156,21 @@ export async function stubRead(
   );
 }
 
+/** A write's refusal: its status and its error body, its code and the request member it names among it. */
+interface WriteRefusal {
+  readonly status: number;
+  readonly error: string;
+  readonly code?: string;
+  readonly field?: string;
+}
+
 /** Answer every `method` request whose path `matches` with `answer`: a success body in the
- * envelope, or a refusal with its status. */
+ * envelope, or a refusal with its status and its body. */
 export async function serveWrite(
   page: Page,
   method: string,
   matches: (pathname: string) => boolean,
-  answer: { readonly data: unknown } | { readonly status: number; readonly error: string },
+  answer: { readonly data: unknown } | WriteRefusal,
 ): Promise<void> {
   await page.route(
     (url) => matches(url.pathname),
@@ -165,8 +179,12 @@ export async function serveWrite(
         await route.fallback();
         return;
       }
-      if ('data' in answer) await route.fulfill({ json: { data: answer.data } });
-      else await route.fulfill({ status: answer.status, json: { error: answer.error } });
+      if ('data' in answer) {
+        await route.fulfill({ json: { data: answer.data } });
+        return;
+      }
+      const { status, ...body } = answer;
+      await route.fulfill({ status, json: body });
     },
   );
 }

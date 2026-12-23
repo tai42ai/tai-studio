@@ -3,7 +3,8 @@
  * loud failure, the 403/404 capability boundaries, the empty state, the rows, and
  * create / edit / delete behind the confirm — mirroring the route table's coverage.
  */
-import { ApiError } from '@tai42/api-client';
+import { ApiError, type MeProjection, type TargetConversationConfig } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import {
   agentListing,
   fullProjection,
   makeConfig,
+  PageWriteEnds,
   pickOption,
   renderWithProviders,
   scopedProjection,
@@ -20,15 +22,49 @@ import {
 } from './test-utils';
 
 function renderTable(client: StubApiClient) {
-  return renderWithProviders(<ConfigsTable />, { client });
+  return renderWithProviders(
+    <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+    { client },
+  );
 }
 
 /** Render the table under a full (admin) projection, so its write affordances show. */
 function renderCrud(client: StubApiClient) {
-  return renderWithProviders(<ConfigsTable />, { client, projection: fullProjection() });
+  return renderWithProviders(
+    <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+    { client, projection: fullProjection() },
+  );
 }
 
 describe('ConfigsTable', () => {
+  it("keeps the configs over a failed re-read, said on the screen's line", async () => {
+    renderTable({
+      listConversationConfigs: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeConfig()], total: 1 })
+        .mockRejectedValue(new ApiError('configs down', 502)),
+    });
+    const table = await screen.findByTestId('conversation-configs-table');
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: configs down'),
+    ).toBeInTheDocument();
+    expect(within(table).getByText('agent: assistant')).toBeInTheDocument();
+  });
+
+  it('reads a 403 on a re-read as the capability boundary, never the line', async () => {
+    renderTable({
+      listConversationConfigs: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [makeConfig()], total: 1 })
+        .mockRejectedValue(new ApiError('forbidden', 403)),
+    });
+    await screen.findByTestId('conversation-configs-table');
+    refocusWindow();
+    expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
   it('shows a skeleton while the configs load', () => {
     renderTable({ listConversationConfigs: vi.fn().mockReturnValue(new Promise(() => undefined)) });
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
@@ -153,7 +189,7 @@ describe('ConfigsTable — CRUD', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Create config' }));
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     // The card button and the dialog's submit share a label; scope to the dialog.
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(dialog.getByRole('button', { name: 'Create config' }));
@@ -190,6 +226,33 @@ describe('ConfigsTable — CRUD', () => {
 
     expect(await screen.findByText('A target name is required.')).toBeInTheDocument();
     expect(setConversationConfig).not.toHaveBeenCalled();
+  });
+
+  it('after a refused create, a create blocked by a blank target name shows the name error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = 'config already exists';
+    const setConversationConfig = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderCrud({
+      listConversationConfigs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      setConversationConfig,
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
+      listTools: vi.fn().mockResolvedValue(['lookup_record']),
+      listToolTags: vi.fn().mockResolvedValue([]),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create config' }));
+    await pickOption(user, 'Agent', 'assistant v1');
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Create config' }));
+    expect(await dialog.findByText(refusal)).toBeInTheDocument();
+
+    // A new target kind clears the picked name.
+    await pickOption(user, 'Target kind', 'Tool');
+    await user.click(dialog.getByRole('button', { name: 'Create config' }));
+
+    expect(await dialog.findByText('A target name is required.')).toBeInTheDocument();
+    expect(dialog.queryByText(refusal)).not.toBeInTheDocument();
+    expect(setConversationConfig).toHaveBeenCalledOnce();
   });
 
   it('wears the low-emphasis (ghost) style on the row Delete, not filled danger', async () => {
@@ -298,12 +361,15 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
   it('withdraws create, edit and delete for a read-only projection', async () => {
     // A scoped, non-admin projection reaches no config write door, so every control that
     // could only 403 on submit is withdrawn — the read table itself stays visible.
-    renderWithProviders(<ConfigsTable />, {
-      client: {
-        listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+    renderWithProviders(
+      <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+      {
+        client: {
+          listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+        },
+        projection: scopedProjection(),
       },
-      projection: scopedProjection(),
-    });
+    );
 
     // The row (a read surface) renders…
     expect(await screen.findByTestId('conversation-configs-table')).toBeInTheDocument();
@@ -342,7 +408,12 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
     });
 
     it('marks the named row and no other', async () => {
-      renderWithProviders(<ConfigsTable highlight="tool:relay" />, { client: configs() });
+      renderWithProviders(
+        <PageWriteEnds>
+          {(ends) => <ConfigsTable highlight="tool:relay" line={ends.line} />}
+        </PageWriteEnds>,
+        { client: configs() },
+      );
       const cell = await screen.findByText('tool: relay');
       expect(cell.closest('tr')).toHaveAttribute('aria-current', 'true');
       expect(screen.getByText('agent: assistant').closest('tr')).not.toHaveAttribute(
@@ -352,9 +423,54 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
     });
 
     it('says so when no config has that name', async () => {
-      renderWithProviders(<ConfigsTable highlight="agent:gone" />, { client: configs() });
+      renderWithProviders(
+        <PageWriteEnds>
+          {(ends) => <ConfigsTable highlight="agent:gone" line={ends.line} />}
+        </PageWriteEnds>,
+        { client: configs() },
+      );
       expect(await screen.findByText("No config named 'agent:gone'.")).toBeInTheDocument();
       expect(document.querySelector('tr[aria-current]')).toBeNull();
     });
+  });
+});
+
+describe('ConfigsTable — the create grant', () => {
+  const FIRST =
+    "A config sets a target's first-contact greeting and whether it links a participant across channels.";
+  const INVITATION = 'Create one to override the defaults for an agent or tool.';
+  const CREATE_LINE = 'Creating a per-target config is outside your access.';
+
+  function renderAs(projection: MeProjection, items: TargetConversationConfig[] = []) {
+    renderWithProviders(
+      <PageWriteEnds>{(ends) => <ConfigsTable line={ends.line} />}</PageWriteEnds>,
+      {
+        client: {
+          listConversationConfigs: vi.fn().mockResolvedValue({ items, total: items.length }),
+        },
+        projection,
+      },
+    );
+  }
+
+  it('an empty table invites a caller who may create one', async () => {
+    renderAs(fullProjection());
+    expect(await screen.findByText('No per-target configs')).toBeInTheDocument();
+    expect(await screen.findByText(`${FIRST} ${INVITATION}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create config' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty table invites no caller who may not, and says why', async () => {
+    renderAs(scopedProjection());
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
+    expect(await screen.findByText('No per-target configs')).toBeInTheDocument();
+    expect(screen.getByText(FIRST)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a table with rows too', async () => {
+    renderAs(scopedProjection(), [makeConfig()]);
+    expect(await screen.findByTestId('conversation-configs-table')).toBeInTheDocument();
+    expect(await screen.findByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

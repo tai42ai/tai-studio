@@ -15,6 +15,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { collectEnvRefs } from '../env-markers';
+import { isRecord } from '../guards';
 import { SchemaEditor, type SchemaEditorDraft } from '../schema-editor';
 import { defaultValueForSchema } from '../schema-form/default-value';
 import { JSON_SCHEMA_META_URI } from '../schema-form/json-schema-meta';
@@ -43,10 +44,6 @@ export interface ExtensionConfigEditorProps {
 type SchemaSettings = Readonly<Record<string, SchemaEditorDraft>>;
 
 const isMetaRef = (node: JsonSchema): boolean => node.$ref === JSON_SCHEMA_META_URI;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** The sub-schemas of a node, each with its path. */
 function childNodes(node: JsonSchema, path: string): [JsonSchema, string][] {

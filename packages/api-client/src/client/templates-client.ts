@@ -24,7 +24,7 @@ export function templatesClient(t: Transport) {
         method: 'POST',
         body: { path },
       }),
-    // Delete every stored template under a directory prefix. Unlike the idempotent
+    // Delete the caller's own stored templates under a directory prefix. Unlike the idempotent
     // single delete, the server 404s a prefix matching nothing and 400s the template
     // root; those surface as loud errors, never a faked success.
     deleteTemplateDir: (path: string) =>

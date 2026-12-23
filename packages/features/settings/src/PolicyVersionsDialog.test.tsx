@@ -5,6 +5,7 @@
  * both the policy-versions and tokens-payload queries on success.
  */
 import { type ApiClient, ApiError, ApiSchemaError, type PolicyVersion } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -55,8 +56,27 @@ function baseStub(overrides: Stub = {}): ApiClient {
 }
 
 describe('PolicyVersionsDialog', () => {
+  it("keeps the versions over a failed re-read, said on the dialog's line", async () => {
+    let down = false;
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
+      client: baseStub({
+        listPolicyVersions: vi.fn(() =>
+          down ? Promise.reject(new ApiError('history down', 502)) : Promise.resolve(VERSIONS),
+        ),
+      }),
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('version-row-1')).toBeInTheDocument();
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText('Could not refresh policy versions — u1: history down'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('version-row-2')).toBeInTheDocument();
+  });
+
   it('renders the policy version history with a current badge', async () => {
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub(),
     });
     expect(await screen.findByTestId('version-row-1')).toBeInTheDocument();
@@ -70,7 +90,7 @@ describe('PolicyVersionsDialog', () => {
       { ...v2, version: 3, is_current: true },
       { ...v1, version: 2, is_current: false },
     ];
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ listPolicyVersions: vi.fn(() => Promise.resolve(scrambled)) }),
     });
 
@@ -84,7 +104,7 @@ describe('PolicyVersionsDialog', () => {
   it('rolls back only after the confirm dialog is confirmed', async () => {
     const user = userEvent.setup();
     const rollbackPolicy = vi.fn(() => Promise.resolve({ user_id: 'u1', active_version: 1 }));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ rollbackPolicy }),
     });
 
@@ -102,7 +122,7 @@ describe('PolicyVersionsDialog', () => {
   it('does not roll back when the confirm dialog is cancelled', async () => {
     const user = userEvent.setup();
     const rollbackPolicy = vi.fn(() => Promise.resolve({ user_id: 'u1', active_version: 1 }));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ rollbackPolicy }),
     });
 
@@ -117,7 +137,7 @@ describe('PolicyVersionsDialog', () => {
     const user = userEvent.setup();
     const invalidateSpy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const rollbackPolicy = vi.fn(() => Promise.resolve({ user_id: 'u1', active_version: 1 }));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ rollbackPolicy }),
     });
 
@@ -144,7 +164,7 @@ describe('PolicyVersionsDialog', () => {
           }, 0);
         }),
     );
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ rollbackPolicy }),
     });
 
@@ -166,7 +186,7 @@ describe('PolicyVersionsDialog', () => {
     const rollbackPolicy = vi
       .fn()
       .mockRejectedValue(new ApiError('user has no policy version 1', 404));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ rollbackPolicy }),
     });
 
@@ -179,9 +199,12 @@ describe('PolicyVersionsDialog', () => {
 
   it('renders a 404 (no history) as the empty state, not an error', async () => {
     const listPolicyVersions = vi.fn().mockRejectedValue(new ApiError('no policy history', 404));
-    renderWithProviders(<PolicyVersionsDialog userId="ghost" onClose={vi.fn()} />, {
-      client: baseStub({ listPolicyVersions }),
-    });
+    renderWithProviders(
+      <PolicyVersionsDialog onFailed={vi.fn()} userId="ghost" onClose={vi.fn()} />,
+      {
+        client: baseStub({ listPolicyVersions }),
+      },
+    );
 
     expect(await screen.findByText('No policy versions recorded')).toBeInTheDocument();
     // A 404 is the honest empty state — never the loud error surface.
@@ -191,7 +214,7 @@ describe('PolicyVersionsDialog', () => {
 
   it('surfaces a non-404 load failure loudly as an error state', async () => {
     const listPolicyVersions = vi.fn().mockRejectedValue(new ApiError('boom: server error', 500));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ listPolicyVersions }),
     });
 
@@ -201,9 +224,12 @@ describe('PolicyVersionsDialog', () => {
   });
 
   it('keeps history visible but hides Rollback in readOnly mode', async () => {
-    renderWithProviders(<PolicyVersionsDialog userId="u1" readOnly onClose={vi.fn()} />, {
-      client: baseStub(),
-    });
+    renderWithProviders(
+      <PolicyVersionsDialog onFailed={vi.fn()} userId="u1" readOnly onClose={vi.fn()} />,
+      {
+        client: baseStub(),
+      },
+    );
 
     // The read surface (version rows) stays visible…
     expect(await screen.findByTestId('version-row-1')).toBeInTheDocument();
@@ -218,7 +244,7 @@ describe('PolicyVersionsDialog', () => {
     const listPolicyVersions = vi
       .fn()
       .mockRejectedValue(new ApiSchemaError('/api/auth/api-keys/u1/policy/versions', 'drift'));
-    renderWithProviders(<PolicyVersionsDialog userId="u1" onClose={vi.fn()} />, {
+    renderWithProviders(<PolicyVersionsDialog onFailed={vi.fn()} userId="u1" onClose={vi.fn()} />, {
       client: baseStub({ listPolicyVersions }),
     });
 

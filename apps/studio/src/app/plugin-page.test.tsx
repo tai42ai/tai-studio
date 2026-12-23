@@ -5,7 +5,7 @@
  * against a schemaless page is a not-found card.
  */
 import type { PluginContext, PluginPageProps } from '@tai42/studio-sdk';
-import { STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
+import { STUDIO_PLUGIN_API_VERSION, useRegisterRefreshableRead } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -74,6 +74,30 @@ describe('plugin deep-link page', () => {
       params: { report: 'myreport' },
       search: { dir: 'eu' },
     });
+  });
+
+  it("says a plugin page's failed re-read on the page's line, named by its title", async () => {
+    serveShell(['reports']);
+    function FailingReportsPage() {
+      useRegisterRefreshableRead({
+        isRefetchError: true,
+        error: new Error('reports down'),
+        refetch: () => Promise.resolve(),
+      });
+      return <div data-testid="echo">reports</div>;
+    }
+    const register = (ctx: PluginContext): void => {
+      ctx.registerPage({ path: 'reports', title: 'Weekly reports', component: FailingReportsPage });
+    };
+    renderStudio({
+      initialPath: '/plugins/acme/reports',
+      sessionKey: 'k-deep',
+      importModule: vi.fn(() => Promise.resolve({ register })),
+    });
+    expect(await screen.findByTestId('echo')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Could not refresh weekly reports: reports down'),
+    ).toBeInTheDocument();
   });
 
   it('renders a loud error card when the sub-path fails the page schema', async () => {

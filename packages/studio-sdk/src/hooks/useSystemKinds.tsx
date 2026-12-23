@@ -50,8 +50,8 @@ const SystemKindsContext = createContext<SystemKindsContextValue | null>(null);
  * Fetch the kind-status table once the caller is authenticated and hold it as SDK
  * state. Gated on `isAuthenticated` (the table is an authed read), so the login
  * screen never fires a doomed request; a fetch failure settles into `failed`
- * QUIETLY — no unauthorized routing, no loud error — because the consuming
- * affordance falls back to its reactive OFF handling.
+ * QUIETLY — no loud error — because the consuming affordance falls back to its
+ * reactive OFF handling.
  */
 export function SystemKindsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();

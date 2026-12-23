@@ -7,7 +7,12 @@
   "output_schema": {
     "type": "object",
     "title": "Weather",
-    "properties": { "temperature_c": { "type": "number", "title": "Temperature (°C)" } },
+    "properties": {
+      "temperature_c": {
+        "type": "number",
+        "title": "Temperature (\u00b0C)"
+      }
+    },
     "required": ["temperature_c"]
   },
   "input_schema": null,
@@ -17,5 +22,10 @@
   "conflicted_reason": null,
   "uses": [],
   "used_by": [],
-  "fixed_kwargs": { "units": "metric", "api_key": "***", "api_token": "!ENV ${SERVICE_API_TOKEN}" }
+  "fixed_kwargs": {
+    "units": "metric",
+    "api_key": "***",
+    "api_token": "!ENV ${SERVICE_API_TOKEN}"
+  },
+  "owner": "alice"
 }

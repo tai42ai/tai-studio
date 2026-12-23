@@ -21,29 +21,18 @@ function groupFor(name: string, tagsByTool: Readonly<Record<string, readonly str
   return tags[0] ?? UNTAGGED;
 }
 
-/**
- * The option label: `Display Name (raw)` when a distinct non-empty display name maps
- * the name, else the bare name; either way suffixed " (agent)" for an agent run tool.
- */
-function optionLabel(
-  name: string,
-  displayNames: Readonly<Record<string, string>> | undefined,
-  agentToolNames: ReadonlySet<string> | undefined,
-): string {
-  const base = toolDisplayLabel(displayNames ?? NO_DISPLAY_NAMES, name);
-  return agentToolNames?.has(name) === true ? `${base} (agent)` : base;
-}
-
 /** How a tool's option reads: its label sources and its description. */
 interface OptionTexts {
   readonly displayNames: Readonly<Record<string, string>> | undefined;
   readonly toolDescriptions: Readonly<Record<string, string>> | undefined;
-  readonly agentToolNames: ReadonlySet<string> | undefined;
 }
 
-/** The option for one tool name. */
+/**
+ * The option for one tool name, labelled `Display Name (raw)` when a distinct non-empty
+ * display name maps the name, else the bare name.
+ */
 function toolOption(name: string, texts: OptionTexts): SearchableSelectOption {
-  const label = optionLabel(name, texts.displayNames, texts.agentToolNames);
+  const label = toolDisplayLabel(texts.displayNames ?? NO_DISPLAY_NAMES, name);
   const description = texts.toolDescriptions?.[name];
   return description === undefined ? { value: name, label } : { value: name, label, description };
 }
@@ -83,7 +72,6 @@ interface ToolSelectProps {
   readonly disabled: boolean | undefined;
   readonly displayNames: Readonly<Record<string, string>> | undefined;
   readonly toolDescriptions: Readonly<Record<string, string>> | undefined;
-  readonly agentToolNames: ReadonlySet<string> | undefined;
   /** An option drawn ahead of the list's own (a stored value the list does not carry). */
   readonly leading: SelectOption | undefined;
   readonly ariaDescribedBy: string | undefined;
@@ -122,20 +110,13 @@ export function ToolSelect({
   disabled,
   displayNames,
   toolDescriptions,
-  agentToolNames,
   leading,
   ariaDescribedBy,
 }: ToolSelectProps): ReactNode {
   // Memoised so a host re-render keeps the indexed options of an open list.
   const listing = useMemo(
-    () =>
-      toolListing(
-        filtered,
-        tagsByTool,
-        { displayNames, toolDescriptions, agentToolNames },
-        leading,
-      ),
-    [filtered, tagsByTool, displayNames, toolDescriptions, agentToolNames, leading],
+    () => toolListing(filtered, tagsByTool, { displayNames, toolDescriptions }, leading),
+    [filtered, tagsByTool, displayNames, toolDescriptions, leading],
   );
   const shared = {
     value: value ?? '',

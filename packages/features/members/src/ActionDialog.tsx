@@ -7,8 +7,10 @@
  * validated with `validateAgainstSchema` before submit — its correct, input-only use.
  * A `destructive` action takes a confirm step before it runs. On success the result is
  * shown through {@link ActionResult} (read-only, schema-driven); because a result may
- * carry a one-time secret, the result view is undismissable — only Done closes it — so
- * an accidental dismiss cannot lose a value the server will not reproduce.
+ * carry a one-time secret, the dialog cannot be left while the action runs, by Back
+ * either, and only Done closes the result view — so an accidental dismiss cannot lose a
+ * value the server will not reproduce. Where a change the action made landed and
+ * the action did not finish, it hands back the server's text, which names both.
  *
  * Everything is driven by the opaque descriptor: the title is the provider's rendered
  * label, the description is the display name the provider declares, the form and result
@@ -22,11 +24,13 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
+  FormReadyScope,
   type JsonSchema,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   useApi,
+  useFormReadiness,
+  useNavigationGuard,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
@@ -57,6 +61,7 @@ export function ActionDialog({
   targetHandle,
   onClose,
   onCompleted,
+  onOwed,
 }: {
   readonly descriptor: MemberActionDescriptor;
   /** The row's opaque handle, or `null` for a page-scoped action. */
@@ -64,6 +69,8 @@ export function ActionDialog({
   readonly onClose: () => void;
   /** Called once the invoke succeeds, for the caller to refresh the directory. */
   readonly onCompleted: () => void;
+  /** Called with the server's text where a change the action made landed and it did not finish. */
+  readonly onOwed: (text: string) => void;
 }): ReactNode {
   const api = useApi();
   const inputSchema = descriptor.input_schema as JsonSchema;
@@ -73,6 +80,7 @@ export function ActionDialog({
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(inputSchema));
   const [errors, setErrors] = useState<SchemaFormErrors>({});
   const [confirming, setConfirming] = useState(false);
+  const readiness = useFormReadiness();
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -82,9 +90,13 @@ export function ActionDialog({
         input: asInput(value),
       }),
     onSuccess: onCompleted,
+    onError: (error) => {
+      if (api.isCompletionOwedError(error)) onOwed(errorMessage(error));
+    },
   });
 
   const result = mutation.data?.result;
+  useNavigationGuard(mutation.isPending || result !== undefined, () => false);
 
   // The one-time-reveal result phase: undismissable so a stray click cannot lose a
   // minted secret, Done is the only way out.
@@ -110,6 +122,8 @@ export function ActionDialog({
   }
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     if (hasInput) {
       const found = validateAgainstSchema(inputSchema, value);
       setErrors(found);
@@ -127,18 +141,21 @@ export function ActionDialog({
       title={descriptor.label}
       description={descriptor.provider_name}
       open
+      dismissable={!mutation.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
       {hasInput ? (
-        <SchemaForm
-          schema={inputSchema}
-          value={value}
-          onChange={setValue}
-          errors={errors}
-          idPrefix={`member-action-${descriptor.key}`}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <SchemaForm
+            schema={inputSchema}
+            value={value}
+            onChange={setValue}
+            errors={errors}
+            idPrefix={`member-action-${descriptor.key}`}
+          />
+        </FormReadyScope>
       ) : null}
       {confirming ? (
         <p role="alert" style={destructiveStyle} data-testid="member-action-confirm">
@@ -155,10 +172,11 @@ export function ActionDialog({
         <Button
           type="button"
           variant={descriptor.destructive ? 'danger' : 'primary'}
-          disabled={mutation.isPending}
           onClick={submit}
+          aria-disabled={!readiness.ready}
+          pending={mutation.isPending}
+          pendingLabel="Working"
         >
-          {mutation.isPending ? <Spinner label="Working" /> : null}
           {confirming ? 'Confirm' : descriptor.label}
         </Button>
       </div>

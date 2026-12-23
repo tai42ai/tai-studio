@@ -9,22 +9,21 @@
  * rewritten record as fitting the new schema.
  *
  * Serial: each leg builds on the state the previous one left on the shared skeleton, so a
- * failing leg skips the rest (the composed scenario's own semantics). `beforeAll` clears a
- * prior run's artifacts so a re-run against a persisted backend starts clean. The names are
- * distinct from the other state suites (`states.spec` authors `e2e_notes`; `states-shots`
- * seeds `notes`/`preferences`), so the suites never collide on the shared backend.
+ * failing leg skips the rest (the composed scenario's own semantics). `afterAll` removes what
+ * the legs stored.
  */
-import { expect, type Page, request as apiRequest } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, gone, seedCredential } from './helpers';
+import { withBootApi } from './boot-api';
+import { seedCredential } from './helpers';
+import { removeStateFixtures } from './state-fixtures';
 
-needs('kind:states', 'mutable');
-
-/** The state, template and subject this scenario authors. */
-const STATE = 'e2e_check';
-const TEMPLATE = 'e2e-required';
+/** This run's own names, so a record the stack already holds is never written over. */
+const STAMP = String(Date.now());
+const STATE = `e2e_check_${STAMP}`;
+const TEMPLATE = `e2e-required-${STAMP}`;
+/** The subject this scenario stores a record of. */
 const TARGET_NAME = 'assistant';
 const SUBJECT_KEY = 'e2e-c-1';
 
@@ -69,25 +68,12 @@ function templateFile() {
   };
 }
 
-test.describe.serial('the check-records card, end to end', () => {
-  test.beforeAll(async () => {
-    // Clear a prior run so a re-run against a persisted backend starts clean. Referential
-    // integrity forces the order: delete the state (its records and attachments go with it),
-    // then the template (an attached template refuses its own delete).
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
-    try {
-      await gone(await api.delete(`/api/states/${STATE}`), 'remove the state');
-      await gone(
-        await api.delete(`/api/state-templates/${TEMPLATE}`),
-        'remove the template document',
-      );
-    } finally {
-      await api.dispose();
-    }
-  });
+const declared = needs('kind:states', 'mutable');
+
+test.describe.serial('the check-records card, end to end', { tag: declared }, () => {
+  test.afterAll(() =>
+    withBootApi((api) => removeStateFixtures(api, { state: STATE, template: TEMPLATE })),
+  );
 
   test('declares a state through the Declare dialog', async ({ page }) => {
     await seedCredential(page);

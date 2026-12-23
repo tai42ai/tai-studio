@@ -1,9 +1,10 @@
 /**
  * One stored object's detail, read through the entry door: its id, content type,
  * size and kind, its content (text and documents), the render preview (text on the
- * templates doors), and the actions row (Download, Delete). The actions row needs
- * only the id, so it renders whatever the entry read answers: an object the server
- * refuses to show keeps its Download and Delete.
+ * templates doors), and the actions row (Download, Share…, Delete). The actions row
+ * needs only the id, so it renders whatever the entry read answers: an object the
+ * server refuses to show keeps its Download and Delete. A stored file shows its
+ * visibility by its id; its Share… and Delete are its owner's alone.
  */
 import { ApiError, type StoredEntry, type TemplateEntry } from '@tai42/api-client';
 import {
@@ -17,19 +18,30 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
+  formatBytes,
   isFeatureDisabled,
+  OutsideAccessNote,
+  OwnershipBadges,
   Skeleton,
-  Spinner,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useId, useState } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 
 import { storageEntryKey } from './keys';
 import { RenderPreview } from './RenderPreview';
 import { DeleteResourceDialog } from './storage-dialogs';
 import { basename } from './storage-view';
+import {
+  storedFileActs,
+  StoredFileShareAction,
+  useStoredFileOwnership,
+} from './stored-file-ownership';
 import type { StorageDoors } from './use-storage-doors';
 
 type Entry = StoredEntry | TemplateEntry;
@@ -39,14 +51,6 @@ const KIND_LABEL: Record<Entry['kind'], string> = {
   document: 'Document',
   binary: 'Binary',
 };
-
-/** Human-readable byte size (`5 B`, `1.5 KB`, `2.0 MB`). */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(1)} KB`;
-  return `${(kb / 1024).toFixed(1)} MB`;
-}
 
 /** A retry can succeed only after a network failure or a server fault (5xx). */
 function retriable(error: unknown): boolean {
@@ -85,9 +89,9 @@ function EntryBody({
         doors.render ? (
           <RenderPreview templateId={entry.id} blocked={schemaError !== null} />
         ) : doors.templatesMounted ? (
-          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+          <OutsideAccessNote>
             Render preview is outside your access — it needs the templates write grant.
-          </p>
+          </OutsideAccessNote>
         ) : null
       ) : null}
     </>
@@ -111,15 +115,25 @@ function EntryRead({
       door === 'storage' ? api.readStorageResource(id, signal) : api.getTemplate(id),
     enabled: door !== null,
   });
+  // An OFF loader and a missing object keep their own states; any other failed re-read is the
+  // page's line.
+  const kinded =
+    isFeatureDisabled(entry.error) ||
+    (entry.error instanceof ApiError && entry.error.status === 404);
+  useRegisterRefreshableRead({
+    isRefetchError: entry.isRefetchError && !kinded,
+    error: entry.error,
+    refetch: entry.refetch,
+  });
   if (door === null) {
     return (
-      <p role="status" className="tai-muted" style={{ margin: 0 }}>
+      <OutsideAccessNote>
         Opening a stored object needs the storage read grant or the templates write grant.
-      </p>
+      </OutsideAccessNote>
     );
   }
   if (entry.isPending) return <Skeleton height={160} />;
-  if (entry.isError) {
+  if (entry.isLoadingError || kinded) {
     const error = entry.error;
     if (isFeatureDisabled(error)) {
       return <FeatureDisabled feature="File loading" message={featureDisabledMessage(error)} />;
@@ -149,8 +163,11 @@ export function StorageDetail({
   doors,
   filter,
   headingRef,
+  lineEnds,
 }: {
   readonly id: string;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
   readonly doors: StorageDoors;
   /** The active `?q=`, kept by the links that clear the selection. */
   readonly filter: string | undefined;
@@ -159,14 +176,19 @@ export function StorageDetail({
   const api = useApi();
   const navigate = useAppNavigate();
   const headingId = useId();
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const deleting = useOpenDialog<{ readonly kind: 'delete' }>();
+  const { dialog: deleteDialog } = deleting;
+  const leaveDeleted = useLeaveWhereStillOn(id, () => {
+    navigate('storage', { q: filter });
+  });
+  const ownership = useStoredFileOwnership(id, doors.list === 'storage');
   const download = useMutation({
     mutationFn: async () => {
       const blob = await api.downloadStorageResource(id);
       downloadBlob(blob, basename(id));
     },
   });
-  const deleteDoor = doors.deleteDoor;
+  const { shareRow, deleteDoor } = storedFileActs(ownership, doors);
 
   return (
     <Card>
@@ -180,27 +202,37 @@ export function StorageDetail({
         >
           {id}
         </h2>
+        {ownership.kind !== 'known' ? null : (
+          <span className="tai-row">
+            <OwnershipBadges
+              sharedWith={ownership.row.shared_with}
+              enabled={ownership.row.enabled}
+            />
+          </span>
+        )}
         <EntryRead id={id} doors={doors} filter={filter} />
-        {doors.download || deleteDoor !== null ? (
+        {doors.download || shareRow !== null || deleteDoor !== null ? (
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
             {doors.download ? (
               <Button
-                aria-label={`Download ${id}`}
-                disabled={download.isPending}
+                aria-label={download.isPending ? undefined : `Download ${id}`}
+                pending={download.isPending}
+                pendingLabel="Downloading"
                 onClick={() => {
                   download.mutate();
                 }}
               >
-                {download.isPending ? <Spinner label="Downloading" /> : null}
                 Download
               </Button>
             ) : null}
+            {shareRow !== null ? <StoredFileShareAction row={shareRow} ends={lineEnds} /> : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"
                 aria-label={`Delete ${id}`}
                 onClick={() => {
-                  setDeleteOpen(true);
+                  lineEnds.opened();
+                  deleting.open({ kind: 'delete' });
                 }}
               >
                 Delete
@@ -210,15 +242,18 @@ export function StorageDetail({
         ) : null}
         {download.isError ? <ErrorState message={errorMessage(download.error)} /> : null}
       </section>
-      {deleteOpen && deleteDoor !== null ? (
+      {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteResourceDialog
+          key={deleting.key}
           id={id}
           door={deleteDoor}
           onDeleted={() => {
-            navigate('storage', { q: filter });
+            deleting.close(deleteDialog);
+            leaveDeleted(id);
           }}
+          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
           onClose={() => {
-            setDeleteOpen(false);
+            deleting.close(deleteDialog);
           }}
         />
       ) : null}

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { KEY_VALUE_HINT } from './key-value-rows';
 import { TemplatedTextField, templatedTextSummary } from './templated-text-field';
 
 function Harness({
@@ -92,6 +93,155 @@ describe('TemplatedTextField', () => {
     await user.type(screen.getByLabelText('Condition render parameters key 1'), 'tier');
     await user.type(screen.getByLabelText('Condition render parameters value 1'), 'pro');
     expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { tier: 'pro' } });
+  });
+
+  it('says on its row that a parameter without a name, or with a repeated one, is not used', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(<Harness onEmit={onEmit} initial={{ content: '.x' }} />);
+    await user.click(screen.getByRole('button', { name: 'Add render parameters' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Condition render parameters value 1'), 'typed');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x' });
+    const name = screen.getByLabelText('Condition render parameters key 1');
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription(/^Parameter 1 has no name, so it is not used/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Parameter 1 has no name/);
+    await user.type(name, 'a');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add parameter' }));
+    await user.type(screen.getByLabelText('Condition render parameters key 2'), 'a');
+    expect(name).toHaveAccessibleDescription(
+      /^Parameter 1 is not used: a later one is also named "a"/,
+    );
+  });
+
+  it('says beside the render parameters how a value is kept as text', () => {
+    render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1' } }} />);
+    expect(
+      screen.getByRole('group', { name: 'Condition render parameters' }),
+    ).toHaveAccessibleDescription(
+      String.raw`A value such as 8, true or [1, 2] is read as that; quotes keep it as text: "8". Inside the quotes, write \" for a quote, \\ for a backslash and \n for a line break.`,
+    );
+  });
+
+  it('keeps the name of a parameter nobody edited as it is stored, and trims a typed one', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(
+      <Harness
+        onEmit={onEmit}
+        initial={{ content: '.x', kwargs: { ' a': 1, a: 2, '': 3, b: 'x' } }}
+      />,
+    );
+    await user.type(screen.getByLabelText('Condition render parameters value 4'), 'y');
+    expect(onEmit).toHaveBeenLastCalledWith({
+      content: '.x',
+      kwargs: { ' a': 1, a: 2, '': 3, b: 'xy' },
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Condition render parameters key 1'), ' ');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { a: 2, '': 3, b: 'xy' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Parameter 1 is not used: a later one is also named "a". Rename or remove it.',
+    );
+  });
+
+  it('takes two names that differ only by a space around them for the same name', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(<Harness onEmit={onEmit} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);
+    const second = screen.getByLabelText('Condition render parameters key 2');
+    await user.clear(second);
+    await user.type(second, 'a ');
+    expect(onEmit).toHaveBeenLastCalledWith({ content: '.x', kwargs: { a: '2' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Parameter 1 is not used/);
+  });
+
+  describe('named parameters without a source', () => {
+    const parameters = () => screen.getByRole('group', { name: 'Condition render parameters' });
+
+    it('are said to be left out while an optional inline text is empty', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(<Harness onEmit={onEmit} initial={{ content: 'a', kwargs: { k: 'v' } }} />);
+      const editor = screen.getByRole('textbox', { name: 'Condition' });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      await user.clear(editor);
+      expect(onEmit).toHaveBeenLastCalledWith(null);
+      const words =
+        'These parameters are left out: there is no inline text for them. Write it or remove them.';
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(parameters()).toHaveAccessibleDescription(`${KEY_VALUE_HINT} ${words}`);
+      await user.type(editor, 'b');
+      expect(onEmit).toHaveBeenLastCalledWith({ content: 'b', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(parameters()).toHaveAccessibleDescription(KEY_VALUE_HINT);
+      await user.clear(editor);
+      await user.click(screen.getByRole('button', { name: /^Remove Condition render/ }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('are said to be left out while no stored template is picked', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(
+        <Harness
+          onEmit={onEmit}
+          templates={[{ id: 'tmpl_a' }]}
+          initial={{ content: 'a', kwargs: { k: 'v' } }}
+        />,
+      );
+      await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+      expect(onEmit).toHaveBeenLastCalledWith(null);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'These parameters are left out: no template is picked for them. Pick one or remove them.',
+      );
+      await user.click(screen.getByRole('combobox', { name: 'Condition' }));
+      await user.click(await screen.findByRole('option', { name: 'tmpl_a' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ id: 'tmpl_a', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('stay in a required field, which says nothing of them', async () => {
+      const user = userEvent.setup();
+      const onEmit = vi.fn();
+      render(<Harness onEmit={onEmit} required initial={{ content: 'a', kwargs: { k: 'v' } }} />);
+      await user.clear(screen.getByRole('textbox', { name: 'Condition' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ content: '', kwargs: { k: 'v' } });
+      await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+      expect(onEmit).toHaveBeenLastCalledWith({ id: '', kwargs: { k: 'v' } });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
+
+  it('offers render parameters for a stored source alone where an inline one takes none', async () => {
+    const user = userEvent.setup();
+    render(
+      <TemplatedTextField
+        label="Condition"
+        value={{ content: '.x' }}
+        inlineTakesKwargs={false}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Add render parameters' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+    expect(screen.getByRole('button', { name: 'Add render parameters' })).toBeEnabled();
+  });
+
+  it('keeps the focus in the page as each render parameter is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);
+    for (const name of [
+      'Remove Condition render parameters 2',
+      'Remove Condition render parameters 1',
+    ]) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
   });
 
   it('shows the template list error with a retry, not a broken picker', async () => {

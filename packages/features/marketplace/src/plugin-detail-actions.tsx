@@ -171,7 +171,7 @@ export function ActionsCard({
       </Card>
     );
   }
-  if (installedQuery.isError) {
+  if (installedQuery.isLoadingError) {
     return (
       <Card>
         <ErrorState

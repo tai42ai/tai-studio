@@ -13,31 +13,34 @@ export const memberActionScope = openapi.memberActionDescriptor.shape.scope;
 export type MemberActionScope = z.infer<typeof memberActionScope>;
 
 /**
- * One platform principal a member holds (`GET /api/auth/members` →
- * `members[].principals[]`). `user_id` is the platform principal id; `disabled` is
- * taken from that principal's own record (the store the principals listing reads) and
- * `role` is the role it holds, joined from its own policy record — both never from a
- * provider. `role` is `null` when the principal's policy was not written from a role
+ * One platform principal a person holds (`GET /api/auth/members` →
+ * `members[].principals[]`). `user_id` is the platform principal id; `display_name` and
+ * `disabled` are taken from that principal's own record (the store the principals listing
+ * reads) and `role` is the role it holds, joined from its own policy record — all never
+ * from a provider. `role` is `null` when the principal's policy was not written from a role
  * template.
  */
 export const memberPrincipalState = openapi.memberPrincipalState;
 export type MemberPrincipalState = z.infer<typeof memberPrincipalState>;
 
 /**
- * One person an accounts provider owns, as the directory door returns them
- * (`GET /api/auth/members` → `members[]`). `id` is the provider's stable handle for
- * the person (a list key, not shown). `email` is the sign-in identity; `role` is the
+ * One person, as the directory door returns them (`GET /api/auth/members` →
+ * `members[]`): an accounts provider's member, or a `human` principal no provider lists
+ * — its own person, held by the platform, whose row has `id` its principal id, `email`,
+ * `handle` and `provider_name` `null` and no `action_keys`. A member's `id` is the
+ * provider's stable handle for the person (a list key, not shown). `email` is the sign-in identity; `role` is the
  * one role name every principal holds (the NAME only — the role definition is read
  * from the role listing), or `null` when there is no single name: every principal's
  * access was set directly, or the principals hold different roles
  * (`principals[].role` carries each one's own). `principals` carries each principal's
  * platform-joined state; `disabled` is derived True only when EVERY principal is disabled, so a
  * person with any enabled principal still reads active while the per-principal truth
- * stays visible. `handle` routes an invoke back to the producing provider and pins
- * this row; `action_keys` are the opaque catalog keys of the actions applicable to
- * it — Studio joins and echoes both, never parses them. `provider_name` is the
- * owning accounts provider's declared display name, shown on the row so rows of
- * different providers read apart. `created_at` is an ISO-8601 instant.
+ * stays visible. `principals` is empty for a member the platform holds no principal of:
+ * nobody can sign in as that member, `disabled` is true and `role` is `null`. `handle`
+ * routes an invoke back to the producing provider and pins this row; `action_keys` are the
+ * opaque catalog keys of the actions applicable to it — Studio joins and echoes both, never
+ * parses them. `provider_name` is the owning accounts provider's declared display name, shown
+ * on the row so rows of different providers read apart. `created_at` is an ISO-8601 instant.
  */
 export const memberRow = openapi.memberRow;
 export type MemberRow = z.infer<typeof memberRow>;
@@ -46,9 +49,9 @@ export type MemberRow = z.infer<typeof memberRow>;
  * One outstanding invitation an accounts provider holds, as the directory door
  * returns them (`GET /api/auth/members` → `invites[]`). `id` is the provider's
  * stable handle for the invited person; `email` is the invited address; `role` names
- * the platform role they will hold (name only, or `null` when not from a role template). An
- * invitation holds no principal, so it carries no principal state. `handle` and
- * `action_keys` are the opaque routing tokens (see {@link memberRow}).
+ * the platform role they will hold (name only, or `null` when not from a role template). It
+ * carries no principal state. `handle` and `action_keys` are the opaque routing tokens (see
+ * {@link memberRow}).
  * `provider_name` is the owning accounts provider's declared display name, shown on
  * the row so rows of different providers read apart. `created_at` and `expires_at`
  * are ISO-8601 instants.
@@ -57,10 +60,11 @@ export const inviteRow = openapi.inviteRow;
 export type InviteRow = z.infer<typeof inviteRow>;
 
 /**
- * The deployment-wide membership (`GET /api/auth/members`): every accounts
- * provider's people and outstanding invitations, aggregated and platform-joined by
- * the backend into one view so a generic Members screen renders without naming any
- * provider.
+ * The deployment-wide directory (`GET /api/auth/members`): every person — each accounts
+ * provider's people, then each `human` principal no provider lists — and every
+ * provider's outstanding invitations, aggregated and platform-joined by the backend into
+ * one view so a generic Members screen renders without knowing how each person is
+ * provisioned.
  */
 export const memberDirectory = openapi.memberDirectory;
 export type MemberDirectory = z.infer<typeof memberDirectory>;

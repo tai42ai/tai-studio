@@ -22,6 +22,7 @@ import {
   FeatureDisabled,
   type FoldersChanged,
   openTargetProps,
+  OutsideAccessNote,
   type RouteSearch,
   ScrollRegion,
   Skeleton,
@@ -36,9 +37,12 @@ import {
   useAppNavigate,
   useCanWrite,
   useFeatureOffMessage,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { CreatePresetForm } from './CreatePresetForm';
 import { presetsListKey } from './keys';
@@ -122,19 +126,30 @@ function PresetsListBody({
   metaQuery,
   versioningOffMessage,
   overlayByTool,
+  canCreate,
   search,
   onFoldersChanged,
+  lineEnds,
 }: {
   readonly query: UseQueryResult<PresetRecord[]>;
   readonly metaQuery: UseQueryResult<ToolMetaOverlay>;
   readonly versioningOffMessage: string | null;
   readonly overlayByTool: ReadonlyMap<string, OverlayDetail>;
+  /** Whether the list's header offers Create preset. */
+  readonly canCreate: boolean;
   readonly search: RouteSearch<'presets'>;
   readonly onFoldersChanged: FoldersChanged;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const selected = search.preset;
   const api = useApi();
   const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && faulted === null,
+    error: query.error,
+    refetch: query.refetch,
+  });
+  useRegisterRefreshableRead(metaQuery);
   const active = useMemo(
     () => (query.data ?? []).filter((preset) => !preset.conflicted),
     [query.data],
@@ -157,9 +172,14 @@ function PresetsListBody({
       <Skeleton height={32} />
       <Skeleton height={32} />
     </div>
-  ) : query.isError ? (
+  ) : query.isLoadingError || faulted !== null ? (
     faulted !== null ? (
-      <StoredPresetFault error={query.error} name={faulted} selected={selected} />
+      <StoredPresetFault
+        error={query.error}
+        name={faulted}
+        selected={selected}
+        lineEnds={lineEnds}
+      />
     ) : (
       <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
     )
@@ -167,7 +187,7 @@ function PresetsListBody({
     <>
       <Card>
         <div className="tai-stack">
-          {metaQuery.isError ? (
+          {metaQuery.isLoadingError ? (
             // Without the overlay the folders, display names and tags are unknown, so
             // every preset shows at the root — said loudly, with a retry.
             <ErrorState
@@ -178,12 +198,14 @@ function PresetsListBody({
           <PresetExplorer
             presets={active}
             hasConflicted={conflicted.length > 0}
+            canCreate={canCreate}
             overlay={metaQuery.data}
             overlayByTool={overlayByTool}
             search={search}
-            tagsAvailable={metaQuery.isSuccess}
+            tagsAvailable={metaQuery.data !== undefined}
             onFoldersChanged={onFoldersChanged}
-            overlayLoaded={metaQuery.isSuccess}
+            overlayLoaded={metaQuery.data !== undefined}
+            lineEnds={lineEnds}
           />
         </div>
       </Card>
@@ -219,7 +241,15 @@ function PresetsListBody({
   );
 }
 
-export function PresetsList({ search }: { readonly search: RouteSearch<'presets'> }): ReactNode {
+export function PresetsList({
+  search,
+  lineEnds,
+}: {
+  readonly search: RouteSearch<'presets'>;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const navigate = useAppNavigate();
   const api = useApi();
   const query = useQuery({ queryKey: presetsListKey, queryFn: () => api.listPresets() });
   // The overlay read (folders, display names, tags) is enrichment: a preset row renders
@@ -231,7 +261,8 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
     [queryClient],
   );
-  const [createOpen, setCreateOpen] = useState(false);
+  const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
+  const { dialog } = dialogs;
 
   // Preset CREATE is refused (501 `versioning-not-configured`) on a deployment whose
   // versioning store is OFF. Detected proactively off the system kind-status table:
@@ -275,7 +306,8 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
               type="button"
               variant="primary"
               onClick={() => {
-                setCreateOpen(true);
+                lineEnds.opened();
+                dialogs.open({ kind: 'create' });
               }}
             >
               Create preset
@@ -286,16 +318,9 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
 
       {/* Off for everyone wins over the caller's own access line. */}
       {!versioningOff && !canCreate ? (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            color: 'var(--tai-color-text-muted)',
-            fontSize: 'var(--tai-text-sm)',
-          }}
-        >
+        <OutsideAccessNote>
           Creating presets is outside your access — presets are shown read-only.
-        </p>
+        </OutsideAccessNote>
       ) : null}
 
       <PresetsListBody
@@ -303,15 +328,23 @@ export function PresetsList({ search }: { readonly search: RouteSearch<'presets'
         metaQuery={metaQuery}
         versioningOffMessage={versioningOffMessage}
         overlayByTool={overlayByTool}
+        canCreate={canCreate}
         search={search}
         onFoldersChanged={onFoldersChanged}
+        lineEnds={lineEnds}
       />
 
-      {createOpen ? (
+      {dialog !== null ? (
         <CreatePresetForm
+          key={dialogs.key}
           onClose={() => {
-            setCreateOpen(false);
+            dialogs.close(dialog);
           }}
+          onCreated={(name) => {
+            // A person who left the dialog before the answer stays where they are.
+            if (dialogs.close(dialog)) navigate('presets', { preset: name });
+          }}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
         />
       ) : null}
     </div>

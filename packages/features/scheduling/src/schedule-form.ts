@@ -2,8 +2,8 @@
  * Pure model, validation, and submit-body assembly for the add-schedule form —
  * no React, so the branchy parts are unit-testable apart from the dialog.
  */
-import type { ScheduleCreate, StateBinding, TemplatedText } from '@tai42/api-client';
-import { buildSubject, errorMessage } from '@tai42/studio-sdk';
+import type { ScheduleCreate, SessionInput, StateBinding, TemplatedText } from '@tai42/api-client';
+import { buildSubject, errorMessage, type TargetChoice } from '@tai42/studio-sdk';
 
 export type ScheduleMode = 'interval' | 'crontab';
 
@@ -13,7 +13,7 @@ export const MODE_OPTIONS = [
 ] as const;
 
 /**
- * Parse the kwargs textarea into a JSON object. A blank field means "no kwargs"
+ * Parse the tool arguments textarea into a JSON object. A blank field means "no arguments"
  * (`{}`). Anything that is not a JSON object (array, scalar, malformed) is a
  * validation failure carrying a human message — never silently coerced.
  */
@@ -26,10 +26,10 @@ export function parseKwargs(
   try {
     parsed = JSON.parse(trimmed);
   } catch (error) {
-    return { ok: false, message: `Kwargs must be valid JSON: ${errorMessage(error)}` };
+    return { ok: false, message: `Tool arguments must be valid JSON: ${errorMessage(error)}` };
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, message: 'Kwargs must be a JSON object.' };
+    return { ok: false, message: 'Tool arguments must be a JSON object.' };
   }
   return { ok: true, value: parsed as Record<string, unknown> };
 }
@@ -37,7 +37,7 @@ export function parseKwargs(
 /** The form values validation reads. */
 export interface ScheduleFormValues {
   readonly name: string;
-  readonly tool: string | null;
+  readonly target: TargetChoice;
   readonly mode: ScheduleMode;
   readonly interval: string;
   readonly cron: string;
@@ -46,7 +46,7 @@ export interface ScheduleFormValues {
 /** The derived validation flags the dialog shows and the submit guard reads. */
 export interface ScheduleValidation {
   readonly nameMissing: boolean;
-  readonly toolMissing: boolean;
+  readonly targetMissing: boolean;
   readonly intervalInvalid: boolean;
   readonly cronMissing: boolean;
   readonly cronInvalid: boolean;
@@ -104,20 +104,20 @@ export function splitCronExpression(
 
 /** Whether any field-level validation flag blocks the submit. */
 export function hasFieldError(v: ScheduleValidation): boolean {
-  return v.nameMissing || v.toolMissing || v.intervalInvalid || v.cronMissing || v.cronInvalid;
+  return v.nameMissing || v.targetMissing || v.intervalInvalid || v.cronMissing || v.cronInvalid;
 }
 
 /** Derive the field-level validation flags from the current form values. */
 export function validateScheduleForm(v: ScheduleFormValues): ScheduleValidation {
   const nameMissing = v.name.trim() === '';
-  const toolMissing = v.tool === null || v.tool === '';
+  const targetMissing = (v.target.target_name ?? '') === '';
   const intervalValue = Number(v.interval);
   const intervalInvalid =
     v.mode === 'interval' &&
     (v.interval.trim() === '' || !Number.isFinite(intervalValue) || intervalValue <= 0);
   const cronMissing = v.mode === 'crontab' && v.cron.trim() === '';
   const cronInvalid = v.mode === 'crontab' && !cronMissing && !splitCronExpression(v.cron).ok;
-  return { nameMissing, toolMissing, intervalInvalid, cronMissing, cronInvalid, intervalValue };
+  return { nameMissing, targetMissing, intervalInvalid, cronMissing, cronInvalid, intervalValue };
 }
 
 /** The four door-contract jqs a schedule may carry, authored as templated text. */
@@ -129,13 +129,29 @@ export interface ScheduleDoorContract {
 }
 
 /** The add-schedule request body: the served `ScheduleCreate` document. The door jqs and the
- * execution key are top-level create params; a contract jq requires a key, so a set jq with no
- * key is a loud validation failure before the request fires. */
+ * execution key are top-level create params. */
 export type ScheduleBody = ScheduleCreate;
 
-/** The values needed to assemble the submit body (tool is non-null past the guards). */
+/**
+ * What each fire carries, by the target's kind: a tool's arguments and its four door jqs, or
+ * the input an agent or a session receives and the start expression building it.
+ */
+export type ScheduleFire =
+  | {
+      readonly kind: 'tool';
+      readonly kwargs: Record<string, unknown>;
+      readonly contract: ScheduleDoorContract;
+    }
+  | {
+      readonly kind: 'agent' | 'session';
+      readonly input: SessionInput;
+      readonly startExpr: TemplatedText | null;
+    };
+
+/** The values needed to assemble the submit body (the target is picked past the guards). */
 export interface ScheduleBodyInput {
-  readonly tool: string;
+  readonly targetName: string;
+  readonly fire: ScheduleFire;
   readonly name: string;
   readonly mode: ScheduleMode;
   readonly intervalValue: number;
@@ -144,15 +160,8 @@ export interface ScheduleBodyInput {
   readonly subjectKind: string;
   readonly subjectKey: string;
   readonly stateBinding: StateBinding | null;
-  readonly executionKey: string;
-  readonly contract: ScheduleDoorContract;
-}
-
-/** Whether any of the four door-contract jqs is set. */
-export function hasDoorContract(contract: ScheduleDoorContract): boolean {
-  return [contract.startExpr, contract.cancelExpr, contract.resumeExpr, contract.extrasExpr].some(
-    (expr) => expr !== null,
-  );
+  /** The key every fire runs as; `undefined` sends none (access control off). */
+  readonly executionKey: string | undefined;
 }
 
 /** The door-contract wire fields, each emitted only when its jq is set. */
@@ -165,22 +174,29 @@ function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody>
   };
 }
 
+/** The fire's wire fields: a tool's arguments and set door jqs, or an input and its start. */
+function fireBody(fire: ScheduleFire): Partial<ScheduleBody> {
+  if (fire.kind === 'tool') {
+    return { tool_kwargs: { ...fire.kwargs }, ...doorContractBody(fire.contract) };
+  }
+  return {
+    input: fire.input,
+    ...(fire.startExpr !== null ? { start_expr: fire.startExpr } : {}),
+  };
+}
+
 /**
- * Assemble the add-schedule body: the BASE tool (the server resolves the backend's schedule
- * vehicle), its kwargs, the typed cadence — `{kind: 'interval', every}` or the five crontab
- * fields split from the typed expression — and the schedule name. The optional subject is
- * either fully specified (target + kind + key) and sent as the top-level door field (the
- * fire's state context, never a tool argument), or omitted; a partial subject is a loud
- * validation failure. A door-contract jq requires an execution key (the recurring fire has no
- * live caller to rebind a park under), so a set jq with no key is refused loudly, mirroring
- * the server's own rule.
+ * Assemble the add-schedule body: the target by its kind and name (a BASE tool — the server
+ * resolves the backend's schedule vehicle —, an agent or a session), what each fire carries for
+ * that kind, the typed cadence — `{kind: 'interval', every}` or the five crontab fields split
+ * from the typed expression — and the schedule name. The optional subject is either fully
+ * specified (target + kind + key) and sent as the top-level door field (the fire's state
+ * context, never a tool argument), or omitted; a partial subject is a loud validation failure.
+ * A bound key is sent as it stands.
  */
 export function buildScheduleBody(
   v: ScheduleBodyInput,
-  parsedKwargs: Record<string, unknown>,
-):
-  | { ok: true; body: ScheduleBody }
-  | { ok: false; field: 'subject' | 'executionKey' | 'cron'; message: string } {
+): { ok: true; body: ScheduleBody } | { ok: false; field: 'subject' | 'cron'; message: string } {
   let cadence: NonNullable<ScheduleBody['cadence']>;
   if (v.mode === 'interval') {
     cadence = { kind: 'interval', every: v.intervalValue };
@@ -197,26 +213,18 @@ export function buildScheduleBody(
   if (!subject.ok) {
     return { ok: false, field: 'subject', message: subject.message };
   }
-  const executionKey = v.executionKey.trim();
-  if (hasDoorContract(v.contract) && executionKey === '') {
-    return {
-      ok: false,
-      field: 'executionKey',
-      message: 'A door-contract jq (start / cancel / resume / extras) needs an execution key.',
-    };
-  }
   return {
     ok: true,
     body: {
-      tool_name: v.tool,
-      tool_kwargs: { ...parsedKwargs },
+      target_kind: v.fire.kind,
+      target_name: v.targetName,
+      ...fireBody(v.fire),
       cadence,
       schedule_name: v.name.trim(),
       // Each optional field is sent only when set — an absent key leaves the server default.
       ...(subject.subject !== null ? { subject: subject.subject } : {}),
-      ...(executionKey !== '' ? { execution_key: executionKey } : {}),
+      ...(v.executionKey !== undefined ? { runs_as: v.executionKey } : {}),
       ...(v.stateBinding !== null ? { state_binding: v.stateBinding } : {}),
-      ...doorContractBody(v.contract),
     },
   };
 }

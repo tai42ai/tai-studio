@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 
+import { type RefusedField, refusedField, refusedMember } from './schemas/error-body';
 import { type ReferenceHolder, referenceHolder } from './schemas/presets';
 
 /** The skeleton returned `{ "error": "<message>" }` (or a non-2xx status). */
@@ -118,6 +119,46 @@ export const holdersFromError = (error: unknown): ReferenceHolder[] | null => {
   if (typeof body !== 'object' || body === null || !('holders' in body)) return null;
   return z.array(referenceHolder).parse(body.holders);
 };
+
+/**
+ * The request-body member a refusal is about: an `ApiError` whose body carries `field`
+ * answers it, parsed (a `field` that is no string throws). Any other error, or a body
+ * without `field`, answers `null`.
+ */
+export const refusedFieldFromError = (error: unknown): string | null => {
+  if (!(error instanceof ApiError)) return null;
+  const body = error.body;
+  if (typeof body !== 'object' || body === null || !('field' in body)) return null;
+  return refusedMember.parse(body.field);
+};
+
+/**
+ * The text of a refusal naming the `runs_as` member, the key a record runs as: an `ApiError`
+ * whose `field` is `runs_as` answers its message; any other error answers `null`.
+ */
+export const runsAsRefusalOf = (error: unknown): string | null =>
+  error instanceof ApiError && refusedFieldFromError(error) === 'runs_as' ? error.message : null;
+
+/**
+ * The request members a validation refusal names: an `ApiError` whose body carries
+ * `fields` answers the list, parsed (a malformed list throws). Any other error, or a body
+ * without `fields`, answers `null`.
+ */
+export const refusedFieldsFromError = (error: unknown): RefusedField[] | null => {
+  if (!(error instanceof ApiError)) return null;
+  const body = error.body;
+  if (typeof body !== 'object' || body === null || !('fields' in body)) return null;
+  return z.array(refusedField).parse(body.fields);
+};
+
+const CLOSE_REFUSED = 'close_refused';
+
+/**
+ * A session close refused for a running turn or open work, which `force` passes: an
+ * `ApiError` with code `close_refused`.
+ */
+export const isCloseRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && error.code === CLOSE_REFUSED;
 
 const STORED_PRESET_UNREADABLE = 'stored-preset-unreadable';
 

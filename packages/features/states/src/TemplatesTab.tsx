@@ -4,7 +4,9 @@
  * {@link TemplateCatalog} lists every platform template with an upload door and a
  * guarded delete. Attach / edit run through {@link AttachTemplateDialog} and
  * {@link EditDeclarationsDialog}. An attach or detach closes its dialog, so the records its
- * migration rewrote are reported here, until the next attach, detach or edit starts.
+ * migration rewrote are reported here, until the next attach, detach or edit starts. A write
+ * that lands after its dialog was cancelled is reported and refreshed the same way. A write of
+ * this tab refused once its dialog is gone is said on the page's write line.
  */
 import type { StateAttachment, StateDetail } from '@tai42/api-client';
 import {
@@ -12,6 +14,8 @@ import {
   featureDisabledMessage,
   isFeatureDisabled,
   useApi,
+  useOpenDialog,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -22,9 +26,20 @@ import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { stateTemplatesKey } from './keys';
 import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
 import { TemplateCatalog } from './TemplateCatalog';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
 
-export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactNode {
+/** The dialog the tab holds open. */
+type TemplatesDialog =
+  { readonly kind: 'attach' } | { readonly kind: 'edit'; readonly attachment: StateAttachment };
+
+export function TemplatesTab({
+  state,
+  writeEnds,
+}: {
+  readonly state: StateDetail;
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
 
@@ -32,9 +47,14 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
     queryKey: stateTemplatesKey,
     queryFn: ({ signal }) => api.listStateTemplates(signal),
   });
+  useRegisterStatesRead(templatesQuery);
 
-  const [attachOpen, setAttachOpen] = useState(false);
-  const [editAttachment, setEditAttachment] = useState<StateAttachment | null>(null);
+  const dialogs = useOpenDialog<TemplatesDialog>();
+  const { dialog } = dialogs;
+  const openDialog = (next: TemplatesDialog): void => {
+    writeEnds.opened();
+    dialogs.open(next);
+  };
   const [changed, setChanged] = useState<MigrationSaved | null>(null);
 
   const clearChanged = (): void => {
@@ -47,59 +67,66 @@ export function TemplatesTab({ state }: { readonly state: StateDetail }): ReactN
     );
   }
 
-  const templates = templatesQuery.data ?? [];
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-5)' }}>
       <AttachmentsTable
         state={state}
         onAttach={() => {
-          setAttachOpen(true);
+          openDialog({ kind: 'attach' });
         }}
-        onEdit={setEditAttachment}
+        onEdit={(attachment) => {
+          openDialog({ kind: 'edit', attachment });
+        }}
         onDetachAttempt={clearChanged}
         onDetached={(detached) => {
           setChanged(detached);
           void refresh(state.name);
         }}
+        writeEnds={writeEnds}
       />
       <MigrationSavedLine saved={changed} />
 
       <TemplateCatalog
-        templates={templates}
+        templates={templatesQuery.data ?? []}
         loading={templatesQuery.isPending}
-        error={templatesQuery.error}
+        error={templatesQuery.isLoadingError ? templatesQuery.error : null}
+        onRetry={() => void templatesQuery.refetch()}
+        writeEnds={writeEnds}
       />
 
-      {attachOpen ? (
+      {dialog?.kind === 'attach' ? (
         <AttachTemplateDialog
+          key={dialogs.key}
           stateName={state.name}
           schema={state.effective_schema ?? {}}
           attachedTemplates={state.attachments.map((a) => a.template)}
-          templates={templates}
+          catalog={templatesQuery}
           onClose={() => {
-            setAttachOpen(false);
+            dialogs.close(dialog);
           }}
           onAttempt={clearChanged}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onAttached={(attached) => {
-            setAttachOpen(false);
+            dialogs.close(dialog);
             setChanged(attached);
             void refresh(state.name);
           }}
         />
       ) : null}
 
-      {editAttachment !== null ? (
+      {dialog?.kind === 'edit' ? (
         <EditDeclarationsDialog
+          key={dialogs.key}
           stateName={state.name}
-          attachment={editAttachment}
-          template={templates.find((t) => t.name === editAttachment.template)}
+          attachment={dialog.attachment}
+          catalog={templatesQuery}
           onClose={() => {
-            setEditAttachment(null);
+            dialogs.close(dialog);
           }}
           onAttempt={clearChanged}
+          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
           onSaved={() => {
-            setEditAttachment(null);
+            dialogs.close(dialog);
             void refresh(state.name);
           }}
         />

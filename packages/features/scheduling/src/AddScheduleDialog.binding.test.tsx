@@ -8,7 +8,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
-import { makeClient, renderWithProviders, schedulableTags } from './test-utils';
+import { gateOffProjection, makeClient, renderWithProviders, schedulableTags } from './test-utils';
 
 /**
  * Open the shared `ToolPicker` (a Radix combobox portalled to body). The trigger is
@@ -49,7 +49,7 @@ describe('AddScheduleDialog — state binding source resolution', () => {
       listStateTemplates: vi.fn().mockResolvedValue([]),
       getToolSchema,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
     const dialog = await screen.findByRole('dialog');
     await pickTool(user, dialog, 'run_report');
     await waitFor(() => {
@@ -102,7 +102,10 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'tally-schedule');
@@ -138,6 +141,68 @@ describe('AddScheduleDialog — state binding advisory + serialization', () => {
   );
 });
 
+describe("AddScheduleDialog — the scheduled tool's own binding", () => {
+  it('says a failed presets read on the binding editor, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    const listPresets = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('presets are unreadable'))
+      .mockResolvedValue([]);
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      listPresets,
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+      client,
+      projection: gateOffProjection(),
+    });
+
+    const dialog = await screen.findByRole('dialog');
+    // The target's own binding is read once a tool is chosen.
+    await pickTool(user, dialog, 'run_report');
+    await user.click(within(dialog).getByRole('button', { name: 'Bind state (optional)' }));
+    const failure = "Could not read the target's own state binding: presets are unreadable";
+    expect(await within(dialog).findByText(failure)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).queryByText(failure)).toBeNull();
+    });
+    expect(listPresets).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AddScheduleDialog — the binding catalogs', () => {
+  it("says a failed states read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listStates = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('states are unreadable'))
+      .mockResolvedValue([{ name: 'counters' }]);
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listStates,
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      listPresets: vi.fn().mockResolvedValue([]),
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+      client,
+      projection: gateOffProjection(),
+    });
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Bind state (optional)' }));
+    const failure = 'Could not load the states and templates: states are unreadable';
+    expect(await within(dialog).findByText(failure)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    expect(
+      await within(dialog).findByRole('button', { name: 'Attach a state' }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(failure)).toBeNull();
+  });
+});
+
 describe('AddScheduleDialog — when a bound update applies', () => {
   it(
     'says an outcome update applies only on a conversation turn, for a scheduled run',
@@ -167,7 +232,7 @@ describe('AddScheduleDialog — when a bound update applies', () => {
         ]),
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
       const dialog = await screen.findByRole('dialog');
       await user.click(within(dialog).getByRole('button', { name: 'Bind state (optional)' }));
       await user.click(within(dialog).getByRole('button', { name: 'Attach a state' }));

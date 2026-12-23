@@ -4,7 +4,7 @@
  * effective-access view.
  */
 import type { RoleBody } from '@tai42/api-client';
-import { Badge, Button } from '@tai42/studio-sdk';
+import { Badge, Button, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { EffectiveAccessView } from './EffectiveAccessView';
@@ -60,6 +60,7 @@ export function RoleDetailPanel({
   levelFreeGroups,
   onHistory,
   onDelete,
+  lineEnds,
 }: {
   readonly role: RoleBody;
   readonly readOnly: boolean;
@@ -68,6 +69,8 @@ export function RoleDetailPanel({
   readonly levelFreeGroups: readonly FeatureGroup[];
   readonly onHistory: (role: RoleBody) => void;
   readonly onDelete: (name: string) => void;
+  /** The page's line of a save refused once the role's editor is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   return (
     <div style={detailStyle}>
@@ -115,6 +118,7 @@ export function RoleDetailPanel({
         grantableGroups={grantableGroups}
         levelFreeGroups={levelFreeGroups}
         disabled={readOnly || isAdmin}
+        lineEnds={lineEnds}
       />
 
       <EffectiveAccessView role={role} grantableGroups={grantableGroups} />

@@ -4,10 +4,11 @@
  * the card), the save mutation that writes every combo at once, and the editor
  * draft/open/confirm-clear state. Saving an empty list clears the combos behind a
  * confirm; a save invalidates the tool's combos, the extension catalog, and the tool
- * list (a combo change binds or tears down branch tools).
+ * list (a combo change binds or tears down branch tools). A save refused once the card is gone is
+ * said on the page's line.
  */
 import type { ApiClient, PresetExtensionElement } from '@tai42/api-client';
-import { extensionsQueryKey, useApi } from '@tai42/studio-sdk';
+import { extensionsQueryKey, useApi, useToldOnceGone, type WriteLineEnds } from '@tai42/studio-sdk';
 import {
   useMutation,
   type UseMutationResult,
@@ -38,7 +39,7 @@ export interface ToolExtensionsController {
   readonly onSave: () => void;
 }
 
-export function useToolExtensions(tool: string): ToolExtensionsController {
+export function useToolExtensions(tool: string, lineEnds: WriteLineEnds): ToolExtensionsController {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -55,6 +56,7 @@ export function useToolExtensions(tool: string): ToolExtensionsController {
   const [draft, setDraft] = useState<PresetExtensionElement[][]>([]);
   const [confirmingClear, setConfirmingClear] = useState(false);
 
+  const tellOnceGone = useToldOnceGone(lineEnds.failed);
   const save = useMutation({
     mutationFn: (combos: PresetExtensionElement[][]) => api.setToolExtensions(tool, combos),
     onSuccess: () => {
@@ -62,6 +64,13 @@ export function useToolExtensions(tool: string): ToolExtensionsController {
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKey });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
       setOpen(false);
+    },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: 'extensions',
+        about: `save the extension sets of tool ${tool}`,
+      });
     },
   });
 
@@ -73,10 +82,13 @@ export function useToolExtensions(tool: string): ToolExtensionsController {
   };
 
   const onSave = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    save.reset();
     if (draft.length === 0 && !confirmingClear) {
       setConfirmingClear(true);
       return;
     }
+    lineEnds.opened();
     save.mutate(draft);
   };
 

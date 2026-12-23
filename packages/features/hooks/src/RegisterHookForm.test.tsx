@@ -26,7 +26,7 @@ import {
 
 /** Open the execution-key Select and pick the seeded svc-events key. */
 async function pickExecutionKey(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await openSelect(user, 'Execution key');
+  await openSelect(user, 'Runs as');
   await user.click(await screen.findByRole('option', { name: /svc-events/ }));
 }
 
@@ -103,7 +103,7 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
 
     // Expand the Subject group and fill it.
     await user.click(screen.getByText('Subject (optional)'));
-    await user.click(await screen.findByLabelText('Target'));
+    await user.click(await screen.findByRole('combobox', { name: 'Target' }));
     await user.type(screen.getByRole('combobox', { name: 'Search targets' }), 'ASSIST');
     expect(screen.queryByRole('option', { name: 'tool · relay' })).toBeNull();
     await user.click(screen.getByRole('option', { name: 'agent · assistant' }));
@@ -122,6 +122,57 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
         key_expr: { content: '.actor.id' },
       },
     });
+  });
+});
+
+describe('RegisterHookForm — the subject targets read', () => {
+  it("says a failed opening read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listConversationRoutes = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('routes are unreadable', 502))
+      .mockResolvedValue({ items: [{ target_kind: 'agent', target_name: 'assistant' }], total: 1 });
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listConversationRoutes,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+
+    await user.click(await screen.findByText('Subject (optional)'));
+    expect(await screen.findByText('routes are unreadable')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Target' }));
+    expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
+  });
+});
+
+describe("RegisterHookForm — the hooked tool's own binding", () => {
+  it('says a failed presets read on the binding editor, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    const listPresets = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('presets are unreadable', 502))
+      .mockResolvedValue([]);
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listStates: vi.fn().mockResolvedValue([]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      listPresets,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+
+    // The target's own binding is read once a tool is chosen.
+    await pickTool(user, 'notify');
+    await user.click(await screen.findByRole('button', { name: 'Bind state (optional)' }));
+    const failure = "Could not read the target's own state binding: presets are unreadable";
+    expect(await screen.findByText(failure)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(failure)).toBeNull();
+    });
+    expect(listPresets).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -150,7 +201,9 @@ describe('RegisterHookForm — tool picker', () => {
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
-      expect(registerHook).toHaveBeenCalledWith(expect.objectContaining({ tool: 'notify' }));
+      expect(registerHook).toHaveBeenCalledWith(
+        expect.objectContaining({ target_kind: 'tool', target_name: 'notify' }),
+      );
     });
   });
 
@@ -242,7 +295,10 @@ describe('RegisterHookForm — tool picker', () => {
       listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     };
     renderWithProviders(
-      <RegisterHookForm initial={hook({ name: 'old', tool: 'gone.tool' })} onClose={vi.fn()} />,
+      <RegisterHookForm
+        initial={hook({ name: 'old', target_name: 'gone.tool' })}
+        onClose={vi.fn()}
+      />,
       { client, projection: accountSessionProjection() },
     );
 
@@ -267,8 +323,9 @@ describe('RegisterHookForm — edit mode', () => {
     const initial = hook({
       name: 'notify-event',
       topic: 'events.created',
-      tool: 'slack.post_message',
-      execution_key: 'svc-events',
+      target_kind: 'tool',
+      target_name: 'slack.post_message',
+      runs_as: 'svc-events',
       tool_kwargs: { channel: 'ops' },
       // A stored-template condition prefilled into the control; an edit that never
       // touches it must save it back verbatim.
@@ -286,7 +343,7 @@ describe('RegisterHookForm — edit mode', () => {
         'slack.post_message',
       );
     });
-    expect(screen.getByLabelText('Tool kwargs (JSON)')).toHaveValue('{\n  "channel": "ops"\n}');
+    expect(screen.getByLabelText('Tool arguments')).toHaveValue('{\n  "channel": "ops"\n}');
 
     // Save stays gated until the execution-key list resolves (an empty list would
     // leave nothing to run as); wait for it before submitting.
@@ -300,8 +357,9 @@ describe('RegisterHookForm — edit mode', () => {
       expect.objectContaining({
         name: 'notify-event',
         topic: 'events.created',
-        tool: 'slack.post_message',
-        execution_key: 'svc-events',
+        target_kind: 'tool',
+        target_name: 'slack.post_message',
+        runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         condition: { id: 'shape.big-event', kwargs: { threshold: 100 } },
       }),
@@ -325,10 +383,10 @@ describe('RegisterHookForm — edit mode', () => {
       kind: 'person',
       key_expr: { id: 'stored-jq', kwargs: { field: 'actor' } },
     };
-    renderWithProviders(
-      <RegisterHookForm initial={hook({ execution_key: 'svc-events', subject })} />,
-      { client, projection: accountSessionProjection() },
-    );
+    renderWithProviders(<RegisterHookForm initial={hook({ runs_as: 'svc-events', subject })} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -406,7 +464,7 @@ describe('RegisterHookForm — jq condition and door-contract expression fields'
       await user.type(screen.getByLabelText('Name'), 'greet');
       await user.type(screen.getByLabelText('Topic'), 'events.created');
       await pickTool(user, 'notify');
-      await openSelect(user, 'Execution key');
+      await openSelect(user, 'Runs as');
       await user.click(await screen.findByRole('option', { name: /svc-events/ }));
       await user.type(screen.getByRole('textbox', { name: 'Condition' }), '.amount > 100');
       await user.type(screen.getByRole('textbox', { name: 'Start' }), '.message.text');
@@ -505,7 +563,8 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
   const boundHook = () =>
     hook({
       name: 'tally-hook',
-      tool: 'tally-preset',
+      target_kind: 'tool',
+      target_name: 'tally-preset',
       state_binding: {
         states: [
           {
@@ -580,7 +639,7 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
     // The fire gate is unsatisfiable — and submit a no-op — until the key list
     // resolves, which is exactly when the picker sheds its disabled state.
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Execution key' })).toBeEnabled();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
     });
     await user.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
@@ -602,6 +661,48 @@ describe('RegisterHookForm — inherited advisory + binding serialization', () =
   });
 });
 
+describe('RegisterHookForm — after a successful register', () => {
+  it('registers the next hook without the binding of the one before it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' });
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+      listStates: vi.fn().mockResolvedValue([]),
+      listStateTemplates: vi.fn().mockResolvedValue([]),
+      registerHook,
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+    const register = async (name: string): Promise<void> => {
+      await user.type(await screen.findByLabelText('Name'), name);
+      await user.type(screen.getByLabelText('Topic'), 'events.created');
+      await pickTool(user, 'notify');
+      await pickExecutionKey(user);
+      await user.click(screen.getByRole('button', { name: 'Register' }));
+    };
+
+    await user.click(screen.getByText('Bind state (optional)'));
+    await user.click(await screen.findByRole('button', { name: 'Attach a state' }));
+    await register('greet');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Name')).toHaveValue('');
+    });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({
+      state_binding: { states: [{ state: '' }] },
+    });
+    expect(screen.queryByRole('button', { name: /^Remove state/ })).toBeNull();
+
+    await register('farewell');
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledTimes(2);
+    });
+    expect(registerHook.mock.calls[1]?.[0]).toMatchObject({
+      name: 'farewell',
+      state_binding: null,
+    });
+  });
+});
+
 describe('RegisterHookForm — execution-key binding', () => {
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 
@@ -614,8 +715,10 @@ describe('RegisterHookForm — execution-key binding', () => {
     await pickTool(user, 'notify');
   }
 
-  function keyClient(listTokensPayload: StubApiClient['listTokensPayload']) {
-    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' });
+  function keyClient(
+    listTokensPayload: StubApiClient['listTokensPayload'],
+    registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'greet' }),
+  ) {
     const client: StubApiClient = {
       listTokensPayload,
       listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'taken' })], total: 1 }),
@@ -624,19 +727,19 @@ describe('RegisterHookForm — execution-key binding', () => {
     return { client, registerHook };
   }
 
-  it('access control off: no key field, no key read, registers as the fill identity', async () => {
+  it('access control off: no key field, no key read, registers with no runs_as', async () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([apiKey()]));
     renderWithProviders(<RegisterHookForm />, { client, projection: gateOffProjection() });
 
     await fillIdentity(user);
-    expect(screen.queryByText('Execution key')).not.toBeInTheDocument();
+    expect(screen.queryByText('Runs as')).not.toBeInTheDocument();
     await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: '__no_auth__' });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     expect(client.listTokensPayload).not.toHaveBeenCalled();
   });
 
@@ -659,17 +762,17 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ tool: 'notify' });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({
+      target_kind: 'tool',
+      target_name: 'notify',
+    });
   });
 
-  it('access control off: an edit keeps the stored key; a taken name still warns', async () => {
+  it('access control off: an edit posts no runs_as; a taken name still warns', async () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([]));
     renderWithProviders(
-      <RegisterHookForm
-        initial={hook({ name: 'greet', execution_key: 'svc' })}
-        onClose={vi.fn()}
-      />,
+      <RegisterHookForm initial={hook({ name: 'greet', runs_as: 'svc' })} onClose={vi.fn()} />,
       { client, projection: gateOffProjection() },
     );
 
@@ -684,7 +787,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
-    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'svc' });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
   });
 
   it('with no projection the key field is pending, unread, and Register is off', async () => {
@@ -693,7 +796,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     renderWithProviders(<RegisterHookForm />, { client });
 
     await fillIdentity(user);
-    const picker = screen.getByRole('combobox', { name: 'Execution key' });
+    const picker = screen.getByRole('combobox', { name: 'Runs as' });
     expect(picker).toBeDisabled();
     expect(picker).toHaveTextContent('Loading keys…');
     expect(screen.getByRole('button', { name: 'Register' })).toBeDisabled();
@@ -710,7 +813,7 @@ describe('RegisterHookForm — execution-key binding', () => {
       renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
 
       await fillIdentity(user);
-      await openSelect(user, 'Execution key');
+      await openSelect(user, 'Runs as');
       await user.click(
         await screen.findByRole('option', { name: "alice-key — this session's identity" }),
       );
@@ -719,21 +822,96 @@ describe('RegisterHookForm — execution-key binding', () => {
       await waitFor(() => {
         expect(registerHook).toHaveBeenCalledOnce();
       });
-      expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'alice-key' });
+      expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
     });
 
-    it(`a key session over ${label} with the key left blank shows the field error`, async () => {
+    it(`a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
-      const { client, registerHook } = keyClient(read());
+      const refusal = 'a hook needs a key to run as: set runs_as';
+      const { client, registerHook } = keyClient(
+        read(),
+        vi
+          .fn()
+          .mockRejectedValue(
+            new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+          ),
+      );
       renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
 
       await fillIdentity(user);
       await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
 
-      expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
-      expect(registerHook).not.toHaveBeenCalled();
+      await waitFor(() => {
+        expect(registerHook).toHaveBeenCalledOnce();
+      });
+      expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+        expect.stringContaining(refusal) as string,
+      );
+      expect(screen.getAllByText(refusal)).toHaveLength(1);
+    });
+
+    it(`a key session over ${label} shows a refusal naming another member under the form`, async () => {
+      const user = userEvent.setup({ delay: null });
+      const refusal = 'tool_kwargs names an argument notify does not take';
+      const { client } = keyClient(
+        read(),
+        vi.fn().mockRejectedValue(
+          new ApiError(refusal, 400, undefined, undefined, {
+            error: refusal,
+            field: 'tool_kwargs',
+          }),
+        ),
+      );
+      renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
+
+      await fillIdentity(user);
+      await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+        expect.stringContaining(refusal) as string,
+      );
     });
   }
+
+  it('after the refusal, a submit with a key picked and no name shows the name error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'a hook needs a key to run as: set runs_as';
+    const { client, registerHook } = keyClient(
+      vi.fn().mockResolvedValue([]),
+      vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+        ),
+    );
+    renderWithProviders(<RegisterHookForm />, { client, projection: keySessionProjection() });
+
+    await fillIdentity(user);
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await openSelect(user, 'Runs as');
+    await user.click(
+      await screen.findByRole('option', { name: "alice-key — this session's identity" }),
+    );
+    await user.clear(screen.getByLabelText('Name'));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription(
+      expect.stringContaining('A name is required.') as string,
+    );
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).not.toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'A name is required.',
+    ]);
+    expect(registerHook).toHaveBeenCalledOnce();
+  });
 
   it('an account session over an empty key list reads the account note; Register is off', async () => {
     const user = userEvent.setup({ delay: null });
@@ -755,12 +933,14 @@ describe('RegisterHookForm — execution-key binding', () => {
     renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
 
     await fillIdentity(user);
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.',
-    );
+    expect(
+      await screen.findByText(
+        'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.',
+      ),
+    ).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Execution key' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Runs as' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Register' })).toBeDisabled();
   });
 });

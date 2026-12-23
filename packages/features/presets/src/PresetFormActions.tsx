@@ -1,9 +1,9 @@
 /**
  * The create form's footer: Cancel, the dry-run Validate, and the primary Create
  * (a form submit). Validate and Create are both withdrawn when the versioning store
- * is off, and each shows a spinner while its request is in flight.
+ * is off.
  */
-import { Button, Spinner } from '@tai42/studio-sdk';
+import { Button } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export function PresetFormActions({
@@ -36,23 +36,19 @@ export function PresetFormActions({
       <Button
         type="button"
         onClick={onValidate}
-        disabled={!canValidate || validatePending || versioningDisabled}
+        disabled={!canValidate || versioningDisabled}
+        pending={validatePending}
+        pendingLabel="Validating draft"
       >
-        {validatePending ? <Spinner label="Validating draft" /> : null}
         Validate
       </Button>
       <Button
         type="submit"
         variant="primary"
-        disabled={
-          createPending ||
-          !schemasValid ||
-          !extensionsValid ||
-          !kwargsRowsValid ||
-          versioningDisabled
-        }
+        disabled={!schemasValid || !extensionsValid || !kwargsRowsValid || versioningDisabled}
+        pending={createPending}
+        pendingLabel="Creating preset"
       >
-        {createPending ? <Spinner label="Creating preset" /> : null}
         Create preset
       </Button>
     </div>

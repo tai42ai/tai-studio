@@ -13,12 +13,10 @@
  * returns, and the workers the server names as still awaiting a restart, are rendered
  * from a fixed response here, on a reply that succeeded and on one that failed.
  */
-import { type APIRequestContext, expect, type Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { API_KEY, seedCredential } from './helpers';
-
-needs('mutable');
 
 /** A recycle-class key every skeleton registers (the worker bus's presence TTL). */
 const RECYCLE_KEY = 'TAI_BUS_HEARTBEAT_TTL';
@@ -104,58 +102,89 @@ async function deploymentSetField(request: APIRequestContext): Promise<TextField
   return field;
 }
 
-test('a field the deployment sets is locked, and a save that sets its key is refused', async ({
-  page,
-  request,
-}) => {
-  const field = await deploymentSetField(request);
-  expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-
-  await seedCredential(page);
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Settings' }).click();
-  const input = page.getByLabel(labelOf(field), { exact: true });
-  await expect(input).toBeDisabled();
-  await expect(input).toHaveValue(field.value);
-  await expect(input).toHaveAccessibleDescription(/Set by the deployment/);
-
-  await page.getByRole('tab', { name: 'Environment' }).click();
-  await page.getByRole('button', { name: 'Add variable' }).click();
-  await page
-    .getByRole('textbox', { name: /^Name of new variable/ })
-    .last()
-    .fill(field.env_var);
-  await page
-    .getByRole('textbox', { name: `Value of variable ${field.env_var}` })
-    .fill('changed-here');
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  const refusal = page.getByRole('alert').filter({ hasText: DEPLOYMENT_REFUSAL });
-  await expect(refusal).toContainText(field.env_var);
-  expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-});
-
-test('a save that rolled a worker recycle shows each worker and the writer recycling itself', async ({
-  page,
-}) => {
-  await seedCredential(page);
-  await page.route(
-    (url) => url.pathname === '/api/config/env',
-    async (route) => {
-      if (route.request().method() !== 'POST') {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({
-        json: {
-          data: {
-            status: 'ok',
-            env_keys: 1,
-            awaiting_respawn: [],
-            fanout: {
-              mode: 'local-only',
-              note: 'no worker bus configured; only this worker reloaded',
+test.describe('', { tag: needs() }, () => {
+  test('a save that rolled a worker recycle shows each worker and the writer recycling itself', async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    await page.route(
+      (url) => url.pathname === '/api/config/env',
+      async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          json: {
+            data: {
+              status: 'ok',
+              env_keys: 1,
+              awaiting_respawn: [],
+              fanout: {
+                mode: 'local-only',
+                note: 'no worker bus configured; only this worker reloaded',
+              },
+              recycle: {
+                recycle: [
+                  {
+                    name: 'backend-1',
+                    kind: 'backend',
+                    status: 'recycled',
+                    generation_before: 3,
+                    keys: [RECYCLE_KEY],
+                    detail: null,
+                  },
+                  {
+                    name: 'serve-1',
+                    kind: 'serve',
+                    status: 'self-deferred',
+                    generation_before: 2,
+                    keys: [RECYCLE_KEY],
+                    detail: null,
+                  },
+                ],
+                skipped: [],
+                fresh: [{ name: 'backend-1', kind: 'backend', generation: 4 }],
+                recycle_stopped: null,
+              },
+              roll_deferred: false,
+              roll_deferred_to: null,
+              span_release_error: null,
             },
+          },
+        });
+      },
+    );
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Environment' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    const section = page.getByRole('region', { name: 'Worker recycle' });
+    await expect(section).toBeVisible();
+    const rows = section.getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('backend-1');
+    await expect(rows.nth(0)).toContainText('life 3 to 4');
+    await expect(rows.nth(1)).toContainText(
+      'restarts once its own in-flight change has replied, which this report cannot confirm',
+    );
+  });
+
+  test('a failed save shows the roll its reply carries beside the error', async ({ page }) => {
+    await seedCredential(page);
+    await page.route(
+      (url) => url.pathname === '/api/config/env',
+      async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.continue();
+          return;
+        }
+        await route.fulfill({
+          status: 500,
+          json: {
+            error: 'Internal Server Error',
+            error_id: 'e2e-error-id',
+            awaiting_respawn: [{ name: 'serve-1', keys: [RECYCLE_KEY] }],
             recycle: {
               recycle: [
                 {
@@ -166,14 +195,6 @@ test('a save that rolled a worker recycle shows each worker and the writer recyc
                   keys: [RECYCLE_KEY],
                   detail: null,
                 },
-                {
-                  name: 'serve-1',
-                  kind: 'serve',
-                  status: 'self-deferred',
-                  generation_before: 2,
-                  keys: [RECYCLE_KEY],
-                  detail: null,
-                },
               ],
               skipped: [],
               fresh: [{ name: 'backend-1', kind: 'backend', generation: 4 }],
@@ -181,178 +202,159 @@ test('a save that rolled a worker recycle shows each worker and the writer recyc
             },
             roll_deferred: false,
             roll_deferred_to: null,
-            span_release_error: null,
           },
-        },
-      });
-    },
-  );
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Environment' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
+        });
+      },
+    );
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Environment' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
 
-  const section = page.getByRole('region', { name: 'Worker recycle' });
-  await expect(section).toBeVisible();
-  const rows = section.getByRole('listitem');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('backend-1');
-  await expect(rows.nth(0)).toContainText('life 3 to 4');
-  await expect(rows.nth(1)).toContainText(
-    'restarts once its own in-flight change has replied, which this report cannot confirm',
-  );
-});
-
-test('a failed save shows the roll its reply carries beside the error', async ({ page }) => {
-  await seedCredential(page);
-  await page.route(
-    (url) => url.pathname === '/api/config/env',
-    async (route) => {
-      if (route.request().method() !== 'POST') {
-        await route.continue();
-        return;
-      }
-      await route.fulfill({
-        status: 500,
-        json: {
-          error: 'Internal Server Error',
-          error_id: 'e2e-error-id',
-          awaiting_respawn: [{ name: 'serve-1', keys: [RECYCLE_KEY] }],
-          recycle: {
-            recycle: [
-              {
-                name: 'backend-1',
-                kind: 'backend',
-                status: 'recycled',
-                generation_before: 3,
-                keys: [RECYCLE_KEY],
-                detail: null,
-              },
-            ],
-            skipped: [],
-            fresh: [{ name: 'backend-1', kind: 'backend', generation: 4 }],
-            recycle_stopped: null,
-          },
-          roll_deferred: false,
-          roll_deferred_to: null,
-        },
-      });
-    },
-  );
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Environment' }).click();
-  await page.getByRole('button', { name: 'Save' }).click();
-
-  await expect(page.getByText('Internal Server Error')).toBeVisible();
-  await expect(page.getByText('1 worker has settings it has not applied')).toBeVisible();
-  const section = page.getByRole('region', { name: 'Worker recycle' });
-  await expect(section.getByRole('listitem').first()).toContainText('life 3 to 4');
-});
-
-/** Upload a backup document whose one `env` section sets `env`, then import it. */
-async function restoreEnvSection(page: Page, env: Record<string, string>): Promise<void> {
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Backup' }).click();
-  await page.getByLabel('Backup file').setInputFiles({
-    name: 'backup.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      JSON.stringify({ version: 1, created_at: '2026-01-01T00:00:00Z', sections: { env } }),
-    ),
+    await expect(page.getByText('Internal Server Error')).toBeVisible();
+    await expect(page.getByText('1 worker has settings it has not applied')).toBeVisible();
+    const section = page.getByRole('region', { name: 'Worker recycle' });
+    await expect(section.getByRole('listitem').first()).toContainText('life 3 to 4');
   });
-  await page.getByRole('button', { name: 'Import selected' }).click();
-}
 
-test('an env restore that sets a key the deployment sets reports the refusal and stores nothing', async ({
-  page,
-  request,
-}) => {
-  const field = await deploymentSetField(request);
-  await seedCredential(page);
-  await restoreEnvSection(page, { [field.env_var]: 'changed-here' });
+  /** Upload a backup document whose one `env` section sets `env`, then import it. */
+  async function restoreEnvSection(page: Page, env: Record<string, string>): Promise<void> {
+    await page.goto('/settings');
+    await page.getByRole('tab', { name: 'Backup' }).click();
+    await page.getByLabel('Backup file').setInputFiles({
+      name: 'backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({ version: 1, created_at: '2026-01-01T00:00:00Z', sections: { env } }),
+      ),
+    });
+    await page.getByRole('button', { name: 'Import selected' }).click();
+  }
 
-  await expect(page.getByRole('alert').filter({ hasText: 'Import failed' })).toBeVisible();
-  const row = page.getByTestId('report-row-env');
-  await expect(row).toContainText(DEPLOYMENT_REFUSAL);
-  await expect(row).toContainText(field.env_var);
-  expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
-});
-
-test('an env restore whose recycle stopped shows the roll and the workers awaiting a restart', async ({
-  page,
-}) => {
-  await seedCredential(page);
-  await page.route(
-    (url) => url.pathname === '/api/backup/import',
-    (route) =>
-      route.fulfill({
-        json: {
-          data: {
-            ok: true,
-            sections: {
-              env: {
-                created: 0,
-                updated: 1,
-                skipped: 0,
-                errors: [],
-                details: {},
-                fanout: {
-                  mode: 'fleet',
-                  op: 'reload_config',
-                  reachable: true,
-                  local_only: false,
-                  results: [
-                    {
-                      name: 'serve-1',
-                      outcome: 'applied',
-                      payload: { status: 'ok', env_keys: 1, awaiting_respawn: [RECYCLE_KEY] },
-                      error: null,
-                      detail: null,
-                    },
-                  ],
-                  error: null,
-                },
-                recycle: {
-                  recycle: [
-                    {
-                      name: 'backend-1',
+  test('an env restore whose recycle stopped shows the roll and the workers awaiting a restart', async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    await page.route(
+      (url) => url.pathname === '/api/backup/import',
+      (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              ok: true,
+              sections: {
+                env: {
+                  created: 0,
+                  updated: 1,
+                  skipped: 0,
+                  errors: [],
+                  details: {},
+                  fanout: {
+                    mode: 'fleet',
+                    op: 'reload_config',
+                    reachable: true,
+                    local_only: false,
+                    results: [
+                      {
+                        name: 'serve-1',
+                        outcome: 'applied',
+                        payload: { status: 'ok', env_keys: 1, awaiting_respawn: [RECYCLE_KEY] },
+                        error: null,
+                        detail: null,
+                      },
+                    ],
+                    error: null,
+                  },
+                  recycle: {
+                    recycle: [
+                      {
+                        name: 'backend-1',
+                        kind: 'backend',
+                        status: 'timed-out',
+                        generation_before: 3,
+                        keys: [RECYCLE_KEY],
+                        detail: 'its old life was still present after 90s',
+                      },
+                    ],
+                    skipped: [],
+                    fresh: [],
+                    recycle_stopped: {
                       kind: 'backend',
-                      status: 'timed-out',
-                      generation_before: 3,
-                      keys: [RECYCLE_KEY],
+                      name: 'backend-1',
                       detail: 'its old life was still present after 90s',
                     },
-                  ],
-                  skipped: [],
-                  fresh: [],
-                  recycle_stopped: {
-                    kind: 'backend',
-                    name: 'backend-1',
-                    detail: 'its old life was still present after 90s',
                   },
+                  awaiting_respawn: [
+                    { name: 'backend-1', keys: [RECYCLE_KEY] },
+                    { name: 'serve-1', keys: [RECYCLE_KEY] },
+                  ],
+                  roll_deferred: false,
+                  roll_deferred_to: null,
+                  span_release_error: null,
                 },
-                awaiting_respawn: [
-                  { name: 'backend-1', keys: [RECYCLE_KEY] },
-                  { name: 'serve-1', keys: [RECYCLE_KEY] },
-                ],
-                roll_deferred: false,
-                roll_deferred_to: null,
-                span_release_error: null,
               },
             },
           },
-        },
-      }),
-  );
-  await restoreEnvSection(page, { [RECYCLE_KEY]: '7' });
+        }),
+    );
+    await restoreEnvSection(page, { [RECYCLE_KEY]: '7' });
 
-  const roll = page.getByTestId('report-fleet-env');
-  await expect(roll.getByTestId('recycle-stopped')).toContainText(
-    'its old life was still present after 90s',
-  );
-  const awaiting = page
-    .getByRole('status')
-    .filter({ hasText: '2 workers need a restart to apply some settings' });
-  await expect(awaiting).toContainText('serve-1');
-  await expect(awaiting).toContainText('backend-1');
-  await expect(awaiting).toContainText(RECYCLE_KEY);
+    const roll = page.getByTestId('report-fleet-env');
+    await expect(roll.getByTestId('recycle-stopped')).toContainText(
+      'its old life was still present after 90s',
+    );
+    const awaiting = page
+      .getByRole('status')
+      .filter({ hasText: '2 workers need a restart to apply some settings' });
+    await expect(awaiting).toContainText('serve-1');
+    await expect(awaiting).toContainText('backend-1');
+    await expect(awaiting).toContainText(RECYCLE_KEY);
+  });
+
+  test.describe('a write the live door refuses', { tag: needs('mutable') }, () => {
+    test('a field the deployment sets is locked, and a save that sets its key is refused', async ({
+      page,
+      request,
+    }) => {
+      const field = await deploymentSetField(request);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+
+      await seedCredential(page);
+      await page.goto('/settings');
+      await page.getByRole('tab', { name: 'Settings' }).click();
+      const input = page.getByLabel(labelOf(field), { exact: true });
+      await expect(input).toBeDisabled();
+      await expect(input).toHaveValue(field.value);
+      await expect(input).toHaveAccessibleDescription(/Set by the deployment/);
+
+      await page.getByRole('tab', { name: 'Environment' }).click();
+      await page.getByRole('button', { name: 'Add variable' }).click();
+      await page
+        .getByRole('textbox', { name: /^Name of new variable/ })
+        .last()
+        .fill(field.env_var);
+      await page
+        .getByRole('textbox', { name: `Value of variable ${field.env_var}` })
+        .fill('changed-here');
+      await page.getByRole('button', { name: 'Save' }).click();
+
+      const refusal = page.getByRole('alert').filter({ hasText: DEPLOYMENT_REFUSAL });
+      await expect(refusal).toContainText(field.env_var);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+    });
+
+    test('an env restore that sets a key the deployment sets reports the refusal and stores nothing', async ({
+      page,
+      request,
+    }) => {
+      const field = await deploymentSetField(request);
+      await seedCredential(page);
+      await restoreEnvSection(page, { [field.env_var]: 'changed-here' });
+
+      await expect(page.getByRole('alert').filter({ hasText: 'Import failed' })).toBeVisible();
+      const row = page.getByTestId('report-row-env');
+      await expect(row).toContainText(DEPLOYMENT_REFUSAL);
+      await expect(row).toContainText(field.env_var);
+      expect(await storedEnv(request)).not.toHaveProperty(field.env_var);
+    });
+  });
 });

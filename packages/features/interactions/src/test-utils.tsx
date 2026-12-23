@@ -12,12 +12,19 @@
  * and flushes React so assertions see the result. The paged pending base is the
  * `listInteractions` stub (`interactionsPage` builds a page).
  */
-import type { ApiClient, Interaction, InteractionsPage, MeProjection } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
+import type {
+  ApiClient,
+  Interaction,
+  InteractionsPage,
+  MeProjection,
+  ParsedInteractionEvent,
+} from '@tai42/api-client';
+import { parseInteractionFrame, servedConstants } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -30,7 +37,6 @@ import { vi } from 'vitest';
 // Aliased so the `InteractionsPage` response TYPE (above) is not shadowed by the page
 // component the inbox render helper mounts.
 import { InteractionsPage as InteractionsPageComponent } from './interactions';
-import { InteractionReactionConfigProvider } from './reaction-config';
 
 // -- provider stack ----------------------------------------------------------
 
@@ -86,7 +92,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {children}
+                  <FailedRefreshBoundary noun="interactions">{children}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>
@@ -121,25 +127,18 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
 // -- scripted SSE stream -----------------------------------------------------
 
-/** The SSE frame shape `useInteractionsStream` reads (`event` + `data`). */
-export interface Frame {
-  readonly event: string;
-  readonly data: string;
-}
-
 export interface StreamChannel {
-  /** Push one SSE frame; delivered to the live async iterator (or buffered). */
+  /** Push one SSE frame, parsed as the client parses it; delivered to the live async iterator (or buffered). */
   emit(event: string, data: string): void;
   /** End the stream (the iterator returns). */
   close(): void;
   /** The async iterator `streamInteractions` hands to the hook. */
-  readonly iterator: AsyncGenerator<Frame>;
+  readonly iterator: AsyncGenerator<ParsedInteractionEvent>;
 }
 
 /**
@@ -148,11 +147,11 @@ export interface StreamChannel {
  * iterating is never lost.
  */
 export function makeChannel(): StreamChannel {
-  const buffer: Frame[] = [];
-  let waiting: ((result: IteratorResult<Frame>) => void) | null = null;
+  const buffer: ParsedInteractionEvent[] = [];
+  let waiting: ((result: IteratorResult<ParsedInteractionEvent>) => void) | null = null;
   let closed = false;
 
-  async function* generate(): AsyncGenerator<Frame> {
+  async function* generate(): AsyncGenerator<ParsedInteractionEvent> {
     for (;;) {
       const buffered = buffer.shift();
       if (buffered !== undefined) {
@@ -160,7 +159,7 @@ export function makeChannel(): StreamChannel {
         continue;
       }
       if (closed) return;
-      const next = await new Promise<IteratorResult<Frame>>((resolve) => {
+      const next = await new Promise<IteratorResult<ParsedInteractionEvent>>((resolve) => {
         waiting = resolve;
       });
       if (next.done === true) return;
@@ -170,7 +169,7 @@ export function makeChannel(): StreamChannel {
 
   return {
     emit(event, data) {
-      const frame: Frame = { event, data };
+      const frame = parseInteractionFrame({ event, data });
       if (waiting !== null) {
         const resolve = waiting;
         waiting = null;
@@ -194,14 +193,13 @@ export function makeChannel(): StreamChannel {
 /** Build a page of the pending inbox (`GET /api/interactions`). */
 export function interactionsPage(
   items: readonly Interaction[] = [],
-  extra: { total?: number; page?: number; next_page?: number | null } = {},
+  extra: { total?: number; next_cursor?: string | null } = {},
 ): InteractionsPage {
   return {
     items: [...items],
     total: extra.total ?? items.length,
-    page: extra.page ?? 1,
     page_size: 50,
-    next_page: extra.next_page ?? null,
+    next_cursor: extra.next_cursor ?? null,
     truncated: false,
   };
 }
@@ -213,30 +211,21 @@ export function interactionsPage(
  * `answerInteraction`, `cancelInteraction` (the withdraw door — defaults to a
  * resolved cancelled reply), and `listChannels` (the delivery-channels catalog card
  * — defaults to an empty catalog so a plain inbox test needs no channel data).
- * `baseUrl` mirrors the real client's read-only field (default '' for same-origin).
+ * `baseUrl` mirrors the real client's read-only field, '' for same-origin.
  */
 export function stubClient(parts: {
   channel: StreamChannel;
   listInteractions?: ApiClient['listInteractions'];
   answerInteraction?: ApiClient['answerInteraction'];
-  reactInteraction?: ApiClient['reactInteraction'];
   cancelInteraction?: ApiClient['cancelInteraction'];
   listChannels?: ApiClient['listChannels'];
-  baseUrl?: string;
 }): ApiClient {
   return {
-    // '' for a same-origin deployment, an absolute API origin for a cross-origin
-    // one; served-media refs resolve against it in the display media card.
-    baseUrl: parts.baseUrl ?? '',
+    baseUrl: '',
     constants: servedConstants,
     streamInteractions: (_signal?: AbortSignal) => Promise.resolve(parts.channel.iterator),
     listInteractions: parts.listInteractions ?? vi.fn().mockResolvedValue(interactionsPage()),
     answerInteraction: parts.answerInteraction ?? vi.fn().mockResolvedValue(undefined),
-    // The reaction door (a reacting form's on-change round-trip): defaults to an empty,
-    // no-op update so a non-reacting form never needs to script it.
-    reactInteraction:
-      parts.reactInteraction ??
-      vi.fn().mockResolvedValue({ values: {}, options: {}, errors: {}, display: {} }),
     cancelInteraction:
       parts.cancelInteraction ??
       vi.fn().mockResolvedValue({ interaction_id: 'stub', status: 'cancelled' }),
@@ -286,6 +275,7 @@ export function interactionJson(fields: {
     format_payload: fields.format_payload ?? {},
     created_at: '2026-07-04T00:00:00Z',
     timeout_at: '2026-07-04T00:05:00Z',
+    sensitive: false,
   });
 }
 
@@ -314,6 +304,11 @@ export function pendingItem(id: string, extra: Partial<Interaction> = {}): Inter
     origin: null,
     audience: null,
     media: null,
+    payload: null,
+    wording: null,
+    data: null,
+    pages: null,
+    reactions: null,
     ...extra,
   };
 }
@@ -346,45 +341,19 @@ export async function settle(): Promise<void> {
 export function renderInbox(
   answerInteraction?: ApiClient['answerInteraction'],
   projection: MeProjection = fullProjection(),
-  baseUrl = '',
-  reactInteraction?: ApiClient['reactInteraction'],
-  reactionEndpoint?: string,
-): {
-  channel: StreamChannel;
-  answer: ApiClient['answerInteraction'];
-  react: ApiClient['reactInteraction'];
-  container: HTMLElement;
-} {
+): { channel: StreamChannel } {
   const channel = makeChannel();
   const answer = answerInteraction ?? vi.fn().mockResolvedValue(undefined);
-  const react =
-    reactInteraction ??
-    vi.fn().mockResolvedValue({ values: {}, options: {}, errors: {}, display: {} });
   // A populated channel catalog so the delivery-channels chrome renders badges, not
   // its empty-state marketplace anchor — these tests scan the page for the interaction
   // card's own anchor (the empty-state link is covered in ChannelsCard.test.tsx).
   const client = stubClient({
     channel,
     answerInteraction: answer,
-    reactInteraction: react,
     listChannels: vi
       .fn()
       .mockResolvedValue({ channels: [{ name: 'telegram', identity_hint: null }] }),
-    baseUrl,
   });
-  // When a host reaction endpoint is given, mount the page beneath the config provider the
-  // serving page would set (the web channel surface); otherwise the inbox default holds.
-  const page =
-    reactionEndpoint === undefined ? (
-      <InteractionsPageComponent search={{}} />
-    ) : (
-      <InteractionReactionConfigProvider value={{ reactionEndpoint }}>
-        <InteractionsPageComponent search={{}} />
-      </InteractionReactionConfigProvider>
-    );
-  const { container } = renderWithProviders(page, { client, projection });
-  return { channel, answer, react, container };
+  renderWithProviders(<InteractionsPageComponent search={{}} />, { client, projection });
+  return { channel };
 }
-
-/** An inert markup payload the XSS pins assert is never mounted as a live sink. */
-export const XSS = "<script>window.__xss='pwned'</script>";

@@ -3,7 +3,8 @@
  * revert): it reviews the diff first — the recycle/refused callouts and a warning —
  * then the fenced Apply fires. A diff carrying refused keys BLOCKS apply (a refusal
  * aborts, it is never sent). On success the dedicated apply report replaces the
- * review; on failure the review stays with a loud error.
+ * review; on failure the review stays with a loud error. While the apply runs the dialog
+ * cannot be left, since it alone shows the report.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -185,13 +186,17 @@ export function ApplyProfileDialog({
   });
 
   const refusedByDiff = diffQuery.data !== undefined && diffQuery.data.refused_keys.length > 0;
-  const canApply = diffQuery.isSuccess && !refusedByDiff && !apply.isPending;
+  // A destructive apply waits for a diff read that holds now: a failed re-read disables it,
+  // the dialog's line above saying why.
+  const canApply = diffQuery.isSuccess && !refusedByDiff;
 
   return (
     <Dialog
       title={title}
       description={intro}
+      refreshReads={apply.isSuccess ? [] : [diffQuery]}
       open
+      dismissable={!apply.isPending}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -210,13 +215,13 @@ export function ApplyProfileDialog({
             </p>
 
             {diffQuery.isPending ? <Spinner label="Computing diff" /> : null}
-            {diffQuery.isError ? (
+            {diffQuery.isLoadingError ? (
               <ErrorState
                 message={errorMessage(diffQuery.error)}
                 onRetry={() => void diffQuery.refetch()}
               />
             ) : null}
-            {diffQuery.isSuccess ? <DiffCallouts diff={diffQuery.data} /> : null}
+            {diffQuery.data !== undefined ? <DiffCallouts diff={diffQuery.data} /> : null}
 
             {apply.isPending ? (
               <p role="status" style={pendingStyle}>
@@ -230,7 +235,7 @@ export function ApplyProfileDialog({
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-          <Button type="button" onClick={onClose}>
+          <Button type="button" disabled={apply.isPending} onClick={onClose}>
             {apply.isSuccess ? 'Close' : 'Cancel'}
           </Button>
           {apply.isSuccess ? null : (
@@ -242,6 +247,8 @@ export function ApplyProfileDialog({
                 if (!canApply) return;
                 apply.mutate();
               }}
+              pending={apply.isPending}
+              pendingLabel="Applying"
             >
               Apply profile
             </Button>

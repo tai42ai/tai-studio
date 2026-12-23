@@ -2,20 +2,28 @@
  * `ActionMenu` — a row's or a card's overflow menu: a ghost "Actions" button
  * whose accessible name the caller completes ("Actions for <name>", which keeps
  * the visible word at its start) that opens a `role="menu"` list of
- * `role="menuitem"` buttons, the WAI-ARIA menu-button pattern.
+ * `role="menuitem"` buttons, the WAI-ARIA menu-button pattern. The list is drawn
+ * in a portal and positioned beside the trigger, so no scrolling box around the
+ * menu cuts it.
  *
  * Opening moves focus to the first item; ArrowDown/ArrowUp move between items
- * (wrapping), Home/End jump to the ends, Escape closes and returns focus to the
- * trigger, Tab closes. Activating an item closes the menu, returns focus to the
- * trigger, then runs the item's action, so a dialog the action opens takes focus
- * from a settled trigger. A pointer press outside the menu closes it.
+ * (wrapping), Home/End jump to the ends, Escape and Tab close and return focus to
+ * the trigger. Activating an item closes the menu, returns focus to the trigger,
+ * then runs the item's action, so a dialog the action opens takes focus from a
+ * settled trigger. A pointer press outside the menu closes it.
+ *
+ * While the write an item started is in flight the trigger is a `Button` in its pending
+ * state, reading `pendingLabel` alone, and opens nothing; a menu whose items write carries
+ * its `pendingLabel` from its first render, as `Button` asks.
  *
  * The caller passes only the items the session may use; with none the menu is
  * not drawn at all (a hidden control takes no line).
  */
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import * as RadixPopover from '@radix-ui/react-popover';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import { ChevronDownIcon } from './icons';
+import { Button, type ButtonProps } from './primitives';
 
 export interface ActionMenuItem {
   readonly id: string;
@@ -25,37 +33,20 @@ export interface ActionMenuItem {
   readonly danger?: boolean;
 }
 
-export interface ActionMenuProps {
+export interface ActionMenuProps extends Pick<ButtonProps, 'pending' | 'pendingLabel'> {
   /** The trigger's accessible name, e.g. "Actions for Acme". */
   readonly label: string;
   readonly items: readonly ActionMenuItem[];
 }
 
-export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
+export function ActionMenu({ label, items, pending, pendingLabel }: ActionMenuProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const menuId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    itemRefs.current[0]?.focus();
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node | null;
-      if (target === null) return;
-      if (menuRef.current?.contains(target) === true) return;
-      if (triggerRef.current?.contains(target) === true) return;
-      setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [open]);
 
   if (items.length === 0) return null;
 
+  /** Closes with focus on the trigger before the caller goes on. */
   const close = (): void => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -85,13 +76,9 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
         event.preventDefault();
         focusItem(items.length - 1);
         break;
-      case 'Escape':
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-        break;
       case 'Tab':
-        setOpen(false);
+        event.preventDefault();
+        close();
         break;
       default:
         break;
@@ -99,36 +86,38 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
   };
 
   return (
-    <div className="tai-action-menu">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="tai-btn tai-btn-ghost"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => {
-          setOpen((was) => !was);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && !open) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        Actions
-        <ChevronDownIcon />
-      </button>
-      {open ? (
-        <div
-          ref={menuRef}
-          id={menuId}
+    <RadixPopover.Root open={open} onOpenChange={setOpen}>
+      <RadixPopover.Trigger asChild>
+        <Button
+          ref={triggerRef}
+          type="button"
+          variant="ghost"
+          pending={pending}
+          pendingLabel={pendingLabel}
+          aria-label={pending === true ? undefined : label}
+          aria-haspopup="menu"
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && !open && pending !== true) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
+        >
+          Actions
+          <ChevronDownIcon />
+        </Button>
+      </RadixPopover.Trigger>
+      <RadixPopover.Portal>
+        <RadixPopover.Content
           role="menu"
-          tabIndex={-1}
           aria-label={label}
           className="tai-action-menu-list"
+          align="end"
+          sideOffset={4}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            focusItem(0);
+          }}
           onKeyDown={onMenuKeyDown}
         >
           {items.map((item, index) => (
@@ -153,8 +142,8 @@ export function ActionMenu({ label, items }: ActionMenuProps): ReactNode {
               {item.label}
             </button>
           ))}
-        </div>
-      ) : null}
-    </div>
+        </RadixPopover.Content>
+      </RadixPopover.Portal>
+    </RadixPopover.Root>
   );
 }

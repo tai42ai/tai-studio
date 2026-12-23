@@ -5,11 +5,11 @@
  * and its chips are not draggable). Presentational over the derived chip surface;
  * every action is a callback.
  */
-import type { AddUrlToScopeBody, AuthRoute } from '@tai42/api-client';
+import type { AuthRoute } from '@tai42/api-client';
 import { Badge, Button, EmptyState } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { AddRouteRow } from './AddRouteRow';
+import { type AddRoute, AddRouteRow } from './AddRouteRow';
 import { chipFor, type MapperChips, scopeUrls, type SubMcpMounts } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
 import { ScopeZone } from './ScopeZone';
@@ -100,7 +100,9 @@ export interface MapperZonesProps {
   readonly pendingScopes: readonly string[];
   readonly interactive: boolean;
   readonly readOnly: boolean;
-  readonly onAssign: (body: AddUrlToScopeBody) => void;
+  readonly onAssign: AddRoute;
+  /** An add-route submit began, before the row's own checks. */
+  readonly onSubmitStart: () => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
   readonly onDeleteScope: (scopeId: string, itemCount: number) => void;
   readonly onDiscardPending: (scopeId: string) => void;
@@ -114,6 +116,7 @@ function RealScopeZone({
   interactive,
   readOnly,
   onAssign,
+  onSubmitStart,
   onRemoveScopeChip,
   onDeleteScope,
 }: {
@@ -121,7 +124,13 @@ function RealScopeZone({
   readonly chips: MapperChips;
 } & Pick<
   MapperZonesProps,
-  'mounts' | 'interactive' | 'readOnly' | 'onAssign' | 'onRemoveScopeChip' | 'onDeleteScope'
+  | 'mounts'
+  | 'interactive'
+  | 'readOnly'
+  | 'onAssign'
+  | 'onSubmitStart'
+  | 'onRemoveScopeChip'
+  | 'onDeleteScope'
 >): ReactNode {
   const urls = scopeUrls(chips.groups, scopeId, chips.publicSet);
   const zoneChips = urls.map((url) => chipFor(url, { kind: 'scope', scopeId }, mounts));
@@ -133,9 +142,13 @@ function RealScopeZone({
       chips={zoneChips}
       interactive={interactive}
       emptyNote="Drag a route here to map it."
-      onRemoveChip={(data) => {
-        onRemoveScopeChip(data, urls.length <= 1);
-      }}
+      onRemoveChip={
+        readOnly
+          ? undefined
+          : (data) => {
+              onRemoveScopeChip(data, urls.length <= 1);
+            }
+      }
       removeLabelOf={(data) => `Remove URL ${data.url}`}
       headerAction={
         readOnly ? null : (
@@ -152,7 +165,14 @@ function RealScopeZone({
         )
       }
       footer={
-        readOnly ? null : <AddRouteRow scopeId={scopeId} disabled={!interactive} onAdd={onAssign} />
+        readOnly ? null : (
+          <AddRouteRow
+            scopeId={scopeId}
+            disabled={!interactive}
+            onSubmitStart={onSubmitStart}
+            onAdd={onAssign}
+          />
+        )
       }
     />
   );
@@ -163,12 +183,13 @@ function PendingScopeZone({
   interactive,
   readOnly,
   onAssign,
+  onSubmitStart,
   onDiscardPending,
 }: {
   readonly scopeId: string;
 } & Pick<
   MapperZonesProps,
-  'interactive' | 'readOnly' | 'onAssign' | 'onDiscardPending'
+  'interactive' | 'readOnly' | 'onAssign' | 'onSubmitStart' | 'onDiscardPending'
 >): ReactNode {
   return (
     <ScopeZone
@@ -193,7 +214,14 @@ function PendingScopeZone({
         )
       }
       footer={
-        readOnly ? null : <AddRouteRow scopeId={scopeId} disabled={!interactive} onAdd={onAssign} />
+        readOnly ? null : (
+          <AddRouteRow
+            scopeId={scopeId}
+            disabled={!interactive}
+            onSubmitStart={onSubmitStart}
+            onAdd={onAssign}
+          />
+        )
       }
     />
   );
@@ -206,7 +234,9 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
       {chips.realScopeIds.length === 0 && pendingScopes.length === 0 ? (
         <EmptyState
           title="No scopes"
-          description="Create a scope, then drag routes onto it to map them."
+          description={
+            readOnly ? undefined : 'Create a scope, then drag routes onto it to map them.'
+          }
         />
       ) : null}
 
@@ -219,6 +249,7 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
           interactive={interactive}
           readOnly={readOnly}
           onAssign={props.onAssign}
+          onSubmitStart={props.onSubmitStart}
           onRemoveScopeChip={props.onRemoveScopeChip}
           onDeleteScope={props.onDeleteScope}
         />
@@ -233,6 +264,7 @@ export function MapperZones(props: MapperZonesProps): ReactNode {
             interactive={interactive}
             readOnly={readOnly}
             onAssign={props.onAssign}
+            onSubmitStart={props.onSubmitStart}
             onDiscardPending={props.onDiscardPending}
           />
         ))}

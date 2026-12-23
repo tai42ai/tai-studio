@@ -8,11 +8,12 @@
  * `onFoldersChanged`: the screen re-reads the overlay under the shared `toolMetaKey`,
  * and the write resolves only after that refresh, so the tree on screen is never stale when
  * a dialog closes. Each dialog owns its own pending and error state, so a failure on
- * one folder never bleeds onto another, and every failure is shown in its dialog.
+ * one folder never bleeds onto another. A failure is shown in its dialog while that is
+ * open, and on the screen's line once it is not.
  *
  * Move offers every folder EXCEPT the folder itself and its descendants (a folder
  * cannot become its own ancestor), with inline create. Delete asks first and lets the
- * server enforce that only an empty folder can go; a refusal is shown in the dialog.
+ * server enforce that only an empty folder can go.
  *
  * Each action is offered only where the caller may make that write
  * ({@link useToolMetaWriteAccess}): its own route, and the tool_meta store not known
@@ -24,12 +25,14 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { errorMessage } from '../errors';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 import { useApi } from '../hooks/useApi';
+import { useOpenDialog } from '../hooks/useOpenDialog';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { type Folder, FolderPicker } from './folder-nav';
 import { TextInput } from './inputs';
-import { Button, Spinner } from './primitives';
+import { Button } from './primitives';
 import {
   ToolMetaWriteError,
   useReportToolMetaRefusal,
@@ -71,8 +74,12 @@ export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder 
 }
 
 /** One write's pending + error state: `run` clears the last error, awaits the write
- *  and keeps a rejection for the dialog to show, reporting a not-configured one. */
-function useFolderWrite(write: () => Promise<void>): {
+ *  and keeps a rejection for the dialog to show, telling `onFailed` of it and reporting
+ *  a not-configured one. */
+function useFolderWrite(
+  write: () => Promise<void>,
+  onFailed: (failure: unknown) => void,
+): {
   readonly run: () => void;
   readonly pending: boolean;
   readonly error: unknown;
@@ -92,6 +99,7 @@ function useFolderWrite(write: () => Promise<void>): {
         setError(failure);
         setPending(false);
         reportRefusal(failure);
+        onFailed(failure);
       },
     );
   };
@@ -123,18 +131,39 @@ function subtreeIds(folder: Folder, folders: readonly Folder[]): Set<string> {
 interface FolderDialogProps {
   readonly folder: Folder;
   readonly onFoldersChanged: FoldersChanged;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }
 
-function RenameFolderDialog({ folder, onFoldersChanged, onClose }: FolderDialogProps): ReactNode {
+/** A refused write of `folder` as the screen's line reads it. */
+function folderRefusal(
+  act: 'rename' | 'move' | 'delete',
+  folder: Folder,
+  error: unknown,
+): Parameters<WriteLineEnds['failed']>[0] {
+  return { error, scope: `${act} folder`, about: `${act} folder ${folder.name}` };
+}
+
+function RenameFolderDialog({
+  folder,
+  onFoldersChanged,
+  onFailed,
+  onClose,
+}: FolderDialogProps): ReactNode {
   const api = useApi();
   const [name, setName] = useState(folder.name);
   const trimmed = name.trim();
-  const rename = useFolderWrite(async () => {
-    await api.renameFolder(folder.id, trimmed);
-    await onFoldersChanged();
-    onClose();
-  });
+  const rename = useFolderWrite(
+    async () => {
+      await api.renameFolder(folder.id, trimmed);
+      await onFoldersChanged();
+      onClose();
+    },
+    (failure) => {
+      onFailed(folderRefusal('rename', folder, failure));
+    },
+  );
   const blocked = trimmed === '' || trimmed === folder.name || rename.pending;
 
   return (
@@ -165,8 +194,14 @@ function RenameFolderDialog({ folder, onFoldersChanged, onClose }: FolderDialogP
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={blocked} onClick={rename.run}>
-          {rename.pending ? <Spinner label="Renaming folder" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          disabled={blocked}
+          onClick={rename.run}
+          pending={rename.pending}
+          pendingLabel="Renaming folder"
+        >
           Rename
         </Button>
       </div>
@@ -178,16 +213,22 @@ function MoveFolderDialog({
   folder,
   folders,
   onFoldersChanged,
+  onFailed,
   onClose,
 }: FolderDialogProps & { readonly folders: readonly Folder[] }): ReactNode {
   const api = useApi();
   const [parentId, setParentId] = useState<string | null>(folder.parentId);
   const createFolder = useCreateFolder(onFoldersChanged);
-  const move = useFolderWrite(async () => {
-    await api.moveFolder(folder.id, parentId);
-    await onFoldersChanged();
-    onClose();
-  });
+  const move = useFolderWrite(
+    async () => {
+      await api.moveFolder(folder.id, parentId);
+      await onFoldersChanged();
+      onClose();
+    },
+    (failure) => {
+      onFailed(folderRefusal('move', folder, failure));
+    },
+  );
 
   const forbidden = subtreeIds(folder, folders);
   const targets = folders.filter((candidate) => !forbidden.has(candidate.id));
@@ -217,10 +258,11 @@ function MoveFolderDialog({
         <Button
           type="button"
           variant="primary"
-          disabled={parentId === folder.parentId || move.pending}
+          disabled={parentId === folder.parentId}
           onClick={move.run}
+          pending={move.pending}
+          pendingLabel="Moving folder"
         >
-          {move.pending ? <Spinner label="Moving folder" /> : null}
           Move
         </Button>
       </div>
@@ -228,13 +270,23 @@ function MoveFolderDialog({
   );
 }
 
-function DeleteFolderDialog({ folder, onFoldersChanged, onClose }: FolderDialogProps): ReactNode {
+function DeleteFolderDialog({
+  folder,
+  onFoldersChanged,
+  onFailed,
+  onClose,
+}: FolderDialogProps): ReactNode {
   const api = useApi();
-  const remove = useFolderWrite(async () => {
-    await api.deleteFolder(folder.id);
-    await onFoldersChanged();
-    onClose();
-  });
+  const remove = useFolderWrite(
+    async () => {
+      await api.deleteFolder(folder.id);
+      await onFoldersChanged();
+      onClose();
+    },
+    (failure) => {
+      onFailed(folderRefusal('delete', folder, failure));
+    },
+  );
   const off = isFeatureDisabled(remove.error);
   return (
     <ConfirmDialog
@@ -270,24 +322,33 @@ export interface FolderActionsMenuProps {
   readonly folders: readonly Folder[];
   /** The screen's refresh of its overlay read, awaited after every write. */
   readonly onFoldersChanged: FoldersChanged;
+  /** The screen's line: a dialog's opening ends it, and a write refused once its dialog is
+   *  no longer open stands on it. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 /** The Rename, Move and Delete buttons for one folder row/card, each owning its
  *  dialog — for an explorer's `renderFolderActions` slot. Each button shows only
  *  where the caller may make that write; a dialog already open stays open after its
- *  button is withdrawn, so its outcome is still shown. Renders nothing for a caller
+ *  button is withdrawn. Renders nothing for a caller
  *  who may make none of the three writes. */
 export function FolderActionsMenu({
   folder,
   folders,
   onFoldersChanged,
+  lineEnds,
 }: FolderActionsMenuProps): ReactNode {
   const access = useToolMetaWriteAccess();
-  const [action, setAction] = useState<'rename' | 'move' | 'delete' | null>(null);
-  const close = (): void => {
-    setAction(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'rename' | 'move' | 'delete' }>();
+  const { dialog } = dialogs;
+  const open = (kind: 'rename' | 'move' | 'delete'): void => {
+    lineEnds.opened();
+    dialogs.open({ kind });
   };
-  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && action === null) {
+  const close = (): void => {
+    if (dialog !== null) dialogs.close(dialog);
+  };
+  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && dialog === null) {
     return null;
   }
   return (
@@ -297,7 +358,7 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Rename folder ${folder.name}`}
           onClick={() => {
-            setAction('rename');
+            open('rename');
           }}
         >
           Rename
@@ -308,7 +369,7 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Move folder ${folder.name}`}
           onClick={() => {
-            setAction('move');
+            open('move');
           }}
         >
           Move
@@ -319,25 +380,39 @@ export function FolderActionsMenu({
           variant="ghost"
           aria-label={`Delete folder ${folder.name}`}
           onClick={() => {
-            setAction('delete');
+            open('delete');
           }}
         >
           Delete
         </Button>
       ) : null}
-      {action === 'rename' ? (
-        <RenameFolderDialog folder={folder} onFoldersChanged={onFoldersChanged} onClose={close} />
-      ) : null}
-      {action === 'move' ? (
-        <MoveFolderDialog
+      {dialog?.kind === 'rename' ? (
+        <RenameFolderDialog
+          key={dialogs.key}
           folder={folder}
-          folders={folders}
           onFoldersChanged={onFoldersChanged}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />
       ) : null}
-      {action === 'delete' ? (
-        <DeleteFolderDialog folder={folder} onFoldersChanged={onFoldersChanged} onClose={close} />
+      {dialog?.kind === 'move' ? (
+        <MoveFolderDialog
+          key={dialogs.key}
+          folder={folder}
+          folders={folders}
+          onFoldersChanged={onFoldersChanged}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onClose={close}
+        />
+      ) : null}
+      {dialog?.kind === 'delete' ? (
+        <DeleteFolderDialog
+          key={dialogs.key}
+          folder={folder}
+          onFoldersChanged={onFoldersChanged}
+          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onClose={close}
+        />
       ) : null}
     </div>
   );

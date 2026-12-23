@@ -1,5 +1,6 @@
 /**
- * Edit one attachment's static declaration values, over the template's declarations schema.
+ * Edit one attachment's static declaration values, over the template's declarations schema:
+ * the form opens once the catalog read lands; a failed opening read says so with Retry.
  * A save that would leave open records uncovered is refused with those records; the dialog
  * lists them, takes the template's close input and saves again with it.
  */
@@ -8,8 +9,16 @@ import type {
   StateAttachmentBody,
   StateTemplateListItem,
 } from '@tai42/api-client';
-import { FormDialog, SchemaForm } from '@tai42/studio-sdk';
-import { useApi } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  ErrorState,
+  FormDialog,
+  SchemaForm,
+  Skeleton,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
+import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { type CloseInput, closeInputErrors, seedCloseInput } from './closeInput';
@@ -17,13 +26,18 @@ import { OrphanCloseFields } from './OrphanCloseFields';
 import { type OrphanRecord, reconcileOrphans } from './reconcileOrphans';
 import { closeInputSchema, declarationsSchema, declaresAnything } from './stateTemplateSchemas';
 
+const EDIT = 'edit declarations';
+
 export interface EditDeclarationsDialogProps {
   readonly stateName: string;
   readonly attachment: StateAttachment;
-  readonly template: StateTemplateListItem | undefined;
+  /** The template catalog read the attachment's declarations schema comes from. */
+  readonly catalog: UseQueryResult<StateTemplateListItem[]>;
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onSaved: () => void;
 }
 
@@ -34,12 +48,14 @@ function closeLabel(count: number): string {
 export function EditDeclarationsDialog({
   stateName,
   attachment,
-  template,
+  catalog,
   onClose,
   onAttempt,
+  onFailed,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
+  const template = catalog.data?.find((t) => t.name === attachment.template);
   const schema = declarationsSchema(template);
   const [value, setValue] = useState<unknown>(attachment.declarations);
   const inputSchema = closeInputSchema(template);
@@ -49,64 +65,77 @@ export function EditDeclarationsDialog({
   const input = closeInput ?? { value: {}, unfillable: null };
   const errors = closeInputErrors(inputSchema, input.value);
   const closeReady = input.unfillable === null && Object.keys(errors).length === 0;
-  // A refusal answers the values that were sent, so none may change until it is in.
-  const [saving, setSaving] = useState(false);
-  // A disabled fieldset does not stop a file drop or a file still being read.
-  const latestValue = useRef(value);
+  const fieldsRef = useRef<HTMLFieldSetElement>(null);
 
   const onDeclarationsChange = (next: unknown): void => {
-    latestValue.current = next;
     setValue(next);
     // The list answers the values it was refused for; other values may leave out others.
     setOrphans(null);
   };
 
+  // A refusal answers the values that were sent, so the form is held until it is in.
+  const editMutation = useMutation({
+    mutationFn: (body: StateAttachmentBody) =>
+      api.patchStateAttachment(stateName, attachment.template, body),
+    onError: (error) => {
+      onFailed({ error, scope: EDIT, about: `${EDIT} of ${attachment.template} on ${stateName}` });
+    },
+  });
+
+  // A browser drops the focus from a field its fieldset disables; Save is held and keeps it.
+  const focusSaveFromFields = (): void => {
+    const fields = fieldsRef.current;
+    if (fields?.contains(document.activeElement) !== true) return;
+    fields.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  };
+
   const onSubmit = async (): Promise<void> => {
+    focusSaveFromFields();
     onAttempt();
-    setSaving(true);
     const body: StateAttachmentBody = {
       declarations: (value ?? {}) as Record<string, unknown>,
       ...(orphans !== null ? { options: { close: input.value } } : {}),
     };
     try {
-      await api.patchStateAttachment(stateName, attachment.template, body);
+      await editMutation.mutateAsync(body);
       onSaved();
     } catch (error) {
       const found = reconcileOrphans(error);
       if (found !== null) {
-        if (latestValue.current !== value) {
-          throw new Error(
-            'The save was refused, and the declarations changed while it ran. Save again.',
-            { cause: error },
-          );
-        }
         setOrphans(found);
         setCloseInput((current) => current ?? seedCloseInput(attachment.template, inputSchema));
       }
       // FormDialog closes on a resolved submit, so the refusal is thrown on.
       throw error;
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
     <FormDialog
       title={`Edit declarations of '${attachment.template}'`}
+      refreshReads={[catalog]}
       submitLabel={orphans !== null ? closeLabel(orphans.length) : 'Save changes'}
       pendingLabel="Saving"
-      errorScope="edit declarations"
-      submitDisabled={orphans !== null && !closeReady}
+      errorScope={EDIT}
+      submitDisabled={catalog.data === undefined || (orphans !== null && !closeReady)}
       onSubmit={onSubmit}
       onClose={onClose}
       failureShownInBody={(error) => reconcileOrphans(error) !== null}
     >
       <fieldset
+        ref={fieldsRef}
         className="tai-stack"
-        disabled={saving}
+        disabled={editMutation.isPending}
         style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
       >
-        {declaresAnything(schema) ? (
+        {catalog.isPending ? (
+          <Skeleton height={120} />
+        ) : catalog.isLoadingError ? (
+          <ErrorState
+            message={errorMessage(catalog.error)}
+            onRetry={() => void catalog.refetch()}
+          />
+        ) : declaresAnything(schema) ? (
           <SchemaForm schema={schema} value={value} onChange={onDeclarationsChange} />
         ) : (
           <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>

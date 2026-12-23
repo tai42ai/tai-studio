@@ -10,7 +10,7 @@ import type { MarketplaceSearchRow } from '@tai42/api-client';
  * Kinds whose items are named individually rather than counted: the badge shows
  * each item's name (the kind is implied by context), never a `{kind} ×{count}`.
  */
-const LISTED_KINDS = new Set(['channel', 'webhook-verifier']);
+const LISTED_KINDS = new Set(['channel', 'webhook-verifier', 'skill']);
 
 /** Kinds the browser never surfaces as badges (internal plumbing). */
 const HIDDEN_KINDS = new Set(['router']);

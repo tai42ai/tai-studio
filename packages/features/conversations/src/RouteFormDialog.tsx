@@ -12,31 +12,37 @@
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
- * surfaces via `ErrorState`. Both target kinds carry the five door-contract jq fields
- * (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`/`reply_expr`), each with
- * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the
- * visual jq editor in their place. The form authors their inline jq; `route-schema`
- * wraps it into the templated-text body.
+ * surfaces via `ErrorState`; a refusal naming the execution key, the target or a program
+ * shows under its control while that control is on screen. Every target kind carries the
+ * start and reply programs (`start_expr`/`reply_expr`) and a tool target the three parked-run
+ * ones (`cancel_expr`/`resume_expr`/`extras_expr`), each a templated text with
+ * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the visual jq
+ * editor for its inline source.
  *
  * SHOWN ONCE: an `api`-door write mints a fresh `callback_secret` (every save
  * rotates it — the door is an upsert), returned in the reply exactly once and never
  * re-readable from any door. On such a success the dialog becomes a one-time reveal
  * of that secret in a `CopyField` under a loud caption, rather than closing; a
- * `channel` write carries no secret and closes straight away. Submit/error house
+ * `channel` write carries no secret and closes straight away. Neither a dismiss nor Back
+ * leaves the dialog while a save runs or during the reveal. Submit/error house
  * style follows the hooks `RegisterHookForm`.
  */
-import type { ConversationRouteView } from '@tai42/api-client';
+import {
+  type ConversationRouteCreate,
+  type ConversationRouteView,
+  refusedFieldFromError,
+} from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
   CopyField,
   Dialog,
-  errorMessage,
   ErrorState,
+  placeRefusal,
   SchemaForm,
   type SchemaFormErrors,
-  Spinner,
   useApi,
+  useNavigationGuard,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useMemo, useState } from 'react';
@@ -49,6 +55,7 @@ import {
   routeFormSchema,
   type RouteFormValue,
   routeSettingsSchema,
+  type RouteTargetKind,
   routeToFormValue,
 } from './route-schema';
 import { RouteBindingFields } from './RouteBindingFields';
@@ -61,25 +68,86 @@ export interface RouteFormDialogProps {
   readonly onClose: () => void;
 }
 
+/** The form field of the target picker; which picker it is follows the target kind. */
+const TARGET_NAME_FIELD = 'target.target_name';
+
+/** The form field of each request-body member a picker shows a refusal under. */
+const MEMBER_FIELDS: Readonly<Record<string, string>> = {
+  runs_as: 'runs_as',
+  target_name: TARGET_NAME_FIELD,
+  start_expr: 'target.start_expr',
+  reply_expr: 'target.reply_expr',
+  cancel_expr: 'target.cancel_expr',
+  resume_expr: 'target.resume_expr',
+  extras_expr: 'target.extras_expr',
+};
+
+/** The programs a target of each kind draws; the others are off screen. */
+const PROGRAM_FIELDS: Readonly<Record<RouteTargetKind, ReadonlySet<string>>> = {
+  tool: new Set([
+    'target.start_expr',
+    'target.reply_expr',
+    'target.cancel_expr',
+    'target.resume_expr',
+    'target.extras_expr',
+  ]),
+  agent: new Set(['target.start_expr', 'target.reply_expr']),
+  session: new Set(['target.start_expr', 'target.reply_expr']),
+};
+
+/** Whether a program field is on screen under the kind picked; any other field is. */
+function programOnScreen(field: string, kind: RouteTargetKind | undefined): boolean {
+  if (!field.startsWith('target.') || field === TARGET_NAME_FIELD) return true;
+  return kind !== undefined && PROGRAM_FIELDS[kind].has(field);
+}
+
+/**
+ * What the form shows of a submit's errors and its save's refusal: each under its field while
+ * that field's control is on screen. Both are the latest submit's; a submit its own checks
+ * block carries no refusal. A refusal naming no member, or one whose control is off
+ * screen, shows under the form; a field error whose control is off screen is not shown, since
+ * the next submit checks the value as it then stands.
+ */
+function placeSaveRefusal(
+  error: unknown,
+  errors: SchemaFormErrors | undefined,
+  onScreen: (field: string) => boolean,
+): { readonly errors: SchemaFormErrors | undefined; readonly general: string | null } {
+  const shown =
+    errors === undefined
+      ? undefined
+      : Object.fromEntries(Object.entries(errors).filter(([field]) => onScreen(field)));
+  const membersOnScreen = Object.entries(MEMBER_FIELDS)
+    .filter(([, field]) => onScreen(field))
+    .map(([member]) => member);
+  const placed = placeRefusal(error, refusedFieldFromError(error), membersOnScreen);
+  if (placed === null) return { errors: shown, general: null };
+  const field = placed.member === null ? undefined : MEMBER_FIELDS[placed.member];
+  return field === undefined
+    ? { errors: shown, general: placed.message }
+    : { errors: { ...shown, [field]: placed.message }, general: null };
+}
+
 export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
 
-  const pickers = useRoutePickers();
   const schema = useMemo(() => routeFormSchema(initial?.route_name), [initial?.route_name]);
   const [value, setValue] = useState<RouteFormValue>(() =>
     initial === undefined ? blankRouteValue() : routeToFormValue(initial),
   );
   const targetKind = value.target?.target_kind;
+  const pickers = useRoutePickers(targetKind);
   const settingsSchema = useMemo(() => routeSettingsSchema(targetKind), [targetKind]);
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  // The target kind the last submit carried: its errors about the target name are that kind's.
+  const [submittedKind, setSubmittedKind] = useState<RouteTargetKind | undefined>(undefined);
   // The api-door secret, held only here after a successful write (shown once).
   const [secret, setSecret] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (submitted: RouteFormValue) =>
-      api.createOrReplaceConversationRoute(formValueToBody(submitted)),
+    mutationFn: (body: ConversationRouteCreate) => api.createOrReplaceConversationRoute(body),
     onSuccess: (written) => {
       void queryClient.invalidateQueries({ queryKey: conversationRoutesKey });
       if (written.callback_secret !== null) {
@@ -90,18 +158,33 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
       onClose();
     },
   });
+  // The callback secret is shown once and cannot be re-read, so nothing but the reveal's
+  // explicit Done leaves the dialog from the save's start on.
+  const held = mutation.isPending || secret !== null;
+  useNavigationGuard(held, () => false);
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     const submitted: RouteFormValue = {
       ...value,
-      execution_key: boundExecutionKey(value.execution_key ?? '', pickers.binding),
+      runs_as: boundExecutionKey(value.runs_as ?? '', pickers.binding),
     };
     const found: SchemaFormErrors = routeFormErrors(schema, submitted, editing);
     setErrors(found);
+    setSubmittedKind(submitted.target?.target_kind);
     if (Object.keys(found).length > 0) return;
-    mutation.mutate(submitted);
+    mutation.mutate(formValueToBody(submitted));
   };
+
+  const placed = placeSaveRefusal(
+    mutation.error,
+    errors,
+    (field) =>
+      (field !== TARGET_NAME_FIELD || targetKind === submittedKind) &&
+      programOnScreen(field, targetKind),
+  );
 
   const title =
     secret !== null ? 'Route saved' : editing ? `Edit route ${initial.route_name}` : 'Create route';
@@ -109,11 +192,9 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
   return (
     <Dialog
       title={title}
+      refreshNoun="this form"
       open
-      // During the shown-once callback-secret reveal the secret cannot be
-      // re-read, so light dismissal is disabled there — only the explicit Done
-      // button closes it. The form phase stays an ordinary dismissable modal.
-      dismissable={secret === null}
+      dismissable={!held}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -140,7 +221,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
           <RouteBindingFields
             value={value}
             onChange={setValue}
-            errors={errors}
+            errors={placed.errors}
             fixedRouteName={initial?.route_name}
             pickers={pickers}
           />
@@ -150,16 +231,20 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
             onChange={(next) => {
               setValue(next as RouteFormValue);
             }}
-            errors={errors}
+            errors={placed.errors}
             idPrefix="route-form"
           />
-          {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+          {placed.general === null ? null : <ErrorState message={placed.general} />}
           <div className="tai-dialog-actions">
             <Button type="button" onClick={onClose} disabled={mutation.isPending}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={mutation.isPending}>
-              {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Creating'} /> : null}
+            <Button
+              type="submit"
+              variant="primary"
+              pending={mutation.isPending}
+              pendingLabel={editing ? 'Saving' : 'Creating'}
+            >
               {editing ? 'Save changes' : 'Create route'}
             </Button>
           </div>

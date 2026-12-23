@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Dialog } from './dialog';
+import { FailedRefreshBoundary, useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Button } from './primitives';
 
 describe('Dialog', () => {
@@ -304,5 +305,76 @@ describe('Dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // The explicit action is the only door, and it still works.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+const failedRead = (text: string) => ({
+  isRefetchError: true,
+  error: new Error(text),
+  refetch: () => Promise.resolve(),
+});
+
+function ReadInside({ text }: { readonly text: string }) {
+  useRegisterRefreshableRead(failedRead(text));
+  return <p>body</p>;
+}
+
+describe('Dialog — the modal line of a failed re-read', () => {
+  it('says a read inside it under its title and description, above its body, named by its title', () => {
+    render(
+      <FailedRefreshBoundary noun="widgets">
+        <p>screen</p>
+        <Dialog title="Widget versions" description="Every saved version." open>
+          <ReadInside text="bad gateway" />
+        </Dialog>
+      </FailedRefreshBoundary>,
+    );
+    const dialog = screen.getByRole('dialog');
+    const line = within(dialog).getByRole('alert');
+    expect(line).toHaveTextContent('Could not refresh widget versions: bad gateway');
+    const description = within(dialog).getByText('Every saved version.');
+    const body = within(dialog).getByText('body');
+    expect(
+      description.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(line.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('alert', { hidden: true })).toHaveLength(1);
+  });
+
+  it('says its own reads under the noun its caller gives', () => {
+    render(
+      <Dialog
+        title="Share widgets"
+        refreshNoun="people"
+        refreshReads={[failedRead('timed out')]}
+        open
+      >
+        <p>body</p>
+      </Dialog>,
+    );
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+      'Could not refresh people: timed out',
+    );
+  });
+
+  it("leaves the screen's line the screen's, behind it", () => {
+    function ScreenRead() {
+      useRegisterRefreshableRead(failedRead('screen down'));
+      return null;
+    }
+    render(
+      <FailedRefreshBoundary noun="widgets">
+        <ScreenRead />
+        <Dialog title="Widget versions" open>
+          <ReadInside text="bad gateway" />
+        </Dialog>
+      </FailedRefreshBoundary>,
+    );
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+      'Could not refresh widget versions: bad gateway',
+    );
+    expect(
+      screen.getByText('Could not refresh widgets: screen down', { exact: false }),
+    ).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-/** Run metrics, listing, span and trace response schemas. */
+/** Run metrics, span and trace response schemas. */
 import type { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
@@ -7,11 +7,6 @@ import * as openapi from '../generated/openapi-schemas';
 // distinguishable from an unavailable one.
 export const dashboardMetrics = openapi.metricsResult;
 export type DashboardMetrics = z.infer<typeof dashboardMetrics>;
-
-export const run = openapi.observabilityRunView;
-export type Run = z.infer<typeof run>;
-
-export const runsPage = openapi.observabilityRunsPage;
 
 /** The neutral span kinds the monitoring backend maps its own observation types onto. */
 export const spanKind = openapi.spanOutlineView.shape.kind.unwrap().unwrap();
@@ -31,12 +26,7 @@ export type RunTraceOutline = z.infer<typeof runTraceOutline>;
 export const runTrace = openapi.runTraceView;
 export type RunTrace = z.infer<typeof runTrace>;
 
-/**
- * What the monitoring backend serves, in the run list's wire names
- * (`GET /api/observability/capabilities`): the largest run-list page, the sort keys
- * it serves, the filter params each sort cannot be combined with, and the metrics
- * measures and dimensions.
- */
+/** What the monitoring backend serves (`GET /api/observability/capabilities`): the metrics measures and dimensions. */
 export const observabilityCapabilities = openapi.observabilityCapabilities;
 export type ObservabilityCapabilities = z.infer<typeof observabilityCapabilities>;
 

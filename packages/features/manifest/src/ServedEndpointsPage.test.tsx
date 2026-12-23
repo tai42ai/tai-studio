@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { ApiError } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { heldWrite } from '@tai42/test-support';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ServedEndpointsPage } from './ServedEndpointsPage';
-import { renderWithProviders } from './test-utils';
+import { fullProjection, renderWithProviders } from './test-utils';
 
 const TOOLS = ['echo', 'sum'];
 
@@ -23,7 +26,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(screen.getByRole('heading', { name: 'Served endpoints' })).toBeInTheDocument();
     // The page still owns the sub-MCP listing + create surfaces.
@@ -35,7 +41,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({ alpha: served('sse') }),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('alpha')).toBeInTheDocument();
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
@@ -58,7 +67,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('No sub-MCP servers')).toBeInTheDocument();
   });
@@ -68,9 +80,29 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockRejectedValue(new Error('list boom')),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('list boom')).toBeInTheDocument();
+  });
+
+  it('says under the slug that the replace check is off while the list cannot be read', async () => {
+    const client = {
+      listSubMcp: vi.fn().mockRejectedValue(new Error('list boom')),
+      listTools: vi.fn().mockResolvedValue(TOOLS),
+    };
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    expect(
+      await screen.findByText(
+        'Could not read the existing sub-MCPs: list boom. Whether this slug replaces one is unknown.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('creates a sub-MCP from a slug and selected tools on the default transport', async () => {
@@ -83,7 +115,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'beta');
@@ -105,7 +140,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'beta');
@@ -128,7 +166,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'alpha');
@@ -156,7 +197,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       createSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByRole('checkbox', { name: 'sum' });
     await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
@@ -164,6 +208,35 @@ describe('ServedEndpointsPage', () => {
     expect(await screen.findByText('A slug is required.')).toBeInTheDocument();
     expect(screen.getByText('Select at least one tool for the sub-MCP.')).toBeInTheDocument();
     expect(createSubMcp).not.toHaveBeenCalled();
+  });
+
+  it('after a refused create, a create blocked by a blank slug shows the slug error and no refusal', async () => {
+    const user = userEvent.setup();
+    const refusal = 'unknown tool: sum';
+    const createSubMcp = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const client = {
+      listSubMcp: vi.fn().mockResolvedValue({}),
+      listTools: vi.fn().mockResolvedValue(TOOLS),
+      createSubMcp,
+    };
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    await screen.findByRole('checkbox', { name: 'sum' });
+    const slug = screen.getByRole('textbox', { name: 'Slug' });
+    await user.type(slug, 'beta');
+    await user.click(screen.getByRole('checkbox', { name: 'sum' }));
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(slug);
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+
+    expect(await screen.findByText('A slug is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createSubMcp).toHaveBeenCalledOnce();
   });
 
   it('deletes a sub-MCP only after the confirm dialog', async () => {
@@ -174,7 +247,10 @@ describe('ServedEndpointsPage', () => {
       listTools: vi.fn().mockResolvedValue(TOOLS),
       deleteSubMcp,
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByText('alpha');
     await user.click(screen.getByRole('button', { name: 'Delete' }));
@@ -191,7 +267,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({}),
       listTools: vi.fn().mockRejectedValue(new Error('tools boom')),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     expect(await screen.findByText('tools boom')).toBeInTheDocument();
   });
@@ -201,7 +280,10 @@ describe('ServedEndpointsPage', () => {
       listSubMcp: vi.fn().mockResolvedValue({ alpha: served('sse') }),
       listTools: vi.fn().mockResolvedValue(TOOLS),
     };
-    renderWithProviders(<ServedEndpointsPage search={{}} />, { client });
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await screen.findByText('alpha');
     // The row Delete opens a confirm dialog; it stays low-emphasis in the table, with the
@@ -209,5 +291,63 @@ describe('ServedEndpointsPage', () => {
     const rowDelete = screen.getByRole('button', { name: 'Delete' });
     expect(rowDelete).toHaveClass('tai-btn-ghost');
     expect(rowDelete).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('ServedEndpointsPage — the create form after its create', () => {
+  async function sendByEnter() {
+    const user = userEvent.setup();
+    const create = heldWrite();
+    const listSubMcp = vi.fn(() => Promise.resolve({}));
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client: {
+        listSubMcp,
+        listTools: vi.fn().mockResolvedValue(TOOLS),
+        createSubMcp: create.write,
+      },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'sum' }));
+    const slug = screen.getByRole('textbox', { name: 'Slug' });
+    await user.type(slug, 'beta{Enter}');
+    expect(create.write).toHaveBeenCalledExactlyOnceWith('beta', ['sum'], 'http');
+    return { user, create, listSubMcp, slug };
+  }
+  const created = { slug: 'beta', tools: ['sum'], transport: 'http' };
+
+  it('stands whole with an edit made since the press, and is sent again', async () => {
+    const { user, create, slug } = await sendByEnter();
+    await user.type(slug, 'x');
+    await create.land(created);
+    expect(slug).toHaveValue('betax');
+    expect(slug).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'sum' })).toBeChecked();
+    await user.keyboard('{Enter}');
+    expect(create.write).toHaveBeenLastCalledWith('betax', ['sum'], 'http');
+  });
+
+  it('is emptied of what it sent, and keeps what is typed while the list is read again', async () => {
+    const { user, create, listSubMcp, slug } = await sendByEnter();
+    const reread = deferred<Record<string, never>>();
+    listSubMcp.mockReturnValueOnce(reread.promise);
+    await create.land(created);
+    expect(slug).toHaveValue('');
+    expect(screen.getByRole('checkbox', { name: 'sum' })).not.toBeChecked();
+
+    await user.type(slug, 'next');
+    await act(async () => {
+      reread.resolve({});
+      await reread.promise;
+    });
+    expect(slug).toHaveValue('next');
+  });
+
+  it('stands whole where the edit made since the press is a tool', async () => {
+    const { user, create, slug } = await sendByEnter();
+    await user.click(screen.getByRole('checkbox', { name: 'echo' }));
+    await create.land(created);
+    expect(slug).toHaveValue('beta');
+    expect(screen.getByRole('checkbox', { name: 'sum' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'echo' })).toBeChecked();
   });
 });

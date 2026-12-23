@@ -2,6 +2,7 @@
  * A link that names a hook (`?hook=`) lands on its row: the row is marked
  * `aria-current` on the accent tint, and a name the list does not hold says so.
  */
+import { unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +26,7 @@ function client(): StubApiClient {
 
 describe('HooksList — landing on a named hook', () => {
   it('marks the named row and no other', async () => {
-    renderWithProviders(<HooksList topic="" highlight="relay-alert" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" highlight="relay-alert" />, {
       client: client(),
       projection: accountSessionProjection(),
     });
@@ -38,7 +39,7 @@ describe('HooksList — landing on a named hook', () => {
   });
 
   it('says so when the list holds no hook by that name', async () => {
-    renderWithProviders(<HooksList topic="" highlight="gone" />, {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" highlight="gone" />, {
       client: client(),
       projection: accountSessionProjection(),
     });

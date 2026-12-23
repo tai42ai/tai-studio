@@ -197,8 +197,8 @@ describe('states client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { subjects: [subjectRow], next_cursor: 'c2' } }),
     );
-    const page = await client.listStateSubjects('profile', { kind: 'person', limit: 50 });
-    expect(captured[0]?.url).toBe('/api/states/profile/subjects?kind=person&limit=50');
+    const page = await client.listStateSubjects('profile', { kind: 'person', page_size: 50 });
+    expect(captured[0]?.url).toBe('/api/states/profile/subjects?kind=person&page_size=50');
     expect(page.subjects[0]?.subject.key).toBe('p-1');
     expect(page.subjects[0]?.updated_at).toBe(1767225600);
     expect(page.next_cursor).toBe('c2');
@@ -248,9 +248,9 @@ describe('states client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { checked: 50, items: [misfit], next_cursor: 'c2' } }),
     );
-    const page = await client.checkStateRecords('profile', { kind: 'person', limit: 500 });
+    const page = await client.checkStateRecords('profile', { kind: 'person', page_size: 500 });
     expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url).toBe('/api/states/profile/records/check?kind=person&limit=500');
+    expect(captured[0]?.url).toBe('/api/states/profile/records/check?kind=person&page_size=500');
     expect(page.checked).toBe(50);
     expect(page.items[0]?.subject.key).toBe('p-1');
     expect(page.items[0]?.updated_at).toBe(1767225600);
@@ -266,11 +266,11 @@ describe('states client transport', () => {
     );
     const page = await client.checkStateRecords('profile', {
       kind: 'person',
-      limit: 500,
+      page_size: 500,
       cursor: 'c2',
     });
     expect(captured[0]?.url).toBe(
-      '/api/states/profile/records/check?kind=person&limit=500&cursor=c2',
+      '/api/states/profile/records/check?kind=person&page_size=500&cursor=c2',
     );
     // A terminal page: no misfits and `next_cursor` null ends a walk.
     expect(page.items).toEqual([]);
@@ -353,7 +353,7 @@ describe('states client transport', () => {
       program: 'del(.draft)',
       records: 2,
       applied_at: '2026-01-02T03:04:05+00:00',
-      door: 'api',
+      door: 'api:states',
       actor: 'alice',
       template: 'notes',
       path: ['notes'],
@@ -404,7 +404,7 @@ describe('states client transport', () => {
             {
               seq: 1,
               at: '2026-01-01T00:00:00Z',
-              origin: { door: 'api', consumer: null, actor: 'u-1' },
+              origin: { door: 'api:states', consumer: null, actor: 'u-1' },
               paths: [['tone']],
             },
           ],
@@ -412,11 +412,11 @@ describe('states client transport', () => {
         },
       }),
     );
-    const page = await client.listStateWrites('profile', subject, { limit: 20 });
+    const page = await client.listStateWrites('profile', subject, { page_size: 20 });
     expect(captured[0]?.url).toBe(
-      '/api/states/profile/records/agent/assistant/person/p-1/writes?limit=20',
+      '/api/states/profile/records/agent/assistant/person/p-1/writes?page_size=20',
     );
-    expect(page.items[0]?.origin.door).toBe('api');
+    expect(page.items[0]?.origin.door).toBe('api:states');
   });
 
   it('stateConsumers() reads the bare union of listers', async () => {

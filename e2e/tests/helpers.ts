@@ -6,6 +6,7 @@
 import { type APIResponse, expect, type Locator, type Page } from '@playwright/test';
 
 import { STUDIO_API_KEY } from '../playwright.config';
+import { actingAsSession, stubSession } from './session-stubs';
 
 /** The login key: the target's key on a `TAI_E2E_TARGET` run, else the seeded test-only
  * key (matches boot.sh's default). Resolved once in the config so every path agrees. */
@@ -13,6 +14,43 @@ export const API_KEY = STUDIO_API_KEY;
 
 /** The `user_id` behind {@link API_KEY}. */
 export const EXECUTION_KEY_ID = process.env.STUDIO_USER_ID ?? 'studio-e2e';
+
+/**
+ * Every authed feature route the shell mounts, in nav order: the Dashboard row, each
+ * section's pages, the Doors group's registry pages among them. Login has no shell.
+ */
+export const FEATURE_ROUTES = [
+  '/observability',
+  '/tools',
+  '/agents',
+  '/sessions',
+  '/presets',
+  '/connections',
+  '/doors',
+  '/conversations',
+  '/scheduling',
+  '/served-endpoints',
+  '/hooks',
+  '/interactions',
+  '/notifications',
+  '/states',
+  '/members',
+  '/settings',
+  '/storage',
+  '/marketplace',
+  '/manifest',
+  '/system',
+] as const;
+
+/** The document's horizontal overflow in CSS px (<= 0 means it does not scroll
+ * sideways). `clientWidth` already excludes the vertical scrollbar, so a page
+ * that only scrolls DOWN reports 0 here. */
+export async function horizontalOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth - root.clientWidth;
+  });
+}
 
 /** Raise unless `res` is a 2xx, naming the step `what`, the status and the body. */
 export async function ok(res: APIResponse, what: string): Promise<void> {
@@ -70,7 +108,7 @@ export async function pickExecutionKey(
   scope: Locator,
   keyId: string = EXECUTION_KEY_ID,
 ): Promise<void> {
-  await scope.getByRole('combobox', { name: 'Execution key' }).click();
+  await scope.getByRole('combobox', { name: 'Runs as' }).click();
   await page.getByRole('option', { name: new RegExp(`^${escapeRegExp(keyId)}(?:\\s|$)`) }).click();
 }
 
@@ -147,13 +185,16 @@ export async function findInteractionId(
     async ({ apiKey, target }) => {
       const deadline = Date.now() + 10_000;
       while (Date.now() < deadline) {
-        for (let pageNum = 1; pageNum <= 100; pageNum += 1) {
-          const res = await fetch(`/api/interactions?page=${String(pageNum)}&pageSize=50`, {
+        let cursor: string | null = null;
+        for (let pages = 0; pages < 100; pages += 1) {
+          const query = new URLSearchParams({ page_size: '50' });
+          if (cursor !== null) query.set('cursor', cursor);
+          const res = await fetch(`/api/interactions?${query.toString()}`, {
             headers: { 'x-api-key': apiKey, accept: 'application/json' },
           });
           if (!res.ok) return null;
           const body = (await res.json()) as {
-            data?: { items?: unknown; next_page?: unknown };
+            data?: { items?: unknown; next_cursor?: unknown };
           };
           const items = Array.isArray(body.data?.items) ? body.data.items : [];
           for (const item of items) {
@@ -162,7 +203,8 @@ export async function findInteractionId(
               return obj.interaction_id;
             }
           }
-          if (body.data?.next_page == null) break;
+          if (typeof body.data?.next_cursor !== 'string') break;
+          cursor = body.data.next_cursor;
         }
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
@@ -188,60 +230,13 @@ export async function answerInteraction(
   expect(res.status()).toBe(200);
 }
 
-/** The look-up answer the add-server frames stub for `https://mcp.example.com/mcp`. */
-export const ADD_SERVER_LOOKUP = {
-  url: 'https://mcp.example.com/mcp',
-  resource: 'https://mcp.example.com/mcp',
-  resource_name: 'Remote files',
-  issuer: 'https://login.example.com',
-  authorization_servers: ['https://login.example.com'],
-  client_issuer: null,
-  registration_supported: true,
-  automatic_client: true,
-  scopes_supported: ['files.read', 'files.write'],
-  suggested_id: 'remote_files',
-  suggested_display_name: 'Remote files',
-  redirect_uri: null,
-};
-
-/**
- * On the Connectors page, click the header's "Add a custom server" and drive the "Add
- * MCP server" dialog to its review step. The single look-up call is answered by a route stub: the stack under test has no
- * OAuth-protected server to look up, and the frame is of the screen, not the server.
- */
-export async function openAddServerReview(page: Page): Promise<Locator> {
-  await page.route(
-    (url) => url.pathname === '/api/connectors/providers/discover',
-    async (route) => {
-      await route.fulfill({ json: { data: ADD_SERVER_LOOKUP } });
-    },
-  );
-  // The header's action, by name inside the page header: an empty directory draws a
-  // second "Add a custom server" in its empty state.
-  await page
-    .locator('.tai-page-header')
-    .getByRole('button', { name: 'Add a custom server' })
-    .click();
-  const dialog = page.getByRole('dialog', { name: 'Add MCP server' });
-  await dialog.getByLabel('Server address').fill(ADD_SERVER_LOOKUP.url);
-  await dialog.getByRole('button', { name: 'Look up' }).click();
-  await expect(dialog.getByRole('button', { name: 'Add server' })).toBeVisible();
-  return dialog;
-}
-
-/** The preset the held-delete frame shows, and the route that holds it. */
-const HELD_PRESET = 'relay-echo';
-const HELD_ROUTE = 'chat-line';
-
-/**
- * Open the delete confirm for a preset a conversation route still holds, its holder
- * list drawn. The preset list, its detail and its delete-holder read are served here, so
- * the frame needs no seeded preset and writes nothing; every other read falls through
- * to the live skeleton.
- */
-export async function openHeldPresetDelete(page: Page): Promise<Locator> {
-  const record = {
-    name: HELD_PRESET,
+/** One of `owner`'s presets, as `GET /api/presets` lists it. */
+export function presetRecord(name: string, owner: string): Record<string, unknown> {
+  return {
+    name,
+    owner,
+    shared_with: null,
+    enabled: true,
     base_tool: 'studio_demo_echo',
     description: 'Echoes a fixed message.',
     active_version: 1,
@@ -255,6 +250,21 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
     used_by: [],
     uses: [],
   };
+}
+
+/** The preset the held-delete frame shows, the route that holds it, and its owner. */
+const HELD_PRESET = 'relay-echo';
+const HELD_ROUTE = 'chat-line';
+const HELD_PRESET_OWNER = 'p-e2e';
+
+/**
+ * Open the owner's delete confirm for a preset a conversation route still holds, its
+ * holder list drawn. The session acts as the preset's owner from here on; the preset
+ * list, its detail and its delete-holder read are served here, so the frame needs no
+ * seeded preset and writes nothing; every other read falls through to the live skeleton.
+ */
+export async function openHeldPresetDelete(page: Page): Promise<Locator> {
+  const record = presetRecord(HELD_PRESET, HELD_PRESET_OWNER);
   const served: Record<string, unknown> = {
     '/api/presets': [record],
     [`/api/presets/${HELD_PRESET}`]: { ...record, fixed_kwargs: {} },
@@ -282,6 +292,7 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
       await route.fulfill({ json: { data: served[pathname] } });
     },
   );
+  await stubSession(page, actingAsSession(HELD_PRESET_OWNER));
   await page.goto(`/presets?preset=${HELD_PRESET}`);
   await page.getByRole('button', { name: `Delete preset ${HELD_PRESET}` }).click();
   const dialog = page.getByRole('dialog', { name: `Delete preset — ${HELD_PRESET}` });
@@ -291,31 +302,37 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
   return dialog;
 }
 
+/** A `one` connector of two ways — an OAuth sign-in and a form of one secret token. */
+export const TWO_WAY_CONNECTOR = {
+  id: 'acme_files',
+  item: 'acme-files',
+  display_name: 'Acme files',
+  description: 'Read and write files in an Acme workspace.',
+  icon_url: null,
+  category: 'tools',
+  cardinality: 'one',
+  ways: [
+    { id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] },
+    {
+      id: 'token',
+      label: 'Access token',
+      kind: 'form',
+      fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+    },
+  ],
+  sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
+};
+
 /**
- * Open the Connectors connect flow at its Connect step for a stubbed provider with one
- * sub-service and no connection yet: the stepper above the connect form. The providers
- * and connections reads are served here, so the frame needs no seeded provider and
+ * Open the Connections screen's connect dialog for a stubbed connector of two ways with
+ * no connection yet: the ways' chooser above the chosen way's body. The connectors and
+ * connections reads are served here, so the frame needs no installed connector and
  * writes nothing; every other read falls through to the live skeleton.
  */
-export async function openConnectFlow(page: Page): Promise<Locator> {
+export async function openConnectDialog(page: Page): Promise<Locator> {
   const served: Record<string, unknown> = {
-    '/api/connectors/providers': {
-      providers: [
-        {
-          id: 'acme_files',
-          display_name: 'Acme files',
-          description: 'Read and write files in an Acme workspace.',
-          icon_url: null,
-          kind: 'oauth',
-          origin: 'system',
-          category: 'tools',
-          sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
-          config_fields: [],
-        },
-      ],
-      categories: [{ id: 'tools', display_name: 'Tools', sort_order: 1 }],
-    },
-    '/api/connectors/connections': { items: [], total: 0, unhealthy: 0 },
+    '/api/connections/connectors': { connectors: [TWO_WAY_CONNECTOR], categories: [] },
+    '/api/connections': { items: [], total: 0, unhealthy: 0 },
   };
   await page.route(
     (url) => Object.hasOwn(served, url.pathname),
@@ -328,14 +345,12 @@ export async function openConnectFlow(page: Page): Promise<Locator> {
       await route.fulfill({ json: { data: served[pathname] } });
     },
   );
-  await page.goto('/connectors');
-  await page
-    .getByRole('row')
-    .filter({ has: page.locator('[data-directory-row="provider:acme_files"]') })
-    .getByRole('button', { name: 'Connect', exact: true })
-    .click();
+  await page.goto('/connections');
+  await page.getByRole('button', { name: 'Connect Acme files' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect Acme files' });
-  await expect(dialog.getByLabel('Alias')).toBeVisible();
+  await expect(
+    dialog.getByRole('radiogroup', { name: 'How do you want to connect?' }),
+  ).toBeVisible();
   return dialog;
 }
 

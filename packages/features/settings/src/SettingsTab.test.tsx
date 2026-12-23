@@ -1,9 +1,11 @@
 import { type ApiClient, ApiError, type SettingsSchema } from '@tai42/api-client';
 import {
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  unheldLineEnds,
 } from '@tai42/test-support';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -25,6 +27,7 @@ function schemaFixture(): SettingsSchema {
             env_var: 'TAI_PORT',
             accepted_env_vars: ['TAI_PORT'],
             key_material: false,
+            names_stored_refs: false,
             reload_class: 'hot',
             type: 'integer',
             default: 8000,
@@ -41,6 +44,7 @@ function schemaFixture(): SettingsSchema {
             env_var: 'TAI_DEBUG',
             accepted_env_vars: ['TAI_DEBUG'],
             key_material: false,
+            names_stored_refs: false,
             reload_class: 'hot',
             type: 'boolean',
             default: false,
@@ -57,6 +61,7 @@ function schemaFixture(): SettingsSchema {
             env_var: 'TAI_API_KEY',
             accepted_env_vars: ['TAI_API_KEY'],
             key_material: false,
+            names_stored_refs: false,
             reload_class: 'hot',
             type: 'string',
             default: null,
@@ -73,6 +78,7 @@ function schemaFixture(): SettingsSchema {
             env_var: '',
             accepted_env_vars: [],
             key_material: false,
+            names_stored_refs: false,
             reload_class: 'hot',
             type: 'object',
             default: null,
@@ -113,7 +119,7 @@ function saved(): ReturnType<ApiClient['setEnvConfig']> {
 describe('SettingsTab', () => {
   it('renders one card per group with a typed input per field and a required marker', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByRole('heading', { name: 'AppSettings' })).toBeInTheDocument();
     expect(screen.getByText('tai42_app.settings')).toBeInTheDocument();
@@ -126,7 +132,7 @@ describe('SettingsTab', () => {
   it('masks a secret field and reveals it on toggle', async () => {
     const user = userEvent.setup();
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const secret = await screen.findByLabelText('api_key *');
     expect(secret).toHaveAttribute('type', 'password');
@@ -138,7 +144,7 @@ describe('SettingsTab', () => {
 
   it('renders a nested-group field as a non-editable reference', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const ref = await screen.findByTestId('settings-nested-redis');
     expect(ref).toHaveTextContent('RedisSettings');
@@ -153,7 +159,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -163,6 +169,90 @@ describe('SettingsTab', () => {
 
     await waitFor(() => {
       expect(setEnvConfig).toHaveBeenCalledWith({ env: { TAI_PORT: '123', TAI_DEBUG: 'true' } });
+    });
+  });
+
+  describe('the focus after a press on "Save"', () => {
+    async function press(answer: ApiClient['setEnvConfig']) {
+      const user = userEvent.setup();
+      const setEnvConfig = vi.fn(answer);
+      renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, {
+        client: stubClient({
+          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+          setEnvConfig,
+        }),
+      });
+      await user.type(await screen.findByLabelText('port'), '1');
+      const save = screen.getByRole('button', { name: 'Save' });
+      save.focus();
+      await user.keyboard('{Enter}');
+      return { user, save, setEnvConfig };
+    }
+
+    it('stays on the button on a success, which takes no press with no edit left', async () => {
+      const { user, save, setEnvConfig } = await press(saved);
+      await waitFor(() => {
+        expect(save).toHaveTextContent(/^Save$/);
+      });
+      expect(screen.getByLabelText('port')).toHaveValue(100);
+      expect(save).toHaveFocus();
+      expect(save).not.toHaveAttribute('disabled');
+      expect(save).toHaveAttribute('aria-disabled', 'true');
+      await user.keyboard('{Enter}');
+      expect(setEnvConfig).toHaveBeenCalledOnce();
+    });
+
+    it('stays on the button on a refusal, free to press again', async () => {
+      const write = heldWrite();
+      const { save } = await press(write.write);
+      await waitFor(() => {
+        expect(save).toHaveAttribute('aria-disabled', 'true');
+      });
+      await write.refuse(new ApiError('refused', 409));
+      expect(await screen.findByText('refused')).toBeInTheDocument();
+      expect(save).toHaveFocus();
+      expect(save).toBeEnabled();
+      expect(save).not.toHaveAttribute('aria-disabled');
+    });
+  });
+
+  describe('an edit made while a save runs', () => {
+    async function pressSave() {
+      const user = userEvent.setup();
+      const save = heldWrite();
+      renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, {
+        client: stubClient({
+          getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+          setEnvConfig: save.write,
+        }),
+      });
+      await user.type(await screen.findByLabelText('port'), '1');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({ env: { TAI_PORT: '1001' } });
+      return { user, save };
+    }
+
+    it('stands after it, on the sent field and on another, and is the next save', async () => {
+      const { user, save } = await pressSave();
+      await user.type(screen.getByLabelText('port'), '2');
+      await user.click(screen.getByRole('checkbox', { name: 'debug' }));
+      await save.land(await saved());
+
+      expect(screen.getByLabelText('port')).toHaveValue(10012);
+      expect(screen.getByRole('checkbox', { name: 'debug' })).toBeChecked();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({
+        env: { TAI_PORT: '10012', TAI_DEBUG: 'true' },
+      });
+    });
+
+    it('is all that is left: the value sent is no longer an edit', async () => {
+      const { user, save } = await pressSave();
+      await user.click(screen.getByRole('checkbox', { name: 'debug' }));
+      await save.land(await saved());
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(save.write).toHaveBeenLastCalledWith({ env: { TAI_DEBUG: 'true' } });
     });
   });
 
@@ -216,7 +306,7 @@ describe('SettingsTab', () => {
         }),
       ),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -240,7 +330,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig: vi.fn(() => Promise.reject(new ApiError(message, 503, 'mcp-server-starting'))),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);
@@ -261,7 +351,7 @@ describe('SettingsTab', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={true} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={true} />, { client });
 
     expect(await screen.findByLabelText('port')).toBeDisabled();
     expect(screen.getByRole('checkbox', { name: 'debug' })).toBeDisabled();
@@ -278,7 +368,7 @@ describe('SettingsTab', () => {
     const client = stubClient({
       getSettingsSchema: vi.fn(() => Promise.resolve({ groups: [] })),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByText('No settings')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
@@ -288,7 +378,7 @@ describe('SettingsTab', () => {
     const client = stubClient({
       getSettingsSchema: vi.fn().mockRejectedValue(new Error('schema unavailable')),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('schema unavailable');
   });
@@ -306,6 +396,7 @@ describe('SettingsTab', () => {
               env_var: 'TAI_DATABASE_DEFAULT_PG_HOST',
               accepted_env_vars: ['TAI_DATABASE_DEFAULT_PG_HOST'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'string',
               default: null,
@@ -322,7 +413,7 @@ describe('SettingsTab', () => {
       ],
     };
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schema)) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const input = await screen.findByLabelText('pg_host');
     // Unset value, and the placeholder is an honest em-dash — not an empty string that
@@ -336,6 +427,7 @@ describe('SettingsTab — fields the deployment sets', () => {
   function lockedFixture(): SettingsSchema {
     const base = {
       required: false,
+      names_stored_refs: false,
       description: null,
       nested_group: null,
       default_namespace_var: null,
@@ -354,6 +446,7 @@ describe('SettingsTab — fields the deployment sets', () => {
               env_var: 'TAI_HOST',
               accepted_env_vars: ['TAI_HOST'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'string',
               default: null,
@@ -366,6 +459,7 @@ describe('SettingsTab — fields the deployment sets', () => {
               env_var: 'TAI_WORKERS',
               accepted_env_vars: ['TAI_WORKERS'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'integer',
               default: 1,
@@ -378,6 +472,7 @@ describe('SettingsTab — fields the deployment sets', () => {
               env_var: 'TAI_VERBOSE',
               accepted_env_vars: ['TAI_VERBOSE'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'boolean',
               default: false,
@@ -390,6 +485,7 @@ describe('SettingsTab — fields the deployment sets', () => {
               env_var: 'TAI_TOKEN',
               accepted_env_vars: ['TAI_TOKEN'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'string',
               default: null,
@@ -402,6 +498,7 @@ describe('SettingsTab — fields the deployment sets', () => {
               env_var: 'TAI_PORT',
               accepted_env_vars: ['TAI_PORT'],
               key_material: false,
+              names_stored_refs: false,
               reload_class: 'hot',
               type: 'integer',
               default: 8000,
@@ -417,7 +514,7 @@ describe('SettingsTab — fields the deployment sets', () => {
 
   it('shows each deployment-set field read-only with its value and the lock text', async () => {
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(lockedFixture())) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const host = await screen.findByLabelText('host');
     expect(host).toBeDisabled();
@@ -451,7 +548,7 @@ describe('SettingsTab — fields the deployment sets', () => {
       ],
     };
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(described)) });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     expect(await screen.findByLabelText('host')).toHaveAccessibleDescription(
       'Set by the deployment The bind address.',
@@ -471,7 +568,7 @@ describe('SettingsTab — fields the deployment sets', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(lockedFixture())),
       setEnvConfig,
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const host = await screen.findByLabelText('host');
     await user.type(host, 'x');
@@ -497,7 +594,7 @@ describe('SettingsTab — a failed save that carries a recycle roll', () => {
       getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
       setEnvConfig: vi.fn(() => Promise.reject(failureWithRoll())),
     });
-    renderWithProviders(<SettingsTab readOnly={false} />, { client });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
 
     const port = await screen.findByLabelText('port');
     await user.clear(port);

@@ -1,16 +1,17 @@
 /**
  * The Primary navigation body, shared by the sidebar and the mobile drawer. It
  * follows the capability projection's three states; when ready it renders the core
- * {@link NAV_SECTIONS} groups (each carrying the plugin entries that target it)
- * followed by the single generic "Plugins" section. Core rows are capability-filtered;
- * plugin entries arrive already filtered. A section with no visible item renders nothing.
+ * {@link NAV_SECTIONS} groups (each carrying the plugin entries that target it; the Doors
+ * group also the pages the door registry names, {@link DoorsGroupRows}) followed by the
+ * single generic "Plugins" section. Core rows are capability-filtered; plugin entries
+ * arrive already filtered. A section with no visible item renders nothing; the Doors
+ * group of a session that reaches the registry renders its rows from the registry read.
  */
 import type { MeProjection } from '@tai42/api-client';
 import {
   AppLink,
   type CapabilityState,
   ErrorState,
-  NAV_ICONS,
   PluginIcon,
   type RegisteredNavEntry,
   Skeleton,
@@ -19,6 +20,7 @@ import {
 import { Link, useLocation } from '@tanstack/react-router';
 import { type MouseEvent, type ReactNode, useCallback, useId } from 'react';
 
+import { DoorsGroupRows } from './nav-doors-group';
 import {
   activeNavKey,
   coreSectionOf,
@@ -28,37 +30,9 @@ import {
   type PluginVersions,
   sortNavEntries,
 } from './nav-entries';
-import { DASHBOARD_TOKEN, type FeatureToken, NAV_SECTIONS, PATH } from './routes';
+import { NavItem, navListStyle } from './nav-item';
+import { DASHBOARD_TOKEN, DOORS_SECTION_LABEL, DOORS_TOKEN, NAV_SECTIONS } from './routes';
 import { tokenCovered } from './token-requirements';
-
-const NAV_LABELS: Record<FeatureToken, string> = {
-  tools: 'Tools',
-  agents: 'Agents',
-  presets: 'Presets',
-  states: 'States',
-  interactions: 'Interactions',
-  notifications: 'Notifications',
-  conversations: 'Conversations',
-  connectors: 'Connectors',
-  servedEndpoints: 'Served endpoints',
-  hooks: 'Hooks',
-  storage: 'Storage',
-  manifest: 'Manifest',
-  members: 'Members',
-  settings: 'Settings',
-  system: 'System',
-  scheduling: 'Scheduling',
-  observability: 'Dashboard',
-  marketplace: 'Marketplace',
-};
-
-const navListStyle = {
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-  display: 'grid',
-  gap: '2px',
-} as const;
 
 /** Vertical rhythm between the Dashboard row and each labelled nav section. */
 const navGroupsStyle = {
@@ -101,20 +75,6 @@ function PluginProvenanceBadge({
     >
       <PluginIcon />
     </AppLink>
-  );
-}
-
-function NavItem({ token }: { token: FeatureToken }): ReactNode {
-  const { pathname } = useLocation();
-  const isActive = pathname === PATH[token];
-  const Icon = NAV_ICONS[token];
-  return (
-    <li>
-      <AppLink to={token} className="tai-nav-link" aria-current={isActive ? 'page' : undefined}>
-        <Icon />
-        <span>{NAV_LABELS[token]}</span>
-      </AppLink>
-    </li>
   );
 }
 
@@ -254,6 +214,9 @@ function NavSections({
         const entries = sortNavEntries(
           navEntries.filter((entry) => coreSectionOf(entry) === section.label),
         );
+        // The Doors group's rows come from the door registry, read only by a session that reaches it.
+        const doorsGroup =
+          section.label === DOORS_SECTION_LABEL && tokenCovered(projection, DOORS_TOKEN);
         if (tokens.length === 0 && entries.length === 0) return null;
         const headerId = sectionHeaderId(idPrefix, section.label);
         return (
@@ -265,6 +228,7 @@ function NavSections({
               {tokens.map((token) => (
                 <NavItem key={token} token={token} />
               ))}
+              {doorsGroup ? <DoorsGroupRows projection={projection} /> : null}
               {entries.map((entry) => pluginNavRow(entry, activeKey, pluginVersions))}
             </ul>
           </div>

@@ -5,6 +5,8 @@
  * guard that keeps an obviously-broken schema from ever leaving the dialog.
  */
 
+import { isRecord } from '../guards';
+
 /** The parse/lint outcome for one editor text buffer. */
 export interface SchemaLintResult {
   /**
@@ -21,10 +23,6 @@ export interface SchemaLintResult {
   readonly valid: boolean;
   /** A loud, human-readable message when {@link valid} is false; else `undefined`. */
   readonly error: string | undefined;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -54,7 +52,7 @@ export function lintSchemaText(text: string, requireTitle: boolean): SchemaLintR
     };
   }
 
-  if (!isPlainObject(parsed)) {
+  if (!isRecord(parsed)) {
     return { schema: null, valid: false, error: 'The schema must be a JSON object.' };
   }
 

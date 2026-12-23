@@ -4,7 +4,8 @@
  * retry-disabled TanStack Query client, the SDK's raw `ApiProvider` (a stub
  * client, passed via `value=`), `ThemeProvider`, and a `NavigationProvider` whose
  * `navigate` is a spy. Only test dependencies are imported here; no production
- * module is stubbed.
+ * module is stubbed. Every unit renders under the Presets screen's line of a failed
+ * re-read, as in the shell.
  *
  * A `projection` seeds the capability context to `ready` (a session key is set and
  * `getMe` answers it); an `Error` makes `getMe` reject, so the context settles
@@ -20,6 +21,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
@@ -31,9 +33,22 @@ import type { ReactElement } from 'react';
 import { expect, type Mock, vi } from 'vitest';
 
 /** The real refusal readers of a client: a stub client carries them so a refused write
- * reads its holders and its stored-preset fault exactly as the served client does. */
-const { holdersFromError, storedPresetFaultFromError } = createApiClient({ getToken: () => null });
-const refusalReaders = { holdersFromError, storedPresetFaultFromError };
+ * reads its holders, its stored-preset fault and its failure line exactly as the served
+ * client does. */
+const {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+} = createApiClient({ getToken: () => null });
+const refusalReaders = {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+};
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -106,7 +121,7 @@ export function renderWithProviders(
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {ui}
+                  <FailedRefreshBoundary noun="presets">{ui}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>
@@ -133,7 +148,6 @@ export function fullProjection(overrides: Partial<MeProjection> = {}): MeProject
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -151,6 +165,9 @@ export const record = {
   output_schema: null,
   output_map: null,
   conflicted: false,
+  owner: 'u-test',
+  shared_with: null,
+  enabled: true,
   conflicted_reason: null,
   uses: [],
   used_by: [],
@@ -171,7 +188,6 @@ export function baseClient(overrides: StubApiClient = {}): StubApiClient {
       hidden: null,
     }),
     listExtensions: vi.fn().mockResolvedValue([]),
-    listAgents: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     getEnvConfig: vi.fn().mockResolvedValue({
       env: { SERVICE_API_TOKEN: 's3cr3t' },
       secret_keys: ['SERVICE_API_TOKEN'],
@@ -240,10 +256,9 @@ export async function clickWhenInteractable(
 }
 
 /**
- * Selects a base tool from the picker. The " (agent)" labels and the kwargs hint
- * come from reads that run only once a base is chosen (the agents read and the
- * base-schema read), so a test that asserts either picks a base with this helper
- * first and reopens the picker to read the labelled options. Tag grouping, the
+ * Selects a base tool from the picker. The kwargs hint comes from the base-schema read,
+ * which runs only once a base is chosen, so a test that asserts it picks a base with
+ * this helper first. Tag grouping, the
  * effective-hidden exclusion and badges come from the tag + overlay reads, which run
  * on the empty form, so they need no pick.
  */
@@ -279,6 +294,9 @@ export const detail = {
   output_schema: null,
   output_map: null,
   conflicted: false,
+  owner: 'u-test',
+  shared_with: null,
+  enabled: true,
   conflicted_reason: null,
   uses: [],
   used_by: [],

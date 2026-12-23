@@ -1,6 +1,6 @@
 /**
  * One exchange rendered directly: the two bubbles, the status meta, the loud
- * failure treatment, the admin-only disclosure, and the SAFETY PIN — a visitor's
+ * failure treatment, the route owner's disclosure, and the SAFETY PIN — a visitor's
  * message and an agent's answer both reach the screen as escaped text, never as
  * live markup.
  */
@@ -161,10 +161,10 @@ describe('Exchange', () => {
 
   it('hides the delivery disclosure from a caller-scoped record', () => {
     renderWithProviders(<Exchange record={makeMessage()} />, { client: {} });
-    expect(screen.queryByTestId('exchange-admin-detail')).toBeNull();
+    expect(screen.queryByTestId('exchange-owner-detail')).toBeNull();
   });
 
-  it('puts the admin-only bookkeeping behind a disclosure', () => {
+  it("puts the route owner's bookkeeping behind a disclosure", () => {
     renderWithProviders(
       <Exchange
         record={makeMessage({
@@ -178,13 +178,13 @@ describe('Exchange', () => {
       { client: {} },
     );
 
-    const detail = screen.getByTestId('exchange-admin-detail');
+    const detail = screen.getByTestId('exchange-owner-detail');
     expect(within(detail).getByText('Attempts: 3')).toBeInTheDocument();
     expect(within(detail).getByText('Part 1 · 22 chars · wamid.1')).toBeInTheDocument();
     expect(detail).toHaveTextContent('ConnectionRefused: medium unreachable');
   });
 
-  it('opens the disclosure for an admin record that recorded no error and no attempts', () => {
+  it("opens the disclosure for an owner's record that recorded no error and no attempts", () => {
     renderWithProviders(
       <Exchange
         record={makeMessage({ sends: [{ part: 0, chars: 22, provider_message_ids: ['wamid.7'] }] })}
@@ -192,7 +192,7 @@ describe('Exchange', () => {
       { client: {} },
     );
 
-    const detail = screen.getByTestId('exchange-admin-detail');
+    const detail = screen.getByTestId('exchange-owner-detail');
     expect(within(detail).getByText('Part 1 · 22 chars · wamid.7')).toBeInTheDocument();
     expect(within(detail).queryByText(/Attempts/)).toBeNull();
     expect(detail.querySelector('pre')).toBeNull();
@@ -453,7 +453,7 @@ describe('Exchange — send records', () => {
     const exchange = screen.getByTestId('conversation-exchange');
     expect(exchange).toHaveAttribute('data-failed');
     expect(screen.getByText('Sent, outcome unknown')).toBeInTheDocument();
-    expect(screen.getByTestId('exchange-admin-detail')).toHaveTextContent(
+    expect(screen.getByTestId('exchange-owner-detail')).toHaveTextContent(
       'TimeoutError: the medium did not answer',
     );
   });
@@ -471,7 +471,7 @@ describe('Exchange — send records', () => {
       { client: {} },
     );
 
-    const detail = screen.getByTestId('exchange-admin-detail');
+    const detail = screen.getByTestId('exchange-owner-detail');
     const parts = within(detail).getAllByTestId('exchange-sent-part');
     expect(parts.map((part) => part.textContent)).toEqual([
       'Part 1 · 1600 chars · wamid.1, wamid.2',

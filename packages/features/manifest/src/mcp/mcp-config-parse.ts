@@ -1,6 +1,6 @@
 /** Entry/schema shaping for the MCP config editor: loose-shape readers plus the
  *  JSON-buffer parse both config views persist through. */
-import type { ConnectorRef } from '@tai42/api-client';
+import { type ConnectorRef, schemas } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 import { errorMessage } from '@tai42/studio-sdk';
 
@@ -17,22 +17,41 @@ export function stringArray(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string');
 }
 
-/** The connector back-reference on a managed entry, or `null` for a hand-authored one. */
+/** The manifest entry's `managed` marker schema. */
+const managedMarker = schemas.manifestMcpEntry.shape.managed;
+
+/** The connector back-reference on a managed entry, or `null` for a hand-authored one (no
+ *  marker, or `null`). A present marker that is not a `ConnectorRef` throws: entries reach
+ *  here from the validated manifest read or through `parseEntries`, which refuses one. */
 export function connectorRefOf(entry: unknown): ConnectorRef | null {
-  const managed = asRecord(entry).managed;
-  const ref = asRecord(managed);
-  if (
-    typeof ref.connection_id === 'string' &&
-    typeof ref.provider_id === 'string' &&
-    typeof ref.sub_service === 'string'
-  ) {
-    return {
-      connection_id: ref.connection_id,
-      provider_id: ref.provider_id,
-      sub_service: ref.sub_service,
-    };
-  }
-  return null;
+  return managedMarker.parse(asRecord(entry).managed) ?? null;
+}
+
+/** Why the entry's present `managed` marker is not a `ConnectorRef`, or `undefined` when it
+ *  is one or the entry carries none. */
+function managedMarkerProblem(entry: unknown): string | undefined {
+  const parsed = managedMarker.safeParse(asRecord(entry).managed);
+  if (parsed.success) return undefined;
+  return parsed.error.issues
+    .map((issue) =>
+      issue.path.length === 0 ? issue.message : `${issue.path.join('.')}: ${issue.message}`,
+    )
+    .join('; ');
+}
+
+/**
+ * The name of the installed item that wrote a managed entry: an `mcp-server` item's own
+ * entry (no sub-service) is titled by the item, a connector item's sub-service entry
+ * `<item>_<sub_service>`. `undefined` where the title does not follow that rule.
+ */
+export function managedItemName(entry: unknown, managed: ConnectorRef): string | undefined {
+  const title = asRecord(entry).title;
+  if (typeof title !== 'string') return undefined;
+  if (managed.sub_service === null) return title;
+  const suffix = `_${managed.sub_service}`;
+  return title.endsWith(suffix) && title.length > suffix.length
+    ? title.slice(0, -suffix.length)
+    : undefined;
 }
 
 /** The base tool name a composed `tool:ext[:ext]` token was built from. */
@@ -67,7 +86,8 @@ export function stripSchemaFields(schema: JsonSchema, fields: readonly string[])
 }
 
 /** Parse the raw JSON buffer into an MCP array, raising a loud message on any
- *  problem. Shared by the JSON-view save and the JSON→form switch. */
+ *  problem, an entry's malformed `managed` marker among them. Shared by the JSON-view
+ *  save and the JSON→form switch. */
 export function parseEntries(text: string): { entries: unknown[] } | { error: string } {
   let parsed: unknown;
   try {
@@ -77,6 +97,12 @@ export function parseEntries(text: string): { entries: unknown[] } | { error: st
   }
   if (!Array.isArray(parsed)) {
     return { error: 'The MCP config must be a JSON array of server entries.' };
+  }
+  for (const [index, entry] of parsed.entries()) {
+    const problem = managedMarkerProblem(entry);
+    if (problem !== undefined) {
+      return { error: `Server ${String(index + 1)} has an invalid "managed" marker: ${problem}` };
+    }
   }
   return { entries: parsed };
 }

@@ -5,9 +5,9 @@
  * `failed` in the danger tint with the word beside it, so it reads as a problem
  * without relying on colour.
  *
- * The door is ADMIN-ONLY server-side: the listing spans every caller on the route.
- * A scoped session's 403 is therefore a capability boundary, not a failure, and
- * renders as an empty state.
+ * The door is the route's readers': its owner and those it is shared with. A role
+ * without the conversations read grant is refused 403, a capability boundary, not a
+ * failure, and renders as an empty state.
  *
  * The list REFRESHES on its own ({@link THREADS_REFRESH_MS}): a reader sitting in
  * a transcript is looking at the same route's master list, and a thread that has
@@ -20,11 +20,11 @@
  * refreshes for. A paused list says so and offers the way back.
  */
 import { apiRoutes, type ConversationDeliveryStatus } from '@tai42/api-client';
-import { useApi, useCanWrite } from '@tai42/studio-sdk';
+import { useApi, useCanWrite, useComposedRefs } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useMemo, useRef } from 'react';
+import { type ReactNode, type RefCallback, type RefObject, useMemo, useRef } from 'react';
 
-import { BulkThreadReset } from './BulkThreadReset';
+import { type BulkResetEnds, BulkThreadReset } from './BulkThreadReset';
 import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
 import { countOf } from './format';
@@ -61,7 +61,8 @@ export function ThreadList({
   status,
   address,
   listRef,
-  headingRef,
+  detailRef,
+  bulk,
 }: {
   readonly route: string;
   readonly selected: string | undefined;
@@ -70,7 +71,10 @@ export function ThreadList({
   /** The address substring filter from the URL, or `undefined` for every address. */
   readonly address: string | undefined;
   readonly listRef: RefObject<HTMLDivElement | null>;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** For this pane's heading, where the focus lands once the pane is opened. */
+  readonly detailRef: RefCallback<HTMLElement>;
+  /** The page's ends of this list's bulk reset. */
+  readonly bulk: BulkResetEnds;
 }): ReactNode {
   const api = useApi();
   const now = useNow(RELATIVE_TICK_MS);
@@ -80,17 +84,20 @@ export function ThreadList({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.listConversationThreads(route, pageParam, THREADS_PAGE_SIZE, { status, address }, signal),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     ...boundedRefresh(THREADS_MAX_PAGES, THREADS_REFRESH_MS),
   });
+
+  const headingNode = useRef<HTMLHeadingElement>(null);
+  const headingRef = useComposedRefs(headingNode, detailRef);
 
   // The two controls that do not survive being used, and where focus goes when
   // each of them is gone: the route heading, this pane's own top.
   const loadMoreRef = useRef<HTMLButtonElement>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
-  const loadMore = useFocusHandoff(loadMoreRef, headingRef);
-  const resume = useFocusHandoff(resumeRef, headingRef);
+  const loadMore = useFocusHandoff(loadMoreRef, headingNode);
+  const resume = useFocusHandoff(resumeRef, headingNode);
   const live = useLiveRegion('conversation-thread-list-announcer');
 
   // The door returns newest-first; the list keeps that order (unlike the transcript).
@@ -121,14 +128,7 @@ export function ThreadList({
   const selection = useThreadSelection(loadedIds);
 
   return (
-    // Focusable, unreachable by Tab: it is where focus lands on the way back from
-    // a thread whose row is no longer listed.
-    <div
-      ref={listRef}
-      tabIndex={-1}
-      data-testid="conversation-thread-list"
-      className="tai-stack tai-stack-3"
-    >
+    <div ref={listRef} data-testid="conversation-thread-list" className="tai-stack tai-stack-3">
       <h2 className="tai-section-title" tabIndex={-1} ref={headingRef}>
         {route}
       </h2>
@@ -138,6 +138,7 @@ export function ThreadList({
           route={route}
           selectedIds={selection.selectedIds}
           onReset={selection.deselect}
+          ends={bulk}
         />
       ) : null}
       <ThreadListBody

@@ -1,12 +1,10 @@
 /**
- * The pure reducer behind the live interactions inbox: frame parsing, the live
- * overlay accumulated over the paged base, and the two derived projections
- * (`merge` → the published list, `pendingCount` → the live badge tally). No React,
- * no I/O — the connection driver owns the SSE loop and feeds frames through here.
+ * The pure reducer behind the live interactions inbox: the live overlay accumulated
+ * over the paged base, and the two derived projections (`merge` → the published list,
+ * `pendingCount` → the live badge tally). No React, no I/O — the connection driver owns
+ * the SSE loop and folds its events in here.
  */
 import type { Interaction } from '@tai42/api-client';
-
-import { isRecord } from '../guards';
 
 /** A live interaction plus the client-maintained `answered` flag. */
 export type StreamInteraction = Interaction & { readonly answered: boolean };
@@ -20,116 +18,6 @@ export type StreamInteraction = Interaction & { readonly answered: boolean };
 // idle heartbeat frame), never a per-item timer.
 const ANSWERED_RETENTION_MS = 10 * 60 * 1000;
 const ANSWERED_CAP = 200;
-
-// The wire `answer_format` values. Duplicated from the api-client enum by design:
-// the SDK is the leaf and must not import api-client at runtime. The `satisfies`
-// pin against `Interaction['answer_format']` fails to compile if a listed value
-// leaves the union, so this runtime guard cannot silently drift from the type.
-const ANSWER_FORMATS = new Set<string>([
-  'text',
-  'confirm',
-  'select',
-  'form',
-  'external',
-] as const satisfies readonly Interaction['answer_format'][]);
-
-/** Parse a frame's JSON to a plain object, or null when it is not one. */
-function parseJson(data: string): Record<string, unknown> | null {
-  if (!data) return null;
-  try {
-    const obj: unknown = JSON.parse(data);
-    return isRecord(obj) ? obj : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The strictly-required frame fields, narrowed once so the assembly needs no casts. */
-interface RequiredFrameFields {
-  interaction_id: string;
-  group_id: string;
-  created_at: string;
-  timeout_at: string;
-  answer_format: Interaction['answer_format'];
-}
-
-/**
- * The strict-required fields: `interaction_id`, `group_id`, `created_at`,
- * `timeout_at` must each be a string and `answer_format` a known enum value.
- * `question` is `z.string().default('')` — a missing question is valid (normalized
- * to `''` on assembly) but a present non-string is malformed; `format_payload` is
- * nullish — absent/null is valid but a present non-object is malformed.
- */
-function requiredFieldsValid(
-  obj: Record<string, unknown>,
-): obj is Record<string, unknown> & RequiredFrameFields {
-  if (typeof obj.interaction_id !== 'string') return false;
-  if (typeof obj.group_id !== 'string') return false;
-  if (obj.question !== undefined && typeof obj.question !== 'string') return false;
-  if (typeof obj.created_at !== 'string') return false;
-  if (typeof obj.timeout_at !== 'string') return false;
-  if (typeof obj.answer_format !== 'string' || !ANSWER_FORMATS.has(obj.answer_format)) return false;
-  if (obj.format_payload != null && !isRecord(obj.format_payload)) return false;
-  return true;
-}
-
-/**
- * The optional fields, each rejected only when PRESENT with the wrong type: an
- * absent value takes its schema default (`null`, or `false` for `sensitive`) on assembly. `media`
- * items stay unknown by design — each is validated per item by the renderer.
- */
-function optionalFieldsValid(obj: Record<string, unknown>): boolean {
-  if (obj.sensitive !== undefined && typeof obj.sensitive !== 'boolean') return false;
-  if (obj.server_verified !== undefined && typeof obj.server_verified !== 'boolean') return false;
-  if (obj.channel !== undefined && typeof obj.channel !== 'string') return false;
-  if (obj.recipient !== undefined && typeof obj.recipient !== 'string') return false;
-  if (obj.origin !== undefined && typeof obj.origin !== 'string') return false;
-  if (obj.audience !== undefined && typeof obj.audience !== 'string') return false;
-  if (obj.media !== undefined && !Array.isArray(obj.media)) return false;
-  return true;
-}
-
-/** Assemble the validated frame into an `Interaction`, applying the schema defaults. */
-function buildInteraction(obj: Record<string, unknown> & RequiredFrameFields): Interaction {
-  return {
-    interaction_id: obj.interaction_id,
-    group_id: obj.group_id,
-    question: typeof obj.question === 'string' ? obj.question : '',
-    answer_format: obj.answer_format,
-    format_payload: isRecord(obj.format_payload) ? obj.format_payload : {},
-    created_at: obj.created_at,
-    timeout_at: obj.timeout_at,
-    sensitive: typeof obj.sensitive === 'boolean' ? obj.sensitive : false,
-    server_verified: typeof obj.server_verified === 'boolean' ? obj.server_verified : null,
-    channel: typeof obj.channel === 'string' ? obj.channel : null,
-    recipient: typeof obj.recipient === 'string' ? obj.recipient : null,
-    origin: typeof obj.origin === 'string' ? obj.origin : null,
-    audience: typeof obj.audience === 'string' ? obj.audience : null,
-    // The items stay unvalidated here: the renderer validates each one, so one malformed
-    // item is a per-item notice rather than a dropped frame.
-    media: Array.isArray(obj.media) ? (obj.media as Interaction['media']) : null,
-  };
-}
-
-/**
- * Validate an `interaction.add` frame into an `Interaction`, or null when it is
- * malformed. This mirrors the api-client `interaction` zod schema exactly — it
- * accepts what that schema accepts, no more, no less — so the caller surfaces a
- * malformed frame as an error rather than rendering a blank card, and never
- * silently coerces one.
- */
-export function parseAddFrame(data: string): Interaction | null {
-  const obj = parseJson(data);
-  if (obj === null) return null;
-  if (!requiredFieldsValid(obj) || !optionalFieldsValid(obj)) return null;
-  return buildInteraction(obj);
-}
-
-/** The interaction id from an `answered` / `removed` frame, or null. */
-export function parseId(data: string): string | null {
-  const id = parseJson(data)?.interaction_id;
-  return typeof id === 'string' ? id : null;
-}
 
 /**
  * The live overlay a connection accumulates over the paged base: the tail's own

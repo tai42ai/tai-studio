@@ -1,15 +1,13 @@
 /**
  * Transport-level tests for the observability client methods:
- * `getObservabilityMetrics`, `listRuns`, `getRunTrace`, and the `exportTrace` /
- * `exportRuns` DOWNLOADS — URL, HTTP method, the `{ data }` envelope unwrap, the
- * raw-`Blob` downloads with a LOUD error on a non-2xx (never a silent empty Blob),
- * and the `RunsQuery` → query-string encoding: each filter, pagination, sort, the
- * `JSON.stringify`-ed `tags`, and the omission of unset keys. A fake `fetch`
- * records each request and returns a canned body.
+ * `getObservabilityMetrics`, `getObservabilityCapabilities`, the four trace reads
+ * (`exportTrace` a DOWNLOAD) — URL, HTTP method, the `{ data }` envelope unwrap, and the
+ * raw-`Blob` download with a LOUD error carrying the server's text on a non-2xx (never a
+ * silent empty Blob). A fake `fetch` records each request and returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
 
-import { type ApiConfig, ApiError, ApiSchemaError, type RunsQuery } from '../index';
+import { type ApiConfig, ApiError } from '../index';
 import { createApiClient } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -63,25 +61,6 @@ const metrics = {
   granularity: 'day',
 };
 
-const runsPage = {
-  items: [
-    {
-      id: 'run_1',
-      traceId: 'trace_1',
-      createdAt: '2026-07-11T00:00:00Z',
-      tags: ['prod'],
-      status: 'success',
-      cost: 0.04,
-      latencyMs: 42,
-      totalTokens: 300,
-      inputPreview: 'hi',
-      outputPreview: 'ok',
-    },
-  ],
-  page: 1,
-  nextPage: null,
-};
-
 const trace = {
   traceId: 'trace_1',
   timestamp: '2026-07-11T00:00:00Z',
@@ -93,7 +72,7 @@ const trace = {
   spans: [],
 };
 
-describe('observability metrics + runs transport', () => {
+describe('observability metrics + trace transport', () => {
   it('getObservabilityMetrics GETs the metrics route and encodes the window query', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: metrics }));
     const out = await client.getObservabilityMetrics({
@@ -115,74 +94,12 @@ describe('observability metrics + runs transport', () => {
     expect(captured[0]?.url).toBe('/api/observability/metrics');
   });
 
-  it('listRuns GETs the runs route and parses the page', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
-    const out = await client.listRuns();
-    expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url).toBe('/api/observability/runs');
-    expect(out.items[0]?.id).toBe('run_1');
-    expect(out.nextPage).toBeNull();
-  });
-
-  it('listRuns encodes every filter, JSON-stringifies tags, and preserves pagination/sort', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
-    const params: RunsQuery = {
-      from: '2026-07-01',
-      to: '2026-07-11',
-      tags: ['prod', 'eu'],
-      status: 'error',
-      minCost: 0.01,
-      maxCost: 1,
-      minTokens: 10,
-      maxTokens: 1000,
-      minLatencyMs: 5,
-      maxLatencyMs: 500,
-      sort: 'cost',
-      dir: 'desc',
-      page: 2,
-      pageSize: 50,
-    };
-    await client.listRuns(params);
-    const q = query(captured[0]?.url ?? '');
-    expect(q.get('from')).toBe('2026-07-01');
-    expect(q.get('to')).toBe('2026-07-11');
-    // tags is JSON-encoded, not repeated params.
-    expect(q.get('tags')).toBe('["prod","eu"]');
-    expect(q.get('status')).toBe('error');
-    expect(q.get('minCost')).toBe('0.01');
-    expect(q.get('maxCost')).toBe('1');
-    expect(q.get('minTokens')).toBe('10');
-    expect(q.get('maxTokens')).toBe('1000');
-    expect(q.get('minLatencyMs')).toBe('5');
-    expect(q.get('maxLatencyMs')).toBe('500');
-    expect(q.get('sort')).toBe('cost');
-    expect(q.get('dir')).toBe('desc');
-    expect(q.get('page')).toBe('2');
-    expect(q.get('pageSize')).toBe('50');
-  });
-
-  it('listRuns omits every unset key (a single filter yields exactly that param)', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: runsPage }));
-    await client.listRuns({ from: '2026-07-01' });
-    const q = query(captured[0]?.url ?? '');
-    expect(q.get('from')).toBe('2026-07-01');
-    expect([...q.keys()]).toEqual(['from']);
-    // An absent tags list is dropped entirely, never sent as an empty JSON array.
-    expect(q.has('tags')).toBe(false);
-  });
-
   it('getRunTrace GETs the id-encoded trace route and parses the trace', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: trace }));
     const out = await client.getRunTrace('trace 1');
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/observability/runs/trace%201/trace');
     expect(out.traceId).toBe('trace_1');
-  });
-
-  it('throws ApiSchemaError LOUDLY on a drifting run row (status not in the enum)', async () => {
-    const drifted = { ...runsPage, items: [{ ...runsPage.items[0], status: 'weird' }] };
-    const { client } = harness(() => jsonResponse({ data: drifted }));
-    await expect(client.listRuns()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   // A `.`/`..`/absolute/empty trace id would be collapsed by the browser URL parser
@@ -203,20 +120,14 @@ describe('observability metrics + runs transport', () => {
 });
 
 describe('observability capabilities, outline and resolved values', () => {
-  const capabilities = {
-    pageSizeMax: 7,
-    sortKeys: ['createdAt', 'latencyMs'],
-    incompatibleFilters: { latencyMs: ['user'] },
-    metrics: { measures: ['count'], dimensions: [] },
-  };
+  const capabilities = { metrics: { measures: ['count'], dimensions: ['model'] } };
 
   it('getObservabilityCapabilities GETs the capabilities route and parses the declaration', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: capabilities }));
     const out = await client.getObservabilityCapabilities();
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/observability/capabilities');
-    expect(out.pageSizeMax).toBe(7);
-    expect(out.incompatibleFilters.latencyMs).toEqual(['user']);
+    expect(out).toEqual(capabilities);
   });
 
   it('getRunTraceOutline GETs the id-encoded outline route and parses spans without payloads', async () => {
@@ -304,24 +215,13 @@ describe('observability downloads', () => {
     await expect(client.exportTrace('trace_1')).rejects.toBeInstanceOf(ApiError);
   });
 
-  it('exportRuns encodes the filters + format in the query and returns the raw Blob', async () => {
-    const bytes = new TextEncoder().encode('id,cost\nrun_1,0.04\n');
-    const { client, captured } = harness(
-      () => new Response(bytes, { status: 200, headers: { 'content-type': 'text/csv' } }),
+  it('a download failure whose body is not JSON carries the status text', async () => {
+    const { client } = harness(
+      () => new Response('<html>bad gateway</html>', { status: 502, statusText: 'Bad Gateway' }),
     );
-    const blob = await client.exportRuns({ tags: ['prod'], status: 'success', format: 'csv' });
-    const q = query(captured[0]?.url ?? '');
-    expect(captured[0]?.method).toBe('GET');
-    expect(captured[0]?.url.split('?')[0]).toBe('/api/observability/runs/export');
-    expect(q.get('tags')).toBe('["prod"]');
-    expect(q.get('status')).toBe('success');
-    expect(q.get('format')).toBe('csv');
-    expect(blob.type).toBe('text/csv');
-    expect(await blob.text()).toBe('id,cost\nrun_1,0.04\n');
-  });
-
-  it('exportRuns throws LOUDLY on a non-2xx (no silent empty Blob)', async () => {
-    const { client } = harness(() => jsonResponse({ error: 'export failed' }, 500));
-    await expect(client.exportRuns({ format: 'json' })).rejects.toBeInstanceOf(ApiError);
+    await expect(client.exportTrace('trace_1')).rejects.toMatchObject({
+      message: 'Bad Gateway',
+      status: 502,
+    });
   });
 });

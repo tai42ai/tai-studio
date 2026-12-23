@@ -10,6 +10,8 @@
  * projection. A session key is seeded and `getMe` answers the given projection —
  * an administrator's by default, so every write control is admitted; a test of a
  * missing grant passes a scoped one.
+ *
+ * Every unit renders under the Marketplace screen's line of a failed re-read, as in the shell.
  */
 import type {
   ApiClient,
@@ -28,6 +30,7 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -37,6 +40,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, type RenderResult, screen } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 import { type Mock, vi } from 'vitest';
+
+import type { MarketplaceSearch } from './filters';
+import { InstalledTab } from './InstalledTab';
+import { useUpgradeAll } from './use-upgrade-all';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
@@ -63,7 +70,6 @@ export function scopedProjection(overrides: Partial<MeProjection> = {}): MeProje
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -116,7 +122,7 @@ export function renderWithProviders(
                   resolvePluginPath: () => '/x',
                 }}
               >
-                {children}
+                <FailedRefreshBoundary noun="marketplace">{children}</FailedRefreshBoundary>
               </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
@@ -214,6 +220,7 @@ export function detailFixture(
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'tool',
@@ -221,6 +228,8 @@ export function detailFixture(
           description: 'Generate a UUID.',
           tags: ['uuid'],
           group: 'utilities',
+          required_env: [],
+          connector: null,
         },
       ],
     },
@@ -307,8 +316,8 @@ export function blankPreview(): MarketplaceInstallPreview {
 /**
  * A stub covering the detail view's read queries. A non-route install always dry-runs
  * the install PREVIEW first (that dry-run is the ONLY authority on whether env is
- * needed — the registry detail omits per-item required_env), so a clean preview is
- * stubbed by default; a test that needs env overrides `previewMarketplaceInstall`.
+ * needed), so a clean preview is stubbed by default; a test that needs env overrides
+ * `previewMarketplaceInstall`.
  */
 export function reads(
   detail: MarketplacePluginDetail,
@@ -333,6 +342,7 @@ export function mcpServerDetail(): MarketplacePluginDetail {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'mcp-server',
@@ -340,6 +350,7 @@ export function mcpServerDetail(): MarketplacePluginDetail {
           description: 'PG.',
           tags: [],
           group: null,
+          connector: null,
           required_env: [{ name: 'DATABASE_URL', secret: false }],
         },
       ],
@@ -347,8 +358,8 @@ export function mcpServerDetail(): MarketplacePluginDetail {
   });
 }
 
-/** A descriptor connector whose item declares an OAuth client id (not secret) and
- *  client secret (secret, so its toggle is locked on). */
+/** A descriptor `mcp-server` item shipping a connector, whose own markers declare an id
+ *  (not secret) and a secret (so its toggle is locked on). */
 export function connectorDetail(): MarketplacePluginDetail {
   return detailFixture({
     namespace: 'iota',
@@ -359,13 +370,15 @@ export function connectorDetail(): MarketplacePluginDetail {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'descriptor',
       items: [
         {
-          kind: 'connector',
+          kind: 'mcp-server',
           name: 'relay',
-          description: 'A hosted connector.',
+          description: 'A hosted server.',
           tags: [],
           group: null,
+          connector: 'relay',
           required_env: [
             { name: 'IOTA_CLIENT_ID', secret: false },
             { name: 'IOTA_CLIENT_SECRET', secret: true },
@@ -458,6 +471,7 @@ export function searchRow(overrides: Partial<MarketplaceSearchRow> = {}): Market
     updated_at: '2026-07-01T00:00:00Z',
     kinds: [{ kind: 'tool', count: 1, names: ['generate_uuid'] }],
     groups: [],
+    connectors: [],
     ...overrides,
   };
 }
@@ -510,4 +524,13 @@ export function browseReads(
     listMarketplaceCategories: vi.fn().mockResolvedValue(categories),
     listMarketplaceKinds: vi.fn().mockResolvedValue(kinds),
   };
+}
+
+/** The Installed tab under the page's upgrade-all run. */
+export function InstalledTabOnPage({
+  search,
+}: {
+  readonly search: MarketplaceSearch;
+}): ReactElement {
+  return <InstalledTab search={search} upgradeAll={useUpgradeAll()} />;
 }

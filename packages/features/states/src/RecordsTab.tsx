@@ -2,11 +2,11 @@
  * The Records tab: find a subject's record three ways. The lookup form addresses one
  * record directly (kind + key + target) and opens its record page. The subjects table
  * pages every subject of a chosen kind (keyset "Load more"). The content search runs a
- * server-side match over the records and lists the hits. Every result opens the record
- * page through the shell router (`?state=&subject=&target=`).
+ * server-side match over the records and lists the hits, for a caller whose grant reaches
+ * it. Every result opens the record page through the shell router (`?state=&subject=&target=`).
  */
 import type { StateDetail, StateSubject, SubjectRow } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
+import { apiRoutes, servedConstants } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -17,6 +17,8 @@ import {
   featureDisabledMessage,
   Field,
   isFeatureDisabled,
+  OutsideAccessNote,
+  ScrollRegion,
   SearchableSelect,
   Select,
   Skeleton,
@@ -30,6 +32,7 @@ import {
   TR,
   useApi,
   useAppNavigate,
+  useCanWrite,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
@@ -39,6 +42,7 @@ import { HeldSubjectsLine } from './HeldSubjectsLine';
 import { conversationTargetsKey, stateSearchKey, stateSubjectsKey } from './keys';
 import { formatSubjectParam, formatTargetParam } from './record-subject';
 import { formatWhen, isoWhen } from './recordTime';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
 
@@ -62,6 +66,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
     queryKey: conversationTargetsKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
+  useRegisterStatesRead(targetsQuery);
   const targetOptions: TargetOption[] = (targetsQuery.data?.items ?? []).map((route) => ({
     targetKind: route.target_kind,
     targetName: route.target_name,
@@ -69,7 +74,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
   // A failed targets read is surfaced, never swallowed to `[]`: the picker drops out
   // with an inline note while the free-entry target field stays usable.
   const targetsError =
-    targetsQuery.isError && !isFeatureDisabled(targetsQuery.error)
+    targetsQuery.isLoadingError && !isFeatureDisabled(targetsQuery.error)
       ? errorMessage(targetsQuery.error)
       : null;
 
@@ -227,6 +232,7 @@ function SubjectsBrowser({
     queryFn: ({ signal }) => api.listStateSubjects(stateName, { kind, cursor }, signal),
     enabled: kind !== '',
   });
+  useRegisterStatesRead(query);
 
   const page = query.data;
   const merged =
@@ -274,47 +280,49 @@ function SubjectsBrowser({
         {page !== undefined ? <HeldSubjectsLine held={page.held} /> : null}
         {query.isPending && rows.length === 0 ? (
           <Skeleton height={120} />
-        ) : query.isError ? (
+        ) : query.isLoadingError ? (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         ) : merged.length === 0 ? (
           <EmptyState title="No subjects" description="No record exists for this kind yet." />
         ) : (
           <>
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Key</TH>
-                  <TH>Target</TH>
-                  <TH>Updated</TH>
-                  <TH>Actions</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {merged.map((item) => (
-                  <TR
-                    key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.key}`}
-                  >
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                    <TD>
-                      {item.subject.target_kind} {item.subject.target_name}
-                    </TD>
-                    <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                      {formatWhen(item.updated_at)}
-                    </TD>
-                    <TD>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          onOpen(item.subject);
-                        }}
-                      >
-                        Open
-                      </Button>
-                    </TD>
+            <ScrollRegion label="Subjects">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Key</TH>
+                    <TH>Target</TH>
+                    <TH>Updated</TH>
+                    <TH>Actions</TH>
                   </TR>
-                ))}
-              </TBody>
-            </Table>
+                </THead>
+                <TBody>
+                  {merged.map((item) => (
+                    <TR
+                      key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.key}`}
+                    >
+                      <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
+                      <TD>
+                        {item.subject.target_kind} {item.subject.target_name}
+                      </TD>
+                      <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                        {formatWhen(item.updated_at)}
+                      </TD>
+                      <TD>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            onOpen(item.subject);
+                          }}
+                        >
+                          Open
+                        </Button>
+                      </TD>
+                    </TR>
+                  ))}
+                </TBody>
+              </Table>
+            </ScrollRegion>
             {page?.next_cursor != null ? (
               <div>
                 <Button
@@ -349,6 +357,7 @@ function RecordSearch({
   readonly onOpen: (subject: StateSubject) => void;
 }): ReactNode {
   const api = useApi();
+  const canSearch = useCanWrite(apiRoutes.post_api_states_name_records_search.path);
   const [draft, setDraft] = useState('');
   const [filters, setFilters] = useState<Record<string, unknown> | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -358,6 +367,7 @@ function RecordSearch({
     queryFn: ({ signal }) => api.searchStateRecords(stateName, { filters: filters ?? {} }, signal),
     enabled: filters !== null,
   });
+  useRegisterStatesRead(search);
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -386,78 +396,91 @@ function RecordSearch({
     <Card>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
         <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Search records</h3>
-        <form
-          style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'flex-end' }}
-          onSubmit={onSubmit}
-        >
-          <Field
-            label="Filters (JSON)"
-            description="A JSON object matched against each record by containment."
-            error={parseError ?? undefined}
-            style={{ flex: 1 }}
-          >
-            <TextInput
-              value={draft}
-              placeholder='e.g. {"status": "active"}'
-              onChange={(event) => {
-                setDraft(event.target.value);
-              }}
-            />
-          </Field>
-          <Button type="submit" variant="primary" disabled={draft.trim() === ''}>
-            Search
-          </Button>
-        </form>
-        {filters === null ? null : search.isPending ? (
-          <Skeleton height={80} />
-        ) : search.isError ? (
-          <ErrorState message={errorMessage(search.error)} onRetry={() => void search.refetch()} />
-        ) : search.data.matches.length === 0 ? (
+        {canSearch ? (
           <>
-            <HeldSubjectsLine held={search.data.held} />
-            <EmptyState title="No matches" description="No record contained those filters." />
+            <form
+              style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'flex-end' }}
+              onSubmit={onSubmit}
+            >
+              <Field
+                label="Filters (JSON)"
+                description="A JSON object matched against each record by containment."
+                error={parseError ?? undefined}
+                style={{ flex: 1 }}
+              >
+                <TextInput
+                  value={draft}
+                  placeholder='e.g. {"status": "active"}'
+                  onChange={(event) => {
+                    setDraft(event.target.value);
+                  }}
+                />
+              </Field>
+              <Button type="submit" variant="primary" disabled={draft.trim() === ''}>
+                Search
+              </Button>
+            </form>
+            {filters === null ? null : search.isPending ? (
+              <Skeleton height={80} />
+            ) : search.isLoadingError ? (
+              <ErrorState
+                message={errorMessage(search.error)}
+                onRetry={() => void search.refetch()}
+              />
+            ) : search.data.matches.length === 0 ? (
+              <>
+                <HeldSubjectsLine held={search.data.held} />
+                <EmptyState title="No matches" description="No record contained those filters." />
+              </>
+            ) : (
+              <>
+                <HeldSubjectsLine held={search.data.held} />
+                <ScrollRegion label="Matching records">
+                  <Table>
+                    <THead>
+                      <TR>
+                        <TH>Kind</TH>
+                        <TH>Key</TH>
+                        <TH>Target</TH>
+                        <TH>Updated</TH>
+                        <TH>Actions</TH>
+                      </TR>
+                    </THead>
+                    <TBody>
+                      {search.data.matches.map((item) => (
+                        <TR
+                          key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+                        >
+                          <TD>{item.subject.kind}</TD>
+                          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
+                          <TD>
+                            {item.subject.target_kind} {item.subject.target_name}
+                          </TD>
+                          <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                            {formatWhen(item.updated_at)}
+                          </TD>
+                          <TD>
+                            <Button
+                              type="button"
+                              onClick={() => {
+                                onOpen(item.subject);
+                              }}
+                            >
+                              Open
+                            </Button>
+                          </TD>
+                        </TR>
+                      ))}
+                    </TBody>
+                  </Table>
+                </ScrollRegion>
+              </>
+            )}
           </>
         ) : (
-          <>
-            <HeldSubjectsLine held={search.data.held} />
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Kind</TH>
-                  <TH>Key</TH>
-                  <TH>Target</TH>
-                  <TH>Updated</TH>
-                  <TH>Actions</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {search.data.matches.map((item) => (
-                  <TR
-                    key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
-                  >
-                    <TD>{item.subject.kind}</TD>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                    <TD>
-                      {item.subject.target_kind} {item.subject.target_name}
-                    </TD>
-                    <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                      {formatWhen(item.updated_at)}
-                    </TD>
-                    <TD>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          onOpen(item.subject);
-                        }}
-                      >
-                        Open
-                      </Button>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </>
+          <OutsideAccessNote>
+            Searching records is outside your access — it needs write access to states.
+          </OutsideAccessNote>
         )}
       </div>
     </Card>

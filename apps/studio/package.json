@@ -27,8 +27,9 @@
   "dependencies": {
     "@tai42/api-client": "workspace:*",
     "@tai42/feature-agents": "workspace:*",
-    "@tai42/feature-connectors": "workspace:*",
+    "@tai42/feature-connections": "workspace:*",
     "@tai42/feature-conversations": "workspace:*",
+    "@tai42/feature-doors": "workspace:*",
     "@tai42/feature-hooks": "workspace:*",
     "@tai42/feature-interactions": "workspace:*",
     "@tai42/feature-manifest": "workspace:*",
@@ -38,6 +39,7 @@
     "@tai42/feature-observability": "workspace:*",
     "@tai42/feature-presets": "workspace:*",
     "@tai42/feature-scheduling": "workspace:*",
+    "@tai42/feature-sessions": "workspace:*",
     "@tai42/feature-settings": "workspace:*",
     "@tai42/feature-states": "workspace:*",
     "@tai42/feature-storage": "workspace:*",
@@ -52,6 +54,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@tai42/test-support": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",

@@ -6,7 +6,9 @@ import { Card, DirtyGuardBoundary } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { McpConfigSection } from './mcp-config-editor';
-import { McpStatusSection, UnboundServersSection } from './mcp-status';
+import { useReloadVerdicts } from './mcp-server-reloads';
+import { McpStatusSection } from './mcp-status';
+import { UnboundServersSection } from './unbound-servers';
 
 /**
  * Every sourced MCP server: mounted status plus the manifest `mcp` config
@@ -14,6 +16,7 @@ import { McpStatusSection, UnboundServersSection } from './mcp-status';
  * how it was added).
  */
 export function McpServersSection(): ReactNode {
+  const verdicts = useReloadVerdicts();
   return (
     // The config editor arms its dirty guard against this boundary (`useRegisterDirty`),
     // so leaving the page — or closing the tab — with unsaved MCP edits confirms first.
@@ -27,9 +30,9 @@ export function McpServersSection(): ReactNode {
             <h3 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
               Mounted servers
             </h3>
-            <McpStatusSection />
+            <McpStatusSection verdicts={verdicts} />
           </Card>
-          <UnboundServersSection />
+          <UnboundServersSection verdicts={verdicts} />
           <Card>
             <h3 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
               Configuration

@@ -11,9 +11,12 @@ import {
   CopyField,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   routeItemsOf,
   Skeleton,
   Stack,
+  type WriteFailureProps,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -28,17 +31,23 @@ import {
   VersionsCard,
 } from './plugin-detail-cards';
 import { PluginDetailDialogs } from './plugin-detail-dialogs';
+import { RefusedActionLine } from './refused-action-line';
 import { usePluginDetail } from './use-plugin-detail';
 
 export function PluginDetail({
   refValue,
+  lineEnds,
+  refusalLine,
   onBack,
 }: {
   readonly refValue: string;
+  /** The page's line of an action refused once its dialog is gone, and what stands on it. */
+  readonly lineEnds: WriteLineEnds;
+  readonly refusalLine: Required<WriteFailureProps> | null;
   readonly onBack: () => void;
 }): ReactNode {
-  const detail = usePluginDetail(refValue);
-  const { detailQuery, installedQuery, advisoriesQuery } = detail;
+  const detail = usePluginDetail(refValue, lineEnds);
+  const { detailQuery, installedQuery, advisoriesQuery, actions } = detail;
 
   if (detail.slash < 0) {
     return (
@@ -60,7 +69,7 @@ export function PluginDetail({
       </Stack>
     );
   }
-  if (detailQuery.isError) {
+  if (detailQuery.isLoadingError) {
     return (
       <Stack>
         <BackButton onBack={onBack} />
@@ -93,47 +102,49 @@ export function PluginDetail({
         </h1>
       </div>
 
-      <InfoCard detail={plugin} />
+      <FailedRefreshBoundary noun={refValue} reads={[detailQuery, installedQuery, advisoriesQuery]}>
+        <InfoCard detail={plugin} />
 
-      <ActionsCard
-        detail={plugin}
-        installedQuery={installedQuery}
-        storeRefusalMessage={detail.storeRefusalMessage}
-        onOpen={detail.openAction}
-      />
+        <ActionsCard
+          detail={plugin}
+          installedQuery={installedQuery}
+          storeRefusalMessage={actions.storeRefusalMessage}
+          onOpen={detail.openAction}
+        />
 
-      {/* A descriptor listing names no package, so there is nothing to copy. */}
-      {plugin.package !== null ? (
-        <Card>
-          <CopyField label="Package" value={plugin.package} idPrefix="install-package" />
-        </Card>
-      ) : null}
+        {/* A descriptor listing names no package, so there is nothing to copy. */}
+        {plugin.package !== null ? (
+          <Card>
+            <CopyField label="Package" value={plugin.package} idPrefix="install-package" />
+          </Card>
+        ) : null}
 
-      {detail.result !== null ? <ActionResultCard result={detail.result} /> : null}
+        {actions.result !== null ? <ActionResultCard result={actions.result} /> : null}
+        <RefusedActionLine line={refusalLine} storeOffSaid={actions.storeRefusalMessage !== null} />
 
-      <AdvisoriesStrip
-        isError={advisoriesQuery.isError}
-        error={advisoriesQuery.error}
-        onRetry={() => void advisoriesQuery.refetch()}
-        advisories={advisoriesQuery.data?.advisories}
-        refValue={refValue}
-      />
+        <AdvisoriesStrip
+          isLoadingError={advisoriesQuery.isLoadingError}
+          error={advisoriesQuery.error}
+          onRetry={() => void advisoriesQuery.refetch()}
+          advisories={advisoriesQuery.data?.advisories}
+          refValue={refValue}
+        />
 
-      <ItemsCard detail={plugin} />
-      <RoutesCard routeItems={routeItems} mounts={installedMounts} />
-      <VersionsCard versions={plugin.versions} />
+        <ItemsCard detail={plugin} />
+        <RoutesCard routeItems={routeItems} mounts={installedMounts} />
+        <VersionsCard versions={plugin.versions} />
 
-      <PluginDetailDialogs
-        activeAction={detail.activeAction}
-        refValue={refValue}
-        detail={plugin}
-        routeItems={routeItems}
-        version={version}
-        installedMounts={installedMounts}
-        callbacks={detail.actions}
-        uninstallMutation={detail.actions.uninstallMutation}
-        onClose={detail.closeAction}
-      />
+        <PluginDetailDialogs
+          dialogs={detail.dialogs}
+          actions={actions}
+          lineEnds={lineEnds}
+          refValue={refValue}
+          detail={plugin}
+          routeItems={routeItems}
+          version={version}
+          installedMounts={installedMounts}
+        />
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

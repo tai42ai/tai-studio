@@ -2,11 +2,12 @@
  * The router's typed URL-search parsing, exercised through the built route tree:
  * each route's `validateSearch` (from `route-search`) lands its parsed shape on the
  * match, and a malformed hand-edited URL is tolerated rather than thrown. The deep
- * links that name one row (a preset version, a hook, a schedule, a config) parse here too.
+ * links that name one row (a preset version, a hook, a schedule, a config) parse here too,
+ * and a session's own address lands on its detail.
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPluginLoader } from './plugin-loader';
 import { buildRouter } from './router';
@@ -17,7 +18,6 @@ describe('observability search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,
@@ -39,45 +39,37 @@ describe('observability search parsing', () => {
 
   it('parses a tab + filters URL into the typed search', async () => {
     const search = await loadObservabilitySearch(
-      '/observability?tab=tracing&from=24h&to=2026-01-01T00:00:00Z&tags=a,b' +
-        '&status=error&minCost=1.5&maxTokens=1000&minLatencyMs=50' +
-        '&sort=cost&dir=asc&trace=t-123',
+      '/observability?tab=runs&from=24h&to=2026-01-01T00:00:00Z&principal=alice&preset=nightly&session=s-1&outcome=parked&trace=t-123',
     );
-    expect(search).toMatchObject({
-      tab: 'tracing',
+    expect(search).toEqual({
+      tab: 'runs',
       from: '24h',
       to: '2026-01-01T00:00:00Z',
-      tags: ['a', 'b'],
-      status: 'error',
-      minCost: 1.5,
-      maxTokens: 1000,
-      minLatencyMs: 50,
-      sort: 'cost',
-      dir: 'asc',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
+      outcome: 'parked',
       trace: 't-123',
     });
   });
 
-  it('accepts tags as a JSON array', async () => {
-    const search = await loadObservabilitySearch('/observability?tags=["x","y"]');
-    expect(search.tags).toEqual(['x', 'y']);
+  it('drops invalid enums without throwing', async () => {
+    const search = await loadObservabilitySearch('/observability?tab=bogus&outcome=maybe');
+    expect(search.tab).toBeUndefined();
+    expect(search.outcome).toBeUndefined();
   });
 
-  it('drops garbage numerics and invalid enums without throwing', async () => {
+  it('drops a filter that is not a string', async () => {
     const search = await loadObservabilitySearch(
-      '/observability?tab=bogus&status=maybe&minCost=abc&sort=nope&dir=sideways',
+      '/observability?principal=5&preset=true&session=%5B%22s-1%22%5D',
     );
-    expect(search.tab).toBeUndefined();
-    expect(search.status).toBeUndefined();
-    expect(search.minCost).toBeUndefined();
-    expect(search.sort).toBeUndefined();
-    expect(search.dir).toBeUndefined();
+    expect(search).toEqual({});
   });
 
   it('treats a bare /observability as valid empty search', async () => {
     const search = await loadObservabilitySearch('/observability');
     expect(search.tab).toBeUndefined();
-    expect(search.tags).toBeUndefined();
+    expect(search.outcome).toBeUndefined();
     expect(search.trace).toBeUndefined();
   });
 });
@@ -88,7 +80,6 @@ describe('storage search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,
@@ -123,7 +114,6 @@ describe('deep-link search parsing', () => {
       api: { listStudioPlugins: () => Promise.resolve([]) },
       importModule: () => Promise.resolve(undefined),
       loadStylesheet: () => Promise.resolve(() => undefined),
-      onUnauthorized: () => undefined,
     });
     const router = buildRouter({
       plugins: loader,
@@ -175,5 +165,53 @@ describe('deep-link search parsing', () => {
       config: 'agent:assistant',
       route: undefined,
     });
+  });
+});
+
+describe("a session's own address", () => {
+  function routerAt(url: string, initiallySignedIn: boolean) {
+    const auth = { signedIn: initiallySignedIn };
+    const router = buildRouter({
+      plugins: createPluginLoader({
+        api: { listStudioPlugins: () => Promise.resolve([]) },
+        importModule: () => Promise.resolve(undefined),
+        loadStylesheet: () => Promise.resolve(() => undefined),
+      }),
+      getAuth: () => ({
+        token: auth.signedIn ? 't' : null,
+        isAuthenticated: auth.signedIn,
+        login: () => undefined,
+        logout: () => undefined,
+      }),
+      history: createMemoryHistory({ initialEntries: [url] }),
+    });
+    return { router, auth };
+  }
+
+  it('is replaced in history by the detail, once and with no read', async () => {
+    const { router } = routerAt('/sessions/ses-1', true);
+    const replace = vi.spyOn(router.history, 'replace');
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    await router.load();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(fetched).not.toHaveBeenCalled();
+    fetched.mockRestore();
+    expect(router.state.location.pathname).toBe('/sessions');
+    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.history.length).toBe(1);
+    expect(router.history.canGoBack()).toBe(false);
+  });
+
+  it('sends a signed-out person to sign in and back to the detail', async () => {
+    const { router, auth } = routerAt('/sessions/ses-1', false);
+    await router.load();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toEqual({ redirect: '/sessions/ses-1' });
+
+    auth.signedIn = true;
+    await router.navigate({ href: '/sessions/ses-1', replace: true });
+    expect(router.state.location.pathname).toBe('/sessions');
+    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.history.length).toBe(1);
   });
 });

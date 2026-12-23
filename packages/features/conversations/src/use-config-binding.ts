@@ -12,12 +12,13 @@ import {
   inheritedBindingReads,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
 /** The catalog/schema queries for a config target's binding (`stateBinding`, the dialog's
- *  value), reduced to the props `StateBindingSection` needs. */
+ *  value), reduced to the props `StateBindingSection` needs, with the reads behind them. */
 export function useConfigBinding(
   targetKind: ConversationTargetKind | undefined,
   targetName: string | undefined,
@@ -38,7 +39,7 @@ export function useConfigBinding(
   });
   const presets = useQuery(inherited.presets);
   const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  return stateBindingEditorData({
+  const results = {
     tool,
     states,
     stateTemplates,
@@ -47,6 +48,11 @@ export function useConfigBinding(
     storage,
     templateNames,
     toolSchema,
-    presetVersions,
-  });
+    inherited: { presets, presetVersions },
+  };
+  return {
+    ...stateBindingEditorData(results),
+    /** The reads behind the sources, for the dialog's line of a failed re-read. */
+    reads: stateBindingRefreshReads(results),
+  };
 }

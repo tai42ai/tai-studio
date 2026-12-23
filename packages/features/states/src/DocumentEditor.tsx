@@ -10,10 +10,11 @@ import {
   errorMessage,
   ErrorState,
   Field,
+  FormReadyScope,
   type JsonSchema,
   SchemaForm,
-  Spinner,
   Textarea,
+  useFormReadiness,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -31,6 +32,8 @@ export interface DocumentEditorProps {
   readonly pending: boolean;
   readonly error: unknown;
   readonly onCancel: () => void;
+  /** A submit began, before the editor's own checks. */
+  readonly onSubmitStart: () => void;
   readonly onSave: (data: Record<string, unknown>) => void;
 }
 
@@ -40,6 +43,7 @@ export function DocumentEditor({
   pending,
   error,
   onCancel,
+  onSubmitStart,
   onSave,
 }: DocumentEditorProps): ReactNode {
   const representable = isRepresentable(schema);
@@ -57,8 +61,10 @@ export function DocumentEditor({
     [representable, schema, formValue],
   );
   const formInvalid = representable && Object.keys(formErrors).length > 0;
+  const readiness = useFormReadiness();
 
   const onSubmit = (): void => {
+    onSubmitStart();
     if (representable) {
       if (formInvalid) return;
       onSave((formValue ?? {}) as Record<string, unknown>);
@@ -82,7 +88,14 @@ export function DocumentEditor({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
       {representable ? (
-        <SchemaForm schema={schema} value={formValue} onChange={setFormValue} errors={formErrors} />
+        <FormReadyScope value={readiness.hold}>
+          <SchemaForm
+            schema={schema}
+            value={formValue}
+            onChange={setFormValue}
+            errors={formErrors}
+          />
+        </FormReadyScope>
       ) : (
         <Field
           label="Document (JSON)"
@@ -107,9 +120,11 @@ export function DocumentEditor({
           type="button"
           variant="primary"
           onClick={onSubmit}
-          disabled={pending || formInvalid}
+          disabled={formInvalid}
+          aria-disabled={!readiness.ready}
+          pending={pending}
+          pendingLabel="Saving"
         >
-          {pending ? <Spinner label="Saving" /> : null}
           Save
         </Button>
       </div>

@@ -6,29 +6,34 @@
  *
  * A successful rollback invalidates the list, this preset's detail + versions, and
  * the tools master list (rollback rebinds the live tool). The confirm copy states
- * the live tool rebinds immediately.
+ * the live tool rebinds immediately; a rollback refused once the confirm is gone is said on
+ * the page's line.
  *
  * Per-version tags are threaded into the panel (a Tags column) and editable: the
  * panel's `onEditTags` callback runs `setPresetVersionTags` and invalidates this
  * preset's versions. Editing a tag annotation rebinds nothing (labels on an
  * immutable body), so only the versions query is invalidated — not the tool list.
  *
- * Rollback and Edit tags are offered only when the caller's access projection admits
- * their routes. A deep link's `version` marks that row; a version the history does not
+ * Rollback and Edit tags are the preset owner's alone, each offered only when the
+ * caller's access projection admits its route too; anyone else who reads the preset reads
+ * its history. A deep link's `version` marks that row; a version the history does not
  * hold is said above the table.
  */
 import { apiRoutes } from '@tai42/api-client';
 import {
   Card,
+  coversOwnerAct,
   EmptyState,
   errorMessage,
   ErrorState,
   Skeleton,
   toolsListKey,
   useApi,
-  useCanWrite,
+  useCapabilities,
+  useRegisterRefreshableRead,
   type VersionHistoryEntry,
   VersionHistoryPanel,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -37,16 +42,27 @@ import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
 
 export function PresetVersions({
   name,
+  owner,
   version,
+  lineEnds,
 }: {
   readonly name: string;
+  /** The preset's owner. */
+  readonly owner: string;
   /** The version a deep link points at, if any. */
   readonly version?: number;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const canRollback = useCanWrite(apiRoutes.post_api_presets_name_rollback.path);
-  const canEditTags = useCanWrite(apiRoutes.put_api_presets_name_versions_version_tags.path, 'PUT');
+  const { state } = useCapabilities();
+  const canRollback = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_rollback);
+  const canEditTags = coversOwnerAct(
+    state,
+    owner,
+    apiRoutes.put_api_presets_name_versions_version_tags,
+  );
 
   const versionsQuery = useQuery({
     queryKey: presetVersionsKey(name),
@@ -75,6 +91,7 @@ export function PresetVersions({
     },
   });
 
+  useRegisterRefreshableRead(versionsQuery);
   if (versionsQuery.isPending) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
@@ -83,7 +100,7 @@ export function PresetVersions({
       </div>
     );
   }
-  if (versionsQuery.isError) {
+  if (versionsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(versionsQuery.error)}
@@ -122,14 +139,14 @@ export function PresetVersions({
       ) : null}
       <VersionHistoryPanel
         versions={entries}
-        onRollback={(target) => {
-          rollback.mutate(target);
+        record={`preset ${name}`}
+        onRollback={async (target) => {
+          await rollback.mutateAsync(target);
         }}
+        lineEnds={lineEnds}
         // The panel's read-only mode withholds every row mutation; Edit tags is
         // additionally offered only with its own grant.
         readOnly={!canRollback}
-        rollbackPending={rollback.isPending}
-        rollbackError={rollback.isError ? errorMessage(rollback.error) : undefined}
         rollbackConfirmDescription="The live preset tool rebinds to this version immediately."
         onEditTags={
           canEditTags

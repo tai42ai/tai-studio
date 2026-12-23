@@ -19,25 +19,40 @@ import {
   toolMetaKey,
   useApi,
   useAppNavigate,
+  useLeaveWhereStillOn,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useState } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 
 import { presetDetailKey } from './keys';
 import { presetOverlay } from './preset-overlay';
 import { PresetBodyCards } from './PresetBodyCards';
-import { PresetDetailDialogs } from './PresetDetailDialogs';
+import { OpenPresetDialog, type PresetDialog } from './PresetDetailDialogs';
 import { PresetDetailHeader } from './PresetDetailHeader';
 import { PresetRecordFields } from './PresetRecordFields';
 import { PresetVersions } from './PresetVersions';
 import { StoredPresetFault } from './StoredPresetFault';
 
+/** A preset's record moved off the name the page shows: to a new name, or gone. */
+interface PresetMove {
+  readonly from: string;
+  readonly to: string | undefined;
+}
+
+const movedFromSame = (a: PresetMove, b: PresetMove): boolean => a.from === b.from;
+
 export function PresetDetail({
   name,
   version,
   headingRef,
+  lineEnds,
 }: {
   readonly name: string;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves
@@ -55,10 +70,29 @@ export function PresetDetail({
   // load-bearing for the record — but the Edit affordance stays disabled until it
   // lands, since a merge-patch built on unread tags would clear them.
   const metaQuery = useQuery({ queryKey: toolMetaKey, queryFn: () => api.listToolMeta() });
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
+  // A stored row the server cannot read fails every presets read until it is gone.
+  const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && faulted === null,
+    error: query.error,
+    refetch: query.refetch,
+  });
+  useRegisterRefreshableRead(metaQuery);
+  const dialogs = useOpenDialog<PresetDialog>();
+  const open = (kind: PresetDialog['kind']): void => {
+    lineEnds.opened();
+    dialogs.open({ kind });
+  };
+  const here = useMemo<PresetMove>(() => ({ from: name, to: undefined }), [name]);
+  // A renamed preset is selected under its new name, so the pane stays on its record rather
+  // than a now-404 old name.
+  const follow = useLeaveWhereStillOn(
+    here,
+    ({ to }) => {
+      navigate('presets', to === undefined ? {} : { preset: to });
+    },
+    movedFromSame,
+  );
 
   if (query.isPending) {
     return (
@@ -70,13 +104,16 @@ export function PresetDetail({
       </Card>
     );
   }
-  if (query.isError) {
-    // A stored row the server cannot read fails every presets read until it is gone.
-    const faulted = api.storedPresetFaultFromError(query.error);
+  if (query.isLoadingError || faulted !== null) {
     return (
       <Card>
         {faulted !== null ? (
-          <StoredPresetFault error={query.error} name={faulted} selected={name} />
+          <StoredPresetFault
+            error={query.error}
+            name={faulted}
+            selected={name}
+            lineEnds={lineEnds}
+          />
         ) : (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         )}
@@ -93,21 +130,23 @@ export function PresetDetail({
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
           <PresetDetailHeader
-            presetName={preset.name}
-            conflicted={conflicted}
+            preset={preset}
             headingRef={headingRef}
-            metaReady={metaQuery.isSuccess}
+            metaReady={metaQuery.data !== undefined}
             onNewVersion={() => {
-              setSaveOpen(true);
+              open('save');
             }}
             onEditDetails={() => {
-              setEditOpen(true);
+              open('edit');
             }}
             onRename={() => {
-              setRenameOpen(true);
+              open('rename');
+            }}
+            onShare={() => {
+              open('share');
             }}
             onDelete={() => {
-              setDeleteOpen(true);
+              open('delete');
             }}
           />
 
@@ -124,7 +163,7 @@ export function PresetDetail({
             overlayTags={overlay.tags}
           />
 
-          {metaQuery.isError ? (
+          {metaQuery.isLoadingError ? (
             // The display name + overlay tags come from a SECONDARY read; its failure
             // degrades those two rows to their empty state rather than walling the
             // detail, but it is stated (never a silent "no tags") and it is why Edit
@@ -141,38 +180,25 @@ export function PresetDetail({
       {conflicted ? null : (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Version history</h3>
-          <PresetVersions name={preset.name} version={version} />
+          <PresetVersions
+            name={preset.name}
+            owner={preset.owner}
+            version={version}
+            lineEnds={lineEnds}
+          />
         </section>
       )}
 
-      <PresetDetailDialogs
+      <OpenPresetDialog
+        dialogs={dialogs}
         preset={preset}
         overlay={overlay}
-        saveOpen={saveOpen}
-        renameOpen={renameOpen}
-        editOpen={editOpen}
-        deleteOpen={deleteOpen}
-        onCloseSave={() => {
-          setSaveOpen(false);
-        }}
-        onCloseRename={() => {
-          setRenameOpen(false);
-        }}
-        onCloseEdit={() => {
-          setEditOpen(false);
-        }}
-        onCloseDelete={() => {
-          setDeleteOpen(false);
-        }}
-        onRenamed={(newName) => {
-          setRenameOpen(false);
-          // The preset still exists under the new name — select it so the detail pane
-          // stays on the renamed record rather than a now-404 old name.
-          navigate('presets', { preset: newName });
+        lineEnds={lineEnds}
+        onRenamed={(to) => {
+          follow({ from: preset.name, to });
         }}
         onDeleted={() => {
-          setDeleteOpen(false);
-          navigate('presets', {});
+          follow({ from: preset.name, to: undefined });
         }}
       />
     </div>

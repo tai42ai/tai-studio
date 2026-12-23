@@ -9,13 +9,16 @@
 // no timer-scheduled keystroke can outlive its test to leak into the next. No
 // assertion depends on typing cadence.
 import { ApiError, ApiSchemaError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SchedulingPage } from './SchedulingPage';
 import {
+  accountSessionProjection,
   clickWhenInteractable,
+  gateOffProjection,
   makeClient,
   renderWithProviders,
   schedulableTags,
@@ -54,12 +57,12 @@ describe('SchedulingPage — table', () => {
           name: 'hourly-sync',
           enabled: false,
           cadence: { kind: 'interval', every: 3600, relative: false },
-          tool: 'sync',
+          target_name: 'sync',
         }),
         schedule({
           name: 'drifting',
           cadence: { kind: 'interval', every: 60, relative: true },
-          tool: 'sync',
+          target_name: 'sync',
         }),
       ]),
       getServerDateTime: serverTime501(),
@@ -80,7 +83,7 @@ describe('SchedulingPage — table', () => {
     expect(screen.getByText('Cron: 0 2 * * *')).toBeInTheDocument();
     expect(screen.getByText('Every 3600s')).toBeInTheDocument();
     expect(screen.getByText('Every 60s (relative)')).toBeInTheDocument();
-    expect(screen.getAllByText('Enabled')).toHaveLength(2);
+    expect(screen.getAllByText('Active')).toHaveLength(3);
     expect(screen.getByText('Disabled')).toBeInTheDocument();
   });
 
@@ -90,7 +93,7 @@ describe('SchedulingPage — table', () => {
       listSchedules: vi
         .fn()
         .mockResolvedValue([
-          schedule({ name: xss, tool: xss, error: { message: xss, at_iso: null } }),
+          schedule({ name: xss, target_name: xss, error: { message: xss, at_iso: null } }),
         ]),
       getServerDateTime: serverTime501(),
     });
@@ -155,6 +158,55 @@ describe('SchedulingPage — table', () => {
   });
 });
 
+describe('SchedulingPage — a failed re-read', () => {
+  it("keeps the schedules and says it on the page's one line, under its header", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValueOnce([schedule({ name: 'nightly-report' })])
+        .mockRejectedValue(new ApiError('schedules down', 502)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('nightly-report')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText('Could not refresh scheduling: schedules down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Scheduling' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByText('nightly-report')).toBeInTheDocument();
+  });
+  it("says a backend gone on a re-read by its own empty state, never on the page's line", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValueOnce([schedule({ name: 'nightly-report' })])
+        .mockRejectedValue(new ApiError('no backend', 501)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('nightly-report')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Scheduling needs a backend plugin')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it("says the server clock gone on a re-read by its own note, never on the page's line", async () => {
+    const client = makeClient({
+      listSchedules: vi.fn().mockResolvedValue([]),
+      getServerDateTime: vi
+        .fn()
+        .mockResolvedValueOnce({ utc: { date: '2026-07-05', time: '12:00:00' } })
+        .mockRejectedValue(new ApiError('no server time', 501)),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    expect(await screen.findByText('2026-07-05 12:00:00')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Server time unavailable.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+});
+
 describe('SchedulingPage — no-backend + error states', () => {
   it('renders the dedicated empty state (not an error) on a 501 list', async () => {
     const client = makeClient({
@@ -196,18 +248,21 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{not json');
 
       await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-      expect(within(dialog).getByText(/Kwargs must be valid JSON/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Tool arguments must be valid JSON/)).toBeInTheDocument();
       expect(addSchedule).not.toHaveBeenCalled();
     });
 
@@ -220,7 +275,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report', 'sync')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');
@@ -231,7 +289,7 @@ describe(
       await openToolPicker(user, dialog);
       await user.click(await screen.findByRole('option', { name: 'run_report' }));
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{"limit": 10}');
 
@@ -241,7 +299,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'run_report',
+          target_kind: 'tool',
+          target_name: 'run_report',
           tool_kwargs: { limit: 10 },
           cadence: {
             kind: 'crontab',
@@ -265,7 +324,10 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
         addSchedule,
       });
-      renderWithProviders(<SchedulingPage search={{}} />, { client });
+      renderWithProviders(<SchedulingPage search={{}} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       await user.click(await screen.findByRole('button', { name: 'Add schedule' }));
       const dialog = await screen.findByRole('dialog');
@@ -282,7 +344,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'sync',
+          target_kind: 'tool',
+          target_name: 'sync',
           tool_kwargs: {},
           cadence: { kind: 'interval', every: 3600 },
           schedule_name: 'hourly-sync',
@@ -302,7 +365,10 @@ describe('SchedulingPage — delete', () => {
       getServerDateTime: serverTime501(),
       deleteSchedule,
     });
-    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Delete schedule nightly-report' }));
 
@@ -321,12 +387,88 @@ describe('SchedulingPage — delete', () => {
       listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'nightly-report' })]),
       getServerDateTime: serverTime501(),
     });
-    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
 
     // Deleting a schedule is a routine row action: low-emphasis in the table; the danger
     // emphasis lives on the confirm dialog's Delete button.
     const rowDelete = await screen.findByRole('button', { name: 'Delete schedule nightly-report' });
     expect(rowDelete).toHaveClass('tai-btn-ghost');
     expect(rowDelete).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('SchedulingPage — each row names its target', () => {
+  const openSession = {
+    id: 'ses-1',
+    agent: 'assistant',
+    agent_version: 3,
+    state: 'idle',
+    owner: 'alice',
+    opened_at: '2026-12-01T09:00:00Z',
+    expires_at: '2999-01-01T00:00:00Z',
+  };
+
+  function targetCell(name: string): HTMLElement {
+    const row = screen.getByText(name).closest('tr');
+    const cell = row === null ? undefined : within(row).getAllByRole('cell')[3];
+    if (cell === undefined) throw new Error(`no target cell on the row of ${name}`);
+    return cell;
+  }
+
+  it('names a tool, an agent, and a session read against the caller sessions', async () => {
+    const listSessions = vi.fn().mockResolvedValue({ items: [openSession], total: 1 });
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValue([
+          schedule({ name: 'to-tool' }),
+          schedule({ name: 'to-agent', target_kind: 'agent', target_name: 'assistant' }),
+          schedule({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' }),
+          schedule({ name: 'theirs', target_kind: 'session', target_name: 'ses-2', owner: 'bob' }),
+        ]),
+      listSessions,
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(await screen.findByRole('columnheader', { name: 'Target' })).toBeInTheDocument();
+    expect(targetCell('to-tool')).toHaveTextContent('run_report');
+    expect(targetCell('to-agent')).toHaveTextContent('Agent · assistant');
+    await waitFor(() => {
+      expect(targetCell('to-session')).toHaveTextContent('Session · assistant v3');
+    });
+    expect(within(targetCell('to-session')).getByRole('link')).toBeInTheDocument();
+    expect(targetCell('theirs').textContent).toBe('Session');
+    expect(listSessions).toHaveBeenCalledOnce();
+  });
+
+  it("says a failed sessions read with the server's text above the table", async () => {
+    const client = makeClient({
+      listSchedules: vi
+        .fn()
+        .mockResolvedValue([
+          schedule({ name: 'to-session', target_kind: 'session', target_name: 'ses-1' }),
+        ]),
+      listSessions: vi.fn().mockRejectedValue(new ApiError('sessions down', 503)),
+      getServerDateTime: serverTime501(),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    expect(
+      await screen.findByText(
+        "Your sessions could not be read, so a session target's state is not shown: sessions down",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(targetCell('to-session')).toHaveTextContent('Session');
   });
 });

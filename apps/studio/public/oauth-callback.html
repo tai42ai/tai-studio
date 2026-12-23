@@ -10,8 +10,9 @@
       OAuth callback landing page, served on the ORIGINATING deployment
       origin (the bridge forwards the popup here). It hands the raw code + state
       back to the application window via postMessage — scoped to this exact
-      origin — and closes. It makes NO API call itself: the finalizing request to
-      /api/connectors/oauth/complete is authed and runs in the application window,
+      origin — and closes, or forwards them on the URL to the page that completes
+      them. It makes NO API call itself: the finalizing request to
+      /api/connections/oauth/complete is authed and runs in the application window,
       which holds the session token.
 
       External script for the same CSP reason as oauth-bridge.html.

@@ -12,9 +12,11 @@
  *    a SILENT-SWAP upsert server-side, so a slug that already exists is flagged and
  *    the replacement is confirmed before the write.
  *
- * Every mutation invalidates `subMcpKey` so the list re-fetches.
+ * Each control is drawn where the caller's grant reaches its route; the create card says so in
+ * its form's place where it does not. Every mutation invalidates `subMcpKey` so the list
+ * re-fetches.
  */
-import type { SubMcpMount } from '@tai42/api-client';
+import { apiRoutes, type SubMcpMount } from '@tai42/api-client';
 import type { PageProps, RadioOption } from '@tai42/studio-sdk';
 import {
   Badge,
@@ -26,12 +28,13 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   Field,
+  OutsideAccessNote,
   PageHeader,
   RadioGroup,
   ScrollRegion,
   Skeleton,
-  Spinner,
   Stack,
   Table,
   TBody,
@@ -41,6 +44,8 @@ import {
   THead,
   TR,
   useApi,
+  useCanWrite,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -106,7 +111,8 @@ function SubMcpList({
   onDelete,
 }: {
   entries: readonly [string, SubMcpMount][];
-  onDelete: (slug: string) => void;
+  /** Deletes one server, or `null` where the caller may not. */
+  onDelete: ((slug: string) => void) | null;
 }): ReactNode {
   return (
     <ScrollRegion label="Sub-MCP servers">
@@ -150,7 +156,7 @@ function SubMcpList({
                 </div>
               </TD>
               <TD>
-                <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />
+                {onDelete === null ? null : <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />}
               </TD>
             </TR>
           ))}
@@ -163,6 +169,7 @@ function SubMcpList({
 function CreateSubMcpForm(): ReactNode {
   const {
     toolsQuery,
+    slugsRead,
     slug,
     setSlug,
     selected,
@@ -212,6 +219,18 @@ function CreateSubMcpForm(): ReactNode {
           A sub-MCP named &ldquo;{trimmedSlug}&rdquo; already exists. Registering will replace it.
         </p>
       ) : null}
+      {slugsRead.isLoadingError ? (
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            fontSize: 'var(--tai-text-sm)',
+            color: 'var(--tai-color-warn-text)',
+          }}
+        >
+          {`Could not read the existing sub-MCPs: ${errorMessage(slugsRead.error)}. Whether this slug replaces one is unknown.`}
+        </p>
+      ) : null}
 
       <RadioGroup
         label="Transport"
@@ -230,8 +249,12 @@ function CreateSubMcpForm(): ReactNode {
       />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
-        <Button type="submit" variant="primary" disabled={create.isPending}>
-          {create.isPending ? <Spinner label="Creating sub-MCP" /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          pending={create.isPending}
+          pendingLabel="Creating sub-MCP"
+        >
           Create sub-MCP
         </Button>
       </div>
@@ -261,7 +284,8 @@ function CreateSubMcpForm(): ReactNode {
   );
 }
 
-function SubMcpListSection(): ReactNode {
+function SubMcpListSection({ canCreate }: { readonly canCreate: boolean }): ReactNode {
+  const canDelete = useCanWrite(apiRoutes.delete_api_sub_mcp_slug.path, 'DELETE');
   const api = useApi();
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -273,9 +297,10 @@ function SubMcpListSection(): ReactNode {
     mutationFn: (slug: string) => api.deleteSubMcp(slug),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: subMcpKey }),
   });
+  useRegisterRefreshableRead(query);
 
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -285,14 +310,18 @@ function SubMcpListSection(): ReactNode {
       {entries.length === 0 ? (
         <EmptyState
           title="No sub-MCP servers"
-          description="Create one below to expose a curated set of tools."
+          description={canCreate ? 'Create one below to expose a curated set of tools.' : undefined}
         />
       ) : (
         <SubMcpList
           entries={entries}
-          onDelete={(slug) => {
-            remove.mutate(slug);
-          }}
+          onDelete={
+            canDelete
+              ? (slug) => {
+                  remove.mutate(slug);
+                }
+              : null
+          }
         />
       )}
       {remove.isError ? (
@@ -307,23 +336,33 @@ function SubMcpListSection(): ReactNode {
 // The `servedEndpoints` route carries no search params, so the passed props are
 // unused; the typed parameter documents the shell → feature contract.
 export function ServedEndpointsPage(_props: PageProps<'servedEndpoints'>): ReactNode {
+  const canCreate = useCanWrite(apiRoutes.post_api_sub_mcp.path);
   return (
     <Stack>
       <PageHeader eyebrow="Doors" title="Served endpoints" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-6)' }}>
-        <Card>
-          <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
-            Sub-MCP servers
-          </h2>
-          <SubMcpListSection />
-        </Card>
-        <Card>
-          <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
-            Create a sub-MCP
-          </h2>
-          <CreateSubMcpForm />
-        </Card>
-      </div>
+      <FailedRefreshBoundary noun="served endpoints">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-6)' }}>
+          <Card>
+            <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
+              Sub-MCP servers
+            </h2>
+            <SubMcpListSection canCreate={canCreate} />
+          </Card>
+          <Card>
+            <h2 style={{ margin: '0 0 var(--tai-space-3)', fontSize: 'var(--tai-text-md)' }}>
+              Create a sub-MCP
+            </h2>
+            {canCreate ? (
+              <CreateSubMcpForm />
+            ) : (
+              <OutsideAccessNote>
+                Creating a sub-MCP is outside your access — it needs write access to served
+                endpoints.
+              </OutsideAccessNote>
+            )}
+          </Card>
+        </div>
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

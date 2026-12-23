@@ -6,34 +6,42 @@
  * kind-status table, or from any overlay write's not-configured refusal.
  *
  * Each control is drawn only when the caller's access projection admits the route it
- * calls. Without the version-save grant a muted status line takes the place of "New
+ * calls. The preset's own record — its new version, rename, share and delete — is its
+ * owner's alone. Without the version save a muted status line takes the place of "New
  * version"; the secondary controls hide without a line.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { Button, useCanWrite, useToolMetaWriteAccess } from '@tai42/studio-sdk';
+import { Button, coversOwnerAct, useCapabilities, useToolMetaWriteAccess } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 export function PresetDetailActions({
   presetName,
   conflicted,
+  owner,
   metaReady,
   onNewVersion,
   onEditDetails,
   onRename,
+  onShare,
   onDelete,
 }: {
   readonly presetName: string;
   readonly conflicted: boolean;
+  /** The preset's owner. */
+  readonly owner: string;
   readonly metaReady: boolean;
   readonly onNewVersion: () => void;
   readonly onEditDetails: () => void;
   readonly onRename: () => void;
+  readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
-  const canSaveVersion = useCanWrite(apiRoutes.post_api_presets_name_versions.path);
+  const { state } = useCapabilities();
+  const canSaveVersion = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_versions);
   const { editTool: canEditDetails } = useToolMetaWriteAccess();
-  const canRename = useCanWrite(apiRoutes.post_api_presets_name_rename.path);
-  const canDelete = useCanWrite(apiRoutes.delete_api_presets_name.path, 'DELETE');
+  const canRename = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_rename);
+  const canShare = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_share);
+  const canDelete = coversOwnerAct(state, owner, apiRoutes.delete_api_presets_name);
   return (
     <div
       style={{
@@ -41,7 +49,6 @@ export function PresetDetailActions({
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: 'var(--tai-space-2)',
-        flexShrink: 0,
       }}
     >
       {conflicted ? null : canSaveVersion ? (
@@ -75,6 +82,11 @@ export function PresetDetailActions({
       {conflicted || !canRename ? null : (
         <Button type="button" aria-label={`Rename preset ${presetName}`} onClick={onRename}>
           Rename
+        </Button>
+      )}
+      {conflicted || !canShare ? null : (
+        <Button type="button" aria-label={`Share preset ${presetName}`} onClick={onShare}>
+          Share…
         </Button>
       )}
       {canDelete ? (

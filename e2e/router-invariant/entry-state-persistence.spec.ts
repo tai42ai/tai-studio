@@ -1,8 +1,5 @@
-import { expect } from '@playwright/test';
-
-import { needs, test } from '../needs';
-
-needs('fixture-page');
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
 /**
  * ROUTER ENTRY-STATE PERSISTENCE — the external assumption this test pins.
@@ -40,46 +37,48 @@ interface EntryStateBag {
 
 const EXPECTED_SLOT = { count: 42, note: 'hi' };
 
-test('router.navigate state survives history.state, back/forward traversal, and a hard reload', async ({
-  page,
-}) => {
-  const readBag = async (selector: string): Promise<EntryStateBag> => {
-    const text = (await page.locator(selector).textContent()) ?? 'null';
-    return JSON.parse(text) as EntryStateBag;
-  };
-  const locSlot = async (): Promise<unknown> =>
-    (await readBag('#loc-state')).studioPluginEntryState?.demo;
-  const histSlot = async (): Promise<unknown> =>
-    (await readBag('#hist-state')).studioPluginEntryState?.demo;
+test.describe('', { tag: needs('fixture-page') }, () => {
+  test('router.navigate state survives history.state, back/forward traversal, and a hard reload', async ({
+    page,
+  }) => {
+    const readBag = async (selector: string): Promise<EntryStateBag> => {
+      const text = (await page.locator(selector).textContent()) ?? 'null';
+      return JSON.parse(text) as EntryStateBag;
+    };
+    const locSlot = async (): Promise<unknown> =>
+      (await readBag('#loc-state')).studioPluginEntryState?.demo;
+    const histSlot = async (): Promise<unknown> =>
+      (await readBag('#hist-state')).studioPluginEntryState?.demo;
 
-  await page.goto('/');
-  await expect(page.locator('#page')).toHaveText('index');
+    await page.goto('/');
+    await expect(page.locator('#page')).toHaveText('index');
 
-  // (a) navigate with state → lands in BOTH window.history.state and useLocation().state.
-  await page.locator('#go-b').click();
-  await expect(page.locator('#page')).toHaveText('b');
-  await expect(page.locator('#path')).toHaveText('/b');
-  expect(await locSlot()).toEqual(EXPECTED_SLOT);
-  expect(await histSlot()).toEqual(EXPECTED_SLOT);
+    // (a) navigate with state → lands in BOTH window.history.state and useLocation().state.
+    await page.locator('#go-b').click();
+    await expect(page.locator('#page')).toHaveText('b');
+    await expect(page.locator('#path')).toHaveText('/b');
+    expect(await locSlot()).toEqual(EXPECTED_SLOT);
+    expect(await histSlot()).toEqual(EXPECTED_SLOT);
 
-  // (b) push another entry, then Back → the state on /b is restored from history.
-  await page.locator('#go-c').click();
-  await expect(page.locator('#page')).toHaveText('c');
-  await page.goBack();
-  await expect(page.locator('#page')).toHaveText('b');
-  expect(await locSlot()).toEqual(EXPECTED_SLOT);
+    // (b) push another entry, then Back → the state on /b is restored from history.
+    await page.locator('#go-c').click();
+    await expect(page.locator('#page')).toHaveText('c');
+    await page.goBack();
+    await expect(page.locator('#page')).toHaveText('b');
+    expect(await locSlot()).toEqual(EXPECTED_SLOT);
 
-  // Forward then Back once more — traversal is stable in both directions.
-  await page.goForward();
-  await expect(page.locator('#page')).toHaveText('c');
-  await page.goBack();
-  await expect(page.locator('#page')).toHaveText('b');
-  expect(await locSlot()).toEqual(EXPECTED_SLOT);
+    // Forward then Back once more — traversal is stable in both directions.
+    await page.goForward();
+    await expect(page.locator('#page')).toHaveText('c');
+    await page.goBack();
+    await expect(page.locator('#page')).toHaveText('b');
+    expect(await locSlot()).toEqual(EXPECTED_SLOT);
 
-  // (c) HARD RELOAD on /b → the state is restored from the persisted history.state.
-  await page.reload();
-  await expect(page.locator('#page')).toHaveText('b');
-  await expect(page.locator('#path')).toHaveText('/b');
-  expect(await locSlot()).toEqual(EXPECTED_SLOT);
-  expect(await histSlot()).toEqual(EXPECTED_SLOT);
+    // (c) HARD RELOAD on /b → the state is restored from the persisted history.state.
+    await page.reload();
+    await expect(page.locator('#page')).toHaveText('b');
+    await expect(page.locator('#path')).toHaveText('/b');
+    expect(await locSlot()).toEqual(EXPECTED_SLOT);
+    expect(await histSlot()).toEqual(EXPECTED_SLOT);
+  });
 });

@@ -1,8 +1,10 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listingRefusal, renderWithRefusalReaders } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
 import { ConfirmDialog, type ConfirmDialogProps } from './confirm-dialog';
 
 /** The required props, so each test states only what it is exercising. */
@@ -68,10 +70,12 @@ describe('ConfirmDialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the pending spinner and disables the confirm while the action runs', () => {
+  it('reads "<pending label>…" on the aria-disabled confirm while the action runs, its one name', () => {
     renderConfirm({ isPending: true });
-    expect(screen.getByRole('button', { name: /Delete scope/ })).toBeDisabled();
-    expect(screen.getByRole('status', { name: 'Deleting' })).toBeInTheDocument();
+    const confirm = screen.getByRole('button', { name: 'Deleting…' });
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    expect(confirm).toHaveTextContent(/^Deleting…$/);
+    expect(screen.queryByRole('button', { name: /Delete scope/ })).toBeNull();
   });
 
   it('renders a failed action loudly', () => {
@@ -107,6 +111,36 @@ describe('ConfirmDialog', () => {
     expect(screen.getByTestId('off-note')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Delete scope' })).toBeDisabled();
+  });
+
+  it('keeps the focus on the confirm whose own answer brings the disabledNote', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    function Confirm() {
+      const [off, setOff] = useState(false);
+      return (
+        <ConfirmDialog
+          title="Delete scope"
+          confirmLabel="Delete scope"
+          pendingLabel="Deleting"
+          onConfirm={() => {
+            onConfirm();
+            setOff(true);
+          }}
+          onClose={vi.fn()}
+          isPending={false}
+          disabledNote={off ? <p>Marketplace is not configured.</p> : undefined}
+        >
+          Body
+        </ConfirmDialog>
+      );
+    }
+    renderWithRefusalReaders(<Confirm />);
+    const confirm = screen.getByRole('button', { name: 'Delete scope' });
+    await user.click(confirm);
+    expect(screen.getByText('Marketplace is not configured.')).toBeInTheDocument();
+    await pressHeld(user, confirm);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('lands its actions in the shared dialog-actions row', () => {
@@ -150,6 +184,15 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it('holds the cancel disabled while cancelDisabled is set', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderConfirm({ cancelDisabled: true });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeDisabled();
+    await user.click(cancel);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('names a failure that carries a recycle roll with the scope the caller gives it', () => {
     const failed = new Error('boom');
     renderWithRefusalReaders(
@@ -189,5 +232,19 @@ describe('ConfirmDialog', () => {
       },
     );
     expect(screen.getByRole('region', { name: 'Worker recycle — remove entry' })).toBeVisible();
+  });
+});
+
+describe('ConfirmDialog — the modal line of a failed re-read', () => {
+  it('says its own reads under the noun its caller gives, above its body', () => {
+    renderConfirm({
+      refreshNoun: 'people',
+      refreshReads: [
+        { isRefetchError: true, error: new Error('timed out'), refetch: () => Promise.resolve() },
+      ],
+    });
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+      'Could not refresh people: timed out',
+    );
   });
 });

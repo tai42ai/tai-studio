@@ -23,7 +23,8 @@
  *
  * Server state flows through TanStack Query: loading → `Skeleton`, empty →
  * `EmptyState`, error → a loud `ErrorState`. A tags OR overlay read failure never
- * takes down browsing — the flat list survives under a loud notice.
+ * takes down browsing — the flat list survives under a loud notice. An overlay or
+ * extension write refused once its dialog is gone is said under the page's header.
  *
  * LAYOUT is a design-system master/detail split. Below 1024
  * (`useBreakpoint().isSinglePane`) exactly one pane shows, driven by `data-pane`.
@@ -34,9 +35,11 @@ import {
   ArrowLeftIcon,
   Button,
   Card,
+  type CreateFolder,
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   FolderActionsMenu,
   type FoldersChanged,
   isFullProjection,
@@ -51,14 +54,19 @@ import {
   useBreakpoint,
   useCapabilities,
   useCreateFolder,
+  useDetailFocus,
+  useOpenDialog,
   useReloadToolDisplayNames,
   useReportToolMetaRefusal,
   useSearchCommit,
   useSearchDraft,
   useToolMetaWriteAccess,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useCallback, useRef, useState } from 'react';
 
 import { RunPanel } from './RunPanel';
 import { ToolAdminCard } from './ToolAdminCard';
@@ -75,6 +83,7 @@ function ToolList({
   selectedTags,
   committedQuery,
   onEdit,
+  lineEnds,
 }: {
   readonly catalog: ToolCatalog;
   /** Re-reads the overlay after a folder write. */
@@ -84,6 +93,8 @@ function ToolList({
   /** The committed `?q=` value from the URL (`''` when the param is absent). */
   readonly committedQuery: string;
   readonly onEdit: (view: ToolView) => void;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   // The per-tool edit needs its own route and a live tool_meta store: once the store is
   // known off (the kind-status table, or any overlay write's 501 anywhere in the app)
@@ -160,6 +171,7 @@ function ToolList({
                   folder={folder}
                   folders={catalog.folders}
                   onFoldersChanged={onFoldersChanged}
+                  lineEnds={lineEnds}
                 />
               )
             : undefined
@@ -183,12 +195,14 @@ function ToolDetailPane({
   showBack,
   onBack,
   detailHeadingRef,
+  lineEnds,
 }: {
   readonly selected: string | undefined;
   readonly selectionAvailable: boolean;
   readonly showBack: boolean;
   readonly onBack: () => void;
-  readonly detailHeadingRef: RefObject<HTMLHeadingElement | null>;
+  readonly detailHeadingRef: Ref<HTMLHeadingElement>;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   return (
     <Stack gap={6} className="tai-split-detail">
@@ -226,7 +240,7 @@ function ToolDetailPane({
             </Stack>
           </Card>
           <Card>
-            <ToolExtensionsCard key={selected} tool={selected} />
+            <ToolExtensionsCard key={selected} tool={selected} lineEnds={lineEnds} />
           </Card>
         </>
       )}
@@ -234,37 +248,77 @@ function ToolDetailPane({
   );
 }
 
-export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
-  const selected = search.tool;
-  const selectedTags = search.tags ?? [];
+/** The edit dialog of one tool's overlay, with its save. */
+function EditToolDialog({
+  tool,
+  catalog,
+  onCreateFolder,
+  onFailed,
+  onClose,
+}: {
+  readonly tool: ToolView;
+  readonly catalog: ToolCatalog;
+  readonly onCreateFolder: CreateFolder | undefined;
+  /** Told a refused write. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
+}): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { state } = useCapabilities();
-  const navigate = useAppNavigate();
-  const { isSinglePane } = useBreakpoint();
   const reloadDisplayNames = useReloadToolDisplayNames();
   // A not-configured refusal withdraws every overlay write app-wide; the open dialog
   // stays to show the off note.
   const reportRefusal = useReportToolMetaRefusal();
-
-  // One catalog read for the page: the list and the edit dialog draw the same live tree,
-  // so a folder created from the dialog's own picker appears in it at once.
-  const catalog = useToolCatalog(state);
-  // The tool being edited; its form seeds from the view it opened with.
-  const [editing, setEditing] = useState<ToolView | null>(null);
-
   const upsert = useMutation({
-    mutationFn: ({ name, patch }: { name: string; patch: ToolMetaPatch }) =>
-      api.upsertToolMeta(name, patch),
+    mutationFn: (patch: ToolMetaPatch) => api.upsertToolMeta(tool.name, patch),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: toolMetaKey });
       // The edit may have changed a display name; refresh the SDK-level overlay so
       // every tool picker across the app re-labels alongside this list.
       reloadDisplayNames();
-      setEditing(null);
+      onClose();
     },
-    onError: reportRefusal,
+    onError: (error) => {
+      reportRefusal(error);
+      onFailed({
+        error,
+        scope: 'edit tool details',
+        about: `edit the details of tool ${tool.name}`,
+      });
+    },
   });
+  return (
+    <ToolMetaEditDialog
+      tool={tool}
+      folders={catalog.folders}
+      catalogReads={catalog.reads}
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      onCreateFolder={onCreateFolder}
+      onSubmit={upsert.mutate}
+      saving={upsert.isPending}
+      writeError={upsert.error}
+    />
+  );
+}
+
+export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
+  const selected = search.tool;
+  const selectedTags = search.tags ?? [];
+  const queryClient = useQueryClient();
+  const { state } = useCapabilities();
+  const navigate = useAppNavigate();
+  const { isSinglePane } = useBreakpoint();
+
+  // One catalog read for the page: the list and the edit dialog draw the same live tree,
+  // so a folder created from the dialog's own picker appears in it at once.
+  const catalog = useToolCatalog();
+  // The tool being edited; its form seeds from the view it opened with.
+  const dialogs = useOpenDialog<ToolView>();
+  const { dialog: editing } = dialogs;
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
 
   const onFoldersChanged = useCallback(
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
@@ -272,20 +326,10 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   );
   const createFolder = useCreateFolder(onFoldersChanged);
 
-  const listRef = useRef<HTMLDivElement>(null);
-  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
-  const prevSelected = useRef<string | undefined>(selected);
-
-  useEffect(() => {
-    if (selected === prevSelected.current) return;
-    const previous = prevSelected.current;
-    prevSelected.current = selected;
-    if (selected !== undefined) {
-      detailHeadingRef.current?.focus();
-    } else if (previous !== undefined) {
-      listRef.current?.querySelector<HTMLElement>(`[aria-label="Open tool ${previous}"]`)?.focus();
-    }
-  }, [selected]);
+  const { listRef, detailRef } = useDetailFocus(
+    selected,
+    (name) => `[aria-label="Open tool ${CSS.escape(name)}"]`,
+  );
 
   const selectionAvailable =
     selected === undefined ||
@@ -307,53 +351,53 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Capabilities" title="Tools" />
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
-      <div className="tai-split" data-pane={pane}>
-        <Card className="tai-split-list" ref={listRef}>
-          <Stack>
-            <h2 className="tai-card-title">All tools</h2>
-            <ToolList
-              catalog={catalog}
-              onFoldersChanged={onFoldersChanged}
-              selected={selected}
-              selectedTags={selectedTags}
-              committedQuery={search.q ?? ''}
-              onEdit={setEditing}
-            />
-          </Stack>
-        </Card>
+      <FailedRefreshBoundary noun="tools" reads={catalog.reads}>
+        <div className="tai-split" data-pane={pane}>
+          <Card className="tai-split-list" ref={listRef}>
+            <Stack>
+              <h2 className="tai-card-title">All tools</h2>
+              <ToolList
+                catalog={catalog}
+                onFoldersChanged={onFoldersChanged}
+                selected={selected}
+                selectedTags={selectedTags}
+                committedQuery={search.q ?? ''}
+                onEdit={(view) => {
+                  lineEnds.opened();
+                  dialogs.open(view);
+                }}
+                lineEnds={lineEnds}
+              />
+            </Stack>
+          </Card>
 
-        <ToolDetailPane
-          selected={selected}
-          selectionAvailable={selectionAvailable}
-          showBack={showBack}
-          onBack={clearSelection}
-          detailHeadingRef={detailHeadingRef}
-        />
-      </div>
+          <ToolDetailPane
+            selected={selected}
+            selectionAvailable={selectionAvailable}
+            showBack={showBack}
+            onBack={clearSelection}
+            detailHeadingRef={detailRef}
+            lineEnds={lineEnds}
+          />
+        </div>
 
-      <ToolAdminCard />
+        <ToolAdminCard />
 
-      {editing !== null ? (
-        <ToolMetaEditDialog
-          tool={editing}
-          folders={catalog.folders}
-          open
-          onOpenChange={(open) => {
-            if (!open) {
-              setEditing(null);
-              // A failed save belongs to the dialog that made it; the next one opens clean.
-              upsert.reset();
-            }
-          }}
-          onCreateFolder={createFolder}
-          onSubmit={(patch) => {
-            upsert.mutate({ name: editing.name, patch });
-          }}
-          saving={upsert.isPending}
-          writeError={upsert.error}
-        />
-      ) : null}
+        {editing !== null ? (
+          <EditToolDialog
+            key={dialogs.key}
+            tool={editing}
+            catalog={catalog}
+            onCreateFolder={createFolder}
+            onFailed={dialogs.failureOfDialogAct(editing, lineEnds.failed)}
+            onClose={() => {
+              dialogs.close(editing);
+            }}
+          />
+        ) : null}
+      </FailedRefreshBoundary>
     </Stack>
   );
 }

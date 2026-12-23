@@ -3,7 +3,7 @@
  * with the newest at the foot, LIVE-TAILING on a fixed poll.
  *
  * The door is read NEWEST FIRST (`order=desc`), which is what makes the poll a
- * genuine tail: page 1 is always the latest page, whatever the thread's length,
+ * genuine tail: the first page is always the latest, whatever the thread's length,
  * so a new exchange lands on the next refresh with no interaction at all. Paging
  * therefore walks BACKWARDS through history — "Load older" prepends the page
  * before the one on screen — and the view reverses the accumulated pages so the
@@ -11,17 +11,17 @@
  *
  * {@link TRANSCRIPT_MAX_PAGES} bounds what one tick may cost — a tick re-reads
  * every retained page — by PAUSING the tail past that depth, never by dropping
- * page 1. Dropping page 1 would end the tail for good: the poll would re-read
- * only history, and no page param leads back to the newest page. A reader that
+ * the first page. Dropping it would end the tail for good: the poll would re-read
+ * only history, and no page cursor leads back to the newest page. A reader that
  * far back is reading history, not tailing, so the pane says the tail is paused
  * and offers the one move that resumes it — back to the latest page.
  *
  * Polling stops while the tab is in the background (TanStack's default), so a
  * parked Studio tab never holds the reader open.
  */
-import { type ApiClient, Card, useApi } from '@tai42/studio-sdk';
+import { type ApiClient, Card, useApi, useComposedRefs } from '@tai42/studio-sdk';
 import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ReactNode, type RefCallback, useRef } from 'react';
 
 import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
@@ -65,15 +65,15 @@ export function transcriptQueryOptions(
         {
           routeName: route,
           threadId,
-          page: pageParam,
+          cursor: pageParam,
           pageSize: TRANSCRIPT_PAGE_SIZE,
           order: 'desc',
           q,
         },
         signal,
       ),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     ...boundedRefresh(TRANSCRIPT_MAX_PAGES, TAIL_INTERVAL_MS),
   });
 }
@@ -85,13 +85,14 @@ export function Transcript({
   route,
   threadId,
   q,
-  headingRef,
+  detailRef,
 }: {
   readonly route: string;
   readonly threadId: string;
   /** The record-text filter from the URL, or `undefined` for the whole transcript. */
   readonly q: string | undefined;
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  /** For this pane's heading, where the focus lands once the pane is opened. */
+  readonly detailRef: RefCallback<HTMLElement>;
 }): ReactNode {
   const api = useApi();
   const now = useNow(RELATIVE_TICK_MS);
@@ -100,12 +101,15 @@ export function Transcript({
   const { queryKey } = options;
   const query = useInfiniteQuery(options);
 
+  const headingNode = useRef<HTMLHeadingElement>(null);
+  const headingRef = useComposedRefs(headingNode, detailRef);
+
   // The two controls that do not survive being used, and where focus goes when
   // each of them is gone: the thread heading, this pane's own top.
   const loadOlderRef = useRef<HTMLButtonElement>(null);
   const jumpRef = useRef<HTMLButtonElement>(null);
-  const loadOlder = useFocusHandoff(loadOlderRef, headingRef);
-  const jump = useFocusHandoff(jumpRef, headingRef);
+  const loadOlder = useFocusHandoff(loadOlderRef, headingNode);
+  const jump = useFocusHandoff(jumpRef, headingNode);
   const live = useLiveRegion('conversation-transcript-announcer');
 
   // Every page is newest-first and each further page is older than the last, so the

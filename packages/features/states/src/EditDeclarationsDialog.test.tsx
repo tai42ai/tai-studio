@@ -4,9 +4,12 @@
  * template's close input and retries with it.
  */
 import { ApiError, type StateAttachment, type StateTemplateListItem } from '@tai42/api-client';
+import { pressHeld } from '@tai42/test-support';
+import { useQuery } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import type { ComponentProps, ReactNode } from 'react';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { clickWhenInteractable, renderWithFullAccess, type StubApiClient } from './test-utils';
@@ -21,8 +24,6 @@ const CLOSE_INPUT_MESSAGE =
 
 const NOT_AN_OBJECT_MESSAGE =
   'The close input must be an object. Fill it in to close these records.';
-const CHANGED_MESSAGE =
-  'The save was refused, and the declarations changed while it ran. Save again.';
 
 const FIRST = { subject: 't-001', kind: 'thread', id: 'n1', label: 'First open note' };
 const SECOND = { subject: 't-002', kind: 'thread', id: 'n2', label: 'Second open note' };
@@ -62,6 +63,22 @@ function withCloseInput(schema: object): StateTemplateListItem {
   });
 }
 
+/** The dialog over a landed catalog read, as the Templates tab hands it. */
+function DialogOverCatalog({
+  of,
+  ...props
+}: Omit<ComponentProps<typeof EditDeclarationsDialog>, 'catalog'> & {
+  readonly of: StateTemplateListItem;
+}): ReactNode {
+  const catalog = useQuery({
+    queryKey: ['catalog'],
+    queryFn: () => [of],
+    initialData: [of],
+    staleTime: Infinity,
+  });
+  return <EditDeclarationsDialog {...props} catalog={catalog} />;
+}
+
 function openDialog(patchStateAttachment: StubApiClient['patchStateAttachment'], of = template()) {
   const onSaved = vi.fn();
   const attachment = {
@@ -71,12 +88,13 @@ function openDialog(patchStateAttachment: StubApiClient['patchStateAttachment'],
     declarations: { tag: 'a' },
   } as unknown as StateAttachment;
   renderWithFullAccess(
-    <EditDeclarationsDialog
+    <DialogOverCatalog
       stateName="profile"
       attachment={attachment}
-      template={of}
+      of={of}
       onClose={vi.fn()}
       onAttempt={vi.fn()}
+      onFailed={vi.fn()}
       onSaved={onSaved}
     />,
     { client: { patchStateAttachment } },
@@ -276,6 +294,18 @@ describe('EditDeclarationsDialog', () => {
     });
   });
 
+  it('hands the focus from a field to the held Save button when Enter starts the save', async () => {
+    const user = userEvent.setup({ delay: null });
+    const patch = vi.fn(() => new Promise<never>(() => undefined));
+    openDialog(patch);
+    await user.click(await screen.findByLabelText('Tag'));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    await user.keyboard('{Enter}');
+    await pressHeld(save);
+    await user.keyboard('{Enter}');
+    expect(patch).toHaveBeenCalledTimes(1);
+  });
+
   it('takes no edit while a save is in flight, so its refusal answers the values shown', async () => {
     const user = userEvent.setup({ delay: null });
     let refuse: (error: unknown) => void = () => undefined;
@@ -298,7 +328,7 @@ describe('EditDeclarationsDialog', () => {
     expect(tag).toBeEnabled();
   });
 
-  it('lists no records when a dropped file changed the declarations while the save ran', async () => {
+  it('takes no file dropped while the save runs, and lists the records of its refusal', async () => {
     const user = userEvent.setup({ delay: null });
     let refuse: (error: unknown) => void = () => undefined;
     const patch = vi.fn().mockReturnValueOnce(
@@ -321,14 +351,16 @@ describe('EditDeclarationsDialog', () => {
     await waitFor(() => {
       expect(patch).toHaveBeenCalledTimes(1);
     });
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    onTestFinished(() => {
+      read.mockRestore();
+    });
     fireEvent.drop(screen.getByText(/^Drag & drop a file here/), {
       dataTransfer: { files: [new File(['x'], 'x.txt', { type: 'text/plain' })] },
     });
-    await screen.findByText(/x\.txt/);
     refuse(orphanRefusal(FIRST));
-    expect(await screen.findByText(CHANGED_MESSAGE)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: HEADING })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    await screen.findByRole('region', { name: HEADING });
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('replaces the list whole when records share subject, kind and id', async () => {

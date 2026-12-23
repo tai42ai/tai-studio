@@ -4,6 +4,7 @@
  * branches of the composite read.
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
+import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,7 +12,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { StateDetail } from './StateDetail';
 import {
   clickWhenInteractable,
+  expectCancelHeld,
   grantedProjection,
+  heldWrite,
   renderWithFullAccess,
   renderWithProviders,
   type StubApiClient,
@@ -42,7 +45,9 @@ function client(over: Partial<StubApiClient> = {}): StubApiClient {
 
 describe('StateDetail', () => {
   it('renders the header and the default Declaration tab', async () => {
-    renderWithProviders(<StateDetail name="profile" tab={undefined} />, { client: client() });
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
+      client: client(),
+    });
     expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
     expect(screen.getByText('A person profile')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Declaration' })).toHaveAttribute(
@@ -51,11 +56,59 @@ describe('StateDetail', () => {
     );
   });
 
+  it("keeps the declaration over a failed re-read, said on the screen's line", async () => {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
+      client: client({
+        getState: vi
+          .fn()
+          .mockResolvedValueOnce(detail())
+          .mockRejectedValue(new ApiError('detail down', 502)),
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText(/^Could not refresh states: .*detail down/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+  });
+
+  it("says a store gone OFF on a re-read by its own state, never on the screen's line", async () => {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
+      client: client({
+        getState: vi
+          .fn()
+          .mockResolvedValueOnce(detail())
+          .mockRejectedValue(new ApiError('no store', 501)),
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
+  it("says a state gone missing on a re-read by its own state, never on the screen's line", async () => {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
+      client: client({
+        getState: vi
+          .fn()
+          .mockResolvedValueOnce(detail())
+          .mockRejectedValue(new ApiError('no such state', 404)),
+      }),
+    });
+    expect(await screen.findByRole('heading', { name: 'profile', level: 2 })).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText("No state named 'profile'")).toBeInTheDocument();
+    expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+  });
+
   it('switching a tab navigates ?tab=', async () => {
     const user = userEvent.setup({ delay: null });
-    const { navigate } = renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
-      client: client(),
-    });
+    const { navigate } = renderWithProviders(
+      <StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />,
+      {
+        client: client(),
+      },
+    );
     await user.click(await screen.findByRole('tab', { name: 'Consumers' }));
     expect(navigate).toHaveBeenCalledWith('states', { state: 'profile', tab: 'consumers' });
   });
@@ -63,17 +116,31 @@ describe('StateDetail', () => {
   it('Delete state confirms, deletes, and clears the selection', async () => {
     const user = userEvent.setup({ delay: null });
     const deleteState = vi.fn().mockResolvedValue({ name: 'profile', deleted: true });
-    const { navigate } = renderWithFullAccess(<StateDetail name="profile" tab={undefined} />, {
-      client: client({ deleteState }),
-    });
+    const { navigate } = renderWithFullAccess(
+      <StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />,
+      {
+        client: client({ deleteState }),
+      },
+    );
     await user.click(await screen.findByRole('button', { name: 'Delete state' }));
     await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Delete' }));
     expect(deleteState).toHaveBeenCalledWith('profile');
     expect(navigate).toHaveBeenCalledWith('states', {});
   });
 
+  it('holds Cancel while the delete of a state runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const held = heldWrite();
+    renderWithFullAccess(
+      <StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />,
+      { client: client({ deleteState: held.write }) },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Delete state' }));
+    await expectCancelHeld(user, 'Delete', held);
+  });
+
   it('offers Delete state to a caller granted only its route', async () => {
-    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
       client: client(),
       projection: grantedProjection(apiRoutes.delete_api_states_name),
     });
@@ -81,7 +148,7 @@ describe('StateDetail', () => {
   });
 
   it('draws no Delete state for a caller who may only save the declaration', async () => {
-    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
       client: client(),
       projection: grantedProjection(apiRoutes.put_api_states_name),
     });
@@ -90,14 +157,14 @@ describe('StateDetail', () => {
   });
 
   it('a 404 shows the not-found empty state', async () => {
-    renderWithProviders(<StateDetail name="ghost" tab={undefined} />, {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="ghost" tab={undefined} />, {
       client: { getState: vi.fn().mockRejectedValue(new ApiError('missing', 404)) },
     });
     expect(await screen.findByText("No state named 'ghost'")).toBeInTheDocument();
   });
 
   it('a 501 shows FeatureDisabled', async () => {
-    renderWithProviders(<StateDetail name="profile" tab={undefined} />, {
+    renderWithProviders(<StateDetail writeEnds={unheldLineEnds} name="profile" tab={undefined} />, {
       client: { getState: vi.fn().mockRejectedValue(new ApiError('no store', 501)) },
     });
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();

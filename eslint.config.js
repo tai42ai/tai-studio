@@ -24,7 +24,8 @@ import tseslint from 'typescript-eslint';
  *   - the SDK (`packages/studio-sdk`) imports only the API client internally;
  *   - the API client (`packages/api-client`) imports nothing internal;
  *   - the test support (`packages/test-support`, helpers shared by tests) imports
- *     only the API client, and a feature reaches it from TEST code alone.
+ *     only the API client and the packages in TEST_SUPPORT_EXTERNAL, and a feature
+ *     or the shell app reaches it from TEST code alone.
  *
  * The SDK's dependency on the API client must be TYPE-ONLY at runtime: the
  * `@typescript-eslint/no-restricted-imports` rule further below enforces that
@@ -91,9 +92,20 @@ const APP_TEST_EXTERNAL = ['vitest', '@testing-library/*', 'msw'];
 // The SDK reaches `@tai42/jq-studio` in TEST code only: one contract test asserts
 // the real `JqField` still satisfies the mirrored injection contract. Production
 // SDK source naming it would re-emit the editor, its worker, and its wasm into
-// every bundling consumer.
-const SDK_TEST_EXTERNAL = ['vitest', '@testing-library/*', '@tai42/jq-studio'];
+// every bundling consumer. `@tanstack/react-query` is test-only too: the SDK types the
+// query client it is handed by shape, and one test drives that shape with the real one.
+// `typescript` is test-only: the tab-stop reader reads the product's JSX through its compiler API.
+const SDK_TEST_EXTERNAL = [
+  'vitest',
+  '@testing-library/*',
+  '@tai42/jq-studio',
+  '@tanstack/react-query',
+  'typescript',
+];
 const API_CLIENT_TEST_EXTERNAL = ['vitest'];
+// The test support is test code throughout: its helpers drive the query cache, the
+// testing library the tests render with, and the test runner's hooks.
+const TEST_SUPPORT_EXTERNAL = ['@tanstack/react-query', '@testing-library/*', 'vitest'];
 
 /** Test and test-support source files (e.g. `test-setup.ts`, `test-utils.tsx`). */
 export const TEST_GLOBS = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/test-*.{ts,tsx}'];
@@ -153,12 +165,12 @@ export function boundariesDependenciesRule(includeTestExternals) {
         },
       ]
     : [];
-  // The test support, a feature's in its TEST code alone: production feature source that
-  // imports it is rejected, so a test helper never reaches a built feature.
-  const featureTestSupport = includeTestExternals
+  // The test support, a feature's or the app's in its TEST code alone: production source
+  // that imports it is rejected, so a test helper never reaches a built package.
+  const testSupportInTests = includeTestExternals
     ? [
         {
-          from: { element: { type: 'feature' } },
+          from: { element: { type: ['feature', 'app'] } },
           allow: { to: { element: { type: ['test-support'] } } },
         },
       ]
@@ -180,7 +192,7 @@ export function boundariesDependenciesRule(includeTestExternals) {
           from: { element: { type: 'feature' } },
           allow: external(FEATURE_EXTERNAL, FEATURE_TEST_EXTERNAL),
         },
-        ...featureTestSupport,
+        ...testSupportInTests,
         // The visual jq editor, granted only to the features that render it — the
         // element's captured `feature` name selects them, so the rest of the feature
         // layer still cannot import it.
@@ -213,10 +225,15 @@ export function boundariesDependenciesRule(includeTestExternals) {
           from: { element: { type: 'api-client' } },
           allow: external(API_CLIENT_EXTERNAL, API_CLIENT_TEST_EXTERNAL),
         },
-        // The test support imports only the API client, the source of the readers it hands out.
+        // The test support imports only the API client, the source of the readers it hands out,
+        // and its own externals.
         {
           from: { element: { type: 'test-support' } },
           allow: { to: { element: { type: ['api-client'] } } },
+        },
+        {
+          from: { element: { type: 'test-support' } },
+          allow: external(TEST_SUPPORT_EXTERNAL, []),
         },
         ...coreInTests,
       ],

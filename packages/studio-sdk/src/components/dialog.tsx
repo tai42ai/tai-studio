@@ -14,7 +14,12 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { type ReactElement, type ReactNode, useRef } from 'react';
 
 import { assertSlotElement } from '../element-slot';
-import { useModalFocusReturn } from './modal-focus';
+import {
+  FailedRefreshBoundary,
+  type RefreshableRead,
+  refreshNounOfTitle,
+} from './failed-refresh-notice';
+import { useModalFocusReturn } from './focus-return';
 
 export interface DialogProps {
   readonly title: string;
@@ -63,6 +68,13 @@ export interface DialogProps {
    * to hide here; explicit close stays entirely with the caller's own buttons.
    */
   readonly dismissable?: boolean;
+  /**
+   * The noun of the modal's line when a read whose content it shows fails to re-read;
+   * its title's, first letter lower-cased, where it gives none.
+   */
+  readonly refreshNoun?: string;
+  /** The reads the dialog's own host owns whose content the dialog shows. */
+  readonly refreshReads?: readonly RefreshableRead[];
 }
 
 export function Dialog({
@@ -77,10 +89,13 @@ export function Dialog({
   contentClassName,
   chromeless = false,
   dismissable = true,
+  refreshNoun,
+  refreshReads,
 }: DialogProps) {
   const focusReturn = useModalFocusReturn(trigger !== undefined);
   if (trigger !== undefined) assertSlotElement(trigger, 'Dialog `trigger`');
 
+  const noun = refreshNoun ?? refreshNounOfTitle(title);
   const contentClasses = ['tai-dialog'];
   if (fullscreen) contentClasses.push('tai-dialog-fullscreen');
   if (contentClassName !== undefined) contentClasses.push(contentClassName);
@@ -133,7 +148,9 @@ export function Dialog({
                   {description}
                 </RadixDialog.Description>
               ) : null}
-              {children}
+              <FailedRefreshBoundary noun={noun} reads={refreshReads}>
+                {children}
+              </FailedRefreshBoundary>
             </>
           ) : (
             <div className="tai-stack">
@@ -142,7 +159,9 @@ export function Dialog({
                   {description}
                 </RadixDialog.Description>
               ) : null}
-              {children}
+              <FailedRefreshBoundary noun={noun} reads={refreshReads}>
+                {children}
+              </FailedRefreshBoundary>
             </div>
           )}
         </RadixDialog.Content>

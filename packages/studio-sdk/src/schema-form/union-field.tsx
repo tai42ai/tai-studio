@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 
 import { Field } from '../components/field';
 import { Select } from '../components/select';
+import { isRecord } from '../guards';
 import { classifySchema } from './classify';
 import { skeletonValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
@@ -22,10 +23,6 @@ import { useSeedingAction } from './seeding-action';
 import { groupClass } from './styles';
 import type { JsonSchema, SchemaFormErrors } from './types';
 import { activeVariantIndex } from './union';
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /**
  * A concrete seed for a chosen union variant. Object variants get their full
@@ -62,7 +59,7 @@ function switchVariantValue(
   root: JsonSchema,
 ): unknown {
   const seeded = seedVariantValue(target.schema, root);
-  if (!isPlainObject(current) || !isPlainObject(seeded)) return seeded;
+  if (!isRecord(current) || !isRecord(seeded)) return seeded;
   const { model } = classifySchema(target.schema, root);
   if (model.kind !== 'object') return seeded;
   const targetNames = new Set(model.properties.map(([name]) => name));

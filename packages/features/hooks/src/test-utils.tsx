@@ -10,19 +10,23 @@
  * `AuthProvider` is authenticated and `CapabilityProvider` fetches a stubbed
  * `getMe`. With no projection the context stays `loading`: the gated section stays
  * hidden (fail closed), the execution-key field is pending and the forms cannot submit.
+ *
+ * Every unit renders under the Hooks screen's line of a failed re-read, as in the shell.
  */
-import type {
-  ApiClient,
-  HookParams,
-  MeProjection,
-  TokensPayload,
-  ToolTagEntry,
-  TriggerLinkRecord,
+import {
+  type ApiClient,
+  apiRoutes,
+  type HookParams,
+  type MeProjection,
+  type TokensPayload,
+  type ToolTagEntry,
+  type TriggerLinkRecord,
 } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -108,7 +112,7 @@ export function renderWithProviders(
                   resolvePluginPath: () => '/x',
                 }}
               >
-                {children}
+                <FailedRefreshBoundary noun="hooks">{children}</FailedRefreshBoundary>
               </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
@@ -128,10 +132,18 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
   return {
     name: 'notify-on-event',
     topic: 'events.created',
-    tool: 'slack.post_message',
-    execution_key: 'svc-events',
-    execution_key_fingerprint: 'fp-events',
+    target_kind: 'tool',
+    target_name: 'slack.post_message',
+    owner: 'alice',
+    runs_as: 'svc-events',
+    runs_as_fingerprint: 'fp-events',
+    enabled: true,
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     tool_kwargs: {},
+    input: null,
     subject: null,
     condition: null,
     start_expr: null,
@@ -148,15 +160,21 @@ export function triggerLink(overrides: Partial<TriggerLinkRecord> = {}): Trigger
   return {
     name: 'wall-poster',
     topic: 'events.created',
-    execution_key: 'svc-events',
+    // The base projection's own principal, so the owner's acts show.
+    owner: 'u-test',
+    runs_as: 'svc-events',
     trigger_auth: 'token',
     tool_kwargs: null,
-    created_by: null,
     created_at: '2026-07-22T09:00:00Z',
     expires_at: null,
     token_hash_prefix: 'abc123def456',
-    execution_key_fingerprint: 'fp-events',
+    runs_as_fingerprint: 'fp-events',
     require_api_key: false,
+    enabled: true,
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     ...overrides,
   };
 }
@@ -167,8 +185,8 @@ export function apiKey(overrides: Partial<TokensPayload[number]> = {}): TokensPa
     user_id: 'svc-events',
     description: 'Event service key',
     scopes: ['hooks'],
-    // The server nests the mint fingerprint here; the picker reads it from here.
-    policy_data: { key_fingerprint: 'kf-9f2c1d' },
+    // The server nests the mint fingerprint and the owner here; the picker reads both from here.
+    policy_data: { key_fingerprint: 'kf-9f2c1d', owner_user_id: 'alice' },
     condition: null,
     principal: null,
     orphaned: false,
@@ -188,7 +206,6 @@ const baseProjection: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -202,36 +219,45 @@ export function scopedProjection(overrides: Partial<MeProjection> = {}): MeProje
   return { ...baseProjection, ...overrides };
 }
 
+/** The routes of a role that edits, shares and deletes hooks. */
+const HOOK_WRITE_ROUTES: MeProjection['routes'] = [
+  { path: apiRoutes.post_api_hooks.path, methods: ['GET', 'POST'] },
+  { path: apiRoutes.delete_api_hooks_name.path, methods: ['DELETE'] },
+  { path: apiRoutes.post_api_hooks_name_share.path, methods: ['POST'] },
+];
+
 const ALICE = { user_id: 'alice', display_name: 'Alice', kind: 'human' } as const;
 
-/** A non-admin key session: the api key `alice-key`, owned by the account `alice`. */
+/** A non-admin key session that writes hooks: the api key `alice-key`, owned by the account `alice`. */
 export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     user_id: 'alice-key',
     owner_user_id: 'alice',
     principal: ALICE,
+    routes: HOOK_WRITE_ROUTES,
     ...overrides,
   };
 }
 
-/** A non-admin account session: the account `alice` itself, which the key picker cannot offer. */
+/** A non-admin account session that writes hooks: the account `alice` itself, which the key picker cannot offer. */
 export function accountSessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     user_id: 'alice',
     owner_user_id: null,
     principal: ALICE,
+    routes: HOOK_WRITE_ROUTES,
     ...overrides,
   };
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
     ...baseProjection,
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     admin: true,
     ...overrides,
   };

@@ -17,10 +17,12 @@
 #      installing the agents / storage-local / toolbox / channel-web /
 #      seeded-monitoring plugins into the skeleton venv;
 #   2. waits for /health, then seeds the demo accounts, the scoped surfaces (an
-#      owned key plus its audience-addressed notification + pending question), the
+#      owned key plus the notification + pending question it writes itself), the
 #      named settings profile the Profiles tab lists, the conversation route
 #      whose threads the Conversations screen reads, two web routes whose entry
-#      gates the entry-gate panel reads, and the platform state store
+#      gates the entry-gate panel reads, the stored files the Storage screens list
+#      (uploaded from docs-demo/templates), the agent the session-open screen chooses and
+#      two sessions of it, and the platform state store
 #      (a declared state with an attached template, subject records and a consumer hook —
 #      its own dedicated database, created in §3b and migrated by boot.sh);
 #   3. captures every screen in both themes with e2e/scripts/docs-screenshots.mjs
@@ -55,7 +57,8 @@
 #                    token; any other stack stops the run at setup. Unset, it builds and
 #                    boots the docs-demo stack as described above.
 #   SKIP_SPA_BUILD   set to 1 to reuse an existing apps/studio/dist (fast reruns)
-#   KEEP_UP          set to 1 to leave the skeleton running after capture (debug)
+#   KEEP_UP          set to 1 to leave the skeleton and its sessions' computes running
+#                    after capture (debug)
 #   ONLY             comma-separated frame names to capture just those screens (e.g.
 #                    ONLY=states-list,states-record); unset captures every screen. The
 #                    full seed always runs — ONLY narrows only the capture shot list.
@@ -151,6 +154,10 @@ export EXTRA_PLUGINS="${PLUGINS_DIR}/agents ${PLUGINS_DIR}/storage-local ${PLUGI
 # first key through the redis provider (an sk- key that authenticates every signed-in
 # shot) and attaches the owner's password login through the accounts provider, which also
 # powers the password-login + Members surfaces.
+# The claude_code kind the manifest loads requires its base image as a digest reference: the
+# published session image's. No capture opens a session of the kind, so the image is never
+# pulled.
+export TAI_AGENTS_CLAUDE_BASE_IMAGE="docker.io/tai42/tai-sandbox-claude-code@sha256:ab56945848c0efe4668aa0e5f91d748e6b22ee80ef22eb600289fccc2ed7c120"
 export ACCESS_CONTROL_AUTH_PROVIDERS='["accounts-postgres", "redis"]'
 export TAI_SETUP_TOKEN="docs-demo-setup-token"
 # The accounts plugin's login throttle keeps its failure counters in Redis, and every
@@ -160,10 +167,15 @@ export TAI_ACCOUNTS_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT:-6380}/8"
 # The web channel keeps its entry gates and codes in its own Redis store, and every gate
 # door answers 501 when none is configured. Point it at boot.sh's compose Redis on db 9.
 export CHANNEL_WEB_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT:-6380}/9"
-# Storage backend: the seeded template files. CREATE_DIRS=false so a missing dir
-# fails loudly rather than being papered over with an empty templates list.
-export STORAGE_LOCAL_ROOT_PATH="${E2E_DIR}/docs-demo/templates"
-export STORAGE_LOCAL_CREATE_DIRS="false"
+# Storage backend: an empty root of this run's own. A stored file is an object plus its
+# ownership record, and an object at a key with no record is no stored file (and blocks an
+# upload there), so the demo files in docs-demo/templates are uploaded through the storage
+# door (§7e3), never served from that folder. The store keeps its default of creating
+# directories, so a nested id (`jq/gate`) gets its parent.
+STORAGE_DIR="${TMPDIR:-/tmp}/tai-docs-demo-storage"
+rm -rf "${STORAGE_DIR}"
+mkdir -p "${STORAGE_DIR}"
+export STORAGE_LOCAL_ROOT_PATH="${STORAGE_DIR}"
 # Prometheus multiproc dir (absolute — the validator rejects relative paths).
 export PROMETHEUS_MULTIPROC_DIR="${PROM_DIR}"
 # Marketplace registry: point the skeleton's outbound RegistryClient at the minimal
@@ -243,9 +255,31 @@ if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   # --- 4. Boot the docs-demo skeleton -----------------------------------------
   log "booting docs-demo skeleton (manifest: ${MANIFEST_PATH})"
   BOOT_LOG="$(mktemp "${TMPDIR:-/tmp}/docs-shots-boot.XXXXXX")"
+  # The sandbox root is this run's own: teardown ends every compute under it.
+  SANDBOX_FAKE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/docs-shots-sandbox.XXXXXX")"
+  export SANDBOX_FAKE_ROOT
   # Boot in its own process group so teardown reaps the whole group in one kill.
   spawn_group bash "${E2E_DIR}/boot/boot.sh" >"${BOOT_LOG}" 2>&1 </dev/null
   BOOT_PID="${SPAWNED_PID}"
+
+  # A session's compute outlives the server that started it. A boot that failed before its
+  # server made one left the root empty, and its interpreter may lack the fixtures.
+  end_sandbox_computes() {
+    if [[ -n "$(ls -A "${SANDBOX_FAKE_ROOT}")" ]]; then
+      log "ending the sandbox computes under ${SANDBOX_FAKE_ROOT}"
+      "${MONOREPO_DIR}/.venv/bin/python" - "${SANDBOX_FAKE_ROOT}" <<'PY' || die "the sandbox computes under ${SANDBOX_FAKE_ROOT} were not ended cleanly"
+import asyncio
+import sys
+from pathlib import Path
+
+from tai42_e2e_fixtures.sandbox_compute_processes import end_processes_under
+
+leaks = asyncio.run(end_processes_under(Path(sys.argv[1]).resolve()))
+sys.exit("\n".join(leak.describe_leak() for leak in leaks) or None)
+PY
+    fi
+    rm -rf "${SANDBOX_FAKE_ROOT}"
+  }
 
   teardown() {
     # The registry fixture is reaped even under KEEP_UP — it is capture-only scaffolding,
@@ -258,6 +292,10 @@ if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
     # Job control made BOOT_PID a process-group leader; kill the whole group.
     kill -- -"${BOOT_PID}" 2>/dev/null || true
     pkill -f "tai serve .*--port ${STUDIO_PORT}" 2>/dev/null || true
+    # The status is the kill's own; the wait is for the server's end, after which nothing
+    # starts a compute.
+    wait "${BOOT_PID}" 2>/dev/null || true
+    end_sandbox_computes
   }
   trap teardown EXIT
 
@@ -338,6 +376,31 @@ fi
 # owner key so it authenticates every full-admin shot.
 export STUDIO_API_KEY="${DEMO_KEY}"
 
+# Write seeded rows through the skeleton's own runs-index store into the boot's `default`
+# database; the arguments are seed_run_index.py's.
+seed_run_index() {
+  TAI_DATABASE_DEFAULT_PG_HOST="${TAI_DATABASE_DEFAULT_PG_HOST:-127.0.0.1}" \
+    TAI_DATABASE_DEFAULT_PG_PORT="${PG_HOST_PORT:-55432}" \
+    TAI_DATABASE_DEFAULT_PG_USER="${TAI_DATABASE_DEFAULT_PG_USER:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_PASSWORD="${TAI_DATABASE_DEFAULT_PG_PASSWORD:-postgres}" \
+    TAI_DATABASE_DEFAULT_PG_DB="${TAI_DATABASE_DEFAULT_PG_DB:-tai}" \
+    "${MONOREPO_DIR}/.venv/bin/python" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" "$@"
+}
+
+# The runs-index rows of the docs-demo backend's seeded traces, as the owner's runs through
+# the key setup minted: the Runs tab lists them and their traces open, since a trace is
+# served only to the caller whose runs-index row names it and the backend seeds its traces
+# in memory, never through a dispatch. A target stack keeps its own index.
+if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
+  read -r SETUP_OWNER_ID SETUP_KEY_ID < <(printf '%s' "${setup_resp}" \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["owner_user_id"], d["key_user_id"])')
+  [[ -n "${SETUP_OWNER_ID:-}" && -n "${SETUP_KEY_ID:-}" ]] \
+    || die "POST /api/setup did not name the owner and its key: ${setup_resp}"
+  log "seeding the runs-index rows of the docs-demo traces for ${SETUP_OWNER_ID}"
+  seed_run_index --principal "${SETUP_OWNER_ID}" --key "${SETUP_KEY_ID}" \
+    || die "seeding the runs-index rows of the docs-demo traces failed"
+fi
+
 # The page-scoped member action that creates a new member (invite a user). Its opaque
 # catalog key is read from the LIVE catalog (GET /api/auth/member-actions) rather than
 # encoded here — the runner never mints the key itself. Exactly one page-scoped action is
@@ -390,21 +453,19 @@ if ! api "${BASE_URL}/api/auth/members" | grep -q "${OWNER_EMAIL}"; then
   die "members list is missing the seeded owner — the Members screen would be empty"
 fi
 
-# --- 7c. Seed the capability-scoped surfaces (owned key + addressed inbox rows) ---
+# --- 7c. Seed the capability-scoped surfaces (owned key + its own inbox rows) ---
 # The scoped Studio shots authenticate as a NON-admin OWNED key. Minting one through
 # the REAL /api/auth/api-keys door (as the admin DEMO_KEY) stamps its owner_user_id
 # (the seeded editor) and fences it with a jq condition, so its capability projection
 # — and thus the scoped nav + tools slice — covers only the tools / interactions /
-# notifications / auth surfaces. An owned key is ISOLATED to its OWN identity (its
-# own key id), not its owner's, so an audience-addressed notification and a PENDING
-# audience-addressed question are seeded to that owned key's OWN id — the audience the
-# scoped inboxes (server-filtered to the caller's own identity) render honestly.
-log "seeding the scoped owned key + audience-addressed inbox rows"
+# notifications / auth surfaces. An owned key is restricted: it reads only the records
+# and asks its own acts wrote, so the notification and the PENDING question below are
+# written through calls made AS the owned key — the rows the scoped inboxes render.
+log "seeding the scoped owned key + its own inbox rows"
 
-# The owned key's identity: the id it is minted under and, being an isolated owned key,
-# the identity its audience-filtered inboxes are confined to. The two inbox rows below
-# address THIS id so the scoped shots render them; the key's owner_user_id (grace,
-# resolved below) marks it owned but is never the inbox audience.
+# The owned key's identity: the id it is minted under, and the `key` its own acts
+# stamp on the records it writes; the key's owner_user_id (grace, resolved below)
+# marks it owned.
 OWNED_KEY_ID="svc-demo-owned"
 
 # The owner identity: the seeded editor (grace). Read her platform principal user_id back
@@ -421,9 +482,10 @@ OWNER_USER_ID="$(api "${BASE_URL}/api/auth/members" \
 # page's organizational overlay — display names / folders / tags — read on mount; the
 # path does NOT start with /api/tools, so it needs its own clause, else the scoped
 # tools page meets a loud overlay-read error), /api/tool-runs* (the background-runs
-# door — a NON-admin-fenced tool-run door, so reaching it makes the projection's
-# `tools` list the full registry rather than empty; without it a non-admin key
-# projects ZERO tools and the scoped tools page is empty), /api/interactions* (the
+# door — the one tool-run door a non-admin key reaches, as /api/run-tool is admin-only —
+# so reaching it makes the projection's `tools` list the full registry rather than
+# empty, and the owned key raises its own pending question through it, below; without
+# it a non-admin key projects ZERO tools and the scoped tools page is empty), /api/interactions* (the
 # inbox SSE stream + answer door) AND /api/channels (the interactions ChannelsCard),
 # /api/notifications* (the notifications inbox), and /api/auth* (the shell's /me
 # projection + the settings self-service surfaces). The only non-public scope with a
@@ -455,6 +517,7 @@ mint_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/au
 OWNED_KEY="$(printf '%s' "${mint_resp}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["api_key"])' 2>/dev/null || true)"
 [[ "${OWNED_KEY}" == sk-* ]] || die "minting the scoped owned key failed: ${mint_resp}"
 export STUDIO_OWNED_KEY="${OWNED_KEY}"
+owned_api() { curl -s -m 8 -H "x-api-key: ${OWNED_KEY}" -H "accept: application/json" "$@"; }
 
 # Deterministic inboxes across reruns: the interactions store AND the internal
 # notifications sink share the dedicated interactions Redis (db 2, isolated from the
@@ -472,65 +535,89 @@ else
   log "TAI_E2E_TARGET is set — the target's interactions state (db 2) is not flushed"
 fi
 
-# An audience-addressed notification to the owned key's OWN identity (admin caller may
-# address any audience; the owned key's inbox is filtered to its own id). The
-# scoped-notifications shot waits on this exact message.
+# A notification recorded twice with the same message: once by the owned key, on its own
+# feed only (the scoped-notifications shot), and once by the full key, on the feed every
+# administrator reads (the notifications shot). Both shots wait on this exact message.
 DEMO_NOTIFICATION="Your nightly export finished — 1,204 rows written."
-notify_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" \
-  -d "$(MESSAGE="${DEMO_NOTIFICATION}" AUDIENCE="${OWNED_KEY_ID}" python3 -c '
+notify_body="$(MESSAGE="${DEMO_NOTIFICATION}" python3 -c '
 import json, os
-print(json.dumps({"message": os.environ["MESSAGE"], "audience": os.environ["AUDIENCE"]}))')")"
+print(json.dumps({"message": os.environ["MESSAGE"]}))')"
+notify_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" -d "${notify_body}")"
 case "${notify_resp}" in
   *'"data"'*) : ;;
-  *) die "seeding the audience-addressed notification failed: ${notify_resp}" ;;
+  *) die "seeding the owned key's notification failed: ${notify_resp}" ;;
+esac
+admin_notify_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/notifications" -d "${notify_body}")"
+case "${admin_notify_resp}" in
+  *'"data"'*) : ;;
+  *) die "seeding the full key's notification failed: ${admin_notify_resp}" ;;
 esac
 
-# A PENDING audience-addressed question. `ask` BLOCKS until answered/timeout, so
-# fire it in the background (its own process group) with a long timeout:
-# the question persists to the interactions store immediately, then the call parks
-# there and the EXIT teardown reaps it. The scoped-interactions shot waits on this text.
+# The env key the preset-kwargs shots' secret-reference row picks. Written before any run
+# is parked: a config apply retires the serving epoch and fails every run in flight, the
+# pending questions below among them.
+env_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/config/env" \
+  -d '{"env":{"SERVICE_API_TOKEN":"s3cr3t"}}')"
+case "${env_resp}" in
+  *'"data"'*) : ;;
+  *) die "seeding the env key SERVICE_API_TOKEN failed: ${env_resp}" ;;
+esac
+
+# A PENDING question, raised twice with the same words: once by the owned key, whose ask
+# is addressed to its own principal and read only by that key and its owner (the
+# scoped-interactions shot), and once by the full key, whose unaddressed ask every
+# administrator sees (the interactions shot). `ask` BLOCKS until answered/timeout, so each
+# is submitted as a background run (POST /api/tool-runs answers 202 at once) with a long
+# timeout: the question persists to the interactions store and the run parks there.
 #
 # The question carries display-only media so the inbox shot shows the media gallery
-# honestly: one HERMETIC inline `data:image/png` item (a tiny 1×1 PNG — renders under
-# the CSP with zero network, so the shot never depends on a third-party image host)
-# with a caption, plus one https `link` item exercising the second media kind.
+# honestly: one HERMETIC inline `data:image/png` item (a 508×318 drawing of a page in plain
+# shapes, the gallery's full image height — the deployment stores it and serves it itself, so
+# the shot never depends on a third-party image host) with a caption, plus one https `link`
+# item exercising the second media kind.
 DEMO_QUESTION="Approve the staging deploy to production?"
-DEMO_MEDIA_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+DEMO_MEDIA_IMAGE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfwAAAE+BAMAAACaXL+fAAAAGFBMVEXk6O5WYHCOmKj3+PqzvMnM09xyiKbDzt3qP+8wAAABoUlEQVR42u3bwRWDIBBAQVtIC7ZgC7ZgC7aQ9tMAGoNKcHf+0QOPOQGKwyt1Az4+Pj4+Pj4+Pn4q/rQRPj7+3xsL1TzHx8fHx7fw4SfnO/Hh4+Pj4+Pj4+Pjx+NLkiRJkiRJiteUInx8fHx8fHx8fHx8fHx8/Pa9bwofHx8ff49/1yVSfHx8fHx8fHx8/HP8tRA+Pn78Ay8+Pj4+Pj5+PP4WEx8f/zx/vi58fHx8fAsfPj4+Pj5+kf8rE7+XbQ8+Pj4+voUPHx8fHx8fHx8fH78n/volfHx8/NafORr8yoSPj4+Pj4+Pj48fnh85fHx8fHx8fHx8fHx8fPxcfEmSJEmSFK+rXyf0Ph4+Pj4+Pj4+Pj5+Tv5SXXm6/Y6Hj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+Pj4+P/yy+m134+Pj4+Pj4+Bn44+GOTbff8fDx8fHx8fHt+vDx8fHx8fPw54r2ptvvePj4+Pj4Fj58fHx8fHx8fHx8fHx8/Hh8SZIkSZIkPb0ldfj4+Pj4+Pj4+Pj4+Pj4+Pj4+GH6APog3D20AyjRAAAAAElFTkSuQmCC"
 DEMO_MEDIA_LINK="https://tai42.ai/concepts/interactions"
-ask_body="$(QUESTION="${DEMO_QUESTION}" AUDIENCE="${OWNED_KEY_ID}" \
+ask_body="$(QUESTION="${DEMO_QUESTION}" \
   MEDIA_IMAGE="${DEMO_MEDIA_IMAGE}" MEDIA_LINK="${DEMO_MEDIA_LINK}" python3 -c '
 import json, os
 print(json.dumps({"tool_name": "ask", "arguments": {
-    "question": os.environ["QUESTION"], "answer_format": "text",
-    "audience": os.environ["AUDIENCE"], "timeout": 3600,
+    "question": os.environ["QUESTION"], "answer_format": "text", "timeout": 3600,
     "media": [
         {"kind": "image", "url": os.environ["MEDIA_IMAGE"], "caption": "Staging build preview"},
         {"kind": "link", "url": os.environ["MEDIA_LINK"], "caption": "Release notes"},
     ],
 }}))')"
-spawn_group bash -c "curl -s -m 3600 -H 'x-api-key: ${DEMO_KEY}' -H 'content-type: application/json' \
-  -X POST '${BASE_URL}/api/run-tool' -d '${ask_body}'" >/dev/null 2>&1
+ask_resp="$(owned_api -H "content-type: application/json" -X POST "${BASE_URL}/api/tool-runs" -d "${ask_body}")"
+case "${ask_resp}" in
+  *'"run_id"'*) : ;;
+  *) die "submitting the owned key's question as a background run failed: ${ask_resp}" ;;
+esac
+admin_ask_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/tool-runs" -d "${ask_body}")"
+case "${admin_ask_resp}" in
+  *'"run_id"'*) : ;;
+  *) die "submitting the full key's question as a background run failed: ${admin_ask_resp}" ;;
+esac
 
-# Confirm both inbox rows are readable before capture: page the authed pending door
-# (GET /api/interactions, following next_page) for the pending question, and a direct
-# read for the notification sink.
+# Confirm both inbox rows are readable AS the owned key before capture: page the authed
+# pending door (GET /api/interactions, following next_cursor) for the pending question, and
+# a direct read of the notifications feed.
 sleep 2
 found_question=""
-page=1
-while (( page <= 100 )); do
-  page_body="$(api "${BASE_URL}/api/interactions?page=${page}&pageSize=50")"
+cursor=""
+for (( pages = 0; pages < 100; pages++ )); do
+  page_body="$(owned_api "${BASE_URL}/api/interactions?page_size=50${cursor:+&cursor=${cursor}}")"
   if grep -qF "${DEMO_QUESTION}" <<<"${page_body}"; then
     found_question=1
     break
   fi
-  next_page="$(printf '%s' "${page_body}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data", {}).get("next_page") or "")' || true)"
-  [[ -z "${next_page}" ]] && break
-  page="${next_page}"
+  cursor="$(printf '%s' "${page_body}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("data", {}).get("next_cursor") or "")' || true)"
+  [[ -z "${cursor}" ]] && break
 done
 [[ -n "${found_question}" ]] \
-  || die "the seeded audience-addressed question is not in the pending list — the scoped-interactions screen would be empty"
-if ! api "${BASE_URL}/api/notifications" | grep -q "nightly export finished"; then
-  die "the seeded audience-addressed notification is not in the sink — the scoped-notifications screen would be empty"
+  || die "the owned key's question is not in its pending list — the scoped-interactions screen would be empty"
+if ! owned_api "${BASE_URL}/api/notifications" | grep -q "nightly export finished"; then
+  die "the owned key's notification is not in its feed — the scoped-notifications screen would be empty"
 fi
 
 # --- 7d. Seed a settings profile (Profiles-tab screen) ----------------------
@@ -550,35 +637,62 @@ fi
 
 # --- 7d2. Seed the presets (Presets screen) ---------------------------------
 # Two named presets over the reference tool `studio_demo_echo` (base tool + fixed
-# `message` kwarg baked in) through the REAL create door, so the Presets screen's
-# list renders a populated, DETERMINISTIC table — the list columns (Name, Base tool,
-# Description, Active version, Tags, Combos) carry no timestamps, so no
-# `nondeterministic` flag. A preset's name IS a live tool name, so these two also
+# `message` kwarg baked in) and one saved model call (a preset over `model_call` with its
+# instructions, tools and step bound baked in) through the REAL create door, which calls no
+# model, so the Presets screen's list renders a populated, DETERMINISTIC table — the list
+# columns (Name, Base tool, Description, Active version, Tags, Combos) carry no timestamps,
+# so no `nondeterministic` flag. A preset's name IS a live tool name, so these three also
 # appear as tools in the tools/scoped-tools shots (an expected regen diff).
 #
 # Create is NOT idempotent (a duplicate name hits the store's name pre-check), so a
-# rerun against the persisted versioning store returns an already-exists error —
-# fine, the record persists. The LIST read below is the shot's own source and is the
-# authoritative post-condition: both names must be present or the table is short.
-log "seeding the demo presets (studio_demo_echo variants)"
+# rerun against the persisted versioning store answers 409 "already exists" — the
+# record persists, so that answer is kept; any other refusal dies with its status and
+# body. The LIST read below is the shot's own source and is the authoritative
+# post-condition: every name must be present or the table is short.
+log "seeding the demo presets (studio_demo_echo variants + a saved model call)"
 seed_preset() {
-  local name="$1" message="$2" description="$3"
-  api -H "content-type: application/json" -X POST "${BASE_URL}/api/presets" \
-    -d "$(NAME="${name}" MSG="${message}" DESC="${description}" python3 -c '
+  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4" body reply status
+  body="$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" python3 -c '
 import json, os
 print(json.dumps({
     "name": os.environ["NAME"],
-    "base_tool": "studio_demo_echo",
+    "base_tool": os.environ["BASE_TOOL"],
     "description": os.environ["DESC"],
-    "fixed_kwargs": {"message": os.environ["MSG"]},
-}))')" >/dev/null 2>&1 || true
+    "fixed_kwargs": json.loads(os.environ["KWARGS"]),
+}))')" || die "building the preset '${name}' body failed"
+  reply="$(api -w '\n%{http_code}' -H "content-type: application/json" -X POST "${BASE_URL}/api/presets" -d "${body}")" \
+    || die "creating the preset '${name}' got no answer from ${BASE_URL}"
+  status="${reply##*$'\n'}"
+  reply="${reply%$'\n'*}"
+  case "${status}" in
+    2??) ;;
+    409)
+      [[ "${reply}" == *"already exists"* ]] \
+        || die "creating the preset '${name}' was refused (HTTP 409): ${reply}"
+      log "the preset '${name}' already exists — kept"
+      ;;
+    *) die "creating the preset '${name}' was refused (HTTP ${status}): ${reply}" ;;
+  esac
 }
-seed_preset "morning_greeting" "Good morning — your daily summary is ready." "Posts the morning greeting."
-seed_preset "shift_handover"   "Shift complete. Handover notes are posted."   "Posts the end-of-shift note."
-for preset in morning_greeting shift_handover; do
+seed_preset "morning_greeting" studio_demo_echo \
+  '{"message": "Good morning — your daily summary is ready."}' "Posts the morning greeting."
+seed_preset "shift_handover" studio_demo_echo \
+  '{"message": "Shift complete. Handover notes are posted."}' "Posts the end-of-shift note."
+seed_preset "status_summary" model_call \
+  '{"instructions": {"content": "Summarise the status you are given in one short paragraph, then post it."}, "tools": ["studio_demo_echo"], "max_steps": 5}' \
+  "Summarises a status and posts it."
+for preset in morning_greeting shift_handover status_summary; do
   api "${BASE_URL}/api/presets" | grep -q "\"${preset}\"" \
     || die "the seeded preset '${preset}' is not in the presets list — the Presets screen would be short"
 done
+
+# The seeded editor's runs of the two echo presets: the owner reads the presets and not the
+# editor's rows, so the Runs tab lists them as facts only. A target stack keeps its own index.
+if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
+  log "seeding the runs-index rows of ${OWNER_USER_ID}'s runs of the demo presets"
+  seed_run_index --principal "${OWNER_USER_ID}" --preset morning_greeting --preset shift_handover \
+    || die "seeding the runs-index rows of the demo presets' runs failed"
+fi
 
 # --- 7e. Seed the conversation route + its threads (Conversations screen) ---
 # The Conversations shot deep-links a route's thread list beside one thread's transcript,
@@ -609,7 +723,7 @@ else
 fi
 
 # The identity the demo key resolves to, read back from its own projection rather than
-# assumed: it is the route's `execution_key`, the identity every turn runs AS.
+# assumed: it is the route's `runs_as`, the identity every turn runs AS.
 DEMO_USER_ID="$(api "${BASE_URL}/api/auth/me" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["user_id"])' 2>/dev/null || true)"
 [[ -n "${DEMO_USER_ID}" ]] || die "could not resolve the demo key's own user_id — the conversation route has no execution key"
@@ -631,12 +745,12 @@ end'
 route_body="$(EXECUTION_KEY="${DEMO_USER_ID}" REPLY_EXPR="${CONVERSATION_REPLY_EXPR}" python3 -c '
 import json, os
 print(json.dumps({
-    "door": "api",
+    "door": "api:conversations-messages",
     "target_kind": "tool",
     "target_name": "studio_demo_echo",
     "start_expr": {"content": "{message: .message}"},
     "reply_expr": {"content": os.environ["REPLY_EXPR"]},
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
     "callback_url": "https://docs-demo.invalid/conversations/answers",
 }))')"
 route_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/conversations/${CONVERSATION_ROUTE}" -d "${route_body}")"
@@ -691,13 +805,12 @@ seed_web_route() {
   body="$(ROUTE="${name}" EXECUTION_KEY="${DEMO_USER_ID}" python3 -c '
 import json, os
 print(json.dumps({
-    "door": "channel",
-    "channel": "web",
+    "door": "channel:web",
     "our_identity": os.environ["ROUTE"],
     "target_kind": "tool",
     "target_name": "studio_demo_echo",
     "start_expr": {"content": "{message: .message}"},
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "runs_as": os.environ["EXECUTION_KEY"],
 }))')"
   resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/conversations/${name}" -d "${body}")"
   case "${resp}" in
@@ -751,11 +864,60 @@ assert gate["enabled"] is False and gate["codes"] == [], gate' \
 export STUDIO_ENTRY_GATE_ROUTE="${GATE_ROUTE}"
 export STUDIO_ENTRY_GATE_OPEN_ROUTE="${GATE_OPEN_ROUTE}"
 
+# --- 7e3. Seed the stored files (the Storage screens) -------------------------
+# Every file under docs-demo/templates is uploaded as the admin DEMO_KEY through the REAL
+# upload door, keyed by its path under that folder, so each is a stored file the admin owns
+# (a create on a fresh store, the owner's edit on a rerun against the persisted records).
+# The Storage list then reads, as its post-condition, that every one is there.
+log "seeding the stored files (the Storage screens)"
+SEED_FILES_DIR="${E2E_DIR}/docs-demo/templates"
+mapfile -t SEED_FILE_IDS < <(cd "${SEED_FILES_DIR}" && find . -type f | sed 's:^\./::' | sort)
+[[ "${#SEED_FILE_IDS[@]}" -gt 0 ]] || die "no demo files under ${SEED_FILES_DIR} — the Storage screens would be empty"
+for file_id in "${SEED_FILE_IDS[@]}"; do
+  upload_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/storage/resources" \
+    -d "$(FILE_ID="${file_id}" FILE_PATH="${SEED_FILES_DIR}/${file_id}" python3 -c '
+import json, os
+with open(os.environ["FILE_PATH"], encoding="utf-8") as f:
+    print(json.dumps({"id": os.environ["FILE_ID"], "content_text": f.read()}))')")"
+  case "${upload_resp}" in
+    *'"data"'*) : ;;
+    *) die "uploading the stored file '${file_id}' failed: ${upload_resp}" ;;
+  esac
+done
+stored_ids="$(api "${BASE_URL}/api/storage/resources")"
+for file_id in "${SEED_FILE_IDS[@]}"; do
+  grep -qF "\"${file_id}\"" <<<"${stored_ids}" \
+    || die "the stored file '${file_id}' is not in the Storage list — the Storage screens would miss it"
+done
+
+# --- 7e4. Seed an agent + two sessions of it (the session-open screen) --------
+# One agent on the scripted kind the manifest loads, which calls no model, and two sessions
+# opened on it through the REAL doors. The session-open screen chooses the agent by its name.
+log "seeding the 'assistant' agent + its two sessions"
+agent_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/agents" \
+  -d '{"name":"assistant","kind":"e2e-fake-kind","instructions":"Answer in one line."}')"
+case "${agent_resp}" in
+  *'"data"'*) : ;;
+  *) die "creating the agent 'assistant' failed: ${agent_resp}" ;;
+esac
+for _ in 1 2; do
+  session_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/sessions" \
+    -d '{"agent":"assistant"}')"
+  case "${session_resp}" in
+    *'"data"'*) : ;;
+    *) die "opening a session of 'assistant' failed: ${session_resp}" ;;
+  esac
+done
+api "${BASE_URL}/api/sessions?agent=assistant" | python3 -c 'import json,sys
+listing = json.load(sys.stdin)["data"]
+assert listing["total"] == 2, listing' \
+  || die "the sessions list does not hold exactly the two sessions of 'assistant'"
+
 # --- 7f. Seed the platform state store (the States screens) ------------------
 # One declared state, one uploaded template attached to it, a second typed template left
 # unattached (the state-template screen's frame), two subject records (one
 # written straight through the record door, one built by a `set_by_key` delta so the
-# record page's Writes audit carries an `api`-origin row), and one consumer (a hook
+# record page's Writes audit carries an `api:states`-door row), and one consumer (a hook
 # whose subject kind the state declares, so the Consumers tab lists it). Every body is
 # built with python3 for safe JSON quoting; each step's LIST read is the authoritative
 # post-condition, so a broken seed dies here rather than shipping an empty States shot.
@@ -865,7 +1027,7 @@ esac
 
 # 3. Two subject records. `t-001` is written whole through the record door; `t-002` is
 #    seeded empty and then grown by a `set_by_key` delta, so its Writes audit shows both
-#    an `api` replace and an `api` delta row.
+#    an `api:states` replace and an `api:states` delta row.
 rec1_resp="$(api -H "content-type: application/json" -X PUT "${REC_BASE}/thread/t-001" \
   -d '{"items":[{"id":"n1","text":"Acme welcome note — captured for the docs demo."}]}')"
 case "${rec1_resp}" in
@@ -894,7 +1056,7 @@ esac
 
 # 4. A consumer: a hook whose subject `kind` the state declares, so the Consumers tab
 #    lists it (its `Open` link points at the Hooks screen). Re-created after a best-effort
-#    delete so a rerun does not hit the duplicate-name guard. `execution_key` is the demo
+#    delete so a rerun does not hit the duplicate-name guard. `runs_as` is the demo
 #    key's own identity (resolved in §7e); `key_expr` is unevaluated at register time.
 api -X DELETE "${BASE_URL}/api/hooks/notes-updater" >/dev/null 2>&1 || true
 hook_resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/hooks" \
@@ -903,8 +1065,9 @@ import json, os
 print(json.dumps({
     "name": "notes-updater",
     "topic": "notes",
-    "tool": "studio_demo_echo",
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "target_kind": "tool",
+    "target_name": "studio_demo_echo",
+    "runs_as": os.environ["EXECUTION_KEY"],
     "subject": {
         "target_kind": os.environ["TARGET_KIND"],
         "target_name": os.environ["TARGET_NAME"],
@@ -926,8 +1089,9 @@ import json, os
 print(json.dumps({
     "name": "gate-watch",
     "topic": "notes",
-    "tool": "studio_demo_echo",
-    "execution_key": os.environ["EXECUTION_KEY"],
+    "target_kind": "tool",
+    "target_name": "studio_demo_echo",
+    "runs_as": os.environ["EXECUTION_KEY"],
     "condition": {"id": "jq/gate"},
 }))')")"
 case "${gate_resp}" in
@@ -936,13 +1100,13 @@ case "${gate_resp}" in
 esac
 
 # Post-conditions (each shot's own read): the state is listed, the consumer hook binds
-# it, and the delta subject's Writes audit carries an `api`-origin row.
+# it, and the delta subject's Writes audit carries an `api:states`-door row.
 api "${BASE_URL}/api/states" | grep -q "\"${STATE_NAME}\"" \
   || die "state '${STATE_NAME}' is not in the states list — the States screen would be empty"
 api "${BASE_URL}/api/states/${STATE_NAME}/consumers" | grep -q "notes-updater" \
   || die "the consumer hook is not in the state's consumers — the Consumers tab would be empty"
-api "${REC_BASE}/thread/t-002/writes" | grep -q '"api"' \
-  || die "record thread/t-002 has no api write — the record page's Writes audit would be empty"
+api "${REC_BASE}/thread/t-002/writes" | grep -q '"api:states"' \
+  || die "record thread/t-002 has no api:states write — the record page's Writes audit would be empty"
 api "${BASE_URL}/api/state-templates/display" | grep -q '"default_density"' \
   || die "state template 'display' carries no parameter — the typed state-template frame would show no Parameters"
 

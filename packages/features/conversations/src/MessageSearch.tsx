@@ -42,11 +42,11 @@ export function MessageSearch({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
       api.searchConversationMessages(
-        { routeName: route, q, page: pageParam, pageSize: MESSAGE_SEARCH_PAGE_SIZE },
+        { routeName: route, q, cursor: pageParam, pageSize: MESSAGE_SEARCH_PAGE_SIZE },
         signal,
       ),
-    initialPageParam: 1,
-    getNextPageParam: (last) => last.next_page ?? undefined,
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
 
   const items = dedupeBy(
@@ -63,8 +63,8 @@ export function MessageSearch({
       <ReadFailure
         error={query.error}
         onRetry={() => void query.refetch()}
-        forbiddenDescription="Searching a route's messages spans every caller on it, so it is available to administrators only."
-        notFoundDescription="This route no longer exists."
+        forbiddenDescription="Searching a route's messages needs your role to read conversations."
+        notFoundDescription="This route does not exist, or it is not yours or shared with you."
       />
     );
   } else if (items.length === 0) {

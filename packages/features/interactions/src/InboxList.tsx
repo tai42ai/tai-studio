@@ -3,8 +3,7 @@ import { Badge, Button, Card, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { groupInteractions } from './inbox-grouping';
-import { groupStyle, InteractionGroupSection, listStyle } from './InteractionGroupSection';
-import { InteractionCard } from './renderers';
+import { groupStyle, InboxGroup, listStyle } from './InboxGroup';
 
 /** The loading placeholder: a few skeleton cards standing in for pending questions. */
 export function InboxLoading(): ReactNode {
@@ -30,8 +29,6 @@ export function InboxLoading(): ReactNode {
  */
 export function InboxList({
   interactions,
-  submittingId,
-  onSubmit,
   onCancel,
   hasNextPage,
   loadMoreFailed,
@@ -39,8 +36,6 @@ export function InboxList({
   onLoadMore,
 }: {
   readonly interactions: readonly StreamInteraction[];
-  readonly submittingId: string | undefined;
-  readonly onSubmit: (interaction: StreamInteraction, answer: unknown) => void;
   readonly onCancel: (interaction: StreamInteraction) => void;
   readonly hasNextPage: boolean;
   readonly loadMoreFailed: boolean;
@@ -50,35 +45,9 @@ export function InboxList({
   const groups = groupInteractions(interactions);
   return (
     <div style={listStyle}>
-      {groups.map((group) => {
-        const [first, ...rest] = group.items;
-        // A lone question in its own group renders as a bare card — grouping chrome
-        // would be noise; only a genuine multi-question group gets a section.
-        if (first !== undefined && rest.length === 0) {
-          return (
-            <InteractionCard
-              key={first.interaction_id}
-              interaction={first}
-              disabled={submittingId === first.interaction_id}
-              onSubmit={(answer) => {
-                onSubmit(first, answer);
-              }}
-              onCancel={() => {
-                onCancel(first);
-              }}
-            />
-          );
-        }
-        return (
-          <InteractionGroupSection
-            key={group.groupId}
-            group={group}
-            submittingId={submittingId}
-            onSubmit={onSubmit}
-            onCancel={onCancel}
-          />
-        );
-      })}
+      {groups.map((group) => (
+        <InboxGroup key={group.groupId} group={group} onCancel={onCancel} />
+      ))}
       {hasNextPage ? (
         <div style={groupStyle}>
           {loadMoreFailed ? (

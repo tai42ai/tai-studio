@@ -15,7 +15,7 @@
  *
  * A confirm dialog owns the mutation. The outcome renders through the shared
  * `FleetReloadReport`, the same report the System page's reload mounts. A failed request
- * surfaces loudly inside the dialog.
+ * surfaces loudly inside the dialog, or under the button once the dialog is gone.
  */
 import { apiRoutes, type FleetReloadResult, summarizeFleetReload } from '@tai42/api-client';
 import {
@@ -25,6 +25,10 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -37,6 +41,9 @@ import { configModeKey, envConfigKey, settingsSchemaKey } from './keys';
  */
 const RELOAD_ROUTE = apiRoutes.post_api_config_reload.path;
 
+/** The name the reload's report and failure carry. */
+const RELOAD_WRITE = 'reload';
+
 /**
  * The reload confirmation. Self-contained: it owns its mutation and is mounted only
  * while the operator confirms, so any close discards a prior error — a reopened dialog
@@ -46,9 +53,12 @@ const RELOAD_ROUTE = apiRoutes.post_api_config_reload.path;
  */
 function ReloadConfigDialog({
   onReloaded,
+  onFailed,
   onClose,
 }: {
   readonly onReloaded: (result: FleetReloadResult) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -61,6 +71,9 @@ function ReloadConfigDialog({
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       onReloaded(result);
     },
+    onError: (error) => {
+      onFailed({ error, scope: RELOAD_WRITE, about: 'reload the configuration' });
+    },
   });
 
   return (
@@ -70,7 +83,7 @@ function ReloadConfigDialog({
       pendingLabel="Reloading config"
       confirmVariant="primary"
       isPending={reload.isPending}
-      failure={{ error: reload.error, scope: 'reload' }}
+      failure={{ error: reload.error, scope: RELOAD_WRITE }}
       onConfirm={() => {
         reload.mutate();
       }}
@@ -96,10 +109,11 @@ export function ReloadConfigButton(): ReactNode {
   const ready = state.status === 'ready';
   const hide = ready && !canReload;
 
-  const [confirming, setConfirming] = useState(false);
-  // The last successful reload's per-worker report, kept so it persists after the
-  // dialog closes; cleared when a fresh reload opens.
-  const [lastReloaded, setLastReloaded] = useState<FleetReloadResult | null>(null);
+  const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
+  const { dialog } = dialogs;
+  const { ends, line: refusalLine } = useWriteLine(null);
+  // The newest landed reload, whose per-worker report stays once its dialog closes.
+  const [landed, setLanded] = useState<FleetReloadResult | null>(null);
 
   if (hide) return null;
 
@@ -110,30 +124,34 @@ export function ReloadConfigButton(): ReactNode {
           variant="primary"
           disabled={!canReload}
           onClick={() => {
-            setLastReloaded(null);
-            setConfirming(true);
+            ends.opened();
+            setLanded(null);
+            dialogs.open({ kind: 'reload' });
           }}
         >
           Reload configuration
         </Button>
       </div>
 
-      {lastReloaded !== null ? (
+      {landed === null ? null : (
         <FleetReloadReport
-          summary={summarizeFleetReload(lastReloaded, null)}
-          recycle={lastReloaded.recycle}
-          scope="reload"
+          summary={summarizeFleetReload(landed, null)}
+          recycle={landed.recycle}
+          scope={RELOAD_WRITE}
         />
-      ) : null}
+      )}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
-      {confirming ? (
+      {dialog !== null ? (
         <ReloadConfigDialog
+          key={dialogs.key}
           onReloaded={(result) => {
-            setLastReloaded(result);
-            setConfirming(false);
+            setLanded(result);
+            dialogs.close(dialog);
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
-            setConfirming(false);
+            dialogs.close(dialog);
           }}
         />
       ) : null}

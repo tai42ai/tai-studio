@@ -1,7 +1,8 @@
-import { type ApiClient, ApiConflictError, ApiError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { type ApiClient, ApiConflictError, ApiError, apiRoutes } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import { InteractionsPage } from './interactions';
 import {
@@ -15,54 +16,14 @@ import {
   pendingItem,
   renderInbox,
   renderWithProviders,
+  scopedProjection,
+  settle,
   type StreamChannel,
   stubClient,
 } from './test-utils';
 
-describe('TextAnswer — empty submit guard', () => {
-  it('keeps Submit disabled until the answer has non-whitespace content', async () => {
-    const user = userEvent.setup();
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({ interaction_id: 'q-text', format: 'text', prompt: 'Name?' }),
-    );
-
-    const submit = screen.getByRole('button', { name: 'Submit' });
-    // A one-shot interaction 409s once answered, so an empty/whitespace answer must
-    // never be submittable — the control is a textarea guarded on trimmed content.
-    expect(screen.getByLabelText('Your answer').tagName).toBe('TEXTAREA');
-    expect(submit).toBeDisabled();
-
-    await user.type(screen.getByLabelText('Your answer'), '   ');
-    expect(submit).toBeDisabled();
-
-    await user.type(screen.getByLabelText('Your answer'), 'Ada');
-    expect(submit).toBeEnabled();
-  });
-});
-
-describe('InteractionsPage — answer submission per format', () => {
-  it('text → answerInteraction(id, string)', async () => {
-    const user = userEvent.setup();
-    const answer = vi.fn().mockResolvedValue(undefined);
-    const { channel } = renderInbox(answer);
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({ interaction_id: 'q-text', format: 'text', prompt: 'Name?' }),
-    );
-
-    await user.type(screen.getByLabelText('Your answer'), 'Ada Lovelace');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-
-    await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-text', 'Ada Lovelace');
-    });
-  });
-
-  it('confirm → answerInteraction(id, boolean)', async () => {
+describe('InteractionsPage — answer submission', () => {
+  it('confirm → answerInteraction(id, { answer: boolean })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
@@ -75,122 +36,31 @@ describe('InteractionsPage — answer submission per format', () => {
     await user.click(screen.getByRole('button', { name: 'Yes' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-confirm', true);
+      expect(answer).toHaveBeenCalledWith('q-confirm', { answer: true });
     });
   });
 
-  it('select → answerInteraction(id, chosen value)', async () => {
+  it('free → answerInteraction(id, { answer_text: string })', async () => {
     const user = userEvent.setup();
     const answer = vi.fn().mockResolvedValue(undefined);
     const { channel } = renderInbox(answer);
     await emitFrame(
       channel,
       'interaction.add',
-      interactionJson({
-        interaction_id: 'q-select',
-        format: 'select',
-        prompt: 'Pick a colour',
-        format_payload: { options: ['red', 'green', 'blue'] },
-      }),
+      interactionJson({ interaction_id: 'q-free', format: 'free', prompt: 'What next?' }),
     );
 
-    await user.click(screen.getByRole('radio', { name: 'green' }));
+    await user.type(screen.getByLabelText('Your answer'), 'Run the tests');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-select', 'green');
+      expect(answer).toHaveBeenCalledWith('q-free', { answer_text: 'Run the tests' });
     });
   });
 
-  it('form → answerInteraction(id, built object)', async () => {
+  it("a 409 shows the server's text on the card", async () => {
     const user = userEvent.setup();
-    const answer = vi.fn().mockResolvedValue(undefined);
-    const { channel } = renderInbox(answer);
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-form',
-        format: 'form',
-        prompt: 'Fill this in',
-        format_payload: {
-          schema: {
-            type: 'object',
-            properties: { name: { type: 'string' } },
-            required: ['name'],
-          },
-        },
-      }),
-    );
-
-    await user.type(screen.getByLabelText('name'), 'Ada');
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-
-    await waitFor(() => {
-      expect(answer).toHaveBeenCalledWith('q-form', { name: 'Ada' });
-    });
-  });
-
-  it('a malformed select payload is a loud inline error, never a silent empty control', async () => {
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-bad',
-        format: 'select',
-        prompt: 'Pick',
-        format_payload: { options: 'not-an-array' },
-      }),
-    );
-
-    const malformed = screen.getByTestId('malformed-payload');
-    expect(malformed).toHaveAttribute('role', 'alert');
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
-  });
-
-  it('a malformed form payload (non-object schema) is a loud inline error, never a crash', async () => {
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-bad-form',
-        format: 'form',
-        prompt: 'Fill',
-        format_payload: { schema: 'x' },
-      }),
-    );
-
-    const malformed = screen.getByTestId('malformed-payload');
-    expect(malformed).toHaveAttribute('role', 'alert');
-    // No form control rendered from the bad schema, and no submit affordance.
-    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
-  });
-
-  it('a malformed external payload (non-string url) is a loud inline error, never a crash', async () => {
-    const { channel, container } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-bad-link',
-        format: 'external',
-        prompt: 'Authorise',
-        format_payload: { url: 42 },
-      }),
-    );
-
-    const malformed = screen.getByTestId('malformed-payload');
-    expect(malformed).toHaveAttribute('role', 'alert');
-    // No navigable anchor was built from the non-string url.
-    expect(container.querySelector('a')).toBeNull();
-  });
-
-  it('a 409 surfaces "already answered elsewhere", not a generic error', async () => {
-    const user = userEvent.setup();
-    const answer = vi.fn().mockRejectedValue(new ApiConflictError('duplicate answer'));
+    const answer = vi.fn().mockRejectedValue(new ApiConflictError('Interaction already answered'));
     const { channel } = renderInbox(answer);
     await emitFrame(
       channel,
@@ -200,9 +70,248 @@ describe('InteractionsPage — answer submission per format', () => {
 
     await user.click(screen.getByRole('button', { name: 'Yes' }));
 
-    expect(
-      await screen.findByText('This question was already answered elsewhere.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Interaction already answered')).toBeInTheDocument();
+  });
+});
+
+describe("InteractionsPage — what the session's grants offer", () => {
+  const OUTSIDE = 'Answering this question is outside your access.';
+  const READ = apiRoutes.get_api_interactions;
+
+  /** The inbox holding `item`, for a session admitting `routes`. */
+  async function renderFor(
+    routes: readonly { readonly path: string; readonly method: string }[],
+    item = pendingItem('q1', { question: 'Name?' }),
+  ): Promise<void> {
+    renderWithProviders(<InteractionsPage search={{}} />, {
+      client: stubClient({
+        channel: makeChannel(),
+        listInteractions: vi.fn().mockResolvedValue(interactionsPage([item])),
+      }),
+      projection: scopedProjection({
+        routes: routes.map(({ path, method }) => ({ path, methods: [method] })),
+      }),
+    });
+    await settle();
+  }
+
+  it('a session that only reads sees the question, a line for its answer and no cancel', async () => {
+    await renderFor([READ]);
+    expect(await screen.findByText('Name?')).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the answer alone is offered the answer', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_answer]);
+    expect(await screen.findByLabelText('Your answer')).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel question' })).not.toBeInTheDocument();
+  });
+
+  it('a session admitting the cancel alone is offered the cancel', async () => {
+    await renderFor([READ, apiRoutes.post_api_interactions_interaction_id_cancel]);
+    expect(await screen.findByRole('button', { name: 'Cancel question' })).toBeInTheDocument();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument();
+  });
+
+  it('a session that only reads keeps the link of an external question', async () => {
+    await renderFor(
+      [READ],
+      pendingItem('q1', {
+        answer_format: 'external',
+        format_payload: { url: 'https://example.com/sign' },
+      }),
+    );
+    const card = await screen.findByTestId('external-link');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', 'https://example.com/sign');
+    expect(screen.queryByText(OUTSIDE)).not.toBeInTheDocument();
+  });
+});
+
+describe('InteractionsPage — each card owns its answer', () => {
+  const refusal = 'Interaction already answered';
+
+  /** An answer stub where `q-a` waits on the test and every other id resolves. */
+  function answerHoldingA(): {
+    answer: Mock<ApiClient['answerInteraction']>;
+    refuseA: () => Promise<void>;
+  } {
+    let rejectA!: (error: Error) => void;
+    const heldA = new Promise<never>((_resolve, reject) => {
+      rejectA = reject;
+    });
+    const answer = vi.fn<ApiClient['answerInteraction']>((id) =>
+      id === 'q-a' ? heldA : Promise.resolve({ interaction_id: id, status: 'answered' }),
+    );
+    const refuseA = async (): Promise<void> => {
+      await act(async () => {
+        rejectA(new ApiConflictError('Interaction already answered'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+    return { answer, refuseA };
+  }
+
+  function card(id: string): HTMLElement {
+    const found = document.querySelector<HTMLElement>(`[data-interaction-id="${id}"]`);
+    if (found === null) throw new Error(`no card ${id}`);
+    return found;
+  }
+
+  function expectSending(id: string): void {
+    const inCard = within(card(id));
+    const pressed = inCard.getByRole('button', { name: 'Submitting…' });
+    expect(pressed).toHaveAttribute('aria-disabled', 'true');
+    expect(inCard.getByRole('button', { name: 'No' })).toBeDisabled();
+    expect(inCard.getByRole('button', { name: 'Cancel question' })).toBeDisabled();
+  }
+
+  function confirmJson(id: string, groupId: string): string {
+    return encodeInteraction({
+      interaction_id: id,
+      group_id: groupId,
+      answer_format: 'confirm',
+      question: `Proceed ${id}?`,
+      format_payload: {},
+      created_at: '2026-07-04T00:00:00Z',
+      timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
+    });
+  }
+
+  it('a sent answer in flight holds while another card is answered', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'g-q-a'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'g-q-b'));
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectSending('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer).toHaveBeenNthCalledWith(1, 'q-a', { answer: true });
+    expect(answer).toHaveBeenNthCalledWith(2, 'q-b', { answer: true });
+  });
+
+  it("a submit another card's own check blocks leaves a sent answer in flight", async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'g-q-a'));
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({
+        interaction_id: 'q-b',
+        format: 'form',
+        prompt: 'How many seats?',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { seats: { type: 'integer' } },
+            required: ['seats'],
+          },
+        },
+      }),
+    );
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectSending('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Submit' }));
+    expect(await within(card('q-b')).findByText('"seats" is required')).toBeInTheDocument();
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it('a sent answer in flight holds while another card of its group is answered', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    const group = screen.getByTestId('interaction-group');
+    expect(within(group).getAllByTestId('interaction-card')).toHaveLength(2);
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    expectSending('q-a');
+
+    await user.click(within(card('q-b')).getByRole('button', { name: 'Yes' }));
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(within(card('q-b')).queryByRole('alert')).not.toBeInTheDocument();
+    expect(answer).toHaveBeenCalledTimes(2);
+  });
+
+  it('a sent answer in flight and its refusal hold across collapsing its group', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    const header = screen.getByRole('button', { name: /Related questions/ });
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await user.click(header);
+    await user.click(header);
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+
+    await user.click(header);
+    await user.click(header);
+    expect(within(card('q-a')).getByText(refusal)).toBeInTheDocument();
+  });
+
+  it('a lone sent answer in flight holds when a sibling joins its group', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    expect(screen.queryByTestId('interaction-group')).not.toBeInTheDocument();
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+    expect(screen.getByTestId('interaction-group')).toBeInTheDocument();
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it('a sent answer in flight holds when its group falls to that one question', async () => {
+    const user = userEvent.setup();
+    const { answer, refuseA } = answerHoldingA();
+    const { channel } = renderInbox(answer);
+    await emitFrame(channel, 'interaction.add', confirmJson('q-a', 'run-1'));
+    await emitFrame(channel, 'interaction.add', confirmJson('q-b', 'run-1'));
+
+    await user.click(within(card('q-a')).getByRole('button', { name: 'Yes' }));
+    await emitFrame(channel, 'interaction.removed', idJson('q-b'));
+    expect(screen.queryByTestId('interaction-group')).not.toBeInTheDocument();
+    expectSending('q-a');
+
+    await refuseA();
+    expect(await within(card('q-a')).findByText(refusal)).toBeInTheDocument();
+    expect(answer).toHaveBeenCalledOnce();
   });
 });
 
@@ -259,7 +368,12 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     expect(cancel).not.toHaveBeenCalled();
 
     // The dialog's danger confirm reads "Withdraw question" — unambiguous beside the plain Cancel.
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel question' });
+    expect(
+      within(dialog).getByText(
+        "Withdraw this question without answering it? The ask ends unanswered: a run that asked it will not resume; a session's agent is told the question was withdrawn. This cannot be undone.",
+      ),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw question' }));
 
     await waitFor(() => {
@@ -338,6 +452,59 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('leaves the confirm opened since where a withdrawal lands after its dialog was cancelled', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    for (const id of ['q1', 'q2']) {
+      await emitFrame(
+        channel,
+        'interaction.add',
+        interactionJson({ interaction_id: id, format: 'text', prompt: 'Name?' }),
+      );
+    }
+    const [first, second] = screen.getAllByTestId('interaction-cancel');
+    if (first === undefined || second === undefined) throw new Error('expected two asks');
+    await user.click(first);
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Withdraw question' }),
+    );
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(second);
+
+    await withdraw.land({ interaction_id: 'q1', status: 'cancelled' });
+    expect(screen.getByRole('dialog', { name: 'Cancel question' })).toBeInTheDocument();
+  });
+
+  it('says a refused withdrawal under the header once its dialog is cancelled, until the next opens', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const withdraw = heldWrite();
+    const { channel } = renderWithCancel({ cancelInteraction: withdraw.write });
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({ interaction_id: 'q1', format: 'text', prompt: 'Name?' }),
+    );
+    const line =
+      'Could not withdraw the question: This question was already answered and can no longer be cancelled.';
+    const send = async () => {
+      await user.click(screen.getByTestId('interaction-cancel'));
+      await user.click(screen.getByRole('button', { name: 'Withdraw question' }));
+    };
+    await send();
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(line)).toBeNull();
+    await cancelDialog(screen.getByRole('dialog'));
+
+    await send();
+    await cancelDialog(screen.getByRole('dialog'));
+    await withdraw.refuse(new ApiConflictError('interaction already answered'));
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(screen.getByTestId('interaction-cancel'));
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
   it('closing the withdraw dialog dismisses it without hitting the cancel door', async () => {
     const user = userEvent.setup();
     const cancel = vi.fn().mockResolvedValue({ interaction_id: 'q1', status: 'cancelled' });
@@ -376,6 +543,7 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
         format_payload: {},
         created_at: '2026-07-04T00:00:00Z',
         timeout_at: '2026-07-04T00:05:00Z',
+        sensitive: false,
       });
     await emitFrame(channel, 'interaction.add', grouped('q1'));
     await emitFrame(channel, 'interaction.add', grouped('q2'));
@@ -390,68 +558,5 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     await waitFor(() => {
       expect(cancel).toHaveBeenCalledWith('q2');
     });
-  });
-});
-
-describe('InteractionsPage — caller-set control labels (the one wording catalogue)', () => {
-  it('select → draws wording.choice.label as the field label and picker placeholder, and wording.answer.submit on the button', async () => {
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-select',
-        format: 'select',
-        prompt: 'Pick',
-        format_payload: {
-          options: ['red', 'green', 'blue', 'black'],
-          wording: { choice: { label: 'Pick your colour' }, answer: { submit: 'Send pick' } },
-        },
-      }),
-    );
-    expect(screen.getByRole('combobox', { name: 'Pick your colour' })).toBeInTheDocument();
-    expect(screen.getByText('Pick your colour…')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send pick' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
-  });
-
-  it('confirm → draws wording.answer.confirm on the affirmative and wording.answer.decline on the negative', async () => {
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-confirm',
-        format: 'confirm',
-        prompt: 'Proceed?',
-        format_payload: { wording: { answer: { confirm: 'Approve', decline: 'No thanks' } } },
-      }),
-    );
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'No thanks' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'No' })).not.toBeInTheDocument();
-  });
-
-  it('text → draws wording.answer.reply_hint as the reply placeholder and wording.answer.submit on the button', async () => {
-    const { channel } = renderInbox();
-    await emitFrame(
-      channel,
-      'interaction.add',
-      interactionJson({
-        interaction_id: 'q-text',
-        format: 'text',
-        prompt: 'Name?',
-        format_payload: {
-          wording: { answer: { reply_hint: 'Type your full name', submit: 'Send answer' } },
-        },
-      }),
-    );
-    expect(screen.getByLabelText('Your answer')).toHaveAttribute(
-      'placeholder',
-      'Type your full name',
-    );
-    expect(screen.getByRole('button', { name: 'Send answer' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();
   });
 });

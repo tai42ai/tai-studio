@@ -2,9 +2,14 @@
  * The route form's in-form errors: the document's own constraints, each shown with its
  * field's display text, then the blank checks of the required text fields and the
  * overlap policy's cross-field rule. The form shows them inline and submits only when
- * none remain, so a value the server refuses is refused in-form first.
+ * none remain; the execution key is the server's to refuse.
  */
-import { type JsonSchema, type SchemaFormErrors, validateAgainstSchema } from '@tai42/studio-sdk';
+import {
+  type JsonSchema,
+  type SchemaFormErrors,
+  TARGET_NAME_REQUIRED,
+  validateAgainstSchema,
+} from '@tai42/studio-sdk';
 
 import { REPLY_TEXT_MEMBERS, replyTextPath } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
@@ -84,15 +89,7 @@ function routeNameError(value: RouteFormValue, editing: boolean): Record<string,
 /** The target-name blank check, scoped to the selected target variant. */
 function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<string, string> {
   if (target.target_kind === undefined || !isBlank(target.target_name)) return {};
-  return {
-    'target.target_name':
-      target.target_kind === 'tool' ? 'A tool name is required.' : 'An agent name is required.',
-  };
-}
-
-/** The execution-key blank check. */
-function executionKeyError(value: RouteFormValue): Record<string, string> {
-  return isBlank(value.execution_key) ? { execution_key: 'An execution key is required.' } : {};
+  return { 'target.target_name': TARGET_NAME_REQUIRED[target.target_kind] };
 }
 
 /** The channel-door blank checks: a channel and an identity are required. */
@@ -133,7 +130,6 @@ export function requiredFieldErrors(value: RouteFormValue, editing: boolean): Sc
   return {
     ...routeNameError(value, editing),
     ...targetNameError(value.target ?? {}),
-    ...executionKeyError(value),
     ...deliveryErrors(value.delivery ?? {}),
     ...overlapError(value.overlap ?? {}),
   };

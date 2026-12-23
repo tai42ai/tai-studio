@@ -1,12 +1,12 @@
-import type { ApiClient, SseFrame } from '@tai42/api-client';
+import type { ApiClient, Interaction, ParsedInteractionEvent } from '@tai42/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   add,
-  addData,
   answered,
   flush,
   iterate,
+  malformed,
   removed,
   renderStream,
   scriptedClient,
@@ -26,7 +26,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('interactions-stream — frame parsing, overlay and count', () => {
+describe('interactions-stream — events, overlay and count', () => {
   it('publishes the paged base seed, each item pending', async () => {
     const { result } = renderStream(scriptedClient([]), { seed: [seedItem('a')] });
     await flush();
@@ -38,6 +38,48 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     const { result } = renderStream(scriptedClient([add('b')]), { seed: [seedItem('a')] });
     await flush();
     expect(result.current.interactions.map((i) => i.interaction_id).sort()).toEqual(['a', 'b']);
+  });
+
+  it.each<[string, Partial<Interaction>]>([
+    [
+      'a free question with its structured payload',
+      { answer_format: 'free', question: 'Which one?', payload: { count: 7, names: ['a', 'b'] } },
+    ],
+    [
+      'its typed blocks',
+      {
+        answer_format: 'form',
+        wording: { malformed: false, value: { answer: { submit: 'Send' } } },
+        data: { malformed: false, value: { values: { name: 'Alice' }, options: {} } },
+        pages: { malformed: false, value: [] },
+        reactions: {
+          malformed: false,
+          value: { field_changed: ['name'], page_advanced: [], submitted: true, choices: [] },
+        },
+        media: [
+          {
+            malformed: false,
+            value: { kind: 'link', url: 'https://example.com', caption: null, filename: null },
+          },
+        ],
+      },
+    ],
+    [
+      'its malformed blocks, each with its reason',
+      {
+        answer_format: 'form',
+        wording: { malformed: true, reason: 'answer: expected object' },
+        data: { malformed: true, reason: 'values: expected record' },
+        pages: { malformed: true, reason: 'expected array' },
+        reactions: { malformed: true, reason: 'expected array' },
+        media: [{ malformed: true, reason: 'kind: invalid option' }],
+      },
+    ],
+  ])('publishes a live question whole: %s', async (_case, extra) => {
+    const { result } = renderStream(scriptedClient([add('a', undefined, extra)]), {});
+    await flush();
+    expect(result.current.error).toBeNull();
+    expect(result.current.interactions).toEqual([{ ...seedItem('a', extra), answered: false }]);
   });
 
   it('flips answered:true on interaction.answered for a seeded item', async () => {
@@ -129,14 +171,17 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     expect(result.current.count).toBeGreaterThanOrEqual(0);
   });
 
-  it('surfaces a malformed frame as an error instead of dropping it silently', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: 'not json' }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-  });
+  it.each(['interaction.add', 'interaction.answered', 'interaction.removed'])(
+    'surfaces a malformed %s frame as an error instead of dropping it silently',
+    async (event) => {
+      const { result } = renderStream(scriptedClient([malformed(event)]), {
+        seed: [seedItem('a')],
+      });
+      await flush();
+      expect(result.current.error?.message).toBe(`malformed interaction frame: ${event}`);
+      expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a']);
+    },
+  );
 
   it('preserves the answered flag when the same add is redelivered', async () => {
     const { result } = renderStream(scriptedClient([add('a'), answered('a'), add('a')]), {});
@@ -149,7 +194,7 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     // The server sends no removal for an answered card, so the client ages it out.
     // a is answered at t0; b arrives only AFTER the 10-minute retention window, and
     // its frame is the lazy tick on which the now-aged a is swept away (tombstoned).
-    async function* laterTick(): AsyncGenerator<SseFrame> {
+    async function* laterTick(): AsyncGenerator<ParsedInteractionEvent> {
       yield add('a');
       yield answered('a');
       // Suspend the OPEN connection past the retention window (no reconnect timer
@@ -157,7 +202,8 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
       await new Promise<void>((resolve) => setTimeout(resolve, 10 * 60 * 1000 + 1000));
       yield add('b');
     }
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockResolvedValueOnce(laterTick());
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
@@ -176,12 +222,13 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     // a is seeded (pending) AND answered on the tail; after the retention window a
     // sweeping tick tombstones it. A seed that still lists a (stale, pre-refetch)
     // must NOT bring the retired card back.
-    async function* laterTick(): AsyncGenerator<SseFrame> {
+    async function* laterTick(): AsyncGenerator<ParsedInteractionEvent> {
       yield answered('a');
       await new Promise<void>((resolve) => setTimeout(resolve, 10 * 60 * 1000 + 1000));
       yield add('b');
     }
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockResolvedValueOnce(laterTick());
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
@@ -199,12 +246,13 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     // WITHOUT it (the door never lists answered items). Promotion into the overlay
     // keeps it lingering exactly like a live-add card; the retention sweep then
     // ages it out uniformly.
-    async function* laterTick(): AsyncGenerator<SseFrame> {
+    async function* laterTick(): AsyncGenerator<ParsedInteractionEvent> {
       yield answered('a');
       await new Promise<void>((resolve) => setTimeout(resolve, 10 * 60 * 1000 + 1000));
       yield add('b');
     }
-    const stream = vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<SseFrame>>>();
+    const stream =
+      vi.fn<(signal?: AbortSignal) => Promise<AsyncGenerator<ParsedInteractionEvent>>>();
     stream.mockResolvedValueOnce(laterTick());
     stream.mockImplementation(() => Promise.resolve(iterate([])));
     const client = { streamInteractions: stream } as unknown as ApiClient;
@@ -244,7 +292,7 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
     // 201 interactions are added and answered on one connection (arrival order is
     // age order). The hard cap (200) keeps only the newest 200: the earliest is
     // evicted as the flood backstop, the latest is kept.
-    const frames: SseFrame[] = [];
+    const frames: ParsedInteractionEvent[] = [];
     for (let i = 0; i <= 200; i += 1) {
       const id = `i${String(i)}`;
       frames.push(add(id), answered(id));
@@ -259,156 +307,9 @@ describe('interactions-stream — frame parsing, overlay and count', () => {
   });
 
   it('clears a transient malformed-frame error on the next good frame', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: 'not json' }, add('a')]),
-      {},
-    );
+    const { result } = renderStream(scriptedClient([malformed('interaction.add'), add('a')]), {});
     await flush();
     expect(result.current.error).toBeNull();
     expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a']);
-  });
-
-  it('surfaces an add with an unknown answer_format as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([
-        { event: 'interaction.add', data: addData('a', { answer_format: 'bogus' }) },
-      ]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('accepts an add whose question is missing, normalizing it to an empty string', async () => {
-    // The schema declares question: z.string().default(''), whose default
-    // substitutes ONLY an absent/undefined value, so a MISSING question is valid
-    // and renders as ''.
-    const parsed = JSON.parse(addData('a')) as Record<string, unknown>;
-    delete parsed.question;
-    const missingQuestion = JSON.stringify(parsed);
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: missingQuestion }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeNull();
-    expect(result.current.interactions).toHaveLength(1);
-    expect(result.current.interactions[0]?.question).toBe('');
-  });
-
-  it('surfaces an add with a present null question as an error, not a blank card', async () => {
-    // The default substitutes only undefined, so a PRESENT null fails the schema
-    // and must surface as an error rather than a normalized blank card.
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { question: null }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('surfaces an add with a present non-string question as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { question: 123 }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('surfaces an add with a present non-object format_payload as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([
-        {
-          event: 'interaction.add',
-          data: addData('a', { answer_format: 'form', format_payload: 'oops' }),
-        },
-      ]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('surfaces an add with a non-string created_at as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { created_at: 12345 }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('carries an add frame media array through to the interaction, items unvalidated', async () => {
-    // media is z.array(z.unknown()).optional(): the array rides through; the items
-    // stay opaque here and are validated per item by the renderer.
-    const media = [
-      { kind: 'image', url: 'https://x/y.png' },
-      { kind: 'link', url: 'https://x', caption: 'Buy' },
-      'not-an-object',
-    ];
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { media }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeNull();
-    expect(result.current.interactions[0]?.media).toEqual(media);
-  });
-
-  it('reads media as null when the add frame omits it', async () => {
-    const { result } = renderStream(scriptedClient([add('a')]), {});
-    await flush();
-    expect(result.current.interactions[0]?.media).toBeNull();
-  });
-
-  it('surfaces an add with a present non-array media as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { media: 'oops' }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
-  });
-
-  it('carries the attribution fields through to the interaction when present', async () => {
-    const { result } = renderStream(
-      scriptedClient([
-        {
-          event: 'interaction.add',
-          data: addData('a', { recipient: 'wa:+15551234', origin: 'run-abc', audience: 'user-42' }),
-        },
-      ]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeNull();
-    expect(result.current.interactions[0]?.recipient).toBe('wa:+15551234');
-    expect(result.current.interactions[0]?.origin).toBe('run-abc');
-    expect(result.current.interactions[0]?.audience).toBe('user-42');
-  });
-
-  it('reads each attribution field as null when the add frame omits it', async () => {
-    const { result } = renderStream(scriptedClient([add('a')]), {});
-    await flush();
-    expect(result.current.interactions[0]?.recipient).toBeNull();
-    expect(result.current.interactions[0]?.origin).toBeNull();
-    expect(result.current.interactions[0]?.audience).toBeNull();
-  });
-
-  it('surfaces an add with a non-string attribution field as an error, not a blank card', async () => {
-    const { result } = renderStream(
-      scriptedClient([{ event: 'interaction.add', data: addData('a', { recipient: 7 }) }]),
-      {},
-    );
-    await flush();
-    expect(result.current.error).toBeInstanceOf(Error);
-    expect(result.current.interactions).toHaveLength(0);
   });
 });

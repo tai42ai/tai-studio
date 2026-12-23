@@ -6,6 +6,7 @@
 
 import type { ComponentType } from 'react';
 import { Context } from 'react';
+import { Provider } from 'react';
 import type { ReactNode } from 'react';
 
 // @public
@@ -166,12 +167,30 @@ export interface FormPageFields {
 }
 
 // @public
+export interface FormReadiness {
+    readonly hold: HoldFormReady;
+    readonly ready: boolean;
+}
+
+// @public
+export const FormReadyScope: Provider<HoldFormReady>;
+
+// @public
+export interface FormValueChange {
+    readonly changed: readonly string[];
+    readonly value: unknown;
+}
+
+// @public
 export interface FormValueUpdate {
     // (undocumented)
     readonly options: FormChoiceLists;
     // (undocumented)
     readonly values: Readonly<Record<string, unknown>>;
 }
+
+// @public
+export type HoldFormReady = () => () => void;
 
 // @public
 export function isArraySchema(schema: JsonSchema): boolean;
@@ -261,6 +280,13 @@ export type JsonSchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'obje
 // @public
 export class NoFiniteValueError extends Error {
     constructor();
+}
+
+// @public
+export interface OpenFormValue {
+    readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
+    readonly update: (update: FormValueUpdate) => void;
+    readonly value: unknown;
 }
 
 // @public
@@ -391,6 +417,12 @@ export interface TemplatedTextTemplateOption {
     readonly id: string;
     readonly label?: string;
 }
+
+// @public
+export function useFormReadiness(): FormReadiness;
+
+// @public
+export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): OpenFormValue;
 
 // @public
 export type UseTemplatedTextCatalog = () => TemplatedTextCatalog | undefined;

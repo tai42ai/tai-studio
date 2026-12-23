@@ -290,15 +290,21 @@ function fieldOpens(source: string): FieldOpen[] {
  * such sites in the repo. A new one reddens until someone reads it.
  */
 const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
-  'packages/features/agents/src/ComposeSpecFields.tsx':
-    'ErrorState on a failed read, MultiToolPicker / PresetSpecEditor / SubAgentComposer otherwise — all three are marked group, so neither branch claims the control id.',
   'packages/studio-sdk/src/components/execution-key-picker.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
-  'packages/features/connectors/src/pick-tools-step.tsx':
-    'One section per server: Skeleton while it reads, ErrorState on a failed read, else the SectionBody checkbox list, then the save outcome — the Field is marked group, so it claims no control id.',
+  'packages/features/connections/src/connect-body.tsx':
+    'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
-  'packages/features/interactions/src/renderers/select-answer.tsx':
+  'packages/features/manifest/src/mcp/mcp-entry-cards.tsx':
+    'The referenced key as code, or nothing, then OutsideAccessNote — no control, and the Field is marked group; the editable branch is SecretRefField, outside this Field.',
+  'packages/features/sessions/src/AgentField.tsx':
+    'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready SearchableSelect stands in a Field of its own.',
+  'packages/features/sessions/src/VersionField.tsx':
+    'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready Select stands in a Field of its own.',
+  'packages/features/states/src/DeclarationReadout.tsx':
+    'The subject kinds, the default kind and the retention as plain text — no control, and each Field is marked group; the schema stands in a Field of its own around BaseSchema.',
+  'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
     'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/named-list-picker.tsx':
     'ErrorState on a failed read, else a Select while one renders beside the MutedLine notes — group is branch-conditional.',
@@ -321,8 +327,8 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
  * The first nine spread `useFieldControl()` straight onto a labelable element
  * (`grep -rl useFieldControl` finds exactly those modules — `UploadDropZone` is
  * split out of `MediaField` for precisely this reason, so its hook call runs
- * inside the `Field`). The last one claims it THROUGH an inner control and is
- * listed with that reason:
+ * inside the `Field`). The others claim it THROUGH an inner control, each listed
+ * with that reason:
  *
  * - `TagsInput` renders the SDK's `TextInput`, which claims the id.
  */

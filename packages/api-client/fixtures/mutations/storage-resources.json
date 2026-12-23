@@ -1,3 +1,16 @@
 {
-  "resources": ["notes/todo.txt", "reports/2026-q2.csv", "welcome.md"]
+  "resources": [
+    {
+      "id": "notes/todo.txt",
+      "owner": "alice"
+    },
+    {
+      "id": "reports/2026-q2.csv",
+      "owner": "alice"
+    },
+    {
+      "id": "welcome.md",
+      "owner": "alice"
+    }
+  ]
 }

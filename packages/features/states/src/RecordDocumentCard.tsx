@@ -1,9 +1,11 @@
 /**
- * The document card: shows the subject's document (a `JsonTree`), offers Edit / Erase
- * on an existing record, drives create/edit through {@link DocumentEditor}, and hosts
- * the danger-confirm erase. Loading and read errors surface loudly in place.
+ * The document card: shows the subject's document (a `JsonTree`), offers Edit / Erase on an
+ * existing record and Create on a missing one, each where the caller's grant reaches its route,
+ * drives create/edit through {@link DocumentEditor}, and hosts the danger-confirm erase. A
+ * caller who may not save reads a line in the place of Edit or Create. Loading and read errors
+ * surface loudly in place.
  */
-import type { StateRecord, StateSubjectRef } from '@tai42/api-client';
+import { apiRoutes, type StateRecord, type StateSubjectRef } from '@tai42/api-client';
 import {
   Button,
   Card,
@@ -12,12 +14,90 @@ import {
   errorMessage,
   ErrorState,
   JsonTree,
+  OutsideAccessNote,
   Skeleton,
+  useCanWrite,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DocumentEditor } from './DocumentEditor';
 import type { StateRecordController } from './useStateRecord';
+
+const RECORD_SAVE = apiRoutes.put_api_states_name_records_target_kind_target_name_kind_key;
+const RECORD_ERASE = apiRoutes.delete_api_states_name_records_target_kind_target_name_kind_key;
+
+const CREATE_INVITE =
+  "Create a document — the form is seeded from the state's schema, so it validates before it is stored.";
+
+function SavingOutside(): ReactNode {
+  return (
+    <OutsideAccessNote>
+      Saving this record is outside your access — it is shown read-only.
+    </OutsideAccessNote>
+  );
+}
+
+interface SavedByCaller {
+  readonly rec: StateRecordController;
+  readonly canSave: boolean;
+}
+
+/** What is offered on a record that exists, while its editor is closed. */
+function RecordActs({ rec, canSave }: SavedByCaller): ReactNode {
+  const canErase = useCanWrite(RECORD_ERASE.path, RECORD_ERASE.method);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}>
+      {canSave ? (
+        <Button
+          type="button"
+          onClick={() => {
+            rec.setEditor({ mode: 'edit' });
+          }}
+        >
+          Edit
+        </Button>
+      ) : (
+        <SavingOutside />
+      )}
+      {canErase ? (
+        <Button
+          type="button"
+          variant="danger"
+          onClick={() => {
+            rec.setEraseOpen(true);
+          }}
+        >
+          Erase
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The place of a record not stored yet. */
+function MissingRecord({ rec, canSave }: SavedByCaller): ReactNode {
+  return (
+    <EmptyState
+      title="No record for this subject yet"
+      description={canSave ? CREATE_INVITE : undefined}
+      action={
+        canSave ? (
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
+              rec.setEditor({ mode: 'create' });
+            }}
+          >
+            Create
+          </Button>
+        ) : (
+          <SavingOutside />
+        )
+      }
+    />
+  );
+}
 
 export interface RecordDocumentCardProps {
   readonly subject: StateSubjectRef;
@@ -26,6 +106,7 @@ export interface RecordDocumentCardProps {
 
 export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): ReactNode {
   const { record, editor, recordQuery, detailQuery } = rec;
+  const canSave = useCanWrite(RECORD_SAVE.path, RECORD_SAVE.method);
   return (
     <>
       <Card>
@@ -40,31 +121,13 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
           >
             <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Document</h3>
             {record !== null && editor.mode === 'closed' ? (
-              <div style={{ display: 'flex', gap: 'var(--tai-space-2)' }}>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    rec.setEditor({ mode: 'edit' });
-                  }}
-                >
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  variant="danger"
-                  onClick={() => {
-                    rec.setEraseOpen(true);
-                  }}
-                >
-                  Erase
-                </Button>
-              </div>
+              <RecordActs rec={rec} canSave={canSave} />
             ) : null}
           </div>
 
           {recordQuery.isPending || detailQuery.isPending ? (
             <Skeleton height={160} />
-          ) : recordQuery.isError ? (
+          ) : recordQuery.isLoadingError ? (
             <ErrorState
               message={errorMessage(recordQuery.error)}
               onRetry={() => void recordQuery.refetch()}
@@ -76,28 +139,20 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
               pending={rec.saveMutation.isPending}
               error={rec.saveMutation.error}
               onCancel={() => {
+                // A closed editor keeps no verdict of its last save.
+                rec.saveMutation.reset();
                 rec.setEditor({ mode: 'closed' });
+              }}
+              onSubmitStart={() => {
+                // A submit starts with no verdict of an earlier save.
+                rec.saveMutation.reset();
               }}
               onSave={(data) => {
                 rec.saveMutation.mutate(data);
               }}
             />
           ) : record === null ? (
-            <EmptyState
-              title="No record for this subject yet"
-              description="Create a document — the form is seeded from the state's schema, so it validates before it is stored."
-              action={
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    rec.setEditor({ mode: 'create' });
-                  }}
-                >
-                  Create
-                </Button>
-              }
-            />
+            <MissingRecord rec={rec} canSave={canSave} />
           ) : (
             <>
               <JsonTree data={record.data} label="Record document" />
@@ -118,6 +173,7 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
           confirmLabel="Erase"
           pendingLabel="Erasing"
           confirmVariant="danger"
+          cancelDisabled={rec.eraseMutation.isPending}
           isPending={rec.eraseMutation.isPending}
           failure={{ error: rec.eraseMutation.error, scope: 'erase record' }}
           onConfirm={() => {

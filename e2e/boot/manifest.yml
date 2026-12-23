@@ -53,10 +53,22 @@ routers_modules:
   # create dialog draws an agent picker and a channel picker from these two reads;
   # without them both pickers show a "not found" error in place of their lists, and
   # the channel picker never offers the reference plugin's `synthetic` channel
-  # registered under `channel_modules` below. No agent plugin is loaded, so the
-  # agents read answers an empty list.
+  # registered under `channel_modules` below. No agent template is seeded, so the
+  # agents read answers an empty list; its `/api/agent-kinds` lists the kind loaded
+  # under `agents` below.
   - tai42_skeleton.routers.agents
   - tai42_skeleton.routers.channels
+  # Sessions (`/api/sessions*`) and the caller's limits (`/api/me/limits`, and an
+  # administrator's `/api/limits/{person}`): the sessions screens and the Members
+  # dialog's limits read them.
+  - tai42_skeleton.routers.sessions
+  - tai42_skeleton.routers.limits
+  # The media door (`POST /api/media`): a file sent with a session's input. The bytes go
+  # to the storage provider; this boot loads none, so an upload answers 503.
+  - tai42_skeleton.routers.media
+  # The sandbox's identity and policy (`GET /api/sandbox`): a session's network row
+  # reads the deployment's ceiling from it.
+  - tai42_skeleton.routers.sandbox
   - tai42_skeleton.routers.tools
   # The tool-metadata overlay (`/api/tool-meta`). The tools page GETs this on mount
   # to merge each tool's display name / folder / user tags / visibility over the
@@ -95,7 +107,9 @@ routers_modules:
   - tai42_skeleton.routers.backup
   - tai42_skeleton.routers.templates
   - tai42_skeleton.routers.manifest
-  - tai42_skeleton.routers.connectors
+  - tai42_skeleton.routers.connections
+  # The door registry (`/api/doors`): the nav's Doors group and the Doors page read it.
+  - tai42_skeleton.routers.doors
   - tai42_skeleton.routers.hooks
   # Background tool-runs (`/api/tool-runs*`). Every tool page's RunPanel drives this
   # surface: it renders a "Recent background runs" list that GETs
@@ -151,6 +165,10 @@ routers_modules:
   # the monitoring backend named under `monitoring_module` below. Listed before
   # `plugins` — the SPA catch-all stays LAST.
   - tai42_skeleton.routers.observability
+  # The runs index (`/api/runs*`). The Runs tab lists it and exports it; without this
+  # router both answer 404 and the tab shows an error in place of its table. Its rows
+  # live in the compose Postgres, where boot.sh seeds one per demo trace.
+  - tai42_skeleton.routers.runs
   - tai42_skeleton.routers.plugins
 
 # --- Task backend -----------------------------------------------------------
@@ -164,8 +182,9 @@ backend_module: tai42_backend_rq
 # --- Monitoring -------------------------------------------------------------
 # The seeded neutral monitoring backend: a real MonitoringWriter/MonitoringReader
 # over an in-memory store holding a deterministic trace dataset, so the
-# observability suite's live legs read real served capabilities, real runs, and
-# real recorded references through the production `/api/observability/*` routes.
+# observability suite's live legs read real traces and recorded references through the
+# production `/api/observability/*` routes. The runs the Runs tab lists
+# are the runs index's, which boot.sh seeds with a row per trace.
 # boot.sh installs the package into the skeleton env.
 monitoring_module: docs_demo_monitoring
 
@@ -184,6 +203,16 @@ extensions_modules:
 # route's drill-in. It reaches no medium; every send on it raises.
 channel_modules:
   - reference_plugin.channels
+
+# --- Agent kinds and sandbox ------------------------------------------------
+# The monorepo's scripted agent kind, `e2e-fake-kind`: it runs no model, so a session of
+# it opens, takes input and answers with no vendor account. Its sandbox is the
+# process-based provider beside it, which needs no container engine. boot.sh installs
+# the package holding both and sets the provider's root, ledger and isolation floor.
+agents:
+  - title: scripted-agent-kind
+    module: tai42_e2e_kinds.fake_kind
+sandbox_module: tai42_e2e_fixtures.sandbox_provider
 
 # --- Tools ------------------------------------------------------------------
 # The reference plugin's demo tools (studio_demo_echo has a custom panel;

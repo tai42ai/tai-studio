@@ -6,7 +6,13 @@
  * clicks). Shared by the create form and the save-version dialog.
  */
 import type { PresetExtensionElement } from '@tai42/api-client';
-import { errorMessage, ErrorState, ExtensionComboBuilder, useApi } from '@tai42/studio-sdk';
+import {
+  errorMessage,
+  ErrorState,
+  ExtensionComboBuilder,
+  useApi,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId } from 'react';
 
@@ -25,6 +31,7 @@ export function ExtensionsField({
 }): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: presetExtensionsKey, queryFn: () => api.listExtensions() });
+  useRegisterRefreshableRead(query);
   const labelId = useId();
   const descId = useId();
 
@@ -44,7 +51,7 @@ export function ExtensionsField({
       >
         Ordered extension sets applied to the preset tool.
       </span>
-      {query.isError ? (
+      {query.isLoadingError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <ExtensionComboBuilder
@@ -53,7 +60,7 @@ export function ExtensionsField({
           onChange={onChange}
           disabled={query.isPending}
           onValidityChange={onValidityChange}
-          availableReady={query.isSuccess}
+          availableReady={query.data !== undefined}
         />
       )}
     </div>

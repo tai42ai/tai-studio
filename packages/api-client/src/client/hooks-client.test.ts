@@ -136,9 +136,11 @@ function hookRecord(overrides: Record<string, unknown> = {}): Record<string, unk
   return {
     name: 'notify-on-event',
     topic: 'events.created',
-    tool: 'slack.post_message',
-    execution_key: 'svc-events',
-    execution_key_fingerprint: 'fp-events',
+    target_kind: 'tool',
+    target_name: 'slack.post_message',
+    owner: 'alice',
+    runs_as: 'svc-events',
+    runs_as_fingerprint: 'fp-events',
     ...overrides,
   };
 }
@@ -156,7 +158,7 @@ describe('hook listed-record contract', () => {
       }),
     );
     const out = await client.listHooks();
-    expect(out.items[0]?.execution_key).toBe('svc-events');
+    expect(out.items[0]?.runs_as).toBe('svc-events');
     expect(out.trigger_auth).toEqual({ 'events.created': 'verifier' });
   });
 
@@ -167,15 +169,29 @@ describe('hook listed-record contract', () => {
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
-  it('throws ApiSchemaError LOUDLY on a listed hook with no execution_key', async () => {
-    const { execution_key: _dropped, ...keyless } = hookRecord();
-    const { client } = harness(() => jsonResponse({ data: { items: [keyless], total: 1 } }));
+  it('parses a listed hook with no runs_as: it runs as its owner', async () => {
+    const { runs_as: _key, runs_as_fingerprint: _fingerprint, ...keyless } = hookRecord();
+    const { client } = harness(() =>
+      jsonResponse({ data: { items: [keyless], total: 1, trigger_auth: {}, topic_verifiers: {} } }),
+    );
+    const out = await client.listHooks();
+    expect(out.items[0]?.runs_as).toBeNull();
+    expect(out.items[0]?.owner).toBe('alice');
+  });
+
+  it('throws ApiSchemaError LOUDLY on a listed hook with no owner', async () => {
+    const { owner: _dropped, ...ownerless } = hookRecord();
+    const { client } = harness(() =>
+      jsonResponse({
+        data: { items: [ownerless], total: 1, trigger_auth: {}, topic_verifiers: {} },
+      }),
+    );
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
-  it('throws ApiSchemaError LOUDLY on a listed hook with an EMPTY execution_key', async () => {
+  it('throws ApiSchemaError LOUDLY on a listed hook with an EMPTY runs_as', async () => {
     const { client } = harness(() =>
-      jsonResponse({ data: { items: [hookRecord({ execution_key: '' })], total: 1 } }),
+      jsonResponse({ data: { items: [hookRecord({ runs_as: '' })], total: 1 } }),
     );
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
@@ -187,5 +203,39 @@ describe('hook listed-record contract', () => {
       }),
     );
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
+describe('hook sharing transport', () => {
+  it('shareHook POSTs whom the record is shared with', async () => {
+    const answer = { name: 'on alert', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareHook('on alert', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/on%20alert/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareHook POSTs no body', async () => {
+    const answer = { name: 'on alert', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareHook('on alert')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/on%20alert/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'on alert', shared_with: '*' } }),
+    );
+    await expect(client.shareHook('on alert', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareHook('on alert')).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

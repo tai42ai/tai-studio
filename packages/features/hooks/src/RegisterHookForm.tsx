@@ -1,29 +1,31 @@
 /**
  * Register / edit form: builds a {@link HookParams} and posts it to
- * `api.registerHook` (the documented upsert edit path). `name`, `topic`, `tool`
- * and the execution key are required; the optional `condition`, the four
- * door-contract jqs (`start_expr`/`cancel_expr`/`resume_expr`/`extras_expr`) and the
- * subject default to unset. The `tool_kwargs` textarea is parsed with `JSON.parse` — a parse
- * failure (or a non-object result) is a LOUD inline field error that blocks submit,
- * so no API call fires on bad input.
+ * `api.registerHook` (the documented upsert edit path). `name`, `topic` and the target
+ * (a tool, an agent or one of the caller's sessions; Tool on a blank form) are required,
+ * and the execution key is the server's to require; the optional `condition`, the target
+ * kind's jqs (a tool's four door-contract jqs, a session's start expression) and the
+ * subject default to unset. The kind's JSON field (a tool's arguments, or the input) is
+ * parsed with `JSON.parse` — a parse failure (or a non-object result) is a LOUD inline
+ * field error that blocks submit, so no API call fires on bad input; what was typed
+ * under another kind is kept for a switch back and not sent.
  *
  * Two modes on one form. With no `initial` it is the blank create form. With an
- * `initial` hook (the per-row Edit door) it starts prefilled and saves back over it;
- * in edit mode it is chrome-free (its host `Dialog` supplies the surface) and closes
- * via `onClose` on success. A register POST is an upsert: the form watches the full
+ * `initial` hook (the per-row Edit door) it starts prefilled, saves back over it and
+ * closes via `onClose` on success. Its host supplies the surface and the heading. A register POST is an upsert: the form watches the full
  * hooks list and shows an inline replace notice the moment the typed name hits
  * another hook (never the one being edited). A failed request surfaces loudly and
- * inline in an `ErrorState`.
+ * inline: under the control of the member it names while that control is on screen,
+ * else in an `ErrorState`.
  */
-import type { HookParams } from '@tai42/api-client';
+import { type HookParams, refusedFieldFromError } from '@tai42/api-client';
 import {
   boundExecutionKey,
   Button,
-  Card,
-  errorMessage,
   ErrorState,
-  Spinner,
+  placeRefusal,
   StateBindingSection,
+  type TargetKind,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
 
@@ -37,6 +39,22 @@ import { useHookFormData } from './useHookFormData';
 import { useHookFormFields } from './useHookFormFields';
 import { useRegisterHook } from './useRegisterHook';
 
+/** The request-body members whose control each target kind draws. */
+const MEMBERS_ON_SCREEN: Readonly<Record<TargetKind, readonly string[]>> = {
+  tool: [
+    'runs_as',
+    'target_name',
+    'tool_kwargs',
+    'condition',
+    'start_expr',
+    'cancel_expr',
+    'resume_expr',
+    'extras_expr',
+  ],
+  agent: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
+  session: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
+};
+
 export interface RegisterHookFormProps {
   /**
    * A hook to edit: the form starts prefilled from it and saves back over it.
@@ -48,46 +66,36 @@ export interface RegisterHookFormProps {
    * only in edit mode; a blank create form resets in place instead.
    */
   readonly onClose?: () => void;
+  /** Told each refusal, for the seat of a host whose dialog may be gone. */
+  readonly onFailed?: WriteLineEnds['failed'];
 }
 
-export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {}): ReactNode {
+export function RegisterHookForm({
+  initial,
+  onClose,
+  onFailed,
+}: RegisterHookFormProps = {}): ReactNode {
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
+  const kind = fields.target.target_kind;
   const data = useHookFormData({
-    tool: fields.tool,
+    target: fields.target,
     subjectOpen: fields.subjectOpen,
     stateBinding: fields.stateBinding,
   });
-  const mutation = useRegisterHook({ onClose, onReset: fields.reset });
 
   const trimmedName = fields.name.trim();
   const executionKey = boundExecutionKey(fields.executionKey, data.binding);
-  const missing = {
-    name: trimmedName === '',
-    topic: fields.topic.trim() === '',
-    tool: fields.tool.trim() === '',
-    executionKey: executionKey === '',
-  };
-  const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey);
-  // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
-  // the one being edited, whose own name saving back over is the point of the edit.
-  const replacesExisting =
-    trimmedName !== '' && trimmedName !== initial?.name && data.existingNames.has(trimmedName);
-
-  const onSubmit = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    fields.setSubmitted(true);
-    fields.setKwargsError(null);
-    fields.setSubjectError(null);
-    if (missing.name || missing.topic || missing.tool || missing.executionKey || unsatisfiable) {
-      return;
-    }
-    const result = buildHookParams({
+  /** What a submit of the form as it stands makes. */
+  const built = (targetKind: TargetKind): ReturnType<typeof buildHookParams> =>
+    buildHookParams({
       name: fields.name,
       topic: fields.topic,
-      tool: fields.tool,
+      targetKind,
+      targetName: fields.target.target_name ?? '',
       executionKey,
       toolKwargs: fields.toolKwargs,
+      input: fields.input,
       subjectTarget: fields.subjectTarget,
       subjectKind: fields.subjectKind,
       subjectKeyExpr: fields.subjectKeyExpr,
@@ -96,42 +104,86 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
       cancelExpr: fields.cancelExpr,
       resumeExpr: fields.resumeExpr,
       extrasExpr: fields.extrasExpr,
+      sessionStartExpr: fields.sessionStartExpr,
       stateBinding: fields.stateBinding,
     });
+  const mutation = useRegisterHook({
+    onClose,
+    onFailed,
+    onRegistered: (sent) => {
+      // A form edited while the create ran is the next hook's.
+      const now = kind === undefined ? undefined : built(kind);
+      if (now?.ok === true && JSON.stringify(now.params) === JSON.stringify(sent)) fields.reset();
+    },
+  });
+  const missing = {
+    name: trimmedName === '',
+    topic: fields.topic.trim() === '',
+    target: (fields.target.target_name ?? '') === '',
+  };
+  const unsatisfiable = fireGateUnsatisfiable(data.keysQuery, data.binding, executionKey ?? '');
+  const refusal = placeRefusal(
+    mutation.error,
+    refusedFieldFromError(mutation.error),
+    kind === undefined ? [] : MEMBERS_ON_SCREEN[kind],
+  );
+  // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
+  // the one being edited, whose own name saving back over is the point of the edit.
+  const replacesExisting =
+    trimmedName !== '' && trimmedName !== initial?.name && data.existingNames.has(trimmedName);
+
+  const onSubmit = (event: SyntheticEvent): void => {
+    event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
+    fields.setSubmitted(true);
+    fields.setKwargsError(null);
+    fields.setInputError(null);
+    fields.setSubjectError(null);
+    if (kind === undefined || missing.name || missing.topic || missing.target || unsatisfiable) {
+      return;
+    }
+    const result = built(kind);
     if (!result.ok) {
       if (result.field === 'kwargs') fields.setKwargsError(result.message);
+      else if (result.field === 'input') fields.setInputError(result.message);
       else fields.setSubjectError(result.message);
       return;
     }
     mutation.mutate(result.params);
   };
 
-  const form = (
+  return (
     <form
       aria-label={editing ? 'Edit hook' : 'Register hook'}
       onSubmit={onSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
     >
-      <HookFormReadNotices data={data} tool={fields.tool} />
+      <HookFormReadNotices data={data} target={fields.target} />
       <HookIdentityFields
         fields={fields}
         missing={missing}
+        refusal={refusal}
         replacesExisting={replacesExisting}
         trimmedName={trimmedName}
         keysQuery={data.keysQuery}
         toolsQuery={data.toolsQuery}
         toolDisplayNames={data.toolDisplayNames}
         toolDescriptions={data.toolDescriptions}
+        agentsQuery={data.agentsQuery}
+        sessionsQuery={data.sessionsQuery}
         binding={data.binding}
       />
       <HookSubjectSection
         fields={fields}
-        targetOptions={data.targetOptions}
+        targets={data.targets}
         templatedTextTemplates={data.templatedTextTemplates}
       />
       <HookConditionExprFields
         fields={fields}
+        kind={kind}
         templatedTextTemplates={data.templatedTextTemplates}
+        refusal={refusal}
       />
       <StateBindingSection
         inputInjections
@@ -140,30 +192,25 @@ export function RegisterHookForm({ initial, onClose }: RegisterHookFormProps = {
         onChange={fields.setStateBinding}
         {...data.stateBinding}
       />
-      {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
+      {refusal !== null && refusal.member === null ? (
+        <ErrorState message={refusal.message} />
+      ) : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
         {editing ? (
           <Button type="button" onClick={() => onClose?.()} disabled={mutation.isPending}>
             Cancel
           </Button>
         ) : null}
-        <Button type="submit" variant="primary" disabled={mutation.isPending || unsatisfiable}>
-          {mutation.isPending ? <Spinner label={editing ? 'Saving' : 'Registering'} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={unsatisfiable}
+          pending={mutation.isPending}
+          pendingLabel={editing ? 'Saving' : 'Registering'}
+        >
           {editing ? 'Save changes' : 'Register'}
         </Button>
       </div>
     </form>
-  );
-
-  // Edit mode renders chrome-free: the host `Dialog` supplies the panel and title.
-  if (editing) return form;
-
-  return (
-    <Card>
-      <h2 style={{ margin: '0 0 var(--tai-space-4)', fontSize: 'var(--tai-text-lg)' }}>
-        Register hook
-      </h2>
-      {form}
-    </Card>
   );
 }

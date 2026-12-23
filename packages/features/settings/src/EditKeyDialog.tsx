@@ -7,7 +7,14 @@
  * (the server checks sent scopes against the caller's own).
  */
 import type { ApiClient } from '@tai42/api-client';
-import { Button, Dialog, errorMessage, ErrorState, Spinner, useApi } from '@tai42/studio-sdk';
+import {
+  Button,
+  Dialog,
+  errorMessage,
+  ErrorState,
+  useApi,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -22,12 +29,15 @@ import { PolicySection } from './PolicySection';
 
 export function EditKeyDialog({
   payload,
+  onFailed,
   onClose,
   scopeIds,
   publicId,
   fullAccessAvailable,
 }: {
   readonly payload: KeyPayload;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
   readonly scopeIds: readonly string[];
   /** Whether the caller may grant Full access (the universal scope). */
@@ -62,9 +72,18 @@ export function EditKeyDialog({
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onClose();
     },
+    onError: (error) => {
+      onFailed({
+        error,
+        scope: 'save API key',
+        about: `save the API key of ${payload.user_id}`,
+      });
+    },
   });
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    mutation.reset();
     // A failed condition Test does NOT block save — the server re-validates at
     // enforcement; a non-blocking warning next to Save is the only signal.
     setFormError(null);
@@ -126,8 +145,13 @@ export function EditKeyDialog({
         <Button type="button" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" variant="primary" disabled={mutation.isPending} onClick={submit}>
-          {mutation.isPending ? <Spinner label="Saving" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={submit}
+          pending={mutation.isPending}
+          pendingLabel="Saving"
+        >
           Save
         </Button>
       </div>

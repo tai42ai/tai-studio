@@ -2,8 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApiClient } from './client';
+import { makeTransport } from './client/transport';
 import { ApiError, ApiSchemaError, ApiUnauthorizedError } from './errors';
-import { type ApiConfig, apiRequest, apiText, encodePathPart, encodeSegment } from './http';
+import {
+  type ApiConfig,
+  apiDownload,
+  apiRequest,
+  apiStream,
+  apiText,
+  apiUpload,
+  encodePathPart,
+  encodeSegment,
+} from './http';
 import { servedConstants } from './schemas';
 
 function textResponse(body: string, status = 200): Response {
@@ -68,11 +78,78 @@ describe('apiRequest', () => {
     );
   });
 
+  it('calls onUnauthorized once when a 401 answers a request that carried the token', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with the raise of an onUnauthorized that throws', async () => {
+    const raised = new Error('the handler failed');
+    const onUnauthorized = () => {
+      throw raised;
+    };
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBe(raised);
+  });
+
+  it('a 401 to a request that carried no token throws alone', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'nope' }, 401));
+    await expect(
+      apiRequest({ ...config(fetchImpl, null), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('a 401 to a request that carried an earlier token throws alone', async () => {
+    const onUnauthorized = vi.fn();
+    let token = 'earlier';
+    const fetchImpl = vi.fn(async () => {
+      token = 'current';
+      return jsonResponse({ error: 'nope' }, 401);
+    });
+    await expect(
+      apiRequest(
+        { getToken: () => token, fetch: fetchImpl, onUnauthorized },
+        '/api/x',
+        z.unknown(),
+      ),
+    ).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('a 403 does not call onUnauthorized', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: 'forbidden' }, 403));
+    await expect(
+      apiRequest({ ...config(fetchImpl), onUnauthorized }, '/api/x', z.unknown()),
+    ).rejects.toMatchObject({ name: 'ApiError', status: 403 });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
   it('throws ApiConflictError on 409 with the server message', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ error: 'already answered elsewhere' }, 409));
     await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
       name: 'ApiConflictError',
       message: 'already answered elsewhere',
+      code: undefined,
+    });
+  });
+
+  it('captures the optional error `code` of a 409 onto ApiConflictError', async () => {
+    const body = { error: 'a turn is running; close with force to stop it', code: 'close_refused' };
+    const fetchImpl = vi.fn(async () => jsonResponse(body, 409));
+    await expect(apiRequest(config(fetchImpl), '/api/x', z.unknown())).rejects.toMatchObject({
+      name: 'ApiConflictError',
+      message: body.error,
+      code: 'close_refused',
+      body,
     });
   });
 
@@ -179,6 +256,182 @@ describe('apiText', () => {
   });
 });
 
+/** A fetch that records each call as the `Request` the platform builds from it, so a test
+ *  reads the content type `fetch` derives from the body and not only the headers passed. */
+function recordingFetch(respond: () => Response) {
+  const requests: Request[] = [];
+  const fetchImpl = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+    const path = url instanceof Request ? url.url : url;
+    requests.push(new Request(new URL(path, 'http://host.test'), init));
+    return Promise.resolve(respond());
+  });
+  return { fetchImpl, requests };
+}
+
+function only(requests: Request[]): Request {
+  const [request, ...rest] = requests;
+  if (!request || rest.length > 0)
+    throw new Error(`expected one request, got ${String(requests.length)}`);
+  return request;
+}
+
+/** The refusals every sender throws typed: the response and the error it stands for. */
+const REFUSALS = [
+  { status: 401, name: 'ApiUnauthorizedError', body: { error: 'nope' }, fields: {} },
+  {
+    status: 409,
+    name: 'ApiConflictError',
+    body: { error: 'the session is closed', code: 'session_closed' },
+    fields: { message: 'the session is closed', code: 'session_closed' },
+  },
+  {
+    status: 413,
+    name: 'ApiError',
+    body: { error: 'the file exceeds the bound' },
+    fields: { message: 'the file exceeds the bound', status: 413 },
+  },
+] as const;
+
+describe('RequestOptions.accept', () => {
+  const senders = {
+    apiRequest: (c: ApiConfig, accept?: string) => apiRequest(c, '/api/x', z.number(), { accept }),
+    apiText: (c: ApiConfig, accept?: string) => apiText(c, '/api/x', { accept }),
+    apiDownload: (c: ApiConfig, accept?: string) => apiDownload(c, '/api/x', { accept }),
+    apiUpload: (c: ApiConfig, accept?: string) =>
+      apiUpload(c, '/api/x', z.number(), new FormData(), { accept }),
+  };
+
+  it.each(Object.entries(senders))('%s sends it, and no header without it', async (_name, send) => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await send(config(fetchImpl), 'application/json');
+    await send(config(fetchImpl));
+    expect(requests.map((request) => request.headers.get('accept'))).toEqual([
+      'application/json',
+      null,
+    ]);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(
+      apiRequest(config(fetchImpl), '/api/x', z.unknown(), { accept: 'application/json' }),
+    ).rejects.toMatchObject({ name, ...fields });
+  });
+});
+
+describe('a raw Blob body', () => {
+  const bytes = new Uint8Array([0, 255, 10]);
+
+  it.each([
+    ['application/x-tar', 'application/x-tar'],
+    ['', null],
+  ])('of type %j is sent byte for byte with the content type %j', async (type, contentType) => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 3 }));
+    const out = await apiRequest(config(fetchImpl), '/api/x', z.number(), {
+      method: 'PUT',
+      body: new Blob([bytes], { type }),
+    });
+    expect(out).toBe(3);
+    const request = only(requests);
+    expect(request.method).toBe('PUT');
+    expect(request.headers.get('content-type')).toBe(contentType);
+    expect(request.headers.get('x-api-key')).toBe('k');
+    expect(new Uint8Array(await request.arrayBuffer())).toEqual(bytes);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(
+      apiRequest(config(fetchImpl), '/api/x', z.unknown(), {
+        method: 'PUT',
+        body: new Blob([bytes]),
+      }),
+    ).rejects.toMatchObject({ name, ...fields });
+  });
+});
+
+describe('apiDownload', () => {
+  it('sends a JSON body with its content type, and neither without a body', async () => {
+    const { fetchImpl, requests } = recordingFetch(() => textResponse('document'));
+    const blob = await apiDownload(config(fetchImpl), '/api/x', {
+      method: 'POST',
+      body: { sections: ['a'] },
+    });
+    await apiDownload(config(fetchImpl), '/api/x');
+    expect(await blob.text()).toBe('document');
+    expect(requests.map((request) => request.headers.get('content-type'))).toEqual([
+      'application/json',
+      null,
+    ]);
+    expect(await requests[0]?.json()).toEqual({ sections: ['a'] });
+  });
+});
+
+describe('apiUpload', () => {
+  function form(): FormData {
+    const out = new FormData();
+    out.append('file', new File(['hello'], 'note.txt', { type: 'text/plain' }));
+    return out;
+  }
+
+  it('posts the file as multipart, with the auth header and no JSON content type', async () => {
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: { id: 'm1' } }));
+    const schema = z.object({ id: z.string() });
+    const out = await makeTransport(config(fetchImpl)).upload('/api/x', schema, form());
+    expect(out).toEqual({ id: 'm1' });
+    const request = only(requests);
+    expect(request.method).toBe('POST');
+    expect(request.headers.get('content-type')).toMatch(/^multipart\/form-data; boundary=/);
+    expect(request.headers.get('x-api-key')).toBe('k');
+    const file = (await request.formData()).get('file') as File;
+    expect(file.name).toBe('note.txt');
+    expect(file.type).toBe('text/plain');
+    expect(await file.text()).toBe('hello');
+  });
+
+  it('refuses an answer that misses its schema', async () => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse({ data: { id: 1 } }));
+    await expect(
+      apiUpload(config(fetchImpl), '/api/x', z.object({ id: z.string() }), form()),
+    ).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it.each(REFUSALS)('throws a $status answer as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(apiUpload(config(fetchImpl), '/api/x', z.unknown(), form())).rejects.toMatchObject(
+      { name, ...fields },
+    );
+  });
+
+  it('hands its signal to the fetch', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { fetchImpl, requests } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await apiUpload(config(fetchImpl), '/api/x', z.number(), form(), {
+      signal: controller.signal,
+    });
+    expect(only(requests).signal.aborted).toBe(true);
+  });
+
+  it('propagates what the config callbacks throw', async () => {
+    const refused = new Error('the key store is locked');
+    const getToken = () => {
+      throw refused;
+    };
+    const { fetchImpl } = recordingFetch(() => jsonResponse({ data: 1 }));
+    await expect(
+      apiUpload({ getToken, fetch: fetchImpl }, '/api/x', z.number(), form()),
+    ).rejects.toBe(refused);
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    const offline = new TypeError('fetch failed');
+    const failingFetch = vi.fn(() => Promise.reject(offline));
+    await expect(apiUpload(config(failingFetch), '/api/x', z.number(), form())).rejects.toBe(
+      offline,
+    );
+  });
+});
+
 describe('createApiClient', () => {
   it('carries the constants the contract serves beside its base url', () => {
     const client = createApiClient(config(vi.fn()));
@@ -275,9 +528,11 @@ describe('createApiClient', () => {
             {
               name: 'h',
               topic: 't',
-              tool: 'notify',
-              execution_key: 'svc-notify',
-              execution_key_fingerprint: 'fp-notify',
+              target_kind: 'tool',
+              target_name: 'notify',
+              owner: 'alice',
+              runs_as: 'svc-notify',
+              runs_as_fingerprint: 'fp-notify',
             },
           ],
           total: 1,
@@ -290,13 +545,13 @@ describe('createApiClient', () => {
     const out = await client.listHooks();
     expect(capturedUrl).toContain('/api/hooks');
     expect(capturedUrl).not.toContain('topic=');
-    // Optional fields default; `execution_key` does not. The door is a top-level map.
+    // Optional fields default. The door is a top-level map.
     expect(out.items[0]).toMatchObject({
       name: 'h',
       tool_kwargs: {},
       condition: null,
       start_expr: null,
-      execution_key: 'svc-notify',
+      runs_as: 'svc-notify',
     });
     expect(out.trigger_auth).toEqual({ t: 'public' });
   });
@@ -323,8 +578,9 @@ describe('createApiClient', () => {
     const out = await client.registerHook({
       name: 'h',
       topic: 't',
-      tool: 'notify',
-      execution_key: 'svc-notify',
+      target_kind: 'tool',
+      target_name: 'notify',
+      runs_as: 'svc-notify',
       tool_kwargs: { to: '#ops' },
       subject: null,
       condition: null,
@@ -334,8 +590,9 @@ describe('createApiClient', () => {
     expect(out).toEqual({ registered: true, name: 'h' });
     expect(capturedBody).toMatchObject({
       name: 'h',
-      tool: 'notify',
-      execution_key: 'svc-notify',
+      target_kind: 'tool',
+      target_name: 'notify',
+      runs_as: 'svc-notify',
     });
   });
 
@@ -394,10 +651,12 @@ describe('createApiClient', () => {
     expect(captured['x-api-key']).toBeUndefined();
   });
 
-  it('throws ApiUnauthorizedError when the stream opens with 401', async () => {
+  it('throws ApiUnauthorizedError and calls onUnauthorized when the stream opens with 401', async () => {
+    const onUnauthorized = vi.fn();
     const fetchImpl = vi.fn(async () => textResponse('', 401));
-    const client = createApiClient(config(fetchImpl));
+    const client = createApiClient({ ...config(fetchImpl), onUnauthorized });
     await expect(client.streamInteractions()).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it('throws ApiError when the stream opens with a non-ok status', async () => {
@@ -435,15 +694,29 @@ describe('createApiClient', () => {
     expect((err as ApiError).code).toBeUndefined();
   });
 
-  it('returns an iterator of parsed frames for a 200 SSE body', async () => {
+  it('returns an iterator of parsed events for a 200 SSE body', async () => {
     const fetchImpl = vi.fn(async () =>
-      sseResponse('event: interaction.add\ndata: {"interaction_id":"q1"}\n\n'),
+      sseResponse(
+        'id: 1-0\nevent: interaction.answered\ndata: {"interaction_id":"q1","group_id":"g1"}\n\n' +
+          'id: 2-0\nevent: interaction.answered\ndata: {}\n\n',
+      ),
     );
     const client = createApiClient(config(fetchImpl));
     const frames = await client.streamInteractions();
     const collected = [];
     for await (const frame of frames) collected.push(frame);
-    expect(collected).toEqual([{ event: 'interaction.add', data: '{"interaction_id":"q1"}' }]);
+    expect(collected).toEqual([
+      {
+        known: true,
+        id: '1-0',
+        event: { event: 'interaction.answered', data: { interaction_id: 'q1', group_id: 'g1' } },
+      },
+      {
+        known: false,
+        id: '2-0',
+        raw: { event: 'interaction.answered', data: '{}', id: '2-0' },
+      },
+    ]);
   });
 });
 
@@ -521,7 +794,10 @@ describe('stream cancellation (AbortSignal)', () => {
     const frames = await client.streamInteractions(controller.signal);
     const iter = frames[Symbol.asyncIterator]();
     const first = await iter.next();
-    expect(first.value).toEqual({ event: 'message', data: '{"interaction_id":"x"}' });
+    expect(first.value).toEqual({
+      known: false,
+      raw: { event: 'message', data: '{"interaction_id":"x"}' },
+    });
     controller.abort();
     // A cancelled stream must raise a typed AbortError, never end silently.
     await expect(iter.next()).rejects.toMatchObject({ name: 'AbortError' });
@@ -530,10 +806,10 @@ describe('stream cancellation (AbortSignal)', () => {
 
 // A representative endpoint asserting ApiError surfaces for a drifted response.
 describe('contract drift', () => {
-  it('surfaces a drifted providers response as ApiSchemaError', async () => {
+  it('surfaces a drifted connectors response as ApiSchemaError', async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ data: [{ id: 'x' }] })); // missing required fields
     const client = createApiClient(config(fetchImpl));
-    await expect(client.listProviders()).rejects.toBeInstanceOf(ApiSchemaError);
+    await expect(client.listConnectors()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   it('surfaces a drifted hook list (missing total) as ApiSchemaError', async () => {
@@ -575,5 +851,60 @@ describe('encodeSegment (single-segment id guard)', () => {
   it('encodes a numeric id to its digits (a version can never be unsafe)', () => {
     expect(encodeSegment(2)).toBe('2');
     expect(encodeSegment(0)).toBe('0');
+  });
+});
+
+describe('apiStream', () => {
+  const sse = () =>
+    new Response('id: 4\nevent: a\ndata: 1\n\nevent: b\ndata: 2\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+
+  it('yields the frames of an open sent with the auth header and no cursor', async () => {
+    const { fetchImpl, requests } = recordingFetch(sse);
+    const frames = [];
+    for await (const frame of await apiStream(config(fetchImpl), '/api/x')) frames.push(frame);
+    expect(frames).toEqual([
+      { id: '4', event: 'a', data: '1' },
+      { event: 'b', data: '2' },
+    ]);
+    const { headers } = only(requests);
+    expect(headers.get('accept')).toBe('text/event-stream');
+    expect(headers.get('x-api-key')).toBe('k');
+    expect(headers.get('content-type')).toBeNull();
+    expect(headers.get('last-event-id')).toBeNull();
+  });
+
+  it('sends the cursor as Last-Event-ID, and a distinct URL on every open', async () => {
+    const { fetchImpl, requests } = recordingFetch(sse);
+    await apiStream(config(fetchImpl), '/api/x', { lastEventId: '4' });
+    await apiStream(config(fetchImpl), '/api/x', { lastEventId: '4' });
+    expect(requests.map((request) => request.headers.get('last-event-id'))).toEqual(['4', '4']);
+    expect(new Set(requests.map((request) => request.url)).size).toBe(2);
+  });
+
+  it.each(REFUSALS)('throws a $status open as $name', async ({ status, name, body, fields }) => {
+    const { fetchImpl } = recordingFetch(() => jsonResponse(body, status));
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toMatchObject({ name, ...fields });
+  });
+
+  it('carries the delay a refused open names', async () => {
+    const { fetchImpl } = recordingFetch(
+      () =>
+        new Response(JSON.stringify({ error: 'reloading' }), {
+          status: 503,
+          headers: { 'Retry-After': '2' },
+        }),
+    );
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toMatchObject({
+      status: 503,
+      retryAfterSeconds: 2,
+    });
+  });
+
+  it('rejects with what the fetch raised', async () => {
+    const raised = new TypeError('network down');
+    const fetchImpl = vi.fn(() => Promise.reject(raised));
+    await expect(apiStream(config(fetchImpl), '/api/x')).rejects.toBe(raised);
   });
 });

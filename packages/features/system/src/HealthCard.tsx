@@ -1,6 +1,14 @@
 /** The operational health card: the plain-text `/health` skeleton endpoint read
  * through TanStack Query, surfaced as a Healthy badge, a loud error, or the raw body. */
-import { Badge, Card, errorMessage, ErrorState, Skeleton, useApi } from '@tai42/studio-sdk';
+import {
+  Badge,
+  Card,
+  errorMessage,
+  ErrorState,
+  Skeleton,
+  useApi,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -16,6 +24,7 @@ export function HealthCard(): ReactNode {
     queryKey: healthKey,
     queryFn: ({ signal }) => api.getHealth(signal),
   });
+  useRegisterRefreshableRead(health);
 
   return (
     <Card>
@@ -24,7 +33,7 @@ export function HealthCard(): ReactNode {
       </div>
       {health.isPending ? (
         <Skeleton width={96} height={22} />
-      ) : health.isError ? (
+      ) : health.isLoadingError ? (
         <ErrorState message={errorMessage(health.error)} onRetry={() => void health.refetch()} />
       ) : health.data === HEALTHY_BODY ? (
         <Badge variant="success">Healthy</Badge>

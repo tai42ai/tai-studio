@@ -22,12 +22,19 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
+  OutsideAccessNote,
   PageHeader,
   type PageProps,
+  type RefreshableRead,
   Skeleton,
-  Spinner,
   useApi,
   useBreakpoint,
+  useDetailFocus,
+  useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -37,7 +44,6 @@ import { ResourceBrowser } from './ResourceBrowser';
 import { monoStyle } from './storage-view';
 import { StorageDetail } from './StorageDetail';
 import { UploadDialog } from './UploadDialog';
-import { useDetailFocus } from './use-detail-focus';
 import { type StorageDoors, useStorageDoors } from './use-storage-doors';
 
 /** The page header every Storage state shares. */
@@ -70,15 +76,21 @@ function StorageBody({
   doors,
   search,
   onIdsLoaded,
+  lineEnds,
 }: {
   readonly info: StorageInfo;
   readonly doors: StorageDoors;
   readonly search: PageProps<'storage'>['search'];
   readonly onIdsLoaded: (ids: readonly string[]) => void;
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const selected = search.id;
-  const { listRef, setDetailHeading } = useDetailFocus(selected);
+  const { listRef, detailRef } = useDetailFocus(
+    selected,
+    (id) => `[aria-label="Open ${CSS.escape(id)}"]`,
+  );
   const list = doors.list;
   if (list === null) {
     return (
@@ -101,10 +113,12 @@ function StorageBody({
         <div className="tai-split-list" ref={listRef}>
           <ResourceBrowser
             door={list}
-            deleteDoor={doors.deleteDoor}
+            deleteDoor={doors.deleteDir}
+            canUpload={doors.upload !== null}
             selected={selected}
             committedQuery={search.q ?? ''}
             onIdsLoaded={onIdsLoaded}
+            lineEnds={lineEnds}
           />
         </div>
         <div className="tai-split-detail">
@@ -120,7 +134,8 @@ function StorageBody({
               id={selected}
               doors={doors}
               filter={filter}
-              headingRef={setDetailHeading}
+              headingRef={detailRef}
+              lineEnds={lineEnds}
             />
           ) : (
             <Card>
@@ -139,13 +154,17 @@ function StorageBody({
 function StorageHeader({
   doors,
   existingIds,
+  lineEnds,
 }: {
   readonly doors: StorageDoors | null;
   readonly existingIds: readonly string[];
+  /** The page's line of a refusal that lands once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const uploading = useOpenDialog<{ readonly kind: 'upload' }>();
+  const { dialog: uploadDialog } = uploading;
   const clearCache = useMutation({
     mutationFn: () => api.clearTemplatesCache(),
     onSuccess: () => {
@@ -168,9 +187,9 @@ function StorageHeader({
               onClick={() => {
                 clearCache.mutate();
               }}
-              disabled={clearCache.isPending}
+              pending={clearCache.isPending}
+              pendingLabel="Clearing cache"
             >
-              {clearCache.isPending ? <Spinner label="Clearing cache" /> : null}
               Clear cache
             </Button>
           </>
@@ -179,7 +198,8 @@ function StorageHeader({
           <Button
             variant="primary"
             onClick={() => {
-              setUploadOpen(true);
+              lineEnds.opened();
+              uploading.open({ kind: 'upload' });
             }}
           >
             Upload
@@ -191,12 +211,14 @@ function StorageHeader({
     <>
       <StorageTitle actions={actions} />
       {clearCache.isError ? <ErrorState message={errorMessage(clearCache.error)} /> : null}
-      {uploadOpen && upload !== null ? (
+      {uploadDialog !== null && upload !== null ? (
         <UploadDialog
+          key={uploading.key}
           door={upload}
           existingIds={existingIds}
+          onFailed={uploading.failureOfDialogAct(uploadDialog, lineEnds.failed)}
           onClose={() => {
-            setUploadOpen(false);
+            uploading.close(uploadDialog);
           }}
         />
       ) : null}
@@ -206,17 +228,35 @@ function StorageHeader({
 
 function PresentStorage({
   info,
+  infoRead,
   search,
 }: {
   readonly info: StorageInfo;
+  /** The info read, said on the page's line when its re-read fails. */
+  readonly infoRead: RefreshableRead;
   readonly search: PageProps<'storage'>['search'];
 }): ReactNode {
   const doors = useStorageDoors(info.surfaces);
   const [existingIds, setExistingIds] = useState<readonly string[]>([]);
+  // A write the server refused once its dialog is gone stands under the header, on the
+  // resource the person is on when it lands.
+  const { ends: lineEnds, line: refusalLine } = useWriteLine(search.id);
   return (
     <>
-      <StorageHeader doors={doors} existingIds={existingIds} />
-      <StorageBody info={info} doors={doors} search={search} onIdsLoaded={setExistingIds} />
+      <StorageHeader doors={doors} existingIds={existingIds} lineEnds={lineEnds} />
+      {doors.list !== null && doors.upload === null ? (
+        <OutsideAccessNote>Uploading is outside your access.</OutsideAccessNote>
+      ) : null}
+      {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      <FailedRefreshBoundary noun="storage" reads={[infoRead]}>
+        <StorageBody
+          info={info}
+          doors={doors}
+          search={search}
+          onIdsLoaded={setExistingIds}
+          lineEnds={lineEnds}
+        />
+      </FailedRefreshBoundary>
     </>
   );
 }
@@ -236,7 +276,7 @@ export function StoragePage({ search }: PageProps<'storage'>): ReactNode {
         <Skeleton height={96} />
       </>
     );
-  } else if (info.isError) {
+  } else if (info.isLoadingError) {
     body = (
       <>
         <StorageTitle />
@@ -247,25 +287,27 @@ export function StoragePage({ search }: PageProps<'storage'>): ReactNode {
     body = (
       <>
         <StorageTitle />
-        <Card>
-          <EmptyState
-            title="Storage needs a storage-provider plugin"
-            description="No installed plugin exposes a storage provider. Install one to browse, upload, and manage stored objects."
-            action={
-              <AppLink
-                to="marketplace"
-                search={{ kind: 'storage' }}
-                className="tai-btn tai-btn-secondary"
-              >
-                Browse marketplace
-              </AppLink>
-            }
-          />
-        </Card>
+        <FailedRefreshBoundary noun="storage" reads={[info]}>
+          <Card>
+            <EmptyState
+              title="Storage needs a storage-provider plugin"
+              description="No installed plugin exposes a storage provider. Install one to browse, upload, and manage stored objects."
+              action={
+                <AppLink
+                  to="marketplace"
+                  search={{ kind: 'storage' }}
+                  className="tai-btn tai-btn-secondary"
+                >
+                  Browse marketplace
+                </AppLink>
+              }
+            />
+          </Card>
+        </FailedRefreshBoundary>
       </>
     );
   } else {
-    body = <PresentStorage info={info.data} search={search} />;
+    body = <PresentStorage info={info.data} infoRead={info} search={search} />;
   }
 
   return (

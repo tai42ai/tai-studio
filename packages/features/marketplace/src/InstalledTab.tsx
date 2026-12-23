@@ -30,17 +30,19 @@ import {
   Skeleton,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
   useViewMode,
   ViewToggle,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { severityVariant, WarningBlock } from './advisories';
 import { type MarketplaceSearch, mergeSearch } from './filters';
 import { INSTALLED_VIEW_SURFACE, InstalledPlugins } from './installed-views';
 import { marketplaceAdvisoriesKey } from './keys';
+import type { UpgradeAll } from './use-upgrade-all';
 
 /** Badge tint per upgrade-all outcome. */
 const OUTCOME_VARIANT: Record<string, string> = {
@@ -121,10 +123,16 @@ function AdvisoriesBanner({
 const UPGRADE_ALL_NO_GRANT =
   'This session cannot upgrade plugins. Upgrading all needs administrator access to POST /api/marketplace/upgrade-all; ask an administrator to upgrade them.';
 
-export function InstalledTab({ search }: { readonly search: MarketplaceSearch }): ReactNode {
+export function InstalledTab({
+  search,
+  upgradeAll,
+}: {
+  readonly search: MarketplaceSearch;
+  /** The page's upgrade-all run, which outlives the tab. */
+  readonly upgradeAll: UpgradeAll;
+}): ReactNode {
   const api = useApi();
   const canUpgradeAll = useCanWrite(apiRoutes.post_api_marketplace_upgrade_all.path);
-  const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useViewMode(INSTALLED_VIEW_SURFACE);
   const installedQuery = useQuery({
     queryKey: installedMarketplacePluginsKey,
@@ -134,15 +142,8 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
     queryKey: marketplaceAdvisoriesKey,
     queryFn: ({ signal }) => api.getMarketplaceAdvisories(signal),
   });
-  const upgradeAllMutation = useMutation({
-    mutationFn: () => api.upgradeAllMarketplacePlugins(),
-    onSuccess: () => {
-      // The app pip-upgraded plugins and reloaded: tools, agents, extensions,
-      // the manifest — ANY server-derived cache — may now be stale. Invalidate
-      // the whole cache rather than a hand-picked subset.
-      void queryClient.invalidateQueries();
-    },
-  });
+  useRegisterRefreshableRead(installedQuery);
+  useRegisterRefreshableRead(advisoriesQuery);
 
   if (installedQuery.isPending) {
     return (
@@ -153,7 +154,7 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
       </div>
     );
   }
-  if (installedQuery.isError) {
+  if (installedQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(installedQuery.error)}
@@ -165,7 +166,7 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
   // The marketplace install store is unconfigured: an "Upgrade all" answered with a
   // 501 `marketplace-not-configured`. Disable the write and show the muted OFF note
   // instead of a red error. The installed/advisories reads stay 200-empty untouched.
-  const storeDisabled = isFeatureDisabled(upgradeAllMutation.error);
+  const storeDisabled = isFeatureDisabled(upgradeAll.error);
 
   const { installed } = installedQuery.data;
   if (installed.length === 0) {
@@ -187,7 +188,7 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
 
   return (
     <div className="tai-stack">
-      {advisoriesQuery.isError ? (
+      {advisoriesQuery.isLoadingError ? (
         <ErrorState
           message={errorMessage(advisoriesQuery.error)}
           onRetry={() => void advisoriesQuery.refetch()}
@@ -200,11 +201,13 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
         {canUpgradeAll ? (
           <Button
             onClick={() => {
-              upgradeAllMutation.mutate();
+              upgradeAll.mutate();
             }}
-            disabled={upgradeAllMutation.isPending || storeDisabled}
+            disabled={storeDisabled}
+            pending={upgradeAll.isPending}
+            pendingLabel="Upgrading"
           >
-            {upgradeAllMutation.isPending ? 'Upgrading…' : 'Upgrade all'}
+            Upgrade all
           </Button>
         ) : (
           <p role="status" className="tai-status" style={{ margin: 0 }}>
@@ -220,19 +223,17 @@ export function InstalledTab({ search }: { readonly search: MarketplaceSearch })
         </div>
       </div>
 
-      {upgradeAllMutation.isError ? (
+      {upgradeAll.isError ? (
         storeDisabled ? (
           <FeatureDisabled
             feature="Marketplace installs"
-            message={featureDisabledMessage(upgradeAllMutation.error)}
+            message={featureDisabledMessage(upgradeAll.error)}
           />
         ) : (
-          <WriteFailure error={upgradeAllMutation.error} scope="upgrade all" />
+          <WriteFailure error={upgradeAll.error} scope="upgrade all" />
         )
       ) : null}
-      {upgradeAllMutation.data !== undefined ? (
-        <UpgradeAllReadout result={upgradeAllMutation.data} />
-      ) : null}
+      {upgradeAll.data !== undefined ? <UpgradeAllReadout result={upgradeAll.data} /> : null}
 
       <InstalledPlugins installed={installed} search={search} mode={viewMode} />
     </div>

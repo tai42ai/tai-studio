@@ -1,8 +1,12 @@
 import type { ApiClient, SettingsSchema } from '@tai42/api-client';
 import type { SettingsTabProps } from '@tai42/studio-sdk';
-import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { reportHeading } from '@tai42/test-support';
+import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
+import { refocusWindow, reportHeading } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -32,11 +36,6 @@ function stubClient(methods: StubMethods): ApiClient {
 }
 
 const emptySchema = (): Promise<SettingsSchema> => Promise.resolve({ groups: [] });
-
-/** The load-pass state the page reads via `usePluginContributions`. */
-function hostState(status: PluginLoaderState['status']): PluginLoaderState {
-  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
-}
 
 // The registry and the host-state store are module singletons; reset both after
 // every case so a seeded plugin tab never leaks into another test.
@@ -137,6 +136,182 @@ describe('SettingsPage', () => {
   });
 });
 
+/** Every read named has been asked again. */
+async function allReadAgain(reads: readonly { mock: { calls: unknown[] } }[]): Promise<void> {
+  for (const read of reads) {
+    await waitFor(() => {
+      expect(read.mock.calls.length).toBeGreaterThan(1);
+    });
+  }
+}
+
+/** A schema of one class with one integer field, `port`. */
+function portSchema(): SettingsSchema {
+  return {
+    groups: [
+      {
+        name: 'AppSettings',
+        module: 'tai42_app.settings',
+        qualname: 'tai42_app.settings.AppSettings',
+        fields: [
+          {
+            name: 'port',
+            env_var: 'TAI_PORT',
+            accepted_env_vars: ['TAI_PORT'],
+            key_material: false,
+            reload_class: 'hot',
+            type: 'integer',
+            default: 8000,
+            required: false,
+            secret: false,
+            names_stored_refs: false,
+            description: null,
+            nested_group: null,
+            default_namespace_var: null,
+            value: 8000,
+            value_source: 'stored',
+          },
+        ],
+      },
+    ],
+  };
+}
+
+/** The refresh notices' messages in document order, once `count` of them show. */
+async function findRefreshNotices(count: number): Promise<HTMLElement[]> {
+  const pattern = /^Could not refresh settings: /;
+  await waitFor(() => {
+    expect(screen.getAllByText(pattern)).toHaveLength(count);
+  });
+  return screen.getAllByText(pattern);
+}
+
+describe('SettingsPage — a re-read', () => {
+  it('says one outage once over the Environment tab, its edits kept; its one Retry clears it and frees Save', async () => {
+    let down = false;
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new Error('bad gateway')) : Promise.resolve(value());
+    const getConfigMode = vi.fn(
+      read(() => ({ config_mode: 'env-file' as const, read_only: false })),
+    );
+    const getSettingsSchema = vi.fn(read(() => ({ groups: [] })));
+    const getEnvConfig = vi.fn(
+      read(() => ({ env: { KEY: 'value' }, secret_keys: [], deployment_keys: [] })),
+    );
+    const client = stubClient({ getConfigMode, getSettingsSchema, getEnvConfig });
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Environment' }));
+    await user.type(await screen.findByLabelText('Value of variable KEY'), 'x');
+    down = true;
+    refocusWindow();
+    await allReadAgain([getConfigMode, getSettingsSchema, getEnvConfig]);
+    const [notice] = await findRefreshNotices(1);
+    expect(notice).toHaveTextContent('bad gateway');
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+    expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
+    expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('valuex');
+    expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('keeps the Settings tab and its edits through a failed background re-read of the schema, said once above the content', async () => {
+    let down = false;
+    const getSettingsSchema = vi.fn(() =>
+      down ? Promise.reject(new Error('bad gateway')) : Promise.resolve(portSchema()),
+    );
+    const client = stubClient({
+      getConfigMode: vi.fn(() =>
+        Promise.resolve({ config_mode: 'env-file' as const, read_only: false }),
+      ),
+      getSettingsSchema,
+    });
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    const user = userEvent.setup();
+    const port = await screen.findByLabelText('port');
+    await user.clear(port);
+    await user.type(port, '9000');
+    down = true;
+    refocusWindow();
+    await allReadAgain([getSettingsSchema]);
+    const [notice] = await findRefreshNotices(1);
+    expect(notice).toHaveTextContent('bad gateway');
+    expect(screen.getByLabelText('port')).toHaveValue(9000);
+    expect(
+      notice?.compareDocumentPosition(screen.getByRole('heading', { name: 'AppSettings' })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('says above the Configuration card that the re-reads after "Reload configuration" failed, and Retry reads again', async () => {
+    let down = false;
+    const read =
+      <T,>(value: () => T) =>
+      (): Promise<T> =>
+        down ? Promise.reject(new Error('bad gateway')) : Promise.resolve(value());
+    const getConfigMode = vi.fn(
+      read(() => ({ config_mode: 'env-file' as const, read_only: false })),
+    );
+    const getSettingsSchema = vi.fn(read(() => ({ groups: [] })));
+    const getEnvConfig = vi.fn(
+      read(() => ({ env: { KEY: 'value' }, secret_keys: [], deployment_keys: [] })),
+    );
+    const client = {
+      getConfigMode,
+      getSettingsSchema,
+      getEnvConfig,
+      reloadConfig: vi.fn(() => {
+        down = true;
+        return Promise.resolve({
+          ok: true,
+          op: 'reload_config',
+          reachable: true,
+          local_only: false,
+          results: [],
+          error: null,
+          awaiting_respawn: [],
+          recycle: null,
+          roll_deferred: false,
+          roll_deferred_to: null,
+        });
+      }),
+    } as unknown as ApiClient;
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Environment' }));
+    await screen.findByLabelText('Value of variable KEY');
+    const reload = await screen.findByRole('button', { name: 'Reload configuration' });
+    await waitFor(() => {
+      expect(reload).toBeEnabled();
+    });
+    await user.click(reload);
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      within(dialog).getByRole('button', { name: 'Reload config' }),
+    );
+    await allReadAgain([getConfigMode, getSettingsSchema, getEnvConfig]);
+    const [pageNotice] = await findRefreshNotices(1);
+    expect(pageNotice).toHaveTextContent('bad gateway');
+    expect(
+      pageNotice?.compareDocumentPosition(screen.getByRole('heading', { name: 'Configuration' })),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByText('env-file')).toBeInTheDocument();
+    expect(screen.getByLabelText('Value of variable KEY')).toHaveValue('value');
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    });
+  });
+});
+
 describe('SettingsPage — the reports of several writes', () => {
   const AWAITING_HEADING = '1 worker has settings it has not applied';
   const awaiting = [{ name: 'worker-2', keys: ['K'] }];
@@ -201,7 +376,15 @@ describe('SettingsPage plugin tabs', () => {
       getSettingsSchema: vi.fn(emptySchema),
     });
 
-  const CORE_LABELS = ['Settings', 'Environment', 'Profiles', 'API keys', 'Backup', 'Roles'];
+  const CORE_LABELS = [
+    'Settings',
+    'Environment',
+    'Profiles',
+    'API keys',
+    'Service principals',
+    'Backup',
+    'Roles',
+  ];
 
   it('renders a contributed tab after the core tabs once the load pass is ready', async () => {
     await loadPlugin(
@@ -217,7 +400,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -238,7 +421,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -273,7 +456,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage search={{}} />, {
@@ -322,7 +505,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -354,7 +537,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -388,7 +571,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     renderWithProviders(<SettingsPage search={{}} />, {
       client: modeClient(),
@@ -414,7 +597,7 @@ describe('SettingsPage plugin tabs', () => {
       },
       NO_HOST_INPUTS,
     );
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
 
     // React logs a handled boundary error to console.error; silence that one line.
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -479,9 +662,23 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     });
     await screen.findByText('env-file');
 
-    for (const label of ['Settings', 'Environment', 'API keys', 'Backup']) {
+    for (const label of ['Settings', 'Environment', 'API keys', 'Service principals', 'Backup']) {
       expect(screen.getByRole('tab', { name: label })).toBeInTheDocument();
     }
+  });
+
+  it('places Service principals right after API keys for a caller reaching the principals listing', async () => {
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: visibilityClient(),
+      projection: scopedProjection({
+        routes: [{ path: '/api/auth/principals', methods: ['GET'] }],
+      }),
+    });
+    await screen.findByRole('tab', { name: 'API keys' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'API keys',
+      'Service principals',
+    ]);
   });
 
   it('a projection reaching /api/config shows Settings + Environment but not Backup or Profiles', async () => {
@@ -639,7 +836,7 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     // mode card renders, and only the always-on API keys tab remains.
     expect(screen.queryByText('env-file')).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'API keys' })).toBeInTheDocument();
-    for (const label of ['Settings', 'Environment', 'Backup']) {
+    for (const label of ['Settings', 'Environment', 'Service principals', 'Backup']) {
       expect(screen.queryByRole('tab', { name: label })).not.toBeInTheDocument();
     }
   });

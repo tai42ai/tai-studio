@@ -1,25 +1,24 @@
 /** TanStack Query keys for the agents feature. */
 
-/** The full registered-agents list (`GET /api/agents`), shared with the route form. */
-export { agentsListKey } from '@tai42/studio-sdk';
-
-/** The authorable subset (`GET /api/agents/spec-runnable`) — the compose base picker. */
-export const specRunnableAgentsKey = ['agents', 'spec-runnable'] as const;
-
 /**
- * The default preset list (`GET /api/presets`) the authored-agents list derives
- * from (rows whose `base_tool` is an agent-tool). Namespaced under `agents` so it
- * never collides with the presets feature's own keys — features don't share keys.
+ * The agents list, the installed kinds, a template's version history, the caller's limits and
+ * the sandbox's resolved policy, each read by other features too.
  */
-export const authoredPresetsKey = ['agents', 'authored', 'presets'] as const;
+export {
+  agentKindsKey,
+  agentsListKey,
+  agentVersionsKey,
+  myLimitsKey,
+  sandboxKey,
+} from '@tai42/studio-sdk';
 
-/** The tool universe (`GET /api/tools`) feeding the compose pickers. */
-export const authoredToolsKey = ['agents', 'authored', 'tools'] as const;
-
-/** Per-tool native tags (`GET /api/tools/tags`) feeding the ToolPicker grouping. */
-export const authoredToolTagsKey = ['agents', 'authored', 'tool-tags'] as const;
-
-/** One authored agent's detail (`GET /api/presets/{name}`) — its baked spec keys. */
-export function authoredPresetKey(name: string): readonly ['agents', 'authored', 'preset', string] {
-  return ['agents', 'authored', 'preset', name];
+/** One template's active version (`GET /api/agents/{name}`). */
+export function agentTemplateKey(name: string) {
+  return ['agents', 'template', name] as const;
 }
+
+/** The installed skills a template may name (`GET /api/skills`). */
+export const installedSkillsKey = ['agents', 'skills'] as const;
+
+/** The deployment's template defaults (`GET /api/agent-defaults`). */
+export const agentDefaultsKey = ['agents', 'defaults'] as const;

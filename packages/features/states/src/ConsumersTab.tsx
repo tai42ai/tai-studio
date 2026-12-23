@@ -1,10 +1,10 @@
 /**
- * The Consumers tab: everything that binds this state — hooks, schedules, agents,
- * presets and a consumer plugin's own kinds — read from the union of registered
+ * The Consumers tab: everything that binds this state — hooks, schedules, presets
+ * and a consumer plugin's own kinds — read from the union of registered
  * listers (`GET /api/states/{name}/consumers`). A consumer whose FAMILY cannot be
  * listed on this deployment (e.g. no scheduling backend) is surfaced as a muted line,
  * never swallowed. A bound consumer with a link opens its own screen: a feature token
- * (hooks / scheduling / agents / presets) navigates in-shell, a plugin path opens the
+ * (hooks / scheduling / presets) navigates in-shell, a plugin path opens the
  * plugin's screen.
  */
 import type { ConsumerRow, StateDetail } from '@tai42/api-client';
@@ -19,6 +19,7 @@ import {
   isFeatureDisabled,
   type RouteSearch,
   type RouteToken,
+  ScrollRegion,
   Skeleton,
   Table,
   TBody,
@@ -34,10 +35,11 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 
 import { stateConsumersKey } from './keys';
+import { useRegisterStatesRead } from './useRegisterStatesRead';
 
-/** The feature tokens a consumer link may target in-shell (hooks / scheduling / agents,
- * plus presets for a preset whose fixed tool names include a `state_*` builtin). */
-const LINK_TOKENS: ReadonlySet<string> = new Set(['hooks', 'scheduling', 'agents', 'presets']);
+/** The feature tokens a consumer link may target in-shell (hooks / scheduling, plus
+ * presets for a preset whose fixed tool names include a `state_*` builtin). */
+const LINK_TOKENS: ReadonlySet<string> = new Set(['hooks', 'scheduling', 'presets']);
 
 /** Split a plugin path `<pluginId>/<pagePath>` (a leading `/plugins/` is tolerated). */
 function splitPluginPath(raw: string): { pluginId: string; pagePath: string } | null {
@@ -56,6 +58,7 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
     queryKey: stateConsumersKey(state.name),
     queryFn: ({ signal }) => api.stateConsumers(state.name, signal),
   });
+  useRegisterStatesRead(query);
 
   if (query.isError && isFeatureDisabled(query.error)) {
     return <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />;
@@ -84,7 +87,7 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
   };
 
   if (query.isPending) return <Skeleton height={160} />;
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -112,42 +115,44 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
           description="No consumer reads or writes this state yet."
         />
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Kind</TH>
-              <TH>Name</TH>
-              <TH>Detail</TH>
-              <TH>Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {bound.map((row, index) => (
-              <TR key={`${row.kind}:${row.name ?? ''}:${index.toString()}`}>
-                <TD>
-                  <Badge variant="neutral">{row.kind}</Badge>
-                </TD>
-                <TD>{row.name ?? '—'}</TD>
-                <TD>{row.detail ?? '—'}</TD>
-                <TD>
-                  {canOpen(row) ? (
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        openLink(row);
-                      }}
-                      aria-label={`Open ${row.kind} ${row.name ?? ''}`.trim()}
-                    >
-                      Open
-                    </Button>
-                  ) : (
-                    '—'
-                  )}
-                </TD>
+        <ScrollRegion label="Consumers">
+          <Table>
+            <THead>
+              <TR>
+                <TH>Kind</TH>
+                <TH>Name</TH>
+                <TH>Detail</TH>
+                <TH>Actions</TH>
               </TR>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {bound.map((row, index) => (
+                <TR key={`${row.kind}:${row.name ?? ''}:${index.toString()}`}>
+                  <TD>
+                    <Badge variant="neutral">{row.kind}</Badge>
+                  </TD>
+                  <TD>{row.name ?? '—'}</TD>
+                  <TD>{row.detail ?? '—'}</TD>
+                  <TD>
+                    {canOpen(row) ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          openLink(row);
+                        }}
+                        aria-label={`Open ${row.kind} ${row.name ?? ''}`.trim()}
+                      >
+                        Open
+                      </Button>
+                    ) : (
+                      '—'
+                    )}
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </ScrollRegion>
       )}
     </div>
   );

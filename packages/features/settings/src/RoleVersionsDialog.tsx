@@ -6,8 +6,9 @@
  *  - the panel's Rollback confirm calls `POST /api/auth/roles/{name}/rollback`.
  *
  * Rollback invalidates BOTH this role's versions key AND the role list, so the
- * active version and the grant editor stay in sync. Rollback errors surface loudly
- * inside the panel's confirm dialog — never swallowed.
+ * active version and the grant editor stay in sync. A refused rollback is shown in the
+ * panel's confirm, above the panel once the confirm is gone, and on the page once this
+ * dialog is.
  *
  * History is a READ surface; `readOnly` hides the per-row Rollback (the reserved
  * admin role has no editable history, so it is opened read-only).
@@ -23,23 +24,30 @@ import {
   useApi,
   type VersionHistoryEntry,
   VersionHistoryPanel,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 
 import { rolesKey, roleVersionsKey } from './keys';
+import { useNestedWriteLine } from './use-nested-write-line';
 
 export function RoleVersionsDialog({
   name,
   readOnly = false,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
   readonly readOnly?: boolean;
+  /** Told every refused rollback. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
 
   const versionsQuery = useQuery({
     queryKey: roleVersionsKey(name),
@@ -72,7 +80,7 @@ export function RoleVersionsDialog({
         <Skeleton height={32} />
       </div>
     );
-  } else if (versionsQuery.isError) {
+  } else if (versionsQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(versionsQuery.error)}
@@ -93,11 +101,11 @@ export function RoleVersionsDialog({
       <VersionHistoryPanel
         versions={entries}
         readOnly={readOnly}
-        onRollback={(version) => {
-          rollback.mutate(version);
+        record={`role ${name}`}
+        onRollback={async (version) => {
+          await rollback.mutateAsync(version);
         }}
-        rollbackPending={rollback.isPending}
-        rollbackError={rollback.isError ? errorMessage(rollback.error) : undefined}
+        lineEnds={lineEnds}
         rollbackConfirmDescription="Rollback re-points this role immediately — every holder follows on their very next request."
       />
     );
@@ -106,12 +114,14 @@ export function RoleVersionsDialog({
   return (
     <Dialog
       title={`Role versions — ${name}`}
+      refreshReads={[versionsQuery]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-5)' }}>
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
         {body}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

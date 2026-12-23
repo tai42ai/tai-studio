@@ -14,8 +14,7 @@
  *
  * The predicate DUCK-TYPES the error (a numeric `status` / string `code`) rather
  * than `instanceof ApiError`: this package is the leaf of the plugin boundary and
- * must not import `@tai42/api-client` at runtime — the same reason `useSse` matches
- * `ApiUnauthorizedError` by name.
+ * must not import `@tai42/api-client` at runtime.
  */
 import type { ReactNode } from 'react';
 

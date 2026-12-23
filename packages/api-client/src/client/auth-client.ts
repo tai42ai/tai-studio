@@ -244,10 +244,13 @@ function principalMethods(t: Transport) {
       display_name: string;
       role: string;
     }) => req(apiRoutes.post_api_auth_principals.path, s.principal, { method: 'POST', body }),
-    // Update a principal's display name and/or `disabled` flag (omit-means-keep;
+    // Update a principal's display name, `disabled` flag and/or role (omit-means-keep;
     // an all-absent body is a loud 400). Disabling turns off every credential the
-    // principal owns.
-    updatePrincipal: (userId: string, body: { display_name?: string; disabled?: boolean }) =>
+    // principal owns; a role is written through the one role assignment.
+    updatePrincipal: (
+      userId: string,
+      body: { display_name?: string; disabled?: boolean; role?: string },
+    ) =>
       req(
         buildPath(apiRoutes.put_api_auth_principals_user_id.path, { user_id: userId }),
         s.principal,

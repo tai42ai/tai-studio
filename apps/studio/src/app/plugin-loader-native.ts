@@ -14,9 +14,11 @@ export const nativeImport: ImportModule = (url) => import(/* @vite-ignore */ url
  * same-origin response is SRI-eligible with no `crossorigin`, so a byte mismatch
  * fails the integrity check and fires `error`, which rejects loudly. The link is
  * appended synchronously so its styles are in the cascade before the plugin's JS
- * imports and any contributed component renders.
+ * imports and any contributed component renders. An abort before it loads removes the
+ * link and rejects with the signal's reason, so a stylesheet that lands late applies
+ * nothing.
  */
-export const nativeLoadStylesheet: LoadStylesheet = (url, integrity) =>
+export const nativeLoadStylesheet: LoadStylesheet = (url, integrity, signal) =>
   new Promise((resolve, reject) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -25,9 +27,15 @@ export const nativeLoadStylesheet: LoadStylesheet = (url, integrity) =>
     const remove = (): void => {
       link.remove();
     };
+    const onAbort = (): void => {
+      link.remove();
+      reject(signal.reason as Error);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
     link.addEventListener(
       'load',
       () => {
+        signal.removeEventListener('abort', onAbort);
         resolve(remove);
       },
       { once: true },
@@ -35,6 +43,7 @@ export const nativeLoadStylesheet: LoadStylesheet = (url, integrity) =>
     link.addEventListener(
       'error',
       () => {
+        signal.removeEventListener('abort', onAbort);
         link.remove();
         reject(new Error(`stylesheet failed to load (fetch or integrity): ${url}`));
       },

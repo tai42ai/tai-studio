@@ -76,12 +76,12 @@ describe('navigation', () => {
     const nav = makeNav();
     wrap(
       nav,
-      <AppLink to="connectors" search={{ connection: 'c1' }}>
+      <AppLink to="connections" search={{ connection: 'c1' }}>
         Open
       </AppLink>,
     );
     const link = screen.getByRole('link', { name: 'Open' });
-    expect(link).toHaveAttribute('href', '/connectors?connection=c1');
+    expect(link).toHaveAttribute('href', '/connections?connection=c1');
   });
 
   it('AppLink forwards aria-current onto the real anchor', () => {
@@ -110,6 +110,39 @@ describe('navigation', () => {
     expect(nav.navigate).not.toHaveBeenCalled();
     // The default is NOT prevented, so the browser performs the real navigation.
     expect(prevented).toBe(false);
+  });
+
+  it("AppLink runs the consumer's onClick before the transition", async () => {
+    const nav = makeNav();
+    const onClick = vi.fn(() => {
+      expect(nav.navigate).not.toHaveBeenCalled();
+    });
+    wrap(
+      nav,
+      <AppLink to="settings" onClick={onClick}>
+        Settings
+      </AppLink>,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(onClick).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'click' }));
+    expect(nav.navigate).toHaveBeenCalledExactlyOnceWith('settings', undefined);
+  });
+
+  it("AppLink makes no transition when the consumer's onClick prevented default", async () => {
+    const nav = makeNav();
+    wrap(
+      nav,
+      <AppLink
+        to="settings"
+        onClick={(event) => {
+          event.preventDefault();
+        }}
+      >
+        Settings
+      </AppLink>,
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(nav.navigate).not.toHaveBeenCalled();
   });
 
   it('useAppNavigate throws loudly outside a NavigationProvider', () => {

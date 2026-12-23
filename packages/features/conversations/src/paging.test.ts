@@ -1,6 +1,6 @@
 /**
- * The two rules a paged, self-refreshing pane obeys: a flatten drops every later
- * repeat of an id, an automatic refresh runs only while the retained window is
+ * The two rules a paged, self-refreshing pane obeys: a flatten keeps the
+ * last-read copy of an id, an automatic refresh runs only while the retained window is
  * within its cap, and the trim that restarts a paused pane keeps the newest page
  * alone — a no-op when the query holds nothing yet.
  */
@@ -10,15 +10,17 @@ import { describe, expect, it } from 'vitest';
 import { boundedRefresh, dedupeBy, trimToNewestPage, withinRefreshWindow } from './paging';
 
 describe('dedupeBy', () => {
-  it('keeps the first copy of each id, in order', () => {
+  it('keeps the last copy of each id, at its own place', () => {
     const items = [
       { id: 'a', page: 1 },
       { id: 'b', page: 1 },
+      { id: 'c', page: 2 },
       { id: 'a', page: 2 },
     ];
     expect(dedupeBy(items, (item) => item.id)).toEqual([
-      { id: 'a', page: 1 },
       { id: 'b', page: 1 },
+      { id: 'c', page: 2 },
+      { id: 'a', page: 2 },
     ]);
   });
 });

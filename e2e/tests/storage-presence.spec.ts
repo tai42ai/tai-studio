@@ -11,52 +11,52 @@
  * No `/api/storage` stub here: these cases prove the LIVE boot behaviour, unlike the
  * design-frame specs that stub the signal to drive each state deterministically.
  */
-import { expect, request as apiRequest } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, seedCredential } from './helpers';
-
-needs('setting:no-storage');
+import { bootApi } from './boot-api';
+import { seedCredential } from './helpers';
 
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
-test('the lean boot answers storage presence present:false with no management surface', async () => {
-  const api = await apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY },
+test.describe('', { tag: needs('setting:no-storage') }, () => {
+  test('the lean boot answers storage presence present:false with no management surface', async () => {
+    const api = await bootApi();
+    try {
+      // Presence is a core, always-mounted read — answerable even though no storage
+      // management router is listed in this manifest.
+      const presence = await api.get('/api/storage');
+      expect(presence.status()).toBe(200);
+      expect(((await presence.json()) as { data: unknown }).data).toEqual({
+        present: false,
+        provider: null,
+        module: null,
+        // The manifest lists the templates router and not the storage router.
+        surfaces: ['templates'],
+      });
+
+      // The management surface stays optional — it is NOT mounted in the lean boot.
+      const resources = await api.get('/api/storage/resources');
+      expect(resources.status()).toBe(404);
+    } finally {
+      await api.dispose();
+    }
   });
-  try {
-    // Presence is a core, always-mounted read — answerable even though no storage
-    // management router is listed in this manifest.
-    const presence = await api.get('/api/storage');
-    expect(presence.status()).toBe(200);
-    expect(((await presence.json()) as { data: unknown }).data).toEqual({
-      present: false,
-      provider: null,
-      module: null,
-      // The manifest lists the templates router and not the storage router.
-      surfaces: ['templates'],
-    });
 
-    // The management surface stays optional — it is NOT mounted in the lean boot.
-    const resources = await api.get('/api/storage/resources');
-    expect(resources.status()).toBe(404);
-  } finally {
-    await api.dispose();
-  }
-});
+  test('a templated-text field renders its clean absent state on the live boot', async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    await page.goto('/hooks', { waitUntil: 'domcontentloaded' });
 
-test('a templated-text field renders its clean absent state on the live boot', async ({ page }) => {
-  await seedCredential(page);
-  await page.goto('/hooks', { waitUntil: 'domcontentloaded' });
+    const form = page.getByRole('form', { name: 'Register hook' });
+    await form.waitFor({ state: 'visible' });
 
-  const form = page.getByRole('form', { name: 'Register hook' });
-  await form.waitFor({ state: 'visible' });
-
-  // Storage absent (present: false): the stored source is not offered, so the field
-  // is inline-only — no source toggle, no catalog fetch, no presence-read error.
-  await expect(form.getByRole('radiogroup', { name: 'Condition source' })).toHaveCount(0);
-  await expect(form.getByRole('textbox', { name: 'Condition' })).toBeVisible();
-  await expect(form.locator(ERROR_CARD)).toHaveCount(0);
+    // Storage absent (present: false): the stored source is not offered, so the field
+    // is inline-only — no source toggle, no catalog fetch, no presence-read error.
+    // The editor is drawn once presence is known; until then neither it nor a toggle is.
+    await expect(form.getByRole('textbox', { name: 'Condition' })).toBeVisible();
+    await expect(form.getByRole('radiogroup', { name: 'Condition source' })).toHaveCount(0);
+    await expect(form.locator(ERROR_CARD)).toHaveCount(0);
+  });
 });

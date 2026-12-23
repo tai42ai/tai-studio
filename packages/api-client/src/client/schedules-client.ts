@@ -2,6 +2,7 @@
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type { ScheduleCreate } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 export function schedulesClient(t: Transport) {
@@ -21,6 +22,18 @@ export function schedulesClient(t: Transport) {
         buildPath(apiRoutes.delete_api_schedules_schedule_name.path, { schedule_name: name }),
         s.jsonValue,
         { method: 'DELETE' },
+      ),
+    shareSchedule: (name: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_schedules_schedule_name_share.path, { schedule_name: name }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareSchedule: (name: string) =>
+      req(
+        buildPath(apiRoutes.post_api_schedules_schedule_name_unshare.path, { schedule_name: name }),
+        sharedRecord,
+        { method: 'POST' },
       ),
   };
 }

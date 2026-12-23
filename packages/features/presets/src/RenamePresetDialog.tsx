@@ -14,11 +14,11 @@ import {
   Field,
   HolderPreview,
   previewHolders,
-  Spinner,
   TextInput,
   toolMetaKey,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -29,10 +29,13 @@ import { refusalHeadline, usePresetHolders } from './usePresetHolders';
 export function RenamePresetDialog({
   name,
   onClose,
+  onFailed,
   onRenamed,
 }: {
   readonly name: string;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onRenamed: (newName: string) => void;
 }): ReactNode {
   const api = useApi();
@@ -44,7 +47,10 @@ export function RenamePresetDialog({
   const preview = usePresetHolders(name, 'rename');
   const rename = useMutation({
     mutationFn: () => api.renamePreset(name, trimmed),
-    onError: preview.invalidate,
+    onError: (error) => {
+      preview.invalidate();
+      onFailed({ error, scope: 'rename preset', about: `rename preset ${name}` });
+    },
     onSuccess: (result) => {
       // A rename changes the tool listing (old gone, new present), so the master
       // list and the tool universe both go stale.
@@ -69,6 +75,7 @@ export function RenamePresetDialog({
   return (
     <Dialog
       title={`Rename preset — ${name}`}
+      refreshReads={[preview.read]}
       description="A preset's name is its live tool name, so renaming rebinds the tool."
       open
       onOpenChange={(next) => {
@@ -78,6 +85,8 @@ export function RenamePresetDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          // A submit starts with no verdict of an earlier save.
+          rename.reset();
           setSubmitted(true);
           // Only the empty-name rule and the holder preview are enforced client-side;
           // the server owns the pattern / collision / holder rules and its message
@@ -118,8 +127,13 @@ export function RenamePresetDialog({
           <Button type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={rename.isPending || hasHolders}>
-            {rename.isPending ? <Spinner label="Renaming preset" /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={hasHolders}
+            pending={rename.isPending}
+            pendingLabel="Renaming preset"
+          >
             Rename
           </Button>
         </div>

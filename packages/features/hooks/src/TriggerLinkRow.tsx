@@ -1,10 +1,19 @@
 /**
- * One trigger-link table row: name, topic, the bound execution key, the trigger-auth
- * door, expiry, a params indicator, the token hash prefix, and a per-row revoke
- * (shown only to a writer). The raw token is never shown — only its hash prefix.
+ * One trigger-link table row: name, topic, the key it runs as, the trigger-auth door,
+ * expiry, a params indicator, the token hash prefix, its visibility and — for its
+ * owner, where their access reaches each — "Share…" and the revoke. The raw token is never
+ * shown — only its hash prefix.
  */
-import type { TriggerLinkRecord } from '@tai42/api-client';
-import { Badge, Button, TD, TR } from '@tai42/studio-sdk';
+import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
+import {
+  Badge,
+  Button,
+  coversOwnerAct,
+  OwnershipBadges,
+  TD,
+  TR,
+  useCapabilities,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { formatExpiry } from './expiry';
@@ -18,18 +27,28 @@ function hasParams(record: TriggerLinkRecord): boolean {
 
 export interface TriggerLinkRowProps {
   readonly record: TriggerLinkRecord;
-  /** Whether the caller's projection reaches the revoke route. */
-  readonly canRevoke: boolean;
+  readonly onShare: (record: TriggerLinkRecord) => void;
   readonly onRevoke: (name: string) => void;
 }
 
-export function TriggerLinkRow({ record, canRevoke, onRevoke }: TriggerLinkRowProps): ReactNode {
+export function TriggerLinkRow({ record, onShare, onRevoke }: TriggerLinkRowProps): ReactNode {
+  const { state } = useCapabilities();
+  const canShare = coversOwnerAct(
+    state,
+    record.owner,
+    apiRoutes.post_api_hooks_trigger_links_name_share,
+  );
+  const canRevoke = coversOwnerAct(
+    state,
+    record.owner,
+    apiRoutes.delete_api_hooks_trigger_links_name,
+  );
   return (
     <TR>
       <TD>{record.name}</TD>
       <TD>{record.topic}</TD>
       <TD>
-        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.execution_key}</code>
+        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.runs_as ?? record.owner}</code>
       </TD>
       <TD>
         <Badge variant="neutral">{describeTriggerAuth(record.trigger_auth)}</Badge>
@@ -39,7 +58,20 @@ export function TriggerLinkRow({ record, canRevoke, onRevoke }: TriggerLinkRowPr
       <TD>
         <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.token_hash_prefix}</code>
       </TD>
+      <TD>
+        <OwnershipBadges sharedWith={record.shared_with} enabled={record.enabled} />
+      </TD>
       <TD style={{ textAlign: 'right' }}>
+        {canShare ? (
+          <Button
+            aria-label={`Share trigger link ${record.name}`}
+            onClick={() => {
+              onShare(record);
+            }}
+          >
+            Share…
+          </Button>
+        ) : null}
         {canRevoke ? (
           <Button
             variant="ghost"

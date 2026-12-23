@@ -51,15 +51,17 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { placeholderPng } from '../scripts/placeholder-png.mjs';
+import { bootApi } from './boot-api';
 import { pickExecutionKey, seedCredential } from './helpers';
-import { deleteRoute, holdersApi } from './holders-fixtures';
+import { deleteRoute } from './holders-fixtures';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
+  actingAsSession,
   bodyOf,
   gateOffSession,
   nextRequest,
@@ -69,8 +71,6 @@ import {
   stubRead,
   stubSession,
 } from './session-stubs';
-
-needs();
 
 /** The captures are 1440-wide frames of the monitor and its modal. */
 const VIEWPORT = { width: 1440, height: 900 } as const;
@@ -85,19 +85,19 @@ const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
 /** The fields every stub route row shares. */
 const ROUTE_BASE = {
-  door: 'channel',
+  door: 'channel:whatsapp',
+  owner: 'studio-e2e',
   target_kind: 'agent',
   target_name: 'assistant',
   start_expr: null,
   reply_expr: null,
-  execution_key: 'studio-e2e',
-  execution_key_fingerprint: 'fp-demo',
+  runs_as: 'studio-e2e',
+  runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
   our_identity: '+10000000000',
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
-  callback_secret: null,
   locale: null,
 } as const;
 
@@ -110,7 +110,6 @@ const OVERLAP_CUSTOM = { running: 'cancel', deliver: 'all', settle_seconds: 5 } 
 const EDIT_ROUTE = {
   ...ROUTE_BASE,
   route_name: 'assistant-line',
-  channel: 'whatsapp',
   target_kind: 'tool',
   target_name: 'studio_demo_echo',
   start_expr: { content: '{ text: .message.text }' },
@@ -120,8 +119,8 @@ const EDIT_ROUTE = {
 
 /** The two routes the table frame lists: one default policy, one non-default. */
 const TABLE_ROUTES = [
-  { ...ROUTE_BASE, route_name: 'assistant-line', channel: 'whatsapp', overlap: OVERLAP_DEFAULT },
-  { ...ROUTE_BASE, route_name: 'status-relay', channel: 'telegram', overlap: OVERLAP_CUSTOM },
+  { ...ROUTE_BASE, route_name: 'assistant-line', overlap: OVERLAP_DEFAULT },
+  { ...ROUTE_BASE, route_name: 'status-relay', door: 'channel:telegram', overlap: OVERLAP_CUSTOM },
 ];
 
 /** The transcript frame's route, thread and three records. */
@@ -131,7 +130,7 @@ const TRANSCRIPT_ADDRESS = '+10000000000';
 
 const RECORD_BASE = {
   route_name: TRANSCRIPT_ROUTE,
-  door: 'channel',
+  door: 'channel:whatsapp',
   thread_id: TRANSCRIPT_THREAD,
   client_address: TRANSCRIPT_ADDRESS,
   caller_principal: null,
@@ -385,9 +384,8 @@ function pageOf(items: readonly unknown[], extra: Record<string, unknown> = {}):
   return {
     items,
     total: items.length,
-    page: 1,
     page_size: 100,
-    next_page: null,
+    next_cursor: null,
     truncated: false,
     ...extra,
   };
@@ -433,7 +431,7 @@ async function openDeliveryDetail(page: Page, text: string): Promise<void> {
   await page
     .getByTestId('conversation-exchange')
     .filter({ hasText: text })
-    .getByTestId('exchange-admin-detail')
+    .getByTestId('exchange-owner-detail')
     .locator('summary')
     .click();
 }
@@ -479,6 +477,7 @@ const FRAMES: readonly Frame[] = [
     // The edit dialog on a route with a non-default policy: all three overlap fields show.
     name: 'conversation-route-edit',
     setup: async (page) => {
+      await stubSession(page, actingAsSession(EDIT_ROUTE.owner));
       await stubGet(page, '/api/conversations', pageOf([EDIT_ROUTE]));
       await stubGet(page, '/api/storage', {
         present: true,
@@ -747,345 +746,375 @@ const FRAMES: readonly Frame[] = [
   },
 ];
 
-for (const theme of ['light', 'dark'] as const) {
-  test.describe(`Conversation overlap frames (${theme})`, () => {
-    test.use({ colorScheme: theme, viewport: VIEWPORT });
+test.describe('', { tag: needs() }, () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`Conversation overlap frames (${theme})`, () => {
+      test.use({ colorScheme: theme, viewport: VIEWPORT });
 
-    for (const frame of FRAMES) {
-      test(frame.name, async ({ page }) => {
-        await seedCredential(page);
-        await frame.setup(page);
-        await page.goto(frame.url ?? '/conversations', { waitUntil: 'domcontentloaded' });
-        await frame.action(page);
-        await frame.ready(page).waitFor({ state: 'visible' });
+      for (const frame of FRAMES) {
+        test(frame.name, async ({ page }) => {
+          await seedCredential(page);
+          await frame.setup(page);
+          await page.goto(frame.url ?? '/conversations', { waitUntil: 'domcontentloaded' });
+          await frame.action(page);
+          await frame.ready(page).waitFor({ state: 'visible' });
 
-        // The colour-scheme emulation must have resolved to a genuinely themed render, and
-        // the frame's own surface must carry no error card — otherwise the shot is
-        // meaningless.
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expect(page.locator(ERROR_CARD)).toHaveCount(0);
+          // The colour-scheme emulation must have resolved to a genuinely themed render, and
+          // the frame's own surface must carry no error card — otherwise the shot is
+          // meaningless.
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          await expect(page.locator(ERROR_CARD)).toHaveCount(0);
 
-        // Let fonts + layout settle, then capture the frame's element or the fixed viewport.
-        await page.waitForTimeout(500);
-        const path = `${OUT_DIR}/${frame.name}-${theme}.png`;
-        if (frame.capture) await frame.capture(page).screenshot({ path });
-        else await page.screenshot({ path });
-      });
-    }
-  });
-}
-
-test.beforeAll(async () => {
-  await mkdir(OUT_DIR, { recursive: true });
-});
-
-// ---- The route dialog's pickers and execution-key binding ----------------------
-// The dialog picks each name from the deployment's own list. These cases serve the
-// lists, the session and the create write through `page.route`, so they read the same
-// on any boot; the one refusal case sends its create to the live door, which refuses
-// names no boot registers.
-
-/** The agent, channel and identity a picked route binds. */
-const PICKED = { agent: 'assistant', channel: 'web', identity: '+10000000000' } as const;
-
-/** The notes the agent and channel pickers show in place of a list the session may not read. */
-const AGENTS_UNLISTED_NOTE =
-  "This session cannot list agents, so type the agent's exact name. Saving checks that the agent is registered.";
-const CHANNELS_UNLISTED_NOTE =
-  "This session cannot list channels, so type the channel's exact name. Saving checks that the channel is installed.";
-
-/** Names no boot registers, so the live create door refuses a route that binds them. */
-const UNREGISTERED_AGENT = 'unregistered-agent';
-const UNREGISTERED_CHANNEL = 'unregistered-channel';
-
-/** The reach a scoped session needs to read the routes and create one through the pickers. */
-const ROUTE_DIALOG_REACH = [
-  { path: '/api/conversations', methods: ['GET'] },
-  { path: '/api/conversations/{route_name}', methods: ['POST'] },
-  { path: '/api/agents', methods: ['GET'] },
-  { path: '/api/tools', methods: ['GET'] },
-  { path: '/api/channels', methods: ['GET'] },
-  { path: '/api/auth/tokens-payload', methods: ['GET'] },
-] as const;
-
-/** Serve the agent, tool and channel lists the pickers read. */
-async function stubPickerLists(page: Page): Promise<void> {
-  await stubGet(page, '/api/agents', {
-    items: [
-      {
-        name: PICKED.agent,
-        description: '',
-        tool_name: `run_${PICKED.agent}`,
-        input_schema: {},
-        spec_runnable: false,
-      },
-    ],
-    total: 1,
-  });
-  await stubGet(page, '/api/tools', ['studio_demo_echo']);
-  await stubGet(page, '/api/channels', {
-    channels: [{ name: PICKED.channel, identity_hint: 'The address visitors message.' }],
-  });
-}
-
-/** Pick `option` in the combobox named `name` inside `dialog`. */
-async function pick(page: Page, dialog: Locator, name: string, option: string): Promise<void> {
-  await dialog.getByRole('combobox', { name, exact: true }).click();
-  await page.getByRole('option', { name: option, exact: true }).click();
-}
-
-/** Open the create dialog and fill a channel route to an agent through the pickers. */
-async function fillPickedRoute(page: Page, routeName: string): Promise<Locator> {
-  await page.getByRole('button', { name: 'Create route' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Route name').fill(routeName);
-  await pick(page, dialog, 'Target kind', 'Agent');
-  await pick(page, dialog, 'Agent', PICKED.agent);
-  await pick(page, dialog, 'Door', 'Channel');
-  await pick(page, dialog, 'Channel', PICKED.channel);
-  await dialog.getByLabel('Our identity').fill(PICKED.identity);
-  return dialog;
-}
-
-const isRouteWrite = (pathname: string): boolean =>
-  pathname.startsWith('/api/conversations/') && pathname.split('/').length === 4;
-
-/** The create door's answer for a channel route named `routeName`. */
-function written(routeName: string, executionKey: string): { readonly data: unknown } {
-  return {
-    data: {
-      route_name: routeName,
-      created: true,
-      callback_secret: null,
-      route: {
-        ...ROUTE_BASE,
-        route_name: routeName,
-        target_name: PICKED.agent,
-        channel: PICKED.channel,
-        our_identity: PICKED.identity,
-        execution_key: executionKey,
-        overlap: OVERLAP_DEFAULT,
-      },
-    },
-  };
-}
-
-test.describe('route dialog pickers', () => {
-  test.use({ viewport: VIEWPORT });
-
-  test.beforeEach(async ({ page }) => {
-    await seedCredential(page);
-    await stubGet(page, '/api/conversations', pageOf([]));
-    await stubPickerLists(page);
-  });
-
-  test('a key session over an empty key list creates the route as its own identity', async ({
-    page,
-  }) => {
-    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
-    await stubKeyList(page, { keys: [] });
-    await serveWrite(page, 'POST', isRouteWrite, written('picked-line', 'alice'));
-    await page.goto('/conversations');
-
-    const dialog = await fillPickedRoute(page, 'picked-line');
-    await pick(page, dialog, 'Execution key', "alice — this session's identity");
-    const write = nextRequest(page, 'POST', isRouteWrite);
-    await dialog.getByRole('button', { name: 'Create route' }).click();
-
-    const body = bodyOf(await write);
-    expect(body).toMatchObject({
-      execution_key: 'alice',
-      target_kind: 'agent',
-      target_name: PICKED.agent,
-      door: 'channel',
-      channel: PICKED.channel,
-      our_identity: PICKED.identity,
-    });
-  });
-
-  test('the Agent and Channel pickers narrow by typed text and choose from the keyboard', async ({
-    page,
-  }) => {
-    const agent = (name: string) => ({
-      name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
-    });
-    await stubGet(page, '/api/agents', {
-      items: [agent(PICKED.agent), agent('relay-agent'), agent('status-agent')],
-      total: 3,
-    });
-    await stubGet(page, '/api/channels', {
-      channels: [
-        { name: PICKED.channel, identity_hint: 'The address visitors message.' },
-        { name: 'chat-line', identity_hint: null },
-      ],
-    });
-    await page.goto('/conversations');
-    await page.getByRole('button', { name: 'Create route' }).click();
-    const dialog = page.getByRole('dialog');
-    await pick(page, dialog, 'Target kind', 'Agent');
-
-    const agentTrigger = dialog.getByRole('combobox', { name: 'Agent', exact: true });
-    await agentTrigger.click();
-    const agentSearch = page.getByRole('combobox', { name: 'Search agents' });
-    await expect(agentSearch).toBeFocused();
-    await expect(page.getByRole('option')).toHaveCount(3);
-    await agentSearch.fill('STATUS');
-    await expect(page.getByRole('option')).toHaveCount(1);
-    await expect(page.getByRole('option', { name: 'status-agent' })).toHaveAttribute(
-      'data-highlighted',
-    );
-    await agentSearch.fill('nobody');
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Nothing matches “nobody”.' }),
-    ).toBeVisible();
-    await expect(page.getByRole('option')).toHaveCount(0);
-    await agentSearch.fill('relay');
-    await agentSearch.press('Enter');
-    await expect(agentSearch).toBeHidden();
-    await expect(agentTrigger).toContainText('relay-agent');
-
-    await pick(page, dialog, 'Door', 'Channel');
-    const channelTrigger = dialog.getByRole('combobox', { name: 'Channel', exact: true });
-    await channelTrigger.click();
-    const channelSearch = page.getByRole('combobox', { name: 'Search channels' });
-    await expect(channelSearch).toBeFocused();
-    await channelSearch.fill('chat');
-    await expect(page.getByRole('option')).toHaveCount(1);
-    await channelSearch.press('Enter');
-    await expect(channelSearch).toBeHidden();
-    await expect(channelTrigger).toContainText('chat-line');
-  });
-
-  test('a session that cannot list agents or channels types their names and creates the route', async ({
-    page,
-  }) => {
-    await stubRead(page, '/api/agents', { status: 403, error: 'Forbidden' });
-    await stubRead(page, '/api/channels', { status: 403, error: 'Forbidden' });
-    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
-    await stubKeyList(page, { keys: [] });
-    await serveWrite(page, 'POST', isRouteWrite, written('typed-line', 'alice'));
-    await page.goto('/conversations');
-
-    await page.getByRole('button', { name: 'Create route' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Route name').fill('typed-line');
-    await pick(page, dialog, 'Target kind', 'Agent');
-    await expect(dialog.getByText(AGENTS_UNLISTED_NOTE, { exact: true })).toBeVisible();
-    await dialog.getByRole('textbox', { name: 'Agent', exact: true }).fill(PICKED.agent);
-    await pick(page, dialog, 'Door', 'Channel');
-    await expect(dialog.getByText(CHANNELS_UNLISTED_NOTE, { exact: true })).toBeVisible();
-    await dialog.getByRole('textbox', { name: 'Channel', exact: true }).fill(PICKED.channel);
-    await dialog.getByLabel('Our identity').fill(PICKED.identity);
-    await pick(page, dialog, 'Execution key', "alice — this session's identity");
-    const write = nextRequest(page, 'POST', isRouteWrite);
-    await dialog.getByRole('button', { name: 'Create route' }).click();
-
-    expect(bodyOf(await write)).toMatchObject({
-      target_kind: 'agent',
-      target_name: PICKED.agent,
-      door: 'channel',
-      channel: PICKED.channel,
-    });
-  });
-
-  test.describe('against the live create door', () => {
-    needs('mutable');
-
-    test('a typed name the deployment does not register is refused on save with the server reason', async ({
-      page,
-    }) => {
-      const route = `typed-unknown-${Date.now().toString(36)}`;
-      const api = await holdersApi();
-      try {
-        await stubRead(page, '/api/agents', { status: 403, error: 'Forbidden' });
-        await stubRead(page, '/api/channels', { status: 403, error: 'Forbidden' });
-        await page.goto('/conversations');
-
-        await page.getByRole('button', { name: 'Create route' }).click();
-        const dialog = page.getByRole('dialog');
-        await dialog.getByLabel('Route name').fill(route);
-        await pick(page, dialog, 'Target kind', 'Agent');
-        await dialog.getByRole('textbox', { name: 'Agent', exact: true }).fill(UNREGISTERED_AGENT);
-        await pick(page, dialog, 'Door', 'Channel');
-        await dialog
-          .getByRole('textbox', { name: 'Channel', exact: true })
-          .fill(UNREGISTERED_CHANNEL);
-        await dialog.getByLabel('Our identity').fill(PICKED.identity);
-        await pickExecutionKey(page, dialog);
-        await dialog.getByRole('button', { name: 'Create route' }).click();
-
-        // The live create door checks every named reference and refuses the route, and the
-        // dialog stays open on the server's own lines.
-        const refusal = dialog.getByRole('alert');
-        await expect(refusal).toContainText(
-          `route target agent '${UNREGISTERED_AGENT}' is not a registered agent`,
-        );
-        await expect(refusal).toContainText(
-          `route channel '${UNREGISTERED_CHANNEL}' is not a registered channel`,
-        );
-        await expect(dialog).toBeVisible();
-      } finally {
-        // A deployment that accepted the names would have stored the route; remove it.
-        await deleteRoute(api, route);
-        await api.dispose();
+          // Let fonts + layout settle, then capture the frame's element or the fixed viewport.
+          await page.waitForTimeout(500);
+          const path = `${OUT_DIR}/${frame.name}-${theme}.png`;
+          if (frame.capture) await frame.capture(page).screenshot({ path });
+          else await page.screenshot({ path });
+        });
       }
     });
+  }
+
+  test.beforeAll(async () => {
+    await mkdir(OUT_DIR, { recursive: true });
   });
 
-  test("a stored key that is not the session's identity is flagged before save", async ({
-    page,
-  }) => {
-    const bound = { ...ROUTE_BASE, route_name: 'bound-line', channel: PICKED.channel };
-    await stubGet(
-      page,
-      '/api/conversations',
-      pageOf([{ ...bound, execution_key: 'svc-x', overlap: OVERLAP_DEFAULT }]),
-    );
-    await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
-    await stubKeyList(page, { keys: [] });
-    await page.goto('/conversations');
+  // ---- The route dialog's pickers and execution-key binding ----------------------
+  // The dialog picks each name from the deployment's own list. These cases serve the
+  // lists, the session and the create write through `page.route`, so they read the same
+  // on any boot; the one refusal case sends its create to the live door, which refuses
+  // names no boot registers.
 
-    await page.getByRole('button', { name: 'Edit route bound-line' }).click();
-    await expect(
-      page
-        .getByRole('dialog')
-        .getByText(
-          "svc-x is not this session's identity (alice), so the server will refuse it on save.",
-        ),
-    ).toBeVisible();
-  });
+  /** The agent, channel and identity a picked route binds. */
+  const PICKED = { agent: 'assistant', channel: 'web', identity: '+10000000000' } as const;
 
-  test('an account session over an empty key list reads the note and is offered no identity', async ({
-    page,
-  }) => {
-    await stubSession(page, accountSession);
-    await stubKeyList(page, { keys: [] });
-    await page.goto('/conversations');
+  /** The notes the agent and channel pickers show in place of a list the session may not read. */
+  const AGENTS_UNLISTED_NOTE =
+    "This session cannot list agents, so type the agent's exact name. Saving checks that the agent is registered.";
+  const CHANNELS_UNLISTED_NOTE =
+    "This session cannot list channels, so type the channel's exact name. Saving checks that the channel is installed.";
 
+  /** Names no boot registers, so the live create door refuses a route that binds them. */
+  const UNREGISTERED_AGENT = 'unregistered-agent';
+  const UNREGISTERED_CHANNEL = 'unregistered-channel';
+
+  /** The reach a scoped session needs to read the routes and create one through the pickers. */
+  const ROUTE_DIALOG_REACH = [
+    { path: '/api/conversations', methods: ['GET'] },
+    { path: '/api/conversations/{route_name}', methods: ['POST'] },
+    { path: '/api/agents', methods: ['GET'] },
+    { path: '/api/tools', methods: ['GET'] },
+    { path: '/api/channels', methods: ['GET'] },
+    { path: '/api/auth/tokens-payload', methods: ['GET'] },
+  ] as const;
+
+  /** Serve the agent, tool and channel lists the pickers read. */
+  async function stubPickerLists(page: Page): Promise<void> {
+    await stubGet(page, '/api/agents', {
+      items: [
+        {
+          name: PICKED.agent,
+          kind: 'claude-code',
+          version: 1,
+          owner: 'studio-e2e',
+          visibility: 'private',
+          shared_with: null,
+          enabled: true,
+        },
+      ],
+      total: 1,
+    });
+    await stubGet(page, '/api/tools', ['studio_demo_echo']);
+    await stubGet(page, '/api/channels', {
+      channels: [{ name: PICKED.channel, identity_hint: 'The address visitors message.' }],
+    });
+  }
+
+  /** Pick `option` in the combobox named `name` inside `dialog`. */
+  async function pick(page: Page, dialog: Locator, name: string, option: string): Promise<void> {
+    await dialog.getByRole('combobox', { name, exact: true }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+  }
+
+  /** Open the create dialog and fill a channel route to an agent through the pickers. */
+  async function fillPickedRoute(page: Page, routeName: string): Promise<Locator> {
     await page.getByRole('button', { name: 'Create route' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole('combobox', { name: 'Execution key' })).toHaveCount(0);
-  });
+    await dialog.getByLabel('Route name').fill(routeName);
+    await pick(page, dialog, 'Target kind', 'Agent');
+    await pick(page, dialog, 'Agent', `${PICKED.agent} v1`);
+    await pick(page, dialog, 'Door', 'Channel');
+    await pick(page, dialog, 'Channel', PICKED.channel);
+    await dialog.getByLabel('Our identity').fill(PICKED.identity);
+    return dialog;
+  }
 
-  test('with access control off the dialog shows no key field and sends the fill identity', async ({
-    page,
-  }) => {
-    await stubSession(page, gateOffSession);
-    await serveWrite(page, 'POST', isRouteWrite, written('open-line', '__no_auth__'));
-    await page.goto('/conversations');
+  const isRouteWrite = (pathname: string): boolean =>
+    pathname.startsWith('/api/conversations/') && pathname.split('/').length === 4;
 
-    const dialog = await fillPickedRoute(page, 'open-line');
-    await expect(dialog.getByText('Execution key', { exact: true })).toHaveCount(0);
-    const create = dialog.getByRole('button', { name: 'Create route' });
-    await expect(create).toBeEnabled();
-    const write = nextRequest(page, 'POST', isRouteWrite);
-    await create.click();
+  /** The create door's answer for a channel route named `routeName`. */
+  function written(routeName: string, executionKey: string | null): { readonly data: unknown } {
+    return {
+      data: {
+        route_name: routeName,
+        created: true,
+        callback_secret: null,
+        route: {
+          ...ROUTE_BASE,
+          route_name: routeName,
+          target_name: PICKED.agent,
+          door: `channel:${PICKED.channel}`,
+          our_identity: PICKED.identity,
+          runs_as: executionKey,
+          overlap: OVERLAP_DEFAULT,
+        },
+      },
+    };
+  }
 
-    expect(bodyOf(await write).execution_key).toBe('__no_auth__');
+  test.describe('route dialog pickers', () => {
+    test.use({ viewport: VIEWPORT });
+
+    test.beforeEach(async ({ page }) => {
+      await seedCredential(page);
+      await stubGet(page, '/api/conversations', pageOf([]));
+      await stubPickerLists(page);
+    });
+
+    test('a key session over an empty key list creates the route as its own identity', async ({
+      page,
+    }) => {
+      await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
+      await stubKeyList(page, { keys: [] });
+      await serveWrite(page, 'POST', isRouteWrite, written('picked-line', 'alice'));
+      await page.goto('/conversations');
+
+      const dialog = await fillPickedRoute(page, 'picked-line');
+      await pick(page, dialog, 'Runs as', "alice — this session's identity");
+      const write = nextRequest(page, 'POST', isRouteWrite);
+      await dialog.getByRole('button', { name: 'Create route' }).click();
+
+      const body = bodyOf(await write);
+      expect(body).toMatchObject({
+        runs_as: 'alice',
+        target_kind: 'agent',
+        target_name: PICKED.agent,
+        door: `channel:${PICKED.channel}`,
+        our_identity: PICKED.identity,
+      });
+    });
+
+    test('the Agent and Channel pickers narrow by typed text and choose from the keyboard', async ({
+      page,
+    }) => {
+      const agent = (name: string) => ({
+        name,
+        kind: 'claude-code',
+        version: 1,
+        owner: 'studio-e2e',
+        visibility: 'private',
+        shared_with: null,
+        enabled: true,
+      });
+      await stubGet(page, '/api/agents', {
+        items: [agent(PICKED.agent), agent('relay-agent'), agent('status-agent')],
+        total: 3,
+      });
+      await stubGet(page, '/api/channels', {
+        channels: [
+          { name: PICKED.channel, identity_hint: 'The address visitors message.' },
+          { name: 'chat-line', identity_hint: null },
+        ],
+      });
+      await page.goto('/conversations');
+      await page.getByRole('button', { name: 'Create route' }).click();
+      const dialog = page.getByRole('dialog');
+      await pick(page, dialog, 'Target kind', 'Agent');
+
+      const agentTrigger = dialog.getByRole('combobox', { name: 'Agent', exact: true });
+      await agentTrigger.click();
+      const agentSearch = page.getByRole('combobox', { name: 'Search agents' });
+      await expect(agentSearch).toBeFocused();
+      await expect(page.getByRole('option')).toHaveCount(3);
+      await agentSearch.fill('STATUS');
+      await expect(page.getByRole('option')).toHaveCount(1);
+      await expect(page.getByRole('option', { name: 'status-agent' })).toHaveAttribute(
+        'data-highlighted',
+      );
+      await agentSearch.fill('nobody');
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Nothing matches “nobody”.' }),
+      ).toBeVisible();
+      await expect(page.getByRole('option')).toHaveCount(0);
+      await agentSearch.fill('relay');
+      await agentSearch.press('Enter');
+      await expect(agentSearch).toBeHidden();
+      await expect(agentTrigger).toContainText('relay-agent');
+
+      await pick(page, dialog, 'Door', 'Channel');
+      const channelTrigger = dialog.getByRole('combobox', { name: 'Channel', exact: true });
+      await channelTrigger.click();
+      const channelSearch = page.getByRole('combobox', { name: 'Search channels' });
+      await expect(channelSearch).toBeFocused();
+      await channelSearch.fill('chat');
+      await expect(page.getByRole('option')).toHaveCount(1);
+      await channelSearch.press('Enter');
+      await expect(channelSearch).toBeHidden();
+      await expect(channelTrigger).toContainText('chat-line');
+    });
+
+    test('a session that cannot list agents or channels types their names and creates the route', async ({
+      page,
+    }) => {
+      await stubRead(page, '/api/agents', { status: 403, error: 'Forbidden' });
+      await stubRead(page, '/api/channels', { status: 403, error: 'Forbidden' });
+      await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
+      await stubKeyList(page, { keys: [] });
+      await serveWrite(page, 'POST', isRouteWrite, written('typed-line', 'alice'));
+      await page.goto('/conversations');
+
+      await page.getByRole('button', { name: 'Create route' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Route name').fill('typed-line');
+      await pick(page, dialog, 'Target kind', 'Agent');
+      await expect(dialog.getByText(AGENTS_UNLISTED_NOTE, { exact: true })).toBeVisible();
+      await dialog.getByRole('textbox', { name: 'Agent', exact: true }).fill(PICKED.agent);
+      await pick(page, dialog, 'Door', 'Channel');
+      await expect(dialog.getByText(CHANNELS_UNLISTED_NOTE, { exact: true })).toBeVisible();
+      await dialog.getByRole('textbox', { name: 'Channel', exact: true }).fill(PICKED.channel);
+      await dialog.getByLabel('Our identity').fill(PICKED.identity);
+      await pick(page, dialog, 'Runs as', "alice — this session's identity");
+      const write = nextRequest(page, 'POST', isRouteWrite);
+      await dialog.getByRole('button', { name: 'Create route' }).click();
+
+      expect(bodyOf(await write)).toMatchObject({
+        target_kind: 'agent',
+        target_name: PICKED.agent,
+        door: `channel:${PICKED.channel}`,
+      });
+    });
+
+    const liveDoor = needs('mutable', 'setting:conversations');
+
+    test.describe('against the live create door', { tag: liveDoor }, () => {
+      test('a typed name the deployment does not register is refused on save with the server reason', async ({
+        page,
+      }) => {
+        const route = `typed-unknown-${Date.now().toString(36)}`;
+        const api = await bootApi();
+        try {
+          await stubRead(page, '/api/agents', { status: 403, error: 'Forbidden' });
+          await stubRead(page, '/api/channels', { status: 403, error: 'Forbidden' });
+          await page.goto('/conversations');
+
+          await page.getByRole('button', { name: 'Create route' }).click();
+          const dialog = page.getByRole('dialog');
+          await dialog.getByLabel('Route name').fill(route);
+          await pick(page, dialog, 'Target kind', 'Agent');
+          await dialog
+            .getByRole('textbox', { name: 'Agent', exact: true })
+            .fill(UNREGISTERED_AGENT);
+          await pick(page, dialog, 'Door', 'Channel');
+          await dialog
+            .getByRole('textbox', { name: 'Channel', exact: true })
+            .fill(UNREGISTERED_CHANNEL);
+          await dialog.getByLabel('Our identity').fill(PICKED.identity);
+          await pickExecutionKey(page, dialog);
+          await dialog.getByRole('button', { name: 'Create route' }).click();
+
+          // The live create door checks every named reference and refuses the route, and the
+          // dialog stays open on the server's own lines.
+          const refusal = dialog.getByRole('alert');
+          await expect(refusal).toContainText(
+            `route target agent '${UNREGISTERED_AGENT}' is not a registered agent`,
+          );
+          await expect(refusal).toContainText(
+            `route channel '${UNREGISTERED_CHANNEL}' is not a registered channel`,
+          );
+          await expect(dialog).toBeVisible();
+        } finally {
+          // A deployment that accepted the names would have stored the route; remove it.
+          await deleteRoute(api, route);
+          await api.dispose();
+        }
+      });
+    });
+
+    test("a stored key that is not the session's identity is flagged before save", async ({
+      page,
+    }) => {
+      const bound = { ...ROUTE_BASE, route_name: 'bound-line' };
+      await stubGet(
+        page,
+        '/api/conversations',
+        pageOf([{ ...bound, runs_as: 'svc-x', overlap: OVERLAP_DEFAULT }]),
+      );
+      await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH, bound.owner));
+      await stubKeyList(page, { keys: [] });
+      await page.goto('/conversations');
+
+      await page.getByRole('button', { name: 'Edit route bound-line' }).click();
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByText(
+            "svc-x is not this session's identity (alice), so the server will refuse it on save.",
+          ),
+      ).toBeVisible();
+    });
+
+    test('an account session over an empty key list reads the note and is offered no identity', async ({
+      page,
+    }) => {
+      await stubSession(page, accountSession);
+      await stubKeyList(page, { keys: [] });
+      await page.goto('/conversations');
+
+      await page.getByRole('button', { name: 'Create route' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByText(ACCOUNT_EMPTY_NOTE, { exact: true })).toBeVisible();
+      await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveCount(0);
+    });
+
+    test("a key session that leaves the key blank sends no key and reads the server's refusal under the picker", async ({
+      page,
+    }) => {
+      const refusal = 'a route needs a key to run as: set runs_as';
+      await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH));
+      await stubKeyList(page, { keys: [] });
+      await serveWrite(page, 'POST', isRouteWrite, {
+        status: 400,
+        error: refusal,
+        field: 'runs_as',
+      });
+      await page.goto('/conversations');
+
+      const dialog = await fillPickedRoute(page, 'blank-key-line');
+      const write = nextRequest(page, 'POST', isRouteWrite);
+      await dialog.getByRole('button', { name: 'Create route' }).click();
+
+      expect(bodyOf(await write)).not.toHaveProperty('runs_as');
+      await expect(dialog.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+        new RegExp(refusal),
+      );
+      await expect(dialog.getByText(refusal)).toHaveCount(1);
+    });
+
+    test('with access control off the dialog shows no key field and sends no runs_as', async ({
+      page,
+    }) => {
+      await stubSession(page, gateOffSession);
+      await serveWrite(page, 'POST', isRouteWrite, written('open-line', null));
+      await page.goto('/conversations');
+
+      const dialog = await fillPickedRoute(page, 'open-line');
+      await expect(dialog.getByText('Runs as', { exact: true })).toHaveCount(0);
+      const create = dialog.getByRole('button', { name: 'Create route' });
+      await expect(create).toBeEnabled();
+      const write = nextRequest(page, 'POST', isRouteWrite);
+      await create.click();
+
+      expect(bodyOf(await write)).not.toHaveProperty('runs_as');
+    });
   });
 });

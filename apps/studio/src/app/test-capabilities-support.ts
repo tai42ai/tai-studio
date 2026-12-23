@@ -22,7 +22,6 @@ export function scoped(paths: readonly string[]): MeProjection {
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
   };
 }

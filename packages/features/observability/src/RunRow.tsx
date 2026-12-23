@@ -1,75 +1,173 @@
 /**
- * One runs-table row. Clicking or pressing Enter/Space drills into the run's trace,
- * except when the gesture started inside a {@link RunPreview} (its expand button or
- * the JSON tree it opens) — that is the preview's own interaction.
+ * One runs-index row. A row the caller reads whole shows every column; a row it reads
+ * as facts alone (another principal's) leaves the whole-row columns at the placeholder.
+ * A row that carries a `traceId` opens its trace on a pointer click, and its View link
+ * is the keyboard's way there; either way the row reports that it opened it. A row
+ * without one offers nothing to open.
  */
 import type { Run } from '@tai42/api-client';
-import { Badge, TD, TR } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import {
+  AppLink,
+  EMPTY_PLACEHOLDER,
+  formatCost,
+  formatLatencyMs,
+  formatTimestamp,
+  formatTokenCount,
+  openTargetProps,
+  RunIdCell,
+  TD,
+  TR,
+  useAppNavigate,
+} from '@tai42/studio-sdk';
+import type { CSSProperties, ReactNode } from 'react';
 
-import { formatCost, formatLatencyMs, formatTimestamp, formatTokenCount } from './format';
-import { RunPreview } from './RunPreview';
+import { mergeSearch, type ObservabilitySearch } from './filters';
+import { RunCallsCell } from './RunCallsCell';
+import { RunConnectionsCell } from './RunConnectionsCell';
+import { RunOutcomeCell } from './RunOutcomeCell';
+
+const NOWRAP: CSSProperties = { whiteSpace: 'nowrap' };
+
+const KIND_LABEL: Readonly<Record<Run['kind'], string>> = {
+  turn: 'Turn',
+  tool: 'Tool run',
+  'model-call': 'Model call',
+};
+
+/** The column headers, in the order a row renders its cells. */
+export const RUN_COLUMNS: readonly { readonly label: string; readonly numeric?: boolean }[] = [
+  { label: 'When' },
+  { label: 'Run' },
+  { label: 'Kind' },
+  { label: 'Door' },
+  { label: 'Principal' },
+  { label: 'Tool' },
+  { label: 'Preset' },
+  { label: 'Outcome' },
+  { label: 'Duration', numeric: true },
+  { label: 'Cost', numeric: true },
+  { label: 'Tokens', numeric: true },
+  { label: 'Session' },
+  { label: 'Connections' },
+  { label: 'Attempts', numeric: true },
+  { label: 'Calls' },
+  { label: 'Trace' },
+];
+
+function PrincipalCell({ run }: { readonly run: Run }): ReactNode {
+  if (run.runId === null) {
+    return (
+      <TD style={NOWRAP}>
+        <span className="tai-muted">Another person&apos;s</span>
+      </TD>
+    );
+  }
+  return (
+    <TD className="tai-mono" style={NOWRAP}>
+      {run.principal ?? EMPTY_PLACEHOLDER}
+      {run.key === null ? null : <div className="tai-muted">{`key ${run.key}`}</div>}
+    </TD>
+  );
+}
+
+function presetText({ preset, version }: Run): string {
+  if (preset === null) return EMPTY_PLACEHOLDER;
+  return version === null ? preset : `${preset} v${String(version)}`;
+}
+
+function DurationCell({ run }: { readonly run: Run }): ReactNode {
+  const { startedAt, endedAt } = run;
+  return (
+    <TD numeric>
+      {endedAt === null ? (
+        <span className="tai-muted">running</span>
+      ) : (
+        formatLatencyMs(new Date(endedAt).getTime() - new Date(startedAt).getTime())
+      )}
+    </TD>
+  );
+}
+
+function SessionCell({ run }: { readonly run: Run }): ReactNode {
+  const { kind, session, turn } = run;
+  if (kind !== 'turn' || session === null || turn === null) return <TD>{EMPTY_PLACEHOLDER}</TD>;
+  return (
+    <TD style={NOWRAP}>
+      <AppLink to="sessions" search={{ session }} className="tai-link">
+        {`Turn ${String(turn)}`}
+      </AppLink>
+    </TD>
+  );
+}
+
+/** The selector of the View link of a listed run, within the runs table. */
+export function viewLinkOf(runId: string): string {
+  return `[data-run-id="${CSS.escape(runId)}"] > td:last-child a`;
+}
 
 export interface RunRowProps {
   readonly run: Run;
-  readonly onOpen: (traceId: string) => void;
+  /** The address the row is listed under, which a link to its trace keeps. */
+  readonly search: ObservabilitySearch;
+  /** The row's trace is being opened from this row. */
+  readonly onOpen: (run: Run) => void;
 }
 
-/** Whether an event started inside a run preview (never a request to drill into the run). */
-function fromPreview(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-run-preview]') !== null;
-}
-
-export function RunRow({ run, onOpen }: RunRowProps): ReactNode {
-  const open = (): void => {
-    onOpen(run.traceId);
-  };
+export function RunRow({ run, search, onOpen }: RunRowProps): ReactNode {
+  const navigate = useAppNavigate();
+  const { traceId } = run;
+  const traceSearch = traceId === null ? undefined : mergeSearch(search, { trace: traceId });
+  const open =
+    traceSearch === undefined
+      ? undefined
+      : () => {
+          onOpen(run);
+          navigate('observability', traceSearch);
+        };
   return (
     <TR
-      data-testid={`run-row-${run.id}`}
-      tabIndex={0}
-      onClick={(e) => {
-        if (fromPreview(e.target)) return;
-        open();
-      }}
-      onKeyDown={(e) => {
-        if (fromPreview(e.target)) return;
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          open();
-        }
-      }}
-      style={{ cursor: 'pointer' }}
+      data-testid={run.runId === null ? 'run-row-facts' : `run-row-${run.runId}`}
+      data-run-id={run.runId ?? undefined}
+      data-trace-id={traceId ?? undefined}
+      {...openTargetProps({ onOpen: open, ignoreWithin: 'details' })}
     >
-      <TD>{formatTimestamp(run.createdAt)}</TD>
-      <TD>
-        <div
-          style={{
-            display: 'flex',
-            gap: 'var(--tai-space-1)',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-          }}
-        >
-          <Badge variant={run.status === 'error' ? 'danger' : 'success'}>{run.status}</Badge>
-        </div>
+      <TD style={NOWRAP}>{formatTimestamp(run.startedAt)}</TD>
+      <RunIdCell runId={run.runId} />
+      <TD style={NOWRAP}>{KIND_LABEL[run.kind]}</TD>
+      <TD className="tai-mono" style={NOWRAP}>
+        {run.door}
       </TD>
-      <TD>
-        <RunPreview value={run.inputPreview} label={`${run.id} input`} />
+      <PrincipalCell run={run} />
+      <TD className="tai-mono" style={NOWRAP}>
+        {run.tool ?? EMPTY_PLACEHOLDER}
       </TD>
-      <TD>
-        <RunPreview value={run.outputPreview} label={`${run.id} output`} />
+      <TD style={NOWRAP}>{presetText(run)}</TD>
+      <RunOutcomeCell outcome={run.outcome} error={run.error} />
+      <DurationCell run={run} />
+      <TD numeric>{formatCost(run.costUsd)}</TD>
+      <TD numeric style={NOWRAP}>
+        {`${formatTokenCount(run.inputTokens)} / ${formatTokenCount(run.outputTokens)}`}
       </TD>
+      <SessionCell run={run} />
+      <RunConnectionsCell connections={run.connections} />
+      <TD numeric>{run.attempts === null ? EMPTY_PLACEHOLDER : run.attempts.length}</TD>
+      <RunCallsCell calls={run.calls} />
       <TD>
-        <div style={{ display: 'flex', gap: 'var(--tai-space-1)', flexWrap: 'wrap' }}>
-          {run.tags.map((tag) => (
-            <Badge key={tag}>{tag}</Badge>
-          ))}
-        </div>
+        {traceSearch === undefined ? (
+          EMPTY_PLACEHOLDER
+        ) : (
+          <AppLink
+            to="observability"
+            search={traceSearch}
+            className="tai-link"
+            onClick={() => {
+              onOpen(run);
+            }}
+          >
+            View
+          </AppLink>
+        )}
       </TD>
-      <TD numeric>{formatCost(run.cost)}</TD>
-      <TD numeric>{formatLatencyMs(run.latencyMs)}</TD>
-      <TD numeric>{formatTokenCount(run.totalTokens)}</TD>
     </TR>
   );
 }

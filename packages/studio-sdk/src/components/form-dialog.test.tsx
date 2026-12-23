@@ -1,8 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SchemaForm } from '../schema-form/SchemaForm';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import { listingRefusal, renderWithRefusalReaders } from '../test-listing-refusals';
 import { FormDialog } from './form-dialog';
 
@@ -69,6 +71,28 @@ describe('FormDialog', () => {
     expect(submit).toHaveAttribute('type', 'submit');
   });
 
+  it('holds the Cancel disabled while cancelDisabled is set', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderFormDialog({ cancelDisabled: true });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toBeDisabled();
+    await user.click(cancel);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('says a failed re-read of the reads it shows on its own line, under the title', () => {
+    const refetch = vi.fn(() => Promise.resolve());
+    renderFormDialog({
+      refreshNoun: 'this form',
+      refreshReads: [{ isRefetchError: true, error: new Error('names down'), refetch }],
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'Could not refresh this form: names down',
+    );
+    expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
+  });
+
   it('submits on Enter in a field (HTML implicit submission), then closes on success', async () => {
     const user = userEvent.setup();
     const { onSubmit, onClose } = renderFormDialog();
@@ -123,17 +147,16 @@ describe('FormDialog', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('shows the pending spinner and disables the submit while the action runs', async () => {
+  it('reads "<pending label>…" on the aria-disabled submit while the action runs, its one name', async () => {
     const user = userEvent.setup();
     const gate = deferred();
     const onSubmit = vi.fn(() => gate.promise);
     const { onClose } = renderFormDialog({ onSubmit });
     await user.click(screen.getByRole('button', { name: 'Create scope' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Create scope/ })).toBeDisabled(),
-    );
-    expect(screen.getByRole('status', { name: 'Creating' })).toBeInTheDocument();
+    const submit = await screen.findByRole('button', { name: 'Creating…' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveTextContent(/^Creating…$/);
     expect(onClose).not.toHaveBeenCalled();
     gate.resolve();
     await waitFor(() => {
@@ -283,6 +306,19 @@ describe('FormDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('fires onClose only once when Escape lands mid-submit and the action later resolves', async () => {
+    const user = userEvent.setup();
+    const gate = deferred();
+    const onSubmit = vi.fn(() => gate.promise);
+    const { onClose } = renderFormDialog({ onSubmit });
+    await user.click(screen.getByRole('button', { name: 'Create scope' }));
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    gate.resolve();
+    await settle();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('does not close again or set state after the caller unmounts on a mid-submit close', async () => {
     const user = userEvent.setup();
     const gate = deferred();
@@ -319,8 +355,8 @@ describe('FormDialog', () => {
     const onSubmit = vi.fn(() => gate.promise);
     const onClose = vi.fn();
     // A parent owns whether the dialog is rendered. Flipping `show` to false
-    // unmounts FormDialog with no Cancel/Escape/overlay gesture, so `closedRef`
-    // never latches and only `mountedRef` flips — isolating the mounted guard.
+    // unmounts FormDialog with no Cancel/Escape/overlay gesture, so the close latch
+    // never sets and only `mountedRef` flips — isolating the mounted guard.
     function Parent({ show }: { show: boolean }): ReactNode {
       return show ? (
         <FormDialog
@@ -391,5 +427,47 @@ describe('FormDialog', () => {
     await user.click(submit());
     expect(await screen.findByText('the store is offline')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('holds its submit, by click, by Enter and by the form, while a field of its form is not ready', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithRefusalReaders(
+      <FormDialog
+        errorScope="save"
+        title="Attach files"
+        submitLabel="Save"
+        pendingLabel="Saving"
+        onSubmit={onSubmit}
+        onClose={vi.fn()}
+      >
+        <SchemaForm schema={ATTACHMENTS_ONLY_SCHEMA} value={{}} onChange={vi.fn()} />
+        <input aria-label="Note" />
+      </FormDialog>,
+    );
+    const entry = await refuseTypedEntry(user);
+    const save = screen.getByRole('button', { name: 'Save' });
+    const form = save.closest('form');
+    if (form === null) throw new Error('no form');
+    const expectHeld = async () => {
+      await settle();
+      expect(onSubmit).not.toHaveBeenCalled();
+    };
+    await user.click(save);
+    await expectHeld();
+    // The typed entry stops its own Enter, so implicit submission is driven from another box.
+    await user.type(screen.getByRole('textbox', { name: 'Note' }), '{Enter}');
+    await expectHeld();
+    fireEvent.submit(form);
+    await expectHeld();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toHaveAttribute('disabled');
+
+    await user.clear(entry);
+    expect(save).not.toHaveAttribute('aria-disabled');
+    fireEvent.submit(form);
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
   });
 });

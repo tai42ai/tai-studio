@@ -7,21 +7,16 @@
  *
  * Fixtures use a domain-agnostic ledger/mark vocabulary, never a business scenario.
  */
-import { type APIRequestContext, request as apiRequest } from '@playwright/test';
+import { type APIRequestContext } from '@playwright/test';
 
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID, gone, ok } from './helpers';
+import { EXECUTION_KEY_ID, gone, ok } from './helpers';
 
 export const HOLDERS_BASE_TOOL = 'studio_demo_echo';
-export const HOLDERS_STATE = 'holders-ledger';
-export const HOLDERS_TEMPLATE = 'holders-mark';
 
-/** An API context authenticated with the suite key. The caller disposes it. */
-export function holdersApi(): Promise<APIRequestContext> {
-  return apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-  });
+/** The ledger state and the mark template attached to it. */
+export interface DetachFixture {
+  readonly state: string;
+  readonly template: string;
 }
 
 /** Create preset `name` over the demo echo tool, with `stateBinding` when given. */
@@ -53,12 +48,12 @@ export async function createBoundRoute(
   await ok(
     await api.post(`/api/conversations/${route}`, {
       data: {
-        door: 'api',
+        door: 'api:conversations-messages',
         target_kind: 'tool',
         target_name: tool,
         start_expr: { content: '{ message: .message }' },
         reply_expr: { content: '{ text: .result }' },
-        execution_key: EXECUTION_KEY_ID,
+        runs_as: EXECUTION_KEY_ID,
         callback_url: 'https://holders-route.invalid/cb',
       },
     }),
@@ -67,12 +62,15 @@ export async function createBoundRoute(
 }
 
 /** Declare the ledger state, upload the mark template, and attach it (re-attached fresh). */
-export async function seedStateAndTemplate(api: APIRequestContext): Promise<void> {
+export async function seedStateAndTemplate(
+  api: APIRequestContext,
+  { state, template }: DetachFixture,
+): Promise<void> {
   await ok(
-    await api.put(`/api/states/${HOLDERS_STATE}`, {
+    await api.put(`/api/states/${state}`, {
       data: {
         declaration: {
-          name: HOLDERS_STATE,
+          name: state,
           description: 'One document per subject — a ledger of marks.',
           schema: { type: 'object', properties: { label: { type: 'string' } } },
           subject_kinds: ['item'],
@@ -83,11 +81,11 @@ export async function seedStateAndTemplate(api: APIRequestContext): Promise<void
     'declare state',
   );
   await ok(
-    await api.put(`/api/state-templates/${HOLDERS_TEMPLATE}?replace=true`, {
+    await api.put(`/api/state-templates/${template}?replace=true`, {
       data: {
         document: {
           kind: 'state-template',
-          name: HOLDERS_TEMPLATE,
+          name: template,
           description: 'A count of marks.',
           schema: { type: 'object', properties: { marks: { type: 'number' } } },
           parameters: {},
@@ -109,25 +107,27 @@ export async function seedStateAndTemplate(api: APIRequestContext): Promise<void
     }),
     'upload template document',
   );
-  await detachTemplate(api);
+  await detachTemplate(api, { state, template });
   await ok(
-    await api.put(`/api/states/${HOLDERS_STATE}/attachments/${HOLDERS_TEMPLATE}`, {
+    await api.put(`/api/states/${state}/attachments/${template}`, {
       data: { path: [], parameters: {}, declarations: {} },
     }),
     'attach template',
   );
 }
 
-/** The state binding that names the mark template on the ledger state. */
-export const MARK_BINDING = {
-  states: [
-    {
-      state: HOLDERS_STATE,
-      templates: [HOLDERS_TEMPLATE],
-      subject_expr: { content: '.subject_id' },
-    },
-  ],
-} as const;
+/** The state binding that names `template` on `state`. */
+export function markBinding({ state, template }: DetachFixture): unknown {
+  return {
+    states: [
+      {
+        state,
+        templates: [template],
+        subject_expr: { content: '.subject_id' },
+      },
+    ],
+  };
+}
 
 export async function deletePreset(api: APIRequestContext, name: string): Promise<void> {
   await gone(await api.delete(`/api/presets/${name}`), `delete preset ${name}`);
@@ -137,9 +137,12 @@ export async function deleteRoute(api: APIRequestContext, route: string): Promis
   await gone(await api.delete(`/api/conversations/${route}`), `delete route ${route}`);
 }
 
-export async function detachTemplate(api: APIRequestContext): Promise<void> {
+export async function detachTemplate(
+  api: APIRequestContext,
+  { state, template }: DetachFixture,
+): Promise<void> {
   await gone(
-    await api.delete(`/api/states/${HOLDERS_STATE}/attachments/${HOLDERS_TEMPLATE}`),
+    await api.delete(`/api/states/${state}/attachments/${template}`),
     'detach the template',
   );
 }

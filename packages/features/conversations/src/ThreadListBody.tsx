@@ -1,6 +1,6 @@
 /**
- * The thread-list body: the loading skeleton, the initial-load failure (admin-only
- * door), the empty states (filtered vs none yet), or the table of thread rows with
+ * The thread-list body: the loading skeleton, the initial-load failure (a 403 is the
+ * role's refusal), the empty states (filtered vs none yet), or the table of thread rows with
  * its "Load more threads" control and per-page error. Each row's whole surface opens
  * the thread; the address-cell link stays the accessible activation path.
  */
@@ -156,8 +156,8 @@ export function ThreadListBody({
       <ReadFailure
         error={error}
         onRetry={onRetry}
-        forbiddenDescription="A thread listing spans every caller on the route, so it is available to administrators only."
-        notFoundDescription="This route no longer exists."
+        forbiddenDescription="Listing a route's threads needs your role to read conversations."
+        notFoundDescription="This route does not exist, or it is not yours or shared with you."
       />
     );
   }

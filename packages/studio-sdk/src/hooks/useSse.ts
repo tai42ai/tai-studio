@@ -18,12 +18,10 @@
  * `count` is the live PENDING tally, derived from the same overlay without a
  * refetch, reconciled by EPOCH so a resync never double-counts.
  *
- * The pure frame parsing, overlay reducer and derived projections live in
- * `interactions-stream`; the fetch/reconnect/resync loop lives in
- * `interactions-connection`. This hook holds the React state those two operate on
- * and wires them together: the overlay is a ref (mutated in place by the driver),
- * the published list is `merge(seed, overlay)` held in state and recomputed on
- * every overlay change and every seed change, and the count is derived on render.
+ * The hook holds the React state of the stream and no rule of it: the overlay is a ref the
+ * connection mutates in place, the published list is `merge(seed, overlay)` held in state
+ * and recomputed on every overlay change and every seed change, and the count is derived on
+ * render.
  *
  * The `Interaction` type is imported type-only (no runtime dep on api-client);
  * `answered` is not a wire field — it is a client flag flipped on an
@@ -41,7 +39,6 @@ import {
   type StreamInteraction,
 } from './interactions-stream';
 import { useApi } from './useApi';
-import { useOnUnauthorized } from './useUnauthorized';
 
 export type { StreamInteraction } from './interactions-stream';
 
@@ -94,7 +91,6 @@ export interface InteractionsStreamState {
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState {
   const { seed, total, onResync } = options;
   const api = useApi();
-  const onUnauthorized = useOnUnauthorized();
 
   const [connectionState, setConnectionState] = useState<ConnectionState>({
     connected: false,
@@ -137,12 +133,11 @@ export function useInteractionsStream(options: InteractionsStreamOptions): Inter
         epochRef,
         seedRef,
         onResyncRef,
-        onUnauthorized,
         setConnectionState,
         setInteractions,
         setCountEpoch,
       }),
-    [api, onUnauthorized],
+    [api],
   );
 
   // Derived live, not stored: every overlay mutation republishes `interactions`, and

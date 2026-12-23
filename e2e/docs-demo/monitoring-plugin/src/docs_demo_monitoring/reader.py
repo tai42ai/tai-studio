@@ -2,7 +2,7 @@
 
 Implements the full :class:`~tai42_contract.monitoring.MonitoringReader` contract
 by aggregating the seeded (and any live-recorded) traces in-process. The Studio
-dashboard, run list, and trace drill-in are all served from here, so the pixels
+dashboard and the trace drill-in are served from here, so the pixels
 in the screenshots are produced by the same code path a production reader uses —
 only the underlying dataset is a demo fixture.
 
@@ -14,24 +14,21 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from tai42_contract.monitoring import (
     NON_STEP_ROLES,
     STEP_ROLE_METADATA_KEY,
     Dimension,
-    ListCapability,
     Measure,
     MetricsCapability,
     MetricsQuery,
     MetricsResult,
     MetricsRow,
     MonitoringFilter,
-    MonitoringLevel,
     MonitoringObservation,
     MonitoringReadNotServedError,
     MonitoringTrace,
-    MonitoringTraceSummary,
     ObservationNotFoundError,
     OrderBy,
     SpanKind,
@@ -46,8 +43,6 @@ from docs_demo_monitoring.store import TraceStore
 _SUPPORTED_MEASURES = frozenset({Measure.COUNT, Measure.COST, Measure.TOKENS, Measure.LATENCY})
 _SUPPORTED_DIMENSIONS = frozenset({Dimension.MODEL})
 _SUPPORTED_GRANULARITY = frozenset({"hour", "day", "week"})
-# The largest ``limit`` one ``list_traces`` call accepts.
-_MAX_PAGE_SIZE = 100
 # The kinds a step can be.
 _STEP_KINDS = frozenset({SpanKind.TOOL, SpanKind.CHAIN})
 
@@ -74,10 +69,6 @@ def _sorted_missing_last[T](
     return present + missing
 
 
-def _has_tokens(obs: MonitoringObservation) -> bool:
-    return obs.input_tokens is not None or obs.output_tokens is not None
-
-
 def _obs_tokens(obs: MonitoringObservation) -> int:
     return (obs.input_tokens or 0) + (obs.output_tokens or 0)
 
@@ -98,33 +89,6 @@ def _trace_latency_ms(trace: MonitoringTrace) -> float:
 
 def _trace_latency_s(trace: MonitoringTrace) -> float:
     return _trace_latency_ms(trace) / 1000.0
-
-
-def _trace_status(trace: MonitoringTrace) -> Literal["ok", "error"]:
-    """``error`` when any observation carries an ERROR level, ``ok`` otherwise."""
-    if any((o.level or "").upper() == MonitoringLevel.ERROR.value for o in trace.observations):
-        return "error"
-    return "ok"
-
-
-def _to_summary(trace: MonitoringTrace) -> MonitoringTraceSummary:
-    """A run-list row for ``trace``: list-surface attributes, the trace's own input and
-    output, and batched aggregates — never a per-trace body. ``total_tokens`` /
-    ``latency_ms`` are ``None`` when the trace carries no usage / no timing —
-    never coerced to ``0``."""
-    has_usage = any(_has_tokens(o) for o in trace.observations)
-    has_timing = any(o.start for o in trace.observations) and any(o.end for o in trace.observations)
-    return MonitoringTraceSummary(
-        id=trace.id,
-        timestamp=trace.timestamp,
-        tags=list(trace.tags or []),
-        input=trace.input,
-        output=trace.output,
-        latency_ms=_trace_latency_ms(trace) if has_timing else None,
-        total_cost=trace.total_cost,
-        total_tokens=_trace_tokens(trace) if has_usage else None,
-        status=_trace_status(trace),
-    )
 
 
 def _obs_duration_ms(obs: MonitoringObservation) -> float:
@@ -197,16 +161,6 @@ class DemoReader:
 
     def __init__(self, store: TraceStore) -> None:
         self._store = store
-
-    # --- declarations --------------------------------------------------------
-
-    def list_capability(self) -> ListCapability:
-        """Declare the trace sorts ``list_traces`` serves; every sort combines with every filter."""
-        return ListCapability(sort_fields=frozenset(_TRACE_SORT_GETTERS))
-
-    def max_page_size(self) -> int:
-        """The largest ``limit`` one ``list_traces`` call accepts."""
-        return _MAX_PAGE_SIZE
 
     # --- metrics -----------------------------------------------------------
 
@@ -302,53 +256,7 @@ class DemoReader:
         ]
         return MetricsResult(rows=rows)
 
-    # --- run list / trace detail ------------------------------------------
-
-    async def list_traces(
-        self,
-        *,
-        from_timestamp: datetime | None = None,
-        to_timestamp: datetime | None = None,
-        limit: int | None = None,
-        page: int | None = None,
-        filter_: MonitoringFilter | None = None,
-        order_by: OrderBy | None = None,
-    ) -> list[MonitoringTraceSummary]:
-        if limit is not None and limit > _MAX_PAGE_SIZE:
-            raise ValueError(f"limit {limit} exceeds the reader's maximum page size {_MAX_PAGE_SIZE}")
-        traces = self._matching_traces(from_timestamp, to_timestamp, filter_, order_by)
-        if limit is not None:
-            start = ((page or 1) - 1) * limit
-            traces = traces[start : start + limit]
-        return [_to_summary(t) for t in traces]
-
-    async def export_traces(
-        self,
-        *,
-        from_timestamp: datetime | None = None,
-        to_timestamp: datetime | None = None,
-        max_rows: int,
-        filter_: MonitoringFilter | None = None,
-        order_by: OrderBy | None = None,
-    ) -> list[MonitoringTraceSummary]:
-        traces = self._matching_traces(from_timestamp, to_timestamp, filter_, order_by)
-        return [_to_summary(t) for t in traces[: max_rows + 1]]
-
-    def _matching_traces(
-        self,
-        from_timestamp: datetime | None,
-        to_timestamp: datetime | None,
-        filter_: MonitoringFilter | None,
-        order_by: OrderBy | None,
-    ) -> list[MonitoringTrace]:
-        traces = [
-            t
-            for t in self._store.all_traces()
-            if _in_window(t.timestamp, from_timestamp, to_timestamp)
-        ]
-        if filter_ is not None:
-            traces = [t for t in traces if self._trace_matches(t, filter_)]
-        return self._sort_traces(traces, order_by)
+    # --- trace detail -----------------------------------------------------
 
     async def get_trace(self, trace_id: str) -> MonitoringTrace:
         trace = self._store.get(trace_id)
@@ -439,14 +347,6 @@ class DemoReader:
             return False
         return not (f.max_latency is not None and latency_s > f.max_latency)
 
-    def _sort_traces(self, traces: list[MonitoringTrace], order_by: OrderBy | None) -> list[MonitoringTrace]:
-        field = order_by.field if order_by is not None else "timestamp"
-        reverse = order_by.direction == "desc" if order_by is not None else True
-        getter = _TRACE_SORT_GETTERS.get(field)
-        if getter is None:
-            raise MonitoringReadNotServedError(f"unsupported order_by field: {field}")
-        return _sorted_missing_last(traces, getter, lambda t: t.id, reverse=reverse)
-
     def _sort_spans(self, items: list[SpanWindowItem], order_by: OrderBy | None) -> list[SpanWindowItem]:
         getters: dict[str, Callable[[SpanWindowItem], Any]] = {
             "start": lambda s: s.start,
@@ -469,14 +369,3 @@ def _in_window(ts: datetime | None, t0: datetime | None, t1: datetime | None) ->
     if t0 is not None and ts < t0:
         return False
     return not (t1 is not None and ts >= t1)
-
-
-# The trace sorts ``list_traces`` serves. A missing total_cost sorts as 0.0 (present),
-# not last — the run list always has a cost; the other keys never yield None for real traces.
-_TRACE_SORT_GETTERS: dict[str, Callable[[MonitoringTrace], Any]] = {
-    "timestamp": lambda t: t.timestamp,
-    "total_cost": lambda t: t.total_cost if t.total_cost is not None else 0.0,
-    "latency": _trace_latency_ms,
-    "total_tokens": _trace_tokens,
-    "id": lambda t: t.id,
-}

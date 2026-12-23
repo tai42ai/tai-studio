@@ -9,42 +9,59 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  OutsideAccessNote,
   Skeleton,
-  Spinner,
   useApi,
   useCanWrite,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { stateTemplatesKey } from './keys';
 import { TemplateSavedLine } from './MigrationSavedLine';
-import { OutsideAccessNote } from './OutsideAccessNote';
 import { TemplateCatalogTable } from './TemplateCatalogTable';
 import { TemplateReplaceDialog } from './TemplateReplaceDialog';
 import { useTemplateUpload } from './useTemplateUpload';
 
+const DELETE = 'delete template';
+
 export interface TemplateCatalogProps {
   readonly templates: readonly StateTemplateListItem[];
   readonly loading: boolean;
+  /** The opening read's failure, `null` once the catalog has been read. */
   readonly error: unknown;
+  readonly onRetry: () => void;
+  /** The page's write line, told of a refusal once what would show it is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
-export function TemplateCatalog({ templates, loading, error }: TemplateCatalogProps): ReactNode {
+export function TemplateCatalog({
+  templates,
+  loading,
+  error,
+  onRetry,
+  writeEnds,
+}: TemplateCatalogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const canUpload = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
-  const upload = useTemplateUpload();
+  const upload = useTemplateUpload(writeEnds);
   const { pendingReplace } = upload;
   const [deleteName, setDeleteName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const deleteMutation = useMutation({
     mutationFn: (name: string) => api.deleteStateTemplate(name),
     onSuccess: () => {
       setDeleteName(null);
       void queryClient.invalidateQueries({ queryKey: stateTemplatesKey });
+    },
+    onError: (error, name) => {
+      tellOnceGone({ error, scope: DELETE, about: `${DELETE} ${name}` });
     },
   });
 
@@ -64,10 +81,10 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
             <Button
               type="button"
               onClick={() => fileRef.current?.click()}
-              disabled={upload.uploading}
+              pending={upload.uploading}
+              pendingLabel="Uploading"
               aria-describedby={hintId}
             >
-              {upload.uploading ? <Spinner label="Uploading" /> : null}
               Upload template
             </Button>
             <input
@@ -107,11 +124,15 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
       {loading ? (
         <Skeleton height={120} />
       ) : error !== null && error !== undefined ? (
-        <ErrorState message={errorMessage(error)} />
+        <ErrorState message={errorMessage(error)} onRetry={onRetry} />
       ) : templates.length === 0 ? (
         <EmptyState
           title="No templates yet"
-          description="Upload a template document to give states a declared structure, template jq and declarations."
+          description={
+            canUpload
+              ? 'Upload a template document to give states a declared structure, template jq and declarations.'
+              : undefined
+          }
         />
       ) : (
         <TemplateCatalogTable templates={templates} onDelete={setDeleteName} />
@@ -123,9 +144,11 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
           confirmLabel="Delete template"
           pendingLabel="Deleting"
           confirmVariant="danger"
+          cancelDisabled={deleteMutation.isPending}
           isPending={deleteMutation.isPending}
-          failure={{ error: deleteMutation.error, scope: 'delete template' }}
+          failure={{ error: deleteMutation.error, scope: DELETE }}
           onConfirm={() => {
+            writeEnds.opened();
             deleteMutation.mutate(deleteName);
           }}
           onClose={() => {
@@ -143,6 +166,7 @@ export function TemplateCatalog({ templates, loading, error }: TemplateCatalogPr
             upload.setPendingReplace(null);
           }}
           onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
+          writeEnds={writeEnds}
         />
       ) : null}
     </section>

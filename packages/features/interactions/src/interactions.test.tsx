@@ -21,6 +21,7 @@ import {
   settle,
   stubClient,
 } from './test-utils';
+import { INBOX_PAGE_SIZE } from './use-inbox';
 
 describe('InteractionsPage — inbox lifecycle', () => {
   it('shows the loading placeholder before the first page loads', async () => {
@@ -39,7 +40,7 @@ describe('InteractionsPage — inbox lifecycle', () => {
     expect(screen.queryByTestId('interactions-loading')).not.toBeInTheDocument();
   });
 
-  it('a scoped projection shows the per-identity empty-state copy', async () => {
+  it('a scoped projection reads the one empty-state text of what the server returns', async () => {
     const channel = makeChannel();
     const client = stubClient({ channel });
     renderWithProviders(<InteractionsPage search={{}} />, {
@@ -48,14 +49,10 @@ describe('InteractionsPage — inbox lifecycle', () => {
     });
     await settle();
 
-    expect(await screen.findByText('Questions addressed to you appear here.')).toBeInTheDocument();
+    expect(await screen.findByText('Questions you may see appear here.')).toBeInTheDocument();
   });
 
-  it('a full projection shows the default empty-state copy (not the per-identity copy) once resolved', async () => {
-    // The default copy also renders while the projection is still LOADING, so drive
-    // `getMe` through a deferred and only assert AFTER resolving it to full — that
-    // barrier makes the assertion exercise the ready+full branch, and the negative
-    // (the per-identity copy is absent) fails if the ready/full logic were inverted.
+  it('a full projection reads the same empty-state text once resolved', async () => {
     const channel = makeChannel();
     const client = stubClient({ channel });
     const deferred = deferredProjection();
@@ -69,10 +66,7 @@ describe('InteractionsPage — inbox lifecycle', () => {
       deferred.resolve(fullProjection());
     });
 
-    expect(
-      await screen.findByText('Questions that need your input will appear here.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Questions addressed to you appear here.')).not.toBeInTheDocument();
+    expect(await screen.findByText('Questions you may see appear here.')).toBeInTheDocument();
   });
 
   it('adds a card when an interaction.add frame arrives', async () => {
@@ -170,6 +164,7 @@ describe('InteractionsPage — group_id grouping', () => {
       format_payload: {},
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     });
   }
 
@@ -184,10 +179,23 @@ describe('InteractionsPage — group_id grouping', () => {
     // The per-group pending count is honest: both are unanswered.
     expect(within(group).getByText('2 of 2 pending')).toBeInTheDocument();
 
-    // The header is a keyboard-operable disclosure; collapsing hides the questions.
+    // The header is a keyboard-operable disclosure; collapsing hides the questions
+    // without removing them. The hidden panel carries no inline style: an inline
+    // `display` would beat the user agent's `[hidden]` rule and show it anyway.
     const header = within(group).getByRole('button', { expanded: true });
+    const panel = document.getElementById(header.getAttribute('aria-controls') ?? '');
+    if (panel === null) throw new Error('the header controls no panel');
     await user.click(header);
-    expect(within(group).queryByTestId('interaction-card')).not.toBeInTheDocument();
+    expect(panel).toHaveAttribute('hidden');
+    expect(panel.style).toHaveLength(0);
+    const cards = within(group).getAllByTestId('interaction-card');
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card).not.toBeVisible();
+
+    await user.click(header);
+    for (const card of within(group).getAllByTestId('interaction-card')) {
+      expect(card).toBeVisible();
+    }
   });
 
   it('leaves a lone question in its own group as a bare card (no group chrome)', async () => {
@@ -275,6 +283,7 @@ describe('InteractionsPage — null format_payload', () => {
       format_payload: null,
       created_at: '2026-07-04T00:00:00Z',
       timeout_at: '2026-07-04T00:05:00Z',
+      sensitive: false,
     });
   }
 
@@ -323,21 +332,17 @@ describe('InteractionsPage — paged pending base + Load more', () => {
     expect(screen.queryByTestId('interactions-load-more')).not.toBeInTheDocument();
   });
 
-  it('pages the rest in when the base door has a next page', async () => {
+  it('pages the rest in after the cursor the base door returned', async () => {
     const user = userEvent.setup();
     const channel = makeChannel();
-    const listInteractions = vi.fn((page: number) =>
+    const listInteractions = vi.fn((cursor: string | undefined) =>
       Promise.resolve(
-        page === 1
+        cursor === undefined
           ? interactionsPage([pendingItem('a', { question: 'First question?' })], {
               total: 2,
-              next_page: 2,
+              next_cursor: 'c1',
             })
-          : interactionsPage([pendingItem('b', { question: 'Second question?' })], {
-              total: 2,
-              page: 2,
-              next_page: null,
-            }),
+          : interactionsPage([pendingItem('b', { question: 'Second question?' })], { total: 2 }),
       ),
     );
     const client = stubClient({ channel, listInteractions });
@@ -348,18 +353,19 @@ describe('InteractionsPage — paged pending base + Load more', () => {
 
     await user.click(screen.getByTestId('interactions-load-more'));
     expect(await screen.findByText('Second question?')).toBeInTheDocument();
+    expect(listInteractions).toHaveBeenLastCalledWith('c1', INBOX_PAGE_SIZE, expect.anything());
   });
 
   it('surfaces a next-page failure inline and stays retryable', async () => {
     const user = userEvent.setup();
     const channel = makeChannel();
     let page2Calls = 0;
-    const listInteractions = vi.fn((page: number) => {
-      if (page === 1) {
+    const listInteractions = vi.fn((cursor: string | undefined) => {
+      if (cursor === undefined) {
         return Promise.resolve(
           interactionsPage([pendingItem('a', { question: 'First question?' })], {
             total: 2,
-            next_page: 2,
+            next_cursor: 'c1',
           }),
         );
       }
@@ -369,11 +375,7 @@ describe('InteractionsPage — paged pending base + Load more', () => {
         return Promise.reject(Object.assign(new Error('page 2 down'), { status: 500 }));
       }
       return Promise.resolve(
-        interactionsPage([pendingItem('b', { question: 'Second question?' })], {
-          total: 2,
-          page: 2,
-          next_page: null,
-        }),
+        interactionsPage([pendingItem('b', { question: 'Second question?' })], { total: 2 }),
       );
     });
     const client = stubClient({ channel, listInteractions });

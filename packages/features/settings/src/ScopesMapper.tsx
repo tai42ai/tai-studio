@@ -11,7 +11,8 @@
  * keyboard-operable, with screen-reader announcements on drag start/over/end/cancel.
  *
  * Every mutation error renders VERBATIM in the error strip (drag/add-row/remove) or
- * inside its confirm dialog (delete-scope/last-url/pin/unpin) — never swallowed.
+ * inside its confirm dialog (delete-scope/last-url/pin/unpin), and on the page's line once
+ * the mapper or that confirm is gone — never swallowed.
  * Every server-supplied string renders as escaped text through the design system.
  */
 import {
@@ -23,15 +24,26 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import type { AddUrlToScopeBody } from '@tai42/api-client';
-import { Card, errorMessage, ErrorState, Spinner, useApi } from '@tai42/studio-sdk';
+import {
+  Card,
+  errorMessage,
+  ErrorState,
+  Spinner,
+  useApi,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  useToldOnceGone,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import type { AddRoute } from './AddRouteRow';
 import { CreateScopeRow } from './CreateScopeRow';
 import { authRoutesKey, publicRoutesKey, subMcpKey } from './keys';
 import { MapperZones } from './MapperZones';
 import { announcements } from './scope-announcements';
-import { MapperConfirmDialogs } from './scope-confirm-dialogs';
+import { MapperConfirmDialog, type MapperDialog } from './scope-confirm-dialogs';
 import {
   deriveMapperChips,
   dispatchDrop,
@@ -66,20 +78,26 @@ const overlayStyle: CSSProperties = {
   zIndex: 1,
 };
 
-/** The assign/remove mutations and the drag/remove handlers, bound to the confirm setters. */
-function useMapperActions(setters: {
-  readonly onPin: (target: { url: string; pattern?: string }) => void;
-  readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
-  readonly onScopePersisted: (scopeId: string) => void;
-}): {
+/** The assign/remove mutations and the drag/remove handlers, bound to the mapper's state. */
+function useMapperActions(
+  lineEnds: WriteLineEnds,
+  setters: {
+    readonly onPin: (target: { url: string; pattern?: string }) => void;
+    readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
+    readonly onScopePersisted: (scopeId: string) => void;
+  },
+): {
   readonly anyPending: boolean;
   readonly mutationError: Error | null;
-  readonly assign: (body: AddUrlToScopeBody) => void;
+  readonly clearVerdict: () => void;
+  readonly assign: AddRoute;
   readonly onDragEnd: (event: DragEndEvent) => void;
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
 } {
   const api = useApi();
   const queryClient = useQueryClient();
+
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
 
   const assignMutation = useMutation({
     mutationFn: (body: AddUrlToScopeBody) => api.addUrlToScope(body),
@@ -88,17 +106,32 @@ function useMapperActions(setters: {
       setters.onScopePersisted(body.scope_id);
       invalidateMapperKeys(queryClient, false);
     },
+    onError: (error, { url, scope_id }) => {
+      failedOnceGone({ error, scope: 'assign URL', about: `assign ${url} to scope ${scope_id}` });
+    },
   });
   const removeUrlMutation = useMutation({
     mutationFn: (url: string) => api.removeUrlFromScope({ url }),
     onSuccess: () => {
       invalidateMapperKeys(queryClient, true);
     },
+    onError: (error, url) => {
+      failedOnceGone({ error, scope: 'remove URL', about: `remove ${url} from its scope` });
+    },
   });
+
+  /** An act that writes the strip starts with no verdict of an earlier act, there or on the
+   *  page's line. */
+  const clearVerdict = (): void => {
+    assignMutation.reset();
+    removeUrlMutation.reset();
+    lineEnds.opened();
+  };
 
   const onDragEnd = (event: DragEndEvent): void => {
     dispatchDrop(dropFromDragEvent(event), {
       assign: (body) => {
+        clearVerdict();
         assignMutation.mutate(body);
       },
       pin: (url, pattern) => {
@@ -110,27 +143,32 @@ function useMapperActions(setters: {
   const onRemoveScopeChip = (data: ChipData, isLastUrl: boolean): void => {
     if (data.origin.kind !== 'scope') return;
     if (isLastUrl) setters.onLastUrl({ scopeId: data.origin.scopeId, url: data.url });
-    else removeUrlMutation.mutate(data.url);
+    else {
+      clearVerdict();
+      removeUrlMutation.mutate(data.url);
+    }
   };
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
   const mutationError = assignMutation.error ?? removeUrlMutation.error ?? null;
-  const assign = (body: AddUrlToScopeBody): void => {
-    assignMutation.mutate(body);
+  const assign: AddRoute = (body, ends) => {
+    assignMutation.mutate(body, ends);
   };
 
-  return { anyPending, mutationError, assign, onDragEnd, onRemoveScopeChip };
+  return { anyPending, mutationError, clearVerdict, assign, onDragEnd, onRemoveScopeChip };
 }
 
 export function ScopesMapper({
   scopes,
   readOnly,
   publicId,
+  lineEnds,
 }: {
   readonly scopes: Record<string, string>;
   readonly readOnly: boolean;
   /** The deployment's public marker, served on the caller's projection — never a scope. */
   readonly publicId: string;
+  readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
 
@@ -148,24 +186,36 @@ export function ScopesMapper({
   });
 
   const [pendingScopes, setPendingScopes] = useState<string[]>([]);
-  const [pinTarget, setPinTarget] = useState<{ url: string; pattern?: string } | null>(null);
-  const [unpinTarget, setUnpinTarget] = useState<string | null>(null);
-  const [lastUrlTarget, setLastUrlTarget] = useState<{ scopeId: string; url: string } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ scopeId: string; itemCount: number } | null>(
-    null,
-  );
+  const dialogs = useOpenDialog<MapperDialog>();
+  const openDialog = (next: MapperDialog): void => {
+    lineEnds.opened();
+    dialogs.open(next);
+  };
 
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor));
-  const actions = useMapperActions({
-    onPin: setPinTarget,
-    onLastUrl: setLastUrlTarget,
+  const actions = useMapperActions(lineEnds, {
+    onPin: (target) => {
+      openDialog({ kind: 'pin', ...target });
+    },
+    onLastUrl: (target) => {
+      openDialog({ kind: 'last-url', ...target });
+    },
     onScopePersisted: (scopeId) => {
       setPendingScopes((current) => current.filter((id) => id !== scopeId));
     },
   });
 
-  if (routesQuery.isError || publicQuery.isError || subMcpQuery.isError) {
-    const error = routesQuery.error ?? publicQuery.error ?? subMcpQuery.error;
+  useRegisterRefreshableRead(routesQuery);
+  useRegisterRefreshableRead(publicQuery);
+  useRegisterRefreshableRead(subMcpQuery);
+
+  // A failed re-read keeps the mapper and its pending edits; the screen's line says it.
+  if (routesQuery.isLoadingError || publicQuery.isLoadingError || subMcpQuery.isLoadingError) {
+    const error = routesQuery.isLoadingError
+      ? routesQuery.error
+      : publicQuery.isLoadingError
+        ? publicQuery.error
+        : subMcpQuery.error;
     return (
       <Card>
         <div style={cardHeaderStyle}>
@@ -196,13 +246,6 @@ export function ScopesMapper({
   allScopeIds.delete(publicId);
 
   const interactive = !readOnly && !actions.anyPending;
-
-  const closeConfirm = (): void => {
-    setPinTarget(null);
-    setUnpinTarget(null);
-    setLastUrlTarget(null);
-    setDeleteTarget(null);
-  };
 
   return (
     <Card>
@@ -245,27 +288,22 @@ export function ScopesMapper({
             interactive={interactive}
             readOnly={readOnly}
             onAssign={actions.assign}
+            onSubmitStart={actions.clearVerdict}
             onRemoveScopeChip={actions.onRemoveScopeChip}
             onDeleteScope={(scopeId, itemCount) => {
-              setDeleteTarget({ scopeId, itemCount });
+              openDialog({ kind: 'delete', scopeId, itemCount });
             }}
             onDiscardPending={(scopeId) => {
               setPendingScopes((current) => current.filter((id) => id !== scopeId));
             }}
-            onUnpin={setUnpinTarget}
+            onUnpin={(url) => {
+              openDialog({ kind: 'unpin', url });
+            }}
           />
         </DndContext>
       </div>
 
-      <MapperConfirmDialogs
-        targets={{
-          pin: pinTarget,
-          unpin: unpinTarget,
-          lastUrl: lastUrlTarget,
-          delete: deleteTarget,
-        }}
-        onClose={closeConfirm}
-      />
+      <MapperConfirmDialog dialogs={dialogs} lineEnds={lineEnds} />
     </Card>
   );
 }

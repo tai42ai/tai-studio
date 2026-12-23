@@ -22,11 +22,15 @@ pnpm add @tai42/studio-sdk
 - `@tai42/studio-sdk` — the plugin API, design system, hooks, and the
   schema-driven `SchemaForm`. It exports **no jq**: the visual jq editor is the
   separately published `@tai42/jq-studio`, which consumers import directly (see
-  [Expression fields](#expression-fields)).
+  [Expression fields](#expression-fields)). One form edits one record: its fields
+  hold work the value does not carry yet, so a host that shows another record in
+  the same place gives the form a `key` naming that record.
 - `@tai42/studio-sdk/host` — the host-only plugin registry.
 - `@tai42/studio-sdk/schema-form` — a form-only `SchemaForm` entry for bundling
   consumers that want the form without the barrel. It imports no CSS by design —
-  a subpath consumer loads `tokens.css` and `components.css` explicitly.
+  a subpath consumer loads `tokens.css` and `components.css` explicitly. A list of
+  attachments draws the attach control under an `ApiProvider` and a plain list of
+  its items without one.
 - `@tai42/studio-sdk/testing` — test-only helpers: a registry reset,
   `installJsdomStubs()`, which fills the browser APIs jsdom omits, and
   `destructiveColorOffences()`, the destructive-emphasis rule below.
@@ -473,23 +477,26 @@ takes a pattern per tab.
   selection held in the URL search. Tools and Presets, whose list panes are
   `ExplorerView`s; States; Storage; a Conversations route, its threads beside the
   open transcript.
-- **Catalog.** A directory of cards with search and filters. Connectors and the
-  Tools card view, through `ExplorerView`; the Marketplace Browse tab, a card grid
-  with facet filters and Load more.
+- **Catalog.** A directory of cards with search and filters. The Tools card view,
+  through `ExplorerView`; the Marketplace Browse tab, a card grid with facet
+  filters and Load more.
 - **Registry.** Tables or lists of records in cards. Create and the row actions
   open a dialog built on `Dialog` (`FormDialog` or the screen's own); edit opens
   one too or happens in place; a destructive action is confirmed before it runs.
-  Scheduling, Members, the Conversations routes and per-target configs, the
-  Marketplace Installed tab, and the Profiles, API keys and Roles tabs of
-  Settings.
+  Scheduling, Members, Connections (its services in a card grid above the records),
+  the Conversations routes and per-target configs, the Marketplace Installed tab,
+  and the Profiles, API keys and Roles tabs of Settings.
 - **Registry with inline create.** The records list first, then the create forms
   in cards on the page below them; edit, where a record has one, in a `Dialog`; a
   destructive action confirmed before it runs. Hooks, Served endpoints.
 - **Replaced detail.** A search param swaps the page or the tab for one item. The
-  Marketplace plugin page, a trace in the Dashboard Tracing tab, a state template
-  or a state's records.
-- **Run surface.** A list, then the run view in its place. Agents, whose list is
-  an `ExplorerView`.
+  Marketplace plugin page, a connection, a trace in the Dashboard Runs tab, a
+  state template or a state's records.
+- **Full-page editor.** A list, then the editor of one record in its place, opened
+  by a search param for a record or for a new one. The editor is a
+  `SectionedFormPage`: a nav of the form's sections, the form with its save at the
+  foot, and an optional rail for what is saved apart from the form. Agents, whose
+  list is an `ExplorerView` and whose rail holds the versions and the sharing.
 - **Inbox.** Newest-first cards, the rest paged in by a button at the foot: Load
   more where the server pages (Interactions), Show more where the whole feed is
   already loaded (Notifications).
@@ -520,7 +527,8 @@ what could not be read and why. A control inside a form follows the picker rules
 instead.
 
 **No grant.** What the caller's access does not reach is not drawn. A write
-control is hidden through `useCanWrite`, never shown disabled, and in its place,
+control is hidden through `useCanWrite` (an act that is a record's owner's alone,
+through `coversOwnerAct`), never shown disabled, and in its place,
 where the reader would look for it, a muted `role="status"` line says what is out
 of reach and, where the screen knows it, the access it needs ("Running this tool
 is outside your access — it is shown read-only."). A whole region the caller
@@ -548,9 +556,13 @@ place of the control. `ToolPicker`, `AgentPicker` and `ChannelPicker` differ on 
 403: the server checks a named tool, agent or channel on save, so each draws a text
 input that takes the exact name, with a line under it saying the session cannot list
 them (a `ToolPicker` host that draws the read's failure elsewhere through `errorNote`
-keeps that line instead). Values render as text, never
+keeps that line instead). `PrincipalPicker` does the same with each person's id, which the
+server checks when the share is made. A picker that draws its chosen values as removable
+chips beside an add control keeps them shown and removable when the read fails: the error
+takes the place of the add control alone. Values render as text, never
 HTML. A picker is composed outside `SchemaForm`. A picker whose list can grow long
-(`ToolPicker`, `AgentPicker` and `ChannelPicker` are the cases the SDK ships) is built on
+(`ToolPicker`, `AgentPicker`, `ChannelPicker` and `PrincipalPicker` are the cases the SDK
+ships) is built on
 `SearchableSelect`, which opens with a search box over the option labels and their
 descriptions (an option may carry a `description`, drawn as a quieter line under its
 label; the option is named by its label alone and the description is its accessible
@@ -577,6 +589,23 @@ names its texts per item (`texts`) and the view applies the rule. Two cases diff
   saying the list could not be read and where that error is shown, with no retry.
   A surface shows one failure with retry once.
 
+**A record's target.** Every form that names what a record reaches draws its
+target through `TargetFields`: the "Target kind" select over the kinds the form
+offers and, under it, that kind's picker, a `ToolPicker` the host configures with
+the tools it offers, an `AgentPicker` (each row "<agent> v<version>") or a
+`SessionPicker` over the caller's sessions that have not ended (empty, it says so
+and links to the Agents page). Each list row names the target through
+`RecordTarget`: the tool's name, "Agent · <agent>", or the session as its agent and
+version, linked to its detail, with its state; the caller's sessions are one read,
+`callerSessionsQuery`, which the forms and the lists share. A form reads its agent and session pickers'
+lists through `agentPickerQuery` and `sessionPickerQuery`, each only while its kind
+is picked; a list reads the sessions through `ownSessionRowsQuery`, only while a row
+the caller owns targets a session, and `useSessionTargets` reads each row against
+them, its failed opening read the list's `SessionTargetsFailure` line.
+A refused save shows under the control of the request-body member it names while
+that control is on screen, else under the form: `placeRefusal` decides it from the
+member the host reads off the error and the members its form draws.
+
 **Folders.** There is one folder tree for every tool, read with `listToolMeta`
 and turned into the tree's folders by `toFolders`. A screen that lists only part
 of the tools (presets, agents) draws the tree through `foldersForView`: a folder
@@ -587,7 +616,9 @@ the FULL tree. `FolderActionsMenu` (Rename, Move, Delete) goes on each drawn
 folder, `MoveToFolderDialog` files a single tool where the row has no edit dialog
 of its own, and `useCreateFolder` backs a `FolderPicker`'s inline create. Each
 takes the screen's `onFoldersChanged` refresh. A failed create or write is shown
-in its dialog or picker. Every screen reads the overlay under the one query key
+in its dialog or picker; a menu's or dialog's write refused once its dialog is gone goes
+to the screen's own line (`useWriteLine`: `FolderActionsMenu` takes its ends as
+`lineEnds`, `MoveToFolderDialog` tells `onFailed`). Every screen reads the overlay under the one query key
 `toolMetaKey` and every overlay or folder write invalidates it, so a move made on
 one screen shows on every other without a reload.
 
@@ -630,8 +661,7 @@ Enter or an edited blur and replaces the history entry.
 **Run results.** `isEmptyResult(value)` is the rule for a run result that
 carries nothing: absent, `null`, a blank string, `[]` or `{}` (`0` and `false` are
 values). The tools result viewer and the observability span detail read through
-it, so both say "empty" for exactly those; the observability runs table's one-line
-previews do not use it.
+it, so both say "empty" for exactly those.
 
 **Stepper.** An ordered list in a labelled `nav`, with `aria-current="step"` on
 the current step and each step's status spoken in visually hidden text. Done,

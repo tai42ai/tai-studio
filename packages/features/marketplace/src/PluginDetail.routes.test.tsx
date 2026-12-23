@@ -1,5 +1,6 @@
 import { type MarketplaceInstallPreview, type MarketplacePluginDetail } from '@tai42/api-client';
 import { installedMarketplacePluginsKey } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -22,7 +23,15 @@ import {
 describe('PluginDetail — panes that scroll are keyboard targets', () => {
   it('names the items and versions panes, and only while they actually scroll', async () => {
     const client = reads(detailFixture(), []);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await screen.findByText('Toolbox');
     // Located through the tables they hold, so this fails on an unmeasured pane
@@ -52,7 +61,12 @@ describe('PluginDetail — panes that scroll are keyboard targets', () => {
       [],
     );
     const { container } = renderWithProviders(
-      <PluginDetail refValue="tai42/toolbox" onBack={noop} />,
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
       { client },
     );
 
@@ -90,7 +104,12 @@ describe('PluginDetail — panes that scroll are keyboard targets', () => {
       [],
     );
     const { container, queryClient } = renderWithProviders(
-      <PluginDetail refValue="tai42/toolbox" onBack={noop} />,
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
       { client },
     );
 
@@ -130,6 +149,7 @@ function routeDetail(): MarketplacePluginDetail {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'channel',
@@ -137,6 +157,8 @@ function routeDetail(): MarketplacePluginDetail {
           description: 'A relay channel.',
           tags: [],
           group: null,
+          required_env: [],
+          connector: null,
           routes: {
             base: 'channels/web',
             paths: [
@@ -186,7 +208,15 @@ function previewFixture(
 describe('PluginDetail — route surface and mounting', () => {
   it('renders the declared routes at their default bases with a public badge', async () => {
     const client = reads(routeDetail(), []);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     const routesHeading = await screen.findByRole('heading', { name: 'Routes' });
     const card = routesHeading.closest('.tai-card');
@@ -218,7 +248,15 @@ describe('PluginDetail — route surface and mounting', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
       installMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -261,7 +299,15 @@ describe('PluginDetail — route surface and mounting', () => {
       previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
       updateMarketplacePlugin,
     };
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
@@ -291,7 +337,15 @@ describe('PluginDetail — route surface and mounting', () => {
     const client = reads(routeDetail(), [
       installedRow({ route_mounts: { web: 'channels/relay-2' } }),
     ]);
-    renderWithProviders(<PluginDetail refValue="tai42/toolbox" onBack={noop} />, { client });
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
 
     const routesHeading = await screen.findByRole('heading', { name: 'Routes' });
     const card = routesHeading.closest('.tai-card');

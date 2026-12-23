@@ -1,7 +1,8 @@
 /**
  * The profile version-history dialog: the metadata list, each version's masked body
  * fetched on its own (secret route) and rendered read-only, and a fenced rollback
- * that re-points the stored profile at a version's body.
+ * that re-points the stored profile at a version's body. A refused rollback is shown in its
+ * confirm, above the history once the confirm is gone, and on the page once this dialog is.
  */
 import {
   Button,
@@ -14,6 +15,8 @@ import {
   useApi,
   type VersionHistoryEntry,
   VersionHistoryPanel,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -25,20 +28,25 @@ import {
   settingsProfileVersionsKey,
 } from './keys';
 import { maskBody, type ProfileVersion } from './profile-secrets';
+import { useNestedWriteLine } from './use-nested-write-line';
 
 export function ProfileVersionsDialog({
   name,
   ownedSecret,
   readOnly,
+  onFailed,
   onClose,
 }: {
   readonly name: string;
   readonly ownedSecret: ReadonlyMap<string, boolean>;
   readonly readOnly: boolean;
+  /** Told every refused rollback. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
 
   const versionsQuery = useQuery({
     queryKey: settingsProfileVersionsKey(name),
@@ -66,7 +74,7 @@ export function ProfileVersionsDialog({
   });
 
   const bodiesPending = bodyQueries.some((query) => query.isPending);
-  const bodyError = bodyQueries.find((query) => query.isError)?.error;
+  const bodyError = bodyQueries.find((query) => query.isLoadingError)?.error;
 
   let body: ReactNode;
   if (
@@ -79,7 +87,7 @@ export function ProfileVersionsDialog({
         <Skeleton height={32} />
       </div>
     );
-  } else if (versionsQuery.isError) {
+  } else if (versionsQuery.isLoadingError) {
     body = (
       <ErrorState
         message={errorMessage(versionsQuery.error)}
@@ -113,11 +121,11 @@ export function ProfileVersionsDialog({
       <VersionHistoryPanel
         versions={entries}
         readOnly={readOnly}
-        onRollback={(version) => {
-          rollback.mutate(version);
+        record={`profile ${name}`}
+        onRollback={async (version) => {
+          await rollback.mutateAsync(version);
         }}
-        rollbackPending={rollback.isPending}
-        rollbackError={rollback.isError ? errorMessage(rollback.error) : undefined}
+        lineEnds={lineEnds}
         rollbackConfirmDescription="Rollback re-points the stored profile at the version's body; apply it to push the change to the fleet."
       />
     );
@@ -126,12 +134,14 @@ export function ProfileVersionsDialog({
   return (
     <Dialog
       title={`Profile versions — ${name}`}
+      refreshReads={[versionsQuery, ...bodyQueries]}
       open
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-5)' }}>
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
         {body}
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <Button type="button" onClick={onClose}>

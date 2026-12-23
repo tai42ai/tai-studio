@@ -7,6 +7,7 @@
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
+import { pressHeld, unheldLineEnds } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,7 +35,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset: vi.fn().mockRejectedValue(new Error(serverMessage)),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -47,16 +48,50 @@ describe('PresetDetail — rename preflight + delete', () => {
     expect(await screen.findByText(serverMessage)).toBeInTheDocument();
   });
 
+  it('after a refused rename, a rename blocked by a blank name shows the name error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = "a tool named 'london_weather' already exists";
+    const renamePreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    const client: StubApiClient = {
+      getPreset: vi.fn().mockResolvedValue(detail),
+      listPresetVersions: vi.fn().mockResolvedValue(versions),
+      listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+      getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
+      renamePreset,
+    };
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
+      projection: fullProjection(),
+      client,
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
+    await user.type(screen.getByRole('textbox'), 'london_weather');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByRole('textbox'));
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+      expect.stringContaining('A new name is required.') as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(renamePreset).toHaveBeenCalledOnce();
+  });
+
   it('shows the server conflicted_reason verbatim on a conflicted record', async () => {
     const client: StubApiClient = {
       getPreset: vi.fn().mockResolvedValue({
         ...detail,
         conflicted: true,
+        owner: 'u-test',
+        shared_with: null,
+        enabled: true,
         conflicted_reason: 'name shadowed by manifest tool weather at boot',
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       projection: fullProjection(),
       client,
     });
@@ -82,7 +117,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -123,10 +158,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    const { queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    const { queryClient } = renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
     const remove = vi.spyOn(queryClient, 'removeQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
@@ -152,10 +190,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset,
     };
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
@@ -181,7 +222,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockRejectedValue(new Error('referees door 503')),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -212,7 +253,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       // The rename write is admitted; the referees read is not.
       projection: fullProjection({
@@ -247,23 +288,25 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset: vi.fn().mockRejectedValue(refusal),
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     await user.type(screen.getByRole('textbox'), 'london_weather');
-    await user.click(screen.getByRole('button', { name: 'Rename' }));
+    const submit = screen.getByRole('button', { name: 'Rename' });
+    await user.click(submit);
 
     expect(
       await screen.findByText("preset 'paris_weather' cannot be renamed — held by:"),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "hook 'h1'" })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rename' })).toBeDisabled();
+    await pressHeld(submit);
+    expect(client.renamePreset).toHaveBeenCalledTimes(1);
   });
 
-  it('delete: a non-empty holder list disables Delete', async () => {
+  it('delete: a non-empty holder list holds Delete', async () => {
     const user = userEvent.setup({ delay: null });
     const deletePreset = vi.fn();
     const client: StubApiClient = {
@@ -278,7 +321,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       deletePreset,
     };
-    renderWithProviders(<PresetDetail name="paris_weather" />, {
+    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
       client,
       projection: fullProjection(),
     });
@@ -303,10 +346,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       deletePreset,
     };
-    const { navigate, queryClient } = renderWithProviders(<PresetDetail name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    const { navigate, queryClient } = renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const remove = vi.spyOn(queryClient, 'removeQueries');
 

@@ -7,6 +7,7 @@
  * controls are present.
  */
 import { ApiError } from '@tai42/api-client';
+import { cancelDialog, refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import {
   clickWhenInteractable,
   fullProjection,
   renderWithProviders,
+  scopedProjection,
   type StubApiClient,
   triggerLink,
 } from './test-utils';
@@ -32,7 +34,10 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const withParams = (await screen.findByText('with-params')).closest('tr');
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
@@ -54,6 +59,22 @@ describe('TriggerLinksList — table', () => {
     expect(screen.getAllByText('abc123def456').length).toBeGreaterThan(0);
   });
 
+  it('shows the owner under Runs as for a link stored with no runs_as', async () => {
+    const client: StubApiClient = {
+      listTriggerLinks: vi.fn().mockResolvedValue({
+        items: [triggerLink({ name: 'plain-token', owner: 'deployment', runs_as: null })],
+        total: 1,
+      }),
+    };
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    const row = (await screen.findByText('plain-token')).closest('tr');
+    expect(within(row as HTMLElement).getAllByRole('cell')[2]).toHaveTextContent('deployment');
+  });
+
   it("shows every row's execution key and trigger-auth door, never a blank", async () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockResolvedValue({
@@ -61,7 +82,7 @@ describe('TriggerLinksList — table', () => {
           triggerLink({ name: 'plain-token' }),
           triggerLink({
             name: 'keyed-token',
-            execution_key: 'svc-least-privilege',
+            runs_as: 'svc-least-privilege',
             trigger_auth: 'token+api_key',
           }),
           triggerLink({
@@ -72,7 +93,10 @@ describe('TriggerLinksList — table', () => {
         total: 3,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const plain = (await screen.findByText('plain-token')).closest('tr');
     expect(within(plain as HTMLElement).getByText('svc-events')).toBeInTheDocument();
@@ -102,6 +126,7 @@ describe('TriggerLinksList — table', () => {
       'Expiry',
       'Params',
       'Hash',
+      'Visibility',
       '',
     ]);
   });
@@ -110,17 +135,39 @@ describe('TriggerLinksList — table', () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockRejectedValue(new Error('boom: links failed')),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: links failed');
+  });
+
+  it("keeps the links over a failed re-read, said on the screen's line", async () => {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: {
+        listTriggerLinks: vi
+          .fn()
+          .mockResolvedValueOnce({ items: [triggerLink({ name: 'qr-door' })], total: 1 })
+          .mockRejectedValue(new ApiError('links down', 502)),
+      },
+      projection: fullProjection(),
+    });
+    expect(await screen.findByText('qr-door')).toBeInTheDocument();
+    refocusWindow();
+    expect(await screen.findByText('Could not refresh hooks: links down')).toBeInTheDocument();
+    expect(screen.getByText('qr-door')).toBeInTheDocument();
   });
 
   it('shows the empty state when there are no links', async () => {
     const client: StubApiClient = {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
     expect(await screen.findByText('No trigger links')).toBeInTheDocument();
   });
 });
@@ -133,7 +180,10 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -150,7 +200,10 @@ describe('TriggerLinksList — revoke', () => {
     const listTriggerLinks = vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 });
     const deleteTriggerLink = vi.fn().mockResolvedValue({ removed: true, name: 'wall-poster' });
     const client: StubApiClient = { listTriggerLinks, deleteTriggerLink };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -174,7 +227,10 @@ describe('TriggerLinksList — revoke', () => {
       listTriggerLinks: vi.fn().mockResolvedValue({ items: [triggerLink()], total: 1 }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     await user.click(
       await screen.findByRole('button', { name: 'Revoke trigger link wall-poster' }),
@@ -200,7 +256,10 @@ describe('TriggerLinksList — revoke', () => {
       }),
       deleteTriggerLink,
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     // Row A: open the confirm, revoke, and it fails loudly — the row survives.
     await user.click(await screen.findByRole('button', { name: 'Revoke trigger link link-a' }));
@@ -210,10 +269,7 @@ describe('TriggerLinksList — revoke', () => {
     expect(screen.getByText('link-a')).toBeInTheDocument();
 
     // Cancel A's dialog.
-    await user.click(within(dialogA).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialogA);
 
     // Row B: opening the confirm must reset the mutation — A's stale error must NOT
     // leak into the freshly-opened dialog before any action is taken.
@@ -232,12 +288,53 @@ describe('TriggerLinksList — low-emphasis row destructive control', () => {
         total: 1,
       }),
     };
-    renderWithProviders(<TriggerLinksList />, { client, projection: fullProjection() });
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client,
+      projection: fullProjection(),
+    });
 
     // The kill switch is a routine row action: low-emphasis in the table, with the danger
     // emphasis reserved for the confirm dialog's Revoke button.
     const rowRevoke = await screen.findByRole('button', { name: 'Revoke trigger link link-a' });
     expect(rowRevoke).toHaveClass('tai-btn-ghost');
     expect(rowRevoke).not.toHaveClass('tai-btn-danger');
+  });
+});
+
+describe('TriggerLinksList — the create grant', () => {
+  const INVITATION =
+    'Create a trigger link to fire a hook topic from a scannable QR or shared URL.';
+  const CREATE_LINE = 'Creating a trigger link is outside your access.';
+
+  function renderLinks(items: ReturnType<typeof triggerLink>[], mayCreate: boolean) {
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: { listTriggerLinks: vi.fn().mockResolvedValue({ items, total: items.length }) },
+      projection: scopedProjection({
+        routes: [
+          { path: '/api/hooks/trigger-links', methods: mayCreate ? ['GET', 'POST'] : ['GET'] },
+        ],
+      }),
+    });
+  }
+
+  it('an empty list invites a caller who may create one', async () => {
+    renderLinks([], true);
+    expect(await screen.findByText('No trigger links')).toBeInTheDocument();
+    expect(screen.getByText(INVITATION)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create trigger link' })).toBeInTheDocument();
+    expect(screen.queryByText(CREATE_LINE)).not.toBeInTheDocument();
+  });
+
+  it('an empty list invites no caller who may not, and says why', async () => {
+    renderLinks([], false);
+    expect(await screen.findByText('No trigger links')).toBeInTheDocument();
+    expect(screen.queryByText(INVITATION)).not.toBeInTheDocument();
+    expect(screen.getByText(CREATE_LINE)).toBeInTheDocument();
+  });
+
+  it('says creating is outside the access over a list with links too', async () => {
+    renderLinks([triggerLink()], false);
+    expect(await screen.findByText('wall-poster')).toBeInTheDocument();
+    expect(screen.getByText(CREATE_LINE)).toBeInTheDocument();
   });
 });

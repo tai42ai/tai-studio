@@ -3,5 +3,5 @@
  * the query definition and any later invalidation referring to the same tuple.
  */
 
-/** Key for the internal notifications feed (`GET /api/notifications`). */
+/** Key for the signed-in principal's notifications (`GET /api/notifications`). */
 export const notificationsKey = ['notifications'] as const;

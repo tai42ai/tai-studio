@@ -22,6 +22,8 @@ import {
   type McpListingRefusalReason,
   type ToolListQuery,
   useApi,
+  useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
@@ -38,8 +40,9 @@ export interface McpStatusRead {
     | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
+  readonly isLoadingError: boolean;
   readonly error: unknown;
-  readonly refetch: () => unknown;
+  readonly refetch: () => Promise<unknown>;
 }
 
 /** One entry's server tools, as the include/exclude editors draw them. */
@@ -73,26 +76,36 @@ function isMounted(status: McpStatusRead, title: string | undefined): boolean {
   return title in status.data.bound || status.data.failed.some((row) => row.title === title);
 }
 
-/** The status read's own state as a picker read, for while it is pending or failed. */
+/**
+ * The status read's own state as a picker read, for while it is pending or failed; it
+ * holds no tools, so a failed re-read of the status is said where the status is read.
+ */
 function statusQuery(status: McpStatusRead): ToolListQuery {
   return {
     data: undefined,
     isPending: status.isPending,
-    isError: status.isError,
-    isSuccess: false,
+    isError: status.isLoadingError,
+    isLoadingError: status.isLoadingError,
+    isRefetchError: false,
     error: status.error,
-    refetch: () => {
-      void status.refetch();
-    },
+    refetch: status.refetch,
   };
 }
 
-/** The tools the server titled `title` advertises, checked against the MCP status. */
+/**
+ * The tools the server titled `title` advertises, checked against the MCP status. A failed
+ * re-read over a list still shown is said on the screen's refresh line.
+ */
 export function useServerTools(status: McpStatusRead, title: string | undefined): ServerTools {
   const api = useApi();
   const mounted = isMounted(status, title);
   const read = useQuery({ ...advertisedToolsQuery(api, title ?? ''), enabled: mounted });
   const unlisted = read.isError ? mcpListingRefusalOf(api, read.error) : null;
+  useRegisterRefreshableRead({
+    isRefetchError: mounted && read.isRefetchError && unlisted === null,
+    error: read.error,
+    refetch: read.refetch,
+  });
 
   if (!mounted || unlisted !== null) {
     return {
@@ -115,11 +128,10 @@ export function useServerTools(status: McpStatusRead, title: string | undefined)
       data: tools?.map((tool) => tool.name),
       isPending: read.isPending,
       isError: read.isError,
-      isSuccess: read.isSuccess,
+      isLoadingError: read.isLoadingError,
+      isRefetchError: read.isRefetchError,
       error: read.error,
-      refetch: () => {
-        void read.refetch();
-      },
+      refetch: read.refetch,
     },
     descriptions,
     advertised: read.data === undefined ? undefined : advertisedNames(read.data),
@@ -151,7 +163,7 @@ export type AdvertisedRead =
  * The advertised names of each of `titles` the MCP status carries, keyed by title: a read
  * refused because the worker that answered holds no listing is `unlisted` with its reason,
  * and any other refused read `failed`. A title the status does not carry is absent: it is
- * not read.
+ * not read. Each server's failed re-read is said on the screen's refresh line as its own.
  */
 export function useAdvertisedByTitle(
   status: McpStatusRead,
@@ -160,6 +172,13 @@ export function useAdvertisedByTitle(
   const api = useApi();
   const known = [...new Set(titles)].filter((title) => isMounted(status, title));
   const reads = useQueries({ queries: known.map((title) => advertisedToolsQuery(api, title)) });
+  useRegisterRefreshableReads(
+    reads.map((read) => ({
+      isRefetchError: read.isRefetchError && mcpListingRefusalOf(api, read.error) === null,
+      error: read.error,
+      refetch: read.refetch,
+    })),
+  );
   const byTitle = new Map<string, AdvertisedRead>();
   known.forEach((title, index) => {
     const read = reads[index];
@@ -167,7 +186,7 @@ export function useAdvertisedByTitle(
     const unlisted = read.isError ? mcpListingRefusalOf(api, read.error) : null;
     if (unlisted !== null) {
       byTitle.set(title, { state: 'unlisted', reason: unlisted });
-    } else if (read.isError) {
+    } else if (read.isLoadingError) {
       byTitle.set(title, {
         state: 'failed',
         error: read.error,

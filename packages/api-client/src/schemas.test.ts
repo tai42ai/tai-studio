@@ -121,19 +121,23 @@ describe('interaction add-frame schema — media', () => {
     expect(schemas.interaction.parse(base).media).toBeNull();
   });
 
-  it('parses each media item, a document among them', () => {
+  it('carries one result per media item: its value, or why it did not parse', () => {
     const parsed = schemas.interaction.parse({
       ...base,
       media: [
         { kind: 'image', url: 'https://x/y.png' },
-        { kind: 'document', url: 'https://x/report.pdf', filename: 'report.pdf' },
+        { kind: 'document', url: 42 },
+        'not-an-object',
       ],
     });
-    expect(parsed.media).toHaveLength(2);
-  });
-
-  it('refuses a malformed media item (the published item shape)', () => {
-    expect(() => schemas.interaction.parse({ ...base, media: [{ junk: true }] })).toThrow();
+    expect(parsed.media).toEqual([
+      {
+        malformed: false,
+        value: { kind: 'image', url: 'https://x/y.png', caption: null, filename: null },
+      },
+      { malformed: true, reason: 'url: Invalid input: expected string, received number' },
+      { malformed: true, reason: 'Invalid input: expected object, received string' },
+    ]);
   });
 
   it('rejects a present non-array media (a gross frame malformation)', () => {
@@ -141,7 +145,99 @@ describe('interaction add-frame schema — media', () => {
   });
 });
 
-describe('interactionMediaItem schema — applied per item by the renderer', () => {
+describe('interaction schema — the typed blocks of the payload', () => {
+  const base = {
+    interaction_id: 'q1',
+    group_id: 'g1',
+    answer_format: 'form',
+    question: 'Which plan?',
+    created_at: '2026-07-17T00:00:00Z',
+    timeout_at: '2026-07-17T00:05:00Z',
+    sensitive: false,
+  };
+  const schema = { type: 'object', properties: { plan: { type: 'string' } } };
+
+  it('moves each block out of format_payload into its typed member', () => {
+    const parsed = schemas.interaction.parse({
+      ...base,
+      format_payload: {
+        schema,
+        wording: { form: { submit: 'Send' } },
+        data: { values: { plan: 'pro' } },
+        pages: [{ title: 'Plan', elements: [{ kind: 'field', name: 'plan' }] }],
+        reactions: { field_changed: ['plan'] },
+      },
+    });
+    expect(parsed.format_payload).toEqual({ schema });
+    expect(parsed.wording).toEqual({ malformed: false, value: { form: { submit: 'Send' } } });
+    expect(parsed.data).toEqual({
+      malformed: false,
+      value: { values: { plan: 'pro' }, options: {} },
+    });
+    expect(parsed.pages).toEqual({
+      malformed: false,
+      value: [
+        {
+          title: 'Plan',
+          elements: [{ kind: 'field', name: 'plan' }],
+          kind: 'input',
+          button_label: null,
+        },
+      ],
+    });
+    expect(parsed.reactions).toEqual({
+      malformed: false,
+      value: { field_changed: ['plan'], page_advanced: [], submitted: false, choices: [] },
+    });
+  });
+
+  it.each([
+    ['no payload', undefined],
+    ['a null payload', null],
+    ['a payload without them', {}],
+    ['null blocks', { wording: null, data: null, pages: null, reactions: null }],
+  ])('reads every block as null from %s', (_case, format_payload) => {
+    expect(schemas.interaction.parse({ ...base, format_payload })).toMatchObject({
+      format_payload: {},
+      wording: null,
+      data: null,
+      pages: null,
+      reactions: null,
+    });
+  });
+
+  it.each([
+    [
+      'wording',
+      { form: { submit: 7 } },
+      'form.submit: Invalid input: expected string, received number',
+    ],
+    [
+      'data',
+      { options: { plan: 'x' } },
+      'options.plan: Invalid input: expected array, received string',
+    ],
+    ['pages', [{ elements: [] }], '[0].title: Invalid input: expected string, received undefined'],
+    ['reactions', 'x', 'Invalid input: expected object, received string'],
+  ] as const)(
+    'carries a malformed %s with its reason, the rest of the question intact',
+    (name, block, reason) => {
+      const parsed = schemas.interaction.parse({
+        ...base,
+        format_payload: { schema, [name]: block },
+      });
+      expect(parsed[name]).toEqual({ malformed: true, reason });
+      expect(parsed.format_payload).toEqual({ schema });
+      expect(parsed.question).toBe('Which plan?');
+    },
+  );
+
+  it('rejects a present non-object format_payload (a gross frame malformation)', () => {
+    expect(() => schemas.interaction.parse({ ...base, format_payload: 'oops' })).toThrow();
+  });
+});
+
+describe('interactionMediaItem schema', () => {
   it('accepts an image item with an omitted caption, read as null', () => {
     const parsed = schemas.interactionMediaItem.parse({ kind: 'image', url: 'https://x/y.png' });
     expect(parsed.kind).toBe('image');
@@ -588,37 +684,48 @@ describe('interactionsPage schema — the paged pending inbox', () => {
     format_payload: null,
   };
 
-  it('parses a page window: items plus total/page/page_size/next_page/truncated', () => {
+  it('parses a page window: items plus total/page_size/next_cursor/truncated', () => {
     const parsed = schemas.interactionsPage.parse({
       items: [item],
       total: 3,
-      page: 1,
       page_size: 50,
-      next_page: 2,
+      next_cursor: 'c1',
       truncated: false,
     });
     expect(parsed.items).toHaveLength(1);
     expect(parsed.items[0]?.interaction_id).toBe('q1');
     expect(parsed.total).toBe(3);
-    expect(parsed.next_page).toBe(2);
+    expect(parsed.next_cursor).toBe('c1');
     expect(parsed.truncated).toBe(false);
   });
 
-  it('accepts a null next_page on the last page', () => {
+  it('parses a page whose item carries a malformed block and a malformed media item', () => {
+    const bad = { ...item, format_payload: { wording: 'x' }, media: [{ kind: 'sticker' }] };
+    const parsed = schemas.interactionsPage.parse({
+      items: [bad, item],
+      total: 2,
+      page_size: 50,
+      next_cursor: null,
+      truncated: false,
+    });
+    expect(parsed.items.map((each) => each.wording?.malformed ?? null)).toEqual([true, null]);
+    expect(parsed.items[0]?.media?.[0]?.malformed).toBe(true);
+  });
+
+  it('accepts a null next_cursor on the last page', () => {
     const parsed = schemas.interactionsPage.parse({
       items: [],
       total: 0,
-      page: 1,
       page_size: 50,
-      next_page: null,
+      next_cursor: null,
       truncated: false,
     });
-    expect(parsed.next_page).toBeNull();
+    expect(parsed.next_cursor).toBeNull();
   });
 
   it('rejects a page missing a window field', () => {
     expect(() =>
-      schemas.interactionsPage.parse({ items: [], total: 0, page: 1, page_size: 50 }),
+      schemas.interactionsPage.parse({ items: [], total: 0, page_size: 50, truncated: false }),
     ).toThrow();
   });
 });
@@ -1076,22 +1183,26 @@ describe('conversation thread message-sent schema', () => {
   });
 });
 
-describe('run row schema — summary-projected, no per-trace fetchError', () => {
-  it('parses a run row that carries no fetchError field', () => {
+describe('run row schema — one runs-index row', () => {
+  it('parses a facts-only row, defaulting what a whole read alone carries', () => {
     const parsed = schemas.run.parse({
-      id: 'run_1',
-      traceId: 'trace_1',
-      createdAt: '2026-07-11T00:00:00Z',
-      tags: ['prod'],
-      status: 'success',
-      cost: 0.04,
-      latencyMs: 42,
-      totalTokens: 300,
-      inputPreview: 'hi',
-      outputPreview: 'ok',
+      kind: 'turn',
+      door: 'api:sessions',
+      outcome: 'running',
+      startedAt: '2026-07-11T00:00:00Z',
     });
-    expect(parsed.id).toBe('run_1');
-    expect('fetchError' in parsed).toBe(false);
+    expect(parsed).toMatchObject({ kind: 'turn', tool: null, endedAt: null, costUsd: null });
+  });
+
+  it('refuses a row of an unknown kind', () => {
+    expect(() =>
+      schemas.run.parse({
+        kind: 'agent-run',
+        door: 'api:tools',
+        outcome: 'success',
+        startedAt: '2026-07-11T00:00:00Z',
+      }),
+    ).toThrow();
   });
 });
 

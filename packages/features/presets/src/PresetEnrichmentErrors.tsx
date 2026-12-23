@@ -1,5 +1,5 @@
 /**
- * The base picker's and kwargs hint's ENRICHMENT read failures, one line each. None
+ * The base picker's and kwargs hint's ENRICHMENT opening-read failures, one line each. None
  * is load-bearing, so a failure keeps the form usable — but it must never degrade
  * SILENTLY (an unlabelled, ungrouped picker and a hintless kwargs box would read as
  * the truth about the deployment). A failed tags read also costs the description search,
@@ -34,37 +34,30 @@ export function PresetEnrichmentErrors({
     presetsQuery,
     tagsQuery,
     toolMetaQuery,
-    agentsQuery,
     schemaQuery,
     enrichmentFailed,
     retryEnrichment,
   } = catalog;
   if (!enrichmentFailed) return null;
   const searchShown =
-    !presetsQuery.isError &&
+    !presetsQuery.isLoadingError &&
     toolSearchShown({ query: toolsQuery, value: base, excludeNames: catalog.excludeNames });
 
   return (
     <div role="alert" className="tai-stack tai-stack-2">
-      {tagsQuery.isError ? (
+      {tagsQuery.isLoadingError ? (
         <p className="tai-field-error" style={{ margin: 0 }}>
           <XCircleIcon />
           {`Tag grouping is unavailable: ${errorMessage(tagsQuery.error)}${searchShown ? `. ${TOOL_SEARCH_NAMES_ONLY_NOTE}` : ''}`}
         </p>
       ) : null}
-      {toolMetaQuery.isError ? (
+      {toolMetaQuery.isLoadingError ? (
         <p className="tai-field-error" style={{ margin: 0 }}>
           <XCircleIcon />
           {`Overlay tags are unavailable: ${errorMessage(toolMetaQuery.error)}`}
         </p>
       ) : null}
-      {agentsQuery.isError ? (
-        <p className="tai-field-error" style={{ margin: 0 }}>
-          <XCircleIcon />
-          {`Agent labelling is unavailable: ${errorMessage(agentsQuery.error)}`}
-        </p>
-      ) : null}
-      {schemaQuery.isError ? (
+      {schemaQuery.isLoadingError ? (
         <p className="tai-field-error" style={{ margin: 0 }}>
           <XCircleIcon />
           {`Base tool input names are unavailable: ${errorMessage(schemaQuery.error)}`}

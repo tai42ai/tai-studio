@@ -3,9 +3,12 @@
 The self-contained monitoring backend used by the tai-studio **docs-screenshot
 pipeline** (`e2e/scripts/docs-screenshots.sh`) and the **Playwright e2e boot**
 (`e2e/boot/manifest.yml`). It exists so the Studio observability screens — the
-dashboard, the run list, and the trace drill-in — render **populated, real data**
-without any external service, and so the observability suite's live legs read real
-served capabilities and resolve real recorded references.
+dashboard and the trace drill-in — render **populated, real data** without any
+external service, and so the observability suite's seeded legs open the seeded
+traces through the real trace routes and resolve real recorded references. The
+Runs tab lists the runs index, so the e2e boot and the docs-screenshot pipeline
+write the seeded traces' runs-index rows (`seed_run_index.py`); the pipeline also
+writes a member's runs of the demo presets, which the owner lists as facts only.
 
 ## What it is
 

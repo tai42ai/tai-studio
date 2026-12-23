@@ -42,10 +42,29 @@ describe('PageHeader', () => {
 
     const description = screen.getByText('Everything the agent can call.');
     expect(description).toHaveClass('tai-page-description');
+    expect(description.tagName).toBe('P');
 
     const actions = container.querySelector('.tai-page-actions');
     expect(actions).not.toBeNull();
     expect(within(actions as HTMLElement).getByRole('button', { name: 'New tool' })).toBeVisible();
+  });
+
+  it('draws a description that is a node in a div, so it may hold a block', () => {
+    const { container } = render(
+      <PageHeader
+        title="Tools"
+        description={
+          <div role="alert">
+            The limit could not be loaded. <Button>Retry</Button>
+          </div>
+        }
+      />,
+    );
+
+    const description = container.querySelector('.tai-page-description');
+    expect(description?.tagName).toBe('DIV');
+    expect(within(description as HTMLElement).getByRole('button', { name: 'Retry' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveAccessibleName('Tools');
   });
 
   it('omits the description and actions blocks when they are not supplied', () => {

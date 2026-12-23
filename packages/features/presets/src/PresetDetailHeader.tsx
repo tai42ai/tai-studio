@@ -1,9 +1,11 @@
 /**
  * The preset detail header: the mono-typed name (with a Conflicted badge for a
- * quarantined record) and the lifecycle action cluster. The heading is the focus
+ * quarantined record, and its visibility and Disabled badges) and the lifecycle action
+ * cluster. The heading is the focus
  * target for the page's master/detail focus management (WCAG 2.4.3).
  */
-import { Badge } from '@tai42/studio-sdk';
+import type { PresetDetail } from '@tai42/api-client';
+import { Badge, OwnershipBadges } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 
 import { PresetDetailActions } from './PresetDetailActions';
@@ -27,37 +29,40 @@ const headingStyle: CSSProperties = {
 };
 
 export function PresetDetailHeader({
-  presetName,
-  conflicted,
+  preset,
   headingRef,
   metaReady,
   onNewVersion,
   onEditDetails,
   onRename,
+  onShare,
   onDelete,
 }: {
-  readonly presetName: string;
-  readonly conflicted: boolean;
+  readonly preset: PresetDetail;
   readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly metaReady: boolean;
   readonly onNewVersion: () => void;
   readonly onEditDetails: () => void;
   readonly onRename: () => void;
+  readonly onShare: () => void;
   readonly onDelete: () => void;
 }): ReactNode {
   return (
     <header style={headerStyle}>
       <h2 ref={headingRef} tabIndex={-1} style={headingStyle}>
-        {presetName}
-        {conflicted ? <Badge variant="danger">Conflicted</Badge> : null}
+        {preset.name}
+        {preset.conflicted ? <Badge variant="danger">Conflicted</Badge> : null}
+        <OwnershipBadges sharedWith={preset.shared_with} enabled={preset.enabled} />
       </h2>
       <PresetDetailActions
-        presetName={presetName}
-        conflicted={conflicted}
+        presetName={preset.name}
+        conflicted={preset.conflicted}
+        owner={preset.owner}
         metaReady={metaReady}
         onNewVersion={onNewVersion}
         onEditDetails={onEditDetails}
         onRename={onRename}
+        onShare={onShare}
         onDelete={onDelete}
       />
     </header>

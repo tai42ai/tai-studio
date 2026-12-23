@@ -6,6 +6,7 @@
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
+import { pressHeld } from '@tai42/test-support';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,10 +35,14 @@ describe('CreatePresetForm', () => {
       hidden: null,
     });
     const client = baseClient({ createPreset, upsertToolMeta });
-    const { navigate, queryClient } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    const onCreated = vi.fn();
+    const { queryClient } = renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await fillCreatable(user);
@@ -46,11 +51,11 @@ describe('CreatePresetForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
     // The create runs a CHAIN: createPreset → overlay upsertToolMeta → onSuccess
-    // (invalidate ×2, then navigate). Synchronize on the navigate the chain ENDS on,
+    // (invalidate ×2, then onCreated). Synchronize on the onCreated the chain ENDS on,
     // so every earlier step is already recorded when read — asserting on the middle
-    // (upsertToolMeta) instead lets the tail (navigate/invalidate) race behind it.
+    // (upsertToolMeta) instead lets the tail (onCreated/invalidate) race behind it.
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
 
     expect(createPreset).toHaveBeenCalledTimes(1);
@@ -63,7 +68,7 @@ describe('CreatePresetForm', () => {
       fixed_kwargs: {},
     });
     // The entered tags land in the tool_meta overlay, keyed by the new preset's tool
-    // name, AFTER the create returns and BEFORE the success navigate.
+    // name, AFTER the create returns and BEFORE onCreated.
     expect(upsertToolMeta).toHaveBeenCalledWith('paris_weather', { tags: ['geo'] });
     // …and the presets list + tools master list are invalidated (a create binds a
     // live tool the tools page shows).
@@ -71,20 +76,43 @@ describe('CreatePresetForm', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolsListKey });
   });
 
+  it('reads "Creating preset…" on its held submit while the create runs', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createPreset = vi.fn().mockReturnValue(new Promise(() => undefined));
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
+
+    await fillCreatable(user);
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+
+    const submit = await screen.findByRole('button', { name: 'Creating preset…' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
+    expect(submit).toHaveTextContent(/^Creating preset…$/);
+  });
+
   it('refreshes the shared tool overlay after a create, so every screen refiles the name', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
-    const { navigate, queryClient } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset }),
-    });
+    const onCreated = vi.fn();
+    const { queryClient } = renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
     // A create clears any stale overlay row under the name, even with no tags entered.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolMetaKey });
@@ -96,20 +124,24 @@ describe('CreatePresetForm', () => {
     const upsertToolMeta = vi
       .fn()
       .mockRejectedValue(new ApiError('not configured', 501, 'tool-meta-not-configured'));
-    const { navigate } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset, upsertToolMeta }),
-    });
+    const onCreated = vi.fn();
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset, upsertToolMeta }),
+      },
+    );
 
     await fillCreatable(user);
     await user.type(screen.getByLabelText('Tags'), 'geo');
     await user.click(screen.getByRole('button', { name: 'Add tag' }));
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
-    // The create succeeds and navigates: the store-off tag write is a no-op, never a
+    // The create succeeds: the store-off tag write is a no-op, never a
     // failure that turns a successful create red.
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
     expect(createPreset).toHaveBeenCalledTimes(1);
     expect(upsertToolMeta).toHaveBeenCalledWith('paris_weather', { tags: ['geo'] });
@@ -120,19 +152,23 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const upsertToolMeta = vi.fn();
-    const { navigate } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset, upsertToolMeta }),
-    });
+    const onCreated = vi.fn();
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset, upsertToolMeta }),
+      },
+    );
 
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
-    // Synchronize on the navigate the whole create chain ENDS on, so the negative
+    // Synchronize on the onCreated the whole create chain ENDS on, so the negative
     // below proves the overlay is never written across the FULL flow — not merely
     // that it has not been written YET, mid-chain.
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
     expect(createPreset).toHaveBeenCalledTimes(1);
     // An empty overlay merge-patch is rejected by the API, so it is never sent.
@@ -143,13 +179,17 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const upsertToolMeta = vi.fn();
-    const { navigate } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset, upsertToolMeta }),
-      // The kind-status table reports the overlay store OFF, so the tags input is
-      // withdrawn PROACTIVELY — an author can never type tags the OFF overlay drops.
-      systemKinds: [{ kind: 'tool_meta', state: 'off', plugin: null, detail: '' }],
-    });
+    const onCreated = vi.fn();
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset, upsertToolMeta }),
+        // The kind-status table reports the overlay store OFF, so the tags input is
+        // withdrawn PROACTIVELY — an author can never type tags the OFF overlay drops.
+        systemKinds: [{ kind: 'tool_meta', state: 'off', plugin: null, detail: '' }],
+      },
+    );
 
     // Once the table resolves to `ready`, the Tags field is gone (it renders until the
     // proactive read lands — not-off is the loading default).
@@ -161,18 +201,21 @@ describe('CreatePresetForm', () => {
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
     expect(createPreset).toHaveBeenCalledTimes(1);
     expect(upsertToolMeta).not.toHaveBeenCalled();
   });
 
   it('KEEPS the tags input when the tool_meta kind is active', async () => {
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient(),
-      systemKinds: [{ kind: 'tool_meta', state: 'active', plugin: 'overlay', detail: '' }],
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient(),
+        systemKinds: [{ kind: 'tool_meta', state: 'active', plugin: 'overlay', detail: '' }],
+      },
+    );
     // The input appears once the projection admits the overlay write and the kind
     // table resolves to a non-off state.
     expect(await screen.findByLabelText('Tags')).toBeInTheDocument();
@@ -181,10 +224,13 @@ describe('CreatePresetForm', () => {
   it('blocks submit and shows the field error when the description is empty', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
 
     // Name + base are set but the description is left blank — submit is blocked
     // exactly like a missing name (the API rejects an empty description with a 422).
@@ -199,27 +245,30 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     // `weather` carries a NATIVE tag; `radar` carries only an OVERLAY tag. The tag
     // filter lists the UNION, so a tag from either read proves the map is merged.
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({
-        listTools: vi.fn().mockResolvedValue(['weather', 'radar']),
-        listToolTags: vi
-          .fn()
-          .mockResolvedValue([{ name: 'weather', tags: ['native-geo'], hidden: false }]),
-        listToolMeta: vi.fn().mockResolvedValue({
-          folders: [],
-          meta: [
-            {
-              tool_name: 'radar',
-              display_name: null,
-              folder_id: null,
-              tags: ['overlay-geo'],
-              hidden: null,
-            },
-          ],
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({
+          listTools: vi.fn().mockResolvedValue(['weather', 'radar']),
+          listToolTags: vi
+            .fn()
+            .mockResolvedValue([{ name: 'weather', tags: ['native-geo'], hidden: false }]),
+          listToolMeta: vi.fn().mockResolvedValue({
+            folders: [],
+            meta: [
+              {
+                tool_name: 'radar',
+                display_name: null,
+                folder_id: null,
+                tags: ['overlay-geo'],
+                hidden: null,
+              },
+            ],
+          }),
         }),
-      }),
-    });
+      },
+    );
 
     // The tag + overlay reads run on the empty form, so grouping is live before a pick:
     // the tag filter appears and its options are the merged tag set.
@@ -234,23 +283,26 @@ describe('CreatePresetForm', () => {
     // plugin-hidden but the overlay forces it visible (`hidden: false`) → offered.
     // `weather` is a plain visible tool → offered.
     const user = userEvent.setup({ delay: null });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({
-        listTools: vi.fn().mockResolvedValue(['weather', 'secret', 'radar']),
-        listToolTags: vi.fn().mockResolvedValue([
-          { name: 'weather', tags: [], hidden: false },
-          { name: 'secret', tags: [], hidden: true },
-          { name: 'radar', tags: [], hidden: true },
-        ]),
-        listToolMeta: vi.fn().mockResolvedValue({
-          folders: [],
-          meta: [
-            { tool_name: 'radar', display_name: null, folder_id: null, tags: [], hidden: false },
-          ],
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({
+          listTools: vi.fn().mockResolvedValue(['weather', 'secret', 'radar']),
+          listToolTags: vi.fn().mockResolvedValue([
+            { name: 'weather', tags: [], hidden: false },
+            { name: 'secret', tags: [], hidden: true },
+            { name: 'radar', tags: [], hidden: true },
+          ]),
+          listToolMeta: vi.fn().mockResolvedValue({
+            folders: [],
+            meta: [
+              { tool_name: 'radar', display_name: null, folder_id: null, tags: [], hidden: false },
+            ],
+          }),
         }),
-      }),
-    });
+      },
+    );
 
     // The effective-hidden exclusion reads the tags/overlay, which run on the empty
     // form, so it applies before any pick (these tools carry no tags, so no tag filter
@@ -269,10 +321,13 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     const schema = { type: 'object', title: 'Weather', properties: {} };
@@ -290,10 +345,13 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     fireEvent.change(screen.getByLabelText('Output schema JSON'), {
@@ -313,10 +371,13 @@ describe('CreatePresetForm', () => {
         new Error("output_schema is not a valid JSON Schema: 'type' must be a string"),
       );
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     fireEvent.change(screen.getByLabelText('Output schema JSON'), {
@@ -333,10 +394,13 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     // The raw-JSON view is where a malformed body can be authored; switch to it first.
@@ -355,10 +419,13 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     // Build a reference row: a key, the "Secret reference" type, and an existing env key
@@ -383,10 +450,13 @@ describe('CreatePresetForm', () => {
   });
 
   it('states in the Fixed kwargs help that a secret reference stores only the variable name', () => {
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient(),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient(),
+      },
+    );
     const help = screen.getByText(/stores only the environment variable's name/i);
     expect(help).toHaveTextContent('stored in the clear');
   });
@@ -397,10 +467,13 @@ describe('CreatePresetForm', () => {
       .fn()
       .mockRejectedValue(new Error("preset 'paris_weather' already exists"));
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
@@ -408,6 +481,30 @@ describe('CreatePresetForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "preset 'paris_weather' already exists",
     );
+  });
+
+  it('after a refused create, a create blocked by a blank description shows the description error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = "preset 'paris_weather' already exists";
+    const createPreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
+
+    await fillCreatable(user);
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.clear(screen.getByPlaceholderText('Paris weather'));
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+
+    expect(screen.getByText('A description is required.')).toBeInTheDocument();
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(createPreset).toHaveBeenCalledOnce();
   });
 
   it('create — a store-off 501 shows the muted OFF note and withdraws both writes', async () => {
@@ -426,10 +523,13 @@ describe('CreatePresetForm', () => {
         ),
       );
     const client = baseClient({ createPreset });
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await fillCreatable(user);
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
@@ -439,17 +539,21 @@ describe('CreatePresetForm', () => {
       'versioning is not configured: set TAI_DATABASE_DEFAULT_PG_PASSWORD',
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Create preset' })).toBeDisabled();
+    await pressHeld(screen.getByRole('button', { name: 'Create preset' }));
+    expect(createPreset).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
   });
 
   it('sends the input schema and both jq maps the author sets', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
 
     await fillCreatable(user);
     const inputSchema = { type: 'object', properties: { town: { type: 'string' } } };
@@ -474,10 +578,13 @@ describe('CreatePresetForm', () => {
   it('blocks submit while the input schema is invalid JSON', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
-    renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection(),
-      client: baseClient({ createPreset }),
-    });
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset }),
+      },
+    );
 
     await fillCreatable(user);
     fireEvent.change(screen.getByLabelText('Input schema JSON'), { target: { value: '{ broken' } });
@@ -490,20 +597,24 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
     const upsertToolMeta = vi.fn();
-    const { navigate } = renderWithProviders(<CreatePresetForm onClose={vi.fn()} />, {
-      projection: fullProjection({
-        admin: false,
-        routes: [{ path: apiRoutes.post_api_presets.path, methods: ['GET', 'POST'] }],
-      }),
-      client: baseClient({ createPreset, upsertToolMeta }),
-    });
+    const onCreated = vi.fn();
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={onCreated} onFailed={vi.fn()} />,
+      {
+        projection: fullProjection({
+          admin: false,
+          routes: [{ path: apiRoutes.post_api_presets.path, methods: ['GET', 'POST'] }],
+        }),
+        client: baseClient({ createPreset, upsertToolMeta }),
+      },
+    );
 
     await fillCreatable(user);
     expect(screen.queryByLabelText('Tags')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
     await waitFor(() => {
-      expect(navigate).toHaveBeenCalledWith('presets', { preset: 'paris_weather' });
+      expect(onCreated).toHaveBeenCalledWith('paris_weather');
     });
     expect(upsertToolMeta).not.toHaveBeenCalled();
   });

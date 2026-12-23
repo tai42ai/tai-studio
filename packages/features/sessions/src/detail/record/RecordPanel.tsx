@@ -1,0 +1,154 @@
+/**
+ * The record panel: what the session's record says of it, a row per fact, over the reads that
+ * word its kind, its sign-in and its network.
+ *
+ * SAFETY: ids, names, keys and details are server-supplied strings, rendered as ESCAPED text
+ * through the DS components, never an HTML sink.
+ */
+import type { SessionDetail } from '@tai42/api-client';
+import { AppLink, Badge, CopyField, formatTimestamp } from '@tai42/studio-sdk';
+import type { ReactNode } from 'react';
+
+import { sessionComputeWord, sessionStateVariant, sessionStateWord } from '../../session-words';
+import type { DetailReads } from '../reads/use-detail-reads';
+import { ForkedFrom } from './ForkedFrom';
+import { idleShutdownWords } from './idle-shutdown';
+import { OpeningFailure, PanelCard, PanelRow } from './PanelCard';
+import { SignInRow } from './SignInRow';
+
+export interface RecordPanelProps extends Pick<DetailReads, 'kinds' | 'connections' | 'sandbox'> {
+  readonly session: SessionDetail;
+  /** The words of an expired session's state line, said after its State; `null` in any other state. */
+  readonly expiredLine: string | null;
+}
+
+function Compute({ session }: { readonly session: SessionDetail }): ReactNode {
+  const word = sessionComputeWord(session.compute);
+  if (session.compute_cause !== 'recovered') return word;
+  const found = session.compute_detail === null ? '' : `: ${session.compute_detail}`;
+  return (
+    <>
+      {word}
+      <span className="tai-muted">{` · put to sleep by a recovery${found}`}</span>
+    </>
+  );
+}
+
+function Origin({ origin }: { readonly origin: NonNullable<SessionDetail['origin']> }): ReactNode {
+  const { key, record } = origin;
+  const name = <span className="tai-mono">{record.name}</span>;
+  if (key === record.name) {
+    return (
+      <>
+        {record.kind} {name}
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="tai-mono">{key}</span> via {record.kind} {name}
+    </>
+  );
+}
+
+function OpenedAs({ sessionKey }: { readonly sessionKey: string | null }): ReactNode {
+  if (sessionKey === null) return 'Your account';
+  return (
+    <>
+      Key <span className="tai-mono">{sessionKey}</span>
+    </>
+  );
+}
+
+function NetworkRow({
+  network,
+  sandbox,
+}: Pick<DetailReads, 'sandbox'> & Pick<SessionDetail, 'network'>): ReactNode {
+  return (
+    <PanelRow label="Network">
+      {network}
+      {sandbox.data?.egress_allow_list === true ? ' (allow-list)' : null}
+      <OpeningFailure read={sandbox} />
+    </PanelRow>
+  );
+}
+
+/** Who and what the session is: its state, its agent, where it came from and what it runs on. */
+function IdentityRows({
+  session,
+  kinds,
+  connections,
+  sandbox,
+  expiredLine,
+}: RecordPanelProps): ReactNode {
+  return (
+    <>
+      <PanelRow label="Id">
+        <CopyField value={session.id} caption="Session id" idPrefix="session-id" />
+      </PanelRow>
+      <PanelRow label="State">
+        <Badge variant={sessionStateVariant(session.state)}>
+          {sessionStateWord(session.state)}
+        </Badge>
+        {expiredLine === null ? null : ` ${expiredLine}`}
+      </PanelRow>
+      <PanelRow label="Compute">
+        <Compute session={session} />
+      </PanelRow>
+      <PanelRow label="Agent">
+        <AppLink to="agents" search={{ agent: session.agent }} className="tai-link">
+          {session.agent}
+        </AppLink>{' '}
+        {`v${String(session.agent_version)}`}
+      </PanelRow>
+      {session.origin === null ? null : (
+        <PanelRow label="Origin">
+          <Origin origin={session.origin} />
+        </PanelRow>
+      )}
+      {session.forked_from === null ? null : (
+        <PanelRow label="Forked from">
+          <ForkedFrom source={session.forked_from} />
+        </PanelRow>
+      )}
+      <PanelRow label="Kind">
+        <span className="tai-mono">{session.kind}</span>
+        <OpeningFailure read={kinds} />
+      </PanelRow>
+      <SignInRow kind={session.kind} kinds={kinds} connections={connections} />
+      <NetworkRow network={session.network} sandbox={sandbox} />
+    </>
+  );
+}
+
+/** When the session ran and until when, and how it was opened. */
+function LifeRows({ session }: Pick<RecordPanelProps, 'session'>): ReactNode {
+  const expires = formatTimestamp(session.expires_at);
+  const openWork = Object.keys(session.open_work).length;
+  return (
+    <>
+      <PanelRow label="Opened">{formatTimestamp(session.opened_at)}</PanelRow>
+      <PanelRow label="Last turn">
+        {session.last_turn_at === null ? 'No turn yet' : formatTimestamp(session.last_turn_at)}
+      </PanelRow>
+      <PanelRow label="Runs until">
+        {session.state === 'expired' ? `Expired ${expires}` : expires}
+      </PanelRow>
+      <PanelRow label="Idle shutdown">{idleShutdownWords(session.idle_shutdown_seconds)}</PanelRow>
+      <PanelRow label="Keep running">{session.keep_running ? 'On' : 'Off'}</PanelRow>
+      <PanelRow label="Opened as">
+        <OpenedAs sessionKey={session.key} />
+      </PanelRow>
+      <PanelRow label="Open work">{openWork === 0 ? 'None' : openWork}</PanelRow>
+    </>
+  );
+}
+
+export function RecordPanel(props: RecordPanelProps): ReactNode {
+  return (
+    <PanelCard title="Session">
+      <IdentityRows {...props} />
+      <LifeRows session={props.session} />
+    </PanelCard>
+  );
+}

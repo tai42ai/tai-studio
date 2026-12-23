@@ -1,7 +1,21 @@
 /** The error helpers: the readable message and the no-grant refusal test. */
 import { describe, expect, it } from 'vitest';
 
-import { errorMessage, isForbiddenError } from './errors';
+import { errorMessage, errorStatus, isForbiddenError } from './errors';
+
+describe('errorStatus', () => {
+  it("reads an object's numeric status", () => {
+    expect(errorStatus({ status: 409 })).toBe(409);
+    expect(errorStatus(Object.assign(new Error('owed'), { status: 503 }))).toBe(503);
+  });
+
+  it('is undefined for a status that is no number, an object without one and a non-object', () => {
+    expect(errorStatus({ status: '409' })).toBeUndefined();
+    expect(errorStatus(new Error('boom'))).toBeUndefined();
+    expect(errorStatus(null)).toBeUndefined();
+    expect(errorStatus(409)).toBeUndefined();
+  });
+});
 
 describe('isForbiddenError', () => {
   it('is true for a 403', () => {

@@ -31,10 +31,6 @@
  *  - `tagsByTool` (from GET /api/tools/tags) turns on tag GROUPING + a tag FILTER:
  *    the options are grouped under their tag and a filter control narrows them to
  *    a chosen tag.
- *  - `agentToolNames` suffixes the LABEL of any option whose name is an agent run
- *    tool with " (agent)" (in grouped and flat renderings alike) — a purely visual
- *    honesty cue; the value stays the bare name and no option is excluded, since an
- *    agent run tool is a legal preset base for an authored agent.
  *  - `displayNames` (from the tool-meta overlay) overlays a human name onto the
  *    LABEL: a mapped option reads `Display Name (raw_name)`, an unmapped name (or a
  *    mapping equal to the raw name) reads the bare raw name. The value stays the raw
@@ -55,6 +51,7 @@ import { type ReactNode, useId, useMemo, useState } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
 import { Badge } from './badge';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import type { SelectOption } from './select';
@@ -80,9 +77,12 @@ export interface ToolListQuery {
   readonly data: readonly string[] | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over a list still known. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
 export interface ToolPickerProps {
@@ -121,8 +121,6 @@ export interface ToolPickerProps {
   readonly excludeNames?: readonly string[];
   /** Per-tool native tags; when present, options are grouped and a tag filter shows. */
   readonly tagsByTool?: Readonly<Record<string, readonly string[]>>;
-  /** Tool names that are agent run tools; their option labels are suffixed " (agent)". */
-  readonly agentToolNames?: ReadonlySet<string>;
   /**
    * Human display names keyed by raw tool name (from the tool-meta overlay). A
    * mapped option's label reads `Display Name (raw_name)`; an unmapped name — or a
@@ -185,14 +183,14 @@ function pickerState(
   errorNote: string | undefined,
 ): PickerState {
   const stored = value !== null && value !== '' ? value : null;
-  const loaded = query.isSuccess && !query.isError;
+  // A host with `errorNote` draws the read's failure itself, a 403 included.
+  const refused = errorNote === undefined && query.isError && isForbiddenError(query.error);
+  const loaded = query.data !== undefined && !refused;
   const unlisted =
     unlistedLabel !== undefined && loaded && stored !== null && !available.includes(stored);
   const empty = loaded && available.length === 0;
-  // A host with `errorNote` draws the read's failure itself, a 403 included.
-  const refused = errorNote === undefined && query.isError && isForbiddenError(query.error);
-  const phase = phaseOf(refused, query.isError, unlisted, empty);
-  return { phase, stored, pending: !loaded && !query.isError, unlisted, empty };
+  const phase = phaseOf(refused, query.isLoadingError, unlisted, empty);
+  return { phase, stored, pending: query.isPending, unlisted, empty };
 }
 
 /** The distinct tags across `names`, sorted, feeding the filter control. */
@@ -287,14 +285,7 @@ function MutedLine({ text }: { readonly text: string }): ReactNode {
 }
 
 function ReadError({ query }: { readonly query: ToolListQuery }): ReactNode {
-  return (
-    <ErrorState
-      message={errorMessage(query.error)}
-      onRetry={() => {
-        query.refetch();
-      }}
-    />
-  );
+  return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
 }
 
 export function ToolPicker({
@@ -314,7 +305,6 @@ export function ToolPicker({
   'aria-label': ariaLabel,
   excludeNames,
   tagsByTool,
-  agentToolNames,
   displayNames,
   toolDescriptions,
   badgesByTool,
@@ -329,6 +319,12 @@ export function ToolPicker({
   );
   const state = pickerState(query, available, value, unlistedLabel, errorNote);
   const { phase, stored } = state;
+  // A host with `errorNote` says the read's failures itself.
+  useRegisterRefreshableRead({
+    isRefetchError: errorNote === undefined && query.isRefetchError && phase !== 'refused',
+    error: query.error,
+    refetch: query.refetch,
+  });
   const view = selectView(state, disabled);
 
   const listed = !state.pending && phase !== 'error' && phase !== 'refused';
@@ -353,7 +349,6 @@ export function ToolPicker({
       disabled={view.disabled}
       displayNames={displayNames}
       toolDescriptions={toolDescriptions}
-      agentToolNames={agentToolNames}
       leading={leading}
     />
   );

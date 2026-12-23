@@ -16,10 +16,10 @@ import {
   ErrorState,
   HolderPreview,
   previewHolders,
-  Spinner,
   toolMetaKey,
   toolsListKey,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -31,11 +31,14 @@ export function DeletePresetDialog({
   name,
   conflicted,
   onClose,
+  onFailed,
   onDeleted,
 }: {
   readonly name: string;
   readonly conflicted: boolean | null;
   readonly onClose: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onDeleted: () => void;
 }): ReactNode {
   const api = useApi();
@@ -44,7 +47,10 @@ export function DeletePresetDialog({
 
   const remove = useMutation({
     mutationFn: () => api.deletePreset(name),
-    onError: preview.invalidate,
+    onError: (error) => {
+      preview.invalidate();
+      onFailed({ error, scope: 'delete preset', about: `delete preset ${name}` });
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: presetsListKey });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
@@ -73,6 +79,7 @@ export function DeletePresetDialog({
   return (
     <Dialog
       title={`Delete preset — ${name}`}
+      refreshReads={[preview.read]}
       description={consequence}
       open
       onOpenChange={(next) => {
@@ -107,9 +114,10 @@ export function DeletePresetDialog({
             onClick={() => {
               remove.mutate();
             }}
-            disabled={remove.isPending || hasHolders}
+            disabled={hasHolders}
+            pending={remove.isPending}
+            pendingLabel="Deleting preset"
           >
-            {remove.isPending ? <Spinner label="Deleting preset" /> : null}
             Delete
           </Button>
         </div>

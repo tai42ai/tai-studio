@@ -10,13 +10,11 @@
  * tools; the JSON view warns in the same words with the server named; and a failed read
  * of the server's tools shows its reason with a Retry that reads again.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import { stubRead } from './session-stubs';
-
-needs();
 
 const SERVER = 'srv';
 
@@ -89,66 +87,70 @@ async function openJsonView(page: Page): Promise<void> {
   await expect(page.getByLabel('MCP config')).toBeVisible();
 }
 
-test('the form view flags an unadvertised name on each list and offers the advertised tools', async ({
-  page,
-}) => {
-  await stubMcpEditor(page);
-  await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
-  await page.goto('/manifest');
+test.describe('', { tag: needs() }, () => {
+  test('the form view flags an unadvertised name on each list and offers the advertised tools', async ({
+    page,
+  }) => {
+    await stubMcpEditor(page);
+    await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
+    await page.goto('/manifest');
 
-  const included = page.getByRole('group', { name: 'Included tools' });
-  await expect(included.getByText('ghost (not advertised)', { exact: true })).toBeVisible();
-  await expect(included.getByText('search', { exact: true })).toBeVisible();
-  await expect(included.getByRole('alert')).toHaveText(INCLUDE_WARNING);
+    const included = page.getByRole('group', { name: 'Included tools' });
+    await expect(included.getByText('ghost (not advertised)', { exact: true })).toBeVisible();
+    await expect(included.getByText('search', { exact: true })).toBeVisible();
+    await expect(included.getByRole('alert')).toHaveText(INCLUDE_WARNING);
 
-  const excluded = page.getByRole('group', { name: 'Excluded tools' });
-  await expect(excluded.getByText('gone (not advertised)', { exact: true })).toBeVisible();
-  await expect(excluded.getByRole('alert')).toHaveText(EXCLUDE_WARNING);
+    const excluded = page.getByRole('group', { name: 'Excluded tools' });
+    await expect(excluded.getByText('gone (not advertised)', { exact: true })).toBeVisible();
+    await expect(excluded.getByRole('alert')).toHaveText(EXCLUDE_WARNING);
 
-  await included.getByRole('combobox', { name: 'Included tools: choose a tool' }).click();
-  await expect(page.getByRole('option', { name: /fetch/ })).toBeVisible();
-  await expect(page.getByRole('option', { name: /ghost/ })).toHaveCount(0);
-});
+    await included.getByRole('combobox', { name: 'Included tools: choose a tool' }).click();
+    await expect(page.getByRole('option', { name: /fetch/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /ghost/ })).toHaveCount(0);
+  });
 
-test('the JSON view warns about the unadvertised names with the server named', async ({ page }) => {
-  await stubMcpEditor(page);
-  await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
-  await page.goto('/manifest');
-  await openJsonView(page);
+  test('the JSON view warns about the unadvertised names with the server named', async ({
+    page,
+  }) => {
+    await stubMcpEditor(page);
+    await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
+    await page.goto('/manifest');
+    await openJsonView(page);
 
-  await expect(
-    page.getByText(
-      `The server “${SERVER}” does not advertise ghost in its include list. Saving keeps it, but it binds no tool from this server.`,
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      `The server “${SERVER}” does not advertise gone in its exclude list. Saving keeps it, but it hides nothing.`,
-      { exact: true },
-    ),
-  ).toBeVisible();
-});
+    await expect(
+      page.getByText(
+        `The server “${SERVER}” does not advertise ghost in its include list. Saving keeps it, but it binds no tool from this server.`,
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        `The server “${SERVER}” does not advertise gone in its exclude list. Saving keeps it, but it hides nothing.`,
+        { exact: true },
+      ),
+    ).toBeVisible();
+  });
 
-test('a failed read of the server tools in the JSON view shows its reason, and Retry reads again', async ({
-  page,
-}) => {
-  await stubMcpEditor(page);
-  await stubRead(page, ADVERTISED_PATH, { status: 502, error: 'server unreachable' });
-  await page.goto('/manifest');
-  await openJsonView(page);
+  test('a failed read of the server tools in the JSON view shows its reason, and Retry reads again', async ({
+    page,
+  }) => {
+    await stubMcpEditor(page);
+    await stubRead(page, ADVERTISED_PATH, { status: 502, error: 'server unreachable' });
+    await page.goto('/manifest');
+    await openJsonView(page);
 
-  const failure = page.getByText(
-    `The tools of the server “${SERVER}” could not be read: server unreachable. Its listed names are not checked.`,
-  );
-  await expect(failure).toBeVisible();
+    const failure = page.getByText(
+      `The tools of the server “${SERVER}” could not be read: server unreachable. Its listed names are not checked.`,
+    );
+    await expect(failure).toBeVisible();
 
-  // The server answers from here on; the later route takes precedence over the failing one.
-  await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
-  await page.getByRole('button', { name: 'Retry' }).click();
+    // The server answers from here on; the later route takes precedence over the failing one.
+    await stubRead(page, ADVERTISED_PATH, ADVERTISED_READ);
+    await page.getByRole('button', { name: 'Retry' }).click();
 
-  await expect(failure).toHaveCount(0);
-  await expect(
-    page.getByText(`The server “${SERVER}” does not advertise ghost in its include list.`),
-  ).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    await expect(
+      page.getByText(`The server “${SERVER}” does not advertise ghost in its include list.`),
+    ).toBeVisible();
+  });
 });

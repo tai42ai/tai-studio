@@ -30,7 +30,7 @@ export type SubMcpEntry = z.infer<typeof subMcpEntry>;
 
 /**
  * `GET /api/auth/me` — the caller's derived capability projection: the (path, method)
- * surface (concrete paths and route templates), dynamic patterns, sub-MCP mounts, tools, and agents it
+ * surface (concrete paths and route templates), dynamic patterns, sub-MCP mounts and tools it
  * can reach RIGHT NOW (derived server-side, never stored). `admin` is the
  * condition-free `"*"` discriminator (a TOTAL projection); a scoped
  * session carries `admin: false` and its projected `routes` list. `owner_user_id` is

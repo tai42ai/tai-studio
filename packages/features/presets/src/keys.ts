@@ -49,9 +49,6 @@ export const presetToolTagsKey = [PRESETS_KEY_ROOT, 'tool-tags'] as const;
 /** Key for the extension catalog feeding the `ExtensionComboBuilder`. */
 export const presetExtensionsKey = [PRESETS_KEY_ROOT, 'extensions'] as const;
 
-/** Key for the agent-summary list feeding the create form's agent-tool labels. */
-export const presetAgentsKey = [PRESETS_KEY_ROOT, 'agents'] as const;
-
 /**
  * Key for the environment config read (`GET /api/config/env`) feeding the fixed-kwargs
  * editor's secret-reference key picker. Shared by both authoring doors so a single read

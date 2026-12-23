@@ -56,6 +56,7 @@ import type {
 } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
+import { hasFleetOutcome } from './fleet-outcome';
 import { AlertTriangleIcon, type IconComponent, PendingIcon, XCircleIcon } from './icons';
 import { ReportScope } from './report-scope';
 
@@ -441,14 +442,7 @@ function FailureReport({
  * always mount it unconditionally beside their own success line.
  */
 export function FleetReport({ summary, action = 'save', scope }: FleetReportProps): ReactNode {
-  if (summary === null) return null;
-  if (
-    summary.status === 'converged' &&
-    summary.awaiting.length === 0 &&
-    summary.spanReleaseError === null
-  ) {
-    return null;
-  }
+  if (summary === null || !hasFleetOutcome(summary, null)) return null;
   return (
     <div className="tai-stack tai-stack-3">
       <FailureReport summary={summary} action={action} scope={scope} />

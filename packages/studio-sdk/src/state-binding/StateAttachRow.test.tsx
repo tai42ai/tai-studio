@@ -266,6 +266,27 @@ describe('StateAttachRow', () => {
     expect(screen.queryByRole('button', { name: 'Add input' })).not.toBeInTheDocument();
   });
 
+  it('names an absent subject as taken from the run context in the raw jq fallback', () => {
+    render(
+      <StateAttachRow
+        outcomeOnlyOnTurn={false}
+        attach={{
+          state: 'counters',
+          templates: ['ghost'],
+          subject_expr: null,
+          scope_expr: null,
+          updates: [],
+        }}
+        statesCatalog={STATES}
+        templatesCatalog={TEMPLATES}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Template not attached.')).toBeInTheDocument();
+    expect(screen.getByText(/^subject: from the run context$/)).toBeInTheDocument();
+  });
+
   it('marks an update that applies on the reply outcome in the raw jq fallback', () => {
     render(
       <StateAttachRow

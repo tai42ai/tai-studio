@@ -3,20 +3,22 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { deadCredential } from './test-dead-credential';
 import { ApiProvider } from './useApi';
 import { AuthProvider, useAuth } from './useAuth';
 import {
   boundExecutionKey,
   CapabilityProvider,
   coversAnyRoute,
+  coversOwnerAct,
   coversRoute,
   coversWrite,
   executionKeyBindingOf,
   isFullProjection,
+  ownsRecord,
   useCanWrite,
   useCapabilities,
 } from './useCapabilities';
-import { UnauthorizedProvider } from './useUnauthorized';
 
 function projection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
@@ -31,7 +33,6 @@ function projection(overrides: Partial<MeProjection> = {}): MeProjection {
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -286,24 +287,22 @@ function deferred(): Deferred {
   return { promise, resolve, reject };
 }
 
-function makeWrapper(getMe: ApiClient['getMe'], onUnauthorized: () => void = () => undefined) {
+function makeWrapper(getMe: ApiClient['getMe']) {
   const client = { getMe } as unknown as ApiClient;
   return function Wrapper({ children }: { children: ReactNode }) {
     return (
       <ApiProvider value={client}>
-        <UnauthorizedProvider value={onUnauthorized}>
-          <AuthProvider>
-            <CapabilityProvider>{children}</CapabilityProvider>
-          </AuthProvider>
-        </UnauthorizedProvider>
+        <AuthProvider>
+          <CapabilityProvider>{children}</CapabilityProvider>
+        </AuthProvider>
       </ApiProvider>
     );
   };
 }
 
-function renderProvider(getMe: ApiClient['getMe'], onUnauthorized?: () => void) {
+function renderProvider(getMe: ApiClient['getMe']) {
   return renderHook(() => ({ auth: useAuth(), caps: useCapabilities() }), {
-    wrapper: makeWrapper(getMe, onUnauthorized),
+    wrapper: makeWrapper(getMe),
   });
 }
 
@@ -401,30 +400,24 @@ describe('CapabilityProvider', () => {
     expect(getMe).toHaveBeenCalledTimes(2);
   });
 
-  it('routes a 401 from /me to the unauthorized handler, NOT the failed state', async () => {
+  it('a 401 from /me is NOT the failed state, and is not logged', async () => {
     const d = deferred();
     const getMe = vi.fn(() => d.promise);
-    const onUnauthorized = vi.fn();
-    const { result } = renderProvider(getMe, onUnauthorized);
+    const { result } = renderProvider(getMe);
 
     act(() => {
       result.current.auth.login('k', false);
     });
-    // The SDK stays api-client-leaf: it recognizes a 401 by `error.name` (the same
-    // check `useSse` uses), never an `instanceof` of the api-client class. Mirror
-    // that here rather than importing the error type at runtime.
-    const unauthorized = Object.assign(new Error('unauthorized'), {
-      name: 'ApiUnauthorizedError',
-    });
+    // The SDK stays api-client-leaf: `isUnauthorizedError` recognizes a 401 by
+    // `error.name`, never an `instanceof` of the api-client class, so this rejects with
+    // an error of that name rather than importing the error type at runtime.
+    const unauthorized = deadCredential();
     await act(async () => {
       d.reject(unauthorized);
     });
-    await waitFor(() => {
-      expect(onUnauthorized).toHaveBeenCalledTimes(1);
-    });
-    // A dead credential routes to login; it never settles into the retryable
-    // `failed` state against a known-bad key, and it is not logged as an error.
-    expect(result.current.caps.state.status).not.toBe('failed');
+    // A dead credential never settles into the retryable `failed` state against a
+    // known-bad key, and it is not logged as an error.
+    expect(result.current.caps.state.status).toBe('loading');
     expect(consoleError).not.toHaveBeenCalled();
   });
 
@@ -496,28 +489,28 @@ describe('executionKeyBindingOf', () => {
     });
   });
 
-  it('is unchecked with the projection user as the fill when access control is off', () => {
+  it('is unchecked, with no key to fill, when access control is off', () => {
     const state = {
       status: 'ready' as const,
-      projection: projection({ access_control_enabled: false, user_id: '__no_auth__' }),
+      projection: projection({ access_control_enabled: false, user_id: 'deployment' }),
     };
-    expect(executionKeyBindingOf(state)).toEqual({ mode: 'unchecked', fillKey: '__no_auth__' });
+    expect(executionKeyBindingOf(state)).toEqual({ mode: 'unchecked' });
   });
 
   it('is checked with kind key for an owned key and for an ownerless key', () => {
     const owned = projection({ user_id: 'alice-key', owner_user_id: 'alice', principal: ALICE });
     expect(executionKeyBindingOf({ status: 'ready', projection: owned })).toEqual({
       mode: 'checked',
-      own: { userId: 'alice-key', kind: 'key', admin: false },
+      own: { userId: 'alice-key', principal: 'alice', kind: 'key' },
     });
     const ownerless = projection({ user_id: 'svc', owner_user_id: null, principal: null });
     expect(executionKeyBindingOf({ status: 'ready', projection: ownerless })).toEqual({
       mode: 'checked',
-      own: { userId: 'svc', kind: 'key', admin: false },
+      own: { userId: 'svc', principal: 'svc', kind: 'key' },
     });
   });
 
-  it('is checked with kind account for a principal session, admin copied', () => {
+  it('is checked with kind account for a principal session, acting as itself', () => {
     const account = projection({
       user_id: 'alice',
       owner_user_id: null,
@@ -526,24 +519,86 @@ describe('executionKeyBindingOf', () => {
     });
     expect(executionKeyBindingOf({ status: 'ready', projection: account })).toEqual({
       mode: 'checked',
-      own: { userId: 'alice', kind: 'account', admin: true },
+      own: { userId: 'alice', principal: 'alice', kind: 'account' },
     });
   });
 });
 
 describe('boundExecutionKey', () => {
-  const unchecked = { mode: 'unchecked', fillKey: '__no_auth__' } as const;
-  const checked = { mode: 'checked', own: { userId: 'me', kind: 'key', admin: false } } as const;
+  const unchecked = { mode: 'unchecked' } as const;
+  const checked = {
+    mode: 'checked',
+    own: { userId: 'me', principal: 'me', kind: 'key' },
+  } as const;
 
-  it('fills a blank value under unchecked and keeps a non-blank one', () => {
-    expect(boundExecutionKey('', unchecked)).toBe('__no_auth__');
-    expect(boundExecutionKey('  ', unchecked)).toBe('__no_auth__');
-    expect(boundExecutionKey('svc', unchecked)).toBe('svc');
+  it('sends no key under unchecked, whatever the form holds', () => {
+    expect(boundExecutionKey('', unchecked)).toBeUndefined();
+    expect(boundExecutionKey('  ', unchecked)).toBeUndefined();
+    expect(boundExecutionKey('svc', unchecked)).toBeUndefined();
   });
 
-  it('returns the value, blank included, under pending and checked', () => {
-    expect(boundExecutionKey('', { mode: 'pending' })).toBe('');
-    expect(boundExecutionKey('', checked)).toBe('');
+  it('sends no key for an empty picker under pending and checked', () => {
+    expect(boundExecutionKey('', { mode: 'pending' })).toBeUndefined();
+    expect(boundExecutionKey('', checked)).toBeUndefined();
+  });
+
+  it('sends the picked key under pending and checked', () => {
+    expect(boundExecutionKey('svc', { mode: 'pending' })).toBe('svc');
     expect(boundExecutionKey('svc', checked)).toBe('svc');
+  });
+});
+
+// -- ownsRecord ----------------------------------------------------------------
+
+describe('ownsRecord', () => {
+  const ready = (overrides: Partial<MeProjection>) =>
+    ({ status: 'ready', projection: projection(overrides) }) as const;
+
+  it('reads a session that is not ready as not the owner', () => {
+    expect(ownsRecord({ status: 'loading' }, 'alice')).toBe(false);
+    expect(ownsRecord({ status: 'failed', error: new Error('x') }, 'alice')).toBe(false);
+  });
+
+  it('owns every record with access control off', () => {
+    expect(
+      ownsRecord(ready({ access_control_enabled: false, user_id: 'deployment' }), 'alice'),
+    ).toBe(true);
+  });
+
+  it('a key acts as its owner, and an account as itself', () => {
+    expect(ownsRecord(ready({ user_id: 'key-1', owner_user_id: 'alice' }), 'alice')).toBe(true);
+    expect(ownsRecord(ready({ user_id: 'key-1', owner_user_id: 'alice' }), 'key-1')).toBe(false);
+    expect(ownsRecord(ready({ user_id: 'alice' }), 'alice')).toBe(true);
+    expect(ownsRecord(ready({ user_id: 'bob', admin: true }), 'alice')).toBe(false);
+  });
+});
+
+// -- coversOwnerAct ------------------------------------------------------------
+
+describe('coversOwnerAct', () => {
+  const act = { path: '/api/records/{name}', method: 'DELETE' };
+  const granted = [{ path: act.path, methods: ['GET', 'DELETE'] }];
+  const ready = (overrides: Partial<MeProjection>) =>
+    ({
+      status: 'ready',
+      projection: projection({ admin: false, user_id: 'alice', ...overrides }),
+    }) as const;
+
+  it("admits the record's owner whose grant reaches the act", () => {
+    expect(coversOwnerAct(ready({ routes: granted }), 'alice', act)).toBe(true);
+  });
+
+  it('refuses the owner whose grant reaches the path by another method alone', () => {
+    const read = [{ path: act.path, methods: ['GET'] }];
+    expect(coversOwnerAct(ready({ routes: read }), 'alice', act)).toBe(false);
+  });
+
+  it('refuses anyone else, whatever they are granted', () => {
+    expect(coversOwnerAct(ready({ routes: granted }), 'bob', act)).toBe(false);
+    expect(coversOwnerAct(ready({ admin: true }), 'bob', act)).toBe(false);
+  });
+
+  it('refuses until the session is ready', () => {
+    expect(coversOwnerAct({ status: 'loading' }, 'alice', act)).toBe(false);
   });
 });

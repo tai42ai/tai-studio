@@ -15,8 +15,9 @@
  * Config read-only mode further hides the WRITE controls while leaving the diff and
  * version-history READ views available.
  *
- * State follows the shared convention: <Spinner> while loading, a loud <ErrorState>
- * on any failure; every server-supplied string renders as escaped React text.
+ * <Spinner> while loading; a failed opening read walls with <ErrorState>; a failed re-read
+ * of a read on screen is said above the screen's content, the draft kept. Every server-supplied
+ * string renders as escaped React text.
  */
 import {
   errorMessage,
@@ -25,9 +26,12 @@ import {
   Spinner,
   useApi,
   useCapabilities,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { settingsProfilesKey, settingsSchemaKey } from './keys';
 import { type OpenDialog, ProfileDialogHost } from './ProfileDialogHost';
@@ -42,9 +46,11 @@ const stackStyle: CSSProperties = {
 
 export interface ProfilesTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
+export function ProfilesTab({ readOnly, lineEnds }: ProfilesTabProps): ReactNode {
   const api = useApi();
   const { state: capabilityState } = useCapabilities();
 
@@ -66,13 +72,16 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
     enabled: canManage,
   });
+  useRegisterRefreshableRead(listQuery);
+  useRegisterRefreshableRead(schemaQuery);
 
-  const [open, setOpen] = useState<OpenDialog | null>(null);
-  const close = (): void => {
-    setOpen(null);
+  const dialogs = useOpenDialog<OpenDialog>();
+  const open = (dialog: OpenDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
   };
 
-  if (listQuery.isError) {
+  if (listQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(listQuery.error)}
@@ -84,7 +93,7 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
     return <Spinner label="Loading profiles" />;
   }
   // The masks are a manager-only read; surface a schema failure loudly there too.
-  if (canManage && schemaQuery.isError) {
+  if (canManage && schemaQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(schemaQuery.error)}
@@ -109,33 +118,33 @@ export function ProfilesTab({ readOnly }: ProfilesTabProps): ReactNode {
         canManage={canManage}
         canWrite={canWrite}
         onCreate={() => {
-          setOpen({ kind: 'create' });
+          open({ kind: 'create' });
         }}
         onRevert={() => {
-          setOpen({ kind: 'revert' });
+          open({ kind: 'revert' });
         }}
         onDiff={(name) => {
-          setOpen({ kind: 'diff', name });
+          open({ kind: 'diff', name });
         }}
         onHistory={(name) => {
-          setOpen({ kind: 'versions', name });
+          open({ kind: 'versions', name });
         }}
         onEdit={(name) => {
-          setOpen({ kind: 'edit', name });
+          open({ kind: 'edit', name });
         }}
         onApply={(name) => {
-          setOpen({ kind: 'apply', name });
+          open({ kind: 'apply', name });
         }}
         onDelete={(name) => {
-          setOpen({ kind: 'delete', name });
+          open({ kind: 'delete', name });
         }}
       />
 
       <ProfileDialogHost
-        open={open}
+        dialogs={dialogs}
         ownedSecret={ownedSecret}
         readOnly={readOnly}
-        onClose={close}
+        lineEnds={lineEnds}
       />
     </div>
   );

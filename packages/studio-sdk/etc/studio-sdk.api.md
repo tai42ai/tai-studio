@@ -5,13 +5,16 @@
 ```ts
 
 import { AgentListing } from '@tai42/api-client';
+import { AgentVisibility } from '@tai42/api-client';
 import type { AnchorHTMLAttributes } from 'react';
+import type { API_ROUTE_DOOR } from '@tai42/api-client';
 import type { ApiClient } from '@tai42/api-client';
 import { AriaAttributes } from 'react';
 import type { ButtonHTMLAttributes } from 'react';
 import { Channels } from '@tai42/api-client';
 import { Component } from 'react';
 import type { ComponentType } from 'react';
+import type { ConnectionView } from '@tai42/api-client';
 import { Context } from 'react';
 import { ConversationDeliveryStatus } from '@tai42/api-client';
 import { ConversationRouteView } from '@tai42/api-client';
@@ -26,29 +29,39 @@ import { FunctionComponentElement } from 'react';
 import type { HTMLAttributes } from 'react';
 import type { InputHTMLAttributes } from 'react';
 import { Interaction } from '@tai42/api-client';
+import { InteractionAnswerBody } from '@tai42/api-client';
 import { JSX } from 'react';
-import type { KeyboardEvent as KeyboardEvent_2 } from 'react';
 import { KindStatus } from '@tai42/api-client';
 import { MarketplaceDelivery } from '@tai42/api-client';
 import { MarketplaceInstallBody } from '@tai42/api-client';
 import { MarketplaceInstallResult } from '@tai42/api-client';
 import { MarketplacePluginDetail } from '@tai42/api-client';
 import { MarketplaceRoutesDecl } from '@tai42/api-client';
+import { MarketplaceUpdateBody } from '@tai42/api-client';
+import type { MemberDirectory } from '@tai42/api-client';
 import { MeProjection } from '@tai42/api-client';
 import type { MouseEvent as MouseEvent_2 } from 'react';
+import { MouseEventHandler } from 'react';
 import { PresetExtensionElement } from '@tai42/api-client';
+import type { Principal } from '@tai42/api-client';
 import { Provider } from 'react';
 import { ProviderProps } from 'react';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import { RecycleRoll } from '@tai42/api-client';
-import type { Ref } from 'react';
-import type { RefCallback } from 'react';
+import { Ref } from 'react';
+import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
+import type { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
+import { Session } from '@tai42/api-client';
+import { SessionInput } from '@tai42/api-client';
+import { SessionListing } from '@tai42/api-client';
+import type { SessionState } from '@tai42/api-client';
 import { SetStateAction } from 'react';
+import { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
 import { StateBinding } from '@tai42/api-client';
 import { StateInjection } from '@tai42/api-client';
@@ -57,8 +70,12 @@ import { StateSubject } from '@tai42/api-client';
 import { StateTemplateListItem } from '@tai42/api-client';
 import { StateUpdate } from '@tai42/api-client';
 import type { StorageInfo } from '@tai42/api-client';
+import type { StoredFileRow } from '@tai42/api-client';
 import type { SVGProps } from 'react';
 import type { TdHTMLAttributes } from 'react';
+import type { TeamThing } from '@tai42/api-client';
+import type { TeamThingCursor } from '@tai42/api-client';
+import type { TeamThingPage } from '@tai42/api-client';
 import { TemplatedText } from '@tai42/api-client';
 import type { TextareaHTMLAttributes } from 'react';
 import type { ThHTMLAttributes } from 'react';
@@ -66,6 +83,22 @@ import { TokensPayload } from '@tai42/api-client';
 import { ToolMetaRecord } from '@tai42/api-client';
 import type { ToolSchema } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
+
+// @public
+export interface ActEnd<R, F = unknown> extends ActFailure<F> {
+    // (undocumented)
+    readonly onDone: (result: R) => void;
+}
+
+// @public
+export interface ActFailure<F> {
+    // (undocumented)
+    readonly onFailed: (failure: F) => void;
+}
+
+// @public
+export function ActionButton(input: Omit<ButtonProps, 'variant'>): ReactNode;
 
 // @public (undocumented)
 export function ActionMenu(input: ActionMenuProps): ReactNode;
@@ -82,7 +115,7 @@ export interface ActionMenuItem {
 }
 
 // @public (undocumented)
-export interface ActionMenuProps {
+export interface ActionMenuProps extends Pick<ButtonProps, 'pending' | 'pendingLabel'> {
     // (undocumented)
     readonly items: readonly ActionMenuItem[];
     readonly label: string;
@@ -110,6 +143,9 @@ export interface AdapterMappingProps {
     readonly value: string;
 }
 
+// @public
+export const agentKindsKey: readonly ["agents", "kinds"];
+
 export { AgentListing }
 
 // @public
@@ -123,6 +159,7 @@ export function AgentPicker(input: AgentPickerProps): ReactNode;
 
 // @public (undocumented)
 export interface AgentPickerProps {
+    readonly description?: string | undefined;
     readonly error?: string | undefined;
     // (undocumented)
     readonly onValueChange: (value: string) => void;
@@ -133,13 +170,114 @@ export interface AgentPickerProps {
 }
 
 // @public
+export function agentPickerQuery(api: ApiClient, kind: TargetKind | undefined): {
+    enabled: boolean;
+    queryKey: readonly ["agents", "list"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            enabled: boolean;
+            kind: string;
+            name: string;
+            owner: string;
+            shared_with: string[] | "*" | null;
+            version: number;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
 export const AgentsIcon: IconComponent;
 
 // @public
 export const agentsListKey: readonly ["agents", "list"];
 
 // @public
+export function agentsQuery(api: ApiClient): {
+    queryKey: readonly ["agents", "list"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            enabled: boolean;
+            kind: string;
+            name: string;
+            owner: string;
+            shared_with: string[] | "*" | null;
+            version: number;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
+export function agentVersionsKey(name: string): readonly ['agents', 'versions', string];
+
+// @public
+export function agentVersionsQuery(api: ApiClient, name: string): {
+    queryKey: readonly ["agents", "versions", string];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        body: {
+            instructions: string;
+            keep_running: boolean;
+            kind: string;
+            kind_folders: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            kind_settings: Record<string, unknown>;
+            network: "none" | "internal" | "egress" | null;
+            skills: {
+                files: string[] | null;
+                item: string | null;
+                name: string;
+                source: string | null;
+                version: string | null;
+            }[];
+            tools: string[] | "all-readable" | null;
+            environment?: {
+                image: string | null;
+                packages: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | null;
+            } | undefined;
+        };
+        created_at: string;
+        is_current: boolean;
+        tags: string[];
+        version: number;
+    }[]>;
+};
+
+export { AgentVisibility }
+
+// @public
 export const AlertTriangleIcon: IconComponent;
+
+// @public
+export function answeringControlOf(card: HTMLElement): HTMLElement | undefined;
+
+// @public (undocumented)
+export interface AnswerInteraction {
+    readonly failure: string | null;
+    readonly mayAnswer: boolean;
+    // (undocumented)
+    readonly pending: boolean;
+    readonly reset: () => void;
+    // (undocumented)
+    readonly submit: (body: InteractionAnswerBody) => void;
+}
 
 export { ApiClient }
 
@@ -162,6 +300,7 @@ export interface AppLinkProps<T extends RouteToken> {
     children: ReactNode;
     // (undocumented)
     className?: string;
+    onClick?: MouseEventHandler<HTMLAnchorElement>;
     // (undocumented)
     search?: RouteSearch<T>;
     style?: CSSProperties;
@@ -186,6 +325,59 @@ export interface AttachInjections {
     // (undocumented)
     readonly value: readonly StateInjection[];
 }
+
+// @public
+export function AttachmentChip(input: AttachmentChipProps): ReactNode;
+
+// @public (undocumented)
+export interface AttachmentChipProps {
+    // (undocumented)
+    readonly disabled?: boolean;
+    readonly error?: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly onRemove: () => void;
+    readonly size?: number;
+    readonly word?: string;
+}
+
+// @public
+export type AttachmentItem = {
+    readonly id: string;
+    readonly name: string;
+    readonly size: number;
+} & AttachmentState;
+
+// @public (undocumented)
+export function AttachmentPicker(input: AttachmentPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface AttachmentPickerProps {
+    readonly children?: ReactNode;
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly items: readonly AttachmentItem[];
+    readonly onItemsChange: (update: (current: readonly AttachmentItem[]) => readonly AttachmentItem[]) => void;
+}
+
+// @public
+export function attachmentsReady(items: readonly AttachmentItem[]): boolean;
+
+// @public
+export type AttachmentState = {
+    readonly state: 'uploading';
+} | {
+    readonly state: 'attached';
+    readonly media: {
+        readonly media_id: string;
+        readonly kind: string;
+    };
+} | {
+    readonly state: 'failed';
+    readonly error: string;
+};
 
 // @public (undocumented)
 export function AuthProvider(input: {
@@ -217,6 +409,9 @@ export interface BadgeProps {
 // @public
 export const BADGES_NOTE = "Declared capability labels \u2014 informational only. They describe what the tool touches; the server never enforces them.";
 
+// @public
+export const badgeTriggerStyle: CSSProperties;
+
 // @public (undocumented)
 export function BindingJqField(input: BindingJqFieldProps): ReactNode;
 
@@ -240,13 +435,21 @@ export interface BindingJqFieldProps {
 }
 
 // @public
+export interface BindingOpeningRead {
+    // (undocumented)
+    readonly error: unknown;
+    readonly isLoadingError: boolean;
+    readonly refetch?: () => Promise<unknown>;
+}
+
+// @public
 export interface BindingSourceSchemas {
-    readonly error?: string;
     // (undocumented)
     readonly input?: readonly SchemaFieldPath[];
     readonly loading?: boolean;
     // (undocumented)
     readonly output?: readonly SchemaFieldPath[];
+    readonly reads?: readonly BindingOpeningRead[];
 }
 
 // @public
@@ -317,7 +520,7 @@ export interface BindingTemplateOption {
 }
 
 // @public
-export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string;
+export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined;
 
 // @public
 export function boundStateNames(binding: {
@@ -364,6 +567,8 @@ export interface ButtonActionProps extends ButtonProps {
 
 // @public
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
+    readonly pending?: boolean;
+    readonly pendingLabel?: string;
     readonly ref?: Ref<HTMLButtonElement>;
 }
 
@@ -374,6 +579,80 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 export interface ButtonVariantProps {
     // (undocumented)
     readonly variant?: ButtonVariant;
+}
+
+// @public
+export const callerSessionsKey: readonly ["sessions", "caller"];
+
+// @public
+export function callerSessionsQuery(api: ApiClient): {
+    queryKey: readonly ["sessions", "caller"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            disk_class: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            started_builds: number[];
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
+export interface CallerSessionsRead {
+    // (undocumented)
+    readonly data: SessionListing | undefined;
+    // (undocumented)
+    readonly error: unknown;
+    // (undocumented)
+    readonly isLoadingError: boolean;
+    // (undocumented)
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -417,8 +696,8 @@ export interface CardProps extends SurfaceProps {
 export function changedTopLevelKeys(previous: unknown, next: unknown): string[];
 
 // @public
-export type ChannelConversationRoute = Extract<ConversationRouteView, {
-    readonly door: 'channel';
+export type ChannelConversationRoute = Exclude<ConversationRouteView, {
+    readonly door: typeof API_ROUTE_DOOR;
 }>;
 
 // @public
@@ -455,6 +734,7 @@ export function Checkbox(input: CheckboxProps): JSX.Element;
 // @public (undocumented)
 export interface CheckboxProps {
     readonly 'aria-describedby'?: string;
+    readonly 'aria-disabled'?: boolean;
     readonly 'aria-label'?: string;
     readonly checked?: boolean | 'indeterminate';
     // (undocumented)
@@ -562,6 +842,7 @@ export function ConfirmDialog(input: ConfirmDialogProps): ReactNode;
 
 // @public (undocumented)
 export interface ConfirmDialogProps {
+    readonly cancelDisabled?: boolean;
     readonly cancelLabel?: string;
     readonly children: ReactNode;
     readonly confirmDisabled?: boolean;
@@ -580,9 +861,14 @@ export interface ConfirmDialogProps {
     // (undocumented)
     readonly onConfirm: () => void;
     readonly pendingLabel: string;
+    readonly refreshNoun?: DialogProps['refreshNoun'];
+    readonly refreshReads?: DialogProps['refreshReads'];
     // (undocumented)
     readonly title: string;
 }
+
+// @public
+export const connectionsKey: readonly ["connections"];
 
 // @public
 export const ConnectorsIcon: IconComponent;
@@ -622,13 +908,60 @@ export const CopyIcon: IconComponent;
 export function coversAnyRoute(projection: MeProjection, prefixes: readonly string[]): boolean;
 
 // @public
+export function coversOwnerAct(state: CapabilityState, owner: string, act: {
+    readonly path: string;
+    readonly method: string;
+}): boolean;
+
+// @public
 export function coversRoute(projection: MeProjection, path: string, method: string): boolean;
 
 // @public
 export function coversWrite(state: CapabilityState, path: string, method: string): boolean;
 
 // @public
+export type CreatedPrincipalKind = 'human' | 'service';
+
+// @public
 export type CreateFolder = (name: string, parentId: string | null) => Promise<string>;
+
+// @public (undocumented)
+export function CreatePrincipalDialog(input: CreatePrincipalDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface CreatePrincipalDialogProps {
+    readonly description: string;
+    // (undocumented)
+    readonly kind: CreatedPrincipalKind;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @public (undocumented)
+export function CreatePrincipalForm(input: CreatePrincipalFormProps): ReactNode;
+
+// @public (undocumented)
+export interface CreatePrincipalFormProps {
+    // (undocumented)
+    readonly kind: CreatedPrincipalKind;
+    readonly label: string;
+    // (undocumented)
+    readonly onCancel: () => void;
+    // (undocumented)
+    readonly onCreated: (principal: Principal) => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    readonly onOwed: (text: string) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+}
 
 // @public
 export const DashboardIcon: IconComponent;
@@ -701,10 +1034,35 @@ export function defaultRowsForInput(params: readonly string[]): MappingRow[];
 export function defaultValueForSchema(schema: JsonSchema, root?: JsonSchema): unknown;
 
 // @public
-export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery;
+export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery | null;
+
+// @public (undocumented)
+export interface DetailFocus {
+    readonly detailRef: RefCallback<HTMLElement>;
+    readonly listRef: RefObject<HTMLDivElement | null>;
+}
 
 // @public (undocumented)
 export function Dialog(input: DialogProps): JSX.Element;
+
+// @public
+export function DialogForm(input: DialogFormProps): ReactNode;
+
+// @public (undocumented)
+export interface DialogFormProps {
+    readonly cancelDisabled?: boolean;
+    readonly cancelLabel?: string;
+    readonly children: ReactNode;
+    readonly errorScope: string;
+    readonly failureShownInBody?: (error: unknown) => boolean;
+    readonly onClose: () => void;
+    readonly onSubmit: () => void | Promise<void>;
+    readonly pendingLabel: string;
+    readonly submitDisabled?: boolean;
+    readonly submitLabel: string;
+    // (undocumented)
+    readonly submitVariant?: 'primary' | 'danger';
+}
 
 // @public (undocumented)
 export interface DialogProps {
@@ -722,6 +1080,8 @@ export interface DialogProps {
     readonly onOpenChange?: (open: boolean) => void;
     // (undocumented)
     readonly open?: boolean;
+    readonly refreshNoun?: string;
+    readonly refreshReads?: readonly RefreshableRead[];
     // (undocumented)
     readonly title: string;
     readonly trigger?: ReactElement;
@@ -731,9 +1091,23 @@ export interface DialogProps {
 export function diffJson(before: unknown, after: unknown): JsonDiffRow[];
 
 // @public
+export interface DirectoryRead extends RefreshableRead {
+    // (undocumented)
+    readonly data: MemberDirectory | undefined;
+    // (undocumented)
+    readonly isError: boolean;
+}
+
+// @public
 export function DirtyGuardBoundary(input: {
     readonly children: ReactNode;
 }): ReactNode;
+
+// @public (undocumented)
+export const disableLine: (name: string) => string;
+
+// @public (undocumented)
+export const disablePrincipalLine: (name: string, isOwn: boolean) => string;
 
 // @public
 export interface Discriminator {
@@ -745,6 +1119,12 @@ export interface Discriminator {
 
 // @public
 export function displayBlocksOf<E extends PageElement>(elements: readonly E[]): Exclude<E, FieldElement>[];
+
+// @public
+export const DoorsIcon: IconComponent;
+
+// @public
+export const doorsListKey: readonly ["doors"];
 
 // @public
 export function downloadBlob(blob: Blob, filename: string): void;
@@ -792,6 +1172,9 @@ export interface ElicitationFormProps {
 }
 
 // @public (undocumented)
+export const EMPTY_PLACEHOLDER = "\u2014";
+
+// @public (undocumented)
 export function EmptyState(input: EmptyStateProps): JSX.Element;
 
 // @public (undocumented)
@@ -802,6 +1185,12 @@ export interface EmptyStateProps extends SurfaceProps {
     // (undocumented)
     readonly title: string;
 }
+
+// @public (undocumented)
+export const enableLine: (name: string) => string;
+
+// @public (undocumented)
+export const enablePrincipalLine: (name: string) => string;
 
 // @public
 export function encodeTemplateSegment(template: string): string;
@@ -880,10 +1269,9 @@ export type ExecutionKeyBinding =
     {
     readonly mode: 'pending';
 }
-/** Access control is off: no identity is checked, no key field is shown, a blank key is sent as `fillKey`. */
+/** Access control is off: no identity is checked, no key field is shown, no key is sent. */
 | {
     readonly mode: 'unchecked';
-    readonly fillKey: string;
 }
 /** Access control is on: the key list, plus the session's own identity. */
 | {
@@ -897,11 +1285,11 @@ export function ExecutionKeyPicker(input: ExecutionKeyPickerProps): ReactNode;
 // @public (undocumented)
 export interface ExecutionKeyPickerProps {
     readonly binding: ExecutionKeyBinding;
-    readonly description?: string;
     readonly error?: string | undefined;
     // (undocumented)
     readonly onValueChange: (value: string) => void;
     readonly query: ExecutionKeyQuery;
+    readonly recordKind: RunsAsRecordKind;
     // (undocumented)
     readonly value: string;
 }
@@ -914,12 +1302,12 @@ export interface ExecutionKeyQuery {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -1125,6 +1513,17 @@ export const EyeIcon: IconComponent;
 export const EyeOffIcon: IconComponent;
 
 // @public (undocumented)
+export function FailedRefreshBoundary(input: FailedRefreshBoundaryProps): ReactNode;
+
+// @public (undocumented)
+export interface FailedRefreshBoundaryProps {
+    // (undocumented)
+    readonly children?: ReactNode;
+    readonly noun: string;
+    readonly reads?: readonly RefreshableRead[];
+}
+
+// @public (undocumented)
 export function FailedReplyOutcome(input: FailedReplyOutcomeProps): ReactNode;
 
 // @public (undocumented)
@@ -1272,6 +1671,13 @@ export interface FleetReportProps {
 
 export { FleetReportSummary }
 
+// @public (undocumented)
+export interface FocusAfterRemove {
+    readonly addRef: RefObject<HTMLButtonElement | null>;
+    readonly removed: (position: number) => void;
+    readonly removeRef: (id: number) => Ref<HTMLButtonElement>;
+}
+
 // @public
 export interface Folder {
     // (undocumented)
@@ -1289,6 +1695,7 @@ export function FolderActionsMenu(input: FolderActionsMenuProps): ReactNode;
 export interface FolderActionsMenuProps {
     readonly folder: Folder;
     readonly folders: readonly Folder[];
+    readonly lineEnds: WriteLineEnds;
     readonly onFoldersChanged: FoldersChanged;
 }
 
@@ -1348,13 +1755,31 @@ export type FoldersChanged = () => Promise<void>;
 export function foldersForView(folders: readonly Folder[], rows: readonly Pick<ToolMetaRecord, 'tool_name' | 'folder_id'>[], population: ReadonlySet<string>): Folder[];
 
 // @public
+export function formatBytes(bytes: number): string;
+
+// @public
+export function formatCost(value: number | null | undefined): string;
+
+// @public
 export function formatEnvMarker(key: string, defaultValue?: string): string;
+
+// @public
+export function formatInstant(value: string): string;
+
+// @public
+export function formatLatencyMs(value: number | null | undefined): string;
 
 // @public (undocumented)
 export function formatRangeLabel(value: DateRangeValue, presets?: readonly DateRangePreset[]): string;
 
 // @public
 export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined): string;
+
+// @public
+export function formatTimestamp(value: string | null | undefined): string;
+
+// @public
+export function formatTokenCount(value: number | null | undefined): string;
 
 // @public
 export interface FormChoice {
@@ -1368,24 +1793,16 @@ export type FormChoiceLists = Readonly<Record<string, readonly FormChoice[]>>;
 // @public
 export type FormControl = 'chips' | 'textarea';
 
-// @public (undocumented)
+// @public
 export function FormDialog(input: FormDialogProps): ReactNode;
 
 // @public (undocumented)
-export interface FormDialogProps {
-    readonly cancelLabel?: string;
-    readonly children: ReactNode;
+export interface FormDialogProps extends DialogFormProps {
     // (undocumented)
     readonly description?: string;
-    readonly errorScope: string;
-    readonly failureShownInBody?: (error: unknown) => boolean;
     readonly onClose: () => void;
-    readonly onSubmit: () => void | Promise<void>;
-    readonly pendingLabel: string;
-    readonly submitDisabled?: boolean;
-    readonly submitLabel: string;
-    // (undocumented)
-    readonly submitVariant?: 'primary' | 'danger';
+    readonly refreshNoun?: DialogProps['refreshNoun'];
+    readonly refreshReads?: DialogProps['refreshReads'];
     // (undocumented)
     readonly title: string;
 }
@@ -1397,6 +1814,28 @@ export type FormInputMode = 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | '
 export interface FormPageFields {
     // (undocumented)
     readonly fields: readonly string[];
+}
+
+// @public
+export interface FormPageSection {
+    readonly id: string;
+    // (undocumented)
+    readonly title: string;
+}
+
+// @public
+export interface FormReadiness {
+    readonly hold: HoldFormReady;
+    readonly ready: boolean;
+}
+
+// @public
+export const FormReadyScope: Provider<HoldFormReady>;
+
+// @public
+export interface FormValueChange {
+    readonly changed: readonly string[];
+    readonly value: unknown;
 }
 
 // @public
@@ -1417,10 +1856,20 @@ export const GridIcon: IconComponent;
 export function groupByKind(extensions: readonly Extension[]): ExtensionKindGroup[];
 
 // @public
+export interface GrowingTextareaProps extends TextareaProps {
+    readonly maxRows: number;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
 export function GuardedTabs(input: {
     readonly items: readonly TabItem[];
     readonly defaultValue?: string;
 }): ReactNode;
+
+// @public
+export function hasFleetOutcome(summary: FleetReportSummary | null, recycle: RecycleRollSectionProps['roll'] | null): boolean;
 
 // @public
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
@@ -1490,6 +1939,9 @@ export type HolderPreviewState = {
 };
 
 // @public
+export type HoldFormReady = () => () => void;
+
+// @public
 export const HooksIcon: IconComponent;
 
 // @public
@@ -1540,10 +1992,10 @@ export interface InjectionListProps {
 // @public
 export const INSTALL_NO_GRANT = "This session cannot install from the marketplace. Installing needs administrator access to POST /api/marketplace/install; ask an administrator to install it.";
 
-// @public (undocumented)
-export interface InstallAction {
+// @public
+export interface InstallAction<Body> {
     readonly reset: () => void;
-    readonly run: (body: Omit<MarketplaceInstallBody, 'ref'>) => Promise<MarketplaceInstallResult>;
+    readonly run: (body: Body) => Promise<MarketplaceInstallResult>;
     // (undocumented)
     readonly state: InstallActionState;
 }
@@ -1564,7 +2016,27 @@ export type InstallActionState = {
 // @public
 export const installedMarketplacePluginsKey: readonly ["marketplace", "installed"];
 
+// @public
+export function InstallFailure(input: WriteFailureProps): ReactNode;
+
 export { Interaction }
+
+export { InteractionAnswerBody }
+
+// @public
+export function InteractionCard(input: InteractionCardProps): ReactNode;
+
+// @public (undocumented)
+export interface InteractionCardProps {
+    readonly failure: string | null;
+    // (undocumented)
+    readonly interaction: StreamInteraction;
+    readonly mayAnswer: boolean;
+    readonly onCancel?: () => void;
+    readonly onSubmit: (body: InteractionAnswerBody) => void;
+    readonly onSubmitStart: () => void;
+    readonly pending: boolean;
+}
 
 // @public
 export const InteractionsIcon: IconComponent;
@@ -1605,7 +2077,7 @@ export function isBlankSearch(query: string): boolean;
 export function isEmptyResult(value: unknown): boolean;
 
 // @public
-export function isExecutionKeyListEmpty(query: ExecutionKeyQuery): boolean;
+export function isFailedRead(read: ReadState): boolean;
 
 // @public
 export function isFeatureDisabled(error: unknown): boolean;
@@ -1620,6 +2092,9 @@ export function isForbiddenError(error: unknown): boolean;
 export function isFullProjection(projection: MeProjection): boolean;
 
 // @public
+export function isPageToken(token: string): token is PageToken;
+
+// @public
 export function isRenderableMediaSrc(url: string, grammar: ServedMediaGrammar, allowDataImage?: boolean): boolean;
 
 // @public
@@ -1627,6 +2102,9 @@ export function isSafeHttpUrl(url: string): boolean;
 
 // @public
 export function isServedMediaUrl(url: string, grammar: ServedMediaGrammar): boolean;
+
+// @public
+export function isSettledRead(read: ReadState): boolean;
 
 // @public
 export function jqKey(key: string): string;
@@ -1750,6 +2228,24 @@ export interface JsonTreeProps {
     readonly openPaths?: readonly (readonly string[])[];
 }
 
+// @public
+export const KEY_VALUE_HINT: string;
+
+// @public
+export interface KeyValueRow {
+    // (undocumented)
+    readonly key: string;
+    readonly originalKey?: string;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
+export function keyValueRowOmission(rows: readonly KeyValueRow[], index: number, noun: string): string | undefined;
+
+// @public
+export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<string, unknown>;
+
 export { KindStatus }
 
 // @public
@@ -1771,13 +2267,9 @@ export interface LinkButtonProps extends ButtonVariantProps, AnchorHTMLAttribute
 export function lintSchemaText(text: string, requireTitle: boolean): SchemaLintResult;
 
 // @public
-export interface ListQueryLike<T> {
+export interface ListQueryLike<T> extends BindingOpeningRead {
     // (undocumented)
     readonly data: readonly T[] | undefined;
-    // (undocumented)
-    readonly error: unknown;
-    // (undocumented)
-    readonly isError: boolean;
     // (undocumented)
     readonly isPending: boolean;
 }
@@ -1788,12 +2280,11 @@ export interface ListReadFlags {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
-    // (undocumented)
+    readonly isLoadingError: boolean;
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -1866,6 +2357,8 @@ export { MarketplacePluginDetail }
 export function marketplacePluginKey(ref: string): readonly ['marketplace', 'plugin', string];
 
 export { MarketplaceRoutesDecl }
+
+export { MarketplaceUpdateBody }
 
 // @public
 export function matchesSearch(query: string, ...texts: readonly string[]): boolean;
@@ -1949,6 +2442,44 @@ export interface MediaPlayerProps {
 export const MembersIcon: IconComponent;
 
 // @public
+export const membersKey: readonly ["members"];
+
+// @public
+export function membersQuery(api: ApiClient): {
+    queryKey: readonly ["members"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        invites: {
+            action_keys: string[];
+            created_at: string;
+            email: string;
+            expires_at: string;
+            handle: string;
+            id: string;
+            provider_name: string;
+            role: string | null;
+        }[];
+        members: {
+            action_keys: string[];
+            created_at: string;
+            disabled: boolean;
+            email: string | null;
+            handle: string | null;
+            id: string;
+            principals: {
+                disabled: boolean;
+                display_name: string;
+                role: string | null;
+                user_id: string;
+            }[];
+            provider_name: string | null;
+            role: string | null;
+        }[];
+    }>;
+};
+
+// @public
 export const MenuIcon: IconComponent;
 
 export { MeProjection }
@@ -1998,9 +2529,35 @@ export interface MoveToFolderDialogProps {
     readonly folders: readonly Folder[];
     readonly label: string;
     readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
     readonly onFoldersChanged: FoldersChanged;
     readonly toolName: string;
 }
+
+// @public
+export const myLimitsKey: readonly ["me", "limits"];
+
+// @public
+export function myLimitsQuery(api: ApiClient): {
+    queryKey: readonly ["me", "limits"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        disk_class: string | null;
+        environment_reach: "custom" | "base";
+        idle_shutdown_seconds: number;
+        max_agents: {
+            limit: number;
+            used: number;
+        };
+        max_lifetime_seconds: number;
+        max_open_sessions: {
+            limit: number;
+            used: number;
+        };
+        network_reach: "open" | "tools-only";
+    }>;
+};
 
 // @public
 export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconComponent>>;
@@ -2048,10 +2605,16 @@ export function NavigationProvider(input: {
     children: ReactNode;
 }): ReactNode;
 
+// @public (undocumented)
+export const NO_ROLE_LABEL = "No role";
+
 // @public
 export class NoFiniteValueError extends Error {
     constructor();
 }
+
+// @public
+export function noPageLabel(token: string): string;
 
 // @public
 export function normalizeCustomRange(fromInput: string, toInput: string, now: Date): {
@@ -2074,10 +2637,19 @@ export interface NumericColumnProps {
     readonly numeric?: boolean;
 }
 
+// @public
+export function objectToKeyValueRows(stored: Record<string, unknown> | undefined): KeyValueRow[];
+
+// @public
+export interface OpenFormValue {
+    readonly change: (next: unknown, names?: readonly string[]) => FormValueChange;
+    readonly update: (update: FormValueUpdate) => void;
+    readonly value: unknown;
+}
+
 // @public (undocumented)
 export interface OpenTargetOptions {
     readonly ignoreWithin?: string;
-    readonly keyboard?: boolean;
     readonly onOpen: (() => void) | undefined;
 }
 
@@ -2086,17 +2658,18 @@ export interface OpenTargetProps {
     // (undocumented)
     readonly onClick?: (event: MouseEvent_2<HTMLElement>) => void;
     // (undocumented)
-    readonly onKeyDown?: (event: KeyboardEvent_2<HTMLElement>) => void;
-    // (undocumented)
     readonly style?: {
         readonly cursor: 'pointer';
     };
-    // (undocumented)
-    readonly tabIndex?: number;
 }
 
 // @public
 export function openTargetProps(input: OpenTargetOptions): OpenTargetProps;
+
+// @public (undocumented)
+export function OutsideAccessNote(input: {
+    readonly children: ReactNode;
+}): ReactNode;
 
 // @public
 export type OverflowAxis = 'horizontal' | 'vertical';
@@ -2124,7 +2697,6 @@ export function OverlayDetailsFields(input: OverlayDetailsFieldsProps): ReactNod
 
 // @public (undocumented)
 export interface OverlayDetailsFieldsProps {
-    // (undocumented)
     readonly disabled?: boolean;
     readonly namePlaceholder?: string;
     readonly nativeTags?: readonly string[];
@@ -2140,14 +2712,95 @@ export function overlayDetailsPatch(value: OverlayDetails): {
     tags: string[];
 };
 
+// @public (undocumented)
+export function OwedCompletionLine(input: OwedCompletionLineProps): ReactNode;
+
+// @public (undocumented)
+export interface OwedCompletionLineProps {
+    // (undocumented)
+    readonly onDismiss: () => void;
+    readonly text: string | null;
+}
+
+// @public
+export function ownConnectionOf(connections: readonly ConnectionView[], connectorId: string): ConnectionView | null;
+
+// @public
+export function OwnershipBadges(input: {
+    readonly sharedWith: SharedWith;
+    readonly enabled: boolean;
+}): ReactNode;
+
 // @public
 export interface OwnIdentity {
-    // (undocumented)
-    readonly admin: boolean;
     readonly kind: 'key' | 'account';
+    readonly principal: string;
     // (undocumented)
     readonly userId: string;
 }
+
+// @public
+export function ownSessionRowsQuery<R extends TargetedRecord>(api: ApiClient, rows: readonly R[], owned: (row: R) => boolean): {
+    enabled: boolean;
+    queryKey: readonly ["sessions", "caller"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            disk_class: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            started_builds: number[];
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
+export function ownsRecord(state: CapabilityState, owner: string): boolean;
 
 // @public
 export function Page(input: PageLayoutProps): ReactElement;
@@ -2193,8 +2846,7 @@ export function PageHeader(input: PageHeaderProps): ReactElement;
 export interface PageHeaderProps {
     // (undocumented)
     readonly actions?: ReactNode;
-    // (undocumented)
-    readonly description?: string;
+    readonly description?: ReactNode;
     readonly eyebrow?: string;
     readonly id?: string;
     readonly title: string;
@@ -2214,6 +2866,9 @@ export interface PageProps<T extends RouteToken> {
 }
 
 // @public
+export type PageToken = Exclude<RouteToken, 'login'>;
+
+// @public
 export function parseAdapter(jq: string): MappingRow[] | null;
 
 // @public
@@ -2226,6 +2881,16 @@ export function parseFieldPath(value: string): FieldSource | null;
 export function parseMarkdown(markdown: string): MarkdownBlock[];
 
 // @public
+export function parseSessionInput(raw: string, options: {
+    readonly required: true;
+}): SessionInputResult<SessionInput>;
+
+// @public (undocumented)
+export function parseSessionInput(raw: string, options: {
+    readonly required: false;
+}): SessionInputResult<SessionInput | null>;
+
+// @public
 export function parseTemplateCall(expr: string): {
     callName: string;
     adapter: string;
@@ -2233,6 +2898,42 @@ export function parseTemplateCall(expr: string): {
 
 // @public
 export const PendingIcon: IconComponent;
+
+// @public
+export interface PersonOptions {
+    // (undocumented)
+    readonly options: SelectOption[];
+    // (undocumented)
+    readonly own: string | undefined;
+}
+
+// @public
+export function personOptions(directory: MemberDirectory, ownsPrincipal: (userId: string) => boolean): PersonOptions;
+
+// @public (undocumented)
+export function PersonPicker(input: PersonPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface PersonPickerProps {
+    // (undocumented)
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly onChange: (userId: string) => void;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public (undocumented)
+export interface PlacedRefusal {
+    readonly member: string | null;
+    // (undocumented)
+    readonly message: string;
+}
+
+// @public
+export function placeRefusal(error: unknown, refused: string | null, onScreen: readonly string[]): PlacedRefusal | null;
 
 // @public
 export interface PlatformSetInput {
@@ -2344,7 +3045,7 @@ export const presetsListKey: readonly ["presets", "list"];
 export function presetVersionsKey(name: string): readonly ['presets', 'versions', string];
 
 // @public
-export interface PresetVersionsQueryLike {
+export interface PresetVersionsQueryLike extends BindingOpeningRead {
     // (undocumented)
     readonly data: readonly {
         readonly is_current: boolean;
@@ -2356,6 +3057,82 @@ export interface PresetVersionsQueryLike {
 
 // @public
 export function previewHolders(state: HolderPreviewState): readonly ReferenceHolder[];
+
+// @public (undocumented)
+export function PrincipalActionMenu(input: PrincipalActionMenuProps): ReactNode;
+
+// @public (undocumented)
+export interface PrincipalActionMenuProps {
+    readonly lineEnds: WriteLineEnds;
+    readonly onLanded: (owed: string | null) => void;
+    readonly onRolesNeeded: (needed: boolean) => void;
+    // (undocumented)
+    readonly roles: RolesRead;
+    // (undocumented)
+    readonly subject: PrincipalActionSubject;
+}
+
+// @public
+export interface PrincipalActionSubject {
+    // (undocumented)
+    readonly disabled: boolean;
+    readonly isOwn: boolean;
+    readonly name: string;
+    // (undocumented)
+    readonly role: string | null;
+    // (undocumented)
+    readonly userId: string;
+}
+
+// @public
+export interface PrincipalListQuery extends ListReadFlags {
+    // (undocumented)
+    readonly data: readonly PrincipalOption[] | undefined;
+}
+
+// @public
+export interface PrincipalOption {
+    // (undocumented)
+    readonly display_name: string;
+    // (undocumented)
+    readonly user_id: string;
+}
+
+// @public (undocumented)
+export function PrincipalPicker(input: PrincipalPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface PrincipalPickerProps {
+    // (undocumented)
+    readonly disabled?: boolean;
+    // (undocumented)
+    readonly onChange: (next: string[]) => void;
+    // (undocumented)
+    readonly query: PrincipalListQuery;
+    readonly value: readonly string[];
+}
+
+// @public
+export const PRINCIPALS_REFUSED_NOTE = "Only an administrator can list people. Type each person's id.";
+
+// @public
+export const principalsKey: readonly ["principals"];
+
+// @public
+export function principalsQuery(api: ApiClient): {
+    queryKey: readonly ["principals"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        created_at: string;
+        created_by: string | null;
+        disabled: boolean;
+        display_name: string;
+        kind: "human" | "service" | "deployment";
+        role: string | null;
+        user_id: string;
+    }[]>;
+};
 
 // @public
 export function ProgressBar(input: ProgressBarProps): ReactNode;
@@ -2380,6 +3157,22 @@ export interface QueryInvalidator {
     // (undocumented)
     invalidateQueries(filters: {
         readonly queryKey: readonly unknown[];
+    }): Promise<void>;
+}
+
+// @public
+export interface QueryReads {
+    // (undocumented)
+    cancelQueries(filters: {
+        queryKey: readonly unknown[];
+    }, options: {
+        silent: boolean;
+    }): Promise<void>;
+    // (undocumented)
+    invalidateQueries(filters: {
+        queryKey: readonly unknown[];
+    }, options: {
+        throwOnError?: boolean;
     }): Promise<void>;
 }
 
@@ -2431,11 +3224,27 @@ export interface Read<T> {
 }
 
 // @public
+export function readAgain(queryClient: QueryReads, queryKey: readonly unknown[], options?: {
+    readonly throwOnError?: boolean;
+}): Promise<void>;
+
+// @public
+export function readAgainAfterPrincipalCreated(queryClient: QueryReads, created: Pick<Principal, 'kind'>): Promise<void>;
+
+// @public
 export interface ReadbackWords {
     // (undocumented)
     readonly falseLabel?: string | null;
     // (undocumented)
     readonly trueLabel?: string | null;
+}
+
+// @public
+export interface ReadState {
+    // (undocumented)
+    readonly fetchStatus: 'fetching' | 'paused' | 'idle';
+    // (undocumented)
+    readonly status: 'pending' | 'error' | 'success';
 }
 
 // @public
@@ -2456,6 +3265,35 @@ export type RecordEntryRenderer = (entry: RecordEntryContext) => ReactNode;
 // @public (undocumented)
 export const RecordEntryRendererContext: Context<RecordEntryRenderer | undefined>;
 
+// @public (undocumented)
+export function RecordShareDialog(input: RecordShareDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface RecordShareDialogProps {
+    readonly lead?: string;
+    // (undocumented)
+    readonly name: string;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly onFailed: (refusal: ShareRefusal) => void;
+    readonly onLanded: () => Promise<unknown>;
+    readonly share: (audience: ShareAudience) => Promise<unknown>;
+    // (undocumented)
+    readonly sharedWith: SharedWith;
+    readonly unshare: () => Promise<unknown>;
+}
+
+// @public (undocumented)
+export function RecordTarget(input: RecordTargetProps): ReactNode;
+
+// @public (undocumented)
+export interface RecordTargetProps {
+    // (undocumented)
+    readonly record: Pick<TargetedRecord, 'target_kind' | 'target_name'>;
+    readonly session: SessionTargetView | null;
+}
+
 export { RecycleRoll }
 
 // @public (undocumented)
@@ -2468,6 +3306,21 @@ export interface RecycleRollSectionProps {
 }
 
 export { ReferenceHolder }
+
+// @public
+export interface RefreshableRead {
+    // (undocumented)
+    readonly error: unknown;
+    readonly isRefetchError: boolean;
+    // (undocumented)
+    readonly refetch: () => Promise<unknown>;
+}
+
+// @public
+export function refreshNounOfTitle(title: string): string;
+
+// @public
+export function refusalUnder(placed: PlacedRefusal | null, member: string): string | undefined;
 
 // @public
 export interface RegisteredHolderLink extends HolderLinkContribution {
@@ -2499,6 +3352,9 @@ export interface RegisteredSettingsTab extends SettingsTabContribution {
     readonly pluginId: string;
 }
 
+// @public (undocumented)
+export const removePrincipalLine: (name: string, isOwn: boolean) => string;
+
 // @public
 export interface RequiredCapabilities {
     // (undocumented)
@@ -2529,6 +3385,23 @@ export function resolveRef(schema: JsonSchema, root: JsonSchema): JsonSchema;
 // @public
 export function resolveTemplateJq(templateNames: readonly string[], catalog: readonly BindingTemplateOption[], purpose?: 'input' | 'update'): ResolvedTemplateJq[];
 
+// @public
+export interface ResumableFrame {
+    // (undocumented)
+    readonly id?: string | undefined;
+}
+
+// @public
+export interface ResumableStreamDeps<Frame extends ResumableFrame> {
+    readonly onConnect: (signal: AbortSignal) => void | Promise<void>;
+    readonly onDisabled: () => void;
+    readonly onDisconnect: (error: Error | null) => void;
+    // (undocumented)
+    readonly onFrame: (frame: Frame) => void;
+    readonly onReplay: () => void;
+    readonly open: (signal: AbortSignal, lastEventId: string | undefined) => Promise<AsyncIterable<Frame>>;
+}
+
 // @public (undocumented)
 export function RevealInput(input: RevealInputProps): JSX.Element;
 
@@ -2551,6 +3424,45 @@ export interface RevealInputProps {
     // (undocumented)
     readonly value: string;
 }
+
+// @public (undocumented)
+export function RoleBadge(input: {
+    readonly role: string | null;
+}): ReactNode;
+
+// @public
+export const rolesKey: readonly ["auth-roles"];
+
+// @public
+export function rolesQuery(api: ApiClient): {
+    queryKey: readonly ["auth-roles"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        allow_all: boolean;
+        base_tier: string | null;
+        condition: {
+            content?: string | undefined;
+            id?: string | undefined;
+            kwargs?: Record<string, unknown> | undefined;
+        } | null;
+        description: string;
+        grants: Record<string, "none" | "read" | "write">;
+        name: string;
+        scopes: string[];
+    }[]>;
+};
+
+// @public
+export interface RolesRead extends ListReadFlags {
+    // (undocumented)
+    readonly data: readonly {
+        readonly name: string;
+    }[] | undefined;
+}
+
+// @public (undocumented)
+export const ROUTE_LABELS: Readonly<Record<PageToken, string>>;
 
 // @public
 export interface RouteItem {
@@ -2592,12 +3504,18 @@ export type RouteSearch<T extends RouteToken> = RouteSearchByToken[T];
 export interface RouteSearchByToken {
     // (undocumented)
     agents: {
+        agent?: string;
+        create?: boolean;
+        kind?: string;
+        visibility?: AgentVisibility;
         tags?: string[];
         q?: string;
     };
     // (undocumented)
-    connectors: {
+    connections: {
         connection?: string;
+        connect?: string;
+        ask?: string;
     };
     // (undocumented)
     conversations: {
@@ -2608,6 +3526,8 @@ export interface RouteSearchByToken {
         q?: string;
         config?: string;
     };
+    // (undocumented)
+    doors: Record<string, never>;
     // (undocumented)
     hooks: {
         hook?: string;
@@ -2634,19 +3554,13 @@ export interface RouteSearchByToken {
     notifications: Record<string, never>;
     // (undocumented)
     observability: {
-        tab?: 'dashboard' | 'tracing';
+        tab?: 'dashboard' | 'runs';
         from?: string;
         to?: string;
-        tags?: string[];
-        status?: 'error' | 'success';
-        minCost?: number;
-        maxCost?: number;
-        minTokens?: number;
-        maxTokens?: number;
-        minLatencyMs?: number;
-        maxLatencyMs?: number;
-        sort?: 'createdAt' | 'cost' | 'latencyMs' | 'totalTokens';
-        dir?: 'asc' | 'desc';
+        principal?: string;
+        preset?: string;
+        session?: string;
+        outcome?: RunOutcome;
         trace?: string;
     };
     // (undocumented)
@@ -2662,6 +3576,13 @@ export interface RouteSearchByToken {
     };
     // (undocumented)
     servedEndpoints: Record<string, never>;
+    // (undocumented)
+    sessions: {
+        session?: string;
+        state?: SessionState;
+        agent?: string;
+        open?: string;
+    };
     // (undocumented)
     settings: Record<string, never>;
     // (undocumented)
@@ -2691,12 +3612,36 @@ export interface RouteSearchByToken {
 export type RouteToken = keyof RouteSearchByToken;
 
 // @public
+export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamThingAct[];
+
+// @public
 export function rowValueJq(source: MappingSource): AdapterCompileResult;
 
 export { RunAnswer }
 
+// @public (undocumented)
+export function RunIdCell(input: RunIdCellProps): JSX.Element;
+
+// @public (undocumented)
+export interface RunIdCellProps {
+    // (undocumented)
+    readonly runId: string | null;
+}
+
+// @public
+export const RUNS_AS_LABEL = "Runs as";
+
+// @public
+export function runsAsDescription(kind: RunsAsRecordKind): string;
+
+// @public
+export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
+
 // @public
 export function safeHttpUrl(href: string): string | undefined;
+
+// @public
+export const sandboxKey: readonly ["sandbox"];
 
 // @public
 export const SchedulingIcon: IconComponent;
@@ -2728,7 +3673,7 @@ export interface SchemaEditorProps {
     readonly label?: string;
     readonly onChange: (change: SchemaEditorChange) => void;
     readonly requireTitle: boolean;
-    readonly value: Record<string, unknown> | null;
+    readonly value: Record<string, unknown> | string | null;
 }
 
 // @public
@@ -2890,6 +3835,19 @@ export interface SecretRefFieldProps {
 }
 
 // @public (undocumented)
+export function SectionedFormPage(input: SectionedFormPageProps): ReactNode;
+
+// @public (undocumented)
+export interface SectionedFormPageProps {
+    readonly children: ReactNode;
+    readonly navLabel: string;
+    // (undocumented)
+    readonly rail?: ReactNode;
+    // (undocumented)
+    readonly sections: readonly FormPageSection[];
+}
+
+// @public (undocumented)
 export function Select(props: SelectArgs): JSX.Element;
 
 // @public
@@ -2957,6 +3915,153 @@ export type ServedMediaGrammar = {
     readonly [K in keyof Pick<ServedConstants, 'MEDIA_ROUTE_PREFIX' | 'MEDIA_ID_PATTERN'>]: string;
 };
 
+export { Session }
+
+// @public
+export const SESSION_INPUT_INVALID = "Enter a JSON object.";
+
+// @public
+export const sessionAgentLabel: (session: Session) => string;
+
+// @public
+export function sessionHasEnded(session: Session, now: number): boolean;
+
+export { SessionInput }
+
+// @public (undocumented)
+export type SessionInputResult<T extends SessionInput | null> = {
+    readonly ok: true;
+    readonly input: T;
+} | {
+    readonly ok: false;
+    readonly message: string;
+};
+
+export { SessionListing }
+
+// @public
+export interface SessionListQuery extends CallerSessionsRead {
+    // (undocumented)
+    readonly isPending: boolean;
+    // (undocumented)
+    readonly isRefetchError: boolean;
+}
+
+// @public
+export function sessionOptionLabel(session: Session): string;
+
+// @public (undocumented)
+export function SessionPicker(input: SessionPickerProps): ReactNode;
+
+// @public (undocumented)
+export interface SessionPickerProps {
+    readonly description: string;
+    readonly error?: string | undefined;
+    // (undocumented)
+    readonly onValueChange: (sessionId: string) => void;
+    // (undocumented)
+    readonly query: SessionListQuery;
+    // (undocumented)
+    readonly value: string;
+}
+
+// @public
+export function sessionPickerQuery(api: ApiClient, kind: TargetKind | undefined): {
+    enabled: boolean;
+    queryKey: readonly ["sessions", "caller"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<{
+        items: {
+            agent: string;
+            agent_version: number;
+            built_version: number | null;
+            closed_at: string | null;
+            compute: "running" | "none" | "creating" | "asleep";
+            compute_cause: "sleep" | "recovered" | null;
+            compute_detail: string | null;
+            disk_class: string | null;
+            enabled: boolean;
+            expires_at: string;
+            expiry_cause: "lifetime" | "kind_state" | "account_ended";
+            forked_from: {
+                session: string;
+                turn: number | null;
+            } | null;
+            holder: string | null;
+            id: string;
+            idle_shutdown_seconds: number;
+            keep_running: boolean;
+            key: string | null;
+            kind: string;
+            kind_state_until: string | null;
+            last_files_at: string | null;
+            last_turn_at: string | null;
+            last_work_at: string | null;
+            lease_until: string | null;
+            network: "none" | "internal" | "egress";
+            open_work: Record<string, number>;
+            opened_at: string;
+            origin: {
+                key: string;
+                record: {
+                    kind: "route" | "hook" | "schedule";
+                    name: string;
+                };
+            } | null;
+            owner: string;
+            removal_at: string | null;
+            runs_as: string | null;
+            runs_as_fingerprint: string | null;
+            sandbox_session_id: string | null;
+            shared_with: string[] | "*" | null;
+            started_builds: number[];
+            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            transferred_at: string | null;
+            transferred_by: string | null;
+            visibility: "private" | "shared";
+        }[];
+        total: number;
+    }>;
+};
+
+// @public
+export const SessionsIcon: IconComponent;
+
+// @public
+export type SessionsRead = CallerSessionsRead & RefreshableRead;
+
+// @public
+export type SessionsReadFailure = {
+    readonly error: unknown;
+    readonly retry: () => void;
+} | null;
+
+// @public
+export interface SessionTargets<R extends TargetedRecord> {
+    // (undocumented)
+    readonly failure: SessionsReadFailure;
+    readonly targetOf: (record: R) => SessionTargetView | null;
+}
+
+// @public
+export function SessionTargetsFailure(input: {
+    readonly failure: SessionsReadFailure;
+}): ReactNode;
+
+// @public
+export type SessionTargetView = {
+    readonly kind: 'own';
+    readonly id: string;
+    readonly label: string;
+    readonly closed: boolean;
+} | {
+    readonly kind: 'not-yours';
+};
+
+// @public (undocumented)
+export function sessionTargetView(sessionId: string, callerSessions: readonly Session[], now: number): SessionTargetView;
+
 // @public
 export const SettingsIcon: IconComponent;
 
@@ -2975,6 +4080,54 @@ export interface SettingsTabContribution {
 export interface SettingsTabProps {
     // (undocumented)
     readonly pluginId: string;
+}
+
+// @public
+export const SHARE_NEVER_SHARED_NOTE = "Your sessions, files and connections are never shared.";
+
+export { ShareAudience }
+
+// @public (undocumented)
+export function ShareDialog(input: ShareDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface ShareDialogProps {
+    readonly lead?: string;
+    readonly name: string;
+    // (undocumented)
+    readonly onClose: () => void;
+    // (undocumented)
+    readonly onShare: (audience: ShareAudience) => void;
+    // (undocumented)
+    readonly onUnshare: () => void;
+    // (undocumented)
+    readonly principals: PrincipalListQuery;
+    readonly sharedWith: readonly string[] | '*' | null;
+    readonly shareWrite: ShareWriteState;
+    readonly unshareWrite: ShareWriteState;
+}
+
+// @public
+export type SharedInstallBody = Pick<MarketplaceInstallBody, Exclude<keyof MarketplaceInstallBody & keyof MarketplaceUpdateBody, 'ref'>>;
+
+// @public
+export type SharedWith = readonly string[] | '*' | null;
+
+// @public
+export interface ShareRefusal {
+    // (undocumented)
+    readonly error: unknown;
+    // (undocumented)
+    readonly write: 'share' | 'unshare';
+}
+
+// @public
+export function shareRefusalLine(refusal: ShareRefusal, record: string): Required<WriteFailureProps>;
+
+// @public
+export interface ShareWriteState {
+    readonly failure: unknown;
+    readonly isPending: boolean;
 }
 
 // @public
@@ -3019,6 +4172,9 @@ export interface StackProps extends LayoutElementProps {
     readonly gap?: 2 | 3 | 4 | 6;
 }
 
+// @public
+export function startResumableStream<Frame extends ResumableFrame>(deps: ResumableStreamDeps<Frame>): () => void;
+
 export { StateAttach }
 
 // @public
@@ -3046,6 +4202,7 @@ export interface StateAttachRowProps {
     // (undocumented)
     readonly onRemove: () => void;
     readonly outcomeOnlyOnTurn: boolean;
+    readonly removeRef?: Ref<HTMLButtonElement>;
     // (undocumented)
     readonly sources?: BindingSourceSchemas;
     // (undocumented)
@@ -3069,8 +4226,9 @@ export function StateBindingEditor(props: StateBindingEditorProps): ReactNode;
 
 // @public
 export interface StateBindingEditorBaseProps {
-    readonly error?: string;
+    readonly catalogReads?: readonly BindingOpeningRead[];
     readonly inherited?: StateBindingBase | null;
+    readonly inheritedReads?: readonly BindingOpeningRead[];
     readonly loading?: boolean;
     readonly outcomeOnlyOnTurn: boolean;
     readonly sources?: BindingSourceSchemas;
@@ -3097,7 +4255,10 @@ export function stateBindingEditorData(args: {
     readonly storage: StoragePresenceQueryLike;
     readonly templateNames: TemplateNamesQueryLike;
     readonly toolSchema: ToolSchemaQueryLike;
-    readonly presetVersions?: PresetVersionsQueryLike;
+    readonly inherited?: {
+        readonly presets: BindingOpeningRead;
+        readonly presetVersions: PresetVersionsQueryLike;
+    };
 }): StateBindingEditorData;
 
 // @public
@@ -3135,6 +4296,30 @@ export interface StateBindingReads extends TemplatedTextReads {
 
 // @public
 export function stateBindingReads(api: ApiClient, tool: string): StateBindingReads;
+
+// @public
+export interface StateBindingRefreshReads {
+    // (undocumented)
+    readonly inherited?: {
+        readonly presets: RefreshableRead;
+        readonly presetVersions: RefreshableRead;
+    };
+    // (undocumented)
+    readonly stateAttachments: readonly RefreshableRead[];
+    // (undocumented)
+    readonly states: RefreshableRead;
+    // (undocumented)
+    readonly stateTemplates: RefreshableRead;
+    // (undocumented)
+    readonly storage: RefreshableRead;
+    // (undocumented)
+    readonly templateNames: RefreshableRead;
+    // (undocumented)
+    readonly toolSchema: RefreshableRead;
+}
+
+// @public
+export function stateBindingRefreshReads(reads: StateBindingRefreshReads): RefreshableRead[];
 
 // @public (undocumented)
 export function StateBindingSection(input: StateBindingSectionProps): ReactNode;
@@ -3217,6 +4402,20 @@ export interface StoragePresenceQueryLike {
 }
 
 // @public
+export const storedFileIds: (rows: readonly StoredFileRow[]) => string[];
+
+// @public
+export const storedFilesKey: readonly ["storage", "resources"];
+
+// @public
+export function storedFilesQuery(api: ApiClient): {
+    queryKey: readonly ["storage", "resources"];
+    queryFn: (input: {
+        readonly signal: AbortSignal;
+    }) => Promise<StoredFileRow[]>;
+};
+
+// @public
 export type StreamInteraction = Interaction & {
     readonly answered: boolean;
 };
@@ -3231,7 +4430,7 @@ export interface StructuredOutputProps {
 }
 
 // @public
-export const STUDIO_PLUGIN_API_VERSION = 5;
+export const STUDIO_PLUGIN_API_VERSION = 6;
 
 // @public
 export const SUBJECT_INCOMPLETE_MESSAGE = "A subject needs a target, a kind, and a key.";
@@ -3290,9 +4489,9 @@ export interface SubjectSectionSharedProps {
     readonly open: boolean;
     // (undocumented)
     readonly target: string;
-    // (undocumented)
-    readonly targetOptions: readonly SubjectTargetOption[];
     readonly targetPlaceholder: string;
+    // (undocumented)
+    readonly targets: SubjectTargetsRead;
 }
 
 // @public
@@ -3310,6 +4509,23 @@ export interface SubjectTargetOption {
     readonly label: string;
     // (undocumented)
     readonly value: string;
+}
+
+// @public
+export interface SubjectTargetsRead {
+    // (undocumented)
+    readonly data: {
+        readonly items: readonly {
+            readonly target_kind: string;
+            readonly target_name: string;
+        }[];
+    } | undefined;
+    // (undocumented)
+    readonly error: unknown;
+    readonly isLoadingError: boolean;
+    readonly isPending: boolean;
+    // (undocumented)
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -3441,6 +4657,56 @@ export interface TagVocabularyEntry {
     readonly token: string;
 }
 
+// @public
+export const TARGET_NAME_REQUIRED: Readonly<Record<TargetKind, string>>;
+
+// @public
+export interface TargetChoice {
+    // (undocumented)
+    target_kind?: TargetKind;
+    // (undocumented)
+    target_name?: string;
+}
+
+// @public
+export interface TargetedRecord {
+    // (undocumented)
+    readonly owner: string;
+    // (undocumented)
+    readonly target_kind: 'agent' | 'tool' | 'session';
+    // (undocumented)
+    readonly target_name: string;
+}
+
+// @public (undocumented)
+export function TargetFields<T extends TargetChoice>(input: TargetFieldsProps<T>): ReactNode;
+
+// @public (undocumented)
+export interface TargetFieldsProps<T extends TargetChoice> {
+    readonly agentLine?: string | undefined;
+    // (undocumented)
+    readonly agents: AgentListQuery;
+    readonly description?: string | undefined;
+    // (undocumented)
+    readonly kindError?: string | undefined;
+    readonly kinds: readonly TargetKind[];
+    readonly nameError?: string | undefined;
+    // (undocumented)
+    readonly onChange: (next: T) => void;
+    readonly sessionLine: string;
+    // (undocumented)
+    readonly sessions: SessionListQuery;
+    // (undocumented)
+    readonly tool: TargetToolPicker;
+    readonly value: T;
+}
+
+// @public
+export type TargetKind = 'agent' | 'tool' | 'session';
+
+// @public
+export type TargetToolPicker = Omit<ToolPickerProps, 'value' | 'onChange' | 'error' | 'label'>;
+
 // @public (undocumented)
 export function TBody(input: TableSectionProps): JSX.Element;
 
@@ -3452,6 +4718,87 @@ export interface TDProps extends TdHTMLAttributes<HTMLTableCellElement>, Numeric
     // (undocumented)
     readonly children?: ReactNode;
     readonly ref?: Ref<HTMLTableCellElement>;
+}
+
+// @public
+export type TeamThingAct = 'transfer' | 'disable' | 'enable';
+
+// @public (undocumented)
+export function TeamThingActDialog(input: TeamThingActDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface TeamThingActDialogProps {
+    // (undocumented)
+    readonly act: TeamThingAct;
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly onClose: () => void;
+    readonly onConfirm: (to: string) => Promise<void>;
+    // (undocumented)
+    readonly row: TeamThing;
+    readonly told: TeamThingsSubject['told'];
+}
+
+// @public (undocumented)
+export function TeamThingsDialog(input: TeamThingsDialogProps): ReactNode;
+
+// @public (undocumented)
+export interface TeamThingsDialogProps {
+    // (undocumented)
+    readonly directory: DirectoryRead;
+    // (undocumented)
+    readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    // (undocumented)
+    readonly subject: TeamThingsSubject;
+    // (undocumented)
+    readonly view: TeamThingsViewRead;
+}
+
+// @public (undocumented)
+export const teamThingsEmpty: (name: string) => string;
+
+// @public
+export const teamThingsKey: (owners: readonly string[]) => readonly ["team-things", ...string[]];
+
+// @public (undocumented)
+export function teamThingsLine(input: TeamThingsSubject): string;
+
+// @public
+export function teamThingsQuery(api: ApiClient, owners: readonly string[]): {
+    queryKey: readonly ["team-things", ...string[]];
+    queryFn: (input: {
+        readonly pageParam: TeamThingCursor | null;
+        readonly signal: AbortSignal;
+    }) => Promise<TeamThingPage>;
+    initialPageParam: TeamThingCursor | null;
+    getNextPageParam: (page: TeamThingPage) => TeamThingCursor | undefined;
+    gcTime: number;
+};
+
+// @public
+export interface TeamThingsSubject {
+    readonly isOwn: boolean;
+    readonly name: string;
+    readonly owners: readonly string[];
+    readonly told: 'owner' | 'administrators';
+}
+
+// @public
+export interface TeamThingsViewRead extends RefreshableRead {
+    // (undocumented)
+    readonly data: {
+        readonly pages: readonly TeamThingPage[];
+    } | undefined;
+    // (undocumented)
+    readonly fetchNextPage: () => Promise<unknown>;
+    // (undocumented)
+    readonly hasNextPage: boolean;
+    // (undocumented)
+    readonly isError: boolean;
+    // (undocumented)
+    readonly isFetchingNextPage: boolean;
+    readonly isFetchNextPageError: boolean;
 }
 
 // @public
@@ -3488,6 +4835,7 @@ export interface TemplatedTextFieldProps {
     // (undocumented)
     readonly disabled?: boolean;
     readonly error?: string;
+    readonly inlineTakesKwargs?: boolean;
     readonly label: string;
     // (undocumented)
     readonly onChange: (value: TemplatedText | null) => void;
@@ -3567,6 +4915,7 @@ export interface TemplateNamesQueryLike {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
     // (undocumented)
@@ -3577,7 +4926,9 @@ export interface TemplateNamesQueryLike {
 export function templatesCatalogFromList(items: readonly StateTemplateListItem[]): BindingTemplateOption[];
 
 // @public (undocumented)
-export function Textarea(input: TextareaProps): JSX.Element;
+export function Textarea(input: (TextareaProps & {
+    readonly maxRows?: undefined;
+}) | GrowingTextareaProps): JSX.Element;
 
 // @public (undocumented)
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & ControlRefProps<HTMLTextAreaElement>;
@@ -3678,12 +5029,12 @@ export interface ToolListQuery {
     readonly error: unknown;
     // (undocumented)
     readonly isError: boolean;
+    readonly isLoadingError: boolean;
     // (undocumented)
     readonly isPending: boolean;
+    readonly isRefetchError: boolean;
     // (undocumented)
-    readonly isSuccess: boolean;
-    // (undocumented)
-    readonly refetch: () => void;
+    readonly refetch: () => Promise<unknown>;
 }
 
 // @public
@@ -3730,7 +5081,6 @@ export function ToolPicker(input: ToolPickerProps): JSX.Element;
 // @public (undocumented)
 export interface ToolPickerProps {
     readonly 'aria-label'?: string;
-    readonly agentToolNames?: ReadonlySet<string>;
     readonly badgesByTool?: Readonly<Record<string, readonly string[]>>;
     readonly description?: string;
     // (undocumented)
@@ -3760,14 +5110,12 @@ export interface ToolPickerProps {
 export function toolSchemaKey(name: string): readonly ['tool-schema', string];
 
 // @public
-export interface ToolSchemaQueryLike {
+export interface ToolSchemaQueryLike extends BindingOpeningRead {
     // (undocumented)
     readonly data: {
         readonly input?: unknown;
         readonly output?: unknown;
     } | undefined;
-    // (undocumented)
-    readonly isError: boolean;
     // (undocumented)
     readonly isPending: boolean;
 }
@@ -3808,7 +5156,7 @@ export function toSubjectTargetOptions(routes: readonly {
 export function TR(input: TableRowProps): JSX.Element;
 
 // @public (undocumented)
-export const UnauthorizedProvider: Provider<() => void>;
+export function transferLine(kind: string, told: TeamThingsSubject['told']): string;
 
 // @public
 export const UnplugIcon: IconComponent;
@@ -3837,6 +5185,9 @@ export interface UpdateListProps {
 }
 
 // @public (undocumented)
+export function useAnswerInteraction(interactionId: string): AnswerInteraction;
+
+// @public (undocumented)
 export function useApi(): ApiClient;
 
 // @public
@@ -3855,10 +5206,18 @@ export function useCanWrite(path: string, method?: string): boolean;
 export function useCapabilities(): CapabilityContextValue;
 
 // @public
+export function useCloseOnce(onClose: () => void): () => void;
+
+export { useComposedRefs }
+
+// @public
 export function useCreateFolder(onFoldersChanged: FoldersChanged): CreateFolder | undefined;
 
 // @public
 export function useDebouncedValue<T>(value: T, delayMs: number): T;
+
+// @public (undocumented)
+export function useDetailFocus(selected: string | undefined, openerOf: (selected: string) => string | undefined): DetailFocus;
 
 // @public
 export function useExecutionKeyBinding(): ExecutionKeyBinding;
@@ -3876,13 +5235,42 @@ export function useFieldControl(): FieldControlProps;
 export function useFillViewport(): void;
 
 // @public
+export function useFocusAfterRemove(rowIds: readonly number[]): FocusAfterRemove;
+
+// @public
+export function useFocusReturnOnLeave(root: RefObject<HTMLElement | null>): void;
+
+// @public
+export function useFollowCopy<T>(copy: T, holds: (taken: T) => boolean, take: (copy: T) => void): T;
+
+// @public
+export function useFormReadiness(): FormReadiness;
+
+// @public
 export function useHolderHref(): (holder: ReferenceHolder) => HolderHref | null;
 
 // @public (undocumented)
-export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): InstallAction;
+export function useInstallAction(refValue: string, verb: 'Install'): InstallAction<Omit<MarketplaceInstallBody, 'ref'>>;
+
+// @public (undocumented)
+export function useInstallAction(refValue: string, verb: 'Update'): InstallAction<Omit<MarketplaceUpdateBody, 'ref'>>;
+
+// @public
+export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): InstallAction<SharedInstallBody>;
 
 // @public (undocumented)
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState;
+
+// @public
+export function useLandedOn<V, S>(view: V, same?: (a: V, b: V) => boolean): {
+    readonly on: S | null;
+    readonly land: (state: S | null) => void;
+    readonly landOn: (at: V, state: S) => void;
+    readonly isOn: (at: V) => boolean;
+};
+
+// @public
+export function useLeaveWhereStillOn<T>(now: T | null, leave: (named: T) => void, same?: (now: T, named: T) => boolean): (named: T | null) => boolean;
 
 // @public
 export function useNavigationGate(): (href: string) => Promise<boolean>;
@@ -3890,8 +5278,18 @@ export function useNavigationGate(): (href: string) => Promise<boolean>;
 // @public
 export function useNavigationGuard(when: boolean, handler: NavigationGuardHandler): void;
 
-// @public (undocumented)
-export function useOnUnauthorized(): () => void;
+// @public
+export function useOpenDialog<D extends object>(): {
+    readonly dialog: D | null;
+    readonly key: number;
+    readonly open: (dialog: D) => void;
+    readonly close: (dialog: D) => boolean;
+    readonly failureOfDialogAct: <F>(dialog: D, onFailed: (failure: F) => void) => (failure: F) => void;
+    readonly endOfDialogAct: <R, F = unknown>(dialog: D, end: ActEnd<R, F>) => ActEnd<R, F>;
+};
+
+// @public
+export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): OpenFormValue;
 
 // @public
 export function useOverflowRegion(ref: Ref<HTMLElement> | undefined, label: string, axis?: OverflowAxis): OverflowRegionAttributes;
@@ -3915,6 +5313,12 @@ export function useProseScrollRegions(labels?: ProseScrollLabels): RefCallback<H
 export function useRegisterDirty(dirty: boolean): void;
 
 // @public
+export function useRegisterRefreshableRead(read: RefreshableRead): void;
+
+// @public
+export function useRegisterRefreshableReads(reads: readonly RefreshableRead[]): void;
+
+// @public
 export function useReloadToolDisplayNames(): () => void;
 
 // @public
@@ -3928,6 +5332,9 @@ export function useSearchCommit<T extends RouteToken>(input: SearchCommitParams<
 
 // @public
 export function useSearchDraft(committedValue: string): readonly [string, (value: string) => void];
+
+// @public (undocumented)
+export function useSessionTargets<R extends TargetedRecord>(owned: (row: R) => boolean, sessions: SessionsRead): SessionTargets<R>;
 
 // @public
 export function useSubjectFields(): {
@@ -3952,6 +5359,9 @@ export type UseTemplatedTextCatalog = () => TemplatedTextCatalog | undefined;
 // @public (undocumented)
 export function useTheme(): ThemeState;
 
+// @public (undocumented)
+export function useToldOnceGone<T>(tell: (told: T) => void): (told: T) => void;
+
 // @public
 export function useToolDisplayNames(): Readonly<Record<string, string>>;
 
@@ -3960,6 +5370,12 @@ export function useToolMetaWriteAccess(): ToolMetaWriteAccess;
 
 // @public
 export function useViewMode(surface: string, fallback?: ViewMode): readonly [ViewMode, (mode: ViewMode) => void];
+
+// @public
+export function useWriteLine(view: unknown): {
+    readonly ends: WriteLineEnds;
+    readonly line: Required<WriteFailureProps> | null;
+};
 
 // @public
 export function validateAgainstSchema(schema: JsonSchema, value: unknown, options?: ValidateOptions): SchemaFormErrors;
@@ -3997,13 +5413,13 @@ export function VersionHistoryPanel(input: VersionHistoryPanelProps): ReactNode;
 // @public (undocumented)
 export interface VersionHistoryPanelProps {
     readonly highlightVersion?: number;
+    readonly lineEnds: WriteLineEnds;
     readonly onEditTags?: (version: number, tags: string[]) => Promise<void>;
-    readonly onRollback: (version: number) => void;
+    readonly onRollback: (version: number) => Promise<void>;
     readonly onView?: (version: number) => void;
     readonly readOnly?: boolean;
+    readonly record: string;
     readonly rollbackConfirmDescription?: string;
-    readonly rollbackError?: string;
-    readonly rollbackPending?: boolean;
     // (undocumented)
     readonly versions: readonly VersionHistoryEntry[];
 }
@@ -4025,6 +5441,14 @@ export interface ViewToggleProps {
     readonly value: ViewMode;
 }
 
+// @public (undocumented)
+export function VisibilityBadge(input: {
+    readonly sharedWith: SharedWith;
+}): ReactNode;
+
+// @public
+export function visibilityLabel(sharedWith: SharedWith): string;
+
 // @public
 export interface VisibleWhen {
     // (undocumented)
@@ -4045,8 +5469,17 @@ export function WriteFailure(input: WriteFailureProps): ReactNode;
 
 // @public (undocumented)
 export interface WriteFailureProps {
+    readonly about?: string;
     readonly error: unknown;
     readonly scope: string;
+}
+
+// @public
+export interface WriteLineEnds {
+    // (undocumented)
+    readonly failed: (line: Required<WriteFailureProps>) => void;
+    // (undocumented)
+    readonly opened: () => void;
 }
 
 // @public

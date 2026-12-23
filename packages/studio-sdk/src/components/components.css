@@ -141,6 +141,8 @@
   .tai-btn:focus-visible,
   .tai-icon-btn:focus-visible,
   .tai-link:focus-visible,
+  .tai-link-button:focus-visible,
+  .tai-form-page-nav-link:focus-visible,
   .tai-input:focus-visible,
   .tai-textarea:focus-visible,
   .tai-select-trigger:focus-visible,
@@ -158,7 +160,6 @@
      other chrome link. */
   .tai-brand:focus-visible,
   .tai-skip-link:focus-visible,
-  .tai-card-interactive:focus-visible,
   .tai-scroll-region:focus-visible,
   .tai-code-block:focus-visible,
   .tai-prose a:focus-visible,
@@ -329,8 +330,39 @@
     border-radius: var(--tai-radius-sm);
   }
 
+  /* On the accent tint of a hovered or selected table row the accent falls below 4.5:1.
+     `:where()` adds no weight, so a link's own states keep their ink. */
+  :where(.tai-table tbody tr:hover, .tai-table tbody tr[data-selected='true']) .tai-link {
+    color: var(--tai-color-accent-on-tint);
+  }
+
   .tai-link:hover {
     color: var(--tai-color-accent-hover);
+  }
+
+  /* A button drawn as a link: the link's ink on no button chrome. */
+  .tai-link-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tai-link-button:hover:not(:disabled):not([aria-disabled='true']) {
+    text-decoration-thickness: 2px;
+  }
+
+  .tai-link-button:disabled,
+  .tai-link-button[aria-disabled='true'] {
+    color: var(--tai-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  /* A link whose act removes or withdraws something. */
+  .tai-link-danger,
+  .tai-link-danger:hover:not(:disabled):not([aria-disabled='true']) {
+    color: var(--tai-color-err-text);
   }
 
   /* -- Holder list ----------------------------------------------------------
@@ -453,7 +485,8 @@
     width: 100%;
     background: var(--tai-color-surface-raised);
     color: var(--tai-color-text);
-    border: 1px solid var(--tai-color-control-border);
+    --control-border-width: 1px;
+    border: var(--control-border-width) solid var(--tai-color-control-border);
     border-radius: var(--tai-radius-md);
     font-family: var(--tai-font-sans);
     font-size: var(--tai-text-md);
@@ -501,11 +534,20 @@
   }
 
   .tai-textarea {
+    --textarea-padding-block: var(--tai-space-2);
     display: block;
     min-height: calc(var(--tai-control-height) * 2);
-    padding: var(--tai-space-2) var(--tai-space-3);
+    padding: var(--textarea-padding-block) var(--tai-space-3);
     line-height: 1.5;
     resize: vertical;
+  }
+
+  /* The height is a border box: its lines, its block padding and its border. */
+  .tai-textarea-grows {
+    --textarea-inset: calc(2 * (var(--textarea-padding-block) + var(--control-border-width)));
+    min-height: calc(var(--textarea-rows) * 1lh + var(--textarea-inset));
+    max-height: calc(var(--textarea-max-rows) * 1lh + var(--textarea-inset));
+    resize: none;
   }
 
   .tai-input::placeholder,
@@ -570,9 +612,9 @@
      popper — see `completion-input.tsx`). */
   .tai-select-content {
     z-index: var(--tai-z-popover);
-    /* Capped against the VIEWPORT as well as its own content, like every other
-       floating surface: the width is set by the longest option label, which is
-       caller data and can exceed a 320 px screen on its own. */
+    /* Capped against the VIEWPORT as well as its own content: the width is set by
+       the longest option label, which is caller data and can exceed a 320 px
+       screen on its own. */
     max-width: min(20rem, calc(100vw - 2 * var(--tai-space-4)));
     max-height: min(18rem, var(--radix-select-content-available-height, 60vh));
     overflow-y: auto;
@@ -776,22 +818,24 @@
      larger hit target, so hovering the label is hovering the control and moves
      the box with it; the label's own ink is already the strongest body ink there
      is, so there is nothing above it for the label itself to move to. */
-  .tai-checkbox:hover:not(:disabled),
+  .tai-checkbox:hover:not(:disabled):not([aria-disabled='true']),
   .tai-radio:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox:not(:disabled),
+  .tai-choice:hover > .tai-checkbox:not(:disabled):not([aria-disabled='true']),
   .tai-choice:hover > .tai-radio:not(:disabled) {
     border-color: var(--tai-color-text);
   }
 
   /* A checked box keeps its accent GROUND and moves to the hover member of the
      ramp instead. `:not()` carries its argument's specificity, so the rule above
-     sits at (0,3,0) / (0,4,0) and would otherwise repaint the checked boundary
-     the plain text colour while the fill stayed accent; these selectors match
-     its arithmetic and come after it. */
-  .tai-checkbox[data-state='checked']:hover:not(:disabled),
-  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='checked']:not(:disabled),
-  .tai-choice:hover > .tai-checkbox[data-state='indeterminate']:not(:disabled) {
+     sits at (0,4,0) / (0,5,0) for a checkbox and would otherwise repaint the
+     checked boundary the plain text colour while the fill stayed accent; these
+     selectors match its arithmetic and come after it. */
+  .tai-checkbox[data-state='checked']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-checkbox[data-state='indeterminate']:hover:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='checked']:not(:disabled):not([aria-disabled='true']),
+  .tai-choice:hover
+    > .tai-checkbox[data-state='indeterminate']:not(:disabled):not([aria-disabled='true']) {
     background: var(--tai-color-accent-hover);
     border-color: var(--tai-color-accent-hover);
   }
@@ -811,6 +855,7 @@
      every other control uses rather than a hidden one. `.tai-radio-indicator`
      paints its own background and is unaffected. */
   .tai-checkbox:disabled,
+  .tai-checkbox[aria-disabled='true'],
   .tai-radio:disabled {
     background: var(--tai-color-surface-disabled);
     color: var(--tai-color-text-disabled);
@@ -1040,6 +1085,19 @@
   .tai-nav-item:hover,
   .tai-nav-link:hover {
     background: var(--tai-color-border-strong);
+  }
+
+  /* A row that names a page this Studio does not hold: shown in place, never a link,
+     and answering no pointer. */
+  .tai-nav-item[aria-disabled='true'],
+  .tai-nav-link[aria-disabled='true'] {
+    color: var(--tai-color-text-disabled);
+    cursor: not-allowed;
+  }
+
+  .tai-nav-item[aria-disabled='true']:hover,
+  .tai-nav-link[aria-disabled='true']:hover {
+    background: none;
   }
 
   .tai-nav-item[aria-current='page'],
@@ -1347,7 +1405,11 @@
     white-space: nowrap;
   }
 
+  /* The table is the containing block of what its cells take out of flow — a
+     visually hidden status or header text — so the box that scrolls the table
+     clips it and it never widens the page. */
   .tai-table {
+    position: relative;
     width: 100%;
     border-collapse: collapse;
     font-family: var(--tai-font-sans);
@@ -1369,15 +1431,16 @@
     border-bottom: 1px solid var(--tai-color-border);
   }
 
-  /* The row hover is a LOCATOR; a diff row's tint is MEANING, and meaning keeps
-     the ground — the same call `.tai-segment[data-state='checked']:hover` makes
-     for the one cue an icon-only option has. Written as an exclusion because the
-     arithmetic goes the other way on its own: `.tai-table tbody tr:hover` is
-     (0,1,2) and `.tai-diff-added` is (0,1,0), so every hovered diff row lost its
-     colour to the accent tint. `:not()` carries its argument's specificity, so
-     naming the three here is also what lifts this rule clear of them. The gate
-     reconciles this list against the sheet's own semantic row grounds. */
-  .tai-table tbody tr:not(.tai-diff-added):not(.tai-diff-removed):not(.tai-diff-changed):hover {
+  /* The row hover says where the pointer is; a diff row's tint says what the row means,
+     and keeps the ground. The three are excluded by name because this selector outranks
+     theirs. Of two hovered rows, one nested in the other, the innermost takes the tint:
+     `:has()` clears the outer row, and the child combinators keep a table's rule off the
+     rows of a table in its cells. */
+  .tai-table
+    > tbody
+    > tr:not(.tai-diff-added):not(.tai-diff-removed):not(.tai-diff-changed):not(
+      :has(.tai-table > tbody > tr:hover)
+    ):hover {
     background: var(--tai-color-accent-tint);
   }
 
@@ -1483,6 +1546,11 @@
     justify-content: flex-end;
     gap: var(--tai-space-2);
     margin-top: var(--tai-space-5);
+  }
+
+  /* An action held at the row's start, away from the confirm. */
+  .tai-dialog-actions-start {
+    margin-inline-end: auto;
   }
 
   /* A side-anchored, full-height modal panel, published for a host to mount and
@@ -2214,6 +2282,61 @@
     min-width: 0;
   }
 
+  /* -- Sectioned form page ---------------------------------------------------------
+     A full-page editor: a sticky section nav, the form, and an optional rail. */
+  .tai-form-page {
+    display: grid;
+    grid-template-columns: 184px minmax(0, 1fr) 280px;
+    gap: var(--tai-space-6);
+    align-items: start;
+  }
+
+  .tai-form-page[data-rail='none'] {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+
+  .tai-form-page-nav {
+    position: sticky;
+    top: var(--tai-space-4);
+  }
+
+  .tai-form-page-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--tai-space-1);
+  }
+
+  .tai-form-page-nav-link {
+    display: block;
+    padding: var(--tai-space-1) var(--tai-space-2);
+    border-radius: var(--tai-radius-sm);
+    color: var(--tai-color-text-muted);
+    text-decoration: none;
+  }
+
+  .tai-form-page-nav-link:hover {
+    color: var(--tai-color-text);
+    background: var(--tai-color-surface);
+  }
+
+  .tai-form-page-body,
+  .tai-form-page-rail {
+    min-width: 0;
+  }
+
+  .tai-form-page-body section[id] {
+    scroll-margin-top: var(--tai-space-4);
+  }
+
+  .tai-form-page-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--tai-space-4);
+  }
+
   /* -- Explorer ---------------------------------------------------------------------
      The shared current-directory explorer: controls row, breadcrumb, tag chips,
      then the folder/item body. Vertical rhythm only — the body carries its own
@@ -2373,6 +2496,20 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
+    .tai-form-page,
+    .tai-form-page[data-rail='none'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tai-form-page-nav {
+      position: static;
+    }
+
+    .tai-form-page-nav ul {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
     /* `data-pane='list'` hides the detail pane at every width above; here the
        detail pane also claims the whole column, so `detail` hides the list. */
     .tai-split[data-pane='detail'] > .tai-split-list {
@@ -2487,22 +2624,14 @@
     display: none;
   }
 
-  /* -- ActionMenu: an overflow menu stacked in flow under its trigger. -- */
-  .tai-action-menu {
-    position: relative;
-    display: inline-block;
-  }
-
+  /* -- ActionMenu: an overflow menu drawn in a portal beside its trigger. -- */
   .tai-action-menu-list {
-    position: absolute;
-    inset-inline-end: 0;
-    top: calc(100% + var(--tai-space-1));
-    z-index: var(--tai-z-dropdown);
+    z-index: var(--tai-z-popover);
     display: flex;
     flex-direction: column;
     min-width: 10rem;
     padding: var(--tai-space-1);
-    border: 1px solid var(--tai-color-border);
+    border: 1px solid var(--tai-color-control-border);
     border-radius: var(--tai-radius-md);
     background: var(--tai-color-surface-raised);
     box-shadow: var(--tai-shadow-lift);

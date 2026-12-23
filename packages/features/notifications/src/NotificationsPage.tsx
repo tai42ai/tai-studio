@@ -1,20 +1,20 @@
 /**
- * The `/notifications` feature page: the internal notifications sink inbox.
+ * The `/notifications` feature page: the signed-in principal's notifications.
  *
- * The messages the `notify_user` operation records with no channel land only here.
- * The feed is read through `useApi()` + TanStack Query as a `{ notifications }`
- * list, newest-first, and rendered as a vertical list of cards — the same inbox
- * idiom the interactions surface uses — so each record shows its FULL stored shape:
- * the message, any display media (images inline + safe links), any tappable
- * `options` the send offered, any pre-approved `template`, and the recipient /
- * audience / timestamp metadata. The sink stores those richer forms; this page is
- * where they surface.
+ * `GET /api/notifications` answers the caller the records of its principal — those
+ * addressed to it, sent by its own things or about them, and, for an administrator,
+ * the deployment-wide ones. The feed is read through `useApi()` + TanStack Query as a
+ * `{ notifications }` list, newest-first, and rendered as a vertical list of cards — the
+ * same inbox idiom the interactions surface uses — so each record shows its FULL stored
+ * shape: the message, any display media (images inline + safe links), any tappable
+ * `options` the send offered, any pre-approved `template`, and the recipient / audience
+ * / timestamp / about metadata.
  *
  * The view is a state machine — loading → `<Skeleton>`, error → `<ErrorState>`
  * (loud, always visible; a 401 is not special-cased), empty → `<EmptyState>` — so a
- * failed request is never a silent empty render. The feed arrives whole (a bounded
- * server-side ring buffer, no cursor door), so pagination is a client-side "Show
- * more" reveal that keeps the initial render — and the images it may load — bounded.
+ * failed request is never a silent empty render. The feed arrives whole (no cursor
+ * door), so pagination is a client-side "Show more" reveal that keeps the initial
+ * render — and the images it may load — bounded.
  *
  * Every server-supplied value renders as escaped React text; the ONLY attribute
  * sinks are the media renderer's gated image `src` and link `href`. There is no
@@ -28,6 +28,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  FailedRefreshBoundary,
   isFullProjection,
   PageHeader,
   type PageProps,
@@ -43,10 +44,10 @@ import { useState } from 'react';
 import { notificationsKey } from './keys';
 import { NotificationMedia } from './media';
 
-/** How many notifications the inbox reveals per page. The feed arrives whole (a
- *  bounded ring buffer up to ~1000 records, each possibly carrying an inline
- *  data-URI image), so a client-side reveal keeps the first paint — and its image
- *  loads — bounded; "Show more" widens the window in place. */
+/** How many notifications the inbox reveals per page. The feed arrives whole (each
+ *  record possibly carrying an inline data-URI image), so a client-side reveal keeps
+ *  the first paint — and its image loads — bounded; "Show more" widens the window in
+ *  place. */
 const PAGE_SIZE = 20;
 
 const mutedStyle: CSSProperties = {
@@ -140,6 +141,19 @@ function TemplateBlock({ template }: { readonly template: ChannelTemplate }): Re
   );
 }
 
+/** What a record is about, as its meta row names it: the registered kind's key and the
+ *  record's name, or the run's id. */
+function aboutText(about: NonNullable<Notification['about']>): string {
+  return 'run' in about ? `run ${about.run}` : `${about.kind} ${about.name}`;
+}
+
+/** The empty state's line: an administrator also reads the deployment's records. */
+export function emptyNotificationsText(administrator: boolean): string {
+  return administrator
+    ? "Notifications addressed to you, sent by your things or about them, and the deployment's appear here."
+    : 'Notifications addressed to you, sent by your things or about them, appear here.';
+}
+
 /** One notification, rendered with its full stored shape. */
 function NotificationCard({ notification }: { readonly notification: Notification }): ReactNode {
   const hasMedia = Array.isArray(notification.media) && notification.media.length > 0;
@@ -159,6 +173,7 @@ function NotificationCard({ notification }: { readonly notification: Notificatio
           {notification.recipient != null ? <span>Recipient: {notification.recipient}</span> : null}
           {notification.audience != null ? <span>Audience: {notification.audience}</span> : null}
           <span>{formatTimestamp(notification.created_at)}</span>
+          {notification.about != null ? <span>About: {aboutText(notification.about)}</span> : null}
         </div>
       </div>
     </Card>
@@ -180,9 +195,7 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
     queryFn: ({ signal }) => api.listNotifications(signal),
   });
 
-  // The server read door is `audience`-filtered, so a scoped caller sees only the
-  // notifications addressed to it; the empty-state copy reflects that inbox.
-  const scoped = state.status === 'ready' && !isFullProjection(state.projection);
+  const administrator = state.status === 'ready' && isFullProjection(state.projection);
 
   let body: ReactNode;
   if (feed.isPending) {
@@ -191,7 +204,7 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
         <Skeleton height={160} />
       </Card>
     );
-  } else if (feed.isError) {
+  } else if (feed.isLoadingError) {
     body = (
       <Card>
         <ErrorState message={errorMessage(feed.error)} onRetry={() => void feed.refetch()} />
@@ -200,14 +213,7 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
   } else if (feed.data.notifications.length === 0) {
     body = (
       <Card>
-        <EmptyState
-          title="No notifications"
-          description={
-            scoped
-              ? 'Notifications addressed to you appear here.'
-              : 'Messages recorded with no delivery channel will appear here.'
-          }
-        />
+        <EmptyState title="No notifications" description={emptyNotificationsText(administrator)} />
       </Card>
     );
   } else {
@@ -245,7 +251,9 @@ export const NotificationsPage: (props: PageProps<'notifications'>) => ReactNode
   return (
     <Stack gap={6}>
       <PageHeader eyebrow="Activity" title="Notifications" />
-      {body}
+      <FailedRefreshBoundary noun="notifications" reads={[feed]}>
+        {body}
+      </FailedRefreshBoundary>
     </Stack>
   );
 };

@@ -13,9 +13,12 @@ import {
   type HolderPreviewState,
   isFullProjection,
   previewHolders,
+  type RefreshableRead,
   stateTemplateRefereesKey,
   useApi,
   useCapabilities,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
@@ -23,13 +26,21 @@ import { type ReactNode } from 'react';
 import { MigrationProgramSection } from './MigrationProgramSection';
 import { useMigrationProgram } from './useMigrationProgram';
 
+const DETACH = 'detach template';
+
 const DETACH_PREVIEW_ROUTE = apiRoutes.get_api_states_name_attachments_template_referees.path;
 
 const DETACH_PREVIEW_NO_GRANT =
   'Checking what still uses this is outside your access — it needs read access to states.';
 
-/** The holders that would refuse detaching `template` from `state`, read by the open confirm. */
-function useDetachHolders(state: string, template: string): HolderPreviewState {
+/**
+ * The holders that would refuse detaching `template` from `state`, read by the open confirm,
+ * with the read itself for the confirm's line of a failed re-read.
+ */
+function useDetachHolders(
+  state: string,
+  template: string,
+): { readonly preview: HolderPreviewState; readonly read: RefreshableRead } {
   const api = useApi();
   const { state: capabilities } = useCapabilities();
   const granted =
@@ -41,12 +52,16 @@ function useDetachHolders(state: string, template: string): HolderPreviewState {
     queryFn: ({ signal }) => api.getStateTemplateReferees(state, template, signal),
     enabled: granted,
   });
-  if (capabilities.status === 'loading') return { status: 'loading' };
-  if (capabilities.status === 'failed') return { status: 'error', error: capabilities.error };
-  if (!granted) return { status: 'no-grant', message: DETACH_PREVIEW_NO_GRANT };
-  if (query.isError) return { status: 'error', error: query.error };
-  if (query.data === undefined) return { status: 'loading' };
-  return { status: 'ready', holders: query.data.holders };
+  return { preview: detachPreview(), read: query };
+
+  function detachPreview(): HolderPreviewState {
+    if (capabilities.status === 'loading') return { status: 'loading' };
+    if (capabilities.status === 'failed') return { status: 'error', error: capabilities.error };
+    if (!granted) return { status: 'no-grant', message: DETACH_PREVIEW_NO_GRANT };
+    if (query.isLoadingError) return { status: 'error', error: query.error };
+    if (query.data === undefined) return { status: 'loading' };
+    return { status: 'ready', holders: query.data.holders };
+  }
 }
 
 export interface DetachTemplateDialogProps {
@@ -56,6 +71,8 @@ export interface DetachTemplateDialogProps {
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
   readonly onDetached: (detached: StateDetached) => void;
+  /** The page's write line, told of a refusal once this dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
 export function DetachTemplateDialog({
@@ -64,15 +81,18 @@ export function DetachTemplateDialog({
   onClose,
   onAttempt,
   onDetached,
+  writeEnds,
 }: DetachTemplateDialogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const migration = useMigrationProgram();
-  const preview = useDetachHolders(stateName, template);
+  const { preview, read: previewRead } = useDetachHolders(stateName, template);
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const detachMutation = useMutation({
     mutationFn: () => migration.run((body) => api.detachStateTemplate(stateName, template, body)),
-    onError: () => {
+    onError: (error) => {
+      tellOnceGone({ error, scope: DETACH, about: `${DETACH} ${template} from ${stateName}` });
       // The preview went stale (a holder appeared after it); the next open reads afresh.
       void queryClient.invalidateQueries({
         queryKey: stateTemplateRefereesKey(stateName, template),
@@ -97,14 +117,18 @@ export function DetachTemplateDialog({
   return (
     <ConfirmDialog
       title={`Detach '${template}' from '${stateName}'?`}
+      refreshNoun={`the holders of '${template}'`}
+      refreshReads={[previewRead]}
       confirmLabel="Detach"
       pendingLabel="Detaching"
       confirmVariant="danger"
+      cancelDisabled={detachMutation.isPending}
       isPending={detachMutation.isPending}
-      failure={{ error: detachError, scope: 'detach template' }}
+      failure={{ error: detachError, scope: DETACH }}
       confirmDisabled={hasHolders}
       onConfirm={() => {
         onAttempt();
+        writeEnds.opened();
         detachMutation.mutate();
       }}
       onClose={() => {

@@ -16,7 +16,6 @@ function projection(overrides: Partial<MeProjection> = {}): MeProjection {
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };

@@ -13,7 +13,9 @@ import type {
   RecycleRoll,
 } from '@tai42/api-client';
 import {
+  cancelDialog,
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -232,6 +234,68 @@ describe('ReloadConfigButton — reload flow', () => {
     );
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+
+  it('leaves the confirm opened since where a cancelled reload lands, its report shown', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const reload = heldWrite();
+    const client = stubClient({ reloadConfig: reload.write });
+    renderWithProviders(<ReloadConfigButton />, { client, projection: fullProjection() });
+    await user.click(await findEnabledButton());
+    const first = screen.getByRole('dialog');
+    await user.click(within(first).getByRole('button', { name: 'Reload config' }));
+    await cancelDialog(first);
+    await user.click(await findEnabledButton());
+
+    await reload.land(fleetResult());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(SUCCESS_LINE)).toBeInTheDocument();
+  });
+
+  it('says a cancelled reload refused under the button until the next one opens', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const reload = heldWrite();
+    const client = stubClient({ reloadConfig: reload.write });
+    renderWithProviders(<ReloadConfigButton />, { client, projection: fullProjection() });
+    await user.click(await findEnabledButton());
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reload config' }));
+    await cancelDialog(dialog);
+
+    await reload.refuse(new Error('the config store is down'));
+    const line = 'Could not reload the configuration: the config store is down';
+    expect(screen.getByText(line)).toBeInTheDocument();
+    await user.click(await findEnabledButton());
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
+  it('keeps a refusal beside the report of a later reload that lands', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const first = heldWrite();
+    const second = heldWrite();
+    const client = stubClient({
+      reloadConfig: vi
+        .fn()
+        .mockImplementationOnce(first.write)
+        .mockImplementationOnce(second.write),
+    });
+    renderWithProviders(<ReloadConfigButton />, { client, projection: fullProjection() });
+    const send = async (): Promise<HTMLElement> => {
+      await user.click(await findEnabledButton());
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Reload config' }));
+      return dialog;
+    };
+    await cancelDialog(await send());
+    await send();
+
+    await first.refuse(new Error('the config store is down'));
+    await second.land(fleetResult());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText(SUCCESS_LINE)).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not reload the configuration: the config store is down'),
+    ).toBeInTheDocument();
   });
 });
 

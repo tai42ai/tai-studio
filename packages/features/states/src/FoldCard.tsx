@@ -1,9 +1,23 @@
 /**
  * The fold card: merge this subject's document into another subject of a chosen kind, behind a
- * danger confirm (a fold cannot be undone). A refused fold renders in the confirm.
+ * danger confirm (a fold cannot be undone). A refused fold renders in the confirm, and once the
+ * confirm is gone on the page's write line. A caller whose grant does not reach the fold reads a
+ * line under the heading instead.
  */
-import type { StateSubjectRef } from '@tai42/api-client';
-import { Button, Card, ConfirmDialog, Field, Select, TextInput, useApi } from '@tai42/studio-sdk';
+import { apiRoutes, type StateSubjectRef } from '@tai42/api-client';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  OutsideAccessNote,
+  Select,
+  TextInput,
+  useApi,
+  useCanWrite,
+  useToldOnceGone,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -14,15 +28,31 @@ export interface FoldCardProps {
   readonly subject: StateSubjectRef;
   readonly kinds: readonly string[];
   readonly disabled: boolean;
+  /** The page's write line, told of a refusal once this card is gone. */
+  readonly writeEnds: WriteLineEnds;
 }
 
-export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps): ReactNode {
+const FOLD = 'fold subject';
+
+export function FoldCard({
+  stateName,
+  subject,
+  kinds,
+  disabled,
+  writeEnds,
+}: FoldCardProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState(subject.kind);
   const [key, setKey] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const canFold = useCanWrite(
+    apiRoutes.post_api_states_name_records_target_kind_target_name_kind_key_fold.path,
+  );
 
+  const target = `${kind} ${key.trim()}`;
+
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const mutation = useMutation({
     mutationFn: () =>
       api.foldStateRecord(
@@ -43,6 +73,13 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
       // After a fold this subject's write trail reads through to the target, fold row included.
       void queryClient.invalidateQueries({ queryKey: stateWritesKey(stateName, subject) });
     },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: FOLD,
+        about: `fold ${subject.kind} ${subject.key} into ${target}`,
+      });
+    },
   });
 
   const kindOptions = (kinds.length > 0 ? kinds : [subject.kind]).map((k) => ({
@@ -50,51 +87,57 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
     label: k,
   }));
 
-  const target = `${kind} ${key.trim()}`;
-
   return (
     <>
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Fold into</h3>
-          <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-            Merge this subject&rsquo;s document into another subject; this subject then resolves to
-            that one.
-          </p>
-          <div style={{ display: 'flex', gap: 'var(--tai-space-3)', flexWrap: 'wrap' }}>
-            <Field label="Kind">
-              {/* Ignore a transient empty value (Radix clears a controlled value the same
+          {canFold ? (
+            <>
+              <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+                Merge this subject&rsquo;s document into another subject; this subject then resolves
+                to that one.
+              </p>
+              <div style={{ display: 'flex', gap: 'var(--tai-space-3)', flexWrap: 'wrap' }}>
+                <Field label="Kind">
+                  {/* Ignore a transient empty value (Radix clears a controlled value the same
                 render its options change, when the async kind list arrives). */}
-              <Select
-                value={kind}
-                onValueChange={(next) => {
-                  if (next !== '') setKind(next);
-                }}
-                options={kindOptions}
-              />
-            </Field>
-            <Field label="Key">
-              <TextInput
-                value={key}
-                placeholder="target subject key"
-                onChange={(event) => {
-                  setKey(event.target.value);
-                }}
-              />
-            </Field>
-          </div>
-          <div>
-            <Button
-              type="button"
-              onClick={() => {
-                mutation.reset();
-                setConfirmOpen(true);
-              }}
-              disabled={disabled || key.trim() === ''}
-            >
-              Fold
-            </Button>
-          </div>
+                  <Select
+                    value={kind}
+                    onValueChange={(next) => {
+                      if (next !== '') setKind(next);
+                    }}
+                    options={kindOptions}
+                  />
+                </Field>
+                <Field label="Key">
+                  <TextInput
+                    value={key}
+                    placeholder="target subject key"
+                    onChange={(event) => {
+                      setKey(event.target.value);
+                    }}
+                  />
+                </Field>
+              </div>
+              <div>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    mutation.reset();
+                    setConfirmOpen(true);
+                  }}
+                  disabled={disabled || key.trim() === ''}
+                >
+                  Fold
+                </Button>
+              </div>
+            </>
+          ) : (
+            <OutsideAccessNote>
+              Folding this subject is outside your access — it needs write access to states.
+            </OutsideAccessNote>
+          )}
         </div>
       </Card>
 
@@ -104,9 +147,11 @@ export function FoldCard({ stateName, subject, kinds, disabled }: FoldCardProps)
           confirmLabel="Fold"
           pendingLabel="Folding"
           confirmVariant="danger"
+          cancelDisabled={mutation.isPending}
           isPending={mutation.isPending}
-          failure={{ error: mutation.error, scope: 'fold subject' }}
+          failure={{ error: mutation.error, scope: FOLD }}
           onConfirm={() => {
+            writeEnds.opened();
             mutation.mutate();
           }}
           onClose={() => {

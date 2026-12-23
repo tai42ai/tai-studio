@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { listingRefusal } from '../test-listing-refusals';
+import { pressHeld } from '../test-press-held';
 import { PluginInstallDialog, PluginInstallPanel } from './plugin-install';
 import {
   installReceipt,
@@ -76,10 +77,33 @@ function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePl
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
-      items: [{ kind: 'mcp-server', name: 'relay', description: '', tags: [], group: null }],
+      delivery: 'package',
+      items: [
+        {
+          kind: 'mcp-server',
+          name: 'relay',
+          description: '',
+          tags: [],
+          group: null,
+          required_env: [],
+          connector: null,
+        },
+      ],
     },
     versions: [],
     ...overrides,
+  };
+}
+
+/** A descriptor plugin: it names no package and the registry delivers it as a `descriptor`. */
+function descriptorDetail(): MarketplacePluginDetail {
+  const base = detail();
+  if (base.latest === null) throw new Error('the base detail has no latest version');
+  return {
+    ...base,
+    package: null,
+    source: 'spec',
+    latest: { ...base.latest, delivery: 'descriptor' },
   };
 }
 
@@ -91,6 +115,7 @@ function routedDetail(): MarketplacePluginDetail {
       contract_range: '>=1.0',
       status: 'published',
       published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
       items: [
         {
           kind: 'channel',
@@ -98,6 +123,8 @@ function routedDetail(): MarketplacePluginDetail {
           description: '',
           tags: [],
           group: null,
+          required_env: [],
+          connector: null,
           routes: {
             base: 'channels/web',
             paths: [{ path: '/status', methods: ['GET'], public: false }],
@@ -155,7 +182,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
       <PluginInstallPanel
         refValue="acme/relay"
         version={null}
-        detail={detail({ package: null })}
+        detail={descriptorDetail()}
         onInstalled={noop}
         onDismiss={noop}
       />,
@@ -299,6 +326,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
 
   it('shows the store-off note for a refused install and blocks a retry', async () => {
     const user = userEvent.setup();
+    const installMarketplacePlugin = vi.fn().mockRejectedValue(storeOffError());
     renderWithApi(
       <PluginInstallPanel
         refValue="acme/relay"
@@ -309,14 +337,16 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
       />,
       {
         previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview([])),
-        installMarketplacePlugin: vi.fn().mockRejectedValue(storeOffError()),
+        installMarketplacePlugin,
       },
     );
     await screen.findByText(/pip-install/);
     await user.click(screen.getByRole('button', { name: 'Install' }));
     expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
+    const install = screen.getByRole('button', { name: 'Install' });
+    await pressHeld(user, install);
+    expect(installMarketplacePlugin).toHaveBeenCalledTimes(1);
   });
 });
 

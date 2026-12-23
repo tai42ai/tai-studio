@@ -10,16 +10,15 @@
  * base-tool params, so the row keys are those. The secret-reference row references an
  * EXISTING env key seeded through the real config door; the editor never writes a secret.
  */
-import { type APIRequestContext, expect, type Page, request as apiRequest } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, gone, seedCredential } from './helpers';
-
-needs('kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
+import { bootApi } from './boot-api';
+import { gone, ok, seedCredential } from './helpers';
 
 const BASE_TOOL = 'studio_demo_form';
-const ENV_KEY = 'SERVICE_API_TOKEN';
+/** This run's own name, so a variable the stack already holds is never written over. */
+const ENV_KEY = `E2E_SERVICE_TOKEN_${String(Date.now())}`;
 const MARKER = `!ENV \${${ENV_KEY}}`;
 
 /** Read a stored preset record, tolerating the two "not ready yet" windows the store has. */
@@ -72,14 +71,13 @@ async function setLastRowKind(
   await page.getByRole('option', { name: kind }).click();
 }
 
-test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
+const declared = needs('kind:studio_plugins:reference_plugin', 'kind:versioning', 'mutable');
+
+test.describe('fixed-kwargs editor on the preset doors (composed path)', { tag: declared }, () => {
   test('authors text, number and secret-reference rows, then edits one on save-version', async ({
     page,
   }) => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
+    const api = await bootApi();
     const preset = `digest-${String(Date.now())}`;
     try {
       // Seed an EXISTING env key the reference row can pick (the editor never writes one).
@@ -136,7 +134,13 @@ test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
         .poll(async () => persistedKwargs(api, preset), { timeout: 10_000 })
         .toEqual({ name: 'Grace', count: 3, mood: MARKER });
     } finally {
-      await gone(await api.delete(`/api/presets/${preset}`), 'remove the preset');
+      // The preset goes first: it names the variable. An empty value deletes the variable.
+      const presetRemoval = await api.delete(`/api/presets/${preset}`);
+      await ok(
+        await api.post('/api/config/env', { data: { env: { [ENV_KEY]: '' } } }),
+        'remove the variable',
+      );
+      await gone(presetRemoval, 'remove the preset');
       await api.dispose();
     }
   });
@@ -144,10 +148,7 @@ test.describe('fixed-kwargs editor on the preset doors (composed path)', () => {
   test('authors kwargs through the raw JSON view and persists them on switch back to Fields', async ({
     page,
   }) => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
+    const api = await bootApi();
     const preset = `jsonview-${String(Date.now())}`;
     try {
       await seedCredential(page);

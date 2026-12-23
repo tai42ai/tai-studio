@@ -4,7 +4,9 @@
  * tools in both the form and the raw JSON view.
  */
 import { ApiError } from '@tai42/api-client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { mcpAdvertisedToolsKey } from '@tai42/studio-sdk';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -152,6 +154,137 @@ describe('McpServersSection — the include/exclude lists are checked against th
     expect(within(alert as HTMLElement).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
+  it("says a failed re-read of the server's tools on the screen's line, keeping the list, and reads it again on Retry", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const listMcpAdvertisedTools = vi
+      .fn()
+      .mockImplementationOnce((title: string) =>
+        Promise.resolve(advertisedTools(title, [{ name: 'a' }, { name: 'b' }])),
+      )
+      .mockRejectedValueOnce(new Error('tools down'))
+      .mockImplementation((title: string) =>
+        Promise.resolve(advertisedTools(title, [{ name: 'a' }, { name: 'b' }])),
+      );
+    renderWithProviders(<McpServersSection />, {
+      client: { ...editorClient({ title: 'srv', include: ['a'] }, []), listMcpAdvertisedTools },
+      queryClient,
+    });
+    const picker = await screen.findByRole('combobox', { name: 'Included tools: choose a tool' });
+    await waitFor(() => {
+      expect(picker).toBeEnabled();
+    });
+
+    await act(() => queryClient.invalidateQueries({ queryKey: mcpAdvertisedToolsKey('srv') }));
+
+    const line = await screen.findByText('Could not refresh manifest: tools down');
+    expect(line.closest('[role="alert"]')).not.toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Included tools: choose a tool' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Could not refresh manifest: tools down')).toBeNull();
+    });
+    expect(listMcpAdvertisedTools).toHaveBeenCalledTimes(3);
+  });
+
+  it("says each server's failed re-read in the JSON view on the screen's line, every distinct text", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const refusals: Readonly<Record<string, string>> = {
+      alpha: 'alpha: upstream timeout',
+      beta: 'beta: 502 bad gateway',
+    };
+    let refusing = false;
+    const listMcpAdvertisedTools = vi.fn((title: string) =>
+      refusing
+        ? Promise.reject(new Error(refusals[title]))
+        : Promise.resolve(advertisedTools(title, [{ name: 'a' }])),
+    );
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi
+          .fn()
+          .mockResolvedValue({ bound: { alpha: ['a'], beta: ['a'] }, failed: [] }),
+        getManifestPreserved: vi.fn().mockResolvedValue({
+          ...MANIFEST,
+          mcp: [
+            { title: 'alpha', include: ['a'] },
+            { title: 'beta', include: ['a'] },
+          ],
+        }),
+        getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        listMcpAdvertisedTools,
+      },
+      queryClient,
+    });
+    await screen.findByTestId('mcp-entry-1');
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    await waitFor(() => {
+      expect(listMcpAdvertisedTools.mock.calls.map(([title]) => title)).toEqual(
+        expect.arrayContaining(['alpha', 'beta']),
+      );
+    });
+
+    refusing = true;
+    await act(() =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: mcpAdvertisedToolsKey('alpha') }),
+        queryClient.invalidateQueries({ queryKey: mcpAdvertisedToolsKey('beta') }),
+      ]),
+    );
+
+    const line = await screen.findByText(/^Could not refresh manifest: /);
+    await waitFor(() => {
+      expect(line.textContent).toBe(
+        'Could not refresh manifest: alpha: upstream timeout; beta: 502 bad gateway',
+      );
+    });
+  });
+
+  it.each([
+    ['Included', 'Add to included tools'],
+    ['Excluded', 'Add to excluded tools'],
+  ])('keeps the focus on the add button of the %s list once it has added', async (list, act) => {
+    const user = userEvent.setup();
+    renderWithProviders(<McpServersSection />, {
+      client: editorClient({ title: 'srv' }, [{ name: 'a' }]),
+    });
+    await screen.findByTestId('mcp-entry-0');
+    await user.click(await screen.findByRole('combobox', { name: `${list} tools: choose a tool` }));
+    await user.click(await screen.findByRole('option', { name: 'a' }));
+    const add = screen.getByRole('button', { name: act });
+    add.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument();
+    expect(add).toHaveFocus();
+    expect(add).not.toHaveAttribute('disabled');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.getAllByRole('button', { name: 'Remove a' })).toHaveLength(1);
+  });
+
+  it('moves the focus to the next tool as one is removed, then to the last, and keeps it in the page', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<McpServersSection />, {
+      client: editorClient({ title: 'srv', exclude: ['a', 'b', 'c'] }, [
+        { name: 'a' },
+        { name: 'b' },
+        { name: 'c' },
+      ]),
+    });
+    await screen.findByRole('button', { name: 'Remove a' });
+    screen.getByRole('button', { name: 'Remove b' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove c' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('button', { name: 'Remove a' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('button', { name: 'Remove a' })).toBeNull();
+    expect(document.body).not.toHaveFocus();
+  });
+
   it('offers every advertised tool to include, found by its description too', async () => {
     const user = userEvent.setup();
     renderWithProviders(<McpServersSection />, {
@@ -218,6 +351,51 @@ describe('McpServersSection — the include/exclude lists are checked against th
     expect(screen.queryByRole('alert')).toBeNull();
     expect(client.listMcpAdvertisedTools).toHaveBeenCalledWith('srv', expect.anything());
   });
+
+  it.each([
+    [
+      'form',
+      'This server is still starting, so its tools cannot be listed yet. Existing entries above stay editable.',
+    ],
+    [
+      'JSON',
+      'The server “srv” is still starting, so its tools cannot be listed yet. Its listed names are not checked.',
+    ],
+  ])(
+    "says a server still starting on a re-read by its own note in the %s view, never on the screen's line",
+    async (view, note) => {
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const listMcpAdvertisedTools = vi
+        .fn()
+        .mockImplementationOnce((title: string) =>
+          Promise.resolve(advertisedTools(title, [{ name: 'a' }])),
+        )
+        .mockRejectedValue(
+          new ApiError(
+            "mcp server 'srv' did not list its tools: MCP server 'srv' start still in progress after 10s",
+            503,
+            'mcp-server-starting',
+          ),
+        );
+      renderWithProviders(<McpServersSection />, {
+        client: { ...editorClient({ title: 'srv', include: ['a'] }, []), listMcpAdvertisedTools },
+        queryClient,
+      });
+      const picker = await screen.findByRole('combobox', {
+        name: 'Included tools: choose a tool',
+      });
+      await waitFor(() => {
+        expect(picker).toBeEnabled();
+      });
+      if (view === 'JSON') await user.click(screen.getByRole('button', { name: 'JSON' }));
+
+      await act(() => queryClient.invalidateQueries({ queryKey: mcpAdvertisedToolsKey('srv') }));
+
+      expect((await screen.findAllByText(note)).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/^Could not refresh/)).toBeNull();
+    },
+  );
 
   it('says a server whose tools read is refused because it is still starting is starting, with no read failure', async () => {
     const user = userEvent.setup();

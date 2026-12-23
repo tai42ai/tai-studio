@@ -1,35 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, type Mock, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { pendingRead, renderInRefreshBoundary, stubQuery } from './test-picker-reads';
 import { type ToolListQuery, ToolPicker, toolSearchShown } from './tool-picker';
 
 const TOOLS = ['alpha', 'beta', 'gamma'];
 const EMPTY = 'No tools are registered on this deployment.';
-
-function loaded(data: readonly string[]): ToolListQuery {
-  return { data, isPending: false, isError: false, isSuccess: true, error: null, refetch: vi.fn() };
-}
-
-function failed(error: unknown): ToolListQuery & { refetch: Mock<() => void> } {
-  return {
-    data: undefined,
-    isPending: false,
-    isError: true,
-    isSuccess: false,
-    error,
-    refetch: vi.fn<() => void>(),
-  };
-}
-
-const PENDING: ToolListQuery = {
-  data: undefined,
-  isPending: true,
-  isError: false,
-  isSuccess: false,
-  error: null,
-  refetch: () => undefined,
-};
 
 /**
  * The tag filter's accessible name. It comes from the `Field` that wraps it —
@@ -47,10 +24,35 @@ function toolCombobox(): HTMLElement {
 }
 
 describe('ToolPicker', () => {
-  it('renders a combobox showing the placeholder when nothing is selected', () => {
-    render(
+  it("keeps the list over a failed re-read and says it on its host's line", async () => {
+    const query = stubQuery({ data: TOOLS, isError: true, error: new Error('tools down') });
+    renderInRefreshBoundary(
+      <ToolPicker query={query} emptyNote={EMPTY} value="beta" onChange={vi.fn()} />,
+    );
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: tools down');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(query.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a failed re-read to a host that draws the read itself', () => {
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS, isError: true, error: new Error('tools down') })}
+        emptyNote={EMPTY}
+        errorNote="The tool list could not be read."
+        value="beta"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('combobox')).toHaveTextContent('beta');
+  });
+
+  it('renders a combobox showing the placeholder when nothing is selected', () => {
+    renderInRefreshBoundary(
+      <ToolPicker
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -63,7 +65,14 @@ describe('ToolPicker', () => {
 
   it('renders one option per tool name', async () => {
     const user = userEvent.setup();
-    render(<ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={vi.fn()} />);
+    renderInRefreshBoundary(
+      <ToolPicker
+        query={stubQuery({ data: TOOLS })}
+        emptyNote={EMPTY}
+        value={null}
+        onChange={vi.fn()}
+      />,
+    );
 
     await user.click(screen.getByRole('combobox'));
     for (const name of TOOLS) {
@@ -74,7 +83,14 @@ describe('ToolPicker', () => {
   it('fires onChange with the chosen tool name', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(<ToolPicker query={loaded(TOOLS)} emptyNote={EMPTY} value={null} onChange={onChange} />);
+    renderInRefreshBoundary(
+      <ToolPicker
+        query={stubQuery({ data: TOOLS })}
+        emptyNote={EMPTY}
+        value={null}
+        onChange={onChange}
+      />,
+    );
 
     await user.click(screen.getByRole('combobox'));
     await user.click(await screen.findByRole('option', { name: 'beta' }));
@@ -85,9 +101,9 @@ describe('ToolPicker', () => {
   it('does not open when disabled', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={onChange}
@@ -104,8 +120,13 @@ describe('ToolPicker', () => {
   it('renders a tool name containing <script> as escaped TEXT, never an element (XSS pin)', async () => {
     const user = userEvent.setup();
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
-      <ToolPicker query={loaded([payload])} emptyNote={EMPTY} value={payload} onChange={vi.fn()} />,
+    const { container } = renderInRefreshBoundary(
+      <ToolPicker
+        query={stubQuery({ data: [payload] })}
+        emptyNote={EMPTY}
+        value={payload}
+        onChange={vi.fn()}
+      />,
     );
 
     await user.click(screen.getByRole('combobox'));
@@ -115,9 +136,9 @@ describe('ToolPicker', () => {
   });
 
   it('reads "Loading tools…" while pending over a host placeholder, which shows once loaded', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
-        query={PENDING}
+        query={stubQuery(pendingRead)}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -128,7 +149,7 @@ describe('ToolPicker', () => {
     expect(screen.getByRole('combobox')).toBeDisabled();
     rerender(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -140,9 +161,9 @@ describe('ToolPicker', () => {
   });
 
   it('draws the empty note and action in place of the control for an empty list', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded([])}
+        query={stubQuery({ data: [] })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -155,9 +176,9 @@ describe('ToolPicker', () => {
   });
 
   it('draws the empty note when excludeNames removes every name', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -170,8 +191,8 @@ describe('ToolPicker', () => {
 
   it('draws a failed read as an ErrorState with Retry inside the group Field, the error text hidden', async () => {
     const user = userEvent.setup();
-    const query = failed(new Error('boom'));
-    render(
+    const query = stubQuery<readonly string[]>({ isError: true, error: new Error('boom') });
+    renderInRefreshBoundary(
       <ToolPicker
         query={query}
         value={null}
@@ -190,9 +211,9 @@ describe('ToolPicker', () => {
   });
 
   it('draws errorNote as a status line with no Retry, no ErrorState and no control', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={failed(new Error('boom'))}
+        query={stubQuery({ isError: true, error: new Error('boom') })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -210,9 +231,9 @@ describe('ToolPicker', () => {
 
   it('takes a typed tool name on a 403, labelled by its Field, with the reason and the host error shown', async () => {
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={failed({ status: 403 })}
+        query={stubQuery({ isError: true, error: { status: 403 } })}
         value={null}
         onChange={onChange}
         emptyNote={EMPTY}
@@ -231,9 +252,9 @@ describe('ToolPicker', () => {
   });
 
   it('draws the host errorNote on a 403, with no typed entry, where the host draws the failure', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={failed({ status: 403 })}
+        query={stubQuery({ isError: true, error: { status: 403 } })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -250,10 +271,10 @@ describe('ToolPicker', () => {
     const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
       event.preventDefault();
     });
-    render(
+    renderInRefreshBoundary(
       <form onSubmit={onSubmit}>
         <ToolPicker
-          query={failed({ status: 403 })}
+          query={stubQuery({ isError: true, error: { status: 403 } })}
           value={null}
           onChange={onChange}
           emptyNote={EMPTY}
@@ -269,9 +290,9 @@ describe('ToolPicker', () => {
 
   it('shows the stored name in the typed entry and emits nothing for a blank or unchanged draft', async () => {
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={failed({ status: 403 })}
+        query={stubQuery({ isError: true, error: { status: 403 } })}
         value="kept"
         onChange={onChange}
         emptyNote={EMPTY}
@@ -291,9 +312,9 @@ describe('ToolPicker', () => {
   });
 
   it('hands label, description and error to its Field while the select renders', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -307,9 +328,9 @@ describe('ToolPicker', () => {
   });
 
   it('renders every state bare without a label', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
-        query={loaded([])}
+        query={stubQuery({ data: [] })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -320,7 +341,7 @@ describe('ToolPicker', () => {
     expect(screen.getByRole('status')).toHaveTextContent(EMPTY);
     rerender(
       <ToolPicker
-        query={failed(new Error('boom'))}
+        query={stubQuery({ isError: true, error: new Error('boom') })}
         value={null}
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -333,9 +354,9 @@ describe('ToolPicker', () => {
 
   it('flags a stored value the loaded list does not carry, only once loaded', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
-        query={PENDING}
+        query={stubQuery(pendingRead)}
         value="gone"
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -345,7 +366,7 @@ describe('ToolPicker', () => {
     expect(screen.queryByText(/not registered/)).toBeNull();
     rerender(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         value="gone"
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -363,9 +384,9 @@ describe('ToolPicker', () => {
   });
 
   it('draws the flagged sole option beside the empty note over an empty list', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded([])}
+        query={stubQuery({ data: [] })}
         value="gone"
         onChange={vi.fn()}
         emptyNote={EMPTY}
@@ -378,9 +399,9 @@ describe('ToolPicker', () => {
 
   it('excludes names in excludeNames from the options', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -396,9 +417,9 @@ describe('ToolPicker', () => {
 
   it('with tagsByTool, shows a tag filter that narrows the options to the chosen tag', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -420,48 +441,11 @@ describe('ToolPicker', () => {
     expect(screen.queryByRole('option', { name: 'beta' })).toBeNull();
   });
 
-  it('suffixes agent run tool option labels with " (agent)" (flat rendering)', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    await user.click(screen.getByRole('combobox'));
-    // The agent tool's label carries the suffix; a non-agent tool does not.
-    expect(await screen.findByRole('option', { name: 'beta (agent)' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'alpha' })).toBeInTheDocument();
-  });
-
-  it('suffixes agent run tool option labels with " (agent)" (grouped rendering)', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        tagsByTool={{ alpha: ['geo'], beta: ['geo'], gamma: ['scratch'] }}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    const tool = toolCombobox();
-    await user.click(tool);
-
-    expect(await screen.findByRole('option', { name: 'beta (agent)' })).toBeInTheDocument();
-  });
-
   it('with tagsByTool, groups options under their tag labels', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -479,9 +463,9 @@ describe('ToolPicker', () => {
 
   it('labels a mapped option "Display Name (raw)" (flat rendering)', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -498,9 +482,9 @@ describe('ToolPicker', () => {
 
   it('labels a mapped option "Display Name (raw)" (grouped rendering)', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -517,9 +501,9 @@ describe('ToolPicker', () => {
 
   it('searches the display name and the raw name, ignoring case', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -539,9 +523,9 @@ describe('ToolPicker', () => {
 
   it('finds a tool by its description and draws the description under its option', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -560,9 +544,9 @@ describe('ToolPicker', () => {
 
   it('searches within the tag groups, dropping a group the search empties', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -577,9 +561,9 @@ describe('ToolPicker', () => {
 
   it('falls back to the bare raw name for an unmapped tool', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -594,9 +578,9 @@ describe('ToolPicker', () => {
 
   it('renders the bare raw name when the mapping equals the raw name', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -611,9 +595,9 @@ describe('ToolPicker', () => {
 
   it('renders the bare raw name when the mapping is an empty string', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -628,31 +612,12 @@ describe('ToolPicker', () => {
     expect(screen.queryByRole('option', { name: ' (beta)' })).toBeNull();
   });
 
-  it('composes the display name and the agent suffix as "Display (raw) (agent)"', async () => {
-    const user = userEvent.setup();
-    render(
-      <ToolPicker
-        query={loaded(TOOLS)}
-        emptyNote={EMPTY}
-        value={null}
-        onChange={vi.fn()}
-        displayNames={{ beta: 'Beta Tool' }}
-        agentToolNames={new Set(['beta'])}
-      />,
-    );
-
-    await user.click(screen.getByRole('combobox'));
-    expect(
-      await screen.findByRole('option', { name: 'Beta Tool (beta) (agent)' }),
-    ).toBeInTheDocument();
-  });
-
   it('fires onChange with the raw name when a display-labeled option is chosen', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={onChange}
@@ -669,9 +634,9 @@ describe('ToolPicker', () => {
   it('renders a display name containing <script> as escaped TEXT, never an element (XSS pin)', async () => {
     const user = userEvent.setup();
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
+    const { container } = renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(['beta'])}
+        query={stubQuery({ data: ['beta'] })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -686,9 +651,9 @@ describe('ToolPicker', () => {
   });
 
   it('lays the filter and the picker out on the design-system stack, not an inline style', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -703,9 +668,9 @@ describe('ToolPicker', () => {
 
   it('renders its options and keeps the filter accessible name', async () => {
     const user = userEvent.setup();
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -725,9 +690,9 @@ describe('ToolPicker', () => {
   });
 
   it("names the tag filter from its Field's visible label, with no aria-label over it", () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -745,9 +710,9 @@ describe('ToolPicker', () => {
   });
 
   it('names a bare picker from aria-label, and lets a label out-rank it', () => {
-    const { unmount } = render(
+    const { unmount } = renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -760,9 +725,9 @@ describe('ToolPicker', () => {
     expect(screen.getByRole('combobox')).toHaveAccessibleName('Base tool');
     unmount();
 
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -777,9 +742,9 @@ describe('ToolPicker', () => {
   });
 
   it('renders the SELECTED tool declared badges as read-only chips', () => {
-    render(
+    renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value="beta"
         onChange={vi.fn()}
@@ -792,9 +757,9 @@ describe('ToolPicker', () => {
   });
 
   it('shows no badge chips when nothing is selected or the tool declares none', () => {
-    const { rerender } = render(
+    const { rerender } = renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value={null}
         onChange={vi.fn()}
@@ -805,7 +770,7 @@ describe('ToolPicker', () => {
 
     rerender(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value="alpha"
         onChange={vi.fn()}
@@ -817,9 +782,9 @@ describe('ToolPicker', () => {
 
   it('renders a badge containing <script> as escaped TEXT, never an element (XSS pin)', () => {
     const payload = '<script>alert(1)</script>';
-    const { container } = render(
+    const { container } = renderInRefreshBoundary(
       <ToolPicker
-        query={loaded(TOOLS)}
+        query={stubQuery({ data: TOOLS })}
         emptyNote={EMPTY}
         value="beta"
         onChange={vi.fn()}
@@ -841,26 +806,34 @@ describe('toolSearchShown', () => {
     readonly disabled?: boolean;
     readonly shown: boolean;
   }[] = [
-    { state: 'a pending read', query: PENDING, shown: false },
-    { state: 'a failed read', query: failed(new Error('boom')), shown: false },
-    { state: 'a refused read', query: failed({ status: 403 }), shown: false },
-    { state: 'an empty list', query: loaded([]), shown: false },
+    { state: 'a pending read', query: stubQuery(pendingRead), shown: false },
+    {
+      state: 'a failed read',
+      query: stubQuery({ isError: true, error: new Error('boom') }),
+      shown: false,
+    },
+    {
+      state: 'a refused read',
+      query: stubQuery({ isError: true, error: { status: 403 } }),
+      shown: false,
+    },
+    { state: 'an empty list', query: stubQuery({ data: [] }), shown: false },
     {
       state: 'a list whose every tool is excluded',
-      query: loaded(TOOLS),
+      query: stubQuery({ data: TOOLS }),
       excludeNames: TOOLS,
       shown: false,
     },
-    { state: 'a listed tool to offer', query: loaded(TOOLS), shown: true },
+    { state: 'a listed tool to offer', query: stubQuery({ data: TOOLS }), shown: true },
     {
       state: 'a disabled picker over a listed tool',
-      query: loaded(['alpha']),
+      query: stubQuery({ data: ['alpha'] }),
       disabled: true,
       shown: false,
     },
     {
       state: 'an empty list holding a flagged stored value',
-      query: loaded([]),
+      query: stubQuery({ data: [] }),
       value: 'retired',
       unlistedLabel: 'not registered',
       shown: true,
@@ -871,7 +844,7 @@ describe('toolSearchShown', () => {
     'is $shown for $state, as the picker draws its search box',
     async ({ query, value = null, excludeNames, unlistedLabel, disabled, shown }) => {
       const user = userEvent.setup({ delay: null });
-      render(
+      renderInRefreshBoundary(
         <ToolPicker
           query={query}
           value={value}

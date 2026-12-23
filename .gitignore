@@ -10,6 +10,8 @@ e2e/router-invariant/junit.xml
 # the e2e boot's runtime state (its .env, the served manifest copy and their locks),
 # written on every boot
 e2e/boot/.config-state/
+# the disks of the e2e boot's sandbox sessions, kept across boots
+e2e/boot/.sandbox-state/
 *.tsbuildinfo
 .turbo/
 .pnpm-store/

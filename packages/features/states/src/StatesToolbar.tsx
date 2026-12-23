@@ -2,14 +2,12 @@
  * The states list header: Refresh, an Upload door (a hidden file input the Upload button
  * triggers, taking a `.json` document and, for a state template, its `.jq` file), and Declare
  * state, with a hint line saying what Upload takes. A spinner rides Refresh while the list
- * refetches and Upload while a document uploads. Upload and its hint are drawn only for a caller
- * who may write what it takes; a line stands in place of Declare state for a caller who may not
- * declare one.
+ * refetches; Upload reads "Uploading…" while a document uploads. Upload and its hint are drawn
+ * only for a caller who may write what it takes; a line stands in place of Declare state for a
+ * caller who may not declare one.
  */
-import { Button, Spinner } from '@tai42/studio-sdk';
+import { Button, OutsideAccessNote, Spinner } from '@tai42/studio-sdk';
 import { type ChangeEvent, type ReactNode, useId, useRef } from 'react';
-
-import { OutsideAccessNote } from './OutsideAccessNote';
 
 export interface StatesToolbarProps {
   readonly refreshing: boolean;
@@ -53,10 +51,10 @@ export function StatesToolbar({
               <Button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                disabled={uploading}
+                pending={uploading}
+                pendingLabel="Uploading"
                 aria-describedby={hintId}
               >
-                {uploading ? <Spinner label="Uploading" /> : null}
                 Upload
               </Button>
               <input

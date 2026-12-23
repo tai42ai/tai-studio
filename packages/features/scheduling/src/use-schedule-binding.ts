@@ -10,6 +10,7 @@ import {
   inheritedBindingReads,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -33,7 +34,7 @@ export function useScheduleBinding(tool: string | null, stateBinding: StateBindi
   });
   const presets = useQuery(inherited.presets);
   const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  const bindingProps = stateBindingEditorData({
+  const results = {
     tool: target,
     states,
     stateTemplates,
@@ -42,10 +43,16 @@ export function useScheduleBinding(tool: string | null, stateBinding: StateBindi
     storage,
     templateNames,
     toolSchema,
-    presetVersions,
-  });
+    inherited: { presets, presetVersions },
+  };
+  const bindingProps = stateBindingEditorData(results);
 
   // The door-contract jq fields author templated text too, so they reuse the same
   // stored-template catalog the binding editor already resolved.
-  return { bindingProps, templatedTextTemplates: bindingProps.templatedTextTemplates };
+  return {
+    bindingProps,
+    templatedTextTemplates: bindingProps.templatedTextTemplates,
+    /** The binding's reads, for the dialog's line of a failed re-read. */
+    reads: stateBindingRefreshReads(results),
+  };
 }

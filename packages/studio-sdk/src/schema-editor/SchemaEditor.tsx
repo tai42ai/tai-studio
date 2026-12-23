@@ -46,8 +46,11 @@ export interface SchemaEditorChange extends SchemaEditorDraft {
 }
 
 export interface SchemaEditorProps {
-  /** The schema dict to seed the editor with, or `null` for an empty editor. */
-  readonly value: Record<string, unknown> | null;
+  /**
+   * What seeds the editor: a schema dict, a string as the text itself (a draft the host held,
+   * parseable or not), or `null` for an empty editor.
+   */
+  readonly value: Record<string, unknown> | string | null;
   /** Fired on every edit with the parsed schema (or `null`) and its validity. */
   readonly onChange: (change: SchemaEditorChange) => void;
   /** When true, a top-level `"title"` is required (the `response_format` contract). */
@@ -65,7 +68,8 @@ export interface SchemaEditorProps {
   readonly hideLabel?: boolean;
 }
 
-function seedText(value: Record<string, unknown> | null): string {
+function seedText(value: Record<string, unknown> | string | null): string {
+  if (typeof value === 'string') return value;
   return value === null ? '' : JSON.stringify(value, null, 2);
 }
 

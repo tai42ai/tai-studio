@@ -37,6 +37,23 @@ describe('AdapterMapping — value sources', () => {
     expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
   });
 
+  it('names the whole value in the field picker of a row that maps it', () => {
+    renderMapping();
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('(whole value)');
+  });
+
+  it('picks the whole value back after a field', async () => {
+    const user = userEvent.setup();
+    const onChange = renderMapping();
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    await user.click(await screen.findByRole('option', { name: 'total' }));
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('total');
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    await user.click(await screen.findByRole('option', { name: '(whole value)' }));
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('(whole value)');
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.) }');
+  });
+
   it('picks a field from the input root', async () => {
     const user = userEvent.setup();
     const onChange = renderMapping();
@@ -265,18 +282,25 @@ describe('AdapterMapping — tool-schema load states', () => {
     expect(screen.queryByLabelText('Field path')).not.toBeInTheDocument();
   });
 
-  it('surfaces a schema-load error but keeps the path input usable', async () => {
+  it("says a failed schema read with the server's text and Retry, the path input still usable", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
+    const refetch = vi.fn(() => Promise.resolve());
     render(
       <AdapterMapping
         declaredInput={['total']}
         value=""
         onChange={onChange}
-        sources={{ error: "Couldn't load the tool's fields." }}
+        sources={{
+          reads: [{ isLoadingError: true, error: new Error('schema is unreadable'), refetch }],
+        }}
       />,
     );
-    expect(screen.getByText("Couldn't load the tool's fields.")).toBeInTheDocument();
+    expect(
+      screen.getByText('Could not load the fields to pick from: schema is unreadable'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
     await user.type(screen.getByLabelText('Field path'), 'total');
     expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
   });

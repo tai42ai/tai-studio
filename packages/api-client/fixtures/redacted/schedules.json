@@ -1,7 +1,8 @@
 [
   {
     "name": "nightly-report",
-    "tool": "run_report",
+    "target_kind": "tool",
+    "target_name": "run_report",
     "cadence": {
       "kind": "crontab",
       "minute": "0",
@@ -13,15 +14,31 @@
     "enabled": true,
     "next_run_at_ts": null,
     "next_run_at_iso": null,
-    "error": null
+    "error": null,
+    "paused": false,
+    "owner": "alice",
+    "visibility": "private",
+    "shared_with": null
   },
   {
     "name": "hourly-sync",
-    "tool": "sync",
-    "cadence": { "kind": "interval", "every": 3600, "relative": false },
-    "enabled": false,
+    "target_kind": "tool",
+    "target_name": "sync",
+    "cadence": {
+      "kind": "interval",
+      "every": 3600,
+      "relative": false
+    },
+    "enabled": true,
     "next_run_at_ts": null,
     "next_run_at_iso": null,
-    "error": { "message": "probe failed", "at_iso": "2026-10-12T09:00:00+00:00" }
+    "error": {
+      "message": "probe failed",
+      "at_iso": "2026-10-12T09:00:00+00:00"
+    },
+    "paused": true,
+    "owner": "alice",
+    "visibility": "private",
+    "shared_with": null
   }
 ]

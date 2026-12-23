@@ -13,7 +13,6 @@ import {
   errorMessage,
   ErrorState,
   Field,
-  Spinner,
   Textarea,
   useApi,
 } from '@tai42/studio-sdk';
@@ -92,8 +91,13 @@ export function RenderPreview({
           />
         </Field>
         <div>
-          <Button type="submit" variant="primary" disabled={blocked || mutation.isPending}>
-            {mutation.isPending ? <Spinner label="Rendering" /> : null}
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={blocked}
+            pending={mutation.isPending}
+            pendingLabel="Rendering"
+          >
             Render
           </Button>
         </div>

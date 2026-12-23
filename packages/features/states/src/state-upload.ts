@@ -5,7 +5,9 @@
  * genuine conflict (a narrowing over records, or a stranding kind removal) with no replace
  * flag, so it surfaces loudly. Every upload failure is a loud inline message, never swallowed.
  */
-import { useApi } from '@tai42/studio-sdk';
+import type { StateDeclarationBody } from '@tai42/api-client';
+import { useApi, type WriteLineEnds } from '@tai42/studio-sdk';
+import { useMutation } from '@tanstack/react-query';
 
 import type { UploadSelection } from './readUploadSelection';
 import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
@@ -26,10 +28,14 @@ function documentKind(body: Record<string, unknown>): {
   throw new Error('This file has no `kind` — expected state or state-template.');
 }
 
-export function useStateUpload(): StateUpload {
+export function useStateUpload(writeEnds: WriteLineEnds): StateUpload {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
   const install = useTemplateInstall();
+
+  const putMutation = useMutation({
+    mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
+  });
 
   const putState = async (name: string, { document: body, jq }: UploadSelection) => {
     if (jq !== undefined) {
@@ -37,7 +43,7 @@ export function useStateUpload(): StateUpload {
     }
     // The declaration PUT is an upsert (no replace flag); a file carries no migration,
     // so a narrowing over records is refused with a 409.
-    await api.putState(name, {
+    await putMutation.mutateAsync({
       name,
       description: typeof body.description === 'string' ? body.description : '',
       schema: (body.schema as Record<string, unknown> | undefined) ?? {},
@@ -50,11 +56,13 @@ export function useStateUpload(): StateUpload {
   };
 
   const input = useUploadInput({
+    writeEnds,
     onAttempt: install.clearInstalled,
     handle: async (selection) => {
       const { name, kind } = documentKind(selection.document);
-      if (kind === 'state-template') await install.installTemplate(name, selection);
-      else await putState(name, selection);
+      if (kind === 'state-template') return install.installTemplate(name, selection);
+      await putState(name, selection);
+      return null;
     },
   });
 

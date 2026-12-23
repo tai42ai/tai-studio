@@ -6,6 +6,7 @@
  * the SAME instance every host caller — the shell and the feature panels — sees. The
  * plugin surface (`@tai42/studio-sdk`) does not include it, so a plugin cannot reach it.
  */
+import { awaitUnlessAborted } from '../await-unless-aborted';
 import { CORE_HOLDER_KINDS } from '../components/holder-kinds';
 import type {
   HolderLinkContribution,
@@ -35,11 +36,13 @@ const holderLinks = new Map<string, RegisteredHolderLink>();
  * What the host knows about a plugin from its registry listing entry: `mounts`, the
  * plugin's own route items and their resolved absolute bases (`{item: "/api/<base>"}`),
  * and `declaredRoutePanels`, the channels its manifest lists under
- * `contributions.route_panels`.
+ * `contributions.route_panels`. `signal`, where the host gives one, bounds the entry:
+ * once it aborts, an entry that has not settled is a failed load.
  */
 export interface PluginLoadInputs {
   readonly mounts: Readonly<Record<string, string>>;
   readonly declaredRoutePanels: readonly string[];
+  readonly signal?: AbortSignal;
 }
 
 /** The contributions one plugin stages before they commit as a batch. */
@@ -76,8 +79,8 @@ function emptyStaged(): StagedContributions {
 /**
  * Build the {@link PluginContext} a plugin's `register` entry contributes through.
  * Every method stages into `staged` (never ambient state) and refuses once `seal` is
- * closed — a registration after `entry` settles (a deferred timer, a post-settle
- * callback) throws loudly rather than pushing into an orphaned array that never
+ * closed — a registration after `entry` settles or is given up on (a deferred timer, a
+ * post-settle callback) throws loudly rather than pushing into an orphaned array that never
  * commits. Duplicate guards run against BOTH the staged set and what is already
  * committed, and fail loudly.
  */
@@ -90,7 +93,7 @@ function makeStagingContext(
   const assertOpen = (): void => {
     if (seal.closed) {
       throw new Error(
-        'registration is closed: a plugin must register during register(), not after it resolves',
+        'registration is closed: a plugin must register during register(), before its load ends',
       );
     }
   };
@@ -228,7 +231,9 @@ function commitStaged(staged: StagedContributions): void {
  * and a post-`await` registration cannot slip past the batch. The seal is set after
  * `entry` has SETTLED, so a later registration throws loudly; registrations made
  * during `entry`'s synchronous body — including a microtask it enqueues then — are
- * still captured and committed. A `register` that throws commits nothing.
+ * still captured and committed. A `register` that throws commits nothing, and so does
+ * one that has not settled when `host.signal` aborts: the load rejects with the
+ * signal's reason and the context is sealed.
  */
 export async function loadPlugin(
   pluginId: string,
@@ -240,9 +245,9 @@ export async function loadPlugin(
   const context = makeStagingContext(pluginId, staged, seal, host);
 
   try {
-    await entry(context);
+    await awaitUnlessAborted(Promise.resolve(entry(context)), host.signal);
   } finally {
-    // Whether `entry` resolved or threw, no further registration is valid — seal
+    // Whether `entry` resolved, threw or was given up on, no further registration is valid — seal
     // so a deferred call fails loudly rather than pushing into an orphaned array.
     seal.closed = true;
   }

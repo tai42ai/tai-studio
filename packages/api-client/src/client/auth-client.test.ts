@@ -481,7 +481,9 @@ describe('auth members client transport', () => {
               email: 'alice@example.test',
               role: 'editor',
               created_at: '2026-07-21T00:00:00Z',
-              principals: [{ user_id: 'u-alice', disabled: false, role: 'editor' }],
+              principals: [
+                { user_id: 'u-alice', display_name: 'Name', disabled: false, role: 'editor' },
+              ],
               disabled: false,
               handle: 'prov:alice',
               provider_name: 'Alpha',

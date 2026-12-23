@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { type ApiClient, ApiProvider } from '../hooks/useApi';
 import { JSON_SCHEMA_META_URI } from '../schema-form/json-schema-meta';
+import { ATTACHMENTS_ONLY_SCHEMA, refuseTypedEntry } from '../schema-form/test-attachment-form';
 import { ExtensionComboBuilder } from './extension-combo-builder';
 import { AlertTriangleIcon, XCircleIcon } from './icons';
 
@@ -71,8 +73,28 @@ describe('ExtensionComboBuilder', () => {
 
     // Committed as bare-name elements (no config), in selection order; draft resets.
     expect(screen.getByTestId('combos')).toHaveTextContent('[["markb","marka"]]');
-    expect(screen.getByRole('button', { name: 'Add extension set' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add extension set' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByRole('checkbox', { name: 'marka' })).not.toBeChecked();
+  });
+
+  it('keeps the focus on Add once the add has cleared the draft, and takes no second press', async () => {
+    const user = userEvent.setup();
+    render(<Controlled />);
+
+    await user.click(screen.getByRole('checkbox', { name: 'marka' }));
+    const add = screen.getByRole('button', { name: 'Add extension set' });
+    add.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByTestId('combos')).toHaveTextContent('[["marka"]]');
+    expect(add).toHaveFocus();
+    expect(add).not.toHaveAttribute('disabled');
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('combos')).toHaveTextContent('[["marka"]]');
   });
 
   it('blocks a duplicate combo already in the value (by name sequence)', async () => {
@@ -92,6 +114,39 @@ describe('ExtensionComboBuilder', () => {
     await user.click(screen.getByRole('button', { name: 'Remove extension set marka' }));
 
     expect(screen.getByTestId('combos')).toHaveTextContent('[["backendx"]]');
+  });
+
+  it('keeps the focus on Edit while it edits its set, and takes no second press', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial={[['marka'], ['backendx']]} />);
+    const edit = screen.getByRole('button', { name: 'Edit extension set marka' });
+    edit.focus();
+    await user.keyboard('{Enter}');
+
+    expect(edit).toHaveAccessibleName('Editing extension set marka');
+    expect(edit).toHaveFocus();
+    expect(edit).not.toHaveAttribute('disabled');
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('checkbox', { name: 'markb' }));
+    edit.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('checkbox', { name: 'markb' })).toBeChecked();
+  });
+
+  it('keeps the focus in the page as an edit is cancelled and each set is removed, the last one too', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial={[['marka'], ['backendx']]} />);
+    await user.click(screen.getByRole('button', { name: 'Edit extension set marka' }));
+    for (const name of [
+      'Cancel edit',
+      'Remove extension set backendx',
+      'Remove extension set marka',
+    ]) {
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(document.body).not.toHaveFocus();
+    }
   });
 
   it('renders each committed combo as ordered name badges', () => {
@@ -420,5 +475,30 @@ describe('ExtensionComboBuilder', () => {
       'tai-btn',
     );
     expect(screen.getByRole('button', { name: 'Add extension set' })).toBeInTheDocument();
+  });
+});
+
+describe('ExtensionComboBuilder — a settings field not ready', () => {
+  it('keeps Add off while a settings form holds a field that is not ready', async () => {
+    const user = userEvent.setup();
+    const files: Extension = {
+      name: 'files_ext',
+      kind: 'wrapper',
+      multiple: true,
+      config_schema: ATTACHMENTS_ONLY_SCHEMA,
+    };
+    render(
+      <ApiProvider value={{} as ApiClient}>
+        <ExtensionComboBuilder available={[files]} value={[]} onChange={vi.fn()} />
+      </ApiProvider>,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'files_ext' }));
+    const add = screen.getByRole('button', { name: 'Add extension set' });
+    expect(add).not.toHaveAttribute('aria-disabled');
+
+    const entry = await refuseTypedEntry(user);
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    await user.clear(entry);
+    expect(add).not.toHaveAttribute('aria-disabled');
   });
 });

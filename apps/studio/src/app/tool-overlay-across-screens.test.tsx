@@ -41,7 +41,6 @@ const PROJECTION: MeProjection = {
   route_patterns: [],
   sub_mcp: [],
   tools: [],
-  agents: [],
   mintable: false,
 };
 
@@ -56,6 +55,9 @@ const PRESET = {
   input_map: null,
   output_map: null,
   conflicted: false,
+  owner: 'u-test',
+  shared_with: null,
+  enabled: true,
   conflicted_reason: null,
   uses: [],
   used_by: [],

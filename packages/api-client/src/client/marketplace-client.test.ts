@@ -3,6 +3,7 @@
  * `getMarketplacePlugin`, `listMarketplaceCategories`,
  * `listInstalledMarketplacePlugins`, `installMarketplacePlugin`,
  * `uninstallMarketplacePlugin`, `updateMarketplacePlugin`,
+ * `lookUpMarketplaceAddress`, the vendor-app methods,
  * `upgradeAllMarketplacePlugins`, and
  * `getMarketplaceAdvisories` — URL (incl. REPEATED `tags` params and
  * percent-encoded path segments), HTTP method, request-body shaping, the
@@ -69,6 +70,7 @@ const SEARCH_ROW = {
     { kind: 'agent', count: 1, names: ['echo'] },
   ],
   groups: [{ name: 'utilities', count: 2 }],
+  connectors: [{ item: 'echo', connector: 'echo_service' }],
 };
 
 const INSTALLED_ROW = {
@@ -122,11 +124,9 @@ const PLUGIN_DETAIL = {
     contract_range: '>=0.1,<0.2',
     status: 'published',
     published_at: '2026-07-12T00:00:00Z',
-    // The registry's plugin-detail `latest` carries NO per-version `delivery` and
-    // its items carry NO `required_env`: delivery is derived from the listing's
-    // package, and required-env rides the install preview (see the real-shape
-    // pin below). Extra registry keys (artifact_ref/sha256/tag/spec) ride through
-    // and are stripped by the non-strict schema.
+    delivery: 'package',
+    // Extra registry keys (artifact_ref/sha256/tag/spec) ride through and are
+    // stripped by the non-strict schema.
     artifact_ref: 'https://wheels.example/tai42_toolbox-0.1.0-py3-none-any.whl',
     sha256: 'deadbeef',
     tag: null,
@@ -139,6 +139,8 @@ const PLUGIN_DETAIL = {
         group: null,
         module: 'tai42_toolbox.tools',
         routes: null,
+        required_env: [],
+        connector: null,
       },
     ],
     spec: {
@@ -185,7 +187,16 @@ describe('marketplace client transport', () => {
       { kind: 'agent', count: 1, names: ['echo'] },
     ]);
     expect(out.listings[0]?.groups).toEqual([{ name: 'utilities', count: 2 }]);
+    expect(out.listings[0]?.connectors).toEqual([{ item: 'echo', connector: 'echo_service' }]);
     expect(out.total).toBe(1);
+  });
+
+  it('refuses a search row that does not say which items ship a connector', async () => {
+    const { connectors: _dropped, ...row } = SEARCH_ROW;
+    const { client } = harness(() =>
+      jsonResponse({ data: { listings: [row], total: 1, page: 1, page_size: 20 } }),
+    );
+    await expect(client.searchMarketplace()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   it('searchMarketplace() with no filters sends no query params', async () => {
@@ -204,14 +215,12 @@ describe('marketplace client transport', () => {
     expect(out.namespace).toBe('tai42');
     expect(out.latest?.items[0]?.name).toBe('generate_uuid');
     expect(out.latest?.items[0]?.group).toBeNull();
-    // The registry detail carries NO per-version `delivery`: it is not in the schema
-    // and the extra registry keys (delivery is not even sent; artifact_ref/sha256/
-    // tag/spec/module ARE) ride through and are stripped by the non-strict schema.
-    expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
+    expect(out.latest?.items[0]?.connector).toBeNull();
+    expect(out.latest?.delivery).toBe('package');
+    // The extra registry keys (artifact_ref/sha256/tag/spec/module) ride through and
+    // are stripped by the non-strict schema.
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
-    // The registry item carries no `required_env` — it parses as `undefined`
-    // (required-env is server-computed and rides the install preview, not the detail).
-    expect(out.latest?.items[0]?.required_env).toBeUndefined();
+    expect(out.latest?.items[0]?.required_env).toEqual([]);
     expect(out.versions[0]?.version).toBe('0.1.0');
   });
 
@@ -378,6 +387,36 @@ describe('marketplace client transport', () => {
     );
     await client.installMarketplacePlugin({ ref: 'tai42/toolbox' });
     expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox' });
+  });
+
+  it('installMarketplacePlugin installs from an address with the fields of that form', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: {
+          ref: 'notes',
+          version: '1.0.0',
+          advisories: [],
+          notes: [],
+          routes: [],
+          package: null,
+          pip_output: null,
+          reload: {
+            status: 'reloaded',
+            env_keys: 0,
+            fanout: { mode: 'local-only', note: 'only this worker reloaded' },
+          },
+        },
+      }),
+    );
+    const body = {
+      address: 'https://mcp.example.com/mcp',
+      name: 'notes',
+      display_name: 'Notes',
+      scopes: ['read'],
+    };
+    const out = await client.installMarketplacePlugin(body);
+    expect(captured[0]).toEqual({ method: 'POST', url: '/api/marketplace/install', body });
+    expect(out.ref).toBe('notes');
   });
 
   it('installMarketplacePlugin carries env + secret_keys through to the request body', async () => {
@@ -575,11 +614,72 @@ describe('marketplace client transport', () => {
         },
       }),
     );
-    const out = await client.updateMarketplacePlugin({ ref: 'tai42/toolbox' });
+    const out = await client.updateMarketplacePlugin({ ref: 'tai42/toolbox', version: '0.2.0' });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/marketplace/update');
-    expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox' });
+    expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox', version: '0.2.0' });
     expect(out.version).toBe('0.2.0');
+  });
+
+  it('lookUpMarketplaceAddress POSTs the address and parses what the look-up found', async () => {
+    const found = {
+      url: 'https://mcp.example.com/mcp',
+      resource: 'https://mcp.example.com',
+      resource_name: null,
+      issuer: 'https://auth.example.com',
+      authorization_servers: ['https://auth.example.com'],
+      registration_supported: true,
+      automatic_client: true,
+      scopes_supported: ['read'],
+      suggested_id: 'example',
+      suggested_display_name: 'Example',
+      redirect_uri: 'https://studio.example.com/connections/callback',
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: found }));
+    expect(await client.lookUpMarketplaceAddress('https://mcp.example.com/mcp')).toEqual(found);
+    expect(captured[0]).toEqual({
+      method: 'POST',
+      url: '/api/marketplace/discover',
+      body: { address: 'https://mcp.example.com/mcp' },
+    });
+  });
+
+  const VENDOR_APP = {
+    client_id: 'app-1',
+    issuer: 'https://auth.example.com',
+    secret_set: true,
+    token_endpoint_auth_method: 'client_secret_post',
+  };
+  const VENDOR_APP_URL = '/api/marketplace/items/acme%2Fnotes/connectors/notes/vendor-app';
+
+  it('getVendorApp GETs the vendor app by its encoded item and connector', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
+    expect(await client.getVendorApp('acme/notes', 'notes')).toEqual(VENDOR_APP);
+    expect(captured[0]).toMatchObject({ method: 'GET', url: VENDOR_APP_URL });
+  });
+
+  it('setVendorApp PUTs the credentials and answers whether a secret is set', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
+    const body = { client_id: 'app-1', client_secret: 'hush', issuer: 'https://auth.example.com' };
+    expect(await client.setVendorApp('acme/notes', 'notes', body)).toEqual(VENDOR_APP);
+    expect(captured[0]).toEqual({ method: 'PUT', url: VENDOR_APP_URL, body });
+  });
+
+  it('deleteVendorApp DELETEs the vendor app and answers the one removed', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
+    expect(await client.deleteVendorApp('acme/notes', 'notes')).toEqual(VENDOR_APP);
+    expect(captured[0]).toMatchObject({ method: 'DELETE', url: VENDOR_APP_URL });
+  });
+
+  it('getVendorAppDiscovery GETs the sign-in services the connector lists', async () => {
+    const discovery = {
+      authorization_servers: ['https://auth.example.com'],
+      client_set: false,
+      redirect_uri: null,
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: discovery }));
+    expect(await client.getVendorAppDiscovery('acme/notes', 'notes')).toEqual(discovery);
+    expect(captured[0]).toMatchObject({ method: 'GET', url: `${VENDOR_APP_URL}/discovery` });
   });
 
   it('getMarketplaceAdvisories GETs the advisory state and parses { advisories, fetched_at }', async () => {
@@ -638,10 +738,8 @@ describe('marketplace client — real skeleton response shapes', () => {
   };
 
   // GET /api/marketplace/plugins/tai42/e2e-beta — a registry passthrough. Its
-  // `latest` carries a full `spec` plus artifact_ref/sha256/tag and per-item
-  // module/routes, and carries NEITHER a per-version `delivery` NOR any per-item
-  // `required_env` (both are server-computed and ride the installed rows / install
-  // preview, never this detail body).
+  // `latest` carries its `delivery`, a full `spec` plus artifact_ref/sha256/tag and
+  // per-item module/routes/required_env.
   const REAL_DETAIL = {
     namespace: 'tai42',
     name: 'e2e-beta',
@@ -673,6 +771,7 @@ describe('marketplace client — real skeleton response shapes', () => {
       tag: null,
       status: 'published',
       published_at: '2026-08-21T19:23:14.764438Z',
+      delivery: 'package',
       spec: { name: 'e2e-beta', package: 'tai-e2e-market-beta', provides: [] },
       items: [
         {
@@ -683,6 +782,8 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['probe'],
           group: 'probe-suite',
           routes: null,
+          required_env: [],
+          connector: null,
         },
         {
           kind: 'extension',
@@ -692,6 +793,8 @@ describe('marketplace client — real skeleton response shapes', () => {
           tags: ['beta'],
           group: 'probe-suite',
           routes: null,
+          required_env: [],
+          connector: null,
         },
       ],
     },
@@ -720,17 +823,16 @@ describe('marketplace client — real skeleton response shapes', () => {
     ]);
   });
 
-  it('parses the real /api/marketplace/plugins detail body (no latest.delivery, items without required_env)', async () => {
+  it('parses the real /api/marketplace/plugins detail body (latest.delivery, each item with its required_env)', async () => {
     const { client } = harness(() => jsonResponse({ data: REAL_DETAIL }));
     const out = await client.getMarketplacePlugin('tai42', 'e2e-beta');
     expect(out.package).toBe('tai-e2e-market-beta');
     expect(out.latest?.version).toBe('0.1.0');
-    // The wire never sends these on the detail; the non-strict schema strips the
-    // extra registry keys and the item's required_env DEFAULTS to [].
-    expect((out.latest as unknown as Record<string, unknown>).delivery).toBeUndefined();
+    expect(out.latest?.delivery).toBe('package');
+    // The non-strict schema strips the extra registry keys.
     expect((out.latest as unknown as Record<string, unknown>).spec).toBeUndefined();
     expect(out.latest?.items[0]?.name).toBe('e2e_market_beta_probe');
-    expect(out.latest?.items[0]?.required_env).toBeUndefined();
-    expect(out.latest?.items[1]?.required_env).toBeUndefined();
+    expect(out.latest?.items[0]?.required_env).toEqual([]);
+    expect(out.latest?.items[1]?.required_env).toEqual([]);
   });
 });

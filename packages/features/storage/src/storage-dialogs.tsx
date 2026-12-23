@@ -7,7 +7,8 @@ import {
   ErrorState,
   HolderList,
   useApi,
-  useAppNavigate,
+  useCapabilities,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -47,11 +48,14 @@ export function DeleteResourceDialog({
   id,
   door,
   onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly id: string;
   readonly door: StorageDoor;
   readonly onDeleted: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
@@ -66,7 +70,9 @@ export function DeleteResourceDialog({
       void queryClient.invalidateQueries({ queryKey: templateNamesKey });
       queryClient.removeQueries({ queryKey: storageEntryKey(id) });
       onDeleted();
-      onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete resource', about: `delete file ${id}` });
     },
   });
 
@@ -92,25 +98,29 @@ export function DeleteResourceDialog({
 }
 
 /**
- * The delete-directory confirm for one folder prefix: a danger confirm that removes
- * the whole subtree and invalidates the list and every object's detail. When the open
- * object lived under the prefix, the selection clears. A rejected delete renders the
- * server message verbatim.
+ * The delete-directory confirm for one folder prefix: a danger confirm that removes the files
+ * under it and invalidates the list and every object's detail. With access control on the
+ * server removes the caller's own files alone, other people's staying; with it off it removes
+ * every file there. The question says which. A rejected delete renders the server message verbatim.
  */
 export function DeleteDirDialog({
   dir,
   door,
-  selected,
+  onDeleted,
+  onFailed,
   onClose,
 }: {
   readonly dir: string;
   readonly door: StorageDoor;
-  readonly selected: string | undefined;
+  readonly onDeleted: () => void;
+  /** Told each refusal, for the page's seat once the dialog is gone. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
+  const { state } = useCapabilities();
+  const everyFile = state.status === 'ready' && !state.projection.access_control_enabled;
   const queryClient = useQueryClient();
-  const navigate = useAppNavigate();
   const remove = useMutation({
     mutationFn: async (): Promise<void> => {
       if (door === 'storage') await api.deleteStorageDir(dir);
@@ -120,16 +130,18 @@ export function DeleteDirDialog({
       void queryClient.invalidateQueries({ queryKey: listKey(door) });
       void queryClient.invalidateQueries({ queryKey: templateNamesKey });
       queryClient.removeQueries({ queryKey: storageEntryRoot });
-      if (selected?.startsWith(`${dir}/`)) navigate('storage');
-      onClose();
+      onDeleted();
+    },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete files', about: `delete the files under ${dir}` });
     },
   });
 
   return (
     <ConfirmDialog
-      title="Delete directory"
-      confirmLabel="Delete directory"
-      pendingLabel="Deleting directory"
+      title="Delete files"
+      confirmLabel="Delete files"
+      pendingLabel="Deleting files"
       onConfirm={() => {
         remove.mutate();
       }}
@@ -137,8 +149,9 @@ export function DeleteDirDialog({
       isPending={remove.isPending}
     >
       <p style={{ margin: 0 }}>
-        Delete <strong style={monoStyle}>{dir}</strong> and everything under it? This cannot be
-        undone.
+        {everyFile ? 'Delete every file under ' : 'Delete your files under '}
+        <strong style={monoStyle}>{dir}</strong>?
+        {everyFile ? '' : " Other people's files there stay."} This cannot be undone.
       </p>
       {remove.isError ? (
         <DeleteRefusal error={remove.error} subject={dir} onNavigate={onClose} />

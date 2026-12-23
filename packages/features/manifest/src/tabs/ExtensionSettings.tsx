@@ -18,6 +18,7 @@ import {
   THead,
   TR,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -141,6 +142,7 @@ function ExtensionSettingsBody(): ReactNode {
     queryKey: manifestKey,
     queryFn: ({ signal }) => api.getManifest(signal),
   });
+  useRegisterRefreshableRead(query);
   if (query.isPending) {
     return (
       <div className="tai-stack tai-stack-2">
@@ -150,7 +152,7 @@ function ExtensionSettingsBody(): ReactNode {
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   return <SettingsBody settings={query.data.extension_settings} />;

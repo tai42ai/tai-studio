@@ -1,4 +1,4 @@
-/** Conversation route, thread, transcript, config and admin sub-client. */
+/** Conversation route, thread, transcript, config, failure and erasure sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type {
   ConversationDeliveryStatus,
@@ -9,11 +9,12 @@ import type {
   TranscriptOrder,
 } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
  * The thread-list filter set (GET `/api/conversations/{route}/threads` query
- * params, alongside `page`/`pageSize`). `status` narrows to threads whose newest
+ * params, alongside `cursor`/`page_size`). `status` narrows to threads whose newest
  * record sits in one delivery state; `address` is a SUBSTRING match over the
  * client address. Both omitted when undefined — an unfiltered listing.
  */
@@ -27,12 +28,13 @@ export interface ConversationThreadFilters {
  * `order` is not a default the caller may skip: `asc` reads the thread from its
  * beginning and `desc` from its newest end, and which one a screen wants is a
  * decision that screen must make. `q` narrows the page to records whose text
- * matches it (a SUBSTRING), omitted for an unfiltered read.
+ * matches it (a SUBSTRING), omitted for an unfiltered read. `cursor` is the prior
+ * page's `next_cursor`, absent for the first page.
  */
 export interface ConversationTranscriptQuery {
   readonly routeName: string;
   readonly threadId: string;
-  readonly page: number;
+  readonly cursor?: string;
   readonly pageSize: number;
   readonly order: TranscriptOrder;
   readonly q?: string;
@@ -41,13 +43,13 @@ export interface ConversationTranscriptQuery {
 /**
  * A route-scoped message search (GET
  * `/api/conversations/{route}/messages/search` query params). `q` is the required
- * needle — a substring over record text, across every thread on the route; `page`
- * is supplied per-request by the infinite query.
+ * needle — a substring over record text, across every thread on the route;
+ * `cursor` is the prior page's `next_cursor`, absent for the first page.
  */
 export interface ConversationMessageSearchQuery {
   readonly routeName: string;
   readonly q: string;
-  readonly page: number;
+  readonly cursor?: string;
   readonly pageSize: number;
 }
 
@@ -97,6 +99,22 @@ function conversationRouteMethods(t: Transport) {
           method: 'DELETE',
         },
       ),
+    shareRoute: (routeName: string, body: ShareRequest) =>
+      req(
+        buildPath(apiRoutes.post_api_conversations_route_name_share.path, {
+          route_name: routeName,
+        }),
+        sharedRecord,
+        { method: 'POST', body },
+      ),
+    unshareRoute: (routeName: string) =>
+      req(
+        buildPath(apiRoutes.post_api_conversations_route_name_unshare.path, {
+          route_name: routeName,
+        }),
+        sharedRecord,
+        { method: 'POST' },
+      ),
   };
 }
 
@@ -104,11 +122,12 @@ function conversationRouteMethods(t: Transport) {
 function conversationThreadMethods(t: Transport) {
   const { req } = t;
   return {
-    // One route's threads, newest activity first. Admin-only server-side: a
-    // listing spans every caller on the route, so a scoped session gets a 403.
+    // One route's threads, newest activity first, read by the route's owner and
+    // those it is shared with; a route out of reach is the route's own 404.
+    // `cursor` is the prior page's `next_cursor`, absent for the first page.
     listConversationThreads: (
       routeName: string,
-      page: number,
+      cursor: string | undefined,
       pageSize: number,
       filters: ConversationThreadFilters = {},
       signal?: AbortSignal,
@@ -120,10 +139,11 @@ function conversationThreadMethods(t: Transport) {
         s.conversationThreadsPage,
         {
           signal,
-          query: { page, pageSize, status: filters.status, address: filters.address },
+          query: { cursor, page_size: pageSize, status: filters.status, address: filters.address },
         },
       ),
-    // One thread's transcript, caller-scoped, read in the asked-for direction.
+    // One thread's transcript, read in the asked-for direction: whole records for
+    // the route's owner, the caller projection for every other reader.
     // The `thread_id` rides the QUERY STRING, never the path: it embeds the api
     // door's `{principal}/{end user}` address with the principal already
     // percent-encoded, which a path segment would have to encode a second time
@@ -139,23 +159,23 @@ function conversationThreadMethods(t: Transport) {
           signal,
           query: {
             thread_id: query.threadId,
-            page: query.page,
-            pageSize: query.pageSize,
+            cursor: query.cursor,
+            page_size: query.pageSize,
             order: query.order,
             q: query.q,
           },
         },
       ),
     // Search every record on a route by text, across threads, newest first. The
-    // needle rides the QUERY (`q`); paging is the infinite query's own window. The
-    // page's `truncated` flag says the match set outran the door's scan cap.
+    // needle rides the QUERY (`q`). The page's `truncated` flag says the match set
+    // outran the door's scan cap.
     searchConversationMessages: (query: ConversationMessageSearchQuery, signal?: AbortSignal) =>
       req(
         buildPath(apiRoutes.get_api_conversations_route_name_messages_search.path, {
           route_name: query.routeName,
         }),
         s.conversationMessageSearchPage,
-        { signal, query: { q: query.q, page: query.page, pageSize: query.pageSize } },
+        { signal, query: { q: query.q, cursor: query.cursor, page_size: query.pageSize } },
       ),
     // Send a human message into a thread. The `thread_id` rides the BODY (a POST,
     // never a path segment) — same encode-once reasoning as the transcript read.
@@ -240,12 +260,12 @@ function conversationConfigMethods(t: Transport) {
   };
 }
 
-/** Admin/GDPR doors: failed-message audit and destructive thread/person erasure. */
-function conversationAdminMethods(t: Transport) {
+/** Failed-message audit and the destructive thread/person erasure (GDPR) doors. */
+function conversationFailureAndErasureMethods(t: Transport) {
   const { req } = t;
   return {
-    // Every answer record whose delivery ended `failed`, across every route and
-    // caller. Admin-only server-side; not a paged window (returns `{items, total}`).
+    // Every answer record whose delivery ended `failed` on the routes the session
+    // reads; not a paged window (returns `{items, total}`).
     listFailedConversationMessages: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_conversations_messages_failed.path, s.conversationFailedMessages, {
         signal,
@@ -254,8 +274,14 @@ function conversationAdminMethods(t: Transport) {
     // thread indexes. The `thread_id` rides the QUERY value, encoded once — it embeds
     // the api door's percent-encoded `{principal}/{end user}` address, which a path
     // segment would encode a second time. `removed` counts the records this call
-    // cleared; a valid id on its own route always succeeds, never a 404.
-    deleteConversationThread: (routeName: string, threadId: string) =>
+    // cleared; a valid id on its own route always succeeds, never a 404. Where the thread's
+    // address goes to a session, the delete is that session's close: `force` closes it
+    // through a running or waiting turn and open work, which the plain delete refuses `409`.
+    deleteConversationThread: (
+      routeName: string,
+      threadId: string,
+      options: { readonly force?: boolean } = {},
+    ) =>
       req(
         buildPath(apiRoutes.delete_api_conversations_route_name_thread.path, {
           route_name: routeName,
@@ -263,7 +289,7 @@ function conversationAdminMethods(t: Transport) {
         s.conversationThreadDeleted,
         {
           method: 'DELETE',
-          query: { thread_id: threadId },
+          query: { thread_id: threadId, ...(options.force === true ? { force: 'true' } : {}) },
         },
       ),
     // Erase a LINKED person ENTIRELY (GDPR, wide blast radius): its aggregated thread
@@ -287,9 +313,9 @@ function conversationAdminMethods(t: Transport) {
 export function conversationsClient(t: Transport) {
   // Declaration emit prepends each spread group's members, so the groups are
   // spread in reverse of their public order to keep the surface route → thread
-  // → config → admin.
+  // → config → failure and erasure.
   return {
-    ...conversationAdminMethods(t),
+    ...conversationFailureAndErasureMethods(t),
     ...conversationConfigMethods(t),
     ...conversationThreadMethods(t),
     ...conversationRouteMethods(t),

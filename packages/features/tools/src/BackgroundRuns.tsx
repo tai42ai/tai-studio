@@ -36,6 +36,7 @@ import {
   Skeleton,
   Spinner,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { type Query, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -110,20 +111,28 @@ function RunDetail({ runId }: { readonly runId: string }): ReactNode {
         ? false
         : POLL_INTERVAL_MS,
   });
+  // An answer the client refused keeps its own state; any other failed poll is the page's
+  // line over the record already shown.
+  const unreadable = query.isError && refusedParkAnswer(query.error) ? query.error : null;
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && unreadable === null,
+    error: query.error,
+    refetch: query.refetch,
+  });
 
   if (query.isPending) {
     return <Skeleton height={80} />;
   }
-  if (query.isError) {
-    if (refusedParkAnswer(query.error)) {
-      return (
-        <UnreadableAnswer
-          message={UNREADABLE_PARKED_ANSWER}
-          error={query.error}
-          testId="tool-run-answer-unreadable"
-        />
-      );
-    }
+  if (unreadable !== null) {
+    return (
+      <UnreadableAnswer
+        message={UNREADABLE_PARKED_ANSWER}
+        error={unreadable}
+        testId="tool-run-answer-unreadable"
+      />
+    );
+  }
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -155,10 +164,13 @@ function RunDetail({ runId }: { readonly runId: string }): ReactNode {
 export function BackgroundRuns({
   toolName,
   activeRunId,
+  canStart,
 }: {
   readonly toolName: string;
   /** The most recently submitted run — auto-selected so its poll shows at once. */
   readonly activeRunId?: string;
+  /** Whether the host offers Run in background. */
+  readonly canStart: boolean;
 }): ReactNode {
   const api = useApi();
   const [selectedRunId, setSelectedRunId] = useState<string | undefined>(activeRunId);
@@ -178,6 +190,7 @@ export function BackgroundRuns({
     refetchInterval: (q: Query<ToolRunListItem[]>) =>
       q.state.data?.some((run) => !isTerminalRunStatus(run.status)) ? POLL_INTERVAL_MS : false,
   });
+  useRegisterRefreshableRead(recent);
 
   return (
     <section className="tai-stack" data-testid="background-runs">
@@ -187,12 +200,14 @@ export function BackgroundRuns({
         <h3 className="tai-card-title">Recent background runs</h3>
         {recent.isPending ? (
           <Skeleton height={60} />
-        ) : recent.isError ? (
+        ) : recent.isLoadingError ? (
           <ErrorState message={errorMessage(recent.error)} onRetry={() => void recent.refetch()} />
         ) : recent.data.length === 0 ? (
           <EmptyState
             title="No background runs yet"
-            description="Run this tool in the background to see its runs here."
+            description={
+              canStart ? 'Run this tool in the background to see its runs here.' : undefined
+            }
           />
         ) : (
           <div className="tai-stack tai-stack-2">

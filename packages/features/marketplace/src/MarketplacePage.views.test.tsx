@@ -13,10 +13,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { InstalledTab } from './InstalledTab';
 import { MarketplacePage } from './MarketplacePage';
 import {
   browseReads,
+  InstalledTabOnPage,
   renderWithProviders,
   searchPage,
   searchRow,
@@ -137,7 +137,7 @@ function installedReads(plugins: MarketplaceInstalledPlugin[]): StubApiClient {
 describe('Marketplace Installed — list/card switch', () => {
   it('opens on the table and switches to a card per installed plugin', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<InstalledTab search={{}} />, {
+    renderWithProviders(<InstalledTabOnPage search={{}} />, {
       client: installedReads([
         installedRow({}),
         installedRow({ ref: 'acme/relay', latest: '2.0.0', update_available: true }),
@@ -160,13 +160,13 @@ describe('Marketplace Installed — list/card switch', () => {
 
   it('remembers the card choice and opens the detail from a card body', async () => {
     const user = userEvent.setup();
-    const first = renderWithProviders(<InstalledTab search={{}} />, {
+    const first = renderWithProviders(<InstalledTabOnPage search={{}} />, {
       client: installedReads([installedRow({})]),
     });
     await user.click(await screen.findByRole('radio', { name: 'Card view' }));
     first.unmount();
 
-    const { navigate } = renderWithProviders(<InstalledTab search={{ tab: 'installed' }} />, {
+    const { navigate } = renderWithProviders(<InstalledTabOnPage search={{ tab: 'installed' }} />, {
       client: installedReads([installedRow({})]),
     });
     const grid = await screen.findByRole('list', { name: 'Installed plugins' });

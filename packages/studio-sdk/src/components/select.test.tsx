@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -9,6 +9,19 @@ const OPTIONS = [
   { value: '1', label: 'One' },
   { value: '2', label: 'Two' },
 ];
+
+/** A controlled select inside a form, where Radix mirrors it into a native select. */
+function selectInForm(
+  value: string,
+  options: SelectProps['options'],
+  onValueChange: (value: string) => void,
+) {
+  return (
+    <form>
+      <Select value={value} options={options} onValueChange={onValueChange} />
+    </form>
+  );
+}
 
 describe('Select', () => {
   it('renders a combobox showing the placeholder', () => {
@@ -172,5 +185,70 @@ describe('Select', () => {
     expect(screen.getByRole('combobox')).toHaveAccessibleDescription(
       'Only some sorts apply. Orders the list.',
     );
+  });
+
+  it('inside a form, a value whose option arrives in the same render is not reported as an empty choice', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    rerender(selectInForm('3', [...OPTIONS, { value: '3', label: 'Three' }], onValueChange));
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Three');
+  });
+
+  it('inside a form, a value whose option arrives in a later render is not reported as an empty choice', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    rerender(selectInForm('3', OPTIONS, onValueChange));
+    rerender(selectInForm('3', [...OPTIONS, { value: '3', label: 'Three' }], onValueChange));
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Three');
+  });
+
+  it('keeps its trigger across a change to an option it already has', () => {
+    const onValueChange = vi.fn();
+    const { rerender } = render(selectInForm('1', OPTIONS, onValueChange));
+    const trigger = screen.getByRole('combobox');
+    rerender(selectInForm('2', OPTIONS, onValueChange));
+
+    // The same element, so a person's pick leaves the focus where it was.
+    expect(screen.getByRole('combobox')).toBe(trigger);
+    expect(trigger).toHaveTextContent('Two');
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it('takes no press in a disabled fieldset, and opens again once it is enabled', () => {
+    const form = (held: boolean) => (
+      <fieldset disabled={held}>
+        <Select options={OPTIONS} />
+      </fieldset>
+    );
+    const { rerender } = render(form(true));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    rerender(form(false));
+    fireEvent.pointerDown(screen.getByRole('combobox'), { button: 0, pointerType: 'mouse' });
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('leaving the page with its list open, puts the focus on the nearest block still there', async () => {
+    const list = (shown: boolean) => (
+      <ul aria-label="Accounts">
+        {shown ? (
+          <li>
+            <Select options={OPTIONS} />
+          </li>
+        ) : null}
+      </ul>
+    );
+    const { rerender } = render(list(true));
+    await userEvent.setup().click(screen.getByRole('combobox'));
+    expect(screen.getByRole('listbox')).toContainElement(document.activeElement as HTMLElement);
+    rerender(list(false));
+    await waitFor(() => {
+      expect(screen.getByRole('list', { name: 'Accounts' })).toHaveFocus();
+    });
   });
 });

@@ -1,21 +1,28 @@
 /**
- * Assemble the register body from the form's raw field values. Parses the
- * `tool_kwargs` textarea and validates the optional subject; a bad value returns a
- * field-scoped error rather than a thrown exception, so the form can place the
- * message under the offending control and fire no request. An untouched subject is
- * omitted; a partially-filled one is refused loudly.
+ * Assemble the register body from the form's raw field values. The body carries the target
+ * kind's own members alone: a tool target its `tool_kwargs` and four door-contract jqs, an
+ * agent or a session target its `input` (blank sends none) and start expression; what was
+ * typed under another kind is not sent. Parses the kind's JSON field and validates the
+ * optional subject; a bad value returns a field-scoped error rather than a thrown exception,
+ * so the form can place the message under the offending control and fire no request. An
+ * untouched subject is omitted; a partially-filled one is refused loudly.
  */
 import type { HookRegister, HookSubject, StateBinding, TemplatedText } from '@tai42/api-client';
-import { errorMessage } from '@tai42/studio-sdk';
+import { errorMessage, parseSessionInput, type TargetKind } from '@tai42/studio-sdk';
 
 import { parseJsonObject } from './jsonObjectField';
 
 export interface HookFormValues {
   readonly name: string;
   readonly topic: string;
-  readonly tool: string;
-  readonly executionKey: string;
+  readonly targetKind: TargetKind;
+  readonly targetName: string;
+  /** The key the hook runs as; `undefined` sends none, and the hook runs as its owner. */
+  readonly executionKey: string | undefined;
+  /** A tool target's arguments, as typed. */
   readonly toolKwargs: string;
+  /** An agent or a session target's input, as typed. */
+  readonly input: string;
   readonly subjectTarget: string;
   readonly subjectKind: string;
   readonly subjectKeyExpr: TemplatedText | null;
@@ -24,12 +31,22 @@ export interface HookFormValues {
   readonly cancelExpr: TemplatedText | null;
   readonly resumeExpr: TemplatedText | null;
   readonly extrasExpr: TemplatedText | null;
+  /** An agent or a session target's start expression. */
+  readonly sessionStartExpr: TemplatedText | null;
   readonly stateBinding: StateBinding | null;
 }
 
 export type HookParamsResult =
   | { readonly ok: true; readonly params: HookRegister }
-  | { readonly ok: false; readonly field: 'kwargs' | 'subject'; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly field: 'kwargs' | 'input' | 'subject';
+      readonly message: string;
+    };
+
+type FireMembers =
+  | { readonly ok: true; readonly members: Partial<HookRegister> }
+  | { readonly ok: false; readonly field: 'kwargs' | 'input'; readonly message: string };
 
 /** A subject is present when any of its three inputs is non-blank. */
 function subjectTouched(values: HookFormValues): boolean {
@@ -55,13 +72,34 @@ function resolveSubject(values: HookFormValues): HookSubject | null | { readonly
   };
 }
 
-export function buildHookParams(values: HookFormValues): HookParamsResult {
-  let toolKwargs: Record<string, unknown>;
-  try {
-    toolKwargs = parseJsonObject(values.toolKwargs, 'tool_kwargs') ?? {};
-  } catch (error) {
-    return { ok: false, field: 'kwargs', message: errorMessage(error) };
+/** The members each fire carries for the target's kind. */
+function fireMembers(values: HookFormValues): FireMembers {
+  if (values.targetKind === 'tool') {
+    let toolKwargs: Record<string, unknown>;
+    try {
+      toolKwargs = parseJsonObject(values.toolKwargs, 'tool_kwargs') ?? {};
+    } catch (error) {
+      return { ok: false, field: 'kwargs', message: errorMessage(error) };
+    }
+    return {
+      ok: true,
+      members: {
+        tool_kwargs: toolKwargs,
+        start_expr: values.startExpr,
+        cancel_expr: values.cancelExpr,
+        resume_expr: values.resumeExpr,
+        extras_expr: values.extrasExpr,
+      },
+    };
   }
+  const input = parseSessionInput(values.input, { required: false });
+  if (!input.ok) return { ok: false, field: 'input', message: input.message };
+  return { ok: true, members: { input: input.input, start_expr: values.sessionStartExpr } };
+}
+
+export function buildHookParams(values: HookFormValues): HookParamsResult {
+  const fire = fireMembers(values);
+  if (!fire.ok) return fire;
 
   const subject = resolveSubject(values);
   if (subject !== null && 'message' in subject) {
@@ -73,15 +111,12 @@ export function buildHookParams(values: HookFormValues): HookParamsResult {
     params: {
       name: values.name.trim(),
       topic: values.topic.trim(),
-      tool: values.tool.trim(),
-      execution_key: values.executionKey,
-      tool_kwargs: toolKwargs,
+      target_kind: values.targetKind,
+      target_name: values.targetName,
+      ...(values.executionKey !== undefined ? { runs_as: values.executionKey } : {}),
+      ...fire.members,
       subject,
       condition: values.condition,
-      start_expr: values.startExpr,
-      cancel_expr: values.cancelExpr,
-      resume_expr: values.resumeExpr,
-      extras_expr: values.extrasExpr,
       state_binding: values.stateBinding,
     },
   };

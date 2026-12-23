@@ -10,19 +10,20 @@
  * business scenario. It exercises the tai42 state-template + door `state_binding`
  * surfaces: born-red until the composed backend serves them, green once it does.
  */
-import { type APIRequestContext, expect, type Page, request as apiRequest } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
-import { BASE_URL } from '../playwright.config';
-import { API_KEY, gone, ok, seedCredential } from './helpers';
+import { bootApi } from './boot-api';
+import { ok, seedCredential } from './helpers';
+import { removeStateFixtures } from './state-fixtures';
 
-needs('kind:states', 'kind:studio_plugins:reference_plugin', 'mutable', 'setting:presets');
-
-const STATE = 'counters';
-const TEMPLATE = 'tally';
+/** This run's own names, so a record the stack already holds is never written over. */
+const STAMP = String(Date.now());
+const STATE = `e2e-counters-${STAMP}`;
+const TEMPLATE = `e2e-tally-${STAMP}`;
 const BASE_TOOL = 'studio_demo_echo';
-const PRESET = `tally-${String(Date.now())}`;
-const PRESET_DEFAULT = `tally-default-${String(Date.now())}`;
+const PRESET = `tally-${STAMP}`;
+const PRESET_DEFAULT = `tally-default-${STAMP}`;
 
 async function seedBindingFixture(api: APIRequestContext): Promise<void> {
   await ok(
@@ -40,7 +41,7 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     'declare state',
   );
   await ok(
-    await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
+    await api.put(`/api/state-templates/${TEMPLATE}`, {
       data: {
         document: {
           kind: 'state-template',
@@ -79,10 +80,6 @@ async function seedBindingFixture(api: APIRequestContext): Promise<void> {
     }),
     'upload template document',
   );
-  await gone(
-    await api.delete(`/api/states/${STATE}/attachments/${TEMPLATE}`),
-    'detach the template',
-  );
   await ok(
     await api.put(`/api/states/${STATE}/attachments/${TEMPLATE}`, {
       data: { path: [], parameters: {}, declarations: {} },
@@ -120,12 +117,16 @@ async function fillSubject(page: Page, expr: string): Promise<void> {
   await field.getByRole('textbox').first().fill(expr);
 }
 
-test.describe('state binding on a door form (composed path)', () => {
+const declared = needs(
+  'kind:states',
+  'kind:studio_plugins:reference_plugin',
+  'kind:versioning',
+  'mutable',
+);
+
+test.describe('state binding on a door form (composed path)', { tag: declared }, () => {
   test('authors a binding + adapter on the preset door and persists it', async ({ page }) => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
+    const api = await bootApi();
     try {
       await seedBindingFixture(api);
 
@@ -209,7 +210,7 @@ test.describe('state binding on a door form (composed path)', () => {
       expect(attach.updates[0]?.adapter).toEqual({ content: '{ total: (.total) }' });
       expect(attach.updates[0]?.on).toBe('outcome');
     } finally {
-      await gone(await api.delete(`/api/presets/${PRESET}`), 'remove the preset');
+      await removeStateFixtures(api, { state: STATE, template: TEMPLATE, preset: PRESET });
       await api.dispose();
     }
   });
@@ -217,10 +218,7 @@ test.describe('state binding on a door form (composed path)', () => {
   test('persists the shown default adapter when the operator never touches the mapping row', async ({
     page,
   }) => {
-    const api = await apiRequest.newContext({
-      baseURL: BASE_URL,
-      extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-    });
+    const api = await bootApi();
     try {
       await seedBindingFixture(api);
 
@@ -274,10 +272,11 @@ test.describe('state binding on a door form (composed path)', () => {
       // failed the platform's save-time compile check and left no persisted binding.
       expect(update?.adapter).toEqual({ content: '{ total: (.) }' });
     } finally {
-      await gone(
-        await api.delete(`/api/presets/${PRESET_DEFAULT}`),
-        'remove the default-adapter preset',
-      );
+      await removeStateFixtures(api, {
+        state: STATE,
+        template: TEMPLATE,
+        preset: PRESET_DEFAULT,
+      });
       await api.dispose();
     }
   });

@@ -6,8 +6,10 @@
  * invalidation), the loud invalid-JSON field error, the fire-path authorization
  * choices and the server's typed bind refusals, and delete behind a confirm dialog.
  */
-import { ApiError } from '@tai42/api-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { ApiError, apiRoutes } from '@tai42/api-client';
+import { deferred } from '@tai42/studio-sdk/testing';
+import { cancelDialog, heldWrite, refocusWindow } from '@tai42/test-support';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +23,9 @@ import {
   openSelect,
   pickTool,
   renderWithProviders,
+  scopedProjection,
   type StubApiClient,
+  triggerLink,
 } from './test-utils';
 
 /** Fill every field a registration requires: name, topic, tool, execution key. */
@@ -35,7 +39,7 @@ async function fillRegisterRequired(
     topic,
   );
   await pickTool(user, tool);
-  await openSelect(user, 'Execution key');
+  await openSelect(user, 'Runs as');
   await user.click(await screen.findByRole('option', { name: /svc-events/ }));
 }
 
@@ -49,7 +53,8 @@ describe('HooksPage — list', () => {
           hook({
             name: 'notify-event',
             topic: 'events.created',
-            tool: 'slack.post_message',
+            target_kind: 'tool',
+            target_name: 'slack.post_message',
             condition: { content: 'amount > 100' },
             start_expr: { id: 'shape.summary' },
           }),
@@ -88,7 +93,7 @@ describe('HooksPage — list', () => {
           hook({
             name: 'keyed-hook',
             topic: 'events.created',
-            execution_key: 'svc-least-privilege',
+            runs_as: 'svc-least-privilege',
           }),
         ],
         total: 1,
@@ -117,10 +122,11 @@ describe('HooksPage — list', () => {
     expect(headers.map((h) => h.textContent)).toEqual([
       'Name',
       'Topic',
-      'Tool',
+      'Target',
       'Runs as',
       'Trigger auth',
       'Gates',
+      'Visibility',
       '',
     ]);
   });
@@ -174,6 +180,31 @@ describe('HooksPage — list', () => {
   });
 });
 
+describe('HooksPage — a failed re-read', () => {
+  it("keeps the hooks and says it on the page's one line, under its header", async () => {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHookVerifiers: vi.fn().mockResolvedValue([]),
+      listHooks: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [hook({ name: 'greet' })], total: 1 })
+        .mockRejectedValue(new ApiError('hooks down', 502)),
+    };
+    renderWithProviders(<HooksPage search={{}} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+    expect(await screen.findByText('greet')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText('Could not refresh hooks: hooks down');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Hooks' });
+    expect(heading.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText(/^Could not refresh/)).toHaveLength(1);
+    expect(screen.getByText('greet')).toBeInTheDocument();
+    expect(screen.queryByText(/Overwrite detection is/)).toBeNull();
+  });
+});
+
 describe('HooksPage — topic filter', () => {
   it('refetches with the entered topic as the listHooks argument', async () => {
     const user = userEvent.setup({ delay: null });
@@ -219,15 +250,16 @@ describe('HooksPage — register', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), '{{"channel": "ops"}');
+    await user.type(screen.getByLabelText('Tool arguments'), '{{"channel": "ops"}');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledWith({
         name: 'greet',
         topic: 'events.created',
-        tool: 'notify',
-        execution_key: 'svc-events',
+        target_kind: 'tool',
+        target_name: 'notify',
+        runs_as: 'svc-events',
         tool_kwargs: { channel: 'ops' },
         subject: null,
         condition: null,
@@ -244,7 +276,7 @@ describe('HooksPage — register', () => {
     });
   });
 
-  it('disables Register while the POST is IN FLIGHT, so a double click cannot register twice', async () => {
+  it('holds Register while the POST is IN FLIGHT, so a double click cannot register twice', async () => {
     const user = userEvent.setup({ delay: null });
     const registerHook = vi.fn().mockReturnValue(new Promise(() => undefined));
     const client: StubApiClient = {
@@ -264,7 +296,7 @@ describe('HooksPage — register', () => {
     const submit = screen.getByRole('button', { name: 'Register' });
     await user.click(submit);
 
-    await waitFor(() => expect(submit).toBeDisabled());
+    await waitFor(() => expect(submit).toHaveAttribute('aria-disabled', 'true'));
     await user.click(submit);
     expect(registerHook).toHaveBeenCalledTimes(1);
   });
@@ -285,7 +317,7 @@ describe('HooksPage — register', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), 'not json');
+    await user.type(screen.getByLabelText('Tool arguments'), 'not json');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
@@ -309,7 +341,7 @@ describe('HooksPage — register', () => {
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
     // Valid JSON, but a string literal — not the required JSON object.
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), '"x"');
+    await user.type(screen.getByLabelText('Tool arguments'), '"x"');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
     expect(await screen.findByText(/tool_kwargs must be a JSON object\./)).toBeInTheDocument();
@@ -360,7 +392,6 @@ describe('HooksPage — register', () => {
     expect(await screen.findByText('A name is required.')).toBeInTheDocument();
     expect(screen.getByText('A topic is required.')).toBeInTheDocument();
     expect(screen.getByText('A tool is required.')).toBeInTheDocument();
-    expect(screen.getByText('An execution key is required.')).toBeInTheDocument();
     expect(registerHook).toHaveBeenCalledTimes(0);
   });
 });
@@ -378,7 +409,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
       projection: accountSessionProjection(),
     });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(
       await screen.findByRole('option', { name: 'svc-events — Event service key · kf-9f2c1d' }),
     ).toBeInTheDocument();
@@ -386,7 +417,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
 
   it("surfaces the server's pass-role refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
-    const message = 'execution_key svc-events is not yours to delegate';
+    const message = 'runs_as svc-events is not yours to delegate';
     const registerHook = vi.fn().mockRejectedValue(new ApiError(message, 403, 'pass_role'));
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
@@ -409,10 +440,10 @@ describe('HooksPage — register: execution key + trigger auth', () => {
   it("surfaces the server's token-free-evaluable refusal VERBATIM", async () => {
     const user = userEvent.setup({ delay: null });
     const message =
-      'execution_key svc-events has a request-context-conditional policy and cannot be bound';
+      'runs_as svc-events has a request-context-conditional policy and cannot be bound';
     const registerHook = vi
       .fn()
-      .mockRejectedValue(new ApiError(message, 400, 'execution_key_not_token_free'));
+      .mockRejectedValue(new ApiError(message, 400, 'runs_as_not_token_free'));
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
@@ -454,9 +485,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     });
     // A privileged key must NOT carry into the next registration.
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Execution key' })).toHaveTextContent(
-        'Select an execution key',
-      );
+      expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent('Select a key');
     });
   });
 
@@ -471,8 +500,7 @@ describe('HooksPage — register: execution key + trigger auth', () => {
       projection: accountSessionProjection(),
     });
 
-    await screen.findByRole('combobox', { name: 'Execution key' });
-    expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
+    await screen.findByRole('combobox', { name: 'Runs as' });
     expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
   });
 
@@ -500,7 +528,6 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     // The form blanks itself; it must not then paint the blank fields red.
     await waitFor(() => {
       expect(screen.queryByText('A name is required.')).not.toBeInTheDocument();
-      expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
     });
   });
 
@@ -520,12 +547,12 @@ describe('HooksPage — register: execution key + trigger auth', () => {
 
     await screen.findByText('No hooks registered');
     await fillRegisterRequired(user);
-    await user.type(screen.getByLabelText('Tool kwargs (JSON)'), 'not json');
+    await user.type(screen.getByLabelText('Tool arguments'), 'not json');
     await user.click(screen.getByRole('button', { name: 'Register' }));
     expect(await screen.findByText(/Invalid JSON/)).toBeInTheDocument();
 
     // Blanking the name makes the guard return early — only the per-submit reset clears it.
-    await user.clear(screen.getByLabelText('Tool kwargs (JSON)'));
+    await user.clear(screen.getByLabelText('Tool arguments'));
     await user.clear(screen.getByLabelText('Name'));
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
@@ -534,9 +561,14 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     expect(registerHook).not.toHaveBeenCalled();
   });
 
-  it('blocks submit when every field but the execution key is filled', async () => {
+  it("sends a register with every field but the execution key, and shows the server's refusal under the picker", async () => {
     const user = userEvent.setup({ delay: null });
-    const registerHook = vi.fn();
+    const refusal = 'a hook needs a key to run as: set runs_as';
+    const registerHook = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'runs_as' }),
+      );
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
@@ -557,8 +589,15 @@ describe('HooksPage — register: execution key + trigger auth', () => {
     await pickTool(user, 'notify');
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
-    expect(await screen.findByText('An execution key is required.')).toBeInTheDocument();
-    expect(registerHook).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledOnce();
+    });
+    expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveAccessibleDescription(
+      expect.stringContaining(refusal) as string,
+    );
+    expect(screen.getAllByText(refusal)).toHaveLength(1);
   });
 
   it('keeps Register out of reach while the key list loads', async () => {
@@ -656,16 +695,16 @@ describe('HooksPage — the dialog opened over the register form', () => {
       projection: fullProjection(),
     });
 
-    // Both forms mount an "Execution key" picker; the modal hides the background one.
-    expect(await screen.findByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    // Both forms mount an "Runs as" picker; the modal hides the background one.
+    expect(await screen.findByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     // The button rides the capability projection (a separate async from the picker's
     // key list), so await it — the combobox resolving does not mean it is present yet.
     await user.click(await screen.findByRole('button', { name: 'Create trigger link' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('combobox', { name: 'Execution key' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Register hook' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('combobox', { name: 'Execution key' })).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: 'Runs as' })).toHaveLength(1);
 
     // Both pickers observe ONE api-key cache entry — the entry, not the call count.
     expect(queryClient.getQueryCache().findAll({ queryKey: ['auth-tokens-payload'] })).toHaveLength(
@@ -716,6 +755,16 @@ describe('HooksPage — topic verifiers', () => {
   });
 });
 
+/** A session that binds and unbinds topic verifiers, and nothing else. */
+const TOPIC_BINDER = scopedProjection({
+  routes: [
+    {
+      path: apiRoutes.put_api_hooks_topics_topic_verifier.path,
+      methods: ['PUT', 'DELETE'],
+    },
+  ],
+});
+
 describe('HooksPage — bind topic verifier', () => {
   it('feeds the verifier picker from listHookVerifiers and binds with the parsed body', async () => {
     const user = userEvent.setup({ delay: null });
@@ -732,11 +781,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -774,11 +825,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -802,7 +855,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     expect(await screen.findByText('No webhook verifiers registered.')).toBeInTheDocument();
@@ -819,7 +872,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     expect(await screen.findByText('verifiers boom')).toBeInTheDocument();
@@ -839,7 +892,7 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await screen.findByRole('button', { name: 'Bind verifier' });
@@ -863,11 +916,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -894,11 +949,13 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     await openSelect(user, 'Verifier');
@@ -906,6 +963,38 @@ describe('HooksPage — bind topic verifier', () => {
     await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
 
     expect(await screen.findByText('unknown webhook verifier: shared_secret')).toBeInTheDocument();
+  });
+
+  it('after a refused bind, a bind blocked by malformed config shows the config error and no refusal', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = 'unknown webhook verifier: shared_secret';
+    const setTopicVerifier = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, topic_verifiers: {} }),
+      listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+      setTopicVerifier,
+    };
+    renderWithProviders(<HooksPage search={{}} />, {
+      client,
+      projection: TOPIC_BINDER,
+    });
+
+    const form = await screen.findByRole('form', { name: 'Bind topic verifier' });
+    await user.type(within(form).getByLabelText('Topic'), 'events.created');
+    await openSelect(user, 'Verifier');
+    await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
+    await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Config (JSON)'), 'not json');
+    await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
+
+    expect(screen.getByLabelText('Config (JSON)')).toHaveAccessibleDescription(
+      expect.stringContaining('Invalid JSON') as string,
+    );
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+    expect(setTopicVerifier).toHaveBeenCalledOnce();
   });
 
   it('shows the binding a re-bind will replace on an already-bound topic', async () => {
@@ -923,12 +1012,14 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await screen.findByRole('button', { name: 'Bind verifier' });
     await user.type(
-      within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText('Topic'),
+      within(await screen.findByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
+        'Topic',
+      ),
       'events.created',
     );
     expect(await screen.findByText(/Replaces the current/)).toBeInTheDocument();
@@ -943,12 +1034,12 @@ describe('HooksPage — bind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
-    const topic = within(screen.getByRole('form', { name: 'Bind topic verifier' })).getByLabelText(
-      'Topic',
-    );
+    const topic = within(
+      await screen.findByRole('form', { name: 'Bind topic verifier' }),
+    ).getByLabelText('Topic');
     await user.type(topic, 'constructor');
 
     expect(topic).toHaveValue('constructor');
@@ -976,7 +1067,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1011,7 +1102,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1042,7 +1133,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     await user.click(
@@ -1078,7 +1169,7 @@ describe('HooksPage — unbind topic verifier', () => {
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
-      projection: accountSessionProjection(),
+      projection: TOPIC_BINDER,
     });
 
     // Topic A: open the confirm, unbind, and it fails loudly.
@@ -1093,10 +1184,7 @@ describe('HooksPage — unbind topic verifier', () => {
     expect(await screen.findByText('unbind of events.created is forbidden')).toBeInTheDocument();
 
     // Cancel A's dialog.
-    await user.click(within(dialogA).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
+    await cancelDialog(dialogA);
 
     // Topic B: opening the confirm must reset the mutation — A's stale error must NOT
     // leak into the freshly-opened dialog before any action is taken.
@@ -1134,5 +1222,266 @@ describe('HooksPage — delete', () => {
     await waitFor(() => {
       expect(unregisterHook).toHaveBeenCalledWith('notify-event');
     });
+  });
+});
+
+describe('HooksPage — a share refused after its dialog is gone', () => {
+  it("a hook's share cancelled then refused shows the refusal under the page's header", async () => {
+    const refused = deferred<never>();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue([]),
+        listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'mine' })], total: 1 }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        shareHook: vi.fn(() => refused.promise),
+      },
+      projection: accountSessionProjection(),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share hook mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Share mine' })).toBeNull();
+
+    refused.reject(new ApiError('sharing is off', 403));
+    expect(
+      await screen.findByText('Could not share hook mine: sharing is off'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('a write that ends after its dialog was cancelled', () => {
+  function renderPage(overrides: StubApiClient) {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+      listHooks: vi.fn().mockResolvedValue({
+        items: [
+          hook({
+            name: 'first',
+            owner: 'u-test',
+            target_kind: 'tool',
+            target_name: 't',
+            runs_as: 'svc-events',
+          }),
+          hook({
+            name: 'second',
+            owner: 'u-test',
+            target_kind: 'tool',
+            target_name: 't',
+            runs_as: 'svc-events',
+          }),
+        ],
+        total: 2,
+        topic_verifiers: {
+          'events.created': { verifier: 'shared_secret', config: {} },
+          'events.closed': { verifier: 'shared_secret', config: {} },
+        },
+      }),
+      listTriggerLinks: vi.fn().mockResolvedValue({
+        items: [triggerLink({ name: 'wall-poster' }), triggerLink({ name: 'door-card' })],
+        total: 2,
+      }),
+      ...overrides,
+    };
+    renderWithProviders(<HooksPage search={{}} />, { client, projection: fullProjection() });
+    return userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+  }
+
+  /** Opens `opener`'s dialog, presses `confirm` in it, then cancels it. */
+  async function confirmThenCancel(
+    user: ReturnType<typeof userEvent.setup>,
+    opener: string,
+    confirm: string,
+  ): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: opener }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: confirm })).toBeEnabled();
+    });
+    await user.click(within(dialog).getByRole('button', { name: confirm }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  }
+
+  it('a delete leaves the confirm opened since', async () => {
+    const remove = heldWrite();
+    const user = renderPage({ unregisterHook: remove.write });
+    await confirmThenCancel(user, 'Delete hook first', 'Delete hook');
+    await user.click(screen.getByRole('button', { name: 'Delete hook second' }));
+
+    await remove.land({ removed: true });
+    expect(screen.getByRole('dialog', { name: 'Delete hook' })).toHaveTextContent('second');
+  });
+
+  it('a save leaves the edit dialog opened since, and what is typed there', async () => {
+    const save = heldWrite();
+    const user = renderPage({ registerHook: save.write });
+    await confirmThenCancel(user, 'Edit hook first', 'Save changes');
+    await user.click(screen.getByRole('button', { name: 'Edit hook second' }));
+    const edit = within(screen.getByRole('dialog', { name: 'Edit hook' }));
+    await user.type(edit.getByLabelText('Topic'), '.typed');
+
+    await save.land({ registered: true, name: 'first' });
+    expect(edit.getByLabelText<HTMLInputElement>('Topic').value).toMatch(/\.typed$/);
+  });
+
+  it('an unbind leaves the confirm opened since', async () => {
+    const unbind = heldWrite();
+    const user = renderPage({ deleteTopicVerifier: unbind.write });
+    await confirmThenCancel(user, 'Unbind verifier from events.created', 'Unbind verifier');
+    await user.click(screen.getByRole('button', { name: 'Unbind verifier from events.closed' }));
+
+    await unbind.land({ removed: true, topic: 'events.created' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('events.closed');
+  });
+
+  it('a revoke leaves the confirm opened since', async () => {
+    const revoke = heldWrite();
+    const user = renderPage({ deleteTriggerLink: revoke.write });
+    await confirmThenCancel(user, 'Revoke trigger link wall-poster', 'Revoke link');
+    await user.click(screen.getByRole('button', { name: 'Revoke trigger link door-card' }));
+
+    await revoke.land({ removed: true, name: 'wall-poster' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('door-card');
+  });
+
+  it.each([
+    ['unregisterHook', 'Delete hook first', 'Delete hook', 'delete hook first'],
+    ['registerHook', 'Edit hook first', 'Save changes', 'save hook first'],
+    [
+      'deleteTopicVerifier',
+      'Unbind verifier from events.created',
+      'Unbind verifier',
+      'unbind the verifier from events.created',
+    ],
+    [
+      'deleteTriggerLink',
+      'Revoke trigger link wall-poster',
+      'Revoke link',
+      'revoke trigger link wall-poster',
+    ],
+  ])(
+    'a refused %s is said under the header until the next dialog opens',
+    async (route, opener, confirm, about) => {
+      const act = heldWrite();
+      const user = renderPage({ [route]: act.write });
+      await confirmThenCancel(user, opener, confirm);
+
+      await act.refuse(new ApiError('the store is read-only', 409));
+      expect(screen.getByText(`Could not ${about}: the store is read-only`)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: opener }));
+      expect(screen.queryByText(/the store is read-only/)).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe('HooksPage — a form after its write', () => {
+  async function sendHook() {
+    const user = userEvent.setup({ delay: null });
+    const register = heldWrite();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue([]),
+        listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+        registerHook: register.write,
+      },
+      projection: accountSessionProjection(),
+    });
+    await screen.findByText('No hooks registered');
+    await fillRegisterRequired(user);
+    const name = screen.getByLabelText('Name');
+    await user.type(name, '{Enter}');
+    expect(register.write).toHaveBeenCalledOnce();
+    return { user, write: register, field: name };
+  }
+
+  async function sendVerifier(typedTopic = 'events.created') {
+    const user = userEvent.setup({ delay: null });
+    const bind = heldWrite();
+    renderWithProviders(<HooksPage search={{}} />, {
+      client: {
+        listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+        listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+        listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, topic_verifiers: {} }),
+        setTopicVerifier: bind.write,
+      },
+      projection: TOPIC_BINDER,
+    });
+    const form = await screen.findByRole('form', { name: 'Bind topic verifier' });
+    const topic = within(form).getByLabelText('Topic');
+    await openSelect(user, 'Verifier');
+    await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
+    await user.type(topic, `${typedTopic}{Enter}`);
+    expect(bind.write).toHaveBeenCalledOnce();
+    return { user, write: bind, field: topic };
+  }
+
+  it('keeps the whole hook with an edit made since the press, and sends it again', async () => {
+    const { user, write, field } = await sendHook();
+    await user.type(field, 'x');
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('greetx');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent('svc-events');
+    await user.keyboard('{Enter}');
+    expect(write.write).toHaveBeenCalledTimes(2);
+    expect(write.write).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'greetx', topic: 'events.created', target_name: 'notify' }),
+    );
+  });
+
+  it('empties the hook it sent', async () => {
+    const { write, field } = await sendHook();
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('');
+  });
+
+  it('keeps the whole binding with an edit made since the press, and sends it again', async () => {
+    const { user, write, field } = await sendVerifier();
+    await user.type(field, 'x');
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('events.createdx');
+    expect(field).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Verifier' })).toHaveTextContent('shared_secret');
+    await user.keyboard('{Enter}');
+    expect(write.write).toHaveBeenLastCalledWith('events.createdx', { verifier: 'shared_secret' });
+  });
+
+  it('empties the binding it sent', async () => {
+    const { write, field } = await sendVerifier();
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('');
+  });
+
+  it('keeps the whole hook where the edit made since the press is its topic', async () => {
+    const { user, write, field } = await sendHook();
+    const topic = within(screen.getByRole('form', { name: 'Register hook' })).getByLabelText(
+      'Topic',
+    );
+    await user.type(topic, 'x');
+    await write.land({ registered: true, name: 'greet' });
+    expect(field).toHaveValue('greet');
+    expect(topic).toHaveValue('events.createdx');
+  });
+
+  it('keeps the whole binding where the edit made since the press is its config', async () => {
+    const { user, write, field } = await sendVerifier();
+    const config = screen.getByLabelText('Config (JSON)');
+    await user.click(config);
+    await user.paste('{"header":"X-Sig"}');
+    await write.land({ topic: 'events.created', verifier: 'shared_secret' });
+    expect(field).toHaveValue('events.created');
+    expect(config).toHaveValue('{"header":"X-Sig"}');
+  });
+
+  it('sends a topic typed with spaces around it without them', async () => {
+    const { write } = await sendVerifier(' events.created ');
+    expect(write.write).toHaveBeenCalledWith('events.created', { verifier: 'shared_secret' });
   });
 });

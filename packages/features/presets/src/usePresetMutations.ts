@@ -1,9 +1,8 @@
 /**
- * The create-preset mutations and their submit orchestration: the create (with its
- * post-create overlay-tag write) and the dry-run validate, the "clear the verdict on
- * any edit" reset, the shared body build (with the loud kwargs parse), and the
- * versioning-off derivation. Both writes hit the same versioning store, so once
- * either reveals it off the other is certain to refuse too.
+ * The create-preset submit orchestration: the create write and the dry-run validate,
+ * the "clear the verdict on any edit" reset, the shared body build (with the loud kwargs
+ * parse), and the versioning-off derivation. Both writes hit the same versioning store,
+ * so once either reveals it off the other is certain to refuse too.
  */
 import type {
   CreatePresetBody,
@@ -12,20 +11,17 @@ import type {
   TemplatedText,
 } from '@tai42/api-client';
 import {
-  invalidateBoundStateAttachments,
   isFeatureDisabled,
   type SchemaEditorDraft,
-  toolMetaKey,
-  toolsListKey,
   useApi,
-  useAppNavigate,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { presetsListKey } from './keys';
 import { parseJsonObject } from './parse';
 import { buildCreatePresetBody } from './preset-body';
+import { useCreatePreset } from './useCreatePreset';
 
 /** The editable create-form values the submit/validate bodies are built from. */
 export interface CreateDraft {
@@ -99,46 +95,19 @@ function draftGates(draft: CreateDraft, parsed: ReturnType<typeof parseJsonObjec
 export function usePresetMutations({
   draft,
   tags,
-  onClose,
+  onCreated,
+  onFailed,
   setKwargsError,
 }: {
   readonly draft: CreateDraft;
   readonly tags: string[];
-  readonly onClose: () => void;
+  readonly onCreated: (name: string) => void;
+  readonly onFailed: WriteLineEnds['failed'];
   readonly setKwargsError: (message: string | undefined) => void;
 }) {
   const api = useApi();
-  const queryClient = useQueryClient();
-  const navigate = useAppNavigate();
 
-  const create = useMutation({
-    mutationFn: async (body: CreatePresetBody) => {
-      const record = await api.createPreset(body);
-      // Overlay categorization tags are NOT a create-body field — they live in the
-      // tool_meta overlay, writable only once the preset's live tool exists. Sequenced
-      // after the create so a failed tag write surfaces loudly through the create error
-      // state; skipped when the author entered none (an empty merge-patch is rejected).
-      // A store-off refusal (501 `tool-meta-not-configured`) is the ONE exception: the
-      // preset was created and OFF is a state, not an error.
-      if (tags.length > 0) {
-        try {
-          await api.upsertToolMeta(record.name, { tags });
-        } catch (err) {
-          if (!isFeatureDisabled(err)) throw err;
-        }
-      }
-      return record;
-    },
-    onSuccess: (record, body) => {
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
-      // A create clears any stale overlay row under the name and files the tags.
-      void queryClient.invalidateQueries({ queryKey: toolMetaKey });
-      onClose();
-      navigate('presets', { preset: record.name });
-    },
-  });
+  const create = useCreatePreset({ tags, onCreated, onFailed });
 
   // The dry-run validate door: the SAME pre-store verdict create would run, without a
   // write. Its result is cleared on any further edit (a stale verdict lies).
@@ -169,6 +138,8 @@ export function usePresetMutations({
   }, [draftSignature, resetValidate]);
 
   const submit = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     // Name, base, AND description each gate the create (an empty description 422s).
     if (nameMissing || baseMissing || descriptionMissing) return;
     if (!draftSchemasValid(draft) || !draft.extensionsValid) return;

@@ -2,25 +2,21 @@
  * The Declaration tab and the Declare-state create dialog. Both author a state's base
  * schema (the `TemplatedText | dict` union, through `SchemaField`), the subject kinds it
  * serves (`TagsInput`) with a default kind (`Select`), and an optional retention window.
- * When the base schema is a stored template reference, the tab also shows the
- * platform-resolved effective schema read-only beneath the field. The attached subtrees a
- * template contributes are shown read-only with a `template` badge — they are edited on
- * the Templates tab, never here (an attachment composes into the effective schema, so
- * editing the base never rewrites a template's fragment).
+ * When the base schema is a template, the tab also shows the platform-resolved effective
+ * schema read-only beneath the field. The attached subtrees a template contributes are shown
+ * read-only with a `template` badge — they are edited on the Templates tab, never here (an
+ * attachment composes into the effective schema, so editing the base never rewrites a
+ * template's fragment).
  *
  * A save is a declaration PUT. With records present the server accepts a compatible schema
  * every record fits. A schema that narrows the stored one is refused unless the save carries
  * a migration program that rewrites every record to fit it: the migration's refusals show
- * beneath the schema, with the program; any other refusal shows by Save.
+ * beneath the schema, with the program; any other refusal shows by Save, and one that lands once
+ * the tab is gone on the page's write line. A caller who may not save sees the declaration as
+ * content ({@link DeclarationReadout}), not as a form.
  */
+import { apiRoutes, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
 import {
-  apiRoutes,
-  servedConstants,
-  type StateDeclarationBody,
-  type StateDetail,
-} from '@tai42/api-client';
-import {
-  Badge,
   Button,
   errorMessage,
   ErrorState,
@@ -29,35 +25,37 @@ import {
   Field,
   FormDialog,
   isFeatureDisabled,
-  JsonTree,
   NumberInput,
+  OutsideAccessNote,
   Select,
   Skeleton,
-  Spinner,
   TagsInput,
   templatedTextCatalog,
   templatedTextReads,
   TextInput,
   useApi,
   useCanWrite,
+  useRegisterRefreshableRead,
+  useToldOnceGone,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 
+import { type AttachedSubtree, AttachedSubtrees, ResolvedSchema } from './ComposedSchema';
+import { DeclarationReadout } from './DeclarationReadout';
 import { stateStatsKey } from './keys';
 import { MigrationProgramSection } from './MigrationProgramSection';
 import { type MigrationSaved, MigrationSavedLine } from './MigrationSavedLine';
-import { OutsideAccessNote } from './OutsideAccessNote';
 import {
   SchemaField,
   type SchemaFieldChange,
+  schemaTemplate,
   type SchemaUnion,
-  storedSchemaRef,
 } from './SchemaField';
+import { subjectKindsDescription } from './subjectKinds';
 import { useMigrationProgram } from './useMigrationProgram';
 import { useSchemaChangeRefresh } from './useSchemaChangeRefresh';
-
-const PERSON_KIND = servedConstants.PERSON_KIND;
 
 /** The mutable declaration fields the editor authors, shared by create and edit. */
 interface DeclarationDraft {
@@ -87,13 +85,11 @@ function toBody(name: string, draft: DeclarationDraft): StateDeclarationBody {
 }
 
 /**
- * The draft's initial base schema from a served declaration: a stored template reference as
- * is, a non-empty inline dict as is, an empty or absent schema as the unset `null`.
+ * The draft's initial base schema from a served declaration: as is, an empty or absent schema
+ * as the unset `null`.
  */
 function initialSchema(served: StateDetail['schema']): SchemaUnion | null {
-  if (served === undefined) return null;
-  if (storedSchemaRef(served) !== null) return served;
-  return Object.keys(served).length > 0 ? served : null;
+  return served !== undefined && Object.keys(served).length > 0 ? served : null;
 }
 
 /** Whether a draft is complete enough to submit (schema valid, ≥1 kind, default in kinds). */
@@ -120,14 +116,7 @@ function SubjectSection({
 }): ReactNode {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <Field
-        label="Subject kinds"
-        description={
-          subjectKinds.includes(PERSON_KIND)
-            ? 'Keys are person ids from the conversations identity store.'
-            : 'The subject families this state serves.'
-        }
-      >
+      <Field label="Subject kinds" description={subjectKindsDescription(subjectKinds)}>
         <TagsInput value={subjectKinds} onChange={onKinds} aria-label="Subject kinds" />
       </Field>
       <Field label="Default subject kind">
@@ -167,11 +156,16 @@ function RetentionField({
   );
 }
 
+const DECLARE = 'declare state';
+
 export function DeclareStateDialog({
   onClose,
+  onFailed,
   onCreated,
 }: {
   readonly onClose: () => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onCreated: (name: string) => void;
 }): ReactNode {
   const api = useApi();
@@ -189,8 +183,15 @@ export function DeclareStateDialog({
   const nameValid = /^[a-z0-9][a-z0-9_-]*$/.test(name);
   const ready = nameValid && draftReady(draft);
 
+  const declareMutation = useMutation({
+    mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
+    onError: (error, body) => {
+      onFailed({ error, scope: DECLARE, about: `${DECLARE} ${body.name}` });
+    },
+  });
+
   const submit = async (): Promise<void> => {
-    await api.putState(name, toBody(name, draft));
+    await declareMutation.mutateAsync(toBody(name, draft));
     await refresh(name);
     onCreated(name);
   };
@@ -200,34 +201,36 @@ export function DeclareStateDialog({
       title="Declare a state"
       submitLabel="Declare"
       pendingLabel="Declaring"
-      errorScope="declare state"
+      errorScope={DECLARE}
       submitDisabled={!ready}
       onSubmit={submit}
       onClose={onClose}
     >
-      <Field
-        label="Name"
-        error={
-          name !== '' && !nameValid ? 'Lowercase letters, digits, `_` and `-` only.' : undefined
-        }
-      >
-        <TextInput
-          value={name}
-          placeholder="e.g. profile"
-          onChange={(event) => {
-            setName(event.target.value);
-          }}
-        />
-      </Field>
-      <Field label="Description">
-        <TextInput
-          value={draft.description}
-          onChange={(event) => {
-            setDraft((d) => ({ ...d, description: event.target.value }));
-          }}
-        />
-      </Field>
-      <DeclarationEditorBody draft={draft} onDraft={setDraft} />
+      <div className="tai-stack">
+        <Field
+          label="Name"
+          error={
+            name !== '' && !nameValid ? 'Lowercase letters, digits, `_` and `-` only.' : undefined
+          }
+        >
+          <TextInput
+            value={name}
+            placeholder="e.g. profile"
+            onChange={(event) => {
+              setName(event.target.value);
+            }}
+          />
+        </Field>
+        <Field label="Description">
+          <TextInput
+            value={draft.description}
+            onChange={(event) => {
+              setDraft((d) => ({ ...d, description: event.target.value }));
+            }}
+          />
+        </Field>
+        <DeclarationEditorBody draft={draft} onDraft={setDraft} />
+      </div>
     </FormDialog>
   );
 }
@@ -242,11 +245,11 @@ function DeclarationEditorBody({
 }: {
   readonly draft: DeclarationDraft;
   readonly onDraft: (updater: (d: DeclarationDraft) => DeclarationDraft) => void;
-  readonly attachments?: readonly { template: string; path: string[] }[];
+  readonly attachments?: readonly AttachedSubtree[];
   /**
    * The platform-resolved `effective_schema` of the SAVED declaration, shown read-only when
-   * its base schema is a stored template reference (an `id` alone does not reveal the shape).
-   * Absent on a create, where nothing is resolved yet.
+   * its base schema is a template (which alone does not reveal the shape). Absent on a
+   * create, where nothing is resolved yet.
    */
   readonly resolvedSchema?: Record<string, unknown> | null;
   /** What the tab shows beneath the schema; a create has nothing to show there. */
@@ -257,12 +260,13 @@ function DeclarationEditorBody({
   const reads = templatedTextReads(useApi());
   const storageQuery = useQuery(reads.storage);
   const templatesQuery = useQuery(reads.templateNames(storageQuery.data));
+  useRegisterRefreshableRead(storageQuery);
+  useRegisterRefreshableRead(templatesQuery);
   const catalog = templatedTextCatalog(storageQuery, templatesQuery);
 
   const onSchema = (change: SchemaFieldChange): void => {
     onDraft((d) => ({ ...d, schema: change.schema, schemaValid: change.valid }));
   };
-  const storedBase = storedSchemaRef(draft.schema);
   return (
     <>
       <SchemaField
@@ -272,33 +276,13 @@ function DeclarationEditorBody({
         onChange={onSchema}
         catalog={catalog}
       />
-      {storedBase !== null && resolvedSchema !== undefined && resolvedSchema !== null ? (
-        <Field label="Resolved schema" description="Resolved from the stored template." group>
-          <JsonTree data={resolvedSchema} label="Resolved schema" />
-        </Field>
+      {schemaTemplate(draft.schema) !== null &&
+      resolvedSchema !== undefined &&
+      resolvedSchema !== null ? (
+        <ResolvedSchema schema={resolvedSchema} />
       ) : null}
       {belowSchema}
-      {attachments !== undefined && attachments.length > 0 ? (
-        <Field
-          label="Attached subtrees"
-          description="Edited on the Templates tab; read-only here."
-          group
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-            {attachments.map((attachment) => (
-              <div
-                key={`${attachment.template}:${attachment.path.join('/')}`}
-                style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}
-              >
-                <Badge variant="primary">{attachment.template}</Badge>
-                <span style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                  {attachment.path.length > 0 ? attachment.path.join(' / ') : '(root)'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Field>
-      ) : null}
+      {attachments !== undefined ? <AttachedSubtrees attachments={attachments} /> : null}
       <SubjectSection
         subjectKinds={draft.subjectKinds}
         defaultKind={draft.defaultKind}
@@ -351,8 +335,14 @@ function DeclarationSave({
       {error !== null ? <ErrorState message={errorMessage(error)} /> : null}
       <MigrationSavedLine saved={saved} />
       <div>
-        <Button type="button" variant="primary" onClick={onSave} disabled={!ready || pending}>
-          {pending ? <Spinner label="Saving" /> : null}
+        <Button
+          type="button"
+          variant="primary"
+          onClick={onSave}
+          disabled={!ready}
+          pending={pending}
+          pendingLabel="Saving"
+        >
           Save
         </Button>
       </div>
@@ -360,7 +350,14 @@ function DeclarationSave({
   );
 }
 
-export function DeclarationTab({ state }: { readonly state: StateDetail }): ReactNode {
+export function DeclarationTab({
+  state,
+  writeEnds,
+}: {
+  readonly state: StateDetail;
+  /** The page's write line, told of a refusal once this tab is gone. */
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
   const canSave = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
@@ -394,11 +391,19 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
     draft.description !== state.description ||
     draft.retentionDays !== initial.retentionDays;
 
+  const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const saveMutation = useMutation({
     mutationFn: () =>
       migration.run((body) => api.putState(state.name, toBody(state.name, draft), body)),
     onSuccess: () => {
       void refresh(state.name);
+    },
+    onError: (error) => {
+      tellOnceGone({
+        error,
+        scope: 'save declaration',
+        about: `save the declaration of ${state.name}`,
+      });
     },
   });
 
@@ -409,15 +414,17 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
       {statsQuery.isPending ? <Skeleton height={16} /> : null}
-      <DeclarationEditorBody
-        draft={draft}
-        onDraft={setDraft}
-        attachments={state.attachments.map((a) => ({ template: a.template, path: a.path }))}
-        resolvedSchema={state.effective_schema}
-        belowSchema={
-          canSave ? <MigrationProgramSection migration={migration} input="document" /> : null
-        }
-      />
+      {canSave ? (
+        <DeclarationEditorBody
+          draft={draft}
+          onDraft={setDraft}
+          attachments={state.attachments}
+          resolvedSchema={schemaChanged ? null : state.effective_schema}
+          belowSchema={<MigrationProgramSection migration={migration} input="document" />}
+        />
+      ) : (
+        <DeclarationReadout state={state} />
+      )}
       <DeclarationSave
         canSave={canSave}
         ready={dirty && draftReady(draft)}
@@ -425,6 +432,7 @@ export function DeclarationTab({ state }: { readonly state: StateDetail }): Reac
         error={migration.refused === null ? saveMutation.error : null}
         saved={saveMutation.data ?? null}
         onSave={() => {
+          writeEnds.opened();
           saveMutation.mutate();
         }}
       />

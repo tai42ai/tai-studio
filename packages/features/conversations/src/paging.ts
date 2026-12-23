@@ -1,12 +1,11 @@
 /**
- * The two rules a PAGED, self-refreshing pane obeys — the thread list and the
- * transcript share both.
+ * The two rules of a PAGED pane: the thread list and the transcript obey both, the
+ * message search, which does not refresh on a timer, the first.
  *
- * DE-DUPLICATION on flatten. A refresh of an infinite query re-reads its retained
- * pages one after another, not in one shot, so a record restamped between two of
- * those reads comes back in BOTH of them. Flattening that straight into keyed
- * React children would render one id twice; {@link dedupeBy} keeps the copy from
- * the page read first, which is the newest page and so the freshest reading.
+ * DE-DUPLICATION on flatten. The held pages are read in order, by a refresh or by Load
+ * more, so where two of them hold one item the later page's copy is the current one.
+ * {@link dedupeBy} keeps that copy alone, at its place: both would render one React key
+ * twice.
  *
  * A REFRESH BOUND that never costs the newest page. TanStack's `maxPages` evicts
  * from the end away from the paging direction, and both panes page away from page
@@ -19,18 +18,10 @@
  */
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 
-/** The items in order, with every later repeat of an id dropped. */
+/** The items in order, each id at its last copy alone. */
 export function dedupeBy<T>(items: readonly T[], identity: (item: T) => string): T[] {
-  const seen = new Set<string>();
-  const kept: T[] = [];
-  for (const item of items) {
-    const id = identity(item);
-    if (!seen.has(id)) {
-      seen.add(id);
-      kept.push(item);
-    }
-  }
-  return kept;
+  const lastIndex = new Map(items.map((item, index) => [identity(item), index]));
+  return items.filter((item, index) => lastIndex.get(identity(item)) === index);
 }
 
 /** True while a window of `pages` pages is one a refresh may re-read whole. */

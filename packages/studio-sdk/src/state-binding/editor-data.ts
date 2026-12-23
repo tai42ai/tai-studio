@@ -6,6 +6,7 @@
  */
 import type { StateBinding, StateListItem, StateTemplateListItem } from '@tai42/api-client';
 
+import type { RefreshableRead } from '../components/failed-refresh-notice';
 import { errorMessage } from '../errors';
 import type { JsonSchema } from '../schema-form/types';
 import {
@@ -13,6 +14,7 @@ import {
   statesCatalogFromList,
   templatesCatalogFromList,
 } from './build-catalog';
+import type { BindingOpeningRead } from './opening-read';
 import type { StateBindingEditorBaseProps } from './StateBindingEditor';
 import {
   type StoragePresenceQueryLike,
@@ -34,22 +36,19 @@ export interface StateBindingEditorData extends Omit<
 }
 
 /** A catalog list query result, as the fold reads it. */
-export interface ListQueryLike<T> {
+export interface ListQueryLike<T> extends BindingOpeningRead {
   readonly data: readonly T[] | undefined;
   readonly isPending: boolean;
-  readonly isError: boolean;
-  readonly error: unknown;
 }
 
 /** The target tool's schema query result, as the fold reads it. */
-export interface ToolSchemaQueryLike {
+export interface ToolSchemaQueryLike extends BindingOpeningRead {
   readonly data: { readonly input?: unknown; readonly output?: unknown } | undefined;
   readonly isPending: boolean;
-  readonly isError: boolean;
 }
 
 /** A preset target's version-history query result, as the fold reads it. */
-export interface PresetVersionsQueryLike {
+export interface PresetVersionsQueryLike extends BindingOpeningRead {
   readonly data:
     | readonly {
         readonly is_current: boolean;
@@ -62,7 +61,8 @@ export interface PresetVersionsQueryLike {
 export type StateAttachmentsQueryLike = ListQueryLike<{ readonly template: string }>;
 
 /** Each bound state's attachments read, keyed by state: the attached template names once
- *  read, else the read's loading or error. */
+ *  read (kept over a failed re-read, which the door's line says), else the read's loading or
+ *  its failed opening. */
 function attachmentsByState(
   boundStates: readonly string[],
   reads: readonly StateAttachmentsQueryLike[],
@@ -75,12 +75,12 @@ function attachmentsByState(
   const out = new Map<string, BindingStateAttachments>();
   reads.forEach((read, index) => {
     const state = boundStates[index] ?? '';
-    if (read.isError) {
-      out.set(state, { status: 'error', message: errorMessage(read.error) });
-    } else if (read.data === undefined) {
-      out.set(state, { status: 'loading' });
-    } else {
+    if (read.data !== undefined) {
       out.set(state, { status: 'ready', templates: read.data.map((row) => row.template) });
+    } else if (read.isLoadingError) {
+      out.set(state, { status: 'error', message: errorMessage(read.error) });
+    } else {
+      out.set(state, { status: 'loading' });
     }
   });
   return out;
@@ -97,17 +97,8 @@ function toolFieldSources(
     output: fieldPathsFromSchema(outputSchema ?? toolSchema.data?.output),
     // A read that is not enabled reports pending with no data; only a chosen tool loads.
     loading: tool !== '' && toolSchema.isPending,
-    error: toolSchema.isError ? "Couldn't load the tool's fields." : undefined,
+    reads: [toolSchema],
   };
-}
-
-/** The first failed catalog read's message, or `undefined` when both catalogs are fine. */
-function catalogError(
-  states: ListQueryLike<unknown>,
-  stateTemplates: ListQueryLike<unknown>,
-): string | undefined {
-  if (!states.isError && !stateTemplates.isError) return undefined;
-  return errorMessage(states.error ?? stateTemplates.error);
 }
 
 export function stateBindingEditorData(args: {
@@ -124,10 +115,14 @@ export function stateBindingEditorData(args: {
   readonly storage: StoragePresenceQueryLike;
   readonly templateNames: TemplateNamesQueryLike;
   readonly toolSchema: ToolSchemaQueryLike;
-  /** Absent for a door whose target cannot be a preset. */
-  readonly presetVersions?: PresetVersionsQueryLike;
+  /** The reads that find a preset target's own binding ({@link inheritedBindingReads});
+   *  absent for a door whose target cannot be a preset. */
+  readonly inherited?: {
+    readonly presets: BindingOpeningRead;
+    readonly presetVersions: PresetVersionsQueryLike;
+  };
 }): StateBindingEditorData {
-  const { states, stateTemplates } = args;
+  const { states, stateTemplates, inherited } = args;
   return {
     statesCatalog: statesCatalogFromList(
       states.data ?? [],
@@ -135,9 +130,39 @@ export function stateBindingEditorData(args: {
     ),
     templatesCatalog: templatesCatalogFromList(stateTemplates.data ?? []),
     templatedTextTemplates: templatedTextCatalog(args.storage, args.templateNames),
-    inherited: args.presetVersions?.data?.find((v) => v.is_current)?.body.state_binding ?? null,
+    inherited:
+      inherited?.presetVersions.data?.find((v) => v.is_current)?.body.state_binding ?? null,
+    inheritedReads: inherited === undefined ? [] : [inherited.presets, inherited.presetVersions],
     sources: toolFieldSources(args.tool, args.toolSchema, args.outputSchema),
     loading: states.isPending || stateTemplates.isPending,
-    error: catalogError(states, stateTemplates),
+    catalogReads: [states, stateTemplates],
   };
+}
+
+/** The results of a door's binding reads, as its line of a failed re-read takes them. */
+export interface StateBindingRefreshReads {
+  readonly states: RefreshableRead;
+  readonly stateTemplates: RefreshableRead;
+  readonly stateAttachments: readonly RefreshableRead[];
+  readonly storage: RefreshableRead;
+  readonly templateNames: RefreshableRead;
+  readonly toolSchema: RefreshableRead;
+  readonly inherited?: {
+    readonly presets: RefreshableRead;
+    readonly presetVersions: RefreshableRead;
+  };
+}
+
+/** Every read behind the binding editor, for the door's line of a failed re-read. */
+export function stateBindingRefreshReads(reads: StateBindingRefreshReads): RefreshableRead[] {
+  const { inherited } = reads;
+  return [
+    reads.states,
+    reads.stateTemplates,
+    reads.storage,
+    reads.templateNames,
+    reads.toolSchema,
+    ...reads.stateAttachments,
+    ...(inherited === undefined ? [] : [inherited.presets, inherited.presetVersions]),
+  ];
 }

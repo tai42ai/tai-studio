@@ -16,7 +16,7 @@ export interface MigrationProgram {
   readonly refused: { readonly refusal: StateMigrationRefusal; readonly message: string } | null;
   /**
    * Run the write with the typed program, or with none when the field is blank. A write that
-   * lands clears the program: the next change needs its own. A migration refusal is held in
+   * lands clears the program it ran: the next change needs its own. A migration refusal is held in
    * `refused` and opens the section. Every failure is rethrown.
    */
   readonly run: <T>(write: (migration: StateMigrationBody | undefined) => Promise<T>) => Promise<T>;
@@ -32,7 +32,8 @@ export function useMigrationProgram(): MigrationProgram {
     setRefused(null);
     try {
       const saved = await write(program.trim() === '' ? undefined : { program });
-      setProgram('');
+      // A program typed on while the write ran is the next change's.
+      setProgram((current) => (current === program ? '' : current));
       return saved;
     } catch (error) {
       const refusal = api.stateMigrationRefusalFromError(error);

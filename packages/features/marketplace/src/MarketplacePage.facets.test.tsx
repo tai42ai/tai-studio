@@ -250,10 +250,11 @@ describe('MarketplacePage — background refetch', () => {
 
     // the already-loaded rows are NOT blanked by the failed refetch
     expect(screen.getByText('A box of tools.')).toBeInTheDocument();
-    // the failure surfaces inline as a loud refresh notice with a retry
+    // the failure is the page's one line, under its header, with a retry
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not refresh results');
-    expect(alert).toHaveTextContent('boom: refetch');
+    expect(alert).toHaveTextContent('Could not refresh marketplace: boom: refetch');
+    const heading = screen.getByRole('heading', { level: 1, name: 'Marketplace' });
+    expect(heading.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const retry = within(alert).getByRole('button', { name: 'Retry' });
 
     // retry re-calls refetch and recovers: the rows stay and the notice clears
@@ -324,7 +325,7 @@ describe('MarketplacePage — recency, sort selection, and cleared facets', () =
 });
 
 describe('MarketplacePage — load-more pending label', () => {
-  it('shows a disabled Loading label while the next page is in flight', async () => {
+  it('shows a held Loading label while the next page is in flight', async () => {
     const user = userEvent.setup();
     const searchMarketplace = vi.fn((query?: MarketplaceSearchQuery) =>
       query?.page === 2
@@ -339,9 +340,9 @@ describe('MarketplacePage — load-more pending label', () => {
     renderWithProviders(<MarketplacePage search={{}} />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
-    // While page 2 is unresolved the control flips to a disabled pending label.
+    // While page 2 is unresolved the control flips to a held pending label.
     const loading = await screen.findByRole('button', { name: 'Loading…' });
-    expect(loading).toBeDisabled();
+    expect(loading).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

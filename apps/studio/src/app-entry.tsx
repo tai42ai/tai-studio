@@ -20,8 +20,8 @@ export function mountStudio(root: HTMLElement): void {
   installDefaultJqWorker();
 
   const { App } = createStudio({
-    createClient: (getToken) =>
-      createApiClient({ getToken, baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' }),
+    createClient: (config) =>
+      createApiClient({ ...config, baseUrl: import.meta.env.VITE_API_BASE_URL ?? '' }),
   });
 
   createRoot(root).render(

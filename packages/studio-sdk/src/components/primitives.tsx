@@ -19,14 +19,20 @@
  * normalized string, because the raw input and the URL the browser resolves are
  * not the same URL. See `normalizeHref`.
  */
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import type {
   AnchorHTMLAttributes,
   ButtonHTMLAttributes,
   CSSProperties,
+  FocusEvent,
+  FocusEventHandler,
+  MouseEvent,
   ReactNode,
   Ref,
 } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
+import { useFocusReturnOnLeave } from './focus-return';
 import { XCircleIcon } from './icons';
 
 // -- Link safety --------------------------------------------------------------
@@ -268,8 +274,46 @@ export interface ButtonVariantProps {
  * only. The discriminant `Button` narrows on lives on `ButtonActionProps`.
  */
 export interface ButtonProps extends ButtonVariantProps, ButtonHTMLAttributes<HTMLButtonElement> {
-  /** A consumer ref for the `<button>`; the prop spread forwards it. */
+  /** A consumer ref for the `<button>`. */
   readonly ref?: Ref<HTMLButtonElement>;
+  /**
+   * The write this button started is in flight: the button keeps focus and takes no press
+   * (`aria-disabled`, never `disabled`, even when `disabled` is also set), reads `pendingLabel`
+   * alone, and says it once in its status region.
+   *
+   * `aria-disabled` is a control the caller holds: it takes no press and keeps the focus;
+   * `pending` is this with its in-flight word. A caller holds a button so while a field of
+   * the form is not ready (a reaction, a file being read, an upload, a link the field refuses):
+   * it stays in the Tab order and turns on once the field is. A button off until the person acts
+   * (nothing to send, no choice made, an invalid form) is `disabled`.
+   *
+   * A button that has the focus when `disabled` turns it off keeps it, held the same way, while
+   * the focus sits on it; without the focus, turned off so or left since, it is natively disabled.
+   */
+  readonly pending?: boolean;
+  /**
+   * The label while `pending`, shown with an ellipsis (e.g. `Saving` reads `Saving…`); required
+   * when `pending`. A button carrying it holds a visually hidden `role="status"` region beside it
+   * from its first render, empty at rest: a live region announces a change within it, so it
+   * stands before the write starts.
+   */
+  readonly pendingLabel?: string;
+}
+
+/**
+ * A write button's label: its own at rest, `<pendingLabel>…` alone while the
+ * write is in flight, so the button keeps one accessible name.
+ */
+function inFlightLabel(
+  pending: boolean | undefined,
+  pendingLabel: string | undefined,
+  label: ReactNode,
+): ReactNode {
+  if (pending !== true) return label;
+  if (pendingLabel === undefined || pendingLabel === '') {
+    throw new Error('A pending button needs a pendingLabel to read while its write is in flight.');
+  }
+  return `${pendingLabel}…`;
 }
 
 /**
@@ -309,10 +353,91 @@ export function buttonClass(variant: ButtonVariant, className: string | undefine
   return surfaceClass(VARIANT_CLASS[variant], className);
 }
 
+/** Whether the focus sits on the element. */
+function focusSitsOn(element: HTMLElement): boolean {
+  return element.ownerDocument.activeElement === element;
+}
+
+/**
+ * A press on a held button, one whose write is in flight included: cancelling the click also
+ * cancels the form submission it would start, `Enter` in the form's fields included.
+ */
+export function refusePress(event: MouseEvent<HTMLButtonElement>): void {
+  event.preventDefault();
+}
+
+/**
+ * The action form of `Button` with no variant, painted by the caller's `className` alone: an act
+ * that looks like a link wears `tai-link tai-link-button`. A button that leaves the page while it,
+ * or the list or dialog it opened, holds the focus gives it to the nearest element around it that
+ * is still there, unless the page itself places it.
+ */
+export function ActionButton({
+  pending,
+  pendingLabel,
+  disabled,
+  onClick,
+  onFocus,
+  onBlur,
+  ref,
+  'aria-disabled': ariaDisabled,
+  children,
+  ...rest
+}: Omit<ButtonProps, 'variant'>): ReactNode {
+  const label = inFlightLabel(pending, pendingLabel, children);
+  const inFlight = pending === true;
+  const heldByCaller = inFlight || ariaDisabled === true || ariaDisabled === 'true';
+  // `disabled` with no hold of the caller's over it: only then may the native attribute be written.
+  const offAlone = disabled === true && !heldByCaller;
+  const button = useRef<HTMLButtonElement>(null);
+  const setButton = useComposedRefs(button, ref);
+  useFocusReturnOnLeave(button);
+  // Whether the focus sat on the button when the DOM was last read: in the commit that turns the
+  // button off alone, and at each focus event React hands it while it is. `null` until read, and
+  // whenever the button is not off alone. It is held until read: a browser drops the focus as the
+  // attribute is set. A button mounted off had no focus to keep.
+  const [focusKept, setFocusKept] = useState<boolean | null>(offAlone ? false : null);
+  if (!offAlone && focusKept !== null) setFocusKept(null);
+  useLayoutEffect(() => {
+    if (!offAlone || focusKept !== null) return;
+    const element = button.current;
+    if (element === null) return;
+    setFocusKept(focusSitsOn(element));
+  }, [offAlone, focusKept]);
+  const held = heldByCaller || (offAlone && focusKept !== false);
+  // A window that loses the focus blurs the button, which stays the document's active element.
+  const onFocusMove =
+    (handler: FocusEventHandler<HTMLButtonElement> | undefined) =>
+    (event: FocusEvent<HTMLButtonElement>): void => {
+      if (offAlone) setFocusKept(focusSitsOn(event.currentTarget));
+      handler?.(event);
+    };
+  return (
+    <>
+      <button
+        {...rest}
+        ref={setButton}
+        disabled={held ? undefined : disabled}
+        aria-disabled={held ? true : undefined}
+        onClick={held ? refusePress : onClick}
+        onFocus={onFocusMove(onFocus)}
+        onBlur={onFocusMove(onBlur)}
+      >
+        {label}
+      </button>
+      {pendingLabel !== undefined ? (
+        <span role="status" className="tai-visually-hidden">
+          {inFlight ? label : null}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export function Button(props: ButtonActionProps | LinkButtonProps) {
   if (props.href === undefined) {
     const { variant = DEFAULT_BUTTON_VARIANT, className, href: _href, ...rest } = props;
-    return <button {...rest} className={buttonClass(variant, className)} />;
+    return <ActionButton {...rest} className={buttonClass(variant, className)} />;
   }
 
   const { variant = DEFAULT_BUTTON_VARIANT, className, style, href, children, ...rest } = props;
@@ -429,6 +554,8 @@ export function EmptyState({ title, description, action, className, style }: Emp
 }
 
 // -- ErrorState (loud, visible) ----------------------------------------------
+// An ErrorState that leaves while its Retry holds focus puts the reader back at its
+// nearest ancestor still in the document.
 
 /**
  * The headline every `ErrorState` wears.

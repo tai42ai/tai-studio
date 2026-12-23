@@ -5,7 +5,7 @@ import type { ApiConfig } from '../http';
 import { isMcpNotLoadedError, isMcpStartingError } from '../mcp-failure';
 import { servedConstants } from '../schemas';
 import { stateMigrationRefusalFromError } from '../state-refusals';
-import { isReloadingError, isWorkerLeavingError } from '../worker-refusal';
+import { isCompletionOwedError, isReloadingError, isWorkerLeavingError } from '../worker-refusal';
 import { agentsClient } from './agents-client';
 import { authClient } from './auth-client';
 import { backendClient } from './backend-client';
@@ -13,21 +13,27 @@ import { backupClient } from './backup-client';
 import { capabilitiesGetCaps, capabilitiesGetMe } from './capabilities-client';
 import { channelsClient } from './channels-client';
 import { configClient } from './config-client';
-import { connectorsClient } from './connectors-client';
+import { connectionsClient } from './connections-client';
 import { conversationsClient } from './conversations-client';
+import { doorsClient } from './doors-client';
 import { hooksClient } from './hooks-client';
 import { interactionsClient, interactionsStreamClient } from './interactions-client';
+import { limitsClient } from './limits-client';
 import { loginClient, logoutClient } from './login-client';
 import { manifestClient, manifestSecretEnvClient, mcpServersClient } from './manifest-client';
 import { marketplaceClient } from './marketplace-client';
 import { mcpConfigSchemaClient } from './mcp-config-schema-client';
 import { notificationsClient } from './notifications-client';
 import { observabilityClient } from './observability-client';
+import { ownershipClient } from './ownership-client';
 import { pluginsClient } from './plugins-client';
 import { policyClient } from './policy-client';
 import { presetsClient } from './presets-client';
 import { profilesClient } from './profiles-client';
+import { runsClient } from './runs-client';
+import { sandboxClient } from './sandbox-client';
 import { schedulesClient } from './schedules-client';
+import { sessionsClient } from './sessions-client';
 import { settingsSchemaClient } from './settings-schema-client';
 import { statesClient } from './states-client';
 import { storageClient } from './storage-client';
@@ -49,12 +55,7 @@ export type {
   RoleCreateBody,
   RoleUpdateBody,
 } from './auth-client';
-export type {
-  AddServerArgs,
-  DiscoverServerTarget,
-  SetProviderClientArgs,
-  StartConnectArgs,
-} from './connectors-client';
+export type { ConnectWayArgs, StartConnectArgs, SubServicesBody } from './connections-client';
 export type {
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
@@ -69,10 +70,15 @@ export type {
   MarketplaceInstallPreviewBody,
   MarketplaceSearchQuery,
   MarketplaceUninstallBody,
+  MarketplaceUpdateBody,
+  VendorAppBody,
 } from './marketplace-client';
-export type { MetricsQuery, RunsQuery } from './observability-client';
+export type { MetricsQuery } from './observability-client';
+export type { TeamThingsQuery } from './ownership-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody, ValidatePresetBody } from './presets-client';
+export type { RunsPageQuery, RunsQuery } from './runs-client';
+export type { SessionsQuery } from './sessions-client';
 export type {
   StateAttachBody,
   StateAttachmentBody,
@@ -111,6 +117,7 @@ export function createApiClient(config: ApiConfig) {
     isMcpNotLoadedError,
     isReloadingError,
     isWorkerLeavingError,
+    isCompletionOwedError,
     failedReplyRoll,
     ...toolsClient(t),
     ...presetsClient(t),
@@ -126,13 +133,18 @@ export function createApiClient(config: ApiConfig) {
     ...configClient(t),
     ...profilesClient(t),
     ...manifestSecretEnvClient(t),
-    ...connectorsClient(t),
+    ...connectionsClient(t),
+    ...doorsClient(t),
     ...pluginsClient(t),
     ...interactionsClient(t),
     ...channelsClient(t),
     ...conversationsClient(t),
     ...notificationsClient(t),
     ...agentsClient(t),
+    ...limitsClient(t),
+    ...ownershipClient(t),
+    ...sessionsClient(t),
+    ...sandboxClient(t),
     ...hooksClient(t),
     ...triggerLinksClient(t),
     ...mcpConfigSchemaClient(t),
@@ -146,6 +158,7 @@ export function createApiClient(config: ApiConfig) {
     ...backupClient(t),
     ...schedulesClient(t),
     ...observabilityClient(t),
+    ...runsClient(t),
     ...marketplaceClient(t),
     ...systemClient(t),
     ...interactionsStreamClient(t),

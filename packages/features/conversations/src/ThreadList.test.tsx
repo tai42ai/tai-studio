@@ -1,5 +1,5 @@
 /**
- * The thread list: the row's four columns, the admin-only 403 copy, paging
+ * The thread list: the row's four columns, the role's 403 copy, the 404 copy, paging
  * through a long route, the failure a page-load can hit without blanking the
  * rows already on screen, the self-refresh that keeps a list left open beside a
  * transcript from going stale — and what that refresh may never do: list one
@@ -12,7 +12,13 @@ import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RELATIVE_TICK_MS } from './clock';
-import { makeThread, page, renderWithProviders } from './test-utils';
+import {
+  makeThread,
+  page,
+  pageNumberAfter,
+  PageWriteEnds,
+  renderWithProviders,
+} from './test-utils';
 import { ThreadList, THREADS_MAX_PAGES, THREADS_PAGE_SIZE, THREADS_REFRESH_MS } from './ThreadList';
 
 function renderList(
@@ -21,14 +27,19 @@ function renderList(
   filters?: { status?: ConversationDeliveryStatus; address?: string },
 ) {
   return renderWithProviders(
-    <ThreadList
-      route="chat"
-      selected={selected}
-      status={filters?.status}
-      address={filters?.address}
-      listRef={createRef<HTMLDivElement>()}
-      headingRef={createRef<HTMLHeadingElement>()}
-    />,
+    <PageWriteEnds route="chat" thread={selected}>
+      {(ends) => (
+        <ThreadList
+          route="chat"
+          selected={selected}
+          status={filters?.status}
+          address={filters?.address}
+          listRef={createRef<HTMLDivElement>()}
+          detailRef={() => undefined}
+          bulk={ends.bulk}
+        />
+      )}
+    </PageWriteEnds>,
     { client: { listConversationThreads } as never },
   );
 }
@@ -40,20 +51,20 @@ afterEach(() => {
 
 /** One page of threads per page number, so a listing can be paged arbitrarily deep. */
 function pagedThreads() {
-  return vi.fn((_route: string, pageNumber: number) =>
-    Promise.resolve(
+  return vi.fn((_route: string, cursor: string | undefined) => {
+    const number = pageNumberAfter(cursor);
+    return Promise.resolve(
       page(
         [
           makeThread({
-            thread_id: `t${String(pageNumber)}`,
-            client_address: `+${String(pageNumber)}`,
+            thread_id: `t${String(number)}`,
+            client_address: `+${String(number)}`,
           }),
         ],
-        pageNumber + 1,
-        pageNumber,
+        String(number),
       ),
-    ),
-  );
+    );
+  });
 }
 
 describe('ThreadList', () => {
@@ -95,15 +106,23 @@ describe('ThreadList', () => {
     expect(await screen.findByText('No threads yet')).toBeInTheDocument();
   });
 
-  it('reads a 403 as the admin-only boundary it is', async () => {
+  it("reads a 403 as the role's refusal it is", async () => {
     renderList(vi.fn().mockRejectedValue(new ApiError('forbidden', 403)));
 
     expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'A thread listing spans every caller on the route, so it is available to administrators only.',
-      ),
+      screen.getByText("Listing a route's threads needs your role to read conversations."),
     ).toBeInTheDocument();
+  });
+
+  it('reads the 404 as "not there, or not yours", with no retry', async () => {
+    renderList(vi.fn().mockRejectedValue(new ApiError('conversation route not found', 404)));
+
+    expect(await screen.findByText('No longer available')).toBeInTheDocument();
+    expect(
+      screen.getByText('This route does not exist, or it is not yours or shared with you.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 
   it('refreshes itself: a thread that has just failed loses its Delivered chip', async () => {
@@ -141,13 +160,13 @@ describe('ThreadList', () => {
     });
   });
 
-  it('pages forward through a long route', async () => {
+  it('pages forward through a long route, after the cursor the last page returned', async () => {
     const user = userEvent.setup();
     const older = makeThread({ thread_id: 'svc-chat/+15559999999', client_address: '+15559' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
-      .mockResolvedValueOnce(page([older], null, 2));
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
+      .mockResolvedValueOnce(page([older]));
     renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -155,7 +174,7 @@ describe('ThreadList', () => {
     expect(await screen.findByText('+15559')).toBeInTheDocument();
     expect(listThreads).toHaveBeenLastCalledWith(
       'chat',
-      2,
+      'c1',
       THREADS_PAGE_SIZE,
       { status: undefined, address: undefined },
       expect.anything(),
@@ -163,16 +182,16 @@ describe('ThreadList', () => {
     expect(screen.queryByRole('button', { name: 'Load more threads' })).toBeNull();
   });
 
-  it('disables the paging control while the next page is in flight', async () => {
+  it('holds the paging control while the next page is in flight', async () => {
     const user = userEvent.setup();
     let releaseSecondPage: (() => void) | undefined;
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
       .mockReturnValueOnce(
         new Promise((resolve) => {
           releaseSecondPage = () => {
-            resolve(page([makeThread({ thread_id: 't2', client_address: '+15557' })], null, 2));
+            resolve(page([makeThread({ thread_id: 't2', client_address: '+15557' })]));
           };
         }),
       );
@@ -180,7 +199,7 @@ describe('ThreadList', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
     const control = screen.getByRole('button', { name: 'Loading…' });
-    expect(control).toBeDisabled();
+    expect(control).toHaveAttribute('aria-disabled', 'true');
 
     releaseSecondPage?.();
     expect(await screen.findByText('+15557')).toBeInTheDocument();
@@ -199,9 +218,7 @@ describe('ThreadList', () => {
     expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
   });
 
-  // A refresh re-reads the retained pages one after another, not in one shot, so
-  // a thread restamped between two of those reads is returned by both.
-  it('lists a thread once when a refresh catches it on two pages', async () => {
+  it('lists a thread a refresh catches on two pages once, as the later page read it', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const user = userEvent.setup();
     const a = makeThread({ thread_id: 't-a', client_address: '+1000' });
@@ -210,12 +227,10 @@ describe('ThreadList', () => {
     const d = makeThread({ thread_id: 't-d', client_address: '+4000' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([a, b], 2))
-      .mockResolvedValueOnce(page([c, d], null, 2))
-      // The refresh: page 1 read first, then C is restamped to the top before the
-      // page-2 read, which pushes B down into that page's window.
-      .mockResolvedValueOnce(page([a, b], 2))
-      .mockResolvedValueOnce(page([b, d], null, 2));
+      .mockResolvedValueOnce(page([a, b], 'c1'))
+      .mockResolvedValueOnce(page([c, d]))
+      .mockResolvedValueOnce(page([a, b], 'c1'))
+      .mockResolvedValueOnce(page([c, { ...b, last_delivery_status: 'failed' }]));
     const { queryClient } = renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -226,11 +241,14 @@ describe('ThreadList', () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByText('+3000')).toBeNull();
+      expect(screen.queryByText('+4000')).toBeNull();
     });
-    expect(screen.getAllByText('+2000')).toHaveLength(1);
-    // Header row plus A, B and D — no row lost to a repeated key.
-    expect(screen.getAllByRole('row')).toHaveLength(4);
+    const [, ...rows] = screen.getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('+1000');
+    expect(rows[1]).toHaveTextContent('+3000');
+    expect(rows[2]).toHaveTextContent('+2000');
+    expect(rows[2]).toHaveTextContent('Failed');
     expect(consoleError).not.toHaveBeenCalled();
   });
 
@@ -365,22 +383,22 @@ describe('ThreadList', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     let failing = false;
-    const listThreads = vi.fn((_route: string, pageNumber: number) =>
-      failing
+    const listThreads = vi.fn((_route: string, cursor: string | undefined) => {
+      const number = pageNumberAfter(cursor);
+      return failing
         ? Promise.reject(new ApiError('thread index unreachable', 500))
         : Promise.resolve(
             page(
               [
                 makeThread({
-                  thread_id: `t${String(pageNumber)}`,
-                  client_address: `+${String(pageNumber)}`,
+                  thread_id: `t${String(number)}`,
+                  client_address: `+${String(number)}`,
                 }),
               ],
-              pageNumber + 1,
-              pageNumber,
+              String(number),
             ),
-          ),
-    );
+          );
+    });
     renderList(listThreads);
 
     // Fill the refresh window exactly, then let the refresh of it fail.
@@ -423,8 +441,8 @@ describe('ThreadList', () => {
     const older = makeThread({ thread_id: 'svc-chat/+15559999999', client_address: '+15559' });
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
-      .mockResolvedValueOnce(page([older], null, 2));
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
+      .mockResolvedValueOnce(page([older]));
     renderList(listThreads);
 
     await user.click(await screen.findByRole('button', { name: 'Load more threads' }));
@@ -497,7 +515,7 @@ describe('ThreadList', () => {
     const user = userEvent.setup();
     const listThreads = vi
       .fn()
-      .mockResolvedValueOnce(page([makeThread()], 2))
+      .mockResolvedValueOnce(page([makeThread()], 'c1'))
       .mockRejectedValueOnce(new ApiError('page gone', 500))
       .mockResolvedValueOnce(page([makeThread({ thread_id: 't2', client_address: '+15558' })]));
     renderList(listThreads);
@@ -521,7 +539,7 @@ describe('ThreadList — filters', () => {
     await screen.findByTestId('conversation-threads-table');
     expect(listThreads).toHaveBeenCalledWith(
       'chat',
-      1,
+      undefined,
       THREADS_PAGE_SIZE,
       { status: 'failed', address: 'ana' },
       expect.anything(),
@@ -559,7 +577,7 @@ describe('ThreadList — whole-row open', () => {
   });
 
   it('surfaces a LOUD partial-set notice when the listing is truncated', async () => {
-    renderList(vi.fn().mockResolvedValue(page([makeThread()], null, 1, true)));
+    renderList(vi.fn().mockResolvedValue(page([makeThread()], null, true)));
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
       'Showing a partial set',
     );

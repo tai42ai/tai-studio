@@ -4,8 +4,9 @@
 #
 #   1. a throwaway loopback Redis (docker compose)
 #   2. the built Studio SPA and the reference plugin's front-end bundle
-#   3. the reference Studio plugin and the seeded docs-demo monitoring backend,
-#      installed into the tai42-skeleton env
+#   3. the reference Studio plugin, the seeded docs-demo monitoring backend, and the
+#      monorepo's scripted agent kind with its sandbox provider, installed into the
+#      tai42-skeleton env
 #   4. a tai42-skeleton with ACCESS CONTROL ON, the two-tier route mappings, the
 #      setup-token door, studio_dist_path pointing at the SPA dist, and — when
 #      STUDIO_SEED_AUTH=1 (the default) — a seeded owner principal plus its
@@ -50,6 +51,10 @@
 #                    skeleton venv IN ADDITION to the reference plugin (paths must
 #                    not contain spaces); the docs-screenshot runner uses it to add
 #                    the agents/storage/toolbox/accounts plugins
+#   SANDBOX_FAKE_ROOT  the directory the sandbox provider keeps its disks and computes
+#                    under (default: boot/.sandbox-state). A session's compute outlives
+#                    the server; the docs-screenshot runner passes a root of its own and
+#                    ends the computes under it
 set -euo pipefail
 
 # --- Paths ------------------------------------------------------------------
@@ -96,6 +101,9 @@ CONVERSATIONS_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}/5"
 # backend-needs-bus boot invariant.
 RQ_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}/6"
 BUS_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}/7"
+# db 8 and 9 are the docs-screenshot runner's.
+SESSIONS_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}/10"
+SANDBOX_REDIS_URL="redis://127.0.0.1:${REDIS_HOST_PORT}/11"
 export PG_HOST_PORT="${PG_HOST_PORT:-55432}"
 
 # The one named "default" database every store binds to (TAI_DB_BINDING_* unset, so
@@ -152,9 +160,9 @@ uv pip install --python "${VENV_PY}" --quiet "${E2E_DIR}/reference-plugin"
 
 # The seeded neutral monitoring backend both manifests name (`monitoring_module:
 # docs_demo_monitoring`): a real MonitoringWriter/MonitoringReader over an in-memory
-# store seeded at build. The observability suite's live legs read its served
-# capabilities, its seeded runs, and its recorded references through the real resolved
-# route; the docs-screenshot runner shoots the same data.
+# store seeded at build. The observability suite's live legs open its seeded traces and
+# read their recorded references through the real resolved route; the docs-screenshot
+# runner shoots the same data.
 log "installing the docs-demo monitoring backend into the skeleton env"
 uv pip install --python "${VENV_PY}" --quiet "${E2E_DIR}/docs-demo/monitoring-plugin"
 
@@ -178,6 +186,20 @@ if [[ -d "${BACKEND_RQ_DIR}" ]]; then
   uv pip install --python "${VENV_PY}" --quiet "${BACKEND_RQ_DIR}"
 else
   log "ERROR: backend-rq not found at ${BACKEND_RQ_DIR}"
+  exit 1
+fi
+
+# The scripted agent kind and the process-based sandbox provider both manifests load
+# (`tai42_e2e_kinds`, `tai42_e2e_fixtures`), shipped by the monorepo's e2e package.
+# `--no-deps`: the two need only the contract and the kit the venv holds, while the
+# package's own dependencies are every plugin of the monorepo and would move the venv's
+# locked versions.
+E2E_PACKAGE_DIR="${MONOREPO_DIR}/e2e"
+if [[ -d "${E2E_PACKAGE_DIR}" ]]; then
+  log "installing the scripted agent kind and its sandbox provider into the skeleton env"
+  uv pip install --python "${VENV_PY}" --quiet --no-deps "${E2E_PACKAGE_DIR}"
+else
+  log "ERROR: the monorepo's e2e package not found at ${E2E_PACKAGE_DIR}"
   exit 1
 fi
 
@@ -272,6 +294,14 @@ if [[ "${STUDIO_SEED_AUTH}" == "1" ]]; then
   # denied); it keeps the reverse index for revoke/edit. Mirrors provider.provision.
   redis_cli HSET "ac:key:${KEY_HASH}" user_id "${STUDIO_USER_ID}" description "e2e studio key" owner_user_id "${STUDIO_OWNER_ID}" >/dev/null
   redis_cli SET "ac:management:key:${STUDIO_USER_ID}" "${KEY_HASH}" >/dev/null
+
+  # (e) The runs-index rows of the docs-demo backend's seeded traces, as the owner's runs
+  # through the seeded key: a trace is served only to the caller whose runs-index row names
+  # it, and the backend seeds its traces in memory, never through a dispatch. Written
+  # through the skeleton's own runs-index store; a row already held is left as it is.
+  log "seeding the runs-index rows of the docs-demo traces (Postgres)"
+  "${VENV_PY}" "${E2E_DIR}/docs-demo/monitoring-plugin/seed_run_index.py" \
+    --principal "${STUDIO_OWNER_ID}" --key "${STUDIO_USER_ID}" >&2
 else
   log "STUDIO_SEED_AUTH=0 — seeding no identity; the deployment needs POST /api/setup"
 fi
@@ -300,6 +330,11 @@ export ACCESS_CONTROL_REDIS_URL="${REDIS_URL}"
 # token validation finds the seeded key. Without this the provider's redis_url is unset
 # and the probe aborts the boot.
 export TAI_IDENTITY_REDIS_URL="${REDIS_URL}"
+# The ownership completer the skeleton runs every interval: its Redis holds only the
+# one-at-a-time lock every worker takes before a pass (the acts it completes are rows of
+# the skeleton's Postgres database), so any db every worker names serves; with none set
+# every tick fails. Point it at db 0 (REDIS_URL).
+export TAI_OWNERSHIP_COMPLETE_REDIS_URL="${REDIS_URL}"
 # The access-control policy store (policy bodies + route mappings), the versioned-document
 # store (the policy-version history every api-key mint/edit appends), and the tool-metadata
 # overlay store (the tools page's folder tree + per-tool overlay, read on every ToolsPage
@@ -340,6 +375,14 @@ export HOOKS_REDIS_URL="${HOOKS_REDIS_URL}"
 # that can hold nothing. Point it at the compose Redis (db 5, isolated from the stores
 # above).
 export CONVERSATIONS_REDIS_URL="${CONVERSATIONS_REDIS_URL}"
+
+# Sessions: their live stream and wake stream (db 10) and the sandbox ledger (db 11). The
+# process-based provider keeps its disks under one root, which outlives a boot as the
+# ledger in the compose Redis does, and offers no isolation, so the floor is `none`.
+export TAI_SESSIONS_REDIS_URL="${SESSIONS_REDIS_URL}"
+export TAI_SANDBOX_REDIS_URL="${SANDBOX_REDIS_URL}"
+export SANDBOX_FAKE_ROOT="${SANDBOX_FAKE_ROOT:-${BOOT_DIR}/.sandbox-state}"
+export TAI_MCP_SANDBOX_ISOLATION=none
 
 # Connectors engine: a throwaway HMAC/KEK so the connectors router boots and the
 # oauth/complete route can sign/verify state. The bridge origin (optional) and

@@ -6,12 +6,12 @@
  *
  * Edits accumulate into a pending `Record<env_var, string>`; Save posts the whole
  * pending map through the env merge door (`setEnvConfig`), and the save reports its fleet
- * outcome. The store is env strings, so every edited value is serialised the way
- * pydantic-settings re-parses it.
+ * outcome; one refused once the tab is gone is said on the page's line. The store is env
+ * strings, so every edited value is serialised the way pydantic-settings re-parses it.
  *
- * State follows the shared convention: <Spinner> while loading, <ErrorState> (loud)
- * on any failure — a rejected request or a zod mismatch is always a visible error,
- * never a silent render. Read-only config mode disables every input and Save.
+ * <Spinner> while loading; a failed opening read — a rejected request or a zod mismatch —
+ * walls with <ErrorState>; a failed re-read is said above the screen's content, the edits
+ * kept. Read-only config mode disables every input and Save.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -23,7 +23,10 @@ import {
   FleetOutcomeReport,
   Spinner,
   useApi,
+  useRegisterRefreshableRead,
+  useToldOnceGone,
   WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -71,9 +74,11 @@ const footerStyle: CSSProperties = {
 
 export interface SettingsTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once this form is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
+export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
 
@@ -81,17 +86,27 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
     queryKey: settingsSchemaKey,
     queryFn: ({ signal }) => api.getSettingsSchema(signal),
   });
+  useRegisterRefreshableRead(schemaQuery);
 
   // Pending edits, keyed by env var. A value present here overrides the field's
   // reported value in the input and is what Save posts.
   const [pending, setPending] = useState<Record<string, string>>({});
 
+  const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     mutationFn: (env: Record<string, string>) => api.setEnvConfig({ env }),
-    onSuccess: () => {
-      setPending({});
+    onSuccess: (_reply, sent) => {
+      // An edit made while the save ran is the next save's.
+      setPending((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([envVar, value]) => sent[envVar] !== value),
+        ),
+      );
       void queryClient.invalidateQueries({ queryKey: settingsSchemaKey });
       void queryClient.invalidateQueries({ queryKey: envConfigKey });
+    },
+    onError: (error) => {
+      failedOnceGone({ error, scope: 'settings', about: 'save the settings' });
     },
   });
 
@@ -99,7 +114,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
     setPending((current) => ({ ...current, [envVar]: value }));
   };
 
-  if (schemaQuery.isError) {
+  if (schemaQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(schemaQuery.error)}
@@ -109,7 +124,7 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
       />
     );
   }
-  if (schemaQuery.isPending) {
+  if (schemaQuery.data === undefined) {
     return <Spinner label="Loading settings" />;
   }
 
@@ -170,12 +185,14 @@ export function SettingsTab({ readOnly }: SettingsTabProps): ReactNode {
           <Button
             type="button"
             variant="primary"
-            disabled={!hasEdits || mutation.isPending}
+            disabled={!hasEdits}
             onClick={() => {
+              lineEnds.opened();
               mutation.mutate(pending);
             }}
+            pending={mutation.isPending}
+            pendingLabel="Saving"
           >
-            {mutation.isPending ? <Spinner label="Saving" /> : null}
             Save
           </Button>
         </div>

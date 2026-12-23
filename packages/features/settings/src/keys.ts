@@ -29,13 +29,13 @@ export const publicRoutesKey = ['auth-public-routes'] as const;
 export const authCapabilitiesKey = ['auth-capabilities'] as const;
 
 /** Key for the deployment's principals (identities). Admin-only. */
-export const principalsKey = ['principals'] as const;
+export { principalsKey } from '@tai42/studio-sdk';
 
 /** Key for a user's append-only AC-policy version history. */
 export const policyVersionsKey = (userId: string) => ['auth-policy-versions', userId] as const;
 
 /** Key for the editable role list (full bodies incl. the per-tag grant map). */
-export const rolesKey = ['auth-roles'] as const;
+export { rolesKey } from '@tai42/studio-sdk';
 
 /** Key for a role's append-only version history + audit trail. */
 export const roleVersionsKey = (name: string) => ['auth-role-versions', name] as const;

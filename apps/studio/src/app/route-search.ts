@@ -4,6 +4,7 @@
  * rather than thrown, so a bad URL never breaks navigation — the route renders with
  * that field absent.
  */
+import { schemas } from '@tai42/api-client';
 import type { RouteSearch } from '@tai42/studio-sdk';
 
 /**
@@ -42,6 +43,11 @@ export function parseNumber(raw: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** A name or an id: a string as typed, an empty one dropped, since it names nothing. */
+export function parseName(raw: unknown): string | undefined {
+  return typeof raw === 'string' && raw !== '' ? raw : undefined;
+}
+
 /** Tags accepted as a JSON string array or a comma-separated list; blanks dropped. */
 export function parseTags(raw: unknown): string[] | undefined {
   const fromString = (value: string): string[] => {
@@ -76,20 +82,44 @@ export function parseObservabilitySearch(
   search: Record<string, unknown>,
 ): RouteSearch<'observability'> {
   return {
-    tab: parseEnum(search.tab, ['dashboard', 'tracing'] as const),
+    tab: parseEnum(search.tab, ['dashboard', 'runs'] as const),
     from: typeof search.from === 'string' ? search.from : undefined,
     to: typeof search.to === 'string' ? search.to : undefined,
-    tags: parseTags(search.tags),
-    status: parseEnum(search.status, ['error', 'success'] as const),
-    minCost: parseNumber(search.minCost),
-    maxCost: parseNumber(search.maxCost),
-    minTokens: parseNumber(search.minTokens),
-    maxTokens: parseNumber(search.maxTokens),
-    minLatencyMs: parseNumber(search.minLatencyMs),
-    maxLatencyMs: parseNumber(search.maxLatencyMs),
-    sort: parseEnum(search.sort, ['createdAt', 'cost', 'latencyMs', 'totalTokens'] as const),
-    dir: parseEnum(search.dir, ['asc', 'desc'] as const),
+    principal: typeof search.principal === 'string' ? search.principal : undefined,
+    preset: typeof search.preset === 'string' ? search.preset : undefined,
+    session: typeof search.session === 'string' ? search.session : undefined,
+    outcome: parseEnum(search.outcome, schemas.runOutcome.options),
     trace: typeof search.trace === 'string' ? search.trace : undefined,
+  };
+}
+
+/**
+ * Parse the `/agents` URL search into its typed shape: the template opened, the new-agent
+ * flag, the kind and visibility filters, the tags and the name filter. A value of the wrong
+ * shape is dropped.
+ */
+export function parseAgentsSearch(search: Record<string, unknown>): RouteSearch<'agents'> {
+  return {
+    agent: typeof search.agent === 'string' ? search.agent : undefined,
+    create: search.create === true ? true : undefined,
+    kind: typeof search.kind === 'string' ? search.kind : undefined,
+    visibility: parseEnum(search.visibility, ['private', 'shared'] as const),
+    tags: parseTags(search.tags),
+    q: typeof search.q === 'string' ? search.q : undefined,
+  };
+}
+
+/**
+ * Parse the `/sessions` URL search into its typed shape: the session opened, the state and
+ * agent filters, and the agent the open dialog starts on. A value of the wrong shape is
+ * dropped.
+ */
+export function parseSessionsSearch(search: Record<string, unknown>): RouteSearch<'sessions'> {
+  return {
+    session: parseName(search.session),
+    state: parseEnum(search.state, schemas.sessionState.options),
+    agent: parseName(search.agent),
+    open: parseName(search.open),
   };
 }
 

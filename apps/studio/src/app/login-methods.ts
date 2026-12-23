@@ -40,7 +40,7 @@ export const SETUP_COPY = {
   noProviderNote: 'This deployment has no accounts provider; sign in with the key you receive.',
   createOwner: 'Create owner and key',
   changeToken: 'Change token',
-  creating: 'Creating…',
+  creating: 'Creating',
   rememberLabel: 'Remember on this device (this browser session)',
   successHeading: 'Deployment set up',
   keyLabel: 'Owner API key',

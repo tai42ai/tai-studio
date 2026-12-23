@@ -70,6 +70,7 @@ export function InfoCard({ detail }: { readonly detail: MarketplacePluginDetail 
     () => (detail.readme_md === null ? null : { __html: detail.readme_md }),
     [detail.readme_md],
   );
+  const delivery = deliveryOf(detail);
   return (
     <Card>
       <div style={{ display: 'flex', gap: 'var(--tai-space-4)', alignItems: 'flex-start' }}>
@@ -85,9 +86,8 @@ export function InfoCard({ detail }: { readonly detail: MarketplacePluginDetail 
             <Badge>{detail.trust_tier}</Badge>
             <Badge>{detail.pricing}</Badge>
             {/* How the plugin is delivered: a pip-installed `package` or a
-                declarative `descriptor` (nothing installed but the manifest entry),
-                derived from the listing's package the way the server derives it. */}
-            {detail.latest !== null ? <Badge>{deliveryOf(detail)}</Badge> : null}
+                declarative `descriptor` (nothing installed but the manifest entry). */}
+            {delivery !== null ? <Badge>{delivery}</Badge> : null}
             {/* A display-only premium mark — a badge, never a payment surface. */}
             {detail.premium ? <Badge variant="primary">Premium</Badge> : null}
             <span className="tai-muted">{detail.downloads} downloads</span>

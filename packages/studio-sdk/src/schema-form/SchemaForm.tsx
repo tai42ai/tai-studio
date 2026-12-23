@@ -6,6 +6,11 @@
  * answer format, which is why it lives in the SDK (features cannot import each
  * other).
  *
+ * ONE FORM EDITS ONE RECORD. Its fields hold work the value does not carry yet (a
+ * half-typed key, an upload, a typed secret), and an equal value is taken as the same
+ * record. A host that shows another record in the same place gives the form a `key`
+ * naming that record.
+ *
  * SAFETY: every schema-derived string (title, description, enum label, notice)
  * is rendered as TEXT through the DS components — React escapes it. No markdown,
  * no HTML, no `dangerouslySetInnerHTML` sink ever touches a schema-supplied

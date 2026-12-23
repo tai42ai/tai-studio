@@ -46,12 +46,21 @@ function harness(responder: () => Response) {
 describe('schedules client transport', () => {
   const row = {
     name: 'nightly',
-    tool: 'backup',
+    target_kind: 'tool',
+    target_name: 'backup',
     cadence: { kind: 'interval', every: 60, relative: false },
+    paused: false,
     enabled: true,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    runs_as: null,
+    runs_as_fingerprint: null,
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,
+    transferred_at: null,
+    transferred_by: null,
   };
 
   it('listSchedules GETs /api/schedules and parses the typed rows', async () => {
@@ -82,7 +91,8 @@ describe('schedules client transport', () => {
       jsonResponse({ data: { name: 'nightly', created: true } }),
     );
     const out = await client.addSchedule({
-      tool_name: 'backup',
+      target_kind: 'tool',
+      target_name: 'backup',
       tool_kwargs: { sections: ['presets'] },
       cadence: { kind: 'crontab', minute: '0', hour: '0' },
       schedule_name: 'nightly',
@@ -90,7 +100,8 @@ describe('schedules client transport', () => {
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/schedules');
     expect(captured[0]?.body).toEqual({
-      tool_name: 'backup',
+      target_kind: 'tool',
+      target_name: 'backup',
       tool_kwargs: { sections: ['presets'] },
       cadence: { kind: 'crontab', minute: '0', hour: '0' },
       schedule_name: 'nightly',
@@ -113,7 +124,7 @@ describe('schedules client transport', () => {
       jsonResponse({ error: 'scheduling is not supported', code: 'scheduling-not-supported' }, 501),
     );
     const err = await client
-      .addSchedule({ tool_name: 'x', tool_kwargs: {} })
+      .addSchedule({ target_kind: 'tool', target_name: 'x', tool_kwargs: {} })
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(501);
@@ -134,5 +145,39 @@ describe('schedules client transport', () => {
     expect(captured).toHaveLength(0);
     await client.deleteSchedule('a b');
     expect(captured[0]?.url).toBe('/api/schedules/a%20b');
+  });
+});
+
+describe('schedule sharing transport', () => {
+  it('shareSchedule POSTs whom the record is shared with', async () => {
+    const answer = { name: 'nightly run', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareSchedule('nightly run', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/schedules/nightly%20run/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareSchedule POSTs no body', async () => {
+    const answer = { name: 'nightly run', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareSchedule('nightly run')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/schedules/nightly%20run/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'nightly run', shared_with: '*' } }),
+    );
+    await expect(client.shareSchedule('nightly run', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareSchedule('nightly run')).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

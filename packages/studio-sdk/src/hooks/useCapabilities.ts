@@ -27,9 +27,9 @@ import {
 } from 'react';
 import { createElement } from 'react';
 
+import { isUnauthorizedError } from '../errors';
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
-import { useOnUnauthorized } from './useUnauthorized';
 
 export type CapabilityState =
   | { readonly status: 'loading' }
@@ -47,7 +47,6 @@ const CapabilityContext = createContext<CapabilityContextValue | null>(null);
 export function CapabilityProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, token } = useAuth();
   const api = useApi();
-  const onUnauthorized = useOnUnauthorized();
   const [state, setState] = useState<CapabilityState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -84,14 +83,9 @@ export function CapabilityProvider({ children }: { children: ReactNode }) {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        // A 401 means the stored credential is dead: route to login through the
-        // app's unauthorized handler (the same seam the api-client's 401 path
-        // drives) rather than settling into the retryable `failed` state against a
-        // known-bad key. Every other error stays a loud, retryable failure.
-        if (error instanceof Error && error.name === 'ApiUnauthorizedError') {
-          onUnauthorized();
-          return;
-        }
+        // The client ended the sign-in on this 401: this effect runs again unauthenticated
+        // and resets the state.
+        if (isUnauthorizedError(error)) return;
         setState({ status: 'failed', error });
         console.error(error);
       },
@@ -99,7 +93,7 @@ export function CapabilityProvider({ children }: { children: ReactNode }) {
     return () => {
       controller.abort();
     };
-  }, [api, isAuthenticated, credentialVersion, attempt, onUnauthorized]);
+  }, [api, isAuthenticated, credentialVersion, attempt]);
 
   const value = useMemo<CapabilityContextValue>(() => ({ state, retry }), [state, retry]);
 
@@ -221,21 +215,27 @@ export function useCanWrite(path: string, method = 'POST'): boolean {
   return coversWrite(state, path, method);
 }
 
+/** The principal a session acts as: a key acts as its owner, any other session as itself. */
+function actingPrincipal(projection: MeProjection): string {
+  return projection.owner_user_id ?? projection.user_id;
+}
+
 /** The session's own identity, as the execution-key pickers offer it. */
 export interface OwnIdentity {
   readonly userId: string;
+  /** The principal the session acts as: a record it writes is that principal's, and binds only that principal's keys. */
+  readonly principal: string;
   /** 'account' when the session is a principal itself (no owner claim, a principal row): the bind check refuses
    * it. 'key' otherwise: an owned api key, or a key with no owner. */
   readonly kind: 'key' | 'account';
-  readonly admin: boolean;
 }
 
-/** How a form binds the execution key a stored record runs as, read from the session's projection. */
+/** How a form binds the key a stored record runs as (`runs_as`), read from the session's projection. */
 export type ExecutionKeyBinding =
   /** The projection is not ready (loading, or failed: the shell shows its own error); the form cannot submit. */
   | { readonly mode: 'pending' }
-  /** Access control is off: no identity is checked, no key field is shown, a blank key is sent as `fillKey`. */
-  | { readonly mode: 'unchecked'; readonly fillKey: string }
+  /** Access control is off: no identity is checked, no key field is shown, no key is sent. */
+  | { readonly mode: 'unchecked' }
   /** Access control is on: the key list, plus the session's own identity. */
   | { readonly mode: 'checked'; readonly own: OwnIdentity };
 
@@ -244,14 +244,14 @@ export function executionKeyBindingOf(state: CapabilityState): ExecutionKeyBindi
   if (state.status !== 'ready') return { mode: 'pending' };
   const { projection } = state;
   if (!projection.access_control_enabled) {
-    return { mode: 'unchecked', fillKey: projection.user_id };
+    return { mode: 'unchecked' };
   }
   return {
     mode: 'checked',
     own: {
       userId: projection.user_id,
+      principal: actingPrincipal(projection),
       kind: projection.owner_user_id === null && projection.principal !== null ? 'account' : 'key',
-      admin: projection.admin,
     },
   };
 }
@@ -262,7 +262,35 @@ export function useExecutionKeyBinding(): ExecutionKeyBinding {
   return useMemo(() => executionKeyBindingOf(state), [state]);
 }
 
-/** The key a write sends: the form's value; with access control off and a blank value, the fill key. */
-export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string {
-  return binding.mode === 'unchecked' && value.trim() === '' ? binding.fillKey : value;
+/**
+ * The `runs_as` a write sends: the form's picked key; none for an empty picker, and none
+ * whatever the form holds (a stored key included) with access control off, since the server
+ * refuses a `runs_as` then.
+ */
+export function boundExecutionKey(value: string, binding: ExecutionKeyBinding): string | undefined {
+  return binding.mode === 'unchecked' || value === '' ? undefined : value;
+}
+
+/**
+ * Whether the session acts as `owner`, the principal an owned record names: with access
+ * control off the one principal there is owns every record; with it on, the principal the
+ * session acts as. Not ready reads as not the owner.
+ */
+export function ownsRecord(state: CapabilityState, owner: string): boolean {
+  if (state.status !== 'ready') return false;
+  const { projection } = state;
+  if (!projection.access_control_enabled) return true;
+  return actingPrincipal(projection) === owner;
+}
+
+/**
+ * Whether an owner's `act` on a record `owner` owns may be offered: the session acts as that
+ * owner ({@link ownsRecord}) and its access reaches the act's route ({@link coversWrite}).
+ */
+export function coversOwnerAct(
+  state: CapabilityState,
+  owner: string,
+  act: { readonly path: string; readonly method: string },
+): boolean {
+  return ownsRecord(state, owner) && coversWrite(state, act.path, act.method);
 }

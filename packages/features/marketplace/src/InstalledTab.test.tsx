@@ -16,6 +16,9 @@ import {
 import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
 import {
   failureWithRoll,
+  heldWrite,
+  pressHeld,
+  refocusWindow,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
@@ -24,8 +27,14 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { InstalledTab } from './InstalledTab';
-import { renderWithProviders, scopedProjection, type StubApiClient } from './test-utils';
+import { MarketplacePage } from './MarketplacePage';
+import {
+  InstalledTabOnPage,
+  renderWithLiveUrl,
+  renderWithProviders,
+  scopedProjection,
+  type StubApiClient,
+} from './test-utils';
 
 function installedRow(overrides: Partial<MarketplaceInstalledPlugin>): MarketplaceInstalledPlugin {
   return {
@@ -76,7 +85,7 @@ describe('InstalledTab — tri-state', () => {
       listInstalledMarketplacePlugins: vi.fn(() => pending<MarketplaceInstalled>()),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    const { container } = renderWithProviders(<InstalledTab search={{}} />, { client });
+    const { container } = renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
     expect(container.querySelector('table')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -86,7 +95,7 @@ describe('InstalledTab — tri-state', () => {
       listInstalledMarketplacePlugins: vi.fn().mockRejectedValue(new Error('boom: installed')),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: installed');
     const retry = within(alert).getByRole('button', { name: 'Retry' });
@@ -101,7 +110,7 @@ describe('InstalledTab — tri-state', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([])),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
     expect(await screen.findByText('No marketplace plugins installed')).toBeInTheDocument();
   });
 });
@@ -120,7 +129,7 @@ describe('InstalledTab — status badges', () => {
         ),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     expect(await screen.findByText('Update available: v2.0.0')).toBeInTheDocument();
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
@@ -149,7 +158,7 @@ describe('InstalledTab — source and delivery', () => {
         ),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     const descriptorRow = (await screen.findByText('iota/relay')).closest('tr');
     if (descriptorRow === null) throw new Error('no descriptor row');
@@ -174,7 +183,7 @@ describe('InstalledTab — advisories banner', () => {
         fetched_at: '2026-07-10T00:00:00Z',
       }),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await screen.findByRole('table');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -189,7 +198,7 @@ describe('InstalledTab — advisories banner', () => {
         fetched_at: '2026-07-10T00:00:00Z',
       }),
     };
-    const { navigate } = renderWithProviders(<InstalledTab search={{ tab: 'installed' }} />, {
+    const { navigate } = renderWithProviders(<InstalledTabOnPage search={{ tab: 'installed' }} />, {
       client,
     });
 
@@ -214,7 +223,7 @@ describe('InstalledTab — advisories banner', () => {
         fetched_at: '2026-07-10T00:00:00Z',
       }),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     const banner = await screen.findByRole('alert');
     expect(banner).toHaveTextContent('2 security advisories affect installed plugins');
@@ -225,11 +234,35 @@ describe('InstalledTab — advisories banner', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([installedRow({})])),
       getMarketplaceAdvisories: vi.fn().mockRejectedValue(new Error('boom: advisories')),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     expect(await screen.findByRole('table')).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: advisories');
+  });
+});
+
+describe('InstalledTab — a failed re-read', () => {
+  it("keeps the table and the advisories banner, said on the screen's line", async () => {
+    const client: StubApiClient = {
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValueOnce(installedList([installedRow({})]))
+        .mockRejectedValue(new Error('installed down')),
+      getMarketplaceAdvisories: vi
+        .fn()
+        .mockResolvedValueOnce({ ...noAdvisories, advisories: [advisory({})] })
+        .mockRejectedValue(new Error('advisories down')),
+    };
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    refocusWindow();
+    const line = await screen.findByText(/^Could not refresh marketplace: /);
+    await waitFor(() => {
+      expect(line).toHaveTextContent('installed down; advisories down');
+    });
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByText(/security advisory affects installed plugins/)).toBeInTheDocument();
   });
 });
 
@@ -271,7 +304,7 @@ describe('InstalledTab — upgrade all', () => {
         roll_deferred_to: null,
       }),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade all' }));
 
@@ -307,7 +340,7 @@ describe('InstalledTab — upgrade all', () => {
         roll_deferred_to: null,
       }),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade all' }));
 
@@ -362,7 +395,7 @@ describe('InstalledTab — upgrade all', () => {
         roll_deferred_to: null,
       }),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Upgrade all' }));
@@ -388,7 +421,7 @@ describe('InstalledTab — upgrade all', () => {
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
       upgradeAllMarketplacePlugins: vi.fn().mockRejectedValue(new Error('boom: upgrade-all')),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Upgrade all' }));
@@ -413,7 +446,7 @@ describe('InstalledTab — upgrade all', () => {
           ),
         ),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Upgrade all' }));
@@ -426,9 +459,8 @@ describe('InstalledTab — upgrade all', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Upgrade all' })).toBeDisabled();
-    });
+    await pressHeld(screen.getByRole('button', { name: 'Upgrade all' }));
+    expect(client.upgradeAllMarketplacePlugins).toHaveBeenCalledTimes(1);
     // The installed list stays — the 200-empty reads are untouched.
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
@@ -440,7 +472,7 @@ describe('InstalledTab — the table pane is reachable without a pointer', () =>
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([installedRow({})])),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     // The pane is located through the table it holds, not through a class, so
     // this fails on a pane that is measured by nothing rather than on a rename.
@@ -469,7 +501,7 @@ describe('InstalledTab — Upgrade all follows the grant', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([installedRow({})])),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
     };
-    renderWithProviders(<InstalledTab search={{}} />, {
+    renderWithProviders(<InstalledTabOnPage search={{}} />, {
       client,
       projection: scopedProjection(),
     });
@@ -491,7 +523,7 @@ describe('InstalledTab — a failed upgrade-all that carries a recycle roll', ()
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
       upgradeAllMarketplacePlugins: vi.fn().mockRejectedValue(failureWithRoll()),
     };
-    renderWithProviders(<InstalledTab search={{}} />, { client });
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Upgrade all' }));
 
@@ -499,5 +531,48 @@ describe('InstalledTab — a failed upgrade-all that carries a recycle roll', ()
       await screen.findByText(reportHeading(`${ROLL_FAILURE_HEADING} — upgrade all`)),
     ).toBeInTheDocument();
     expect(screen.getByText(ROLL_FAILURE_MESSAGE)).toBeInTheDocument();
+  });
+});
+
+describe('MarketplacePage — an upgrade-all the person left the Installed tab of', () => {
+  it('is still running on return, and its results outlive a tab switch', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const upgrade = heldWrite();
+    renderWithLiveUrl<'marketplace'>((search) => <MarketplacePage search={search} />, {
+      client: {
+        listInstalledMarketplacePlugins: vi
+          .fn()
+          .mockResolvedValue(installedList([installedRow({})])),
+        getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
+        searchMarketplace: vi
+          .fn()
+          .mockResolvedValue({ listings: [], total: 0, page: 1, page_size: 20 }),
+        upgradeAllMarketplacePlugins: upgrade.write,
+      },
+      initialSearch: { tab: 'installed' },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Upgrade all' }));
+    await user.click(screen.getByRole('tab', { name: 'Browse' }));
+    await user.click(screen.getByRole('tab', { name: 'Installed' }));
+    expect(await screen.findByRole('button', { name: 'Upgrading…' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Browse' }));
+    await upgrade.land({
+      results: [
+        {
+          ref: 'tai42/flaky',
+          outcome: 'failed',
+          detail: 'the wheel does not build',
+          span_release_error: null,
+        },
+      ],
+      recycle: null,
+      awaiting_respawn: [],
+      roll_deferred: false,
+      roll_deferred_to: null,
+    });
+    await user.click(screen.getByRole('tab', { name: 'Installed' }));
+    expect(await screen.findByText('Upgrade results')).toBeInTheDocument();
+    expect(screen.getByText('the wheel does not build')).toBeInTheDocument();
   });
 });

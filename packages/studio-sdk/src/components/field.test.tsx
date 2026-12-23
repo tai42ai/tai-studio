@@ -65,4 +65,32 @@ describe('Field', () => {
     );
     expect(screen.getByText('Email')).not.toHaveClass('tai-visually-hidden');
   });
+
+  it("marks a control under a nested Field invalid with the errored group Field's state", () => {
+    render(
+      <Field label="Tools" group error="pick a tool">
+        <Field label="Add a tool">
+          <TextInput />
+        </Field>
+      </Field>,
+    );
+
+    const control = screen.getByRole('textbox');
+    expect(control).toHaveAttribute('aria-invalid', 'true');
+    // The nested Field still names and describes its own control.
+    expect(control).toHaveAccessibleName('Add a tool');
+    expect(control).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('marks no control under a nested Field when neither Field carries an error', () => {
+    render(
+      <Field label="Tools" group>
+        <Field label="Add a tool">
+          <TextInput />
+        </Field>
+      </Field>,
+    );
+
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid');
+  });
 });

@@ -2,11 +2,13 @@
  * `VersionHistoryPanel` — a GENERIC, kind-agnostic viewer for a versioned
  * document's history. It knows nothing about presets, AC policies, or authored
  * agents: it takes a plain versions list (`{version, body, is_current,
- * created_at}`, optionally `tags`) plus a `onRollback` callback, renders the list
+ * created_at}`, optionally `tags`) plus an `onRollback` callback, renders the list
  * (a "Current" status mark driven by `is_current`), a `JsonTree` view of the selected
  * version's opaque body, a per-row Rollback action behind a confirm dialog, and a
  * per-row Compare action that opens a structural `JsonDiff` of two versions' bodies.
- * Each consumer (e.g. presets, AC policies) wires it to its own routes.
+ * Each consumer (e.g. presets, AC policies) wires it to its own routes. A rollback's
+ * in-flight state and refusal are its confirm's; a refusal whose confirm is no longer
+ * open stands on the host's line.
  *
  * Two optional affordances, inert unless supplied:
  *  - a Tags column appears when any entry carries `tags` OR `onEditTags` is given
@@ -14,7 +16,7 @@
  *  - when `onEditTags` is provided, a per-row "Edit tags" action opens a small
  *    dialog seeded from the row's tags; SAVE calls the callback with the NEW list
  *    and the panel awaits it with INTERNAL pending/error state, rendering a
- *    rejection's message verbatim.
+ *    rejection in it, or on the host's line once the panel is gone.
  *
  * SAFETY: `body` and tags are arbitrary server JSON, rendered through `JsonTree` /
  * `Badge` (React escapes every value) — never an HTML sink.
@@ -25,12 +27,14 @@
  * machine voice (`tai-table-id` / `tai-mono`). The table itself sits in a
  * `ScrollRegion` so a narrow viewport scrolls it instead of the page.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { errorMessage } from '../errors';
+import { useOpenDialog } from '../hooks/useOpenDialog';
+import { useToldOnceGone } from '../hooks/useToldOnceGone';
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { Field } from './field';
-import { Button, Card, ErrorState, Spinner } from './primitives';
+import { Button, Card } from './primitives';
 import { ScrollRegion } from './scroll-region';
 import { Table, TBody, TH, THead, TR } from './table';
 import { TagsInput } from './tags';
@@ -40,6 +44,7 @@ import {
   SelectedVersionBody,
   VersionRow,
 } from './version-history-rows';
+import { WriteFailure } from './write-failure';
 
 /** One version row — the kind-agnostic shape every consumer projects into. */
 export interface VersionHistoryEntry {
@@ -53,14 +58,20 @@ export interface VersionHistoryEntry {
 
 export interface VersionHistoryPanelProps {
   readonly versions: readonly VersionHistoryEntry[];
-  /** Roll the active pointer to `version`. The consumer owns the mutation. */
-  readonly onRollback: (version: number) => void;
+  /** The versioned record's kind and name (e.g. `preset paris`), as a refusal names it. */
+  readonly record: string;
+  /**
+   * Roll the active pointer to `version`; the confirm awaits it with its own pending and
+   * error state, and closes once it resolves.
+   */
+  readonly onRollback: (version: number) => Promise<void>;
+  /**
+   * The host's line: a dialog's opening ends it, and a rollback or a tags edit refused once
+   * its dialog is gone stands on it.
+   */
+  readonly lineEnds: WriteLineEnds;
   /** Fired when a version is selected for viewing (optional). */
   readonly onView?: (version: number) => void;
-  /** The consumer's rollback mutation is in flight. */
-  readonly rollbackPending?: boolean;
-  /** A loud rollback failure message to surface in the confirm dialog. */
-  readonly rollbackError?: string;
   /**
    * A read-only history view: the version list and each version's body stay
    * visible (history is a read surface), but EVERY mutating action is hidden —
@@ -98,34 +109,43 @@ function initialSelection(versions: readonly VersionHistoryEntry[]): number | nu
 
 /**
  * The per-version tag editor dialog. Seeds a draft from the row's tags and calls
- * `onSave` on submit, awaiting it with LOCAL pending/error state: a rejection's
- * message renders verbatim and the dialog stays open; success closes it.
+ * `onSave` on submit, awaiting it with LOCAL pending/error state: a rejection renders
+ * here and the dialog stays open, or is the host's line's once this dialog is gone; success
+ * closes it.
  */
 function EditTagsDialog({
+  record,
   version,
   initialTags,
   onSave,
+  lineEnds,
   onClose,
 }: {
+  readonly record: string;
   readonly version: number;
   readonly initialTags: readonly string[];
   readonly onSave: (version: number, tags: string[]) => Promise<void>;
+  readonly lineEnds: WriteLineEnds;
   readonly onClose: () => void;
 }): ReactNode {
   const [tags, setTags] = useState<string[]>([...initialTags]);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [error, setError] = useState<unknown>(null);
+  const tellOnceGone = useToldOnceGone(lineEnds.failed);
+  const scope = `edit the tags of ${record}`;
 
   const submit = (): void => {
+    lineEnds.opened();
     setPending(true);
-    setError(undefined);
+    setError(null);
     onSave(version, tags).then(
       () => {
         onClose();
       },
       (reason: unknown) => {
-        setError(errorMessage(reason));
+        setError(reason);
         setPending(false);
+        tellOnceGone({ error: reason, scope, about: `${scope} version ${String(version)}` });
       },
     );
   };
@@ -145,7 +165,7 @@ function EditTagsDialog({
         <Field label="Tags" description="Labels on this version's immutable body.">
           <TagsInput value={tags} onChange={setTags} disabled={pending} />
         </Field>
-        {error !== undefined ? <ErrorState message={error} /> : null}
+        {error === null ? null : <WriteFailure error={error} scope={scope} />}
       </div>
       <div className="tai-dialog-actions">
         <Button
@@ -156,8 +176,7 @@ function EditTagsDialog({
         >
           Cancel
         </Button>
-        <Button variant="primary" onClick={submit} disabled={pending}>
-          {pending ? <Spinner label="Saving tags" /> : null}
+        <Button variant="primary" onClick={submit} pending={pending} pendingLabel="Saving tags">
           Save tags
         </Button>
       </div>
@@ -167,36 +186,22 @@ function EditTagsDialog({
 
 export function VersionHistoryPanel({
   versions,
+  record,
   onRollback,
+  lineEnds,
   onView,
-  rollbackPending,
-  rollbackError,
   readOnly = false,
   rollbackConfirmDescription,
   onEditTags,
   highlightVersion,
 }: VersionHistoryPanelProps): ReactNode {
   const [selected, setSelected] = useState<number | null>(() => initialSelection(versions));
-  const [confirming, setConfirming] = useState<number | null>(null);
+  const rollbacks = useOpenDialog<{ readonly version: number }>();
+  const { dialog: confirming, close: closeRollback } = rollbacks;
   // The armed Compare source (first click), and the open compare pair (second click).
   const [compareFrom, setCompareFrom] = useState<number | null>(null);
   const [comparePair, setComparePair] = useState<{ from: number; to: number } | null>(null);
   const [editingTags, setEditingTags] = useState<number | null>(null);
-
-  // Close the confirm dialog on a SUCCESSFUL rollback: the consumer's mutation
-  // drives `rollbackPending` true→false, and success is that transition WITHOUT a
-  // `rollbackError`. We compare the prior `rollbackPending` to the current one via a
-  // ref so this fires exactly once on the true→false edge — never on mount (the ref
-  // seeds from the initial value, so no edge exists) and never on a failure (a set
-  // `rollbackError` keeps the dialog open showing the error).
-  const wasRollbackPending = useRef<boolean | undefined>(rollbackPending);
-  useEffect(() => {
-    const settledFromPending = wasRollbackPending.current === true && rollbackPending !== true;
-    wasRollbackPending.current = rollbackPending;
-    if (settledFromPending && rollbackError === undefined) {
-      setConfirming(null);
-    }
-  }, [rollbackPending, rollbackError]);
 
   const selectedEntry = versions.find((entry) => entry.version === selected);
   const showTags =
@@ -214,6 +219,7 @@ export function VersionHistoryPanel({
     } else if (compareFrom === version) {
       setCompareFrom(null);
     } else {
+      lineEnds.opened();
       setComparePair({ from: compareFrom, to: version });
     }
   };
@@ -256,8 +262,14 @@ export function VersionHistoryPanel({
                   highlighted={entry.version === highlightVersion}
                   onView={view}
                   onCompare={compare}
-                  onEditTags={setEditingTags}
-                  onRollback={setConfirming}
+                  onEditTags={(version) => {
+                    lineEnds.opened();
+                    setEditingTags(version);
+                  }}
+                  onRollback={(version) => {
+                    lineEnds.opened();
+                    rollbacks.open({ version });
+                  }}
                 />
               ))}
             </TBody>
@@ -285,9 +297,11 @@ export function VersionHistoryPanel({
 
       {editingEntry !== undefined && onEditTags !== undefined ? (
         <EditTagsDialog
+          record={record}
           version={editingEntry.version}
           initialTags={editingEntry.tags ?? []}
           onSave={onEditTags}
+          lineEnds={lineEnds}
           onClose={() => {
             setEditingTags(null);
           }}
@@ -296,14 +310,15 @@ export function VersionHistoryPanel({
 
       {confirming !== null ? (
         <RollbackConfirmDialog
-          version={confirming}
-          rollbackPending={rollbackPending}
-          rollbackError={rollbackError}
+          key={rollbacks.key}
+          version={confirming.version}
+          record={record}
           extraDescription={rollbackConfirmDescription}
-          onCancel={() => {
-            setConfirming(null);
+          onRollback={onRollback}
+          onFailed={rollbacks.failureOfDialogAct(confirming, lineEnds.failed)}
+          onClose={() => {
+            closeRollback(confirming);
           }}
-          onConfirm={onRollback}
         />
       ) : null}
     </div>

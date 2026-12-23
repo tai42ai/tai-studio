@@ -1,9 +1,10 @@
 /**
- * The admin failed-delivery view's state machine: loading, the empty (all-delivered)
- * state, the rows with their route/address preface and the admin `error` detail, and
- * the 403 capability boundary a scoped session hits.
+ * The failed-delivery view's state machine: loading, the empty (all-delivered)
+ * state, the rows with their route/address preface and the route owner's `error`
+ * detail, and the 403 capability boundary a role without the read grant hits.
  */
 import { ApiError } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,6 +30,21 @@ const failedRecord = makeMessage({
 });
 
 describe('FailedMessages', () => {
+  it("keeps the failed deliveries over a failed re-read, said on the screen's line", async () => {
+    renderView(
+      vi
+        .fn()
+        .mockResolvedValueOnce({ items: [failedRecord], total: 1 })
+        .mockRejectedValue(new ApiError('listing down', 502)),
+    );
+    expect(await screen.findByText('support')).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: listing down'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('support')).toBeInTheDocument();
+  });
+
   it('shows a skeleton while the listing loads', () => {
     renderView(vi.fn().mockReturnValue(new Promise(() => undefined)));
     expect(document.querySelector('.tai-skeleton')).not.toBeNull();
@@ -49,15 +65,18 @@ describe('FailedMessages', () => {
     expect(within(list).getByText('Failed')).toBeInTheDocument();
   });
 
-  it('exposes the admin error detail behind the disclosure', async () => {
+  it("exposes the route owner's error detail behind the disclosure", async () => {
     renderView(vi.fn().mockResolvedValue({ items: [failedRecord], total: 1 }));
-    const detail = await screen.findByTestId('exchange-admin-detail');
+    const detail = await screen.findByTestId('exchange-owner-detail');
     expect(within(detail).getByText('provider 500: connection reset')).toBeInTheDocument();
   });
 
   it('reads a 403 as a capability boundary, not a failure', async () => {
     renderView(vi.fn().mockRejectedValue(new ApiError('forbidden', 403)));
     expect(await screen.findByText('Not available to this session')).toBeInTheDocument();
+    expect(
+      screen.getByText('The failed-delivery listing needs your role to read conversations.'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 

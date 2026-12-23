@@ -12,23 +12,30 @@
  * (unknown kind, reload-gated) surfaces loudly. The card only renders for a caller whose
  * projection can reach the fenced doors.
  */
-import type { ToolAdminArgs } from '@tai42/api-client';
-import { apiRoutes, summarizeFleetResult } from '@tai42/api-client';
+import {
+  apiRoutes,
+  type FleetReportSummary,
+  type FleetResult,
+  isFleetReportFailure,
+  summarizeFleetResult,
+  type ToolAdminArgs,
+} from '@tai42/api-client';
 import {
   Badge,
   Button,
   Card,
   ConfirmDialog,
-  errorMessage,
-  ErrorState,
   Field,
   FleetReport,
-  Spinner,
   Stack,
   TextInput,
   toolMetaKey,
   useApi,
   useCanWrite,
+  useOpenDialog,
+  useWriteLine,
+  WriteFailure,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -39,9 +46,77 @@ import { toolsListKey } from './keys';
 const TOOL_RELOAD_ROUTE = apiRoutes.post_api_tools_reload.path;
 const TOOL_REMOVE_ROUTE = apiRoutes.post_api_tools_remove.path;
 
+/** Re-read what the live registry feeds: the catalog list and the overlay. */
+function useInvalidateCatalog(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return async () => {
+    await queryClient.invalidateQueries({ queryKey: toolsListKey });
+    await queryClient.invalidateQueries({ queryKey: toolMetaKey });
+  };
+}
+
+/** The reload of one tool, as its report and its failure name it. */
+const reloadOf = (tool: ToolAdminArgs): string => `reload tool ${tool.name}`;
+
+/** The removal of one tool, as its report and its failure name it. */
+const removalOf = (tool: ToolAdminArgs): string => `remove tool ${tool.name}`;
+
+function RemoveToolDialog({
+  tool,
+  onRemoved,
+  onFailed,
+  onClose,
+}: {
+  readonly tool: ToolAdminArgs;
+  readonly onRemoved: (result: FleetResult) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
+}): ReactNode {
+  const api = useApi();
+  const invalidateCatalog = useInvalidateCatalog();
+  const scope = removalOf(tool);
+  const remove = useMutation({
+    mutationFn: () => api.removeTool(tool),
+    onSuccess: async (result) => {
+      await invalidateCatalog();
+      onRemoved(result);
+      onClose();
+    },
+    onError: (error) => {
+      onFailed({ error, scope, about: scope });
+    },
+  });
+  return (
+    <ConfirmDialog
+      title="Remove app tool"
+      confirmLabel="Remove tool"
+      pendingLabel={`Removing ${tool.name}`}
+      onConfirm={() => {
+        remove.mutate();
+      }}
+      onClose={onClose}
+      isPending={remove.isPending}
+      failure={{ error: remove.error, scope }}
+    >
+      <p style={{ margin: 0 }}>
+        Remove <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{tool.name}</strong> (kind{' '}
+        <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{tool.kind}</strong>) from the live
+        registry? Reload it to bring it back.
+      </p>
+    </ConfirmDialog>
+  );
+}
+
+/** A removal the fleet has not wholly applied, with the name its report carries. */
+interface RemovalReport {
+  readonly scope: string;
+  readonly summary: FleetReportSummary;
+}
+
 export function ToolAdminCard(): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const invalidateCatalog = useInvalidateCatalog();
   // Reload and Remove are SEPARATE doors; each affordance gates on its own route so a
   // caller fenced to one is never shown the other (a door that can only refuse is never
   // offered). The card renders when EITHER is reachable.
@@ -49,24 +124,14 @@ export function ToolAdminCard(): ReactNode {
   const canRemove = useCanWrite(TOOL_REMOVE_ROUTE, 'POST');
   const [kind, setKind] = useState('');
   const [name, setName] = useState('');
-  const [confirmRemove, setConfirmRemove] = useState(false);
-
-  // The live registry moved, so the catalog list + the overlay re-read on success.
-  const invalidateCatalog = async (): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: toolsListKey });
-    await queryClient.invalidateQueries({ queryKey: toolMetaKey });
-  };
+  const dialogs = useOpenDialog<ToolAdminArgs>();
+  const { dialog } = dialogs;
+  const { ends, line: refusalLine } = useWriteLine(null);
+  const [removal, setRemoval] = useState<RemovalReport | null>(null);
 
   const reload = useMutation({
     mutationFn: (args: ToolAdminArgs) => api.reloadTool(args),
     onSuccess: invalidateCatalog,
-  });
-  const remove = useMutation({
-    mutationFn: (args: ToolAdminArgs) => api.removeTool(args),
-    onSuccess: async () => {
-      await invalidateCatalog();
-      setConfirmRemove(false);
-    },
   });
 
   // A card whose every door can only refuse is never offered.
@@ -110,12 +175,13 @@ export function ToolAdminCard(): ReactNode {
             <Button
               type="button"
               variant="primary"
-              disabled={!ready || reload.isPending}
+              disabled={!ready}
               onClick={() => {
                 reload.mutate(args);
               }}
+              pending={reload.isPending}
+              pendingLabel="Reloading tool"
             >
-              {reload.isPending ? <Spinner label="Reloading tool" /> : null}
               Reload tool
             </Button>
           ) : null}
@@ -125,10 +191,9 @@ export function ToolAdminCard(): ReactNode {
               variant="danger"
               disabled={!ready}
               onClick={() => {
-                // A shared mutation drives the confirm, so clear any stale error before
-                // opening (the reset-on-open precedent).
-                remove.reset();
-                setConfirmRemove(true);
+                ends.opened();
+                setRemoval(null);
+                dialogs.open(args);
               }}
             >
               Remove tool
@@ -136,36 +201,39 @@ export function ToolAdminCard(): ReactNode {
           ) : null}
           {reload.isSuccess ? <Badge variant="success">Reloaded</Badge> : null}
         </div>
-        {reload.isError ? <ErrorState message={errorMessage(reload.error)} /> : null}
+        {reload.isError ? (
+          <WriteFailure
+            error={reload.error}
+            scope={reloadOf(reload.variables)}
+            about={reloadOf(reload.variables)}
+          />
+        ) : null}
         {/* Each op broadcasts a registry change to the fleet; surface any failed
             propagation honestly (nothing on a converged / lone-worker op). */}
         {reload.isSuccess ? (
-          <FleetReport summary={summarizeFleetResult(reload.data)} action="reload" scope="reload" />
+          <FleetReport
+            summary={summarizeFleetResult(reload.data)}
+            action="reload"
+            scope={reloadOf(reload.variables)}
+          />
         ) : null}
-        {remove.isSuccess ? (
-          <FleetReport summary={summarizeFleetResult(remove.data)} action="remove" scope="remove" />
-        ) : null}
+        {removal === null ? null : <FleetReport {...removal} action="remove" />}
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       </Stack>
-      {confirmRemove ? (
-        <ConfirmDialog
-          title="Remove app tool"
-          confirmLabel="Remove tool"
-          pendingLabel={`Removing ${trimmedName}`}
-          onConfirm={() => {
-            remove.mutate(args);
+      {dialog !== null ? (
+        <RemoveToolDialog
+          key={dialogs.key}
+          tool={dialog}
+          onRemoved={(result) => {
+            const summary = summarizeFleetResult(result);
+            // A converged removal says nothing, so it leaves an earlier removal's report.
+            if (isFleetReportFailure(summary)) setRemoval({ scope: removalOf(dialog), summary });
           }}
+          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
           onClose={() => {
-            setConfirmRemove(false);
+            dialogs.close(dialog);
           }}
-          isPending={remove.isPending}
-          failure={{ error: remove.error, scope: 'remove' }}
-        >
-          <p style={{ margin: 0 }}>
-            Remove <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{trimmedName}</strong>{' '}
-            (kind <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{trimmedKind}</strong>)
-            from the live registry? Reload it to bring it back.
-          </p>
-        </ConfirmDialog>
+        />
       ) : null}
     </Card>
   );

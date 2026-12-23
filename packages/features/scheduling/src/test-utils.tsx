@@ -8,13 +8,16 @@
  * `AuthProvider` is authenticated and `CapabilityProvider` fetches a stubbed `getMe`.
  * With no projection the context stays `loading`, so the execution-key field is
  * pending and its list is not read.
+ *
+ * Every unit renders under the Scheduling screen's line of a failed re-read, as in the shell.
  */
 import type { ApiClient, MeProjection, ScheduleListRow, ToolTagEntry } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
+import { apiRoutes, createApiClient, servedConstants } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
@@ -58,7 +61,7 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
                     resolvePluginPath: () => '/x',
                   }}
                 >
-                  {children}
+                  <FailedRefreshBoundary noun="scheduling">{children}</FailedRefreshBoundary>
                 </NavigationProvider>
               </ThemeProvider>
             </CapabilityProvider>
@@ -70,6 +73,12 @@ export function renderWithProviders(ui: ReactNode, options: ProviderOptions): Re
 
   return render(ui as ReactElement, { wrapper: Wrapper, ...renderOptions });
 }
+
+/** The real readers a refused write's line reads its error with, as the served client does. */
+const { isMcpStartingError, isMcpNotLoadedError, failedReplyRoll } = createApiClient({
+  getToken: () => null,
+});
+const failureReaders = { isMcpStartingError, isMcpNotLoadedError, failedReplyRoll };
 
 /**
  * Build a mock `ApiClient` from a partial set of methods; the feature only ever
@@ -84,6 +93,7 @@ export function makeClient(overrides: Partial<ApiClient>): ApiClient {
   return {
     // The served platform constants the injected client carries (the SDK reads them).
     constants: servedConstants,
+    ...failureReaders,
     listToolTags: vi.fn(() => Promise.resolve([])),
     listToolMeta: vi.fn(() => Promise.resolve({ folders: [], meta: [] })),
     // The add-schedule dialog reads the key list under a checked binding; default it to
@@ -99,7 +109,8 @@ export function makeClient(overrides: Partial<ApiClient>): ApiClient {
 export function schedule(overrides: Partial<ScheduleListRow> = {}): ScheduleListRow {
   return {
     name: 'nightly-report',
-    tool: 'run_report',
+    target_kind: 'tool',
+    target_name: 'run_report',
     cadence: {
       kind: 'crontab',
       minute: '0',
@@ -108,10 +119,18 @@ export function schedule(overrides: Partial<ScheduleListRow> = {}): ScheduleList
       month_of_year: '*',
       day_of_week: '*',
     },
+    paused: false,
     enabled: true,
+    owner: 'alice',
+    visibility: 'private',
+    shared_with: null,
+    transferred_at: null,
+    transferred_by: null,
     next_run_at_ts: null,
     next_run_at_iso: null,
     error: null,
+    runs_as: null,
+    runs_as_fingerprint: null,
     ...overrides,
   };
 }
@@ -165,6 +184,13 @@ export async function clickWhenInteractable(
   await user.click(element);
 }
 
+/** The routes of a role that adds, shares and deletes schedules. */
+const SCHEDULE_WRITE_ROUTES: MeProjection['routes'] = [
+  { path: apiRoutes.post_api_schedules.path, methods: ['POST'] },
+  { path: apiRoutes.delete_api_schedules_schedule_name.path, methods: ['DELETE'] },
+  { path: apiRoutes.post_api_schedules_schedule_name_share.path, methods: ['POST'] },
+];
+
 /** A key session's projection with access control on (`owner_user_id` set, that owner as `principal`). */
 export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return {
@@ -175,11 +201,10 @@ export function keySessionProjection(overrides: Partial<MeProjection> = {}): MeP
     admin: false,
     public_resource_id: 'public',
     scopes: [],
-    routes: [],
+    routes: SCHEDULE_WRITE_ROUTES,
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -190,11 +215,11 @@ export function accountSessionProjection(overrides: Partial<MeProjection> = {}):
   return keySessionProjection({ user_id: 'alice', owner_user_id: null, ...overrides });
 }
 
-/** A deployment with access control off: every session is the fill identity `__no_auth__`. */
+/** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProjection {
   return keySessionProjection({
     access_control_enabled: false,
-    user_id: '__no_auth__',
+    user_id: 'deployment',
     owner_user_id: null,
     principal: null,
     admin: true,

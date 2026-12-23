@@ -11,6 +11,7 @@ import {
   type JsonSchema,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ export function useStateBindingSources(
   const stateAttachments = useQueries({
     queries: reads.stateAttachments(boundStates, states.data),
   });
-  return stateBindingEditorData({
+  const results = {
     tool,
     outputSchema,
     states,
@@ -46,5 +47,10 @@ export function useStateBindingSources(
     storage,
     templateNames,
     toolSchema,
-  });
+  };
+  return {
+    ...stateBindingEditorData(results),
+    /** The reads behind the sources, for the hosting dialog's line of a failed re-read. */
+    reads: stateBindingRefreshReads(results),
+  };
 }

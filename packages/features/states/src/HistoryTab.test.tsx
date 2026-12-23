@@ -1,9 +1,11 @@
 /**
  * The History tab: migrations render newest first with the newest one's program beneath;
- * a focused row is selected with Enter; loading, empty, failed (with Retry) and 501 reads
- * each show their own state, and a caller without writes reads the tab as any other.
+ * a row is selected from the keyboard by its version button; loading, empty, failed (with Retry)
+ * and 501 reads each show their own state, a failed re-read keeps the rows, and a caller without
+ * writes reads the tab as any other.
  */
 import { ApiError, type StateDetail, type StateMigration } from '@tai42/api-client';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, type Mock, vi } from 'vitest';
@@ -27,7 +29,7 @@ const NEWEST: StateMigration = {
   program: 'del(.draft)',
   records: 12,
   applied_at: '2026-01-02T10:00:00Z',
-  door: 'api',
+  door: 'api:states',
   actor: 'alice',
   template: 'summary',
   path: ['notes', 'summary'],
@@ -38,7 +40,7 @@ const OLDEST: StateMigration = {
   program: '.title = (.title // "untitled")',
   records: 4,
   applied_at: '2026-01-01T10:00:00Z',
-  door: 'operator',
+  door: 'api:states',
   actor: null,
   template: null,
   path: null,
@@ -70,7 +72,7 @@ describe('HistoryTab', () => {
     expect(rows[0]).toBe(newest);
     expect(newest).toHaveAttribute('aria-current', 'true');
     expect(within(newest).getByText('12')).toBeInTheDocument();
-    expect(within(newest).getByText('api')).toBeInTheDocument();
+    expect(within(newest).getByText('api:states')).toBeInTheDocument();
     expect(within(newest).getByText('alice')).toBeInTheDocument();
     expect(within(newest).getByText('summary')).toBeInTheDocument();
     expect(within(newest).getByText('notes / summary')).toBeInTheDocument();
@@ -86,12 +88,13 @@ describe('HistoryTab', () => {
     expect(await screen.findByText('(root)')).toBeInTheDocument();
   });
 
-  it('selects a focused row with Enter', async () => {
+  it('selects a row from the keyboard by its version button', async () => {
     const user = userEvent.setup({ delay: null });
     renderTab(vi.fn().mockResolvedValue([NEWEST, OLDEST]));
     const oldest = await screen.findByRole('row', { name: /1 to 2/ });
-    oldest.focus();
-    expect(oldest).toHaveFocus();
+    const version = within(oldest).getByRole('button', { name: '1 to 2' });
+    version.focus();
+    expect(version).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(oldest).toHaveAttribute('aria-current', 'true');
     expect(screen.getByRole('row', { name: /2 to 3/ })).not.toHaveAttribute('aria-current');
@@ -128,6 +131,18 @@ describe('HistoryTab', () => {
     expect(await screen.findByText('the store is unreachable')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('row', { name: /2 to 3/ })).toBeInTheDocument();
+  });
+
+  it("keeps the rows over a failed re-read, said on the screen's line", async () => {
+    renderTab(
+      vi.fn().mockResolvedValueOnce([NEWEST]).mockRejectedValue(new ApiError('history down', 502)),
+    );
+    expect(await screen.findByRole('row', { name: /2 to 3/ })).toBeInTheDocument();
+    refocusWindow();
+    expect(
+      await screen.findByText(/^Could not refresh states: .*history down/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /2 to 3/ })).toBeInTheDocument();
   });
 
   it('shows FeatureDisabled on a 501', async () => {

@@ -1,8 +1,6 @@
-import { fileURLToPath } from 'node:url';
-
 import { defineConfig, devices } from '@playwright/test';
 
-import { TARGET, undeclaredSpecs } from '../target';
+import { LEFT_OUT_REPORTER, TARGET } from '../target';
 
 /**
  * A SELF-CONTAINED Playwright project, deliberately separate from the live e2e
@@ -11,27 +9,21 @@ import { TARGET, undeclaredSpecs } from '../target';
  * invariant it pins is a property of `@tanstack/react-router` alone. That keeps it a
  * cheap, fast tripwire that runs on every PR without the platform boot.
  *
- * `TAI_E2E_TARGET`, when set, points `baseURL` at that stack and no vite server is
- * booted; unset, the bare `vite` server below runs. Every run writes a `junit.xml`
- * report next to this file. The one spec here drives the suite's own vite fixture page,
- * a need only a stack this run builds can meet — so on any target it is skipped, with
- * the fixture-page reason in the report, and nothing is started.
+ * The one spec here drives the suite's own vite fixture page, which no running stack
+ * serves: with `TAI_E2E_TARGET` set nothing is started, the spec is left out with that
+ * reason, and the run fails as one that holds no tests. Every other run writes a
+ * `junit.xml` report next to this file.
  */
-const baseURL = TARGET?.url ?? 'http://127.0.0.1:5233';
-
-// The spec declares `needs('fixture-page')`, so it is not among the undeclared; this
-// wiring mirrors the main config, and drops any spec that forgot to declare on a target.
-const undeclared = TARGET ? undeclaredSpecs(fileURLToPath(new URL('./', import.meta.url))) : [];
+const baseURL = 'http://127.0.0.1:5233';
 
 export default defineConfig({
   testDir: '.',
   testMatch: 'entry-state-persistence.spec.ts',
-  testIgnore: undeclared,
   timeout: 30_000,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI
-    ? [['github'], ['list'], ['junit', { outputFile: 'junit.xml' }]]
-    : [['list'], ['junit', { outputFile: 'junit.xml' }]],
+    ? [['github'], ['list'], LEFT_OUT_REPORTER, ['junit', { outputFile: 'junit.xml' }]]
+    : [['list'], LEFT_OUT_REPORTER, ['junit', { outputFile: 'junit.xml' }]],
   use: { baseURL, trace: 'off' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: TARGET

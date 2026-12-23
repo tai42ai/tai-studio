@@ -54,8 +54,78 @@ export const tokensPayloadKey = ['auth-tokens-payload'] as const;
  * conversations feature's route form read it under this one key. */
 export const channelsListKey = ['channels'] as const;
 
-/** The registered-agent list (`GET /api/agents`): the agents feature and the conversations feature's route form. */
+/** The agents in the caller's reach (`GET /api/agents`), the whole listing unfiltered. */
 export const agentsListKey = ['agents', 'list'] as const;
+
+/**
+ * The installed agent kinds (`GET /api/agent-kinds`): the agents feature's kind select, the
+ * connections feature's sign-in words, which it takes from each kind's sign-in connector, and
+ * the sessions feature's screen of one session.
+ */
+export const agentKindsKey = ['agents', 'kinds'] as const;
+
+/**
+ * The connections the caller reads (`GET /api/connections`): the connections feature's screen,
+ * whose acts invalidate it, and the sessions feature's Sign-in row.
+ */
+export const connectionsKey = ['connections'] as const;
+
+/**
+ * The sandbox's resolved policy, the network ceiling among it (`GET /api/sandbox`): the agents
+ * feature's editor and the sessions feature's screen of one session.
+ */
+export const sandboxKey = ['sandbox'] as const;
+
+/**
+ * One agent's version history (`GET /api/agents/{name}/versions`): the agents feature's editor
+ * and every form that chooses the version a session opens on.
+ */
+export function agentVersionsKey(name: string): readonly ['agents', 'versions', string] {
+  return ['agents', 'versions', name];
+}
+
+/**
+ * The caller's limits in effect and its counts (`GET /api/me/limits`): the agents feature's
+ * count and the sessions feature's. A write that changes a count invalidates it.
+ */
+export const myLimitsKey = ['me', 'limits'] as const;
+
+/**
+ * The caller's own sessions (`GET /api/sessions`), the whole listing; a filtered one sits under
+ * this key, so invalidating it reaches both.
+ */
+export const callerSessionsKey = ['sessions', 'caller'] as const;
+
+/**
+ * The deployment's principals (`GET /api/auth/principals`, an administrator's read): the
+ * settings feature's principals table and every share dialog's people picker.
+ */
+export const principalsKey = ['principals'] as const;
+
+/**
+ * The directory of every person (`GET /api/auth/members`): the members feature's People table
+ * and every "Team things…" dialog's person picker.
+ */
+export const membersKey = ['members'] as const;
+
+/**
+ * The team-things view over a person's or a principal's principals
+ * (`GET /api/ownership/team-things`): the "Team things…" dialog the members and settings
+ * features open.
+ */
+export const teamThingsKey = (owners: readonly string[]) => ['team-things', ...owners] as const;
+
+/**
+ * The deployment's roles (`GET /api/auth/roles`): the settings feature's Roles tab, the create
+ * principal form and the principal action menu's "Change role…".
+ */
+export const rolesKey = ['auth-roles'] as const;
+
+/**
+ * The caller's stored files (`GET /api/storage/resources`): the storage feature's list and
+ * detail and the agents feature's skills picker, so an upload shows in each.
+ */
+export const storedFilesKey = ['storage', 'resources'] as const;
 
 /**
  * The state catalog (`GET /api/states`). The states feature owns it, and every door
@@ -135,7 +205,7 @@ export function presetVersionsKey(name: string): readonly ['presets', 'versions'
   return ['presets', 'versions', name];
 }
 
-// -- MCP servers (read by the Manifest screen's MCP block and the Connectors directory)
+// -- MCP servers (read by the Manifest screen's MCP block)
 
 /**
  * The PRESERVED manifest (`GET /api/manifest/preserved`): `!ENV ${KEY}` markers intact,
@@ -183,3 +253,9 @@ export function marketplacePluginKey(ref: string): readonly ['marketplace', 'plu
 
 /** The deployment env map (`GET /api/config/env` → `{ env, secret_keys }`). */
 export const envConfigKey = ['env-config'] as const;
+
+/**
+ * The door registry (`GET /api/doors`): the shell's nav builds its Doors group from it and
+ * the Doors page lists it, so the two share one read.
+ */
+export const doorsListKey = ['doors'] as const;

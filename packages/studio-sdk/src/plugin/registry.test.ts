@@ -218,6 +218,50 @@ describe('plugin registry — loadPlugin', () => {
     expect(getContributions().pages).toHaveLength(0);
   });
 
+  it('ends an entry that never settles when the host’s signal aborts, committing NOTHING', async () => {
+    const controller = new AbortController();
+    const reason = new Error('the host stopped waiting');
+    let late: () => void = () => undefined;
+    let settle: () => void = () => undefined;
+    const load = loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerPage(page('dashboard'));
+        late = () => {
+          ctx.registerPage(page('late'));
+        };
+        return new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+      },
+      { ...NO_HOST_INPUTS, signal: controller.signal },
+    );
+
+    controller.abort(reason);
+
+    await expect(load).rejects.toBe(reason);
+    expect(late).toThrow(/registration is closed/i);
+    // The entry's own end, coming late, commits nothing either.
+    settle();
+    await Promise.resolve();
+    expect(getContributions().pages).toHaveLength(0);
+  });
+
+  it('commits an entry that settles before the host’s signal aborts', async () => {
+    const controller = new AbortController();
+    await loadPlugin(
+      'acme',
+      async (ctx) => {
+        await Promise.resolve();
+        ctx.registerPage(page('dashboard'));
+      },
+      { ...NO_HOST_INPUTS, signal: controller.signal },
+    );
+    controller.abort();
+
+    expect(getContributions().pages.map((p) => p.path)).toEqual(['dashboard']);
+  });
+
   it('stamps settings tabs and lets two plugins share a tab id', async () => {
     await loadPlugin(
       'acme',
@@ -613,6 +657,7 @@ describe('plugin registry — holder links', () => {
         name: 'f',
         locator: { node: 'n1' },
         summary: 's',
+        owned_kind: null,
       }),
     ).toEqual({ pagePath: 'reports', params: 'f' });
   });

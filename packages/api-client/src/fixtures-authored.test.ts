@@ -61,6 +61,25 @@ describe('redacted fixtures validate against their zod schemas', () => {
     });
   }
 
+  it('a turn row carries every entry shape of the runs index, each one known', () => {
+    const raw: unknown = JSON.parse(
+      readFileSync(resolve(fixturesDir, 'redacted/runs.json'), 'utf8'),
+    );
+    const turn = schemas.runsPage.parse(raw).items.find((row) => row.calls !== null);
+    const attempts = turn?.attempts ?? [];
+    const calls = turn?.calls ?? [];
+    const connections = turn?.connections ?? [];
+    const nested = calls.flatMap((call) => (call.known ? call.entry.attempts : []));
+    const entries = [...attempts, ...calls, ...connections, ...nested];
+    expect(entries.filter((entry) => !entry.known)).toEqual([]);
+    expect(attempts.map((item) => item.known && item.entry.outcome)).toEqual(['error', 'success']);
+    expect(calls.map((item) => item.known && item.entry.ok)).toEqual([true, false]);
+    expect(connections.map((item) => item.known && Object.keys(item.entry))).toEqual([
+      ['connection_id', 'shared'],
+      ['setting'],
+    ]);
+  });
+
   it('every redacted fixture stands in for an EXCLUDED-from-capture endpoint', () => {
     for (const fixture of REDACTED_FIXTURES) {
       expect(isExcluded(fixture.path)).toBe(true);

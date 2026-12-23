@@ -9,13 +9,20 @@
  * never a path this feature composes.
  */
 import type { ConversationDeliveryStatus } from '@tai42/api-client';
-import { AppLink, ArrowLeftIcon, Card, EmptyState, useBreakpoint } from '@tai42/studio-sdk';
-import type { ReactNode, RefObject } from 'react';
+import {
+  AppLink,
+  ArrowLeftIcon,
+  Card,
+  EmptyState,
+  useBreakpoint,
+  useDetailFocus,
+} from '@tai42/studio-sdk';
+import type { ReactNode, RefCallback } from 'react';
 
 import { ComposeMessage } from './ComposeMessage';
 import { ConversationFilters } from './ConversationFilters';
-import { useSelectionFocus } from './focus';
 import { MessageSearch } from './MessageSearch';
+import type { PageEnds } from './page-ends';
 import { RoutePanels } from './RoutePanels';
 import type { ConversationsSearch } from './search';
 import { ThreadActions } from './ThreadActions';
@@ -31,6 +38,7 @@ export function RouteThreads({
   q,
   search,
   headingRef,
+  ends,
 }: {
   readonly route: string;
   readonly thread: string | undefined;
@@ -40,10 +48,12 @@ export function RouteThreads({
   /** The sanitized page search, for the filter bar's merge-edits. */
   readonly search: ConversationsSearch;
   /** The threads pane's heading — the route drill's focus target. */
-  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+  readonly headingRef: RefCallback<HTMLElement>;
+  /** The page's ends of every write here, which outlive the list and the thread's pane. */
+  readonly ends: PageEnds;
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
-  const focus = useSelectionFocus(thread, threadRowLabel);
+  const focus = useDetailFocus(thread, (id) => `[aria-label="${CSS.escape(threadRowLabel(id))}"]`);
   const pane = thread !== undefined ? 'detail' : 'list';
 
   return (
@@ -70,8 +80,9 @@ export function RouteThreads({
         <div className="tai-split-list">
           <Card>
             {/* Keyed like the transcript beside it: another route is another list,
-                never this one re-rendered — what a list has paged in and what it
-                has left to say belong to the route it was reading. */}
+                never this one re-rendered — what a list has paged in belongs to the
+                route it was reading; its reset's result and every write's ending are
+                the page's. */}
             <ThreadList
               key={route}
               route={route}
@@ -79,7 +90,8 @@ export function RouteThreads({
               status={status}
               address={address}
               listRef={focus.listRef}
-              headingRef={headingRef}
+              detailRef={headingRef}
+              bulk={ends.bulk}
             />
           </Card>
         </div>
@@ -112,14 +124,15 @@ export function RouteThreads({
               </Card>
             )
           ) : (
-            /* Keyed by thread so a switch resets each control's own state — the
-               mode read, the compose text and any in-flight write belong to the
-               thread they were opened on. */
-            <div key={thread} className="tai-stack tai-stack-3">
-              <ThreadMode route={route} threadId={thread} />
-              <Transcript route={route} threadId={thread} q={q} headingRef={focus.headingRef} />
-              <ComposeMessage route={route} threadId={thread} />
-              <ThreadActions route={route} threadId={thread} q={q} />
+            /* Keyed by route and thread so a switch resets each control's own state — the
+               mode read and the compose text belong to the thread they were opened on,
+               and a linked person's thread has one id on every route; every write's
+               ending is the page's. */
+            <div key={JSON.stringify([route, thread])} className="tai-stack tai-stack-3">
+              <ThreadMode route={route} threadId={thread} line={ends.line} />
+              <Transcript route={route} threadId={thread} q={q} detailRef={focus.detailRef} />
+              <ComposeMessage route={route} threadId={thread} line={ends.line} />
+              <ThreadActions route={route} threadId={thread} q={q} ends={ends.threadActs} />
             </div>
           )}
         </div>

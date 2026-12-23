@@ -7,8 +7,9 @@
  */
 import { schemas } from '@tai42/api-client';
 import { AgentsPage } from '@tai42/feature-agents';
-import { ConnectorsPage } from '@tai42/feature-connectors';
+import { ConnectionsPage } from '@tai42/feature-connections';
 import { ConversationsPage } from '@tai42/feature-conversations';
+import { DoorsPage } from '@tai42/feature-doors';
 import { HooksPage } from '@tai42/feature-hooks';
 import { InteractionsPage } from '@tai42/feature-interactions';
 import { ManifestPage, ServedEndpointsPage } from '@tai42/feature-manifest';
@@ -18,27 +19,31 @@ import { NotificationsPage } from '@tai42/feature-notifications';
 import { ObservabilityPage } from '@tai42/feature-observability';
 import { PresetsPage } from '@tai42/feature-presets';
 import { SchedulingPage } from '@tai42/feature-scheduling';
+import { SessionsPage } from '@tai42/feature-sessions';
 import { SettingsPage } from '@tai42/feature-settings';
 import { StatesPage } from '@tai42/feature-states';
 import { StoragePage } from '@tai42/feature-storage';
 import { SystemPage } from '@tai42/feature-system';
 import { ToolsPage } from '@tai42/feature-tools';
 import type { RouteSearch } from '@tai42/studio-sdk';
-import { createRoute, useParams, useSearch } from '@tanstack/react-router';
+import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import type { PluginLoader } from './plugin-loader';
 import { PluginPage } from './plugin-page';
 import {
+  parseAgentsSearch,
   parseEnum,
   parseMarketplaceSearch,
+  parseName,
   parseNumber,
   parseObservabilitySearch,
+  parseSessionsSearch,
   parseTags,
 } from './route-search';
 import type { AuthedLayoutRoute } from './shell-routes';
 
-/** The authoring surfaces: tools, agents, presets, states. */
+/** The authoring surfaces: tools, agents, sessions, presets, states. */
 function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const toolsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -56,12 +61,29 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const agentsRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/agents',
-    validateSearch: (search: Record<string, unknown>): RouteSearch<'agents'> => ({
-      tags: parseTags(search.tags),
-      q: typeof search.q === 'string' ? search.q : undefined,
-    }),
+    validateSearch: parseAgentsSearch,
     component: function AgentsRoute(): ReactNode {
       return <AgentsPage search={useSearch({ from: '/authed/agents' })} />;
+    },
+  });
+
+  const sessionsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/sessions',
+    validateSearch: parseSessionsSearch,
+    component: function SessionsRoute(): ReactNode {
+      return <SessionsPage search={useSearch({ from: '/authed/sessions' })} />;
+    },
+  });
+  // A session's own address, which a channel's link carries: the session's detail on the
+  // Sessions screen.
+  const sessionAddressRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/sessions/$session',
+    beforeLoad: ({ params }) => {
+      // TanStack's redirect() is a control-flow signal designed to be thrown.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw redirect({ to: '/sessions', search: { session: params.session }, replace: true });
     },
   });
 
@@ -100,7 +122,7 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     },
   });
 
-  return [toolsRoute, agentsRoute, presetsRoute, statesRoute];
+  return [toolsRoute, agentsRoute, sessionsRoute, sessionAddressRoute, presetsRoute, statesRoute];
 }
 
 /** The activity surfaces: interactions, notifications, conversations, observability. */
@@ -148,17 +170,43 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
   return [interactionsRoute, notificationsRoute, conversationsRoute, observabilityRoute];
 }
 
-/** The integration surfaces: connectors, served endpoints, hooks, storage, manifest. */
+/** The integration surfaces: connections, doors, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
-  const connectorsRoute = createRoute({
+  const connectionsRoute = createRoute({
     getParentRoute: () => authedLayout,
-    path: '/connectors',
-    validateSearch: (search: Record<string, unknown>): RouteSearch<'connectors'> => ({
-      connection: typeof search.connection === 'string' ? search.connection : undefined,
+    path: '/connections',
+    validateSearch: (search: Record<string, unknown>): RouteSearch<'connections'> => ({
+      connection: parseName(search.connection),
+      connect: parseName(search.connect),
+      ask: parseName(search.ask),
     }),
-    component: function ConnectorsRoute(): ReactNode {
-      return <ConnectorsPage search={useSearch({ from: '/authed/connectors' })} />;
+    component: function ConnectionsRoute(): ReactNode {
+      return <ConnectionsPage search={useSearch({ from: '/authed/connections' })} />;
     },
+  });
+  // The connect page a session's connect ask links to: the connect dialog opened on the
+  // Connections screen for that connector, the ask carried along.
+  const connectPageRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/connections/connect/$connectorId',
+    validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
+      ask: parseName(search.ask),
+    }),
+    beforeLoad: ({ params, search }) => {
+      // TanStack's redirect() is a control-flow signal designed to be thrown.
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw redirect({
+        to: '/connections',
+        search: { connect: params.connectorId, ask: search.ask },
+        replace: true,
+      });
+    },
+  });
+
+  const doorsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/doors',
+    component: (): ReactNode => <DoorsPage search={{}} />,
   });
 
   const servedEndpointsRoute = createRoute({
@@ -196,7 +244,15 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     component: (): ReactNode => <ManifestPage search={{}} />,
   });
 
-  return [connectorsRoute, servedEndpointsRoute, hooksRoute, storageRoute, manifestRoute];
+  return [
+    connectionsRoute,
+    connectPageRoute,
+    doorsRoute,
+    servedEndpointsRoute,
+    hooksRoute,
+    storageRoute,
+    manifestRoute,
+  ];
 }
 
 /** The administration surfaces + the runtime plugin-page catch-all. */
@@ -242,8 +298,13 @@ function buildAdminRoutes(authedLayout: AuthedLayoutRoute, plugins: PluginLoader
   const pluginRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/plugins/$pluginId/$',
-    // Gate ONLY plugin-page resolution on the load pass; core routes never wait.
-    loader: () => plugins.ensureLoaded(),
+    // The load pass's second door, beside the eager post-login effect: it starts a pass
+    // where none stands, so a deep link under a projection the eager door skips still gets
+    // its answer. The page draws by the pass's status and waits on no loader; core routes
+    // never start a pass.
+    loader: () => {
+      void plugins.ensureLoaded();
+    },
     component: function PluginRoute(): ReactNode {
       const { pluginId, _splat } = useParams({ from: '/authed/plugins/$pluginId/$' });
       return <PluginPage loader={plugins} pluginId={pluginId} path={_splat ?? ''} />;

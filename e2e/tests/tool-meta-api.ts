@@ -4,18 +4,7 @@
  * tags. Every create has its remover; the removers record a failure softly, so a cleanup
  * in a `finally` block never hides the test's own failure.
  */
-import { type APIRequestContext, expect, request as apiRequest } from '@playwright/test';
-
-import { BASE_URL } from '../playwright.config';
-import { API_KEY } from './helpers';
-
-/** An API context that signs in with the boot key, for seeding and removing overlay data. */
-export async function bootApi(): Promise<APIRequestContext> {
-  return apiRequest.newContext({
-    baseURL: BASE_URL,
-    extraHTTPHeaders: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-  });
-}
+import { type APIRequestContext, expect } from '@playwright/test';
 
 /** The JSON `data` of a successful API response. */
 export async function dataOf<T>(
@@ -52,6 +41,13 @@ export async function deleteFolder(api: APIRequestContext, id: string): Promise<
     .toBe(true);
 }
 
+/** A tool's stored overlay row: the fields a filing test changes. */
+export interface OverlayRow {
+  readonly tool_name: string;
+  readonly folder_id: string | null;
+  readonly display_name: string | null;
+}
+
 /** Store the overlay fields of `tool` (its folder, tags, display name). */
 export async function writeOverlayRow(
   api: APIRequestContext,
@@ -66,6 +62,34 @@ export async function dropOverlayRow(api: APIRequestContext, tool: string): Prom
   const response = await api.delete(`/api/tool-meta/tools/${tool}`);
   expect
     .soft(response.ok(), `dropping the ${tool} overlay row answered ${String(response.status())}`)
+    .toBe(true);
+}
+
+/** The stored overlay row of `tool`, or `undefined` where it has none. */
+export async function overlayRowOf(
+  api: APIRequestContext,
+  tool: string,
+): Promise<OverlayRow | undefined> {
+  const overlay = await dataOf<{ meta: OverlayRow[] }>(await api.get('/api/tool-meta'));
+  return overlay.meta.find((row) => row.tool_name === tool);
+}
+
+/**
+ * Put the folder and display name of `tool` back to those of `row`, the row read before the
+ * test filed it; a tool that had no row loses the one the test made. A failure is recorded
+ * softly, as above.
+ */
+export async function restoreOverlayRow(
+  api: APIRequestContext,
+  tool: string,
+  row: OverlayRow | undefined,
+): Promise<void> {
+  if (row === undefined) return dropOverlayRow(api, tool);
+  const response = await api.patch(`/api/tool-meta/tools/${tool}`, {
+    data: { folder_id: row.folder_id, display_name: row.display_name },
+  });
+  expect
+    .soft(response.ok(), `restoring the ${tool} overlay row answered ${String(response.status())}`)
     .toBe(true);
 }
 

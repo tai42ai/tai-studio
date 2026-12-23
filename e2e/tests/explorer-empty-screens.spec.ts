@@ -4,13 +4,11 @@
  * through `page.route`. The screen reads that it holds no items, and the folder stays on
  * show with its Rename and Delete actions, so a writer can still tidy the tree.
  */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
+import { needs } from '@tai42/e2e-playwright-target';
 
-import { needs, test } from '../needs';
 import { seedCredential } from './helpers';
 import { stubRead } from './session-stubs';
-
-needs();
 
 const FOLDER = 'archive';
 
@@ -29,25 +27,30 @@ async function expectFolderWithActions(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: `Delete folder ${FOLDER}` })).toBeVisible();
 }
 
-test('the presets screen with no preset keeps a stored folder and its actions', async ({
-  page,
-}) => {
-  await stubFolderOnly(page);
-  await stubRead(page, '/api/presets', { data: [] });
-  await page.goto('/presets');
+test.describe('', { tag: needs('kind:tool_meta') }, () => {
+  test.describe('', { tag: needs('kind:versioning') }, () => {
+    test('the presets screen with no preset keeps a stored folder and its actions', async ({
+      page,
+    }) => {
+      await stubFolderOnly(page);
+      await stubRead(page, '/api/presets', { data: [] });
+      await page.goto('/presets');
 
-  await expect(page.getByText('No presets yet', { exact: true })).toBeVisible();
-  await expectFolderWithActions(page);
-});
+      await expect(page.getByText('No presets yet', { exact: true })).toBeVisible();
+      await expectFolderWithActions(page);
+    });
+  });
 
-test('the agents screen with no agent keeps a stored folder and its actions', async ({ page }) => {
-  await stubFolderOnly(page);
-  for (const pathname of ['/api/agents', '/api/agents/spec-runnable']) {
-    await stubRead(page, pathname, { data: { items: [], total: 0 } });
-  }
-  await stubRead(page, '/api/presets', { data: [] });
-  await page.goto('/agents');
+  test('the agents screen with no agent keeps a stored folder and its actions', async ({
+    page,
+  }) => {
+    await stubFolderOnly(page);
+    await stubRead(page, '/api/agents', { data: { items: [], total: 0 } });
+    await page.goto('/agents');
 
-  await expect(page.getByText('No agents registered', { exact: true })).toBeVisible();
-  await expectFolderWithActions(page);
+    await expect(
+      page.getByText('No agents yet. Create one to open sessions from it.', { exact: true }),
+    ).toBeVisible();
+    await expectFolderWithActions(page);
+  });
 });

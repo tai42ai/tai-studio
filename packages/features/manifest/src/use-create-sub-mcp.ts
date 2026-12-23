@@ -30,14 +30,20 @@ export function useCreateSubMcp() {
   const [toolsError, setToolsError] = useState<string | undefined>(undefined);
   const [confirmSwap, setConfirmSwap] = useState(false);
 
+  const trimmedSlug = slug.trim();
+  /** What a create of the form as it stands sends. */
+  const input = { slug: trimmedSlug, tools: [...selected], transport };
+
   const create = useMutation({
-    mutationFn: (input: { slug: string; tools: string[]; transport: string }) =>
-      api.createSubMcp(input.slug, input.tools, input.transport),
-    onSuccess: async () => {
+    mutationFn: (sent: typeof input) => api.createSubMcp(sent.slug, sent.tools, sent.transport),
+    onSuccess: async (_mount, sent) => {
+      // A form edited while the create ran is the next create's.
+      if (JSON.stringify(input) === JSON.stringify(sent)) {
+        setSlug('');
+        setSelected([]);
+        setTransport('http');
+      }
       await queryClient.invalidateQueries({ queryKey: subMcpKey });
-      setSlug('');
-      setSelected([]);
-      setTransport('http');
     },
   });
 
@@ -47,15 +53,16 @@ export function useCreateSubMcp() {
     );
   };
 
-  const trimmedSlug = slug.trim();
   const wouldSwap = trimmedSlug !== '' && existingSlugs.has(trimmedSlug);
 
   const runCreate = (): void => {
-    create.mutate({ slug: trimmedSlug, tools: [...selected], transport });
+    create.mutate(input);
   };
 
   const onSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    // A submit starts with no verdict of an earlier save.
+    create.reset();
     const nextSlugError = trimmedSlug === '' ? 'A slug is required.' : undefined;
     const nextToolsError =
       selected.length === 0 ? 'Select at least one tool for the sub-MCP.' : undefined;
@@ -72,6 +79,8 @@ export function useCreateSubMcp() {
 
   return {
     toolsQuery,
+    /** The registered slugs' read the replace check rests on. */
+    slugsRead: listQuery,
     slug,
     setSlug,
     selected,

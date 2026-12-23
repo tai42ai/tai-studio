@@ -1,74 +1,48 @@
 /**
- * The tracing filter bar's local draft: the string-valued form state mirrored from
- * the URL search, and the codecs that seed it from a search and fold it back into a
- * search patch. Blank fields drop out (become `undefined`) so an empty filter leaves
- * the URL clean.
+ * The runs filter bar's local draft: the form state mirrored from the URL search,
+ * and the codecs that seed it from a search and fold it back into a search patch. A text
+ * is written without the spaces around it; an empty one and the "any" choices drop out
+ * (become `undefined`) so an unset filter leaves the URL clean.
  */
-import type { ObservabilitySearch } from './filters';
+import { schemas } from '@tai42/api-client';
 
-/** The Status select's "any" sentinel (no status filter). */
-export const STATUS_ANY = 'any';
+import { filterText, type ObservabilitySearch, type RunOutcome } from './filters';
+import { RUN_OUTCOME_LABEL } from './run-outcome-words';
 
-function num(value: number | undefined): string {
-  return value === undefined ? '' : String(value);
-}
+/** The Outcome value that stands for no filter; the select refuses an empty one. */
+export const OUTCOME_ANY = 'any';
 
-function parseNum(value: string): number | undefined {
-  const trimmed = value.trim();
-  if (trimmed === '') return undefined;
-  const parsed = Number(trimmed);
-  return Number.isNaN(parsed) ? undefined : parsed;
-}
+/** The Preset value that stands for no filter: no preset has an empty name. */
+export const PRESET_ANY = '';
+
+/** The outcomes the runs index records, in the order the Outcome select lists them. */
+export const RUN_OUTCOMES: readonly { readonly value: RunOutcome; readonly label: string }[] =
+  schemas.runOutcome.options.map((value) => ({ value, label: RUN_OUTCOME_LABEL[value] }));
 
 export interface FilterDraft {
-  status: string;
-  tags: string;
-  minCost: string;
-  maxCost: string;
-  minTokens: string;
-  maxTokens: string;
-  minLatencyMs: string;
-  maxLatencyMs: string;
+  readonly principal: string;
+  readonly preset: string;
+  readonly session: string;
+  readonly outcome: string;
 }
 
 export function draftFromSearch(search: ObservabilitySearch): FilterDraft {
   return {
-    status: search.status ?? STATUS_ANY,
-    tags: (search.tags ?? []).join(', '),
-    minCost: num(search.minCost),
-    maxCost: num(search.maxCost),
-    minTokens: num(search.minTokens),
-    maxTokens: num(search.maxTokens),
-    minLatencyMs: num(search.minLatencyMs),
-    maxLatencyMs: num(search.maxLatencyMs),
+    principal: search.principal ?? '',
+    preset: search.preset ?? PRESET_ANY,
+    session: search.session ?? '',
+    outcome: search.outcome ?? OUTCOME_ANY,
   };
 }
 
 export function draftToPatch(draft: FilterDraft): Partial<ObservabilitySearch> {
-  const tags = draft.tags
-    .split(',')
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0);
   return {
-    status: draft.status === STATUS_ANY ? undefined : (draft.status as 'error' | 'success'),
-    tags: tags.length === 0 ? undefined : tags,
-    minCost: parseNum(draft.minCost),
-    maxCost: parseNum(draft.maxCost),
-    minTokens: parseNum(draft.minTokens),
-    maxTokens: parseNum(draft.maxTokens),
-    minLatencyMs: parseNum(draft.minLatencyMs),
-    maxLatencyMs: parseNum(draft.maxLatencyMs),
+    principal: filterText(draft.principal.trim()),
+    preset: draft.preset === PRESET_ANY ? undefined : draft.preset,
+    session: filterText(draft.session.trim()),
+    outcome: RUN_OUTCOMES.find(({ value }) => value === draft.outcome)?.value,
   };
 }
 
-/** The advanced-filter keys the bar owns, so Clear drops exactly these. */
-export const ADVANCED_FILTER_KEYS: readonly (keyof ObservabilitySearch)[] = [
-  'status',
-  'tags',
-  'minCost',
-  'maxCost',
-  'minTokens',
-  'maxTokens',
-  'minLatencyMs',
-  'maxLatencyMs',
-];
+/** The draft with no filter set: what Clear folds back into the URL. */
+export const EMPTY_DRAFT: FilterDraft = draftFromSearch({});

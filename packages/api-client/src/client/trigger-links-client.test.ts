@@ -5,7 +5,7 @@
  * loud failure mappings. Pins the required-nullable contract: `ttl_seconds: null`
  * serializes as an EXPLICIT null in the body (a dropped key would 400 server-side).
  * The create body carries `require_api_key` (not a door object); each record carries
- * the required `execution_key` and the `trigger_auth` door as a string enum.
+ * the optional `runs_as` and the `trigger_auth` door as a string enum.
  * A fake `fetch` records each request and returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -67,7 +67,7 @@ const CREATED = {
 function createBody(overrides: Partial<TriggerLinkCreateBody> = {}): TriggerLinkCreateBody {
   return {
     topic: 'events.created',
-    execution_key: 'svc-events',
+    runs_as: 'svc-events',
     require_api_key: false,
     ttl_seconds: null,
     ...overrides,
@@ -79,14 +79,14 @@ function linkRecord(overrides: Record<string, unknown> = {}): Record<string, unk
   return {
     name: 'wall-poster',
     topic: 'events.created',
-    execution_key: 'svc-events',
+    runs_as: 'svc-events',
     trigger_auth: 'token',
     tool_kwargs: { priority: 'high' },
-    created_by: 'u-1',
+    owner: 'alice',
     created_at: '2026-07-22T09:00:00Z',
     expires_at: null,
     token_hash_prefix: 'abc123def456',
-    execution_key_fingerprint: 'fp-events',
+    runs_as_fingerprint: 'fp-events',
     require_api_key: false,
     ...overrides,
   };
@@ -110,7 +110,7 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.rawBody).toContain('"ttl_seconds":null');
     expect(captured[0]?.body).toEqual({
       topic: 'events.created',
-      execution_key: 'svc-events',
+      runs_as: 'svc-events',
       require_api_key: false,
       ttl_seconds: null,
     });
@@ -118,12 +118,18 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.body).not.toHaveProperty('tool_kwargs');
   });
 
-  it('sends the bound execution_key and require_api_key verbatim (never a trigger_auth object)', async () => {
+  it('omits runs_as when the link runs as its owner', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: CREATED }));
+    await client.createTriggerLink(createBody({ runs_as: undefined }));
+    expect(captured[0]?.body).not.toHaveProperty('runs_as');
+  });
+
+  it('sends the bound runs_as and require_api_key verbatim (never a trigger_auth object)', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: CREATED }));
     await client.createTriggerLink(
-      createBody({ execution_key: 'svc-least-privilege', require_api_key: true }),
+      createBody({ runs_as: 'svc-least-privilege', require_api_key: true }),
     );
-    expect(captured[0]?.body).toHaveProperty('execution_key', 'svc-least-privilege');
+    expect(captured[0]?.body).toHaveProperty('runs_as', 'svc-least-privilege');
     expect(captured[0]?.body).toHaveProperty('require_api_key', true);
     expect(captured[0]?.body).not.toHaveProperty('trigger_auth');
   });
@@ -138,7 +144,7 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.body).toEqual({
       topic: 'events.created',
       name: 'timed',
-      execution_key: 'svc-events',
+      runs_as: 'svc-events',
       require_api_key: false,
       ttl_seconds: 3600,
       tool_kwargs: { priority: 'high' },
@@ -154,21 +160,23 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/hooks/trigger-links');
     expect(out.total).toBe(1);
-    expect(out.items[0]).toEqual(record);
+    expect(out.items[0]).toMatchObject(record);
   });
 
-  it('listTriggerLinks accepts a null tool_kwargs and null created_by/expires_at', async () => {
+  it('listTriggerLinks accepts a null tool_kwargs, runs_as and expires_at', async () => {
     const record = linkRecord({
       name: 'perma',
       topic: 't',
       tool_kwargs: null,
-      created_by: null,
+      runs_as: null,
+      runs_as_fingerprint: null,
       token_hash_prefix: 'aaaa1111bbbb',
     });
     const { client } = harness(() => jsonResponse({ data: { items: [record], total: 1 } }));
     const out = await client.listTriggerLinks();
     expect(out.items[0]?.tool_kwargs).toBeNull();
-    expect(out.items[0]?.created_by).toBeNull();
+    expect(out.items[0]?.runs_as).toBeNull();
+    expect(out.items[0]?.expires_at).toBeNull();
   });
 
   it('parses a listed record whose door carries the api-key requirement (token+api_key)', async () => {
@@ -178,9 +186,9 @@ describe('trigger-link client transport', () => {
     expect(out.items[0]?.trigger_auth).toBe('token+api_key');
   });
 
-  it('throws ApiSchemaError LOUDLY on a listed record with no execution_key', async () => {
-    const { execution_key: _dropped, ...keyless } = linkRecord();
-    const { client } = harness(() => jsonResponse({ data: { items: [keyless], total: 1 } }));
+  it('throws ApiSchemaError LOUDLY on a listed record with no owner', async () => {
+    const { owner: _dropped, ...ownerless } = linkRecord();
+    const { client } = harness(() => jsonResponse({ data: { items: [ownerless], total: 1 } }));
     await expect(client.listTriggerLinks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
@@ -256,5 +264,39 @@ describe('trigger-link client transport', () => {
     expect(captured).toHaveLength(0);
     await client.deleteTriggerLink('ok');
     expect(captured[0]?.url).toBe('/api/hooks/trigger-links/ok');
+  });
+});
+
+describe('trigger link sharing transport', () => {
+  it('shareTriggerLink POSTs whom the record is shared with', async () => {
+    const answer = { name: 'ping all', visibility: 'shared', shared_with: ['p-1'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.shareTriggerLink('ping all', { with: ['p-1'] })).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/trigger-links/ping%20all/share',
+      method: 'POST',
+      body: { with: ['p-1'] },
+    });
+  });
+
+  it('unshareTriggerLink POSTs no body', async () => {
+    const answer = { name: 'ping all', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client.unshareTriggerLink('ping all')).toEqual(answer);
+    expect(captured[0]).toMatchObject({
+      url: '/api/hooks/trigger-links/ping%20all/unshare',
+      method: 'POST',
+      body: undefined,
+    });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a sharing answer with no visibility', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { name: 'ping all', shared_with: '*' } }),
+    );
+    await expect(client.shareTriggerLink('ping all', { with: '*' })).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+    await expect(client.unshareTriggerLink('ping all')).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

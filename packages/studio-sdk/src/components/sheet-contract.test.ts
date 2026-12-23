@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { readRules, type Rule, withoutComments } from './test-css-reader';
+import { readRules, rowHoverRule, type Rule, withoutComments } from './test-css-reader';
 import { productSourcesWithin, tabStopsIn } from './test-tab-stops';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -502,8 +502,6 @@ describe('component sheet contract', () => {
      * about what identifies a component.
      */
     const DECORATIVE_BOUNDARY: Readonly<Record<string, string>> = {
-      '.tai-card':
-        'a grouping surface identified by its raised ground: the hairline separates it from the page rather than saying what it is',
       '.tai-code-block':
         'a preformatted block identified by its terminal ground and mono face, with the hairline only closing the box around them',
       '.tai-dialog':
@@ -533,6 +531,14 @@ describe('component sheet contract', () => {
       .filter((className) => !(className in DECORATIVE_BOUNDARY))
       .sort();
 
+    /** Every surface the sheet lifts off the page with an elevation shadow. */
+    const ELEVATED = bareClasses().filter((className) =>
+      declaredValues(className, 'box-shadow').some(
+        (value) =>
+          value.includes('var(--tai-shadow-overlay)') || value.includes('var(--tai-shadow-lift)'),
+      ),
+    );
+
     /**
      * The FLOATING surfaces with nothing between them and the page: they paint
      * `surface-raised`, which in light IS `bg` (both #ffffff, 1.000:1), so the
@@ -540,37 +546,27 @@ describe('component sheet contract', () => {
      * and `.tai-drawer` are out via {@link DECORATIVE_BOUNDARY} — a scrim covers
      * the page behind them, and it outranks a one-pixel edge.
      *
-     * Derived from the sheet's own elevation token rather than named: with only
+     * Derived from the sheet's own elevation tokens rather than named: with only
      * the interactive derivation in place, the tooltip and the select popover
      * drew their single edge from a tier `tokens.css` publishes as decorative and
      * nothing anywhere noticed.
      */
-    const FLOATING_SURFACES = bareClasses()
-      .filter((className) =>
-        declaredValues(className, 'box-shadow').some((value) =>
-          value.includes('var(--tai-shadow-overlay)'),
-        ),
-      )
-      .filter((className) => !(className in DECORATIVE_BOUNDARY))
-      .sort();
+    const FLOATING_SURFACES = ELEVATED.filter(
+      (className) => !(className in DECORATIVE_BOUNDARY),
+    ).sort();
 
     it('derives the floating set from the sheet, both halves of it', () => {
       // Every surface the sheet elevates is judged: the two with a scrim by the
       // decorative-boundary list, the rest by the rule below.
-      const elevated = bareClasses().filter((className) =>
-        declaredValues(className, 'box-shadow').some((value) =>
-          value.includes('var(--tai-shadow-overlay)'),
-        ),
-      );
-      expect(elevated.length).toBeGreaterThanOrEqual(4);
+      expect(ELEVATED.length).toBeGreaterThanOrEqual(4);
       expect(FLOATING_SURFACES.length).toBeGreaterThanOrEqual(2);
-      for (const className of ['.tai-tooltip', '.tai-select-content']) {
+      for (const className of ['.tai-tooltip', '.tai-select-content', '.tai-action-menu-list']) {
         expect([className, FLOATING_SURFACES.includes(className)]).toEqual([className, true]);
       }
       for (const className of ['.tai-dialog', '.tai-drawer']) {
         expect([
           className,
-          elevated.includes(className),
+          ELEVATED.includes(className),
           FLOATING_SURFACES.includes(className),
         ]).toEqual([className, true, false]);
       }
@@ -692,21 +688,13 @@ describe('component sheet contract', () => {
     });
 
     it('lets a semantic row ground survive the pointer', () => {
-      // `.tai-table tbody tr:hover` is (0,1,2) and `.tai-diff-added` is (0,1,0),
-      // so a hovered diff row lost its meaning to the accent tint. The exclusion
-      // list is reconciled against the sheet's own semantic row grounds, both
-      // directions, so a fourth one cannot be added to only one of them.
+      // The row hover outranks a diff row's own ground, so it excludes each by name:
+      // the list it excludes is the sheet's semantic row grounds, no more and no fewer.
       const semanticRows = bareClasses()
         .filter((className) => className.startsWith('.tai-diff-'))
         .filter((className) => declaredValues(className, 'background').length > 0)
         .sort();
-      const hoverSelector = sheet
-        .flatMap((rule) => rule.selectors)
-        .find(
-          (selector) => selector.startsWith('.tai-table tbody tr') && selector.endsWith(':hover'),
-        );
-      expect(hoverSelector).toBeDefined();
-      const excluded = [...(hoverSelector ?? '').matchAll(/:not\((\.[\w-]+)\)/g)]
+      const excluded = [...rowHoverRule(sheet).selector.matchAll(/:not\((\.[\w-]+)\)/g)]
         .map((match) => match[1] ?? '')
         .sort();
       expect(semanticRows.length).toBeGreaterThanOrEqual(3);
@@ -798,6 +786,13 @@ describe('component sheet contract', () => {
       }
       expect(declaredValues('.tai-prose pre', 'margin')).toEqual([]);
       expect(declaredValues('.tai-code-block', 'margin')).toEqual(['0']);
+    });
+
+    it('makes the table the containing block of what its cells take out of flow', () => {
+      // A visually hidden status or header text is `position: absolute`. Without a
+      // positioned table its containing block is the page's, so the box that scrolls
+      // the table does not clip it and a wide table makes the page scroll sideways.
+      expect(declaredValues('.tai-table', 'position')).toEqual(['relative']);
     });
 
     it('gives the field group the field formatting context itself, not a copy', () => {

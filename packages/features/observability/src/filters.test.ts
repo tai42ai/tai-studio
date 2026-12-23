@@ -3,21 +3,17 @@
  * partial edits back into a full search object. The single source of truth is the
  * route search state, so these pin the exact mapping and the undefined-dropping.
  */
-import type { ObservabilityCapabilities } from '@tai42/api-client';
 import { describe, expect, it } from 'vitest';
 
 import {
   activeTab,
-  blockedSort,
-  blockedSortMessage,
-  hasIncompatibleFilter,
-  incompatibleFilters,
-  isSortServed,
   mergeSearch,
   metricsParams,
   type ObservabilitySearch,
   rangeToPatch,
-  runsParams,
+  type RunsFilter,
+  runsFilter,
+  runsQuery,
   searchToRange,
 } from './filters';
 
@@ -27,7 +23,7 @@ describe('activeTab', () => {
   });
 
   it('returns the explicit tab when present', () => {
-    expect(activeTab({ tab: 'tracing' })).toBe('tracing');
+    expect(activeTab({ tab: 'runs' })).toBe('runs');
     expect(activeTab({ tab: 'dashboard' })).toBe('dashboard');
   });
 });
@@ -50,149 +46,100 @@ describe('metricsParams', () => {
   });
 });
 
-describe('runsParams', () => {
-  it('projects only the runs-table filter keys, dropping tab/trace and page', () => {
+describe('runsFilter', () => {
+  it('projects only the runs-table filter keys, dropping tab and trace', () => {
     const search: ObservabilitySearch = {
-      tab: 'tracing',
+      tab: 'runs',
       trace: 't1',
-      from: '2026-01-01',
-      to: '2026-02-01',
-      tags: ['alpha', 'beta'],
-      status: 'error',
-      minCost: 1,
-      maxCost: 9,
-      minTokens: 10,
-      maxTokens: 90,
-      minLatencyMs: 100,
-      maxLatencyMs: 900,
-      sort: 'cost',
-      dir: 'desc',
+      from: '24h',
+      to: '2026-02-01T00:00:00.000Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
+      outcome: 'error',
     };
-    expect(runsParams(search)).toEqual({
-      from: '2026-01-01',
-      to: '2026-02-01',
-      tags: ['alpha', 'beta'],
-      status: 'error',
-      minCost: 1,
-      maxCost: 9,
-      minTokens: 10,
-      maxTokens: 90,
-      minLatencyMs: 100,
-      maxLatencyMs: 900,
-      sort: 'cost',
-      dir: 'desc',
+    expect(runsFilter(search)).toEqual({
+      from: '24h',
+      to: '2026-02-01T00:00:00.000Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
+      outcome: 'error',
     });
-    expect(runsParams(search)).not.toHaveProperty('tab');
-    expect(runsParams(search)).not.toHaveProperty('trace');
-    expect(runsParams(search)).not.toHaveProperty('page');
+  });
+
+  it('reads an empty text as no filter', () => {
+    const { principal, preset, session } = runsFilter({ principal: '', preset: '', session: '' });
+    expect([principal, preset, session]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('reads an absent window as the picker shows it, the 30-day default', () => {
+    expect(runsFilter({})).toEqual({ from: '30d', to: undefined, outcome: undefined });
+    expect(runsFilter({ from: '', to: '' })).toEqual({
+      from: '30d',
+      to: undefined,
+      outcome: undefined,
+    });
+  });
+});
+
+describe('runsQuery', () => {
+  const NOW = new Date('2026-03-10T12:00:00.000Z');
+
+  it('resolves each relative token unit against now, as the index reads instants only', () => {
+    expect(runsQuery({ from: '6h' }, NOW).from).toBe('2026-03-10T06:00:00.000Z');
+    expect(runsQuery({ from: '2d' }, NOW).from).toBe('2026-03-08T12:00:00.000Z');
+    expect(runsQuery({ from: '1w', to: '1d' }, NOW)).toEqual({
+      from: '2026-03-03T12:00:00.000Z',
+      to: '2026-03-09T12:00:00.000Z',
+      outcome: undefined,
+    });
+  });
+
+  it('passes an instant through and carries every filter', () => {
+    const filter: RunsFilter = {
+      from: '2026-01-01T00:00:00Z',
+      to: '2026-02-01T00:00:00Z',
+      principal: 'alice',
+      preset: 'nightly',
+      session: 's-1',
+      outcome: 'parked',
+    };
+    expect(runsQuery(filter, NOW)).toEqual(filter);
+  });
+
+  it('leaves an open upper end open', () => {
+    expect(runsQuery({ from: '6h' }, NOW).to).toBeUndefined();
+  });
+
+  it.each(['999999999d', '999999d'])('says %s reaches back past every date', (token) => {
+    const text = `The time range "${token}" starts before year 1.`;
+    expect(() => runsQuery({ from: token }, NOW)).toThrow(text);
+    expect(() => runsQuery({ from: '7d', to: token }, NOW)).toThrow(text);
+  });
+
+  it('passes a malformed hand-edited value through for the server to refuse', () => {
+    expect(runsQuery({ from: 'yesterday' }, NOW).from).toBe('yesterday');
   });
 });
 
 describe('mergeSearch', () => {
   it('overlays the patch onto the current search', () => {
-    expect(mergeSearch({ tab: 'dashboard', status: 'error' }, { minCost: 5 })).toEqual({
+    expect(mergeSearch({ tab: 'dashboard', from: '24h' }, { outcome: 'error' })).toEqual({
       tab: 'dashboard',
-      status: 'error',
-      minCost: 5,
+      from: '24h',
+      outcome: 'error',
     });
   });
 
   it('overwrites an existing key with the patched value', () => {
-    expect(mergeSearch({ tab: 'dashboard' }, { tab: 'tracing' })).toEqual({ tab: 'tracing' });
+    expect(mergeSearch({ tab: 'dashboard' }, { tab: 'runs' })).toEqual({ tab: 'runs' });
   });
 
   it('drops keys the patch sets to undefined', () => {
-    const merged = mergeSearch({ tab: 'tracing', trace: 't1' }, { trace: undefined });
-    expect(merged).toEqual({ tab: 'tracing' });
+    const merged = mergeSearch({ tab: 'runs', trace: 't1' }, { trace: undefined });
+    expect(merged).toEqual({ tab: 'runs' });
     expect(merged).not.toHaveProperty('trace');
-  });
-});
-
-/**
- * An arbitrary served declaration: nothing in it matches any one backend, so a
- * passing suite proves the helpers read the served map and no built-in constant.
- * Here the TIME sort is the one that cannot carry the tags filter, and the metric
- * sorts combine with everything.
- */
-const CAP: ObservabilityCapabilities = {
-  pageSizeMax: 25,
-  sortKeys: ['createdAt', 'cost'],
-  incompatibleFilters: { createdAt: ['tags', 'user'] },
-  metrics: { measures: [], dimensions: [] },
-};
-
-describe('isSortServed / incompatibleFilters / hasIncompatibleFilter', () => {
-  it('serves only the declared sort keys', () => {
-    expect(isSortServed(CAP, 'createdAt')).toBe(true);
-    expect(isSortServed(CAP, 'cost')).toBe(true);
-    expect(isSortServed(CAP, 'latencyMs')).toBe(false);
-    expect(isSortServed(CAP, 'totalTokens')).toBe(false);
-  });
-
-  it('reads the filters a sort cannot carry from the served map', () => {
-    expect(incompatibleFilters(CAP, 'createdAt')).toEqual(['tags', 'user']);
-    expect(incompatibleFilters(CAP, 'cost')).toEqual([]);
-    expect(incompatibleFilters(CAP, undefined)).toEqual([]);
-  });
-
-  it('detects a set filter the sort cannot carry, ignoring every other filter', () => {
-    expect(hasIncompatibleFilter({ tags: ['x'] }, CAP, 'createdAt')).toBe(true);
-    expect(hasIncompatibleFilter({ minCost: 1, status: 'error' }, CAP, 'createdAt')).toBe(false);
-    expect(hasIncompatibleFilter({ tags: ['x'] }, CAP, 'cost')).toBe(false);
-    expect(hasIncompatibleFilter({}, CAP, 'createdAt')).toBe(false);
-  });
-});
-
-describe('blockedSort', () => {
-  it('names a sort the backend does not list, alone', () => {
-    expect(blockedSort({ tab: 'tracing', sort: 'latencyMs', dir: 'asc' }, CAP)).toEqual({
-      sort: 'latencyMs',
-      withFilters: false,
-    });
-  });
-
-  it('names a listed sort with a filter the search sets that the sort cannot carry', () => {
-    expect(blockedSort({ tab: 'tracing', sort: 'createdAt', tags: ['x'] }, CAP)).toEqual({
-      sort: 'createdAt',
-      withFilters: true,
-    });
-  });
-
-  it('is null for a listed sort without an excluded filter set', () => {
-    const search: ObservabilitySearch = {
-      tab: 'tracing',
-      sort: 'cost',
-      dir: 'desc',
-      minCost: 5,
-      status: 'error',
-      tags: ['x'],
-    };
-    expect(blockedSort(search, CAP)).toBeNull();
-    expect(blockedSort({ tab: 'tracing', sort: 'createdAt', status: 'error' }, CAP)).toBeNull();
-  });
-
-  it('is null for a search with no sort', () => {
-    expect(blockedSort({ tab: 'tracing', tags: ['x'] }, CAP)).toBeNull();
-  });
-});
-
-describe('blockedSortMessage', () => {
-  it('names the header label of a sort the backend does not serve', () => {
-    expect(blockedSortMessage({ sort: 'latencyMs', withFilters: false })).toBe(
-      'The monitoring backend does not sort runs by Latency.',
-    );
-    expect(blockedSortMessage({ sort: 'createdAt', withFilters: false })).toBe(
-      'The monitoring backend does not sort runs by When.',
-    );
-  });
-
-  it('says the filters in the link are why a listed sort is not served', () => {
-    expect(blockedSortMessage({ sort: 'cost', withFilters: true })).toBe(
-      'The monitoring backend does not sort runs by Cost with the filters in this link.',
-    );
-    expect(blockedSortMessage({ sort: 'totalTokens', withFilters: true })).toBe(
-      'The monitoring backend does not sort runs by Tokens with the filters in this link.',
-    );
   });
 });
 

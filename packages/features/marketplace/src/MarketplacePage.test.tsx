@@ -217,6 +217,7 @@ describe('MarketplacePage — kind summary', () => {
         searchPage([
           searchRow({
             groups: [{ name: 'onboarding', count: 3 }],
+            connectors: [],
             kinds: [
               { kind: 'channel', count: 1, names: ['slack'] },
               { kind: 'tool', count: 2, names: ['a', 'b'] },

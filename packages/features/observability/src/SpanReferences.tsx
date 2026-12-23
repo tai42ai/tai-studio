@@ -10,7 +10,15 @@
  */
 import type { ApiClient } from '@tai42/api-client';
 import { ApiError } from '@tai42/api-client';
-import { Button, errorMessage, JsonTree, RadioGroup, Skeleton, useApi } from '@tai42/studio-sdk';
+import {
+  Button,
+  errorMessage,
+  JsonTree,
+  RadioGroup,
+  Skeleton,
+  useApi,
+  useRegisterRefreshableRead,
+} from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -139,7 +147,13 @@ function Resolved({
     queryFn: ({ signal }) => api.getResolvedSpanValue(traceId, spanId, field, {}, signal),
   });
   const treeRef = useRef<HTMLDivElement>(null);
-  const loaded = query.isSuccess;
+  const missing = isMissingReference(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !missing,
+    error: query.error,
+    refetch: query.refetch,
+  });
+  const loaded = query.data !== undefined;
   useEffect(() => {
     if (loaded) treeRef.current?.focus();
   }, [loaded]);
@@ -154,8 +168,7 @@ function Resolved({
       </div>
     );
   }
-  if (query.isError) {
-    const missing = isMissingReference(query.error);
+  if (query.isLoadingError || missing) {
     return (
       <div role="alert" style={errorPanelStyle}>
         <span style={{ whiteSpace: 'pre-wrap' }}>

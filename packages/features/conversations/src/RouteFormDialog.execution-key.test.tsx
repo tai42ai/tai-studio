@@ -1,7 +1,8 @@
 /**
  * The route dialog's execution key: a stored key the list does not hold and how it
  * compares with the session's own identity, the session's identity offered as a choice,
- * the account session that has nothing to pick, and the blank-key check.
+ * the account session that has nothing to pick, and the server's refusal of a blank key
+ * shown under the picker.
  */
 import { ApiError, type MeProjection } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
@@ -55,10 +56,17 @@ function renderDialog({
   const listTokensPayload =
     keys === 'forbidden'
       ? vi.fn().mockRejectedValue(new ApiError('forbidden', 403))
-      : vi.fn().mockResolvedValue(keys.map((user_id) => apiKey({ user_id })));
+      : vi.fn().mockResolvedValue(
+          keys.map((user_id) =>
+            apiKey({
+              user_id,
+              policy_data: { owner_user_id: projection.owner_user_id ?? projection.user_id },
+            }),
+          ),
+        );
   return renderWithProviders(
     <RouteFormDialog
-      initial={boundTo === undefined ? undefined : makeRoute({ execution_key: boundTo })}
+      initial={boundTo === undefined ? undefined : makeRoute({ runs_as: boundTo })}
       onClose={onClose}
     />,
     {
@@ -75,7 +83,18 @@ function renderDialog({
   );
 }
 
-const keyBox = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: 'Execution key' });
+const keyBox = (): Promise<HTMLElement> => screen.findByRole('combobox', { name: 'Runs as' });
+
+const BLANK_KEY_REFUSAL = 'a route needs a key to run as: set runs_as';
+
+/** The server's refusal of a save with no key, naming the `runs_as` member. */
+const blankKeyRefused = () =>
+  vi.fn().mockRejectedValue(
+    new ApiError(BLANK_KEY_REFUSAL, 400, undefined, undefined, {
+      error: BLANK_KEY_REFUSAL,
+      field: 'runs_as',
+    }),
+  );
 
 async function expectTrigger(text: string): Promise<void> {
   const trigger = await keyBox();
@@ -128,7 +147,7 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     expect(screen.queryByText(/is not this session's identity/)).not.toBeInTheDocument();
   });
 
-  it('reads the admin hint and the plain identity line, and saves', async () => {
+  it("reads an admin's unlisted stored key as refused on save, as anyone's, and saves", async () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const createOrReplaceConversationRoute = saved();
@@ -143,20 +162,21 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     await expectTrigger('ops-human (not a listed key)');
     expect(
       screen.getByText(
-        'ops-human is not a listed key. As an admin you may bind another identity; the server checks it on save.',
+        'ops-human is not a listed key. The server accepts an unlisted key only when it is your own identity; any other value is refused on save.',
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("ops-human is not this session's identity (root-key)."),
+      screen.getByText(
+        "ops-human is not this session's identity (root-key), so the server will refuse it on save.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/accepts an unlisted key only/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
     expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-      expect.objectContaining({ execution_key: 'ops-human' }),
+      expect.objectContaining({ runs_as: 'ops-human' }),
     );
   });
 
@@ -171,14 +191,14 @@ describe('RouteFormDialog — a stored key the list does not hold', () => {
     });
 
     await expectTrigger('ops-human (not a listed key)');
-    await pickOption(user, 'Execution key', 'root-key');
+    await pickOption(user, 'Runs as', 'root-key');
     expect(screen.queryByText(/is not a listed key/)).not.toBeInTheDocument();
     expect(screen.queryByText(/is not this session's identity/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: 'root-key' }),
+        expect.objectContaining({ runs_as: 'root-key' }),
       );
     });
   });
@@ -200,7 +220,7 @@ describe("RouteFormDialog — the session's own identity", () => {
   async function fillAllButKey(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
     await pickOption(user, 'Target kind', 'Agent');
-    await pickOption(user, 'Agent', 'assistant');
+    await pickOption(user, 'Agent', 'assistant v1');
     await pickOption(user, 'Door', 'API');
   }
 
@@ -219,7 +239,7 @@ describe("RouteFormDialog — the session's own identity", () => {
     });
 
     await fillAllButKey(user);
-    await pickOption(user, 'Execution key', "alice-key — this session's identity");
+    await pickOption(user, 'Runs as', "alice-key — this session's identity");
     expect(
       screen.getByText(
         "This runs as this session's own identity, alice-key, with its live grants.",
@@ -229,7 +249,7 @@ describe("RouteFormDialog — the session's own identity", () => {
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
-        expect.objectContaining({ execution_key: 'alice-key' }),
+        expect.objectContaining({ runs_as: 'alice-key' }),
       );
     });
   });
@@ -246,16 +266,16 @@ describe("RouteFormDialog — the session's own identity", () => {
     const user = userEvent.setup({ delay: null });
     renderDialog({ keys: ['root-key', 'svc-a'], projection: adminKeySessionProjection() });
 
-    await openSelect(user, 'Execution key');
+    await openSelect(user, 'Runs as');
     expect(await screen.findAllByRole('option', { name: /root-key/ })).toHaveLength(1);
     expect(
       screen.queryByRole('option', { name: /this session's identity/ }),
     ).not.toBeInTheDocument();
   });
 
-  it('reads the account note over an empty list, and a blank save shows no key line and sends nothing', async () => {
+  it("reads the account note over an empty list, and a blank save shows the server's refusal under it", async () => {
     const user = userEvent.setup({ delay: null });
-    const createOrReplaceConversationRoute = vi.fn();
+    const createOrReplaceConversationRoute = blankKeyRefused();
     renderDialog({
       keys: [],
       projection: accountSessionProjection(),
@@ -270,9 +290,15 @@ describe("RouteFormDialog — the session's own identity", () => {
     await fillAllButKey(user);
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
-    expect(screen.getByText(/You are signed in as an account, not an api key/)).toBeInTheDocument();
-    expect(screen.queryByText('An execution key is required.')).not.toBeInTheDocument();
-    expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+    });
+    expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Runs as' })).toHaveAccessibleDescription(
+      expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+    );
+    expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
   });
 
   it("reads the account lines for a route bound to the session's account, and the refusal on save", async () => {
@@ -320,9 +346,9 @@ describe("RouteFormDialog — the session's own identity", () => {
   });
 
   for (const keys of [[], 'forbidden'] as const) {
-    it(`shows the required line for a blank key over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list`, async () => {
+    it(`sends no key for an empty picker over ${keys === 'forbidden' ? 'a refused' : 'an empty'} list and shows the server's refusal under the picker`, async () => {
       const user = userEvent.setup({ delay: null });
-      const createOrReplaceConversationRoute = vi.fn();
+      const createOrReplaceConversationRoute = blankKeyRefused();
       renderDialog({
         keys,
         projection: keySessionProjection(),
@@ -335,10 +361,48 @@ describe("RouteFormDialog — the session's own identity", () => {
       });
       await user.click(screen.getByRole('button', { name: 'Create route' }));
 
+      await waitFor(() => {
+        expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+      });
+      expect(createOrReplaceConversationRoute.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+      expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
       expect(await keyBox()).toHaveAccessibleDescription(
-        expect.stringContaining('An execution key is required.') as string,
+        expect.stringContaining(BLANK_KEY_REFUSAL) as string,
       );
-      expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+      expect(screen.getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
     });
   }
+
+  it('after the refusal, a submit with a key picked and no route name shows the route name error, and the refusal nowhere', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = blankKeyRefused();
+    renderDialog({
+      keys: [],
+      projection: keySessionProjection(),
+      client: { createOrReplaceConversationRoute },
+    });
+
+    await fillAllButKey(user);
+    await waitFor(async () => {
+      expect(await keyBox()).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+    expect(await screen.findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+
+    await pickOption(user, 'Runs as', "alice-key — this session's identity");
+    await user.clear(screen.getByRole('textbox', { name: 'Route name' }));
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    expect(screen.getByRole('textbox', { name: 'Route name' })).toHaveAccessibleDescription(
+      expect.stringContaining('A route name is required.') as string,
+    );
+    expect(await keyBox()).not.toHaveAccessibleDescription(
+      expect.stringContaining(BLANK_KEY_REFUSAL) as string,
+    );
+    expect(screen.queryByText(BLANK_KEY_REFUSAL)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'A route name is required.',
+    ]);
+    expect(createOrReplaceConversationRoute).toHaveBeenCalledOnce();
+  });
 });

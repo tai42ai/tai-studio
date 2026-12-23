@@ -19,7 +19,9 @@
  *   both, because the door deliberately gives one. Retrying is futile, so it
  *   never gets a retry button.
  *
- * Anything else is a real failure and lands in a loud, retryable `ErrorState`.
+ * Anything else is a real failure and lands in a loud, retryable `ErrorState` when the
+ * read has nothing to show; over content already shown, the content stays and the line of
+ * its screen or dialog says the failed re-read.
  */
 import { ApiError } from '@tai42/api-client';
 import {
@@ -30,6 +32,7 @@ import {
   FeatureDisabled,
   featureDisabledMessage,
   isFeatureDisabled,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -41,9 +44,40 @@ function isForbidden(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;
 }
 
-/** True when the resource does not exist — an unknown route, or a thread the index lost. */
+/** True when the resource is absent or out of the caller's reach — one answer for both. */
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
+}
+
+/** True when the error's kind is one of the answers above, never "it broke". */
+function isKindedFailure(error: unknown): boolean {
+  return isFeatureDisabled(error) || isForbidden(error) || isNotFound(error);
+}
+
+/** The flags of a read this module judges. */
+export interface ConversationRead {
+  readonly isError: boolean;
+  readonly isLoadingError: boolean;
+  readonly isRefetchError: boolean;
+  readonly error: unknown;
+  readonly refetch: () => Promise<unknown>;
+}
+
+/**
+ * Whether the read failed with an answer above: a state that takes the content's place
+ * whatever the read held before, as an opening read's failure does.
+ */
+export function failedByKind(read: ConversationRead): boolean {
+  return read.isError && isKindedFailure(read.error);
+}
+
+/** Hands the read's failed re-read to the line of the screen or dialog showing it. */
+export function useRegisterConversationRead(read: ConversationRead): void {
+  useRegisterRefreshableRead({
+    isRefetchError: read.isRefetchError && !isKindedFailure(read.error),
+    error: read.error,
+    refetch: read.refetch,
+  });
 }
 
 export interface ReadFailureProps {

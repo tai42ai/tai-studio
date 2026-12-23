@@ -1,5 +1,5 @@
-// The generator's rules, each over a synthetic bundle and spec: the discriminated union over
-// `$ref`s, the nullable, the enums, the document name dedupe, the Input/Output collapse, the
+// The generator's rules, each over a synthetic bundle and spec: the discriminated and the
+// exclusive union over `$ref`s, the nullable, the enums, the document name dedupe, the Input/Output collapse, the
 // version fields kept out of every generated file, and the route table with its `buildPath`.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -112,6 +112,22 @@ describe('a oneOf of $refs with a discriminator', () => {
     expect(files['openapi-schemas.ts']).toContain(
       'export const either = z.discriminatedUnion("kind", [left, right]);',
     );
+  });
+});
+
+describe('a oneOf of $refs without a discriminator', () => {
+  it('becomes the exclusive z.xor over the member consts', () => {
+    const { files } = generate(
+      bundle(),
+      spec({
+        Left: left,
+        Right: right,
+        Either: {
+          oneOf: [{ $ref: '#/components/schemas/Left' }, { $ref: '#/components/schemas/Right' }],
+        },
+      }),
+    );
+    expect(files['openapi-schemas.ts']).toContain('export const either = z.xor([left, right]);');
   });
 });
 

@@ -3,13 +3,20 @@
  * runtime — a retry-disabled TanStack Query client, an authenticated session, the
  * capability projection (`getMe`, a full projection unless a test passes one),
  * `ApiProvider` with a stub client, `ThemeProvider`, and a `NavigationProvider`
- * whose `navigate` is a spy unless a test passes its own.
+ * whose `navigate` is a spy unless a test passes its own. Every unit renders under the
+ * Storage screen's line of a failed re-read, as in the shell.
  */
-import { type ApiClient, createApiClient, type MeProjection } from '@tai42/api-client';
+import {
+  type ApiClient,
+  createApiClient,
+  type MeProjection,
+  type StoredFileRow,
+} from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  FailedRefreshBoundary,
   type NavigationContextValue,
   NavigationProvider,
   ThemeProvider,
@@ -20,15 +27,44 @@ import { type ReactElement, type ReactNode, useMemo } from 'react';
 import { type Mock, vi } from 'vitest';
 
 /** The real refusal readers of a client: a stub client carries them so a refused write
- * reads its holders and its stored-preset fault exactly as the served client does. */
-const { holdersFromError, storedPresetFaultFromError } = createApiClient({ getToken: () => null });
-const refusalReaders = { holdersFromError, storedPresetFaultFromError };
+ * reads its holders, its stored-preset fault and its failure line exactly as the served
+ * client does. */
+const {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+} = createApiClient({ getToken: () => null });
+const refusalReaders = {
+  holdersFromError,
+  storedPresetFaultFromError,
+  isMcpStartingError,
+  isMcpNotLoadedError,
+  failedReplyRoll,
+};
 
 /** A stub client: only the methods the unit under test calls need to be present. */
 export type StubApiClient = Partial<ApiClient>;
 
 /** The session key `AuthProvider` seeds from. */
 const SESSION_KEY = 'tai-studio.apiKey';
+
+/** One of the caller's stored files: theirs (the projections' `user_id`), private and enabled. */
+export function storedFile(id: string, overrides: Partial<StoredFileRow> = {}): StoredFileRow {
+  return {
+    id,
+    owner: 'u-test',
+    shared_with: null,
+    enabled: true,
+    visibility: 'private',
+    runs_as: null,
+    runs_as_fingerprint: null,
+    transferred_at: null,
+    transferred_by: null,
+    ...overrides,
+  };
+}
 
 /** A total (admin / gate-off) projection: every door reachable. */
 export function fullProjection(overrides: Partial<MeProjection> = {}): MeProjection {
@@ -44,7 +80,6 @@ export function fullProjection(overrides: Partial<MeProjection> = {}): MeProject
     route_patterns: [],
     sub_mcp: [],
     tools: [],
-    agents: [],
     mintable: false,
     ...overrides,
   };
@@ -119,7 +154,9 @@ export function StorageProviders({
         <ApiProvider value={apiClient}>
           <CapabilityProvider>
             <ThemeProvider>
-              <NavigationProvider value={navigation}>{children}</NavigationProvider>
+              <NavigationProvider value={navigation}>
+                <FailedRefreshBoundary noun="storage">{children}</FailedRefreshBoundary>
+              </NavigationProvider>
             </ThemeProvider>
           </CapabilityProvider>
         </ApiProvider>

@@ -5,18 +5,21 @@
  * data-fetching library, exactly as {@link ToolPicker} does.
  *
  * The `binding` decides what renders: nothing with access control off, a pending
- * control while the session's projection loads, and otherwise the key list plus the
- * session's own identity when it is an api key the list does not hold. A stored key
- * the loaded list does not hold is flagged with what the server will make of it,
- * compared with the session's identity. The server decides authorization; the host
- * form renders its refusal verbatim elsewhere.
+ * control while the session's projection loads, and otherwise the keys of the
+ * principal the session acts as — the only keys a record of theirs binds, an
+ * administrator's included — plus the session's own identity when it is an api key
+ * the list does not hold. A stored key those keys do not hold is flagged with what the
+ * server will make of it, compared with the session's identity. The server decides
+ * authorization; the host form shows the server's refusal of `runs_as` under the picker,
+ * verbatim.
  */
-import type { TokensPayload } from '@tai42/api-client';
+import type { ServerOwnedPolicyClaim, TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
 import type { ExecutionKeyBinding, OwnIdentity } from '../hooks/useCapabilities';
 import { Badge } from './badge';
+import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import { Select, type SelectOption } from './select';
@@ -30,23 +33,32 @@ export interface ExecutionKeyQuery {
   readonly data: TokensPayload | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
-  readonly isSuccess: boolean;
+  /** The opening read failed: no list is known. */
+  readonly isLoadingError: boolean;
+  /** A re-read failed over a list still known. */
+  readonly isRefetchError: boolean;
   readonly error: unknown;
-  readonly refetch: () => void;
+  readonly refetch: () => Promise<unknown>;
 }
 
-/** Resolved, and holding no key at all. */
-export function isExecutionKeyListEmpty(query: ExecutionKeyQuery): boolean {
-  return query.isSuccess && (query.data?.length ?? 0) === 0;
-}
-
-/** The mint's stable fingerprint (never key material), nested under `policy_data`. */
-function keyFingerprint(key: TokensPayload[number]): string | undefined {
+/** A string claim of a key's `policy_data`, or undefined where it holds none. */
+function policyClaim(
+  key: TokensPayload[number],
+  claim: ServerOwnedPolicyClaim,
+): string | undefined {
   const data = key.policy_data;
   if (typeof data !== 'object' || data === null) return undefined;
-  const value = data.key_fingerprint;
+  const value = data[claim];
   return typeof value === 'string' ? value : undefined;
 }
+
+/** The mint's stable fingerprint (never key material). */
+const keyFingerprint = (key: TokensPayload[number]): string | undefined =>
+  policyClaim(key, 'key_fingerprint');
+
+/** The principal a key belongs to: its owner claim, or the key itself where it names none. */
+const keyOwner = (key: TokensPayload[number]): string =>
+  policyClaim(key, 'owner_user_id') ?? key.user_id;
 
 /** A key's label: its id, plus whichever of description / fingerprint it has. */
 function keyLabel(key: TokensPayload[number]): string {
@@ -56,14 +68,19 @@ function keyLabel(key: TokensPayload[number]): string {
   return suffix === '' ? key.user_id : `${key.user_id} — ${suffix}`;
 }
 
-/** One option per `user_id` (what a binding names), first occurrence wins. */
-function pickableKeys(keys: TokensPayload): TokensPayload {
+/** The keys of `principal` the read answered, one per `user_id` (what a binding names), first occurrence wins. */
+function ownKeys(query: ExecutionKeyQuery, principal: string): TokensPayload {
   const seen = new Set<string>();
-  return keys.filter((key) => {
-    if (seen.has(key.user_id)) return false;
+  return (query.data ?? []).filter((key) => {
+    if (keyOwner(key) !== principal || seen.has(key.user_id)) return false;
     seen.add(key.user_id);
     return true;
   });
+}
+
+/** Resolved, and holding no key of `principal`. */
+function holdsNoOwnKey(query: ExecutionKeyQuery, principal: string): boolean {
+  return query.data !== undefined && ownKeys(query, principal).length === 0;
 }
 
 /**
@@ -81,18 +98,15 @@ export function canHoldExecutionKey(
   if (binding.mode === 'unchecked') return true;
   if (binding.mode === 'pending') return false;
   return (
-    (query.isSuccess || isForbiddenError(query.error)) &&
+    (query.data !== undefined || isForbiddenError(query.error)) &&
     (value !== '' ||
-      (query.isSuccess && !isExecutionKeyListEmpty(query)) ||
+      (query.data !== undefined && !holdsNoOwnKey(query, binding.own.principal)) ||
       binding.own.kind === 'key')
   );
 }
 
 /** The unlisted line's sentence for a stored key the key list does not hold. */
 function unlistedKeyHint(value: string, own: OwnIdentity): string {
-  if (own.admin) {
-    return `${value} is not a listed key. As an admin you may bind another identity; the server checks it on save.`;
-  }
   if (own.kind === 'account') {
     return `${value} is not a listed key. The server accepts only an api key you own; any other value is refused on save.`;
   }
@@ -115,14 +129,20 @@ function unlistedKeyNote(
   }
   return {
     badge: 'not your identity',
-    text: own.admin
-      ? `${value} is not this session's identity (${own.userId}).`
-      : `${value} is not this session's identity (${own.userId}), so the server will refuse it on save.`,
+    text: `${value} is not this session's identity (${own.userId}), so the server will refuse it on save.`,
   };
 }
 
-const DEFAULT_DESCRIPTION =
-  "The api key this fire runs AS. Every tool call it makes is authorized against that key's live grants — prefer a least-privilege service key over a human's broad one.";
+/** The records a key picker binds: each fires as the key it names. */
+export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
+
+/** The field's label, as every form that binds a record's key reads it. */
+export const RUNS_AS_LABEL = 'Runs as';
+
+/** The line under the field: what the key is to the record. */
+export function runsAsDescription(kind: RunsAsRecordKind): string {
+  return `The key this ${kind} fires as; one of your keys.`;
+}
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -146,10 +166,10 @@ export interface ExecutionKeyPickerProps {
   readonly binding: ExecutionKeyBinding;
   readonly value: string;
   readonly onValueChange: (value: string) => void;
-  /** The host form's required-field error, shown under the control while a `Select` renders. */
+  /** The host form's refusal of the key, shown under the field whatever it renders. */
   readonly error?: string | undefined;
-  /** The field's description; the default speaks of a fire. */
-  readonly description?: string;
+  /** The record the key is bound to, named in the line under the field. */
+  readonly recordKind: RunsAsRecordKind;
 }
 
 /** What the checked picker draws, derived from the list read, the value and the session's identity. */
@@ -197,19 +217,19 @@ function checkedOptions(
 /** The muted note: the refused read's, or the empty list's for the session's kind. */
 function checkedNote(query: ExecutionKeyQuery, own: OwnIdentity): string | undefined {
   if (isForbiddenError(query.error)) return FORBIDDEN_NOTE;
-  if (!isExecutionKeyListEmpty(query)) return undefined;
+  if (!holdsNoOwnKey(query, own.principal)) return undefined;
   return own.kind === 'key' ? KEY_EMPTY_NOTE : ACCOUNT_EMPTY_NOTE;
 }
 
 function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string): CheckedView {
   const forbidden = isForbiddenError(query.error);
-  const listed = query.isSuccess ? pickableKeys(query.data ?? []) : [];
-  const answered = query.isSuccess || forbidden;
+  const listed = ownKeys(query, own.principal);
+  const answered = query.data !== undefined || forbidden;
   const ownOffered =
     own.kind === 'key' && answered && !listed.some((key) => key.user_id === own.userId);
   const stored = value !== '' && !(ownOffered && value === own.userId) ? value : null;
   const unlisted =
-    query.isSuccess && stored !== null && !listed.some((key) => key.user_id === stored);
+    query.data !== undefined && stored !== null && !listed.some((key) => key.user_id === stored);
   const options = checkedOptions(
     stored,
     unlisted,
@@ -218,8 +238,7 @@ function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string):
     listed,
   );
   const selectRenders =
-    (query.isPending && !query.isError) ||
-    canHoldExecutionKey(query, { mode: 'checked', own }, value);
+    query.isPending || canHoldExecutionKey(query, { mode: 'checked', own }, value);
   return { options, selectRenders, note: checkedNote(query, own), unlisted, ownOffered };
 }
 
@@ -283,20 +302,22 @@ export function ExecutionKeyPicker({
   value,
   onValueChange,
   error,
-  description = DEFAULT_DESCRIPTION,
+  recordKind,
 }: ExecutionKeyPickerProps): ReactNode {
+  const description = runsAsDescription(recordKind);
   const hintId = useId();
   const noteId = useId();
+  const forbidden = isForbiddenError(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: binding.mode === 'checked' && query.isRefetchError && !forbidden,
+    error: query.error,
+    refetch: query.refetch,
+  });
   if (binding.mode === 'unchecked') return null;
-  if (binding.mode === 'checked' && query.isError && !isForbiddenError(query.error)) {
+  if (binding.mode === 'checked' && query.isLoadingError && !forbidden) {
     return (
-      <Field label="Execution key" description={description} group>
-        <ErrorState
-          message={errorMessage(query.error)}
-          onRetry={() => {
-            query.refetch();
-          }}
-        />
+      <Field label={RUNS_AS_LABEL} description={description} error={error} group>
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       </Field>
     );
   }
@@ -308,9 +329,9 @@ export function ExecutionKeyPicker({
 
   return (
     <Field
-      label="Execution key"
+      label={RUNS_AS_LABEL}
       description={description}
-      error={view.selectRenders ? error : undefined}
+      error={error}
       // Only the Select claims the field's control id; with nothing to hold no
       // labelable element renders, so `for` would dangle.
       group={!view.selectRenders}
@@ -319,7 +340,7 @@ export function ExecutionKeyPicker({
         <Select
           options={view.options}
           value={value}
-          placeholder={loading ? 'Loading keys…' : 'Select an execution key'}
+          placeholder={loading ? 'Loading keys…' : 'Select a key'}
           disabled={loading}
           onValueChange={onValueChange}
           aria-describedby={describedByIds(own, view, value, hintId, noteId)}

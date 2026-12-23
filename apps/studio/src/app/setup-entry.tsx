@@ -13,7 +13,6 @@ import {
   CopyField,
   Field,
   RadioGroup,
-  Spinner,
   TextInput,
   useAuth,
 } from '@tai42/studio-sdk';
@@ -175,6 +174,7 @@ function OwnerForm({
           ref={displayNameRef}
           type="text"
           autoComplete="name"
+          readOnly={form.submitting}
           value={form.displayName}
           onChange={(event) => {
             form.setDisplayName(event.target.value);
@@ -220,8 +220,14 @@ function OwnerForm({
       ) : null}
 
       <div style={{ marginTop: 'var(--tai-space-4)', display: 'flex', gap: 'var(--tai-space-3)' }}>
-        <Button type="submit" variant="primary" disabled={!form.canSubmit || form.submitting}>
-          {form.submitting ? <Spinner label={SETUP_COPY.creating} /> : SETUP_COPY.createOwner}
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!form.canSubmit}
+          pending={form.submitting}
+          pendingLabel={SETUP_COPY.creating}
+        >
+          {SETUP_COPY.createOwner}
         </Button>
         <Button type="button" variant="secondary" onClick={onChangeToken}>
           {SETUP_COPY.changeToken}
@@ -253,6 +259,7 @@ function OwnerLoginFields({
         <Field label={SETUP_COPY.emailLabel}>
           <TextInput
             type="email"
+            readOnly={form.submitting}
             autoComplete="email"
             value={form.email}
             onChange={(event) => {
@@ -267,6 +274,7 @@ function OwnerLoginFields({
           label={SETUP_COPY.ownerLoginLabel}
           options={options}
           value={form.loginChoice}
+          disabled={form.submitting}
           onValueChange={(value) => {
             form.setLoginChoice(value as LoginChoice);
           }}
@@ -279,6 +287,7 @@ function OwnerLoginFields({
             <TextInput
               type="password"
               autoComplete="new-password"
+              readOnly={form.submitting}
               value={form.password}
               onChange={(event) => {
                 form.setPassword(event.target.value);

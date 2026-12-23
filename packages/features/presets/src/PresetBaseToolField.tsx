@@ -1,6 +1,6 @@
 /**
  * The base-tool picker for the create form: the shared `ToolPicker` over `listTools()`
- * (grouped by merged tags, agent tools labelled), EXCLUDING existing non-conflicted
+ * (grouped by merged tags), EXCLUDING existing non-conflicted
  * preset names and effective-hidden tools. The picker draws the tools read's states in
  * its own field; a failed preset read is surfaced loudly in its place while the tools
  * read has not failed, never a silently-empty exclusion.
@@ -25,7 +25,7 @@ export function PresetBaseToolField({
 
   // The base-tool exclusion list depends on the preset list — a failed load is
   // surfaced loudly, never a silently-empty exclusion.
-  if (presetsQuery.isError && !toolsQuery.isError) {
+  if (presetsQuery.isLoadingError && !toolsQuery.isLoadingError) {
     return (
       <ErrorState
         message={errorMessage(presetsQuery.error)}
@@ -46,7 +46,6 @@ export function PresetBaseToolField({
       placeholder="Select a base tool…"
       excludeNames={catalog.excludeNames}
       tagsByTool={catalog.tagsByTool}
-      agentToolNames={catalog.agentToolNames}
       displayNames={catalog.displayNames}
       toolDescriptions={catalog.toolDescriptions}
       badgesByTool={catalog.badgesByTool}

@@ -5,13 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AgentPicker } from './agent-picker';
-import {
-  forbiddenRead,
-  pendingRead,
-  renderWithNavigation,
-  type StubQuery,
-  stubQuery,
-} from './test-named-list-utils';
+import { renderWithNavigation } from './test-named-list-utils';
+import { forbiddenRead, pendingRead, type StubQuery, stubQuery } from './test-picker-reads';
 
 const REQUIRED = 'An agent is required.';
 
@@ -19,10 +14,12 @@ function listing(names: readonly string[]): AgentListing {
   return {
     items: names.map((name) => ({
       name,
-      description: '',
-      tool_name: `run_${name}`,
-      input_schema: {},
-      spec_runnable: false,
+      kind: 'claude-code',
+      version: 1,
+      owner: 'alice',
+      visibility: 'private' as const,
+      shared_with: null,
+      enabled: true,
     })),
     total: names.length,
   };
@@ -55,37 +52,48 @@ describe('AgentPicker', () => {
     expect(screen.getByRole('group', { name: 'Agent' })).toBeInTheDocument();
   });
 
-  it('loaded: the names as options; picking one reports it', async () => {
-    const { onValueChange } = renderPicker(
-      stubQuery({ data: listing(['alpha', 'beta']), isSuccess: true }),
-    );
+  it("a failed re-read keeps the list and is said on its host's line, its Retry re-reading", async () => {
+    const query = stubQuery<AgentListing>({
+      data: listing(['alpha', 'beta']),
+      isError: true,
+      error: new Error('agents boom'),
+    });
+    renderPicker(query, 'alpha');
+    expect(screen.getByRole('combobox', { name: 'Agent' })).toHaveTextContent('alpha');
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not refresh this form: agents boom');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    expect(query.refetch).toHaveBeenCalledOnce();
+  });
+
+  it('loaded: each agent as "<name> v<version>"; picking one reports its name', async () => {
+    const { onValueChange } = renderPicker(stubQuery({ data: listing(['alpha', 'beta']) }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'alpha',
-      'beta',
+      'alpha v1',
+      'beta v1',
     ]);
-    await user.click(screen.getByRole('option', { name: 'beta' }));
+    await user.click(screen.getByRole('option', { name: 'beta v1' }));
     expect(onValueChange).toHaveBeenCalledWith('beta');
   });
 
   it('loaded: the search box narrows the agents, ignoring case, and Enter picks', async () => {
     const { onValueChange } = renderPicker(
-      stubQuery({ data: listing(['alpha', 'beta', 'alphabet']), isSuccess: true }),
+      stubQuery({ data: listing(['alpha', 'beta', 'alphabet']) }),
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     await user.type(screen.getByRole('combobox', { name: 'Search agents' }), 'BET');
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'beta',
-      'alphabet',
+      'beta v1',
+      'alphabet v1',
     ]);
     await user.keyboard('{Enter}');
     expect(onValueChange).toHaveBeenCalledWith('beta');
   });
 
   it('empty: the note and the link to the Agents screen in place of the control', () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }), '', REQUIRED);
+    renderPicker(stubQuery({ data: listing([]) }), '', REQUIRED);
     expect(screen.getByRole('status')).toHaveTextContent(
       'No agents are registered on this deployment.',
     );
@@ -126,7 +134,7 @@ describe('AgentPicker', () => {
   });
 
   it('unlisted: the stored value flagged "not registered", described by the warning line', () => {
-    renderPicker(stubQuery({ data: listing(['alpha']), isSuccess: true }), 'ghost');
+    renderPicker(stubQuery({ data: listing(['alpha']) }), 'ghost');
     const combobox = screen.getByRole('combobox', { name: 'Agent' });
     expect(combobox).toHaveTextContent('ghost (not registered)');
     const line = screen.getByText(/ghost is not registered\. Pick another, or saving is refused\./);
@@ -142,7 +150,7 @@ describe('AgentPicker', () => {
   });
 
   it('an empty list with an unlisted stored value: the flagged sole option and the empty line', async () => {
-    renderPicker(stubQuery({ data: listing([]), isSuccess: true }), 'ghost');
+    renderPicker(stubQuery({ data: listing([]) }), 'ghost');
     expect(screen.getByRole('status')).toHaveTextContent(
       'No agents are registered on this deployment.',
     );

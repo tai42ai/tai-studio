@@ -3,8 +3,9 @@
  * the "require an api key" toggle + the explicit expiry picker (no default) + an
  * optional per-link params JSON editor. Required fields nag on submit; an
  * unsatisfiable fire gate disables the mint. Every server failure surfaces loudly
- * inline.
+ * inline: a refusal of the key under its picker, any other under the form.
  */
+import { runsAsRefusalOf } from '@tai42/api-client';
 import {
   Button,
   Checkbox,
@@ -13,7 +14,6 @@ import {
   ExecutionKeyPicker,
   Field,
   RadioGroup,
-  Spinner,
   Textarea,
   TextInput,
 } from '@tai42/studio-sdk';
@@ -34,6 +34,7 @@ export interface TriggerLinkFormProps {
 }
 
 export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactNode {
+  const keyRefusal = runsAsRefusalOf(form.mutation.error);
   return (
     <form aria-label="Create trigger link" onSubmit={form.onSubmit} style={sectionStyle}>
       <Field
@@ -63,9 +64,8 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         binding={form.binding}
         value={form.executionKey}
         onValueChange={form.setExecutionKey}
-        error={
-          form.submitted && form.executionKey === '' ? 'An execution key is required.' : undefined
-        }
+        recordKind="trigger link"
+        error={keyRefusal ?? undefined}
       />
       <Checkbox
         label="Also require an api key"
@@ -104,7 +104,7 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
       ) : null}
       <Field
         label="Tool params (JSON)"
-        description="Optional. Merged last into every fire — link params override the hook's static params. Blank means none."
+        description="Merged into the arguments of each tool this link fires. A hook that targets an agent or a session takes none of them."
         error={form.kwargsError ?? undefined}
       >
         <Textarea
@@ -116,7 +116,9 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
           }}
         />
       </Field>
-      {form.mutation.isError ? <ErrorState message={errorMessage(form.mutation.error)} /> : null}
+      {form.mutation.isError && keyRefusal === null ? (
+        <ErrorState message={errorMessage(form.mutation.error)} />
+      ) : null}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-3)' }}>
         <Button type="button" onClick={onClose} disabled={form.mutation.isPending}>
           Cancel
@@ -124,9 +126,10 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
         <Button
           type="submit"
           variant="primary"
-          disabled={form.mutation.isPending || form.unsatisfiable}
+          disabled={form.unsatisfiable}
+          pending={form.mutation.isPending}
+          pendingLabel="Creating"
         >
-          {form.mutation.isPending ? <Spinner label="Creating" /> : null}
           Create link
         </Button>
       </div>

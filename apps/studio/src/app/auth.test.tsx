@@ -3,14 +3,15 @@
  * default, the sessionStorage opt-in, the 401→/login redirect, and the invariant
  * that localStorage is NEVER written.
  */
+import { ApiUnauthorizedError } from '@tai42/api-client';
 import { type PluginContext, STUDIO_PLUGIN_API_VERSION } from '@tai42/studio-sdk';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { installServer, renderStudio, server, signIn } from './test-harness';
 
 installServer();
 
@@ -23,13 +24,6 @@ const okTools = http.get('*/api/tools', () => HttpResponse.json({ data: [] }));
 // The tools page additionally reads the per-tool tag map on mount; an empty map
 // keeps the flat list (no grouping) while satisfying the strict unhandled-request guard.
 const okToolTags = http.get('*/api/tools/tags', () => HttpResponse.json({ data: [] }));
-
-async function signIn(key: string): Promise<void> {
-  const user = userEvent.setup();
-  const input = await screen.findByLabelText('API key');
-  await user.type(input, key);
-  await user.click(screen.getByRole('button', { name: 'Sign in' }));
-}
 
 describe('auth flow', () => {
   it('in-memory default: an unauthenticated data route redirects to /login capturing returnTo', async () => {
@@ -62,6 +56,69 @@ describe('auth flow', () => {
     await waitFor(() => {
       expect(studio.router.state.location.pathname).toBe('/login');
     });
+  });
+
+  it('a 401 to a client call made outside the query cache routes back to /login', async () => {
+    server.use(okPlugins, okTools, okToolTags);
+    const { studio } = renderStudio({ initialPath: '/tools', sessionKey: 'expired-key' });
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
+
+    // A route no query of the page reads, so the bare call alone answers 401.
+    server.use(
+      http.get('*/api/auth/principals', () =>
+        HttpResponse.json({ error: 'unauthorized' }, { status: 401 }),
+      ),
+    );
+    await act(async () => {
+      await expect(studio.apiClient.listPrincipals()).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    await screen.findByLabelText('API key');
+    expect(studio.router.state.location.pathname).toBe('/login');
+    expect(studio.router.state.location.search).toEqual({ redirect: '/tools' });
+  });
+
+  it('a late 401 to an earlier key leaves the newer sign-in alone', async () => {
+    const unauthorized = () => HttpResponse.json({ error: 'unauthorized' }, { status: 401 });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tagKeys: (string | null)[] = [];
+    server.use(
+      okPlugins,
+      http.get('*/api/tools', ({ request }) =>
+        request.headers.get('x-api-key') === 'old-key'
+          ? unauthorized()
+          : HttpResponse.json({ data: [] }),
+      ),
+      http.get('*/api/tools/tags', async ({ request }) => {
+        const key = request.headers.get('x-api-key');
+        tagKeys.push(key);
+        if (key !== 'old-key') return HttpResponse.json({ data: [] });
+        await held;
+        return unauthorized();
+      }),
+    );
+    const { studio } = renderStudio({ initialPath: '/tools', sessionKey: 'old-key' });
+    const lateCall = studio.apiClient.listToolTags();
+    await signIn('new-key');
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
+
+    await act(async () => {
+      release();
+      await expect(lateCall).rejects.toBeInstanceOf(ApiUnauthorizedError);
+    });
+
+    await act(async () => {
+      await studio.apiClient.listToolTags();
+    });
+    expect(tagKeys.at(-1)).toBe('new-key');
+    expect(studio.router.state.location.pathname).toBe('/tools');
   });
 
   it('signing in replaces /login in history, so Back never returns to the credential screen', async () => {

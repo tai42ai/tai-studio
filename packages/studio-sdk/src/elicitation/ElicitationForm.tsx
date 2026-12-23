@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { Button } from '../components/primitives';
 import { defaultValueForSchema } from '../schema-form/default-value';
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { SchemaForm } from '../schema-form/SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from '../schema-form/types';
 import { validateAgainstSchema } from '../schema-form/validate';
@@ -28,7 +29,7 @@ export interface ElicitationFormProps {
   readonly onSubmit: (answer: unknown) => void;
   /** Optional cancel affordance (UI only; not an MCP decline). */
   readonly onCancel?: () => void;
-  /** Disables submission while an answer is in flight. */
+  /** An answer is in flight: the form takes no second one. */
   readonly busy?: boolean;
   readonly submitLabel?: string;
 }
@@ -48,6 +49,7 @@ export function ElicitationForm({
 }: ElicitationFormProps): ReactNode {
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
   const [errors, setErrors] = useState<SchemaFormErrors>({});
+  const readiness = useFormReadiness();
 
   const submit = () => {
     const found = validateAgainstSchema(schema, value);
@@ -65,15 +67,23 @@ export function ElicitationForm({
       <div className="tai-prose">
         <p>{message}</p>
       </div>
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={setValue}
-        errors={errors}
-        idPrefix="elicit-form"
-      />
+      <FormReadyScope value={readiness.hold}>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={setValue}
+          errors={errors}
+          idPrefix="elicit-form"
+        />
+      </FormReadyScope>
       <div className="tai-row">
-        <Button variant="primary" onClick={submit} disabled={busy}>
+        <Button
+          variant="primary"
+          onClick={submit}
+          aria-disabled={!readiness.ready}
+          pending={busy}
+          pendingLabel="Submitting"
+        >
           {submitLabel}
         </Button>
         {onCancel && (

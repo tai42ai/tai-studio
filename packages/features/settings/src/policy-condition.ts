@@ -102,7 +102,7 @@ export const CONDITION_SHAPE: JqInputShapeDescriptor = {
  * The `JqField` `serverValidate` hook for the inline jq condition, bound to the
  * client: the SAME fail-closed `validate-condition` guard the inline Test button
  * hits, so the visual editor validates against exactly what enforcement evaluates.
- * A non-object sample compiles-only (no `sample_context`); a 400 maps to the guard's
+ * A non-object sample compiles-only (no `sample_context`); a refusal maps to its
  * verbatim message. Exported so the guard mapping is unit-tested directly.
  */
 export function makeConditionServerValidate(api: ReturnType<typeof useApi>): ServerValidateHook {

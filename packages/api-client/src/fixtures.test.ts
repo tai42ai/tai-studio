@@ -2,7 +2,7 @@
  * Fixtures guard + zod-validation.
  *
  * GUARD: the capture set must REFUSE every secret-bearing endpoint. env-config and
- * the connector endpoints are excluded outright; adding one to the capture set must
+ * the connection endpoints are excluded outright; adding one to the capture set must
  * fail `assertCaptureSetSafe` — the regression this pins against is a live secret
  * committed into the PUBLIC fixtures.
  *
@@ -28,11 +28,34 @@ import * as schemas from './schemas';
 const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures');
 
 describe('fixtures capture guard', () => {
-  it('excludes env-config and every connector endpoint outright', () => {
+  it('excludes env-config and every connection endpoint outright', () => {
     expect(EXCLUDED_FROM_CAPTURE).toContain('/api/config/env');
     expect(isExcluded('/api/config/env')).toBe(true);
-    expect(isExcluded('/api/connectors/providers')).toBe(true);
-    expect(isExcluded('/api/connectors/connections/abc')).toBe(true);
+    expect(isExcluded('/api/connections')).toBe(true);
+    expect(isExcluded('/api/connections/connectors')).toBe(true);
+    expect(isExcluded('/api/connections/abc')).toBe(true);
+  });
+
+  it('excludes the runs index, whose turn rows carry tool results', () => {
+    expect(isExcluded('/api/runs')).toBe(true);
+    expect(() => {
+      assertCaptureSetSafe([
+        ...FIXTURE_ENDPOINTS,
+        { name: 'runs', path: '/api/runs', schema: 'runsPage' },
+      ]);
+    }).toThrow(/EXCLUDED/);
+  });
+
+  it('captures the sessions, limits, doors, agents and agent kinds reads', () => {
+    expect(FIXTURE_ENDPOINTS.map((endpoint) => endpoint.path)).toEqual(
+      expect.arrayContaining([
+        '/api/sessions',
+        '/api/me/limits',
+        '/api/doors',
+        '/api/agents',
+        '/api/agent-kinds',
+      ]),
+    );
   });
 
   it('never captures an excluded endpoint (the current capture set is safe)', () => {
@@ -54,10 +77,10 @@ describe('fixtures capture guard', () => {
       assertCaptureSetSafe(poisoned);
     }).toThrow(/EXCLUDED/);
 
-    // And a connector endpoint (excluded outright).
+    // And a connection endpoint (excluded outright).
     const poisonedConnector = [
       ...FIXTURE_ENDPOINTS,
-      { name: 'providers', path: '/api/connectors/providers', schema: 'providers' },
+      { name: 'connectors', path: '/api/connections/connectors', schema: 'connectors' },
     ];
     expect(() => {
       assertCaptureSetSafe(poisonedConnector);

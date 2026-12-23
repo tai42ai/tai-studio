@@ -30,8 +30,12 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  rolesQuery,
   Spinner,
   useApi,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -94,107 +98,158 @@ const roleButtonStyle = (selected: boolean): CSSProperties => ({
   width: '100%',
 });
 
-/** The create / version-history / delete dialogs, and the delete mutation. */
-function RolesDialogs({
-  createOpen,
-  versionsRole,
-  deleteName,
-  readOnly,
-  onCreated,
+/** The dialog the tab holds open. */
+type RoleDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'versions'; readonly role: RoleBody }
+  | { readonly kind: 'delete'; readonly name: string };
+
+function DeleteRoleDialog({
+  name,
   onDeleted,
+  onFailed,
   onClose,
 }: {
-  readonly createOpen: boolean;
-  readonly versionsRole: RoleBody | null;
-  readonly deleteName: string | null;
-  readonly readOnly: boolean;
-  readonly onCreated: (name: string) => void;
+  readonly name: string;
   readonly onDeleted: (name: string) => void;
+  /** Told every refusal of the write. */
+  readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
-
   const remove = useMutation({
-    mutationFn: (name: string) => api.deleteRole(name),
-    onSuccess: (_result, name) => {
+    mutationFn: () => api.deleteRole(name),
+    onSuccess: () => {
       onDeleted(name);
       onClose();
       void queryClient.invalidateQueries({ queryKey: rolesKey });
     },
+    onError: (error) => {
+      onFailed({ error, scope: 'delete role', about: `delete role ${name}` });
+    },
   });
-
   return (
-    <>
-      {createOpen ? <CreateRoleDialog onCreated={onCreated} onClose={onClose} /> : null}
-      {versionsRole !== null ? (
-        <RoleVersionsDialog
-          name={versionsRole.name}
-          // The reserved admin role has no editable history; keep rollback hidden.
-          readOnly={readOnly || versionsRole.allow_all || versionsRole.name === RESERVED_ADMIN_ROLE}
-          onClose={onClose}
-        />
-      ) : null}
-      {deleteName !== null ? (
-        <ConfirmDialog
-          title="Delete role"
-          confirmLabel="Delete role"
-          pendingLabel="Deleting"
-          isPending={remove.isPending}
-          failure={{ error: remove.isError ? remove.error : undefined, scope: 'delete role' }}
-          onConfirm={() => {
-            remove.mutate(deleteName);
-          }}
-          onClose={onClose}
-        >
-          <p style={{ margin: 0 }}>
-            Delete the role <strong>{deleteName}</strong>? A role still assigned to any principal
-            cannot be deleted — reassign its holders first.
-          </p>
-        </ConfirmDialog>
-      ) : null}
-    </>
+    <ConfirmDialog
+      title="Delete role"
+      confirmLabel="Delete role"
+      pendingLabel="Deleting"
+      isPending={remove.isPending}
+      failure={{ error: remove.error, scope: 'delete role' }}
+      onConfirm={() => {
+        remove.mutate();
+      }}
+      onClose={onClose}
+    >
+      <p style={{ margin: 0 }}>
+        Delete the role <strong>{name}</strong>? A role still assigned to any principal cannot be
+        deleted — reassign its holders first.
+      </p>
+    </ConfirmDialog>
   );
+}
+
+/** The create, version-history or delete dialog the tab holds open. */
+function OpenRoleDialog({
+  dialogs,
+  readOnly,
+  onCreated,
+  onDeleted,
+  lineEnds,
+}: {
+  readonly dialogs: ReturnType<typeof useOpenDialog<RoleDialog>>;
+  readonly readOnly: boolean;
+  /** A role was created from a dialog still open. */
+  readonly onCreated: (name: string) => void;
+  readonly onDeleted: (name: string) => void;
+  readonly lineEnds: WriteLineEnds;
+}): ReactNode {
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
+  switch (dialog.kind) {
+    case 'create':
+      return (
+        <CreateRoleDialog
+          key={key}
+          onCreated={(name) => {
+            if (dialogs.close(dialog)) onCreated(name);
+          }}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+    case 'versions': {
+      const { role } = dialog;
+      return (
+        <RoleVersionsDialog
+          key={key}
+          name={role.name}
+          // The reserved admin role has no editable history; keep rollback hidden.
+          readOnly={readOnly || role.allow_all || role.name === RESERVED_ADMIN_ROLE}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+    }
+    case 'delete':
+      return (
+        <DeleteRoleDialog
+          key={key}
+          name={dialog.name}
+          onDeleted={onDeleted}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+  }
 }
 
 export interface RolesTabProps {
   readonly readOnly: boolean;
+  /** The page's line of a write refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
-export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
+export function RolesTab({ readOnly, lineEnds }: RolesTabProps): ReactNode {
   const api = useApi();
 
-  const rolesQuery = useQuery({
-    queryKey: rolesKey,
-    queryFn: ({ signal }) => api.listRoles(signal),
-  });
+  const rolesListing = useQuery(rolesQuery(api));
   const routesQuery = useQuery({
     queryKey: authRoutesKey,
     queryFn: ({ signal }) => api.listAuthRoutes(signal),
   });
 
   const [selectedName, setSelectedName] = useState<string | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-  const [versionsRole, setVersionsRole] = useState<RoleBody | null>(null);
-  const [deleteName, setDeleteName] = useState<string | null>(null);
+  const dialogs = useOpenDialog<RoleDialog>();
+  const open = (dialog: RoleDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
+  };
+  useRegisterRefreshableRead(rolesListing);
+  useRegisterRefreshableRead(routesQuery);
 
-  if (rolesQuery.isError || routesQuery.isError) {
-    const error = rolesQuery.error ?? routesQuery.error;
+  // A failed re-read keeps the tab, its open dialogs and their drafts; the screen's line says it.
+  if (rolesListing.isLoadingError || routesQuery.isLoadingError) {
+    const error = rolesListing.isLoadingError ? rolesListing.error : routesQuery.error;
     return (
       <ErrorState
         message={errorMessage(error)}
         onRetry={() => {
-          void rolesQuery.refetch();
+          void rolesListing.refetch();
           void routesQuery.refetch();
         }}
       />
     );
   }
-  if (rolesQuery.isPending || routesQuery.isPending) {
+  if (rolesListing.isPending || routesQuery.isPending) {
     return <Spinner label="Loading roles" />;
   }
 
-  const roles = [...rolesQuery.data].sort((a, b) => a.name.localeCompare(b.name));
+  const roles = [...rolesListing.data].sort((a, b) => a.name.localeCompare(b.name));
   const groups = featureGroupsOf(routesQuery.data);
   const grantableGroups = groups.filter((group) => group.grantable);
   const levelFreeGroups = groups.filter((group) => !group.grantable);
@@ -213,7 +268,7 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
               type="button"
               variant="primary"
               onClick={() => {
-                setCreateOpen(true);
+                open({ kind: 'create' });
               }}
             >
               Create role
@@ -222,7 +277,10 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
         </div>
 
         {roles.length === 0 ? (
-          <EmptyState title="No roles" description="Create a role to grant per-feature access." />
+          <EmptyState
+            title="No roles"
+            description={readOnly ? undefined : 'Create a role to grant per-feature access.'}
+          />
         ) : (
           <div style={layoutStyle}>
             <div style={roleListStyle} role="listbox" aria-label="Roles">
@@ -255,31 +313,27 @@ export function RolesTab({ readOnly }: RolesTabProps): ReactNode {
                 isAdmin={selectedIsAdmin}
                 grantableGroups={grantableGroups}
                 levelFreeGroups={levelFreeGroups}
-                onHistory={setVersionsRole}
-                onDelete={setDeleteName}
+                onHistory={(role) => {
+                  open({ kind: 'versions', role });
+                }}
+                onDelete={(name) => {
+                  open({ kind: 'delete', name });
+                }}
+                lineEnds={lineEnds}
               />
             ) : null}
           </div>
         )}
       </Card>
 
-      <RolesDialogs
-        createOpen={createOpen}
-        versionsRole={versionsRole}
-        deleteName={deleteName}
+      <OpenRoleDialog
+        dialogs={dialogs}
         readOnly={readOnly}
-        onCreated={(name) => {
-          setSelectedName(name);
-          setCreateOpen(false);
-        }}
+        onCreated={setSelectedName}
         onDeleted={(name) => {
-          if (selectedName === name) setSelectedName(null);
+          setSelectedName((current) => (current === name ? null : current));
         }}
-        onClose={() => {
-          setCreateOpen(false);
-          setVersionsRole(null);
-          setDeleteName(null);
-        }}
+        lineEnds={lineEnds}
       />
     </div>
   );

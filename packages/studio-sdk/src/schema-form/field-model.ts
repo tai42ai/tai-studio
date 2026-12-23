@@ -149,7 +149,14 @@ export type FieldModel =
     }
   | { readonly kind: 'number'; readonly integer: boolean }
   | { readonly kind: 'boolean' }
-  | { readonly kind: 'array'; readonly items: JsonSchema }
+  | {
+      readonly kind: 'array';
+      readonly items: JsonSchema;
+      /** True when the items are the platform's attachment type (their schema carries
+       *  `x-tai42-attachment`): where an API client is provided, the attach control
+       *  draws the field, with no text box per item; elsewhere it is the plain list. */
+      readonly attachments: boolean;
+    }
   | {
       // An array of a FIXED set of strings (its `items` carry an `enum`, or a per-send
       // option list set one): a multi-select control (a checkbox group), one checkbox per

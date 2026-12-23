@@ -7,9 +7,10 @@
  * first root — is auto-selected on open.
  *
  * Every span/trace string renders as ESCAPED text through DS components, so a
- * payload containing markup can never become an HTML sink. A missing trace (404)
- * renders a dedicated "not available" state — never a retry-forever error — while
- * a trace with no spans still shows its summary and empty waterfall.
+ * payload containing markup can never become an HTML sink. A trace the server answers
+ * `404` for (not the caller's, or not there) renders a dedicated "not available" state
+ * carrying the server's text — never a retry-forever error — while a trace with no
+ * spans still shows its summary and empty waterfall.
  */
 import { ApiError, type RunTrace } from '@tai42/api-client';
 import {
@@ -22,27 +23,28 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  formatCost,
+  formatLatencyMs,
+  formatTokenCount,
   Skeleton,
   useApi,
+  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useMemo, useState } from 'react';
 
-import { formatCost, formatLatencyMs, formatTokenCount } from './format';
 import { traceKey } from './keys';
 import {
   isReadNotServed,
   isReadNotSupported,
-  isReadTooBroad,
   ReadNotServedNotice,
   ReadNotSupported,
-  ReadTooBroadNotice,
 } from './read-support';
 import { SpanDetail } from './SpanDetail';
 import { buildTree, defaultSelectedId, traceTotals } from './trace-tree';
 import { TraceWaterfall } from './TraceWaterfall';
 
-/** True when the failure is a 404 — a trace that does not exist. Retrying is futile. */
+/** True when the failure is a 404 — a trace the caller may not read or that does not exist. Retrying is futile. */
 function isNotFound(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
@@ -185,16 +187,20 @@ function Loaded({
                 onExport(false);
               }}
               disabled={exporting !== null}
+              pending={exporting === 'recorded'}
+              pendingLabel="Exporting"
             >
-              {exporting === 'recorded' ? 'Exporting…' : 'Export trace'}
+              Export trace
             </Button>
             <Button
               onClick={() => {
                 onExport(true);
               }}
               disabled={exporting !== null}
+              pending={exporting === 'resolved'}
+              pendingLabel="Exporting"
             >
-              {exporting === 'resolved' ? 'Exporting…' : 'Download resolved'}
+              Download resolved
             </Button>
           </div>
         </div>
@@ -227,18 +233,34 @@ function Loaded({
 export function TraceView({
   traceId,
   onBack,
+  regionRef,
 }: {
   readonly traceId: string;
   readonly onBack: () => void;
+  /** The view whole, which takes the keyboard focus where the trace is opened on the page. */
+  readonly regionRef?: Ref<HTMLElement>;
 }): ReactNode {
   const api = useApi();
   const query = useQuery({
     queryKey: traceKey(traceId),
     queryFn: ({ signal }) => api.getRunTrace(traceId, signal),
   });
+  // A refusal by kind keeps its own state; any other failed re-read is the page's line.
+  const kinded =
+    isReadNotSupported(query.error) || isReadNotServed(query.error) || isNotFound(query.error);
+  useRegisterRefreshableRead({
+    isRefetchError: query.isRefetchError && !kinded,
+    error: query.error,
+    refetch: query.refetch,
+  });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
+    <section
+      ref={regionRef}
+      tabIndex={-1}
+      aria-label="Trace"
+      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
+    >
       <div>
         <Button variant="ghost" onClick={onBack}>
           <ArrowLeftIcon />
@@ -247,24 +269,19 @@ export function TraceView({
       </div>
       {query.isPending ? (
         <Skeleton height={320} />
-      ) : query.isError ? (
+      ) : query.isLoadingError || kinded ? (
         isReadNotSupported(query.error) ? (
           <ReadNotSupported />
-        ) : isReadTooBroad(query.error) ? (
-          <ReadTooBroadNotice message={errorMessage(query.error)} />
         ) : isReadNotServed(query.error) ? (
           <ReadNotServedNotice message={errorMessage(query.error)} />
         ) : isNotFound(query.error) ? (
-          <EmptyState
-            title="Trace not available"
-            description="This run has no trace to show. It may have expired, or no monitoring detail was recorded for it."
-          />
+          <EmptyState title="Trace not available" description={errorMessage(query.error)} />
         ) : (
           <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
         )
       ) : (
         <Loaded trace={query.data} traceId={traceId} />
       )}
-    </div>
+    </section>
   );
 }

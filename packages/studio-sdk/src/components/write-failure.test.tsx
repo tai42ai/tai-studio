@@ -24,15 +24,28 @@ const client = {
   isMcpNotLoadedError: (error: unknown) => error === NOT_LOADED,
 } as unknown as ApiClient;
 
-function renderFailure(error: unknown): void {
+function renderFailure(error: unknown, about?: string): void {
   render(
     <ApiProvider value={client}>
-      <WriteFailure scope="save" error={error} />
+      <WriteFailure scope="save" error={error} about={about} />
     </ApiProvider>,
   );
 }
 
 describe('WriteFailure', () => {
+  it('names what failed where its control is not beside the failure', () => {
+    renderFailure(new Error('upstream down'), 'delete thread t-1');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not delete thread t-1: upstream down',
+    );
+  });
+
+  it('shows the message alone where no `about` is given', () => {
+    renderFailure(new Error('upstream down'));
+    expect(screen.getByRole('alert')).toHaveTextContent('upstream down');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Could not');
+  });
+
   it('shows a write refused while an MCP server is still starting on the warn ground, naming the start', () => {
     renderFailure(STARTING);
     const refusal = screen.getByRole('alert');

@@ -6,7 +6,7 @@
  * These cover: the initial render, a valid crontab submit and a valid interval
  * submit asserting the EXACT skeleton body, the client-side kwargs validation
  * (malformed JSON and non-object payloads), the per-field required-input guards,
- * the in-flight disabled/spinner state, the loud error surface when the mutation
+ * the in-flight disabled "Creating schedule…" state, the loud error surface when the mutation
  * rejects, the tools-list error branch, and both close paths (Cancel + Escape).
  */
 // These flows are typing-heavy; userEvent runs without its inter-key delay so a
@@ -15,6 +15,7 @@
 // assertion depends on typing cadence.
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -57,12 +58,12 @@ const SUBMIT_FLOW_TIMEOUT_MS = 15_000;
 describe('AddScheduleDialog — render', () => {
   it('renders the dialog open with its fields, defaulting to the crontab spec', async () => {
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Add schedule')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/Tool kwargs/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tool arguments')).toBeInTheDocument();
     // Crontab is the default mode, so the cron field is shown and the interval hidden.
     expect(within(dialog).getByLabelText('Cron expression')).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Interval (seconds)')).toBeNull();
@@ -81,13 +82,16 @@ describe(
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report', 'sync')),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
       await pickTool(user, dialog, 'run_report');
 
-      const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+      const kwargs = within(dialog).getByLabelText('Tool arguments');
       await user.clear(kwargs);
       await user.type(kwargs, '{{"limit": 10}');
 
@@ -96,7 +100,8 @@ describe(
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledWith({
-          tool_name: 'run_report',
+          target_kind: 'tool',
+          target_name: 'run_report',
           tool_kwargs: { limit: 10 },
           cadence: {
             kind: 'crontab',
@@ -126,7 +131,10 @@ describe(
         }),
         addSchedule,
       });
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+        client,
+        projection: gateOffProjection(),
+      });
 
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -134,7 +142,7 @@ describe(
       await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
       await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
-      await user.click(await within(dialog).findByLabelText('Target'));
+      await user.click(await within(dialog).findByRole('combobox', { name: 'Target' }));
       await user.click(await screen.findByRole('option', { name: 'agent · assistant' }));
       await user.type(within(dialog).getByLabelText('Subject kind'), 'person');
       await user.type(within(dialog).getByLabelText('Subject key'), 'a-42');
@@ -166,7 +174,10 @@ describe(
           listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
           addSchedule,
         });
-        renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
+          client,
+          projection: gateOffProjection(),
+        });
 
         const dialog = await screen.findByRole('dialog');
         await user.type(within(dialog).getByLabelText('Name'), 'hourly-sync');
@@ -180,7 +191,8 @@ describe(
 
         await waitFor(() => {
           expect(addSchedule).toHaveBeenCalledWith({
-            tool_name: 'sync',
+            target_kind: 'tool',
+            target_name: 'sync',
             tool_kwargs: {},
             cadence: { kind: 'interval', every: 3600 },
             schedule_name: 'hourly-sync',
@@ -196,6 +208,78 @@ describe(
   SUBMIT_FLOW_TIMEOUT_MS,
 );
 
+describe('AddScheduleDialog — a failed re-read', () => {
+  it("keeps the typed name and says it on the form's line", async () => {
+    const user = userEvent.setup({ delay: null });
+    let down = false;
+    const client = makeClient({
+      listToolTags: vi.fn(() =>
+        down
+          ? Promise.reject(new ApiError('tags down', 502))
+          : Promise.resolve(schedulableTags('run_report')),
+      ),
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: 'Tool' })).toBeEnabled();
+    });
+    await user.type(within(dialog).getByLabelText('Name'), 'nightly');
+    down = true;
+    refocusWindow();
+    expect(
+      await within(dialog).findByText(/^Could not refresh this form: tags down/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('nightly');
+  });
+});
+
+describe('AddScheduleDialog — the overlay read', () => {
+  it("says a failed overlay read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listToolMeta = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('overlay down', 502))
+      .mockResolvedValue({ folders: [], meta: [] });
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listToolMeta,
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+
+    const failure = 'Overlay tags are unavailable: overlay down';
+    expect(await within(dialog).findByText(failure)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(within(dialog).queryByText(failure)).toBeNull();
+    });
+    expect(listToolMeta).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('AddScheduleDialog — the subject targets read', () => {
+  it("says a failed opening read with the server's text, and reads it again on Retry", async () => {
+    const user = userEvent.setup({ delay: null });
+    const listConversationRoutes = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('routes are unreadable', 502))
+      .mockResolvedValue({ items: [{ target_kind: 'agent', target_name: 'assistant' }], total: 1 });
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
+      listConversationRoutes,
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
+    const dialog = await screen.findByRole('dialog');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Subject (optional)' }));
+    expect(await within(dialog).findByText('routes are unreadable')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Target' }));
+    expect(await screen.findByRole('option', { name: 'agent · assistant' })).toBeInTheDocument();
+  });
+});
+
 describe('AddScheduleDialog — kwargs validation', () => {
   it('blocks malformed JSON kwargs with a message and never calls addSchedule', async () => {
     const user = userEvent.setup({ delay: null });
@@ -204,20 +288,20 @@ describe('AddScheduleDialog — kwargs validation', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
     await pickTool(user, dialog, 'run_report');
     await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
-    const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+    const kwargs = within(dialog).getByLabelText('Tool arguments');
     await user.clear(kwargs);
     await user.type(kwargs, '{{not json');
 
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-    expect(within(dialog).getByText(/Kwargs must be valid JSON/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Tool arguments must be valid JSON/)).toBeInTheDocument();
     expect(addSchedule).not.toHaveBeenCalled();
   });
 
@@ -228,21 +312,21 @@ describe('AddScheduleDialog — kwargs validation', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
     await pickTool(user, dialog, 'run_report');
     await user.type(within(dialog).getByLabelText('Cron expression'), '0 2 * * *');
 
-    const kwargs = within(dialog).getByLabelText(/Tool kwargs/);
+    const kwargs = within(dialog).getByLabelText('Tool arguments');
     await user.clear(kwargs);
     // Valid JSON, but a scalar rather than an object — must be rejected, not coerced.
     await user.type(kwargs, '42');
 
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-    expect(within(dialog).getByText('Kwargs must be a JSON object.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Tool arguments must be a JSON object.')).toBeInTheDocument();
     expect(addSchedule).not.toHaveBeenCalled();
   });
 });
@@ -255,7 +339,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
@@ -273,7 +357,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -297,7 +381,7 @@ describe('AddScheduleDialog — required-field guards', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
       addSchedule,
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'hourly-sync');
@@ -313,7 +397,7 @@ describe('AddScheduleDialog — required-field guards', () => {
 });
 
 describe('AddScheduleDialog — mutation states', () => {
-  it('disables the submit and shows a spinner while the mutation is in flight', async () => {
+  it('holds the submit and reads "Creating schedule…" while the mutation is in flight', async () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const pending = deferred<unknown>();
@@ -321,7 +405,10 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockReturnValue(pending.promise),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
+      client,
+      projection: gateOffProjection(),
+    });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -332,9 +419,10 @@ describe('AddScheduleDialog — mutation states', () => {
     await user.click(submit);
 
     await waitFor(() => {
-      expect(submit).toBeDisabled();
+      expect(submit).toHaveAttribute('aria-disabled', 'true');
     });
-    expect(within(dialog).getByRole('status', { name: 'Creating schedule' })).toBeInTheDocument();
+    expect(submit).toHaveAccessibleName('Creating schedule…');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(/^Creating schedule…$/);
     expect(onClose).not.toHaveBeenCalled();
 
     // Settle the mutation so the dialog closes and no state update dangles.
@@ -351,7 +439,10 @@ describe('AddScheduleDialog — mutation states', () => {
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       addSchedule: vi.fn().mockRejectedValue(new ApiError('schedule name already exists', 409)),
     });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, {
+      client,
+      projection: gateOffProjection(),
+    });
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Name'), 'nightly-report');
@@ -372,7 +463,7 @@ describe('AddScheduleDialog — tools list error', () => {
     const user = userEvent.setup({ delay: null });
     const listToolTags = vi.fn().mockRejectedValue(new ApiError('tools unavailable', 500));
     const client = makeClient({ listToolTags });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('tools unavailable')).toBeInTheDocument();
@@ -424,7 +515,7 @@ describe('AddScheduleDialog — hidden-tool exclusion', () => {
       }),
       addSchedule: vi.fn(),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await openToolPicker(user, dialog);
@@ -451,7 +542,7 @@ describe('AddScheduleDialog — nothing schedulable', () => {
         },
       ]),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('No tool can be scheduled.')).toHaveAttribute(
@@ -475,7 +566,7 @@ describe('AddScheduleDialog — display names', () => {
     });
     renderWithProviders(
       <StaticToolDisplayNamesProvider names={{ sync: 'Nightly Sync' }}>
-        <AddScheduleDialog onClose={vi.fn()} />
+        <AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />
       </StaticToolDisplayNamesProvider>,
       { client },
     );
@@ -502,7 +593,7 @@ describe('AddScheduleDialog — tool descriptions', () => {
         },
       ]),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await openToolPicker(user, dialog);
@@ -545,7 +636,7 @@ describe('AddScheduleDialog — declared badges', () => {
         ],
       }),
     });
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     // No selection yet → no chips.
@@ -564,7 +655,7 @@ describe('AddScheduleDialog — close paths', () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, { client });
 
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -576,7 +667,7 @@ describe('AddScheduleDialog — close paths', () => {
     const user = userEvent.setup({ delay: null });
     const onClose = vi.fn();
     const client = makeClient({ listToolTags: vi.fn().mockResolvedValue(schedulableTags()) });
-    renderWithProviders(<AddScheduleDialog onClose={onClose} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={onClose} />, { client });
 
     await screen.findByRole('dialog');
     await user.keyboard('{Escape}');
@@ -588,8 +679,6 @@ describe('AddScheduleDialog — close paths', () => {
 });
 
 describe('AddScheduleDialog — execution-key binding', () => {
-  const KEY_REQUIRED =
-    'A door-contract jq (start / cancel / resume / extras) needs an execution key.';
   const forbiddenKeys = (): Promise<never> => Promise.reject(new ApiError('forbidden', 403));
 
   async function fillSchedule(
@@ -603,8 +692,16 @@ describe('AddScheduleDialog — execution-key binding', () => {
     if (startJq) await user.type(within(dialog).getByRole('textbox', { name: 'Start' }), '.id');
   }
 
-  function keyClient(listTokensPayload: ApiClient['listTokensPayload']) {
-    const addSchedule = vi.fn().mockResolvedValue({});
+  const BLANK_KEY_REFUSAL = 'a schedule needs a key to run as: set runs_as';
+
+  /** A refusal of the save naming the request-body `member`. */
+  const refusalNaming = (text: string, member: string) =>
+    new ApiError(text, 400, undefined, undefined, { error: text, field: member });
+
+  function keyClient(
+    listTokensPayload: ApiClient['listTokensPayload'],
+    addSchedule = vi.fn().mockResolvedValue({}),
+  ) {
     const client = makeClient({
       listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
       listTokensPayload,
@@ -614,35 +711,35 @@ describe('AddScheduleDialog — execution-key binding', () => {
   }
 
   it(
-    'access control off: no key field; a door-contract create carries the fill identity',
+    'access control off: no key field; a door-contract create carries no runs_as',
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
 
       const dialog = await screen.findByRole('dialog');
       await fillSchedule(user, dialog);
-      expect(within(dialog).queryByText('Execution key')).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Runs as')).not.toBeInTheDocument();
       await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledOnce();
       });
-      expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ execution_key: '__no_auth__' });
+      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
       expect(client.listTokensPayload).not.toHaveBeenCalled();
     },
     SUBMIT_FLOW_TIMEOUT_MS,
   );
 
   it(
-    'access control off: a create with no door contract carries no execution key',
+    'access control off: a create with no door contract carries no runs_as',
     async () => {
       const user = userEvent.setup({ delay: null });
       const { client, addSchedule } = keyClient(vi.fn().mockResolvedValue([]));
-      renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
         client,
         projection: gateOffProjection(),
       });
@@ -654,7 +751,7 @@ describe('AddScheduleDialog — execution-key binding', () => {
       await waitFor(() => {
         expect(addSchedule).toHaveBeenCalledOnce();
       });
-      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('execution_key');
+      expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
     },
     SUBMIT_FLOW_TIMEOUT_MS,
   );
@@ -668,14 +765,14 @@ describe('AddScheduleDialog — execution-key binding', () => {
       async () => {
         const user = userEvent.setup({ delay: null });
         const { client, addSchedule } = keyClient(read());
-        renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
           client,
           projection: keySessionProjection(),
         });
 
         const dialog = await screen.findByRole('dialog');
         await fillSchedule(user, dialog);
-        const picker = within(dialog).getByRole('combobox', { name: 'Execution key' });
+        const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
         await waitFor(() => {
           expect(picker).toBeEnabled();
         });
@@ -688,17 +785,20 @@ describe('AddScheduleDialog — execution-key binding', () => {
         await waitFor(() => {
           expect(addSchedule).toHaveBeenCalledOnce();
         });
-        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ execution_key: 'alice-key' });
+        expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({ runs_as: 'alice-key' });
       },
       SUBMIT_FLOW_TIMEOUT_MS,
     );
 
     it(
-      `a key session over ${label} with the key left blank shows the field error`,
+      `a key session over ${label} with the key left blank sends no key and shows the server's refusal under the picker`,
       async () => {
         const user = userEvent.setup({ delay: null });
-        const { client, addSchedule } = keyClient(read());
-        renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+        const { client, addSchedule } = keyClient(
+          read(),
+          vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
+        );
+        renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
           client,
           projection: keySessionProjection(),
         });
@@ -706,20 +806,102 @@ describe('AddScheduleDialog — execution-key binding', () => {
         const dialog = await screen.findByRole('dialog');
         await fillSchedule(user, dialog);
         await waitFor(() => {
-          expect(within(dialog).getByRole('combobox', { name: 'Execution key' })).toBeEnabled();
+          expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
         });
         await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
-        expect(await within(dialog).findByText(KEY_REQUIRED)).toBeInTheDocument();
-        expect(addSchedule).not.toHaveBeenCalled();
+        await waitFor(() => {
+          expect(addSchedule).toHaveBeenCalledOnce();
+        });
+        expect(addSchedule.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+        expect(await within(dialog).findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+        expect(
+          within(dialog).getByRole('combobox', { name: 'Runs as' }),
+        ).toHaveAccessibleDescription(expect.stringContaining(BLANK_KEY_REFUSAL) as string);
+        expect(within(dialog).getAllByText(BLANK_KEY_REFUSAL)).toHaveLength(1);
       },
       SUBMIT_FLOW_TIMEOUT_MS,
     );
   }
 
+  it(
+    'after the refusal, a submit with a key picked and no name shows the name error, and the refusal nowhere',
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const { client, addSchedule } = keyClient(
+        vi.fn().mockResolvedValue([]),
+        vi.fn().mockRejectedValue(refusalNaming(BLANK_KEY_REFUSAL, 'runs_as')),
+      );
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+        client,
+        projection: keySessionProjection(),
+      });
+
+      const dialog = await screen.findByRole('dialog');
+      await fillSchedule(user, dialog);
+      const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
+      await waitFor(() => {
+        expect(picker).toBeEnabled();
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+      expect(await within(dialog).findByText(BLANK_KEY_REFUSAL)).toBeInTheDocument();
+
+      await user.click(picker);
+      await user.click(
+        await screen.findByRole('option', { name: "alice-key — this session's identity" }),
+      );
+      await user.clear(within(dialog).getByLabelText('Name'));
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+
+      expect(within(dialog).getByLabelText('Name')).toHaveAccessibleDescription(
+        expect.stringContaining('A name is required.') as string,
+      );
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Runs as' }),
+      ).not.toHaveAccessibleDescription(expect.stringContaining(BLANK_KEY_REFUSAL) as string);
+      expect(within(dialog).queryByText(BLANK_KEY_REFUSAL)).not.toBeInTheDocument();
+      expect(
+        within(dialog)
+          .getAllByRole('alert')
+          .map((alert) => alert.textContent),
+      ).toEqual(['A name is required.']);
+      expect(addSchedule).toHaveBeenCalledOnce();
+    },
+    SUBMIT_FLOW_TIMEOUT_MS,
+  );
+
+  it(
+    'shows a refusal naming another member under the form, not under the picker',
+    async () => {
+      const user = userEvent.setup({ delay: null });
+      const refusal = 'tool_kwargs names an argument run_report does not take';
+      const { client } = keyClient(
+        vi.fn().mockResolvedValue([]),
+        vi.fn().mockRejectedValue(refusalNaming(refusal, 'tool_kwargs')),
+      );
+      renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
+        client,
+        projection: keySessionProjection(),
+      });
+
+      const dialog = await screen.findByRole('dialog');
+      await fillSchedule(user, dialog);
+      await waitFor(() => {
+        expect(within(dialog).getByRole('combobox', { name: 'Runs as' })).toBeEnabled();
+      });
+      await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+
+      expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('combobox', { name: 'Runs as' }),
+      ).not.toHaveAccessibleDescription(expect.stringContaining(refusal) as string);
+    },
+    SUBMIT_FLOW_TIMEOUT_MS,
+  );
+
   it('an account session over an empty key list reads the account note', async () => {
     const { client } = keyClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -730,12 +912,12 @@ describe('AddScheduleDialog — execution-key binding', () => {
         'No api keys of yours are listed. You are signed in as an account, not an api key, so your own identity cannot be picked here. Mint a key on the settings API-keys tab first.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByRole('combobox', { name: 'Execution key' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'Runs as' })).toBeNull();
   });
 
   it('a refused key list shows the no-grant note with no Retry; an account session gets no option', async () => {
     const { client } = keyClient(vi.fn().mockImplementation(forbiddenKeys));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, {
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, {
       client,
       projection: accountSessionProjection(),
     });
@@ -747,15 +929,15 @@ describe('AddScheduleDialog — execution-key binding', () => {
       ),
     ).toHaveAttribute('role', 'status');
     expect(within(dialog).queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(within(dialog).queryByRole('combobox', { name: 'Execution key' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'Runs as' })).toBeNull();
   });
 
   it('with no projection the key field is pending and the key list is not read', async () => {
     const { client } = keyClient(vi.fn().mockResolvedValue([]));
-    renderWithProviders(<AddScheduleDialog onClose={vi.fn()} />, { client });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
 
     const dialog = await screen.findByRole('dialog');
-    const picker = within(dialog).getByRole('combobox', { name: 'Execution key' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Runs as' });
     expect(picker).toBeDisabled();
     expect(picker).toHaveTextContent('Loading keys…');
     expect(client.listTokensPayload).not.toHaveBeenCalled();

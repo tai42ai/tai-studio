@@ -69,6 +69,10 @@ export type { VersionGateResult } from './plugin/version';
 export { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './plugin/version';
 
 // -- Hooks -------------------------------------------------------------------
+export type { ResumableFrame, ResumableStreamDeps } from './hooks/resumable-stream';
+export { startResumableStream } from './hooks/resumable-stream';
+export type { AnswerInteraction } from './hooks/useAnswerInteraction';
+export { useAnswerInteraction } from './hooks/useAnswerInteraction';
 export type { ApiClient } from './hooks/useApi';
 export { ApiProvider, useApi } from './hooks/useApi';
 export type { AuthState } from './hooks/useAuth';
@@ -85,13 +89,24 @@ export {
   boundExecutionKey,
   CapabilityProvider,
   coversAnyRoute,
+  coversOwnerAct,
   coversRoute,
   coversWrite,
   isFullProjection,
+  ownsRecord,
   useCanWrite,
   useCapabilities,
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
+export type { DetailFocus } from './hooks/useDetailFocus';
+export { useDetailFocus } from './hooks/useDetailFocus';
+export type { FocusAfterRemove } from './hooks/useFocusAfterRemove';
+export { useFocusAfterRemove } from './hooks/useFocusAfterRemove';
+export { useFollowCopy } from './hooks/useFollowCopy';
+export { useLandedOn } from './hooks/useLandedOn';
+export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
+export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
+export { useOpenDialog } from './hooks/useOpenDialog';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,
@@ -107,6 +122,7 @@ export {
 } from './hooks/useSystemKinds';
 export type { Theme, ThemePreference, ThemeState } from './hooks/useTheme';
 export { ThemeProvider, useTheme } from './hooks/useTheme';
+export { useToldOnceGone } from './hooks/useToldOnceGone';
 export type {
   ToolDisplayNamesContextValue,
   ToolDisplayNamesState,
@@ -117,13 +133,26 @@ export {
   useReloadToolDisplayNames,
   useToolDisplayNames,
 } from './hooks/useToolDisplayNames';
-export { UnauthorizedProvider, useOnUnauthorized } from './hooks/useUnauthorized';
+export type { WriteLineEnds } from './hooks/useWriteLine';
+export { useWriteLine } from './hooks/useWriteLine';
+export { useComposedRefs } from '@radix-ui/react-compose-refs';
 
 // -- Utilities ---------------------------------------------------------------
 export { downloadBlob } from './download';
 export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
+export {
+  EMPTY_PLACEHOLDER,
+  formatBytes,
+  formatCost,
+  formatLatencyMs,
+  formatTimestamp,
+  formatTokenCount,
+} from './format';
+export { formatInstant } from './format-instant';
+export type { PlacedRefusal } from './refusal-placement';
+export { placeRefusal, refusalUnder } from './refusal-placement';
 
 // -- Disabled-feature idiom (one helper + component, every consumer) ----------
 export type { FeatureDisabledProps } from './feature-disabled';
@@ -131,8 +160,13 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 
 // -- Cross-feature query keys ------------------------------------------------
 export {
+  agentKindsKey,
   agentsListKey,
+  agentVersionsKey,
+  callerSessionsKey,
   channelsListKey,
+  connectionsKey,
+  doorsListKey,
   envConfigKey,
   extensionsQueryKey,
   installedMarketplacePluginsKey,
@@ -143,16 +177,23 @@ export {
   mcpExtensionsKey,
   mcpFailedKey,
   mcpStatusKey,
+  membersKey,
+  myLimitsKey,
   preservedManifestKey,
   presetsListKey,
   presetVersionsKey,
+  principalsKey,
+  rolesKey,
+  sandboxKey,
   stateAttachmentsKey,
   stateDetailKey,
   statesListKey,
   stateTemplateRefereesKey,
   stateTemplatesKey,
   storageInfoKey,
+  storedFilesKey,
   subMcpKey,
+  teamThingsKey,
   templateNamesKey,
   tokensPayloadKey,
   toolMetaKey,
@@ -160,6 +201,33 @@ export {
   toolsListKey,
   toolTagsKey,
 } from './query-keys';
+export {
+  agentPickerQuery,
+  agentsQuery,
+  agentVersionsQuery,
+  callerSessionsQuery,
+  membersQuery,
+  myLimitsQuery,
+  ownSessionRowsQuery,
+  principalsQuery,
+  readAgainAfterPrincipalCreated,
+  rolesQuery,
+  sessionPickerQuery,
+  storedFileIds,
+  storedFilesQuery,
+  teamThingsQuery,
+} from './shared-reads';
+
+// -- The caller's own connection of a connector ------------------------------
+export { ownConnectionOf } from './own-connection';
+
+// -- Reading a key again after an event --------------------------------------
+export type { QueryReads } from './read-again';
+export { readAgain } from './read-again';
+
+// -- The state of a read -----------------------------------------------------
+export type { ReadState } from './read-state';
+export { isFailedRead, isSettledRead } from './read-state';
 
 // -- Extension-combo editing helpers -----------------------------------------
 export { comboElementNames, extensionElementName } from './extension-combos';
@@ -172,6 +240,25 @@ export { mergeToolBadges, toolBadgesByName } from './tool-badges';
 
 // -- Tool declared descriptions ----------------------------------------------
 export { toolDescriptionsByName } from './tool-descriptions';
+
+// -- A record's session target and the input it delivers ---------------------
+export type { SessionsRead } from './hooks/useSessionTargets';
+export { useSessionTargets } from './hooks/useSessionTargets';
+export type { SessionInputResult } from './session-input';
+export { parseSessionInput, SESSION_INPUT_INVALID } from './session-input';
+export type {
+  CallerSessionsRead,
+  SessionsReadFailure,
+  SessionTargets,
+  SessionTargetView,
+  TargetedRecord,
+} from './session-target';
+export {
+  sessionAgentLabel,
+  sessionHasEnded,
+  sessionOptionLabel,
+  sessionTargetView,
+} from './session-target';
 
 // -- Text search shared by pickers and filterable lists ----------------------
 export { isBlankSearch, matchesSearch } from './search-match';
@@ -202,6 +289,7 @@ export type {
   AdapterMappingProps,
   AttachInjections,
   BindingJqFieldProps,
+  BindingOpeningRead,
   BindingSourceSchemas,
   BindingStateAttachments,
   BindingStateOption,
@@ -234,6 +322,7 @@ export type {
   StateBindingEditorWithInjectionsProps,
   StateBindingEditorWithoutInjectionsProps,
   StateBindingReads,
+  StateBindingRefreshReads,
   StateBindingSectionProps,
   StoragePresenceQueryLike,
   SubjectScopeFieldsProps,
@@ -275,6 +364,7 @@ export {
   StateBindingEditor,
   stateBindingEditorData,
   stateBindingReads,
+  stateBindingRefreshReads,
   StateBindingSection,
   statesCatalogFromList,
   SubjectScopeFields,

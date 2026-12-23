@@ -2,6 +2,7 @@
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type { HookRegister } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -54,5 +55,14 @@ export function hooksClient(t: Transport) {
           method: 'DELETE',
         },
       ),
+    shareHook: (name: string, body: ShareRequest) =>
+      req(buildPath(apiRoutes.post_api_hooks_name_share.path, { name }), sharedRecord, {
+        method: 'POST',
+        body,
+      }),
+    unshareHook: (name: string) =>
+      req(buildPath(apiRoutes.post_api_hooks_name_unshare.path, { name }), sharedRecord, {
+        method: 'POST',
+      }),
   };
 }

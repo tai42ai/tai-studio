@@ -27,6 +27,9 @@ import {
   useApi,
   useCanWrite,
   useCapabilities,
+  useOpenDialog,
+  useRegisterRefreshableRead,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
@@ -106,76 +109,105 @@ function CreateKeyControl({
   );
 }
 
-/** The create / minted / edit / revoke / policy-history dialogs; at most one is open. */
-function ApiKeysDialogHost({
+/** The dialog the tab holds open. */
+type KeyDialog =
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly payload: KeyPayload }
+  | { readonly kind: 'revoke'; readonly userId: string }
+  | { readonly kind: 'policy'; readonly userId: string };
+
+/** A minted key the person has not dismissed: it is shown this once. */
+interface MintedKey {
+  readonly apiKey: string;
+  readonly principal: PrincipalRef | null;
+}
+
+/** The create, edit, revoke or policy-history dialog the tab holds open. */
+function OpenKeyDialog({
+  dialogs,
   canMint,
-  createOpen,
-  onCreateOpenChange,
   dialogScopeIds,
   fullAccessAvailable,
   onMinted,
-  minted,
-  editPayload,
-  revokeUser,
-  policyUser,
   scopeIds,
   publicId,
   readOnly,
-  onClose,
+  lineEnds,
+  onOwed,
 }: {
+  readonly dialogs: ReturnType<typeof useOpenDialog<KeyDialog>>;
   readonly canMint: boolean;
-  readonly createOpen: boolean;
-  readonly onCreateOpenChange: (open: boolean) => void;
   readonly dialogScopeIds: readonly string[];
   readonly fullAccessAvailable: boolean;
-  readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
-  readonly minted: { readonly apiKey: string; readonly principal: PrincipalRef | null } | null;
-  readonly editPayload: KeyPayload | null;
-  readonly revokeUser: string | null;
-  readonly policyUser: string | null;
+  readonly onMinted: (minted: MintedKey) => void;
   readonly scopeIds: readonly string[];
   readonly publicId: string;
   readonly readOnly: boolean;
-  readonly onClose: () => void;
+  readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a principal created whose create did not finish. */
+  readonly onOwed: (text: string) => void;
 }): ReactNode {
-  return (
-    <>
-      {canMint ? (
+  const { dialog, key } = dialogs;
+  if (dialog === null) return null;
+  const close = (): void => {
+    dialogs.close(dialog);
+  };
+  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
+  switch (dialog.kind) {
+    case 'create':
+      return canMint ? (
         <CreateKeyDialog
-          open={createOpen}
-          onOpenChange={onCreateOpenChange}
+          key={key}
           scopeIds={dialogScopeIds}
           fullAccessAvailable={fullAccessAvailable}
-          onMinted={onMinted}
+          onMinted={(apiKey, principal) => {
+            onMinted({ apiKey, principal });
+            close();
+          }}
+          onOwed={onOwed}
+          onFailed={onFailed}
+          onClose={close}
         />
-      ) : null}
-      {minted !== null ? (
-        <MintedKeyDialog apiKey={minted.apiKey} principal={minted.principal} onClose={onClose} />
-      ) : null}
-      {editPayload !== null ? (
+      ) : null;
+    case 'edit':
+      return (
         <EditKeyDialog
-          key={editPayload.user_id}
-          payload={editPayload}
+          key={key}
+          payload={dialog.payload}
           scopeIds={scopeIds}
           publicId={publicId}
           fullAccessAvailable={fullAccessAvailable}
-          onClose={onClose}
+          onFailed={onFailed}
+          onClose={close}
         />
-      ) : null}
-      {revokeUser !== null ? <RevokeKeyDialog userId={revokeUser} onClose={onClose} /> : null}
-      {policyUser !== null ? (
-        <PolicyVersionsDialog userId={policyUser} readOnly={readOnly} onClose={onClose} />
-      ) : null}
-    </>
-  );
+      );
+    case 'revoke':
+      return (
+        <RevokeKeyDialog key={key} userId={dialog.userId} onFailed={onFailed} onClose={close} />
+      );
+    case 'policy':
+      return (
+        <PolicyVersionsDialog
+          key={key}
+          userId={dialog.userId}
+          readOnly={readOnly}
+          onFailed={onFailed}
+          onClose={close}
+        />
+      );
+  }
 }
 
 export interface ApiKeysTabProps {
   /** The deployment's public marker, served on the caller's projection — never a scope. */
   readonly publicId: string;
+  /** The page's line of a write refused once its dialog, or the mapper, is gone. */
+  readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a principal created whose create did not finish. */
+  readonly onOwed: (text: string) => void;
 }
 
-export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
+export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): ReactNode {
   const api = useApi();
   const { state: capabilityState } = useCapabilities();
   const canWriteKeys = projectionCanMint(capabilityState, useCanWrite(MINT_ROUTE, 'POST'));
@@ -198,19 +230,25 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
     enabled: canWriteKeys,
   });
 
-  const [createOpen, setCreateOpen] = useState(false);
-  const [minted, setMinted] = useState<{
-    readonly apiKey: string;
-    readonly principal: PrincipalRef | null;
-  } | null>(null);
-  const [editPayload, setEditPayload] = useState<KeyPayload | null>(null);
-  const [revokeUser, setRevokeUser] = useState<string | null>(null);
-  const [policyUser, setPolicyUser] = useState<string | null>(null);
+  const dialogs = useOpenDialog<KeyDialog>();
+  const open = (dialog: KeyDialog): void => {
+    lineEnds.opened();
+    dialogs.open(dialog);
+  };
+  const [minted, setMinted] = useState<MintedKey | null>(null);
+  useRegisterRefreshableRead(keysQuery);
+  useRegisterRefreshableRead(scopesQuery);
+  useRegisterRefreshableRead(capabilitiesQuery);
 
   // The capabilities query is disabled (perpetually pending, never failed) without
-  // the mint grant, so it only joins the whole-tab gates with the grant.
-  if (keysQuery.isError || scopesQuery.isError || (canWriteKeys && capabilitiesQuery.isError)) {
-    const error = keysQuery.error ?? scopesQuery.error ?? capabilitiesQuery.error;
+  // the mint grant, so it only joins the whole-tab gates with the grant. A failed re-read
+  // keeps the tab, its open dialogs and their drafts; the screen's line says it.
+  if (keysQuery.isLoadingError || scopesQuery.isLoadingError || capabilitiesQuery.isLoadingError) {
+    const error = keysQuery.isLoadingError
+      ? keysQuery.error
+      : scopesQuery.isLoadingError
+        ? scopesQuery.error
+        : capabilitiesQuery.error;
     return (
       <ErrorState
         message={errorMessage(error)}
@@ -250,42 +288,51 @@ export function ApiKeysTab({ publicId }: ApiKeysTabProps): ReactNode {
             canWriteKeys={canWriteKeys}
             deploymentMintable={deploymentMintable}
             onCreate={() => {
-              setCreateOpen(true);
+              open({ kind: 'create' });
             }}
           />
         }
-        onEdit={setEditPayload}
-        onHistory={setPolicyUser}
-        onRevoke={setRevokeUser}
+        onEdit={(payload) => {
+          open({ kind: 'edit', payload });
+        }}
+        onHistory={(userId) => {
+          open({ kind: 'policy', userId });
+        }}
+        onRevoke={(userId) => {
+          open({ kind: 'revoke', userId });
+        }}
       />
 
       {scopesMapperVisible(capabilityState) ? (
-        <ScopesMapper scopes={scopes} readOnly={!canWriteKeys} publicId={publicId} />
+        <ScopesMapper
+          scopes={scopes}
+          readOnly={!canWriteKeys}
+          publicId={publicId}
+          lineEnds={lineEnds}
+        />
       ) : null}
 
-      <ApiKeysDialogHost
+      <OpenKeyDialog
+        dialogs={dialogs}
         canMint={canMint}
-        createOpen={createOpen}
-        onCreateOpenChange={setCreateOpen}
         dialogScopeIds={dialogScopeIds}
         fullAccessAvailable={canGrantFullAccess(capabilityState)}
-        onMinted={(apiKey, principal) => {
-          setMinted({ apiKey, principal });
-        }}
-        minted={minted}
-        editPayload={editPayload}
-        revokeUser={revokeUser}
-        policyUser={policyUser}
+        onMinted={setMinted}
         scopeIds={scopeIds}
         publicId={publicId}
         readOnly={!canWriteKeys}
-        onClose={() => {
-          setMinted(null);
-          setEditPayload(null);
-          setRevokeUser(null);
-          setPolicyUser(null);
-        }}
+        lineEnds={lineEnds}
+        onOwed={onOwed}
       />
+      {minted !== null ? (
+        <MintedKeyDialog
+          apiKey={minted.apiKey}
+          principal={minted.principal}
+          onClose={() => {
+            setMinted(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

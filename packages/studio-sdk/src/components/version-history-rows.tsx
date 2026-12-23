@@ -4,17 +4,19 @@
  * the two-version compare dialog (`CompareDialog`), and the rollback confirm
  * dialog (`RollbackConfirmDialog`). All generic and kind-agnostic.
  */
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { CheckCircleIcon, PendingIcon } from './icons';
 import { JsonDiff } from './json-diff';
 import { JsonTree } from './json-tree';
-import { Button, Card, ErrorState, Spinner } from './primitives';
+import { Button, Card } from './primitives';
 import { ScrollRegion } from './scroll-region';
 import { TD, TR } from './table';
 import { TagChips } from './tags';
 import type { VersionHistoryEntry } from './version-history-panel';
+import { WriteFailure } from './write-failure';
 
 interface VersionRowProps {
   readonly entry: VersionHistoryEntry;
@@ -185,22 +187,37 @@ export function CompareDialog({
   );
 }
 
-/** The rollback confirmation, surfacing any rollback failure verbatim. */
+/** The rollback confirmation: it runs `onRollback` with its own pending and error state, closes
+ *  once it resolves, and tells `onFailed` a refusal. */
 export function RollbackConfirmDialog({
   version,
-  rollbackPending,
-  rollbackError,
+  record,
   extraDescription,
-  onCancel,
-  onConfirm,
+  onRollback,
+  onFailed,
+  onClose,
 }: {
   readonly version: number;
-  readonly rollbackPending: boolean | undefined;
-  readonly rollbackError: string | undefined;
+  readonly record: string;
   readonly extraDescription: string | undefined;
-  readonly onCancel: () => void;
-  readonly onConfirm: (version: number) => void;
+  readonly onRollback: (version: number) => Promise<void>;
+  readonly onFailed: WriteLineEnds['failed'];
+  readonly onClose: () => void;
 }): ReactNode {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const scope = `roll back ${record}`;
+
+  const submit = (): void => {
+    setPending(true);
+    setError(null);
+    onRollback(version).then(onClose, (reason: unknown) => {
+      setError(reason);
+      setPending(false);
+      onFailed({ error: reason, scope, about: `${scope} to version ${String(version)}` });
+    });
+  };
+
   return (
     <Dialog
       title="Roll back version"
@@ -210,20 +227,13 @@ export function RollbackConfirmDialog({
       }
       open
       onOpenChange={(next) => {
-        if (!next) onCancel();
+        if (!next) onClose();
       }}
     >
-      {rollbackError !== undefined ? <ErrorState message={rollbackError} /> : null}
+      {error === null ? null : <WriteFailure error={error} scope={scope} />}
       <div className="tai-dialog-actions">
-        <Button onClick={onCancel}>Cancel</Button>
-        <Button
-          variant="primary"
-          disabled={rollbackPending}
-          onClick={() => {
-            onConfirm(version);
-          }}
-        >
-          {rollbackPending ? <Spinner label="Rolling back" /> : null}
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="primary" onClick={submit} pending={pending} pendingLabel="Rolling back">
           Roll back
         </Button>
       </div>

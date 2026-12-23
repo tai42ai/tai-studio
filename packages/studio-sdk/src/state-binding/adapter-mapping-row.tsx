@@ -2,17 +2,21 @@
  * One row of the adapter mapping form: it picks ONE of three value sources for a
  * declared input key — a picked field (from the run's output / input schema), a
  * hardcoded literal, or a jq expression — and shows the row's own compiled jq on
- * demand. {@link AdapterMapping} composes one editor per declared key.
+ * demand. A row whose key the update does not declare says the run is refused with it, and
+ * can be removed. {@link AdapterMapping} composes one editor per row.
  */
 import { type ReactNode, useState } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field } from '../components/field';
+import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
-import { Button, Skeleton } from '../components/primitives';
+import { Button, ErrorState, Skeleton } from '../components/primitives';
 import { Select } from '../components/select';
+import { errorMessage } from '../errors';
 import { type FieldRoot, type MappingRow, type MappingSource, rowValueJq } from './adapter';
 import { BindingJqField, type TemplateJqSuggestion } from './BindingJqField';
+import { type BindingOpeningRead, retryOf } from './opening-read';
 import type { BindingSourceSchemas, SchemaFieldPath } from './types';
 
 const ROOT_OPTIONS: readonly { value: FieldRoot; label: string }[] = [
@@ -42,7 +46,7 @@ function FieldSourceControl({
   onPathChange,
   fields,
   loading = false,
-  error,
+  reads = [],
 }: {
   readonly root: FieldRoot;
   readonly path: readonly string[];
@@ -50,8 +54,9 @@ function FieldSourceControl({
   readonly onPathChange: (path: readonly string[]) => void;
   readonly fields: readonly SchemaFieldPath[];
   readonly loading?: boolean;
-  readonly error?: string;
+  readonly reads?: readonly BindingOpeningRead[] | undefined;
 }): ReactNode {
+  const failed = loading ? undefined : reads.find((read) => read.isLoadingError);
   const pathInput = (
     <TextInput
       aria-label="Field path"
@@ -80,13 +85,12 @@ function FieldSourceControl({
         ) : fields.length > 0 ? (
           <Field label="Field" hideLabel>
             <Select
-              placeholder="Choose a field"
-              value={path.length === 0 ? '' : JSON.stringify(path)}
+              value={JSON.stringify(path)}
               onValueChange={(next) => {
-                onPathChange(next === '' ? [] : (JSON.parse(next) as string[]));
+                onPathChange(JSON.parse(next) as string[]);
               }}
               options={[
-                { value: '', label: '(whole value)' },
+                { value: JSON.stringify([]), label: '(whole value)' },
                 ...fields.map((field) => ({
                   value: JSON.stringify(field.path),
                   label: field.label,
@@ -98,14 +102,12 @@ function FieldSourceControl({
           pathInput
         )}
       </div>
-      {error !== undefined && !loading ? (
-        <span
-          role="status"
-          style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}
-        >
-          {error}
-        </span>
-      ) : null}
+      {failed === undefined ? null : (
+        <ErrorState
+          message={`Could not load the fields to pick from: ${errorMessage(failed.error)}`}
+          onRetry={retryOf(failed)}
+        />
+      )}
     </div>
   );
 }
@@ -113,11 +115,14 @@ function FieldSourceControl({
 export function MappingRowEditor({
   row,
   onChange,
+  onRemove,
   sources,
   suggestions,
 }: {
   readonly row: MappingRow;
   readonly onChange: (row: MappingRow) => void;
+  /** Given for a row whose key the update does not declare: takes the row out. */
+  readonly onRemove?: (() => void) | undefined;
   readonly sources?: BindingSourceSchemas;
   readonly suggestions?: readonly TemplateJqSuggestion[];
 }): ReactNode {
@@ -164,7 +169,24 @@ export function MappingRowEditor({
             options={SOURCE_OPTIONS}
           />
         </Field>
+        {onRemove === undefined ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={`Remove ${row.target}`}
+            onClick={onRemove}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        )}
       </div>
+
+      {onRemove === undefined ? null : (
+        <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
+          This template jq does not declare {row.target}, and a run whose adapter writes it is
+          refused. Remove this row.
+        </p>
+      )}
 
       {source.kind === 'field' ? (
         <FieldSourceControl
@@ -172,7 +194,7 @@ export function MappingRowEditor({
           path={source.path}
           fields={fieldsFor(source.root, sources)}
           loading={sources?.loading}
-          error={sources?.error}
+          reads={sources?.reads}
           onRootChange={(nextRoot) => {
             setSource({ kind: 'field', root: nextRoot, path: [] });
           }}

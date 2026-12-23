@@ -84,7 +84,7 @@ export interface StateSubjectRef {
 
 /** A keyset page request: an optional size and the opaque cursor a prior page returned. */
 export interface StatePageQuery {
-  readonly limit?: number;
+  readonly page_size?: number;
   readonly cursor?: string;
 }
 
@@ -235,7 +235,7 @@ function stateRecordMethods(t: Transport) {
     ) =>
       req(buildPath(apiRoutes.get_api_states_name_subjects.path, { name }), s.subjectPage, {
         signal,
-        query: { kind: params.kind, limit: params.limit, cursor: params.cursor },
+        query: { kind: params.kind, page_size: params.page_size, cursor: params.cursor },
       }),
     // The content search body is a single JSONB containment document (`filters`); the
     // server refuses an empty one, so the UI validates a non-empty object first.
@@ -276,7 +276,7 @@ function stateRecordMethods(t: Transport) {
         s.recordCheckPage,
         {
           signal,
-          query: { kind: params.kind, limit: params.limit, cursor: params.cursor },
+          query: { kind: params.kind, page_size: params.page_size, cursor: params.cursor },
         },
       ),
     // A subject with no document yet reads as `null` (a 200 `{data: null}`, the record
@@ -372,7 +372,7 @@ function stateRecordOpMethods(t: Transport) {
     ) =>
       req(buildPath(RECORD_ROUTES.writes, stateRecordParams(name, subject)), s.writesPage, {
         signal,
-        query: { limit: params?.limit, cursor: params?.cursor },
+        query: { page_size: params?.page_size, cursor: params?.cursor },
       }),
     stateConsumers: (name: string, signal?: AbortSignal) =>
       req(buildPath(apiRoutes.get_api_states_name_consumers.path, { name }), s.stateConsumers, {
@@ -433,7 +433,7 @@ function statePendingSaveMethods(t: Transport) {
     ) =>
       req(apiRoutes.get_api_state_pending_saves.path, s.pendingSavesPage, {
         signal,
-        query: { status: params.status, limit: params.limit, cursor: params.cursor },
+        query: { status: params.status, page_size: params.page_size, cursor: params.cursor },
       }),
     retryPendingSave: (id: string) =>
       req(

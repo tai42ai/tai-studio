@@ -1,3 +1,3 @@
-// @tai42/feature-notifications — the `/notifications` surface: the internal
-// notify_user sink inbox.
+// @tai42/feature-notifications — the `/notifications` surface: the signed-in
+// principal's notifications.
 export { NotificationsPage } from './NotificationsPage';

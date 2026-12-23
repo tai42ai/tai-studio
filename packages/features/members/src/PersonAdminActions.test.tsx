@@ -1,0 +1,134 @@
+import type { ApiClient, MemberRow, PersonLimits } from '@tai42/api-client';
+import { cancelDialog, heldWrite } from '@tai42/test-support';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PersonAdminActions } from './PersonAdminActions';
+import { adminProjection, wrapper } from './test-utils';
+
+const MEMBER: MemberRow = {
+  id: 'm-1',
+  email: 'alice@example.com',
+  role: 'editor',
+  created_at: '2026-07-11T00:00:00Z',
+  principals: [
+    { user_id: 'p-1', display_name: 'Name p-1', disabled: false, role: 'editor' },
+    { user_id: 'p-2', display_name: 'Name p-2', disabled: false, role: 'editor' },
+  ],
+  disabled: false,
+  handle: 'handle-m-1',
+  provider_name: 'Alpha',
+  action_keys: [],
+};
+
+const NONE = {
+  max_open_sessions: null,
+  max_agents: null,
+  max_lifetime_seconds: null,
+  idle_shutdown_seconds: null,
+  network_reach: null,
+  environment_reach: null,
+  disk_class: null,
+} as const;
+
+const DEFAULTS = {
+  max_open_sessions: 5,
+  max_agents: 20,
+  max_lifetime_seconds: 86400,
+  idle_shutdown_seconds: 600,
+  network_reach: 'open',
+  environment_reach: 'custom',
+  disk_class: null,
+} as const;
+
+const LIMITS: PersonLimits = {
+  person: 'm-1',
+  override: NONE,
+  defaults: DEFAULTS,
+  effective: DEFAULTS,
+};
+
+function renderActions(overrides: Partial<ApiClient> = {}) {
+  const client = {
+    getLimits: vi.fn().mockResolvedValue(LIMITS),
+    setLimits: vi.fn().mockResolvedValue(LIMITS),
+    listTeamThings: vi.fn().mockResolvedValue({ items: [], next: null }),
+    listMembers: vi.fn().mockResolvedValue({ members: [MEMBER], invites: [] }),
+    ...overrides,
+  } as unknown as ApiClient;
+  render(
+    <PersonAdminActions
+      member={MEMBER}
+      onPrincipalActLanded={vi.fn()}
+      lineEnds={{ opened: vi.fn(), failed: vi.fn() }}
+    />,
+    {
+      wrapper: wrapper(client, adminProjection()),
+    },
+  );
+  return client;
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('PersonAdminActions', () => {
+  it('opens Team things… over every principal of the person, and its close drops it', async () => {
+    const client = renderActions();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Team things…' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Team things of alice@example.com',
+    });
+    expect(
+      await within(dialog).findByText('alice@example.com has no private or disabled things.'),
+    ).toBeInTheDocument();
+    expect(client.listTeamThings).toHaveBeenCalledWith(
+      { owner: ['p-1', 'p-2'] },
+      expect.anything(),
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('shows Limits saved after a save, and drops it three seconds later', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderActions();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: 'Limits…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '25');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Limits saved');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Limits saved');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.queryByText('Limits saved')).toBeNull();
+  });
+});
+
+describe('PersonAdminActions — a limits save that lands after its dialog was cancelled', () => {
+  it('leaves the dialog opened since, and says the limits were saved', async () => {
+    const save = heldWrite();
+    renderActions({ setLimits: save.write });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: 'Limits…' }));
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Team things…' }));
+
+    await save.land(LIMITS);
+    expect(
+      screen.getByRole('dialog', { name: 'Team things of alice@example.com' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Limits saved')).toBeInTheDocument();
+  });
+});

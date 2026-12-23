@@ -17,29 +17,29 @@ import {
   CapabilityProvider,
   ExpressionFieldContext,
   type NavigationContextValue,
-  NavigationProvider,
   SystemKindsProvider,
   TemplatedTextCatalogContext,
   ThemeProvider,
   ToolDisplayNamesProvider,
-  UnauthorizedProvider,
   useAuth,
 } from '@tai42/studio-sdk';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { AppErrorBoundary } from './error-boundary';
 import { JqPrimitivesProvider } from './jq-primitives';
+import type { PluginLoader } from './plugin-loader';
 import type { AppRouter } from './router';
+import { ShellNavigationProvider } from './shell-navigation-provider';
 import { useShellTemplatedTextCatalog } from './templated-text-catalog';
 
 /** The already-wired runtime pieces the App tree renders around. */
 export interface StudioAppConfig {
   readonly apiClient: ApiClient;
   readonly queryClient: QueryClient;
-  readonly handleUnauthorized: () => void;
   readonly router: AppRouter;
+  readonly pluginLoader: PluginLoader;
   readonly navigation: NavigationContextValue;
   /** Holders the router/api-client read lazily; `Inner` mirrors live React auth into them. */
   readonly tokenHolder: { current: string | null };
@@ -47,15 +47,8 @@ export interface StudioAppConfig {
 }
 
 export function createStudioApp(config: StudioAppConfig): () => ReactNode {
-  const {
-    apiClient,
-    queryClient,
-    handleUnauthorized,
-    router,
-    navigation,
-    tokenHolder,
-    authHolder,
-  } = config;
+  const { apiClient, queryClient, router, pluginLoader, navigation, tokenHolder, authHolder } =
+    config;
 
   function Inner(): ReactNode {
     const auth = useAuth();
@@ -65,17 +58,27 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
     tokenHolder.current = auth.token;
     authHolder.current = auth;
 
-    // Re-run guards when auth flips: logout bounces the current authed route to
-    // /login; login re-validates the guarded destination. On any transition to
-    // logged-out (explicit sign-out or a 401) the query cache is cleared, so a
-    // later sign-in on a shared machine never flashes the prior session's data.
+    // The credential whose sign-in's data the shell's singletons hold; `null` while none.
+    const heldCredential = useRef<string | null>(null);
+
+    // Re-run guards when the credential changes: a sign-out bounces the current authed
+    // route to /login; a sign-in re-validates the guarded destination. When a sign-in
+    // ends (a sign-out, a 401, or a credential replacing a live one: an SSO or claim
+    // hand-back over a remembered key) the query cache is cleared and a plugin pass that
+    // loaded nothing is forgotten, so a later sign-in on a shared machine never flashes
+    // the prior sign-in's data and reads the registry with its own key. The first run and
+    // a StrictMode re-run of the mount end no sign-in.
     useEffect(() => {
-      if (!auth.isAuthenticated) queryClient.clear();
+      if (heldCredential.current !== null && heldCredential.current !== auth.token) {
+        queryClient.clear();
+        pluginLoader.forgetUnloadedPass();
+      }
+      heldCredential.current = auth.token;
       void router.invalidate();
-    }, [auth.isAuthenticated]);
+    }, [auth.token]);
 
     return (
-      <NavigationProvider value={navigation}>
+      <ShellNavigationProvider navigation={navigation}>
         {/* Injects the Studio design system into @tai42/jq-studio once for the whole
             routed tree, so every JqField — a host feature's or a plugin page's —
             paints in the SDK look off the single shared jq-studio instance the import
@@ -98,7 +101,7 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
             </TemplatedTextCatalogContext.Provider>
           </ExpressionFieldContext.Provider>
         </JqPrimitivesProvider>
-      </NavigationProvider>
+      </ShellNavigationProvider>
     );
   }
 
@@ -113,31 +116,27 @@ export function createStudioApp(config: StudioAppConfig): () => ReactNode {
           <AuthProvider>
             <QueryClientProvider client={queryClient}>
               <ApiProvider value={apiClient}>
-                <UnauthorizedProvider value={handleUnauthorized}>
-                  {/* CapabilityProvider consumes the authed ApiProvider (so a 401 on
-                      its `/me` fetch routes through the same unauthorized handling)
-                      and provides the caller's projection to the shell. It runs a
-                      plain fetch state machine, so the query-cache wipe on auth flips
-                      never drops it. */}
-                  {/* SystemKindsProvider reads the DB-backed feature states (`GET
-                      /api/system/kinds`) proactively, so a write affordance for an
-                      OFF feature hides before the user acts. Like CapabilityProvider
-                      it runs a plain fetch state machine that the query-cache wipe on
-                      auth flips never drops, and it fails open (not-off) rather than
-                      blocking the shell. */}
-                  {/* ToolDisplayNamesProvider reads the tool-meta overlay (`GET
-                      /api/tool-meta`) once per auth flip, so every tool picker labels
-                      raw names with their human display names from one shared read. It
-                      too runs a plain fetch state machine and fails open (empty map ⇒
-                      bare raw names) rather than blocking the shell. */}
-                  <CapabilityProvider>
-                    <SystemKindsProvider>
-                      <ToolDisplayNamesProvider>
-                        <Inner />
-                      </ToolDisplayNamesProvider>
-                    </SystemKindsProvider>
-                  </CapabilityProvider>
-                </UnauthorizedProvider>
+                {/* CapabilityProvider consumes the authed ApiProvider and provides the
+                    caller's projection to the shell. It runs a plain fetch state
+                    machine, so the query-cache wipe on auth flips never drops it. */}
+                {/* SystemKindsProvider reads the DB-backed feature states (`GET
+                    /api/system/kinds`) proactively, so a write affordance for an
+                    OFF feature hides before the user acts. Like CapabilityProvider
+                    it runs a plain fetch state machine that the query-cache wipe on
+                    auth flips never drops, and it fails open (not-off) rather than
+                    blocking the shell. */}
+                {/* ToolDisplayNamesProvider reads the tool-meta overlay (`GET
+                    /api/tool-meta`) once per auth flip, so every tool picker labels
+                    raw names with their human display names from one shared read. It
+                    too runs a plain fetch state machine and fails open (empty map ⇒
+                    bare raw names) rather than blocking the shell. */}
+                <CapabilityProvider>
+                  <SystemKindsProvider>
+                    <ToolDisplayNamesProvider>
+                      <Inner />
+                    </ToolDisplayNamesProvider>
+                  </SystemKindsProvider>
+                </CapabilityProvider>
               </ApiProvider>
             </QueryClientProvider>
           </AuthProvider>

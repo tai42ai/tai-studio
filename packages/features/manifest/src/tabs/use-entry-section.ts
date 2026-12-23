@@ -1,6 +1,6 @@
 /**
- * The view-model for one manifest-section add/remove editor: the add-entries form
- * state, the add/remove mutations, and the parse-then-add handler.
+ * The view-model for one manifest-section add editor: the add-entries form
+ * state, the add mutation, and the parse-then-add handler.
  */
 import type { ReloadConfigResult } from '@tai42/api-client';
 import { errorMessage } from '@tai42/studio-sdk';
@@ -46,44 +46,35 @@ export function parseEntries(text: string): { entries: unknown[] } | { error: st
 
 export function useEntrySection(
   add: (entries: unknown[], replace: boolean) => Promise<ApplyFanout>,
-  remove: (title: string) => Promise<ApplyFanout>,
 ) {
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [replace, setReplace] = useState(false);
   const [parseError, setParseError] = useState<string | undefined>(undefined);
-  const [removeTitle, setRemoveTitle] = useState('');
-  const [confirmTitle, setConfirmTitle] = useState<string | null>(null);
 
   const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: manifestKey });
 
   const addMutation = useMutation({
-    mutationFn: (args: { entries: unknown[]; replace: boolean }) => add(args.entries, args.replace),
-    onSuccess: async () => {
+    mutationFn: (args: { text: string; entries: unknown[]; replace: boolean }) =>
+      add(args.entries, args.replace),
+    onSuccess: async (_reply, sent) => {
       await invalidate();
-      setText('');
-    },
-  });
-  const removeMutation = useMutation({
-    mutationFn: (title: string) => remove(title),
-    onSuccess: async () => {
-      await invalidate();
-      setConfirmTitle(null);
-      setRemoveTitle('');
+      // Text typed while the add ran is the next add's.
+      setText((current) => (current === sent.text ? '' : current));
     },
   });
 
   const onAdd = (): void => {
+    // A submit starts with no verdict of an earlier save.
+    addMutation.reset();
     const parsed = parseEntries(text);
     if ('error' in parsed) {
       setParseError(parsed.error);
       return;
     }
     setParseError(undefined);
-    addMutation.mutate({ entries: parsed.entries, replace });
+    addMutation.mutate({ text, entries: parsed.entries, replace });
   };
-
-  const trimmedRemove = removeTitle.trim();
 
   return {
     text,
@@ -91,13 +82,7 @@ export function useEntrySection(
     replace,
     setReplace,
     parseError,
-    removeTitle,
-    setRemoveTitle,
-    confirmTitle,
-    setConfirmTitle,
     addMutation,
-    removeMutation,
     onAdd,
-    trimmedRemove,
   };
 }

@@ -59,7 +59,7 @@ _SEED_ROWS: tuple[tuple[int, int, str, int, int, float, float], ...] = (
 )
 
 # A few short, realistic prompts cycled across the traces so the run list and
-# trace drill-in read like genuine agent runs rather than lorem filler.
+# trace drill-in read like genuine model calls rather than lorem filler.
 _PROMPTS: tuple[str, ...] = (
     "Summarise the incident timeline for the service outage.",
     "Draft a release note for the new Studio observability dashboard.",
@@ -100,7 +100,7 @@ def _trace_from_row(index: int, now: datetime, row: tuple[int, int, str, int, in
         id=f"{trace_id}-root",
         trace_id=trace_id,
         kind=SpanKind.CHAIN,
-        name="tools_agent",
+        name="model_call",
         level="DEFAULT",
         input={"messages": [{"role": "user", "content": prompt}]},
         start=started,
@@ -125,7 +125,7 @@ def _trace_from_row(index: int, now: datetime, row: tuple[int, int, str, int, in
     return MonitoringTrace(
         id=trace_id,
         timestamp=started,
-        tags=["docs-demo", "tools_agent"],
+        tags=["docs-demo", "model_call"],
         total_cost=cost,
         input={"messages": [{"role": "user", "content": prompt}]},
         output={"answer": "…"},
@@ -153,7 +153,7 @@ def _member_wise(message: dict[str, Any], generation_id: str) -> dict[str, Any]:
 
 
 def _with_references(trace: MonitoringTrace) -> MonitoringTrace:
-    """Add the agent turn's steps to ``trace``: the model step holding the generation, and
+    """Add the model call's steps to ``trace``: the model step holding the generation, and
     the record-reference steps — one resolvable reference, one to an absent record."""
     root, generation = trace.observations
     if generation.output != [_assistant_message(NEWEST_ANSWER)]:

@@ -16,17 +16,21 @@ import {
   ErrorState,
   Field,
   FleetOutcomeReport,
+  FormReadyScope,
   HolderList,
   installedMarketplacePluginsKey,
   mcpConfigSchemaKey,
   mcpEnvRefsKey,
   mcpExtensionsKey,
   mcpStatusKey,
+  OutsideAccessNote,
   preservedManifestKey,
   Skeleton,
   Spinner,
   Textarea,
   useApi,
+  useFormReadiness,
+  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
@@ -36,6 +40,7 @@ import type { ConfigView } from './mcp-config-draft';
 import { useMcpConfigDraft } from './mcp-config-draft';
 import { asRecord } from './mcp-config-parse';
 import { EntryList } from './mcp-entry-list';
+import { buildInstalledItems, type InstalledItems } from './mcp-installed-items';
 import { JsonToolNamesCheck } from './mcp-json-tool-check';
 import type { McpStatusRead } from './mcp-server-tools';
 
@@ -190,34 +195,38 @@ function McpConfigEditor(props: {
   readonly extensionsError: string | undefined;
   readonly availableSecretKeys: readonly string[];
   readonly keyPickingAvailable: boolean;
-  readonly installedMcpRefs: ReadonlyMap<string, string>;
+  readonly installedItems: InstalledItems;
   readonly refsByTitle: ReadonlyMap<string, readonly McpEnvRef[]>;
 }): ReactNode {
   const draft = useMcpConfigDraft({ initialEntries: props.initialEntries });
   const { save } = draft;
+  // A form field holding work its value does not carry yet (an upload) holds the save.
+  const readiness = useFormReadiness();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <ConfigViewToggle view={draft.view} onSelect={draft.requestView} />
+      {draft.canSave ? <ConfigViewToggle view={draft.view} onSelect={draft.requestView} /> : null}
 
       {draft.conflict ? <ConflictBanner onLoadServerVersion={draft.loadServerVersion} /> : null}
 
       {draft.view === 'form' ? (
-        <EntryList
-          schema={props.schema}
-          entries={draft.entries}
-          status={props.status}
-          extensions={props.extensions}
-          extensionsError={props.extensionsError}
-          availableSecretKeys={props.availableSecretKeys}
-          keyPickingAvailable={props.keyPickingAvailable}
-          dirty={draft.dirty}
-          secretStoreBlockedReason={draft.secretStoreBlockedReason}
-          installedMcpRefs={props.installedMcpRefs}
-          refsByTitle={props.refsByTitle}
-          onPasteSecret={draft.onPasteSecret}
-          onChange={draft.setEntries}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <EntryList
+            schema={props.schema}
+            servers={draft.servers}
+            status={props.status}
+            extensions={props.extensions}
+            extensionsError={props.extensionsError}
+            availableSecretKeys={props.availableSecretKeys}
+            keyPickingAvailable={props.keyPickingAvailable}
+            dirty={draft.dirty}
+            secretStoreBlockedReason={draft.secretStoreBlockedReason}
+            installedItems={props.installedItems}
+            refsByTitle={props.refsByTitle}
+            canSave={draft.canSave}
+            onPasteSecret={draft.onPasteSecret}
+          />
+        </FormReadyScope>
       ) : (
         <>
           <Field
@@ -245,28 +254,30 @@ function McpConfigEditor(props: {
             type="button"
             variant="primary"
             onClick={draft.onSave}
-            disabled={save.isPending || draft.secretStoreBlockedReason !== undefined}
+            disabled={draft.secretStoreBlockedReason !== undefined}
+            aria-disabled={!readiness.ready}
+            pending={save.isPending}
+            pendingLabel="Saving config"
           >
             Save config
           </Button>
-          {/* What the disabled Save is waiting on, in words next to it: a disabled button
-              holds no focus and a bare spinner names nothing. */}
-          {save.isPending ? (
-            <div role="status" className="tai-row">
-              <Spinner label="" />
-              <span>Saving config…</span>
-            </div>
-          ) : draft.secretEnvPending ? (
+          {/* What the disabled Save is waiting on, in words next to it: a bare spinner
+              names nothing. */}
+          {draft.secretEnvPending ? (
             <div role="status" className="tai-row">
               <Spinner label="" />
               <span>Storing secret…</span>
             </div>
           ) : null}
-          {save.isSuccess ? (
-            <Badge variant="success">Saved ({String(save.data.env_keys)} env keys)</Badge>
-          ) : null}
+          <span role="status">
+            {save.isSuccess ? (
+              <Badge variant="success">Saved ({String(save.data.env_keys)} env keys)</Badge>
+            ) : null}
+          </span>
         </div>
-      ) : null}
+      ) : (
+        <OutsideAccessNote>Saving this config is outside your access.</OutsideAccessNote>
+      )}
       {/* Each write the save made reports its own fleet outcome, one that landed before a
           later write failed among them. */}
       {save.replies.map((reply) => (
@@ -303,19 +314,6 @@ function McpConfigEditor(props: {
       />
     </div>
   );
-}
-
-/** title → installed listing ref, from every installed plugin's mcp-server items. */
-function buildInstalledMcpRefs(
-  installed: { installed?: { ref: string; items: { kind: string; name: string }[] }[] } | undefined,
-): Map<string, string> {
-  const refs = new Map<string, string>();
-  for (const row of installed?.installed ?? []) {
-    for (const item of row.items) {
-      if (item.kind === 'mcp-server') refs.set(item.name, row.ref);
-    }
-  }
-  return refs;
 }
 
 /** title → its `!ENV` marker refs. The refs' `/mcp/<i>/...` pointer indexes the SAVED
@@ -364,17 +362,18 @@ export function McpConfigSection(): ReactNode {
     queryFn: ({ signal }) => api.listExtensions(signal),
   });
   // The env config feeds SecretRefField's env-key picker (`secret_keys`) and gates
-  // whether picking is offered at all. A caller whose projection cannot reach the
-  // env route gets a failed query — the field FAILS CLOSED to paste-only rather than
-  // walling the editor. `secret_keys` also scopes the orphan-key cleanup on save.
+  // whether picking is offered at all. The read is an administrator's: where theirs fails,
+  // the field offers paste only; any other caller's fails too, and no secret field is
+  // offered to them. `secret_keys` also scopes the orphan-key cleanup on save.
   const envConfig = useQuery({
     queryKey: envConfigKey,
     queryFn: ({ signal }) => api.getEnvConfig(signal),
   });
-  // Provenance + marker checklist are AUXILIARY reads: a failure degrades the two
-  // read-only surfaces (an installer-written entry falls back to editable, the
-  // checklist is absent) but never walls the editor. No env VALUE is ever fetched —
-  // the checklist is names + set/unset booleans only.
+  // Provenance + marker checklist are AUXILIARY reads: a failure degrades the
+  // read-only surfaces (an installer-written entry falls back to editable, a managed
+  // entry's card names no install, the checklist is absent) but never walls the
+  // editor. No env VALUE is ever fetched — the checklist is names + set/unset booleans
+  // only.
   const installed = useQuery({
     queryKey: installedMarketplacePluginsKey,
     queryFn: ({ signal }) => api.listInstalledMarketplacePlugins(signal),
@@ -384,34 +383,40 @@ export function McpConfigSection(): ReactNode {
     queryFn: ({ signal }) => api.getMcpEnvRefs(signal),
   });
 
+  useRegisterRefreshableRead(manifest);
+  useRegisterRefreshableRead(schema);
+  useRegisterRefreshableRead(status);
+  useRegisterRefreshableRead(extensions);
+  useRegisterRefreshableRead(envConfig);
+  useRegisterRefreshableRead(installed);
+  useRegisterRefreshableRead(envRefs);
+
   // A FAILED REFETCH NEVER TEARS THE EDITOR DOWN. The editor below holds the operator's
   // unsaved draft and the paste provenance the save-time orphan sweep reads, so replacing
   // it on a transient read failure (the reload gate answers 503 while the fleet reloads,
   // and these queries do not retry) would silently discard both. Only a read that has NO
-  // data at all walls the section; a failure over last-good data is a banner above the
-  // live editor.
-  const readError = manifest.error ?? schema.error;
-  const retryReads = (): void => {
-    void manifest.refetch();
-    void schema.refetch();
-  };
+  // data at all walls the section; a failure over last-good data is the page's line.
   if (manifest.data === undefined || schema.data === undefined) {
-    if (readError !== null)
-      return <ErrorState message={errorMessage(readError)} onRetry={retryReads} />;
+    const failed = manifest.isLoadingError ? manifest : schema.isLoadingError ? schema : null;
+    if (failed !== null) {
+      return (
+        <ErrorState
+          message={errorMessage(failed.error)}
+          onRetry={() => {
+            void manifest.refetch();
+            void schema.refetch();
+          }}
+        />
+      );
+    }
     return <Skeleton height={220} />;
   }
 
-  const extensionsError = extensions.isError ? errorMessage(extensions.error) : undefined;
+  const extensionsError = extensions.isLoadingError ? errorMessage(extensions.error) : undefined;
   const initialEntries = manifest.data.mcp;
 
   return (
     <>
-      {readError === null ? null : (
-        <ErrorState
-          message={`${errorMessage(readError)}\nThe form below shows the last configuration read successfully.`}
-          onRetry={retryReads}
-        />
-      )}
       <McpConfigEditor
         initialEntries={initialEntries}
         schema={schema.data}
@@ -419,8 +424,8 @@ export function McpConfigSection(): ReactNode {
         extensions={extensions.data ?? []}
         extensionsError={extensionsError}
         availableSecretKeys={envConfig.data?.secret_keys ?? []}
-        keyPickingAvailable={envConfig.isSuccess}
-        installedMcpRefs={buildInstalledMcpRefs(installed.data)}
+        keyPickingAvailable={envConfig.data !== undefined}
+        installedItems={buildInstalledItems(installed.data)}
         refsByTitle={buildRefsByTitle(envRefs.data, initialEntries)}
       />
     </>

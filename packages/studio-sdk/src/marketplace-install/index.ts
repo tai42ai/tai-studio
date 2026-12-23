@@ -1,8 +1,9 @@
 /**
  * The marketplace install UI the package publishes: the install and update forms
  * and the helpers a screen composes them with. The Marketplace detail screen and the
- * Connectors flow render the same forms.
+ * Connections screen's Install and connect render the same forms.
  */
+export { InstallFailure } from './install-shell';
 export type { MountInstallDialogProps } from './mount-install';
 export { MountInstallDialog, MountInstallForm } from './mount-install';
 export { deliveryOf } from './plugin-detail';
@@ -11,5 +12,5 @@ export { INSTALL_NO_GRANT, PluginInstallDialog, PluginInstallPanel } from './plu
 export type { RouteItem } from './route-items';
 export { routeItemsOf } from './route-items';
 export { useDebouncedValue } from './use-debounced-value';
-export type { InstallAction, InstallActionState } from './use-install-action';
+export type { InstallAction, InstallActionState, SharedInstallBody } from './use-install-action';
 export { useInstallAction } from './use-install-action';

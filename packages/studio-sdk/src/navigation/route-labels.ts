@@ -1,0 +1,42 @@
+/**
+ * The label the Studio gives each page token, the one name the nav and every link to a
+ * page read. Keyed by the token type, so adding a route to {@link RouteToken} fails the
+ * build here until it gets a label.
+ */
+import type { RouteToken } from './types';
+
+/** A token the Studio has a page for: every route token but `login`. */
+export type PageToken = Exclude<RouteToken, 'login'>;
+
+export const ROUTE_LABELS: Readonly<Record<PageToken, string>> = {
+  observability: 'Dashboard',
+  tools: 'Tools',
+  agents: 'Agents',
+  sessions: 'Sessions',
+  presets: 'Presets',
+  states: 'States',
+  interactions: 'Interactions',
+  notifications: 'Notifications',
+  conversations: 'Conversations',
+  connections: 'Connections',
+  doors: 'Doors',
+  servedEndpoints: 'Served endpoints',
+  hooks: 'Hooks',
+  storage: 'Storage',
+  manifest: 'Manifest',
+  members: 'Members',
+  settings: 'Settings',
+  system: 'System',
+  scheduling: 'Scheduling',
+  marketplace: 'Marketplace',
+};
+
+/** Whether `token` names a page this Studio holds. */
+export function isPageToken(token: string): token is PageToken {
+  return Object.hasOwn(ROUTE_LABELS, token);
+}
+
+/** What the Studio shows for a page token it holds no page for: the token itself, marked. */
+export function noPageLabel(token: string): string {
+  return `${token} (no page)`;
+}

@@ -6,6 +6,7 @@
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { ApiProvider } from '@tai42/studio-sdk';
+import { unheldLineEnds } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -14,7 +15,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { useStateUpload } from './state-upload';
 
 function wrapper(client: Partial<ApiClient>) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return ({ children }: { children: ReactNode }): ReactNode =>
     createElement(
       QueryClientProvider,
@@ -39,7 +42,7 @@ function fileEvent(...files: File[]): { target: { files: File[]; value: string }
 }
 
 function setup(client: Partial<ApiClient>) {
-  return { view: renderHook(() => useStateUpload(), { wrapper: wrapper(client) }) };
+  return { view: renderHook(() => useStateUpload(unheldLineEnds), { wrapper: wrapper(client) }) };
 }
 
 describe('useStateUpload — kind resolution', () => {
@@ -106,6 +109,23 @@ describe('useStateUpload — kind resolution', () => {
       await view.result.current.onFile(fileEvent(jsonFile({ name: 'x' })) as never);
     });
     expect(view.result.current.uploadError).toMatch(/no `kind`/);
+  });
+});
+
+describe('useStateUpload — a refused upload', () => {
+  it.each([
+    ['state', 'putState'],
+    ['state-template', 'putStateTemplate'],
+  ] as const)('surfaces the refusal of a %s upload inline', async (kind, door) => {
+    const refusal = new ApiError('state store is down', 503);
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const { view } = setup({ [door]: vi.fn().mockRejectedValue(refusal) });
+    await act(async () => {
+      await view.result.current.onFile(fileEvent(jsonFile({ kind, name: 'p' })) as never);
+    });
+    expect(view.result.current.uploadError).toBe('state store is down');
+    expect(invalidate).not.toHaveBeenCalled();
+    invalidate.mockRestore();
   });
 });
 

@@ -4,8 +4,8 @@
 # NOT A PRODUCTION TEMPLATE. Like the e2e boot it pairs with a test-only API key
 # and loopback Redis/Postgres. Unlike the lean e2e manifest (e2e/boot/manifest.yml,
 # which stays SEPARATE and untouched), this one loads EVERY UI-facing router plus
-# the real plugins so every Studio screen renders populated content — the agents
-# list, the observability dashboard, the manifest tab, the templates list, the
+# the real plugins so every Studio screen renders populated content — the
+# observability dashboard, the manifest tab, the templates list, the
 # System health card, the notifications inbox, the conversation monitor, and the
 # marketplace detail + install dialog (backed by the minimal seeded registry the
 # runner boots and points MARKETPLACE_URL at), and the entry-gate panel on a web
@@ -13,8 +13,8 @@
 #
 # The capability-scoped screens (the owned-key views of tools, interactions, and
 # notifications) authenticate as a SCOPED owned key the runner mints after boot;
-# their audience-addressed inbox rows and that key are seeded by
-# docs-screenshots.sh, not declared here (a raw minted key exists only at runtime).
+# that key and the inbox rows it writes itself are seeded by docs-screenshots.sh,
+# not declared here (a raw minted key exists only at runtime).
 
 # --- Lifecycle modules ------------------------------------------------------
 # The redis-backed api-key identity provider (see the e2e manifest for why the
@@ -58,6 +58,7 @@ routers_modules:
   - tai42_skeleton.routers.extensions
   - tai42_skeleton.routers.tool_extensions
   - tai42_skeleton.routers.presets
+  - tai42_skeleton.routers.model_call # /api/model-call        (the model_call tool; the saved model call preset)
   - tai42_skeleton.routers.states # /api/states* + /api/state-templates* (States screens)
   - tai42_skeleton.routers.sub_mcp
   - tai42_skeleton.routers.config
@@ -65,7 +66,8 @@ routers_modules:
   - tai42_skeleton.routers.templates
   - tai42_skeleton.routers.storage # /api/storage          (Templates page storage-provider gate)
   - tai42_skeleton.routers.manifest
-  - tai42_skeleton.routers.connectors
+  - tai42_skeleton.routers.connections
+  - tai42_skeleton.routers.doors # /api/doors             (Doors page, the nav's Doors group)
   - tai42_skeleton.routers.hooks
   - tai42_skeleton.routers.tool_runs
   # Scheduling (`/api/schedules*`). The Schedules screen's add-schedule dialog reads this
@@ -74,7 +76,12 @@ routers_modules:
   # instead of the "needs a backend plugin" 501 empty state.
   - tai42_skeleton.routers.schedules
   - tai42_skeleton.routers.agents # /api/agents*           (Agents screen)
+  - tai42_skeleton.routers.sessions # /api/sessions*         (Sessions screens)
+  - tai42_skeleton.routers.limits # /api/me/limits + /api/limits/* (an open's limits, Members limits)
+  - tai42_skeleton.routers.media # /api/media            (a file sent with a session's input)
+  - tai42_skeleton.routers.sandbox # /api/sandbox          (a session's network row)
   - tai42_skeleton.routers.observability # /api/observability/*   (Dashboard screen)
+  - tai42_skeleton.routers.runs # /api/runs*             (Runs tab's table + export)
   - tai42_skeleton.routers.marketplace # /api/marketplace/*     (Marketplace screen + install dialog)
   - tai42_skeleton.routers.backend # /api/backend -> present:false (honest System card)
   # Accounts + kind-status surfaces (all BEFORE the SPA catch-all below):
@@ -132,17 +139,21 @@ tools:
   - title: ask-user
     module: tai42_skeleton.tools.builtin.interactions
 
-# --- Agents -----------------------------------------------------------------
-# Registers `tools_agent` (spec_runnable) so GET /api/agents populates the Agents
-# screen with a real agent row, and — because it is authorable — the authoring
-# section renders its compose affordance rather than the "no authorable agent
-# installed" state. Registration + listing need no LLM credentials (only running
-# an agent would; the capture never does).
+# --- Agents and sandbox -----------------------------------------------------
+# Registers the agents plugin's one kind, `claude_code`. Its required base image, a digest
+# reference, is set by docs-screenshots.sh; it needs no model credentials: only a session of
+# it does, and the capture opens none.
+#
+# The monorepo's scripted agent kind, `e2e-fake-kind`, runs no model, so a session of it
+# opens with no vendor account. Its sandbox is the process-based provider beside it.
+# boot.sh installs the package holding both and sets the provider's root, ledger and
+# isolation floor.
 agents:
-  - title: demo-agents
-    module: tai42_agents.tools_agent
-    include:
-      - tools_agent
+  - title: claude-code-kind
+    module: tai42_agents.claude_code
+  - title: scripted-agent-kind
+    module: tai42_e2e_kinds.fake_kind
+sandbox_module: tai42_e2e_fixtures.sandbox_provider
 
 # --- Task backend -----------------------------------------------------------
 # The RQ execution backend, so the Schedules screen's list/create doors are available

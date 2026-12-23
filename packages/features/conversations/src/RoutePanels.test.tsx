@@ -7,10 +7,15 @@
  * the host's real `loadPlugin`, as a plugin bundle registers it.
  */
 import type { RoutePanelProps } from '@tai42/studio-sdk';
-import { loadPlugin, type PluginLoaderState, setPluginHostState } from '@tai42/studio-sdk/host';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { loadPlugin, setPluginHostState } from '@tai42/studio-sdk/host';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  pluginHostStateAt,
+} from '@tai42/studio-sdk/testing';
+import { refocusWindow } from '@tai42/test-support';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationRoutesKey } from './keys';
@@ -23,15 +28,27 @@ import {
   type StubApiClient,
 } from './test-utils';
 
-function hostState(status: PluginLoaderState['status']): PluginLoaderState {
-  return { status, loaded: [], plugins: [], errors: {}, registryError: null };
-}
-
 function SyntheticPanel({ pluginId, route }: RoutePanelProps): ReactNode {
   return (
     <p>
       synthetic panel of {pluginId} for {route.route_name} at {route.our_identity}
     </p>
+  );
+}
+
+/** A panel holding what the person typed in it. */
+function TypingPanel({ route }: RoutePanelProps): ReactNode {
+  const [text, setText] = useState('');
+  return (
+    <label>
+      Words of {route.route_name}
+      <input
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+      />
+    </label>
   );
 }
 
@@ -59,8 +76,7 @@ async function registerPanel(
 
 const syntheticRoute = makeRoute({
   route_name: 'relay',
-  door: 'channel',
-  channel: 'synthetic',
+  door: 'channel:synthetic',
   our_identity: 'relay-ident',
 });
 
@@ -78,7 +94,7 @@ afterEach(() => {
 describe('RoutePanels', () => {
   it('renders the panel contributed for the route channel, in a region named by its title', async () => {
     await registerPanel();
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: fullProjection(),
@@ -90,13 +106,16 @@ describe('RoutePanels', () => {
   });
 
   const hidden: { name: string; route: ReturnType<typeof makeRoute> }[] = [
-    { name: 'an api-door route', route: makeRoute({ route_name: 'relay', door: 'api' }) },
-    { name: 'another channel', route: makeRoute({ route_name: 'relay', channel: 'other' }) },
+    {
+      name: 'an api-door route',
+      route: makeRoute({ route_name: 'relay', door: 'api:conversations-messages' }),
+    },
+    { name: 'another channel', route: makeRoute({ route_name: 'relay', door: 'channel:other' }) },
   ];
   for (const { name, route } of hidden) {
     it(`renders nothing for ${name}`, async () => {
       await registerPanel();
-      setPluginHostState(hostState('ready'));
+      setPluginHostState(pluginHostStateAt('ready'));
       const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
         client: clientWith([route]),
         projection: fullProjection(),
@@ -110,7 +129,7 @@ describe('RoutePanels', () => {
 
   it('renders nothing while the plugin pass is not ready', async () => {
     await registerPanel();
-    setPluginHostState(hostState('loading'));
+    setPluginHostState(pluginHostStateAt('loading'));
     const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: fullProjection(),
@@ -123,7 +142,7 @@ describe('RoutePanels', () => {
 
   it('renders nothing for a caller whose projection misses the panel capability', async () => {
     await registerPanel(SyntheticPanel, { routes: ['/api/synthetic/gates'] });
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     const { queryClient } = renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: scopedProjection({ routes: [{ path: '/api/other', methods: ['GET'] }] }),
@@ -136,7 +155,7 @@ describe('RoutePanels', () => {
 
   it('renders the panel for a scoped caller that reaches its capability', async () => {
     await registerPanel(SyntheticPanel, { routes: ['/api/synthetic/gates'] });
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
       projection: scopedProjection({
@@ -146,9 +165,23 @@ describe('RoutePanels', () => {
     expect(await screen.findByRole('region', { name: 'Synthetic gate' })).toBeInTheDocument();
   });
 
+  it('starts empty on another route of its channel, whatever was typed on the one before', async () => {
+    setPluginHostState(pluginHostStateAt('ready'));
+    await registerPanel(TypingPanel);
+    const { rerender } = renderWithProviders(<RoutePanels route="relay" />, {
+      client: clientWith([syntheticRoute, { ...syntheticRoute, route_name: 'alerts' }]),
+      projection: fullProjection(),
+    });
+    fireEvent.change(await screen.findByLabelText('Words of relay'), {
+      target: { value: 'for relay' },
+    });
+    rerender(<RoutePanels route="alerts" />);
+    expect(await screen.findByLabelText('Words of alerts')).toHaveValue('');
+  });
+
   it('contains a throwing panel in the error card named by its title', async () => {
     await registerPanel(ThrowingPanel);
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderWithProviders(<RoutePanels route="relay" />, {
       client: clientWith([syntheticRoute]),
@@ -157,8 +190,59 @@ describe('RoutePanels', () => {
     expect(await screen.findByText('Synthetic gate: panel blew up')).toBeInTheDocument();
   });
 
+  it.each([
+    { on: 'its channel', door: 'channel:synthetic' },
+    { on: "another plugin's channel", door: 'channel:second' },
+  ])('leaves a panel that threw behind on another route of $on', async ({ door }) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setPluginHostState(pluginHostStateAt('ready'));
+    await registerPanel((props) => {
+      if (props.route.route_name === 'relay') throw new Error('panel blew up');
+      return <SyntheticPanel {...props} />;
+    });
+    await loadPlugin(
+      'second_plugin',
+      (ctx) => {
+        ctx.registerRoutePanel({
+          channel: 'second',
+          title: 'Second gate',
+          component: SyntheticPanel,
+        });
+      },
+      { mounts: {}, declaredRoutePanels: ['second'] },
+    );
+    const { rerender } = renderWithProviders(<RoutePanels route="relay" />, {
+      client: clientWith([syntheticRoute, { ...syntheticRoute, route_name: 'alerts', door }]),
+      projection: fullProjection(),
+    });
+    expect(await screen.findByText('Synthetic gate: panel blew up')).toBeInTheDocument();
+    rerender(<RoutePanels route="alerts" />);
+    expect(await screen.findByText(/for alerts at relay-ident/)).toBeInTheDocument();
+    expect(screen.queryByText(/panel blew up/)).toBeNull();
+  });
+
+  it("keeps the panel over a failed re-read of the catalogue, said on the screen's line", async () => {
+    await registerPanel();
+    setPluginHostState(pluginHostStateAt('ready'));
+    renderWithProviders(<RoutePanels route="relay" />, {
+      client: {
+        listConversationRoutes: vi
+          .fn()
+          .mockResolvedValueOnce({ items: [syntheticRoute], total: 1 })
+          .mockRejectedValue(new Error('catalogue down')),
+      },
+      projection: fullProjection(),
+    });
+    const region = await screen.findByRole('region', { name: 'Synthetic gate' });
+    refocusWindow();
+    expect(
+      await screen.findByText('Could not refresh conversations: catalogue down'),
+    ).toBeInTheDocument();
+    expect(region).toBeInTheDocument();
+  });
+
   it('surfaces the route catalogue failure as an error card with a retry', async () => {
-    setPluginHostState(hostState('ready'));
+    setPluginHostState(pluginHostStateAt('ready'));
     renderWithProviders(<RoutePanels route="relay" />, {
       client: { listConversationRoutes: vi.fn().mockRejectedValue(new Error('catalogue down')) },
       projection: fullProjection(),

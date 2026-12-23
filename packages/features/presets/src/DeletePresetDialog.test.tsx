@@ -1,11 +1,12 @@
 /**
  * The delete-preset confirm on its own: the consequence copy for a live preset, a
  * quarantined record and a stored row no read could classify, a refused delete
- * whose body names holders — its first line above the list, Delete held disabled —
+ * whose body names holders — its first line above the list, Delete held —
  * and the shared tool overlay refreshed after a delete.
  */
 import { ApiError } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
+import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,7 @@ describe('DeletePresetDialog', () => {
   ])('names the consequence when conflicted is %s', async (conflicted, consequence) => {
     renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={conflicted}
         onClose={vi.fn()}
@@ -38,7 +40,7 @@ describe('DeletePresetDialog', () => {
     expect(within(dialog).getByText(consequence)).toBeInTheDocument();
   });
 
-  it('a refusal naming holders shows its first line and lists them, Delete disabled', async () => {
+  it('a refusal naming holders shows its first line and lists them, Delete held', async () => {
     const user = userEvent.setup({ delay: null });
     const message = "preset 'paris_weather' cannot be deleted — held by:\n  hook 'h1'";
     const deletePreset = vi.fn().mockRejectedValue(
@@ -50,6 +52,7 @@ describe('DeletePresetDialog', () => {
     const onDeleted = vi.fn();
     renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={false}
         onClose={vi.fn()}
@@ -61,13 +64,15 @@ describe('DeletePresetDialog', () => {
       },
     );
 
-    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Delete' }));
+    const confirm = await screen.findByRole('button', { name: 'Delete' });
+    await clickWhenInteractable(user, confirm);
 
     expect(
       await screen.findByText("preset 'paris_weather' cannot be deleted — held by:"),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "hook 'h1'" })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await pressHeld(confirm);
+    expect(deletePreset).toHaveBeenCalledTimes(1);
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
@@ -77,6 +82,7 @@ describe('DeletePresetDialog', () => {
     const onDeleted = vi.fn();
     const { queryClient } = renderWithProviders(
       <DeletePresetDialog
+        onFailed={vi.fn()}
         name="paris_weather"
         conflicted={false}
         onClose={vi.fn()}

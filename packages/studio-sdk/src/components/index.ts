@@ -7,6 +7,13 @@ export type { ActionMenuItem, ActionMenuProps } from './action-menu';
 export { ActionMenu } from './action-menu';
 export type { AgentListQuery, AgentPickerProps } from './agent-picker';
 export { AgentPicker } from './agent-picker';
+export type {
+  AttachmentChipProps,
+  AttachmentItem,
+  AttachmentPickerProps,
+  AttachmentState,
+} from './attachment-picker';
+export { AttachmentChip, AttachmentPicker, attachmentsReady } from './attachment-picker';
 export type { BadgeProps } from './badge';
 export { Badge } from './badge';
 export type { ChannelListQuery, ChannelPickerProps } from './channel-picker';
@@ -21,6 +28,10 @@ export type { ConfirmDialogProps } from './confirm-dialog';
 export { ConfirmDialog } from './confirm-dialog';
 export type { CopyFieldProps } from './copy-field';
 export { CopyField } from './copy-field';
+export type { CreatePrincipalDialogProps } from './create-principal-dialog';
+export { CreatePrincipalDialog } from './create-principal-dialog';
+export type { CreatedPrincipalKind, CreatePrincipalFormProps } from './create-principal-form';
+export { CreatePrincipalForm } from './create-principal-form';
 export type { DateRangePickerProps, DateRangePreset, DateRangeValue } from './date-range-picker';
 export {
   DateRangePicker,
@@ -37,11 +48,16 @@ export type { EntityCardGridProps } from './entity-card-grid';
 export { EntityCardGrid } from './entity-card-grid';
 export type { ErrorBoundaryProps, ErrorBoundaryState } from './error-boundary';
 export { ErrorBoundary } from './error-boundary';
-export type { ExecutionKeyPickerProps, ExecutionKeyQuery } from './execution-key-picker';
+export type {
+  ExecutionKeyPickerProps,
+  ExecutionKeyQuery,
+  RunsAsRecordKind,
+} from './execution-key-picker';
 export {
   canHoldExecutionKey,
   ExecutionKeyPicker,
-  isExecutionKeyListEmpty,
+  RUNS_AS_LABEL,
+  runsAsDescription,
 } from './execution-key-picker';
 export type {
   ExplorerColumn,
@@ -66,18 +82,27 @@ export type { ExtensionPickerProps } from './extension-picker';
 export { ExtensionPicker } from './extension-picker';
 export type { ExternalLinkButtonProps } from './external-link';
 export { ExternalLinkButton, isSafeHttpUrl } from './external-link';
+export type { FailedRefreshBoundaryProps, RefreshableRead } from './failed-refresh-notice';
+export {
+  FailedRefreshBoundary,
+  refreshNounOfTitle,
+  useRegisterRefreshableRead,
+  useRegisterRefreshableReads,
+} from './failed-refresh-notice';
 export type { FailedReplyOutcomeProps } from './failed-reply-outcome';
 export { FailedReplyOutcome } from './failed-reply-outcome';
 export type { FieldControlProps, FieldProps } from './field';
 export { Field, useFieldControl } from './field';
+export { hasFleetOutcome } from './fleet-outcome';
 export type { FleetOutcomeReportProps } from './fleet-outcome-report';
 export { FleetOutcomeReport } from './fleet-outcome-report';
 export type { FleetReloadReportProps } from './fleet-reload-report';
 export { FleetReloadReport } from './fleet-reload-report';
 export type { FleetReportProps } from './fleet-report';
 export { FleetReport } from './fleet-report';
-export type { FormDialogProps } from './form-dialog';
-export { FormDialog } from './form-dialog';
+export { useFocusReturnOnLeave } from './focus-return';
+export type { DialogFormProps, FormDialogProps } from './form-dialog';
+export { DialogForm, FormDialog, useCloseOnce } from './form-dialog';
 export type {
   HolderHref,
   HolderListProps,
@@ -85,12 +110,27 @@ export type {
   HolderPreviewState,
 } from './holder-list';
 export { HolderList, HolderPreview, previewHolders, useHolderHref } from './holder-list';
-export type { ControlRefProps, NumberInputProps, TextareaProps, TextInputProps } from './inputs';
+export type {
+  ControlRefProps,
+  GrowingTextareaProps,
+  NumberInputProps,
+  TextareaProps,
+  TextInputProps,
+} from './inputs';
 export { NumberInput, Textarea, TextInput } from './inputs';
+export type { InteractionCardProps } from './interaction-card/interaction-card';
+export { answeringControlOf, InteractionCard } from './interaction-card/interaction-card';
 export type { JsonDiffProps, JsonDiffRow } from './json-diff';
 export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';
 export { JsonTree } from './json-tree';
+export type { KeyValueRow } from './key-value-rows';
+export {
+  KEY_VALUE_HINT,
+  keyValueRowOmission,
+  keyValueRowsToObject,
+  objectToKeyValueRows,
+} from './key-value-rows';
 export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';
@@ -98,8 +138,13 @@ export { McpListingRefusal, mcpListingRefusalOf } from './mcp-listing-refusal';
 export type { ListReadFlags } from './named-list-picker';
 export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
+export { OutsideAccessNote } from './outside-access-note';
 export type { OverlayDetails, OverlayDetailsFieldsProps } from './overlay-details-fields';
 export { OverlayDetailsFields, overlayDetailsPatch } from './overlay-details-fields';
+export type { OwedCompletionLineProps } from './owed-completion-line';
+export { OwedCompletionLine } from './owed-completion-line';
+export type { SharedWith } from './ownership-badges';
+export { OwnershipBadges, VisibilityBadge, visibilityLabel } from './ownership-badges';
 export { PageFillProvider, useFillViewport, usePageFillActive } from './page-fill';
 export type {
   LayoutElementProps,
@@ -108,6 +153,8 @@ export type {
   StackProps,
 } from './page-header';
 export { Page, PageHeader, Stack } from './page-header';
+export type { DirectoryRead, PersonOptions, PersonPickerProps } from './person-picker';
+export { personOptions, PersonPicker } from './person-picker';
 export type {
   ButtonActionProps,
   ButtonProps,
@@ -121,14 +168,42 @@ export type {
   SpinnerProps,
   SurfaceProps,
 } from './primitives';
-export { Button, Card, EmptyState, ErrorState, Skeleton, Spinner } from './primitives';
+export {
+  ActionButton,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Spinner,
+} from './primitives';
 export { safeHttpUrl } from './primitives';
+export type {
+  PrincipalActionMenuProps,
+  PrincipalActionSubject,
+  RolesRead,
+} from './principal-action-menu';
+export {
+  disablePrincipalLine,
+  enablePrincipalLine,
+  PrincipalActionMenu,
+  removePrincipalLine,
+} from './principal-action-menu';
+export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
+export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
+export type { RecordShareDialogProps, ShareRefusal } from './record-share-dialog';
+export { RecordShareDialog, shareRefusalLine } from './record-share-dialog';
+export type { RecordTargetProps } from './record-target';
+export { RecordTarget, SessionTargetsFailure } from './record-target';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
 export type { RevealInputProps } from './reveal-input';
 export { RevealInput } from './reveal-input';
+export { badgeTriggerStyle, NO_ROLE_LABEL, RoleBadge } from './role-badge';
+export type { RunIdCellProps } from './run-id-cell';
+export { RunIdCell } from './run-id-cell';
 export type {
   OverflowAxis,
   OverflowRegionAttributes,
@@ -144,6 +219,8 @@ export type {
 } from './searchable-select';
 export { SearchableSelect } from './searchable-select';
 export type { SearchableSelectGroup, SearchableSelectOption } from './searchable-select-model';
+export type { FormPageSection, SectionedFormPageProps } from './sectioned-form-page';
+export { SectionedFormPage } from './sectioned-form-page';
 export type {
   SelectArgs,
   SelectGroup,
@@ -167,6 +244,10 @@ export {
   MediaPlayer,
   resolveMediaSrc,
 } from './served-media';
+export type { SessionListQuery, SessionPickerProps } from './session-picker';
+export { SessionPicker } from './session-picker';
+export type { ShareDialogProps, ShareWriteState } from './share-dialog';
+export { SHARE_NEVER_SHARED_NOTE, ShareDialog } from './share-dialog';
 export type { StepperProps, StepperStatus, StepperStep } from './stepper';
 export { Stepper } from './stepper';
 export type {
@@ -175,6 +256,7 @@ export type {
   SubjectSectionSharedProps,
   SubjectSectionTextKeyProps,
   SubjectTargetOption,
+  SubjectTargetsRead,
 } from './subject-section';
 export {
   buildSubject,
@@ -196,6 +278,26 @@ export type { TabItem, TabsProps } from './tabs';
 export { Tabs } from './tabs';
 export type { TagChipsProps, TagsInputProps } from './tags';
 export { TagChips, TagsInput } from './tags';
+export type {
+  TargetChoice,
+  TargetFieldsProps,
+  TargetKind,
+  TargetToolPicker,
+} from './target-fields';
+export { TARGET_NAME_REQUIRED, TargetFields } from './target-fields';
+export type { TeamThingActDialogProps } from './team-thing-act-dialog';
+export { TeamThingActDialog } from './team-thing-act-dialog';
+export type { TeamThingAct, TeamThingsSubject } from './team-things';
+export {
+  disableLine,
+  enableLine,
+  rowActs,
+  teamThingsEmpty,
+  teamThingsLine,
+  transferLine,
+} from './team-things';
+export type { TeamThingsDialogProps, TeamThingsViewRead } from './team-things-dialog';
+export { TeamThingsDialog } from './team-things-dialog';
 export type {
   TemplatedTextFieldProps,
   TemplatedTextInlineProps,
@@ -238,6 +340,7 @@ export {
   CopyIcon,
   DashboardIcon,
   DatabaseIcon,
+  DoorsIcon,
   EditIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -263,6 +366,7 @@ export {
   SchedulingIcon,
   SearchIcon,
   ServedEndpointsIcon,
+  SessionsIcon,
   SettingsIcon,
   SignOutIcon,
   SortAscIcon,
