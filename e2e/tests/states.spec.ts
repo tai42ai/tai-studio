@@ -17,7 +17,7 @@ import { expect, type Page, request as apiRequest } from '@playwright/test';
 
 import { needs, test } from '../needs';
 import { BASE_URL } from '../playwright.config';
-import { API_KEY, EXECUTION_KEY_ID, gone, seedCredential } from './helpers';
+import { API_KEY, EXECUTION_KEY_ID, gone, ok, seedCredential } from './helpers';
 
 needs('kind:states', 'mutable', 'setting:hooks');
 
@@ -74,6 +74,16 @@ function templateFile(doc: Record<string, unknown> = TEMPLATE_DOC) {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(doc)),
   };
+}
+
+/** The principal the suite's key acts as: its owner, or itself where it has none. */
+async function actingPrincipal(page: Page): Promise<string> {
+  const response = await page.request.get('/api/auth/me', { headers: { 'x-api-key': API_KEY } });
+  await ok(response, 'read the acting principal');
+  const { data } = (await response.json()) as {
+    data: { user_id: string; owner_user_id: string | null };
+  };
+  return data.owner_user_id ?? data.user_id;
 }
 
 test.describe.serial('the platform state store, end to end', () => {
@@ -213,7 +223,9 @@ test.describe.serial('the platform state store, end to end', () => {
     // principal as its actor (the platform completes the origin — a door cannot forge it).
     const writes = page.getByRole('heading', { name: 'Writes' }).locator('..');
     await expect(writes.getByText('api:states', { exact: true }).first()).toBeVisible();
-    await expect(writes.getByText(EXECUTION_KEY_ID, { exact: true }).first()).toBeVisible();
+    await expect(
+      writes.getByText(await actingPrincipal(page), { exact: true }).first(),
+    ).toBeVisible();
   });
 
   test('folds the subject into another behind a danger confirm', async ({ page }) => {

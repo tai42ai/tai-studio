@@ -174,8 +174,9 @@ test.describe('Limits…', () => {
     await dialog.getByRole('spinbutton', { name: 'Idle shutdown' }).fill('99999');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    await expect(dialog.getByRole('group', { name: 'Idle shutdown' })).toContainText(refusal);
-    await expect(dialog.getByRole('group', { name: 'Longest session' })).toContainText(refusal);
+    for (const row of ['Idle shutdown', 'Longest session']) {
+      await expect(dialog.getByRole('group', { name: row })).toHaveAccessibleDescription(refusal);
+    }
     await expect(dialog.getByText(refusal)).toHaveCount(2);
   });
 });

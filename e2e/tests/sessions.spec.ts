@@ -1287,7 +1287,10 @@ test.describe('on the built stack', () => {
         .getByRole('button', { name: 'Close session', exact: true })
         .click();
       await expect(stateLine(page)).toHaveText(/^Closed by .+ on /, { timeout: 60_000 });
-      await expect(page.getByText('Ended: the session is closed.', { exact: true })).toBeVisible();
+      // The server ends the stream once a read of it brings nothing, seconds after the close.
+      await expect(page.getByText('Ended: the session is closed.', { exact: true })).toBeVisible({
+        timeout: 60_000,
+      });
     });
   });
 });

@@ -49,7 +49,6 @@ export function PresetDetailActions({
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: 'var(--tai-space-2)',
-        flexShrink: 0,
       }}
     >
       {conflicted ? null : canSaveVersion ? (

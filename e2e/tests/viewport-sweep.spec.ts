@@ -51,6 +51,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('every feature screen renders in-theme with no horizontal overflow', async ({ page }) => {
       await seedCredential(page);
+      // Soft, so one run names every page that is too wide.
       for (const route of FEATURE_ROUTES) {
         await page.goto(route);
         await waitForFeaturePage(page);
@@ -58,35 +59,43 @@ for (const scheme of ['light', 'dark'] as const) {
           document.documentElement.getAttribute('data-theme'),
         );
         expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
-        expect(
-          await horizontalOverflow(page),
-          `${route} overflows horizontally at 1280 px (${scheme})`,
-        ).toBeLessThanOrEqual(0);
+        expect
+          .soft(
+            await horizontalOverflow(page),
+            `${route} overflows horizontally at 1280 px (${scheme})`,
+          )
+          .toBeLessThanOrEqual(0);
         if (route === '/connections') {
           // The connect dialog: its ways' chooser and the chosen way's body fit the panel.
           await openConnectDialog(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the connect dialog open overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
+          expect
+            .soft(
+              await horizontalOverflow(page),
+              `${route} with the connect dialog open overflows at 1280 px (${scheme})`,
+            )
+            .toBeLessThanOrEqual(0);
         }
         if (route === '/presets') {
           // The delete confirm with its holder list: each holder's link wraps inside
           // the panel, never pushing the page sideways.
           await openHeldPresetDelete(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the held delete confirm overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
+          expect
+            .soft(
+              await horizontalOverflow(page),
+              `${route} with the held delete confirm overflows at 1280 px (${scheme})`,
+            )
+            .toBeLessThanOrEqual(0);
         }
         if (route === '/conversations') {
           // The route create dialog with its pickers drawn: the long field descriptions
           // wrap inside the panel, never pushing the page sideways.
           await openRouteDialog(page);
-          expect(
-            await horizontalOverflow(page),
-            `${route} with the create route dialog overflows at 1280 px (${scheme})`,
-          ).toBeLessThanOrEqual(0);
+          expect
+            .soft(
+              await horizontalOverflow(page),
+              `${route} with the create route dialog overflows at 1280 px (${scheme})`,
+            )
+            .toBeLessThanOrEqual(0);
         }
       }
     });
