@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "suppressions": {
+    "apps/studio/src/index.ts": {
+      "files": {
+        "apps/studio/src/index.ts": {}
+      }
+    },
+    "package.json": {
+      "devDependencies": {
+        "vitest": {}
+      }
+    },
+    "packages/api-client/src/schemas/tools.ts": {
+      "duplicates": {
+        "runAnswer|runToolResult": {}
+      }
+    },
+    "packages/features/agents/src/MultiToolPicker.tsx": {
+      "exports": {
+        "addToolSearchShown": {}
+      }
+    },
+    "packages/features/presets/src/useSaveVersionDraft.ts": {
+      "types": {
+        "SaveVersionDraft": {}
+      }
+    },
+    "packages/features/presets/src/useStateBindingSources.ts": {
+      "types": {
+        "StateBindingSources": {}
+      }
+    },
+    "packages/features/sessions/src/detail/acts/index.ts": {
+      "types": {
+        "ActDialogsProps": {}
+      }
+    },
+    "packages/features/sessions/src/detail/files/index.ts": {
+      "types": {
+        "FilesPanelProps": {},
+        "WorkspaceFiles": {}
+      }
+    },
+    "packages/features/sessions/src/detail/fold/index.ts": {
+      "exports": {
+        "droppedTurns": {}
+      },
+      "types": {
+        "ReplayedRow": {},
+        "UnknownRow": {},
+        "UnpairedRow": {}
+      }
+    },
+    "packages/features/sessions/src/detail/stream/index.ts": {
+      "types": {
+        "SessionStream": {}
+      }
+    },
+    "packages/features/sessions/src/detail/timeline/index.ts": {
+      "types": {
+        "TimelineProps": {}
+      }
+    },
+    "packages/features/settings/src/keys.ts": {
+      "exports": {
+        "principalsKey": {}
+      }
+    }
+  }
+}

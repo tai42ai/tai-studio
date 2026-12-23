@@ -1,0 +1,32 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // A name its own module uses is not dead.
+  "ignoreExportsUsedInFile": true,
+  // Declarations of .mjs and .js modules, and a compiled bundle.
+  "ignoreFiles": [
+    "**/*.d.mts",
+    "eslint.config.d.ts",
+    "e2e/reference-plugin/src/reference_plugin/studio/**",
+  ],
+  // Generated from the vendored contract, whole.
+  "ignoreIssues": {
+    "packages/api-client/src/generated/**": ["exports", "types", "duplicates"],
+  },
+  "workspaces": {
+    ".": { "entry": ["scripts/*.test.mjs"] },
+    "apps/studio": { "entry": ["vendor/*.ts", "public/*.js"] },
+    "packages/studio-sdk": {
+      "entry": ["src/{index,host,testing}.ts", "src/schema-form/index.ts"],
+      // Loaded by url() in src/components/fonts.css.
+      "ignoreDependencies": ["@fontsource-variable/geist-mono", "@fontsource-variable/inter"],
+    },
+    "e2e": {
+      "entry": [
+        "scripts/*.mjs",
+        "reference-plugin/studio-src/index.tsx",
+        "router-invariant/src/main.tsx",
+        "router-invariant/vite.config.ts",
+      ],
+    },
+  },
+}

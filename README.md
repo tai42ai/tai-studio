@@ -47,12 +47,14 @@ order. The build comes first because every package resolves the other
 `@tai42/*` packages through their built declarations, so the typechecked steps
 and the tests only resolve cross-package imports against a built workspace.
 
-Two further checks gate a pull request:
+Three further checks gate a pull request:
 
 - **`commitlint`** — every commit in the PR, and the PR title, must be a
   [Conventional Commit](https://www.conventionalcommits.org). The type is what
   picks the next version, so a PR that changes a package's code says which bump
   it wants in its subject; nothing else is added to the branch.
+- **`whole-repo-checks`** — `pnpm whole-repo-checks`, no build needed. It refuses a new copy
+  of existing code, a public name two packages define, and code nothing uses.
 - **`e2e`** — `pnpm -r build`, then
   `pnpm --filter @tai42/e2e exec playwright install --with-deps` and `pnpm e2e`.
   Playwright drives the built Studio against a real `tai42-skeleton` backend, so

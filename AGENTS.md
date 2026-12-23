@@ -27,6 +27,7 @@ pnpm -r lint
 pnpm -r format:check
 pnpm format:check
 pnpm test --coverage
+pnpm whole-repo-checks
 ```
 
 ## Comments and docs

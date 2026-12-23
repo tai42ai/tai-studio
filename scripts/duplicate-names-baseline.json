@@ -1,0 +1,115 @@
+{
+  "type ApplyResponse": [
+    "packages/api-client",
+    "packages/features/settings"
+  ],
+  "type BackupImport": [
+    "packages/api-client",
+    "packages/features/settings"
+  ],
+  "type ChannelConversationRoute": [
+    "packages/api-client",
+    "packages/studio-sdk"
+  ],
+  "type FieldElement": [
+    "packages/api-client",
+    "packages/studio-sdk"
+  ],
+  "type MediaUpload": [
+    "packages/api-client",
+    "packages/studio-sdk"
+  ],
+  "type ProfileDiff": [
+    "packages/api-client",
+    "packages/features/settings"
+  ],
+  "type ReadState": [
+    "packages/features/connections",
+    "packages/studio-sdk"
+  ],
+  "type RunOutcome": [
+    "packages/api-client",
+    "packages/features/observability"
+  ],
+  "type RunView": [
+    "packages/api-client",
+    "packages/features/tools"
+  ],
+  "type SettingsTabProps": [
+    "packages/features/settings",
+    "packages/studio-sdk"
+  ],
+  "type SetupLogin": [
+    "apps/studio",
+    "packages/api-client"
+  ],
+  "type TemplateUpload": [
+    "packages/api-client",
+    "packages/features/states"
+  ],
+  "type WriteLineEnds": [
+    "packages/features/conversations",
+    "packages/studio-sdk"
+  ],
+  "value EMPTY_PLACEHOLDER": [
+    "packages/features/conversations",
+    "packages/studio-sdk"
+  ],
+  "value ReadFailure": [
+    "packages/features/connections",
+    "packages/features/conversations"
+  ],
+  "value SEARCH_LABEL": [
+    "packages/features/storage",
+    "packages/features/tools"
+  ],
+  "value activeTab": [
+    "packages/features/marketplace",
+    "packages/features/observability"
+  ],
+  "value contributionCovered": [
+    "apps/studio",
+    "packages/studio-sdk"
+  ],
+  "value draftOf": [
+    "packages/features/connections",
+    "packages/features/members"
+  ],
+  "value envConfigKey": [
+    "packages/features/settings",
+    "packages/studio-sdk"
+  ],
+  "value jsonEqual": [
+    "packages/features/presets",
+    "packages/studio-sdk"
+  ],
+  "value mediaUpload": [
+    "packages/api-client",
+    "packages/studio-sdk"
+  ],
+  "value mergeSearch": [
+    "packages/features/conversations",
+    "packages/features/marketplace",
+    "packages/features/observability"
+  ],
+  "value monoStyle": [
+    "packages/features/storage",
+    "packages/features/system"
+  ],
+  "value parseJsonObject": [
+    "packages/features/hooks",
+    "packages/features/presets"
+  ],
+  "value sessionClose": [
+    "packages/api-client",
+    "packages/features/sessions"
+  ],
+  "value useRowActs": [
+    "packages/features/connections",
+    "packages/features/sessions"
+  ],
+  "value useWriteLine": [
+    "packages/features/conversations",
+    "packages/studio-sdk"
+  ]
+}
