@@ -61,6 +61,8 @@ const TEAM_THINGS = '/api/ownership/team-things';
 
 async function openMembers(page: Page, members: readonly unknown[] = [MEMBER]): Promise<void> {
   await stubRead(page, '/api/auth/members', { data: { members, invites: [] } });
+  // The page draws its rows once the action catalog is read too.
+  await stubRead(page, '/api/auth/member-actions', { data: { actions: [] } });
   await seedCredential(page);
   await page.goto('/members');
 }
@@ -176,8 +178,9 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await dialog.getByRole('spinbutton', { name: 'Idle shutdown' }).fill('99999');
       await dialog.getByRole('button', { name: 'Save' }).click();
 
-      await expect(dialog.getByRole('group', { name: 'Idle shutdown' })).toContainText(refusal);
-      await expect(dialog.getByRole('group', { name: 'Longest session' })).toContainText(refusal);
+      for (const row of ['Idle shutdown', 'Longest session']) {
+        await expect(dialog.getByRole('group', { name: row })).toHaveAccessibleDescription(refusal);
+      }
       await expect(dialog.getByText(refusal)).toHaveCount(2);
     });
   });

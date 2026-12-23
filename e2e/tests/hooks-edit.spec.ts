@@ -48,7 +48,8 @@ const AGENT_HOOK = {
   name: 'brief-on-event',
   target_kind: 'agent',
   target_name: 'assistant',
-  input: { text: 'A new event arrived.', attachments: [] },
+  // In the order the API client reads a record's members.
+  input: { attachments: [], text: 'A new event arrived.' },
   start_expr: { content: '{ text: .message }' },
 };
 

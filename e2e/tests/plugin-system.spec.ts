@@ -163,6 +163,7 @@ test.describe('', { tag: needs('kind:identity', 'kind:studio_plugins:reference_p
         'Environment',
         'Profiles',
         'API keys',
+        'Service principals',
         'Backup',
         'Roles',
         'Reference',

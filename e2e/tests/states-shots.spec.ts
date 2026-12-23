@@ -51,6 +51,10 @@ const TEMPLATE_DOCUMENT = {
 /** The loud shared error card. Its presence means the capture is broken. */
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
+async function removeConsumerHook(api: APIRequestContext): Promise<void> {
+  await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
+}
+
 /**
  * Seed the platform state store exactly as the docs pipeline does: one declared state,
  * one template document attached to it, two subject records (one written whole, one grown
@@ -146,13 +150,14 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
     'apply set_by_key delta to thread/t-002',
   );
 
-  await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
+  await removeConsumerHook(api);
   await ok(
     await api.post('/api/hooks', {
       data: {
         name: CONSUMER_HOOK,
         topic: STATE,
-        tool: TARGET_NAME,
+        target_kind: TARGET_KIND,
+        target_name: TARGET_NAME,
         runs_as: process.env.STUDIO_USER_ID ?? 'studio-e2e',
         subject: {
           target_kind: TARGET_KIND,
@@ -186,6 +191,9 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
     await mkdir(OUT_DIR, { recursive: true });
     await withBootApi(seedStateStore);
   });
+
+  // The hook binds every state that declares its subject kind, and a bound state refuses its delete.
+  test.afterAll(() => withBootApi(removeConsumerHook));
 
   /**
    * Fulfil a `GET` on `pathname` with the skeleton's `{ data }` envelope, so a frame can drive
