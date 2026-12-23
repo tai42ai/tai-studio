@@ -3607,17 +3607,26 @@ const AUTHED_PAGES = [
   {
     // The Connections screen: the services with their ways' badges and an uninstalled
     // listing's Install and connect, a private connection, a replaced record with its
-    // reason, and a connection shared with the deployment. The shared row and the
-    // listing's button are the settled signals.
+    // reason, and a connection shared with the deployment. The session acts as the private
+    // rows' owner, whom each card offers its Connect. The shared row, both cards' Connect
+    // and the listing's button are the settled signals.
     name: 'connections',
     path: '/connections',
     wait: 'text=Shared connections',
-    setup: stubConnectionsScene,
+    setup: async (page) => {
+      await stubConnectionsScene(page);
+      await stubSessionFields(page, { owner_user_id: 'alice' });
+    },
     action: async (page) => {
       await page
         .getByRole('region', { name: 'Shared connections' })
         .getByText('bob@example.com')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      for (const service of ['Acme files', 'Acme calendar']) {
+        await page
+          .getByRole('button', { name: `Connect ${service}`, exact: true })
+          .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      }
       await page
         .getByRole('button', { name: 'Install and connect Acme notes' })
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
