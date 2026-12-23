@@ -6,7 +6,7 @@
       "capabilities": {
         "images": false,
         "structured_output": false,
-        "custom_image": false
+        "custom_image": true
       },
       "kind_settings_schema": {
         "$defs": {

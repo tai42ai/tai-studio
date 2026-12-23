@@ -89,7 +89,7 @@
   },
   {
     "name": "backend_export_schedules",
-    "description": "Export every schedule as a ``ScheduleRecord`` dump that ``backend_import_schedules`` takes back.\n\nEach record carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``args`` and\n``kwargs``, its ``cadence``, ``paused`` and its ``ownership`` — its definition, never its\nruntime state. Entered by the platform's own export alone; a direct dispatch is refused with\n``DirectScheduleExportError`` before any schedule is read.",
+    "description": "Export every schedule, by name, as a ``ScheduleRecord`` dump that ``backend_import_schedules`` takes back.\n\nEach record carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``args`` and\n``kwargs``, its ``cadence``, ``paused`` and its ``ownership`` — its definition, never its\nruntime state. Entered by the platform's own export alone; a direct dispatch is refused with\n``DirectScheduleExportError`` before any schedule is read.",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -105,7 +105,7 @@
   },
   {
     "name": "backend_import_schedules",
-    "description": "Write schedule records produced by ``backend_export_schedules`` for the platform door that entered it.\n\nThe backend half of the platform's own schedule write (the backup restore): that door\ndecided each record's ownership and reserved kwargs, which are written as given. A dispatch\nno platform door entered is refused with ``ReservedScheduleKeyError`` before any record is\nread, nothing written.\n\nEach entry is validated as a ``ScheduleRecord``, its ownership and ``runs_as`` pair as the\none ownership check reads them, and written as the schedule of its name, its ``args`` and\n``kwargs`` as the JSON data a job carries. Under ``mode=\"skip\"`` (the default) a name already\nstored is left untouched and its row's index listed in ``skipped_existing``; under\n``overwrite`` it is replaced. A new name is created under both.\n\nA record the backend cannot represent is refused as an error row before any write: a\ncadence its scheduler cannot fire, and a paused record on a backend that holds no paused\nschedule (counted in ``skipped`` too). A record that fails validation, whose arguments have\nno faithful JSON form, or whose write fails is an error row with its reason; the other\nrecords still import.\n\nReplies a ``ScheduleImportReport`` dump: ``created``, ``updated``, ``skipped``,\n``skipped_existing`` and ``errors`` (each ``{\"index\", \"name\", \"error\"}``).",
+    "description": "Write schedule records produced by ``backend_export_schedules`` for the platform door that entered it.\n\nThe backend half of the platform's own schedule write (the backup restore): that door\ndecided each record's ownership and reserved kwargs, which are written as given. A dispatch\nno platform door entered is refused with ``ReservedScheduleKeyError`` before any record is\nread, nothing written.\n\nEach entry is validated as a ``ScheduleRecord``, its ownership and ``runs_as`` pair as the\none ownership check reads them, and written as the schedule of its name, its ``args`` and\n``kwargs`` as the JSON data a job carries. Under ``mode=\"skip\"`` (the default) a name already\nstored is left untouched and its row's index listed in ``skipped_existing``; under\n``overwrite`` it is replaced. A new name is created under both.\n\nA record the backend cannot represent is refused as an error row before any write: a name\nits store cannot hold, a cadence its scheduler cannot fire, and a paused record on a backend\nthat holds no paused schedule (counted in ``skipped`` too). A record that fails validation, whose arguments have\nno faithful JSON form, or whose write fails is an error row with its reason; the other\nrecords still import.\n\nReplies a ``ScheduleImportReport`` dump: ``created``, ``updated``, ``skipped``,\n``skipped_existing`` and ``errors`` (each ``{\"index\", \"name\", \"error\"}``).",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -129,7 +129,7 @@
   },
   {
     "name": "backend_list_schedules",
-    "description": "List every schedule in the caller's reach, paused or not.\n\nEach row carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``cadence``,\n``paused``, its ownership fields (``enabled``, ``owner``, ``visibility``,\n``shared_with``), its next run (``next_run_at_ts`` and ``next_run_at_iso``, ``None`` when\nit has none) and its last scheduling ``error`` — never its arguments.",
+    "description": "List every schedule in the caller's reach, paused or not, by name.\n\nEach row carries the schedule's ``name``, the ``target_kind`` and ``target_name`` it fires, its ``cadence``,\n``paused``, its ownership fields (``enabled``, ``owner``, ``visibility``,\n``shared_with``), its next run (``next_run_at_ts`` and ``next_run_at_iso``, ``None`` when\nit has none) and its last scheduling ``error`` — never its arguments. A paused schedule's next\nrun is the one it makes if resumed before then.",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -169,7 +169,7 @@
   },
   {
     "name": "backend_resume_schedule",
-    "description": "Resume a paused schedule, so it fires on its cadence again.\n\nReplies ``{\"status\": \"resumed\", \"name\"}``, or ``not_found`` when no schedule of that name\nis the caller's own. On a backend that holds no paused schedule, no stored schedule is\npaused, and nothing is written.",
+    "description": "Resume a paused schedule, so it fires on its cadence again; the runs it missed are not made up.\n\nReplies ``{\"status\": \"resumed\", \"name\"}``, or ``not_found`` when no schedule of that name\nis the caller's own. On a backend that holds no paused schedule, no stored schedule is\npaused, and nothing is written.",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -177,7 +177,7 @@
   },
   {
     "name": "backend_run_schedule_now",
-    "description": "Run a schedule at once; its cadence is kept. The run is a use of the schedule.\n\nReplies ``{\"status\": \"queued\", \"name\"}``, or ``not_found`` when no schedule of that name is\nin the caller's reach; a disabled schedule is refused ``schedule <name> is disabled``.",
+    "description": "Run a schedule once at once, its cadence and its next run kept, a paused one staying paused.\n\nThe run is a use of the schedule.\nReplies ``{\"status\": \"queued\", \"name\"}``, or ``not_found`` when no schedule of that name is\nin the caller's reach; a disabled schedule is refused ``schedule <name> is disabled``.",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -233,7 +233,7 @@
   },
   {
     "name": "backend_update_schedule",
-    "description": "Change a schedule's cadence, its next run, or both, in one step.\n\n- ``new_schedule``: seconds (int/float), a 5-field crontab string, or a cadence dict; the\n  new cadence. Omitted, the cadence is kept.\n- ``next_run_in_ms``: the next run, in milliseconds from now.\n- ``next_run_at_ts``: the next run, as a POSIX timestamp. Ignored when ``next_run_in_ms``\n  is given.\n\nA new cadence without a next run takes its next run from the backend's own rule for a new\ncadence. Replies ``{\"status\": \"updated\", \"name\", \"previous_schedule\", \"new_schedule\",\n\"next_run_at_ts\", \"next_run_at_iso\"}``; ``{\"status\": \"skipped\", \"name\", \"message\"}`` when\nnothing is given; ``{\"status\": \"not_found\", \"name\"}`` when no schedule of that name is the\ncaller's own.",
+    "description": "Change a schedule's cadence, its next run, or both, in one step.\n\n- ``new_schedule``: seconds (int/float), a 5-field crontab string, or a cadence dict; the\n  new cadence. Omitted, the cadence is kept.\n- ``next_run_in_ms``: the next run, in milliseconds from now.\n- ``next_run_at_ts``: the next run, as a POSIX timestamp in seconds. Ignored when\n  ``next_run_in_ms`` is given.\n\nA next run already past is due at once; one before 1970 or after the year 9999 is refused.\n\nA new cadence without a next run first runs at its next time from now: one interval on, or the\ncrontab's next match. Replies ``{\"status\": \"updated\", \"name\", \"previous_schedule\", \"new_schedule\",\n\"next_run_at_ts\", \"next_run_at_iso\"}``; ``{\"status\": \"skipped\", \"name\", \"message\"}`` when\nnothing is given; ``{\"status\": \"not_found\", \"name\"}`` when no schedule of that name is the\ncaller's own.",
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
@@ -817,7 +817,7 @@
   },
   {
     "name": "list_agents",
-    "description": "The agent templates in the caller's reach, each with its kind, newest version and ownership fields.",
+    "description": "The agent templates in the caller's reach, each with its kind, active version and ownership fields.",
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
@@ -1201,7 +1201,7 @@
   },
   {
     "name": "move_session_version",
-    "description": "Move the session to ``version`` of its template (the active one without one).\n\nRefused while a turn runs or waits or work is open, and once the session has ended.",
+    "description": "Move the session to ``version`` of its template (the active one without one).\n\nRefused while a turn runs or waits or work is open, once the session has ended, and for a version of another kind\nthan the session's.",
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
@@ -1265,7 +1265,7 @@
   },
   {
     "name": "put_profile",
-    "description": "Create the profile, or append a new version when it exists (whole-body replace).\n\nReturns ``{ok: true, version}`` — NEVER the stored body, so a secret never re-emits on the write path.\nA reserved ``@``-prefixed name is a loud 400. The profile's DECLARED env is run through the shared\nboundary validator (``ConfigService.validate_profile_env``): a payload carrying an X-band key, setting a\nkey the deployment sets to a value other than its stored one, or leaving a manifest ``!ENV`` marker\ndangling is refused at save time, naming the key.",
+    "description": "Create the profile, or append a new version when it exists (whole-body replace).\n\nReturns ``{ok: true, version}`` — NEVER the stored body, so a secret never re-emits on the write path.\nA reserved ``@``-prefixed name is a loud 400. The profile's DECLARED env is run through the shared\nboundary validator (``ConfigService.validate_profile_env``): a payload carrying an X-band key, setting a\nkey the deployment sets to a value other than its stored one, holding a value its settings group\nrefuses, or leaving a manifest ``!ENV`` marker dangling is refused at save time, naming the key, or the\ngroup where it refuses its settings as a whole. What is already stored is not held against the profile:\na group that cannot be read under the env stored now refuses only what it names of the settings the\nprofile changes.",
     "tags": ["config"],
     "hidden": false,
     "badges": [],
@@ -1481,7 +1481,7 @@
   },
   {
     "name": "rollback_agent",
-    "description": "Make an existing version of the agent template ``name`` the active one; no copy is made.",
+    "description": "Make an existing version of the agent template ``name`` the active one; no copy is made.\n\nA version whose environment its kind or the acting person may not set now is refused, the active one unchanged.",
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
@@ -1617,7 +1617,7 @@
   },
   {
     "name": "set_mcp_secret_env",
-    "description": "Store a pasted secret as an env value and reference it from the manifest by a marker.\n\nThe env KEY is EITHER an explicit ``key`` OR generated from ``key_hint`` — exactly one\n(``key | key_hint``). Writes the secret ``value`` to the env store under that key AND\nmarks the key secret (adding it to ``TAI_ENV_SECRET_KEYS``), and writes an ``!ENV ${KEY}``\nMARKER at ``manifest_pointer`` — all through the combined\n``ConfigService.apply_env_and_change`` pipeline so the env write and the manifest mutate\nstay consistent. Partial-failure: a manifest-persist failure after the env write does\nNO rollback — the env write stands as an inert, re-runnable orphan and the op raises\nloudly. An explicit ``key`` colliding with an existing stored key holding a DIFFERENT value\nis a loud 400 naming the key; a generated key never shadows a registered settings\n``env_var``. The pointer's HEAD segment MUST be ``mcp`` (loud 400 otherwise). The response\nis the ``reloadConfigResult`` shape; the resolved key is NEVER returned. A dangling\n``!ENV`` / X-band refusal surfaces as a loud 400 naming the key (the shared boundary\nvalidator, same as ``POST /api/mcp-config``). An explicit ``key`` that is a recycle-class\nsetting rolls a worker recycle as every env write does (the response's ``recycle``; this\nworker recycles itself after replying when the roll converged and it needs its own restart).\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.",
+    "description": "Store a pasted secret as an env value and reference it from the manifest by a marker.\n\nThe env KEY is EITHER an explicit ``key`` OR generated from ``key_hint`` — exactly one\n(``key | key_hint``). Writes the secret ``value`` to the env store under that key AND\nmarks the key secret (adding it to ``TAI_ENV_SECRET_KEYS``), and writes an ``!ENV ${KEY}``\nMARKER at ``manifest_pointer`` — all through the combined\n``ConfigService.apply_env_and_change`` pipeline so the env write and the manifest mutate\nstay consistent. Partial-failure: a manifest-persist failure after the env write does\nNO rollback — the env write stands as an inert, re-runnable orphan and the op raises\nloudly. An explicit ``key`` colliding with an existing stored key holding a DIFFERENT value\nis a loud 400 naming the key; a generated key never shadows a registered settings\n``env_var``. The pointer's HEAD segment MUST be ``mcp`` (loud 400 otherwise). The response\nis the ``reloadConfigResult`` shape; the resolved key is NEVER returned. A dangling\n``!ENV`` / X-band refusal (the shared boundary validator, same as ``POST /api/mcp-config``)\nand a value its settings group refuses surface as a loud 400 naming the key, or the group\nwhere it refuses its settings as a whole. An explicit ``key`` that is a recycle-class\nsetting rolls a worker recycle as every env write does (the response's ``recycle``; this\nworker recycles itself after replying when the roll converged and it needs its own restart).\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.",
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
@@ -1633,7 +1633,7 @@
   },
   {
     "name": "set_person_limits",
-    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807 and the network reach\n``open`` or ``tools-only``; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
+    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807, the network reach ``open``\nor ``tools-only``, the environment reach ``base`` or ``custom`` and the disk class a non-empty\nname; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
     "tags": ["limits"],
     "hidden": false,
     "badges": [],
@@ -1961,7 +1961,7 @@
   },
   {
     "name": "write_env",
-    "description": "Merge env changes into the stored env and reload this worker and the fleet.\n\nA hot-class key is re-read in place. A recycle-class key rolls a worker recycle across the\nfleet: the response's ``recycle`` carries the roll's rows (``null`` when the roll had no worker\nto visit: every worker's reload confirmed no recycle-class key moved off its bound value, or the\nonly ones naming one were refused at their epoch build or are the writer whose own restart cannot\nfollow as its exit), and when the roll converged and this worker needs its own restart, it\nrecycles itself after replying — on the HTTP edge and on every projected tool door alike\n(a post-reply graceful self-exit its supervisor respawns). A write run under a bound the roll's\nwaits can outlast (a dispatched job's budget, an armed turn budget) hands the roll to the bus\nmember it acts for, which carries it out after the reply and departs itself last, once the roll\nconverged, when it needs its own restart: ``roll_deferred`` is then ``true`` and\n``roll_deferred_to`` names that member, ``recycle`` ``null`` and ``awaiting_respawn`` empty.\nA change that cannot take effect is refused with a 400 before anything is written, naming\nthe key, under any spelling of its name: a key that locates the worker bus (a bus URL or the\nbus namespace), a deployment / boot-identity (X-band) key no editor may set, and a key the\ndeployment sets (set it in the deployment's environment and restart; removing its stored\ncopy is allowed).\n\n``secret_keys`` (when not ``None``) replaces the operator's secret marks in the same write;\nthe marks variable itself is never accepted as an ``env`` key.\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.\n\nCalled over MCP, the reload answers on the session that called it and then retires that session with\nthe generation it ran on: a later call on the same session fails (streamable HTTP answers it 404,\nand an SSE session's stream closes), so the client starts a new session to go on.",
+    "description": "Merge env changes into the stored env and reload this worker and the fleet.\n\nA hot-class key is re-read in place. A recycle-class key rolls a worker recycle across the\nfleet: the response's ``recycle`` carries the roll's rows (``null`` when the roll had no worker\nto visit: every worker's reload confirmed no recycle-class key moved off its bound value, or the\nonly ones naming one were refused at their epoch build or are the writer whose own restart cannot\nfollow as its exit), and when the roll converged and this worker needs its own restart, it\nrecycles itself after replying — on the HTTP edge and on every projected tool door alike\n(a post-reply graceful self-exit its supervisor respawns). A write run under a bound the roll's\nwaits can outlast (a dispatched job's budget, an armed turn budget) hands the roll to the bus\nmember it acts for, which carries it out after the reply and departs itself last, once the roll\nconverged, when it needs its own restart: ``roll_deferred`` is then ``true`` and\n``roll_deferred_to`` names that member, ``recycle`` ``null`` and ``awaiting_respawn`` empty.\nA change that cannot take effect is refused with a 400 before anything is written, naming\nthe key, under any spelling of its name: a key that locates the worker bus (a bus URL or the\nbus namespace), a deployment / boot-identity (X-band) key no editor may set, a key the\ndeployment sets (set it in the deployment's environment and restart; removing its stored\ncopy is allowed), and a value its settings group refuses. A fault the group finds in its\nsettings as a whole is named by the group. What was already stored is not held against a write:\na group that could not be read before it refuses only what it names of the settings this write\nchanges. The few settings the server reads to check a write at all, the worker bus's among them,\nrefuse every write while a bad value is stored there, until it is mended.\n\n``secret_keys`` (when not ``None``) replaces the operator's secret marks in the same write;\nthe marks variable itself is never accepted as an ``env`` key.\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.\n\nCalled over MCP, the reload answers on the session that called it and then retires that session with\nthe generation it ran on: a later call on the same session fails (streamable HTTP answers it 404,\nand an SSE session's stream closes), so the client starts a new session to go on.",
     "tags": ["config"],
     "hidden": false,
     "badges": [],

@@ -3132,20 +3132,11 @@ const conversationFailedMessages: z.ZodObject<{
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pending_receipt: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-            superseded: "superseded";
-            failed: "failed";
-            sending: "sending";
-            silent: "silent";
-            merged: "merged";
-            accepted: "accepted";
-            pending_delivery: "pending_delivery";
-            provisional: "provisional";
-            delivered: "delivered";
-            shed: "shed";
-            outcome_unknown: "outcome_unknown";
-        }>>>;
         provider_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        receipts: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+            failed: "failed";
+            delivered: "delivered";
+        }>>>;
         reply_pending: z.ZodDefault<z.ZodBoolean>;
         route_missing: z.ZodDefault<z.ZodBoolean>;
         route_name: z.ZodString;
@@ -3472,20 +3463,11 @@ const conversationMessage: z.ZodObject<{
         send: "send";
     }>;
     our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    pending_receipt: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-        superseded: "superseded";
-        failed: "failed";
-        sending: "sending";
-        silent: "silent";
-        merged: "merged";
-        accepted: "accepted";
-        pending_delivery: "pending_delivery";
-        provisional: "provisional";
-        delivered: "delivered";
-        shed: "shed";
-        outcome_unknown: "outcome_unknown";
-    }>>>;
     provider_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    receipts: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+        failed: "failed";
+        delivered: "delivered";
+    }>>>;
     reply_pending: z.ZodDefault<z.ZodBoolean>;
     route_missing: z.ZodDefault<z.ZodBoolean>;
     route_name: z.ZodString;
@@ -3810,20 +3792,11 @@ const conversationMessageSearchPage: z.ZodObject<{
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pending_receipt: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-            superseded: "superseded";
-            failed: "failed";
-            sending: "sending";
-            silent: "silent";
-            merged: "merged";
-            accepted: "accepted";
-            pending_delivery: "pending_delivery";
-            provisional: "provisional";
-            delivered: "delivered";
-            shed: "shed";
-            outcome_unknown: "outcome_unknown";
-        }>>>;
         provider_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        receipts: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+            failed: "failed";
+            delivered: "delivered";
+        }>>>;
         reply_pending: z.ZodDefault<z.ZodBoolean>;
         route_missing: z.ZodDefault<z.ZodBoolean>;
         route_name: z.ZodString;
@@ -5164,20 +5137,11 @@ const conversationTranscriptPage: z.ZodObject<{
             send: "send";
         }>;
         our_identity: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pending_receipt: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-            superseded: "superseded";
-            failed: "failed";
-            sending: "sending";
-            silent: "silent";
-            merged: "merged";
-            accepted: "accepted";
-            pending_delivery: "pending_delivery";
-            provisional: "provisional";
-            delivered: "delivered";
-            shed: "shed";
-            outcome_unknown: "outcome_unknown";
-        }>>>;
         provider_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        receipts: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodEnum<{
+            failed: "failed";
+            delivered: "delivered";
+        }>>>;
         reply_pending: z.ZodDefault<z.ZodBoolean>;
         route_missing: z.ZodDefault<z.ZodBoolean>;
         route_name: z.ZodString;
@@ -8146,8 +8110,8 @@ export function createApiClient(config: ApiConfig): {
             operator_send: boolean;
             origin: "client" | "operator" | "send";
             our_identity: string | null;
-            pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
+            receipts: Record<string, "failed" | "delivered">;
             reply_pending: boolean;
             route_missing: boolean;
             route_name: string;
@@ -8394,8 +8358,8 @@ export function createApiClient(config: ApiConfig): {
             operator_send: boolean;
             origin: "client" | "operator" | "send";
             our_identity: string | null;
-            pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
+            receipts: Record<string, "failed" | "delivered">;
             reply_pending: boolean;
             route_missing: boolean;
             route_name: string;
@@ -8831,8 +8795,8 @@ export function createApiClient(config: ApiConfig): {
             operator_send: boolean;
             origin: "client" | "operator" | "send";
             our_identity: string | null;
-            pending_receipt: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown" | null;
             provider_message_id: string | null;
+            receipts: Record<string, "failed" | "delivered">;
             reply_pending: boolean;
             route_missing: boolean;
             route_name: string;
