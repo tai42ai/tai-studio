@@ -3,7 +3,7 @@
 // top-level declaration in a package's product source, its generated modules among it. A
 // re-export is none, and neither is a name assigned the same name of an imported module
 // (`export const a = ns.a`). A value and a type are compared apart, since one name may stand for
-// both. Each duplicate name is reported with the packages that define it.
+// both. Each duplicate name is reported with the files that define it.
 //
 // Usage: node scripts/duplicate-names.mjs
 
@@ -108,22 +108,23 @@ export function exportedDefinitions(path, text) {
   );
 }
 
-// Each name more than one package defines, with the packages, both in order.
+const packageOf = (path) => path.slice(0, path.indexOf('/src/'));
+
+// Each name more than one package defines, with the files that define it, both in order.
 export function duplicateNames(root) {
   const files = ts.sys.readDirectory(root, ['.ts', '.tsx'], NOT_PRODUCT, SOURCES);
   if (files.length === 0) fail(`no source file found under ${root}`);
-  const packages = new Map();
+  const definedIn = new Map();
   for (const file of files) {
     const path = relative(root, file);
-    const owner = path.slice(0, path.indexOf('/src/'));
     for (const name of exportedDefinitions(path, readFileSync(file, 'utf8'))) {
-      packages.set(name, (packages.get(name) ?? new Set()).add(owner));
+      definedIn.set(name, (definedIn.get(name) ?? new Set()).add(path));
     }
   }
   return Object.fromEntries(
-    [...packages]
-      .filter(([, owners]) => owners.size > 1)
-      .map(([name, owners]) => [name, [...owners].sort()])
+    [...definedIn]
+      .filter(([, paths]) => new Set([...paths].map(packageOf)).size > 1)
+      .map(([name, paths]) => [name, [...paths].sort()])
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   );
 }
@@ -131,6 +132,6 @@ export function duplicateNames(root) {
 runCheck(import.meta.url, () => ({
   title: 'duplicate public names',
   found: Object.entries(duplicateNames(REPO_ROOT)).map(
-    ([name, owners]) => `${name}: defined in ${owners.join(', ')}`,
+    ([name, paths]) => `${name}: defined in ${paths.join(', ')}`,
   ),
 }));

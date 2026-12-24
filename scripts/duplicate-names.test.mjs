@@ -97,13 +97,16 @@ test('a name two packages define is a duplicate, generated or not; one package o
     'packages/one/dist/a.ts': 'export const built = 1;',
   });
   assert.deepEqual(duplicateNames(root), {
-    'value route': ['packages/features/two', 'packages/one'],
-    'value schema': ['packages/features/two', 'packages/one'],
-    'value twice': ['packages/features/two', 'packages/one'],
+    'value route': ['packages/features/two/src/route.ts', 'packages/one/src/generated/routes.ts'],
+    'value schema': [
+      'packages/features/two/src/schema.ts',
+      'packages/one/src/generated/open-schemas.ts',
+    ],
+    'value twice': ['packages/features/two/src/a.tsx', 'packages/one/src/a.ts'],
   });
 });
 
-test('the check fails on a duplicate name, with the packages that define it, and passes without one', (t) => {
+test('the check fails on a duplicate name, with the files that define it, and passes without one', (t) => {
   const one = { 'packages/one/src/a.ts': 'export const twice = 1;' };
   const red = runOnTree(t, 'duplicate-names.mjs', {
     ...one,
@@ -112,7 +115,7 @@ test('the check fails on a duplicate name, with the packages that define it, and
   assert.equal(red.status, 1);
   assert.equal(
     red.stderr,
-    '::error::1 duplicate public names\nvalue twice: defined in packages/one, packages/two\n',
+    '::error::1 duplicate public names\nvalue twice: defined in packages/one/src/a.ts, packages/two/src/a.ts\n',
   );
   const green = runOnTree(t, 'duplicate-names.mjs', one);
   assert.equal(green.status, 0);
