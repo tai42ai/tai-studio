@@ -3,10 +3,9 @@
 // top-level declaration in a package's product source, its generated modules among it. A
 // re-export is none, and neither is a name assigned the same name of an imported module
 // (`export const a = ns.a`). A value and a type are compared apart, since one name may stand for
-// both. The baseline holds the packages that define each duplicate name; a package it does not
-// hold, and an entry that no longer holds, both fail.
+// both. Each duplicate name is reported with the packages that define it.
 //
-// Usage: node scripts/duplicate-names.mjs [--update-baseline]
+// Usage: node scripts/duplicate-names.mjs
 
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
@@ -16,7 +15,6 @@ import ts from 'typescript';
 import { fail } from './gate-error.mjs';
 import { REPO_ROOT, runCheck } from './tree-check.mjs';
 
-const BASELINE = 'scripts/duplicate-names-baseline.json';
 const SOURCES = ['apps/*/src/**/*', 'packages/*/src/**/*', 'packages/features/*/src/**/*'];
 const NOT_PRODUCT = ['**/*.test.*', '**/test-*', '**/*.d.ts'];
 
@@ -130,13 +128,9 @@ export function duplicateNames(root) {
   );
 }
 
-runCheck(import.meta.url, () => {
-  const found = duplicateNames(REPO_ROOT);
-  return {
-    baseline: BASELINE,
-    found,
-    describe: (name) => `defined in ${found[name].join(', ')}`,
-    count: Object.keys(found).length,
-    title: 'duplicate public names',
-  };
-});
+runCheck(import.meta.url, () => ({
+  title: 'duplicate public names',
+  found: Object.entries(duplicateNames(REPO_ROOT)).map(
+    ([name, owners]) => `${name}: defined in ${owners.join(', ')}`,
+  ),
+}));

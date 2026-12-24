@@ -1,57 +1,32 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { driftFromBaseline } from './tree-check.mjs';
-import { workspace } from './workspace-fixture.mjs';
+import { runOnTree } from './workspace-fixture.mjs';
 
-const drift = (found, baseline) => driftFromBaseline(found, baseline, (key) => `where ${key} is`);
+// A check that finds what it is called with, and breaks when it is called with `broken`.
+const CHECK = `
+import { runCheck } from './tree-check.mjs';
+runCheck(import.meta.url, (found) => {
+  if (found[0] === 'broken') throw new TypeError('the check itself is broken');
+  return { title: 'things', found };
+});`;
 
-test('the baseline passes as it stands and reports a new and a gone value', () => {
-  const baseline = { a: ['one', 'two'] };
-  assert.deepEqual(drift(baseline, baseline), []);
-  assert.deepEqual(drift({ a: ['one', 'three', 'two'], b: ['one'] }, baseline), [
-    'a: where a is; not in the baseline: three',
-    'b: where b is; not in the baseline: one',
-  ]);
-  assert.deepEqual(drift({ a: ['two'] }, { ...baseline, b: ['one'] }), [
-    'a: in the baseline but gone: one; run --update-baseline',
-    'b: in the baseline but gone: one; run --update-baseline',
-  ]);
+const run = (t, ...found) => runOnTree(t, 'check.mjs', { 'scripts/check.mjs': CHECK }, ...found);
+
+test('a check fails on every violation it finds and names each', (t) => {
+  const { status, stderr } = run(t, 'a.ts:1', 'b.ts:2');
+  assert.equal(status, 1);
+  assert.equal(stderr, '::error::2 things\na.ts:1\nb.ts:2\n');
 });
 
-test('a value held twice is counted twice', () => {
-  assert.equal(drift({ a: ['one', 'one'] }, { a: ['one'] }).length, 1);
-  assert.equal(drift({ a: ['one'] }, { a: ['one', 'one'] }).length, 1);
-  assert.deepEqual(drift({ a: ['one', 'one'] }, { a: ['one', 'one'] }), []);
+test('a check that finds nothing passes', (t) => {
+  const { status, stdout } = run(t);
+  assert.equal(status, 0);
+  assert.equal(stdout, '0 things\n');
 });
 
-test('a check exits 1 on a new and on a gone value, and passes once the baseline is rewritten', (t) => {
-  const root = workspace(t, { 'baseline.json': '{}' });
-  const baseline = join(root, 'baseline.json');
-  const script = join(root, 'check.mjs');
-  const run = (found, ...args) => {
-    writeFileSync(
-      script,
-      `import { runCheck } from ${JSON.stringify(new URL('tree-check.mjs', import.meta.url))};
-      const found = ${JSON.stringify(found)};
-      runCheck(import.meta.url, ([where]) => ({
-        baseline: ${JSON.stringify(baseline)}, found, describe: () => where, count: 1, title: 'things',
-      }));`,
-    );
-    return spawnSync(process.execPath, [script, 'here', ...args], { encoding: 'utf8' });
-  };
-  const added = run({ a: ['one'] });
-  assert.equal(added.status, 1);
-  assert.match(added.stderr, /^::error::things\na: here; not in the baseline: one$/m);
-  assert.equal(run({ a: ['one'] }, '--update-baseline').status, 0);
-  assert.deepEqual(JSON.parse(readFileSync(baseline, 'utf8')), { a: ['one'] });
-  const kept = run({ a: ['one'] });
-  assert.equal(kept.status, 0);
-  assert.equal(kept.stdout, '1 things, all in the baseline\n');
-  const gone = run({});
-  assert.equal(gone.status, 1);
-  assert.match(gone.stderr, /a: in the baseline but gone: one; run --update-baseline/);
+test('an error of the check itself is raised as it is', (t) => {
+  const { status, stderr } = run(t, 'broken');
+  assert.equal(status, 1);
+  assert.match(stderr, /TypeError: the check itself is broken/);
 });

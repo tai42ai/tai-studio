@@ -39,7 +39,7 @@
     "whole-repo:clones": "node scripts/duplicate-code.mjs .jscpd.json",
     "whole-repo:test-clones": "node scripts/duplicate-code.mjs .jscpd.tests.json",
     "whole-repo:names": "node scripts/duplicate-names.mjs",
-    "whole-repo:unused": "knip --check-suppressions --treat-config-hints-as-errors",
+    "whole-repo:unused": "knip --treat-config-hints-as-errors",
     "whole-repo-checks": "pnpm run --no-bail --sequential '/^whole-repo:/'"
   },
   "devDependencies": {

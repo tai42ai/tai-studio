@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { exportedDefinitions, duplicateNames } from './duplicate-names.mjs';
 import { GateError } from './gate-error.mjs';
-import { workspace } from './workspace-fixture.mjs';
+import { runOnTree, workspace } from './workspace-fixture.mjs';
 
 test('every exported declaration defines its name, a re-export, a default export and a local one do not', () => {
   const text = [
@@ -101,6 +101,22 @@ test('a name two packages define is a duplicate, generated or not; one package o
     'value schema': ['packages/features/two', 'packages/one'],
     'value twice': ['packages/features/two', 'packages/one'],
   });
+});
+
+test('the check fails on a duplicate name, with the packages that define it, and passes without one', (t) => {
+  const one = { 'packages/one/src/a.ts': 'export const twice = 1;' };
+  const red = runOnTree(t, 'duplicate-names.mjs', {
+    ...one,
+    'packages/two/src/a.ts': 'export const twice = 2;',
+  });
+  assert.equal(red.status, 1);
+  assert.equal(
+    red.stderr,
+    '::error::1 duplicate public names\nvalue twice: defined in packages/one, packages/two\n',
+  );
+  const green = runOnTree(t, 'duplicate-names.mjs', one);
+  assert.equal(green.status, 0);
+  assert.equal(green.stdout, '0 duplicate public names\n');
 });
 
 test('a tree with no source file fails', (t) => {

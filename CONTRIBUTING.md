@@ -51,24 +51,12 @@ pnpm -r typecheck
 pnpm -r lint
 pnpm -r format:check
 pnpm test --coverage
-pnpm whole-repo-checks # new copies of code, duplicate public names, unused code
+pnpm whole-repo-checks # copies of code, duplicate public names, unused code
 ```
 
-`pnpm whole-repo-checks` compares the tree with four baseline files, one per check, and
-fails on what a baseline does not hold and on an entry that no longer stands. Fix what it
-names; where the repeat or the unused name is meant, or the entry is gone, rewrite that
-check's baseline and commit it, with one line in the commit message for each new entry that
-says why it is meant:
-
-```bash
-node scripts/duplicate-code.mjs .jscpd.json --update-baseline
-node scripts/duplicate-code.mjs .jscpd.tests.json --update-baseline
-node scripts/duplicate-names.mjs --update-baseline
-pnpm exec knip --suppress-all # or --prune-suppressions, to drop only the entries that are gone
-```
-
-`pnpm exec jscpd` (with `--config .jscpd.tests.json` for the tests) lists every known
-copy with its places.
+`pnpm whole-repo-checks` reads the whole repository at once, with no build. It fails on any
+copy of existing code, any public name two packages define, and any code nothing uses, and
+prints each with its place. Every check runs to its end.
 
 `pnpm --filter @tai42/studio-app dev` starts the Vite dev server.
 

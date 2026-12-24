@@ -177,9 +177,9 @@ jobs:
       - name: Test (gate script)
         run: node --test 'scripts/**/*.test.mjs'
 
-  # What only the whole tree shows: a new copy of existing code, a public name two
-  # packages define, and code nothing uses. Each check reads the sources, so nothing is
-  # built; what the tree holds already is in the check's baseline file.
+  # What only the whole tree shows. The job fails on any copy of existing code, any
+  # public name two packages define, and any code nothing uses. Each check reads the
+  # sources, so nothing is built.
   whole-repo-checks:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
