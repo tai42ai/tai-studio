@@ -35,7 +35,12 @@
     "test": "pnpm -r --workspace-concurrency=1 test",
     "e2e": "pnpm --filter @tai42/e2e run e2e",
     "fixtures:refresh": "pnpm --filter @tai42/e2e run fixtures:refresh",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "whole-repo:clones": "node scripts/duplicate-code.mjs .jscpd.json",
+    "whole-repo:test-clones": "node scripts/duplicate-code.mjs .jscpd.tests.json",
+    "whole-repo:names": "node scripts/duplicate-names.mjs",
+    "whole-repo:unused": "knip --treat-config-hints-as-errors",
+    "whole-repo-checks": "pnpm run --no-bail --sequential '/^whole-repo:/'"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
@@ -46,6 +51,8 @@
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-simple-import-sort": "^14.0.0",
+    "jscpd": "^5.4.4",
+    "knip": "^6.57.0",
     "lefthook": "^2.2.2",
     "prettier": "catalog:",
     "typescript": "catalog:",

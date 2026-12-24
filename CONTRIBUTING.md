@@ -51,7 +51,12 @@ pnpm -r typecheck
 pnpm -r lint
 pnpm -r format:check
 pnpm test --coverage
+pnpm whole-repo-checks # copies of code, duplicate public names, unused code
 ```
+
+`pnpm whole-repo-checks` reads the whole repository at once, with no build. It fails on any
+copy of existing code, any public name two packages define, and any code nothing uses, and
+prints each with its place. Every check runs to its end.
 
 `pnpm --filter @tai42/studio-app dev` starts the Vite dev server.
 

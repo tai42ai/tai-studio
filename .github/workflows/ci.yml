@@ -177,6 +177,24 @@ jobs:
       - name: Test (gate script)
         run: node --test 'scripts/**/*.test.mjs'
 
+  # What only the whole tree shows. The job fails on any copy of existing code, any
+  # public name two packages define, and any code nothing uses. Each check reads the
+  # sources, so nothing is built.
+  whole-repo-checks:
+    needs: reuse
+    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Whole-repo checks
+        run: pnpm whole-repo-checks
+
   # Router entry-state invariant: a cheap browser tripwire pinning the ONE
   # @tanstack/react-router behaviour the SDK's per-history-entry state channel
   # rests on — that `router.navigate({ state })` persists through `history.state`

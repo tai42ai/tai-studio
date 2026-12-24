@@ -1,0 +1,22 @@
+{
+  "//": [
+    "Tests named *.test, *.spec or test-* have a config of their own; Python's test_*.py files are scanned here.",
+    "Generated modules and the compiled bundle are build output.",
+    "Each package's vitest config holds that package's own coverage thresholds.",
+    "Import statements are skipped: files that use the same modules repeat them without copying code.",
+    "The import pattern crosses lines only inside a named import's braces, so a Python import skips nothing after it.",
+    "Only files of one format are compared, so every TypeScript and JavaScript file is read as tsx."
+  ],
+  "path": ["."],
+  "format": ["tsx", "python"],
+  "formatsExts": { "tsx": ["ts", "mts", "cts", "tsx", "js", "mjs", "cjs", "jsx"] },
+  "ignore": [
+    "**/*.{test,spec}.*",
+    "**/test-*.*",
+    "**/vitest.config.ts",
+    "packages/api-client/src/generated/**",
+    "e2e/reference-plugin/src/reference_plugin/studio/**"
+  ],
+  "ignorePattern": ["(?m)^import\\b[^'\"\\n;{]*(?:\\{[^}]*\\}[^'\"\\n;{]*)?['\"][^'\"\\n]*['\"];"],
+  "minTokens": 100
+}

@@ -1,0 +1,13 @@
+{
+  "//": [
+    "Import statements are skipped: files that use the same modules repeat them without copying code.",
+    "The import pattern crosses lines only inside a named import's braces, so a Python import skips nothing after it.",
+    "Only files of one format are compared, so every TypeScript and JavaScript file is read as tsx."
+  ],
+  "path": ["."],
+  "pattern": "**/{*.test,*.spec,test-*}.*",
+  "format": ["tsx"],
+  "formatsExts": { "tsx": ["ts", "mts", "cts", "tsx", "js", "mjs", "cjs", "jsx"] },
+  "ignorePattern": ["(?m)^import\\b[^'\"\\n;{]*(?:\\{[^}]*\\}[^'\"\\n;{]*)?['\"][^'\"\\n]*['\"];"],
+  "minTokens": 200
+}
