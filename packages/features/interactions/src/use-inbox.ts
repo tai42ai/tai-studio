@@ -3,7 +3,7 @@
  * tail-only SSE stream, read again when that stream asks. Both the page and the
  * always-mounted badge consume it.
  */
-import type { Interaction } from '@tai42/api-client';
+import type { Interaction, InteractionsPage } from '@tai42/api-client';
 import type { RefreshableRead, StreamInteraction } from '@tai42/studio-sdk';
 import { readAgain, useApi, useInteractionsStream } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,9 +14,14 @@ import { inboxKey } from './keys';
 /** Pending interactions per page. The server caps a page at 200 whatever is asked. */
 export const INBOX_PAGE_SIZE = 50;
 
+/** A waiting question the server cannot read. */
+export type UnreadableQuestion = InteractionsPage['unreadable'][number];
+
 interface Inbox {
   /** The merged live list: the paged base with the tail's deltas overlaid. */
   readonly interactions: StreamInteraction[];
+  /** The waiting questions the server cannot read; neither listed nor counted with the others. */
+  readonly unreadable: readonly UnreadableQuestion[];
   /**
    * The live pending count for the badge: the pending questions of the list, or, with
    * pages left to load, the door's `total` less the listed questions that have ended.
@@ -95,6 +100,8 @@ export function useInbox(): Inbox {
   });
   return {
     interactions: stream.interactions,
+    // Every page carries them all; the last page is the latest read.
+    unreadable: query.data?.pages.at(-1)?.unreadable ?? [],
     count: stream.count,
     connected: stream.connected,
     streamError: stream.error,

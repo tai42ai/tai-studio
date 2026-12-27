@@ -145,8 +145,7 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
 
     await dialog.getByLabel('Template').click();
     await page.getByRole('option', { name: new RegExp(`^${TEMPLATE}\\b`) }).click();
-    // Attach at the document root: the template's fragment composes a NEW subtree at its path,
-    // so the picker's default (root) never shadows an existing property.
+    // Attach at the document root in place of the template's own name, where the picker starts.
     await dialog.getByLabel('Attachment path').click();
     await page.getByRole('option', { name: '(root)', exact: true }).click();
     // The template's declaration schema renders as its own group.

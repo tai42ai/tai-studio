@@ -1,4 +1,3 @@
-import type { StreamInteraction } from '@tai42/studio-sdk';
 import { Badge, ChevronDownIcon, ChevronRightIcon } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 import { useId, useState } from 'react';
@@ -40,7 +39,7 @@ export function InboxGroup({
   onCancel,
 }: {
   readonly group: InteractionGroup;
-  readonly onCancel: (interaction: StreamInteraction) => void;
+  readonly onCancel: (interactionId: string) => void;
 }): ReactNode {
   const [open, setOpen] = useState(true);
   const panelId = useId();
@@ -79,7 +78,7 @@ export function InboxGroup({
             key={interaction.interaction_id}
             interaction={interaction}
             onCancel={() => {
-              onCancel(interaction);
+              onCancel(interaction.interaction_id);
             }}
           />
         ))}

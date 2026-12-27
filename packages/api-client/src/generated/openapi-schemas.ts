@@ -409,7 +409,7 @@ export type ConnectorsResponse = z.infer<typeof connectorsResponse>;
 export const consumerLink = z.object({ "plugin_path": z.string().nullable().default(null), "search": z.record(z.string(), z.unknown()).nullable().default(null), "token": z.string().nullable().default(null) }).strict();
 export type ConsumerLink = z.infer<typeof consumerLink>;
 
-export const consumerRow = z.object({ "detail": z.string().nullable().default(null), "kind": z.string(), "link": consumerLink.nullable().default(null), "name": z.string().nullable().default(null), "unavailable": z.string().nullable().default(null) }).strict();
+export const consumerRow = z.object({ "detail": z.string().nullable().default(null), "kind": z.string(), "link": consumerLink.nullable().default(null), "name": z.string().nullable().default(null), "owned_kind": z.string().min(1).nullable().default(null), "unavailable": z.string().nullable().default(null), "withheld": z.number().int().gte(1).nullable().default(null) }).strict();
 export type ConsumerRow = z.infer<typeof consumerRow>;
 
 export const contributions = z.object({ "nav_entries": z.array(z.string()).default([]), "pages": z.array(z.string()).default([]), "route_panels": z.array(z.string()).default([]), "settings_tabs": z.array(z.string()).default([]), "tool_panels": z.record(z.string(), z.string()).default({}) }).strict();
@@ -652,7 +652,10 @@ export type InteractionReactionAck = z.infer<typeof interactionReactionAck>;
 export const interactionReactionResult = z.object({ "interaction_id": z.string(), "update": z.record(z.string(), z.unknown()) });
 export type InteractionReactionResult = z.infer<typeof interactionReactionResult>;
 
-export const interactionWindow = z.object({ "items": z.array(interactionFrame), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean() });
+export const unreadableInteraction = z.object({ "error": z.string(), "group_id": z.string(), "interaction_id": z.string() });
+export type UnreadableInteraction = z.infer<typeof unreadableInteraction>;
+
+export const interactionWindow = z.object({ "items": z.array(interactionFrame), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.array(unreadableInteraction).default([]) });
 export type InteractionWindow = z.infer<typeof interactionWindow>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -904,7 +907,7 @@ export type PatternEntry = z.infer<typeof patternEntry>;
 export const pendingInteraction = z.object({ "audience": z.string().nullable().default(null), "channel": z.string().nullable().default(null), "created_at": z.string(), "expiry_at": z.string().nullable().default(null), "group_id": z.string(), "interaction_id": z.string(), "mode": z.string(), "question": z.string(), "recipient": z.string().nullable().default(null), "thread_id": z.string().nullable().default(null) });
 export type PendingInteraction = z.infer<typeof pendingInteraction>;
 
-export const pendingInteractionListing = z.object({ "count": z.number().int(), "items": z.array(pendingInteraction) });
+export const pendingInteractionListing = z.object({ "count": z.number().int(), "items": z.array(pendingInteraction), "unreadable": z.array(unreadableInteraction).default([]) });
 export type PendingInteractionListing = z.infer<typeof pendingInteractionListing>;
 
 export const personAddress = z.object({ "address": z.string().min(1), "door": z.string(), "linked_at": z.string(), "our_identity": z.string().nullable().default(null), "routes": z.array(z.string()).min(1) });

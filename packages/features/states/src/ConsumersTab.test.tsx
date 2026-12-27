@@ -23,7 +23,16 @@ const state = {
 } as unknown as StateDetail;
 
 function row(over: Record<string, unknown>) {
-  return { kind: 'report', name: null, detail: null, link: null, unavailable: null, ...over };
+  return {
+    kind: 'report',
+    name: null,
+    detail: null,
+    link: null,
+    unavailable: null,
+    owned_kind: null,
+    withheld: null,
+    ...over,
+  };
 }
 
 describe('ConsumersTab', () => {
@@ -98,6 +107,19 @@ describe('ConsumersTab', () => {
     expect(await screen.findByText('binds state_write, state_read')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open preset daily_note' }));
     expect(navigate).toHaveBeenCalledWith('presets', { preset: 'daily_note' });
+  });
+
+  it('shows the consumers whose records the caller may not open as one count, with no Open', async () => {
+    renderWithProviders(<ConsumersTab state={state} />, {
+      client: {
+        stateConsumers: vi
+          .fn()
+          .mockResolvedValue([row({ kind: 'preset', detail: '2 you may not read', withheld: 2 })]),
+      },
+    });
+    expect(await screen.findByText('2 you may not read')).toBeInTheDocument();
+    expect(screen.getByText('preset')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open/ })).not.toBeInTheDocument();
   });
 
   it('surfaces a no-scheduling-backend family as a muted line, never a row', async () => {

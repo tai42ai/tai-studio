@@ -53,7 +53,7 @@ function JqFileNote({
     <>
       <p style={{ margin: 0 }}>
         {removeJq
-          ? 'Its jq file is removed; the replace is refused while a program still calls its defs.'
+          ? 'Its jq file is removed; any other program that still calls its defs fails at its next run.'
           : 'Its jq file is kept.'}
       </p>
       <label style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'center' }}>

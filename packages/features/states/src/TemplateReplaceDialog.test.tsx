@@ -91,7 +91,7 @@ describe('TemplateReplaceDialog', () => {
     expect(checkbox).toBeChecked();
     expect(
       screen.getByText(
-        'Its jq file is removed; the replace is refused while a program still calls its defs.',
+        'Its jq file is removed; any other program that still calls its defs fails at its next run.',
       ),
     ).toBeInTheDocument();
     await clickWhenInteractable(user, await replaceButton());

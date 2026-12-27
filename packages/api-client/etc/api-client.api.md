@@ -2657,7 +2657,9 @@ const consumerRow: z.ZodObject<{
         token: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    owned_kind: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    withheld: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
 }, z.core.$strict>;
 
 // @public (undocumented)
@@ -8862,6 +8864,11 @@ export function createApiClient(config: ApiConfig): {
         page_size: number;
         total: number;
         truncated: boolean;
+        unreadable: {
+            error: string;
+            group_id: string;
+            interaction_id: string;
+        }[];
         items: {
             format_payload: {
                 [x: string]: unknown;
@@ -10836,7 +10843,9 @@ export function createApiClient(config: ApiConfig): {
             token: string | null;
         } | null;
         name: string | null;
+        owned_kind: string | null;
         unavailable: string | null;
+        withheld: number | null;
     }[]>;
     readonly listStateTemplates: (signal?: AbortSignal) => Promise<{
         declarations: {
@@ -13500,6 +13509,11 @@ const interactionsPage: z.ZodObject<{
     page_size: z.ZodNumber;
     total: z.ZodNumber;
     truncated: z.ZodBoolean;
+    unreadable: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        error: z.ZodString;
+        group_id: z.ZodString;
+        interaction_id: z.ZodString;
+    }, z.core.$strip>>>;
     items: z.ZodArray<z.ZodPipe<z.ZodObject<{
         answer_format: z.ZodEnum<{
             text: "text";
@@ -27803,7 +27817,9 @@ const stateConsumers: z.ZodArray<z.ZodObject<{
         token: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    owned_kind: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    withheld: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
 }, z.core.$strict>>;
 
 // @public (undocumented)

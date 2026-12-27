@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 
 import { groupInteractions } from './inbox-grouping';
 import { groupStyle, InboxGroup, listStyle } from './InboxGroup';
+import { UnreadableCard } from './UnreadableCard';
+import type { UnreadableQuestion } from './use-inbox';
 
 /** The loading placeholder: a few skeleton cards standing in for pending questions. */
 export function InboxLoading(): ReactNode {
@@ -24,11 +26,12 @@ export function InboxLoading(): ReactNode {
 /**
  * The populated inbox list: questions sharing a `group_id` fold into collapsible
  * groups (newest-first) so a related set reads as one unit; a lone question in its
- * own group stays a bare card. The Load more control pages the rest in, surfacing a
+ * own group stays a bare card. The questions that cannot be read come first. The Load more control pages the rest in, surfacing a
  * failed next-page fetch loudly beside it while staying usable to retry.
  */
 export function InboxList({
   interactions,
+  unreadable,
   onCancel,
   hasNextPage,
   loadMoreFailed,
@@ -37,7 +40,8 @@ export function InboxList({
   onLoadMore,
 }: {
   readonly interactions: readonly StreamInteraction[];
-  readonly onCancel: (interaction: StreamInteraction) => void;
+  readonly unreadable: readonly UnreadableQuestion[];
+  readonly onCancel: (interactionId: string) => void;
   readonly hasNextPage: boolean;
   readonly loadMoreFailed: boolean;
   /** Any read of the list is in flight. A next page asked for then would replace that read. */
@@ -48,6 +52,15 @@ export function InboxList({
   const groups = groupInteractions(interactions);
   return (
     <div style={listStyle}>
+      {unreadable.map(({ interaction_id: id }) => (
+        <UnreadableCard
+          key={id}
+          interactionId={id}
+          onCancel={() => {
+            onCancel(id);
+          }}
+        />
+      ))}
       {groups.map((group) => (
         <InboxGroup key={group.groupId} group={group} onCancel={onCancel} />
       ))}

@@ -45,11 +45,17 @@ function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {})
       { template: 'notes', path: [], parameters: {}, declarations: {} },
       { template: 'flags', path: ['meta'], parameters: {}, declarations: {} },
     ]),
-    stateConsumers: vi
-      .fn()
-      .mockResolvedValue([
-        { kind: 'hook', name: 'h1', detail: null, link: null, unavailable: null },
-      ]),
+    stateConsumers: vi.fn().mockResolvedValue([
+      {
+        kind: 'hook',
+        name: 'h1',
+        detail: null,
+        link: null,
+        unavailable: null,
+        owned_kind: null,
+        withheld: null,
+      },
+    ]),
     ...over,
   };
 }
@@ -72,7 +78,15 @@ describe('StatesList', () => {
 
   it('Refresh reads the list and every count on screen again', async () => {
     const user = userEvent.setup({ delay: null });
-    const consumer = { kind: 'hook', name: 'h1', detail: null, link: null, unavailable: null };
+    const consumer = {
+      kind: 'hook',
+      name: 'h1',
+      detail: null,
+      link: null,
+      unavailable: null,
+      owned_kind: null,
+      withheld: null,
+    };
     const attached = { template: 'notes', path: [], parameters: {}, declarations: {} };
     renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([], {
@@ -362,12 +376,28 @@ describe('StatesList', () => {
             detail: null,
             link: null,
             unavailable: 'no scheduling backend',
+            owned_kind: null,
+            withheld: null,
           },
         ]),
       }),
     });
     const row = await screen.findByTestId('state-row-profile');
     expect(await within(row).findByText('0')).toBeInTheDocument();
+  });
+
+  it('the consumers count includes the consumers a count row stands for', async () => {
+    const consumer = { name: null, detail: null, link: null, unavailable: null, owned_kind: null };
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
+      client: listClient([stateRow()], {
+        stateConsumers: vi.fn().mockResolvedValue([
+          { ...consumer, kind: 'preset', detail: '4 you may not read', withheld: 4 },
+          { ...consumer, kind: 'hook', name: 'notify', withheld: null },
+        ]),
+      }),
+    });
+    const row = await screen.findByTestId('state-row-profile');
+    expect(await within(row).findByText('5')).toBeInTheDocument();
   });
 
   it('the master pane is compact when a state is open (numeric/time columns dropped)', async () => {

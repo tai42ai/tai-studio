@@ -220,7 +220,9 @@ export type ConsumerLink = z.infer<typeof consumerLink>;
  * One thing that binds a state (mirrors ConsumerRow): its `kind` (hook / schedule / preset
  * / a consumer plugin's own kind), `name`, human `detail` and optional `link`.
  * `unavailable` marks a consumer family that cannot be listed on this deployment (e.g.
- * no scheduling backend), surfaced as a muted line — never swallowed.
+ * no scheduling backend), surfaced as a muted line — never swallowed. `owned_kind` is the
+ * owned kind whose record `name` is; `withheld` marks a count row: it stands for that many
+ * consumers of the kind whose records the caller may not open, `detail` saying so.
  */
 export const consumerRow = openapi.consumerRow;
 export type ConsumerRow = z.infer<typeof consumerRow>;
