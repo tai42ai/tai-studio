@@ -59,9 +59,7 @@ export interface StateBindingEditorBaseProps {
   readonly outcomeOnlyOnTurn: boolean;
   /**
    * How the host names the `tjq_…` call of an attached template jq, given the whole binding;
-   * absent, a call is named as the platform's tool door names it (`tjq_<name>`, or
-   * `tjq_<enc(template)>__<name>` when two templates of the attach declare the name, where
-   * `enc` spells each `-` of the template name as `_`).
+   * absent, no field offers such a call.
    */
   readonly templateCallName?: TemplateCallNaming;
 }

@@ -29,12 +29,14 @@ import { Field } from '../components/field';
 import { AlertTriangleIcon } from '../components/icons';
 import { Textarea, TextInput } from '../components/inputs';
 import { errorMessage } from '../errors';
+import { clockOfInstant, instantOfClock } from '../local-date-time';
 import { CompletionProviderContext, ExpressionFieldContext } from './context';
 import { ExpressionField } from './expression-field';
 import type { DateConstraints, ExpressionAnnotation, MediaUpload } from './field-model';
+import { useFormReadyHold } from './form-readiness';
 import { MediaField } from './media-field';
 import type { CompletionProvider } from './SchemaForm';
-import type { FormInputMode } from './types';
+import type { FieldWords, FormInputMode } from './types';
 
 export function StringField({
   heading,
@@ -48,6 +50,7 @@ export function StringField({
   media,
   expression,
   date,
+  words,
   argName,
   value,
   required,
@@ -64,6 +67,7 @@ export function StringField({
   media: MediaUpload | undefined;
   expression: ExpressionAnnotation | undefined;
   date: DateConstraints | undefined;
+  words: FieldWords | undefined;
   argName: string;
   value: unknown;
   required: boolean;
@@ -74,6 +78,7 @@ export function StringField({
   const expressionField = useContext(ExpressionFieldContext);
   const current = typeof value === 'string' ? value : '';
   const manyLine = useHeldLineBreaks(control.type === 'text' ? current : '');
+  const clock = useUnfinishedClock(current, words, error);
   const completes = completionProvider !== undefined && !manyLine;
   // An empty optional field emits `undefined` (drops the key); a required one
   // keeps the empty string so validation can flag it.
@@ -121,7 +126,7 @@ export function StringField({
   }
 
   return (
-    <Field label={heading} description={description} error={error}>
+    <Field label={heading} description={description} error={clock.error}>
       {completes ? (
         <CompletionField
           argName={argName}
@@ -140,6 +145,14 @@ export function StringField({
           onChange={(event) => {
             emit(event.target.value);
           }}
+        />
+      ) : control.type === DATE_TIME_TYPE ? (
+        <DateTimeInput
+          value={current}
+          date={date}
+          unfinished={clock.unfinished}
+          onUnfinished={clock.setUnfinished}
+          onChange={emit}
         />
       ) : (
         <TextInput
@@ -170,6 +183,88 @@ export function StringField({
         <LengthCounter current={current} max={maxLength} />
       ) : null}
     </Field>
+  );
+}
+
+/** A clock in the control, and the control's step: by the minute unless it names the second. */
+interface DrawnClock {
+  readonly clock: string;
+  readonly step: 1 | undefined;
+}
+
+function drawnClock(clock: string): DrawnClock {
+  return { clock, step: clock.split(':').length > 2 ? 1 : undefined };
+}
+
+/** What a date without its time, or a time without its date, is told. */
+const UNFINISHED_CLOCK = 'Enter a date and a time';
+
+/**
+ * Whether the date and time control holds only a part of its clock, which its value reads as
+ * empty. The form is held not ready meanwhile, so it is not sent without what is shown.
+ */
+function useUnfinishedClock(
+  value: string,
+  words: FieldWords | undefined,
+  error: string | undefined,
+): {
+  /** The field's own error, else the one it was given. */
+  readonly error: string | undefined;
+  readonly unfinished: boolean;
+  readonly setUnfinished: (unfinished: boolean) => void;
+} {
+  const [unfinished, setUnfinished] = useState(false);
+  if (unfinished && value !== '') setUnfinished(false);
+  useFormReadyHold(!unfinished);
+  return {
+    error: unfinished ? (words?.invalid ?? UNFINISHED_CLOCK) : error,
+    unfinished,
+    setUnfinished,
+  };
+}
+
+/**
+ * The native date and time control over a `date-time` value: the instant as the browser's clock.
+ * A typed part passes through other clocks on its way (year 0002 to 2027, second 00 to 05), and one
+ * need not read back from its instant as it was typed, so the control keeps what is typed in it
+ * until it is left or its value changes from outside. A part of a clock is judged once the control
+ * is left; its keys then say when it is emptied again, which changes no value.
+ */
+function DateTimeInput({
+  value,
+  date,
+  unfinished,
+  onUnfinished,
+  onChange,
+}: {
+  value: string;
+  date: DateConstraints | undefined;
+  unfinished: boolean;
+  onUnfinished: (unfinished: boolean) => void;
+  onChange: (value: string) => void;
+}): ReactNode {
+  const [typed, setTyped] = useState<DrawnClock & { readonly value: string }>();
+  const { clock, step } = typed?.value === value ? typed : drawnClock(clockOfInstant(value));
+  return (
+    <TextInput
+      type={DATE_TIME_TYPE}
+      min={date?.min === undefined ? undefined : `${date.min}T00:00`}
+      max={date?.max === undefined ? undefined : `${date.max}T23:59`}
+      step={step}
+      value={clock}
+      onChange={(event) => {
+        const next = instantOfClock(event.target.value);
+        setTyped({ clock: event.target.value, step, value: next });
+        onChange(next);
+      }}
+      onBlur={(event) => {
+        setTyped(undefined);
+        onUnfinished(event.currentTarget.validity.badInput);
+      }}
+      onKeyUp={(event) => {
+        if (unfinished) onUnfinished(event.currentTarget.validity.badInput);
+      }}
+    />
   );
 }
 
@@ -244,18 +339,18 @@ function CompletionField({
 }
 
 // The native control per JSON-Schema `format`. `date` and `time` post the exact
-// wire shapes their formats expect (`YYYY-MM-DD`; `HH:mm` or `HH:mm:ss`), so they
-// render natively. `date-time` is deliberately absent: the browser's
-// `datetime-local` control posts `YYYY-MM-DDTHH:mm` with NO zone offset, which is
-// not an RFC 3339 timestamp, so a `date-time` field falls through to a text box
-// where the full offset-bearing value can be typed. Any format not listed here is
-// a plain text box.
+// wire shapes their formats expect (`YYYY-MM-DD`; `HH:mm` or `HH:mm:ss`);
+// `date-time` posts a wall clock with no offset, which `DateTimeInput` turns into the
+// instant it names. Any format not listed here is a plain text box.
+const DATE_TIME_TYPE = 'datetime-local';
+
 const FORMAT_INPUT_TYPES: Record<string, string> = {
   email: 'email',
   uri: 'url',
   'uri-reference': 'url',
   date: 'date',
   time: 'time',
+  'date-time': DATE_TIME_TYPE,
 };
 
 function stringInputType(format: string | undefined): string {

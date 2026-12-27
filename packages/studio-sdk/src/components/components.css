@@ -519,7 +519,7 @@
     align-items: center;
     gap: var(--tai-space-2);
     justify-content: space-between;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     /* `width: 100%` sizes the BOX; it says nothing about what is inside it. The
        `<Select.Value>` span still reports its own min-content, and the chosen

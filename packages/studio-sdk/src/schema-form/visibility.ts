@@ -13,12 +13,17 @@
 import { isRecord, ownValue } from '../guards';
 import type { JsonSchema } from './types';
 
-/** A value is "empty" for a `notEmpty` test: absent/null, a blank string, an empty array. */
+/**
+ * A value is "empty" for a `notEmpty` test: absent/null, an empty string, an array of blank
+ * strings alone, an object of empty values alone.
+ */
 function isEmptyValue(value: unknown): boolean {
   if (value === undefined || value === null) return true;
-  if (typeof value === 'string') return value.trim() === '';
-  if (Array.isArray(value)) return value.length === 0;
-  return false;
+  if (value === '') return true;
+  if (Array.isArray(value)) {
+    return value.every((item) => typeof item === 'string' && item.trim() === '');
+  }
+  return isRecord(value) && Object.values(value).every(isEmptyValue);
 }
 
 /**

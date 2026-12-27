@@ -49,7 +49,7 @@ export function ObjectFields({
   markRequired?: boolean;
   /**
    * Per-property words, keyed by property name. Handed to the root form's object only;
-   * a property whose `enum` draws as a select shows its entry's `choiceLabel` as the
+   * a property that draws as a select shows its entry's `choiceLabel` as the
    * select placeholder, and a list property draws its entry's list words. Absent for
    * nested objects.
    */
@@ -103,7 +103,7 @@ export function ObjectFields({
       errors={errors}
       idPrefix={idPrefix}
       choiceLabel={ownValue(fieldWording, name)?.choiceLabel}
-      listWords={ownValue(fieldWording, name)}
+      words={ownValue(fieldWording, name)}
     />
   );
   const timeOf = (name: string | undefined, propSchema: JsonSchema | undefined): ReactNode =>

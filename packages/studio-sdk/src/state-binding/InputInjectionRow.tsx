@@ -14,7 +14,6 @@ import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { useListRows } from '../schema-form/list-rows';
-import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import type { TemplatedTextCatalog } from './types';
@@ -63,7 +62,6 @@ function InjectionRow({
   injection,
   index,
   inputJq,
-  suggestions,
   templates,
   onChange,
   onRemove,
@@ -72,7 +70,6 @@ function InjectionRow({
   readonly injection: StateInjection;
   readonly index: number;
   readonly inputJq: readonly ResolvedTemplateJq[];
-  readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
   readonly onChange: (injection: StateInjection) => void;
   readonly onRemove: () => void;
@@ -134,7 +131,6 @@ function InjectionRow({
           onChange={(next) => {
             onChange({ ...injection, jq: next ?? { content: '' } });
           }}
-          suggestions={suggestions}
           templates={templates}
         />
       ) : takesParams ? (
@@ -146,7 +142,6 @@ function InjectionRow({
           onChange={(next) => {
             onChange({ ...injection, params: next ?? EMPTY_PARAMS });
           }}
-          suggestions={suggestions}
           templates={templates}
         />
       ) : staleParams ? (
@@ -157,7 +152,6 @@ function InjectionRow({
           onChange={(next) => {
             onChange({ ...injection, params: next });
           }}
-          suggestions={suggestions}
           templates={templates}
         />
       ) : null}
@@ -187,7 +181,6 @@ export interface InjectionListProps {
   readonly injections: readonly StateInjection[];
   readonly onChange: (injections: readonly StateInjection[]) => void;
   readonly inputJq: readonly ResolvedTemplateJq[];
-  readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
 }
 
@@ -195,7 +188,6 @@ export function InjectionList({
   injections,
   onChange,
   inputJq,
-  suggestions,
   templates,
 }: InjectionListProps): ReactNode {
   const list = useListRows(injections, onChange);
@@ -217,7 +209,6 @@ export function InjectionList({
           injection={injection}
           index={index}
           inputJq={inputJq}
-          suggestions={suggestions}
           templates={templates}
           onChange={(next) => {
             list.set(id, next);

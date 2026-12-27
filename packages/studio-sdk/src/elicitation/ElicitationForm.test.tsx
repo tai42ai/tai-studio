@@ -37,6 +37,32 @@ describe('ElicitationForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('takes a text typed and removed again for no answer', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const both: JsonSchema = {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        mail: { type: 'string', format: 'email', title: 'Mail' },
+      },
+    };
+    render(<ElicitationForm message="Where to?" schema={both} onSubmit={onSubmit} />);
+    const city = screen.getByRole('textbox', { name: 'City' });
+    for (const box of [city, screen.getByRole('textbox', { name: 'Mail' })]) {
+      await user.type(box, 'x');
+      await user.clear(box);
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(screen.getByText('"city" is required')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.type(city, 'London');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(onSubmit).toHaveBeenCalledWith({ city: 'London' });
+  });
+
   it('shows a cancel affordance only when onCancel is provided', () => {
     const { rerender } = render(<ElicitationForm message="m" schema={schema} onSubmit={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();

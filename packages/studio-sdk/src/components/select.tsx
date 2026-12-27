@@ -129,6 +129,8 @@ export function Select(props: SelectArgs) {
         ref={triggerRef}
         id={field.id}
         className={SELECT_TRIGGER_CLASS}
+        // Radix writes `ltr` where none is given; unset, the direction is inherited.
+        dir={undefined}
         // A trigger claiming the field's id is named by that field's `<label
         // for>`, and `aria-label` outranks a native label — emitting both would
         // discard the visible text the field renders.
@@ -146,7 +148,12 @@ export function Select(props: SelectArgs) {
         </RadixSelect.Icon>
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
-        <RadixSelect.Content className="tai-select-content" position="popper" sideOffset={4}>
+        <RadixSelect.Content
+          dir="auto"
+          className="tai-select-content"
+          position="popper"
+          sideOffset={4}
+        >
           <RadixSelect.Viewport className="tai-select-viewport">
             {props.groups !== undefined
               ? props.groups.map((group) => (

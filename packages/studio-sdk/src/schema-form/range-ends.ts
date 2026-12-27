@@ -38,19 +38,20 @@ export interface RangeStart {
 /**
  * The START the resolved `end` schema names in `rangeStart`, looked up among its
  * `siblings` and read from `values`. `undefined` when `end` names no START, the named
- * START is not a sibling or is hidden, or its value has no written date. `root`
- * resolves `$ref`s.
+ * START is not a sibling or is hidden for the `filled` values, or its value has no written
+ * date. `root` resolves `$ref`s.
  */
 export function rangeStartOf(
   end: JsonSchema,
   siblings: ReadonlyMap<string, JsonSchema>,
   values: Record<string, unknown>,
   root: JsonSchema,
+  filled: Record<string, unknown> = values,
 ): RangeStart | undefined {
   const name = end.rangeStart;
   if (typeof name !== 'string') return undefined;
   const declared = siblings.get(name);
-  if (declared === undefined || !isFieldVisible(declared, values)) return undefined;
+  if (declared === undefined || !isFieldVisible(declared, filled)) return undefined;
   const schema = resolveRef(declared, root);
   const date = writtenDate(schema, ownValue(values, name));
   return date === undefined ? undefined : { name, schema, date };

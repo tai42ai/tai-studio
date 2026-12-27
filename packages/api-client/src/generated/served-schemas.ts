@@ -155,9 +155,14 @@ export type TargetConversationConfig = z.infer<typeof targetConversationConfig>;
 
 /** The platform constants the contract serves, read instead of re-spelled. */
 export const servedConstants = {
+  "BOOLEAN_WORDS": [
+    "Yes",
+    "No"
+  ],
   "MEDIA_ID_PATTERN": "[A-Za-z0-9_-]{43}",
   "MEDIA_ROUTE_PREFIX": "/api/interactions/media/",
   "PERSON_KIND": "person",
+  "RADIO_OPTION_THRESHOLD": 5,
   "THREAD_KIND": "thread"
 } as const;
 

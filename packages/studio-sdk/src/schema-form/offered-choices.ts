@@ -1,15 +1,18 @@
 /**
  * The rules of a form whose fields' choice lists are set per send and replaced by an
  * update while the form is open: the schema the answer is judged against (each listed
- * field's choices stamped as its `enum`), and the form value an update leaves (each
+ * field's choices stamped as its own named choice list), and the form value an update leaves (each
  * field kept within its new list, then the update's own values laid over it).
  */
 import { isRecord, ownValue } from '../guards';
 import type { JsonSchema } from './types';
 
-/** One choice a field offers: the value an answer carries when it is picked. */
+/** One choice a field offers: the value an answer carries when it is picked, the name it is
+ * shown by (its value when it has none) and the line that explains it. */
 export interface FormChoice {
   readonly value: unknown;
+  readonly label?: string | null;
+  readonly description?: string | null;
 }
 
 /** The choice lists of a form's fields, keyed by top-level property name. */
@@ -28,10 +31,21 @@ export function isArraySchema(schema: JsonSchema): boolean {
   return Array.isArray(type) ? type.includes('array') : type === 'array';
 }
 
+/** `schema` offering exactly `choices`, by name, in place of any choice list of its own. */
+function offering(schema: JsonSchema, choices: readonly FormChoice[]): JsonSchema {
+  const { enum: _values, oneOf: _named, ...rest } = schema;
+  const oneOf = choices.map(({ value, label, description }) => ({
+    const: value,
+    ...(label == null ? {} : { title: label }),
+    ...(description == null ? {} : { description }),
+  }));
+  return { ...rest, oneOf };
+}
+
 /**
- * The schema the answer is judged against: for every top-level property with a non-empty
- * choice list, its `enum` becomes those choices' values — on the property itself, or on an
- * array's `items` — replacing any `enum` the published schema carried. A property the
+ * The schema the form draws and the answer is judged against: every top-level property with
+ * a non-empty choice list offers those choices by name — the property itself, or an array's
+ * `items` — in place of the choice list the published schema carried. A property the
  * schema does not declare is skipped. The given schema is never mutated: a fresh schema is
  * built, sharing untouched nodes.
  */
@@ -43,10 +57,9 @@ export function schemaWithSendOptions(schema: JsonSchema, options: FormChoiceLis
   for (const [field, list] of active) {
     const prop = ownValue(properties, field);
     if (prop === undefined) continue;
-    const values = list.map((option) => option.value);
     nextProperties[field] = isArraySchema(prop)
-      ? { ...prop, items: { ...prop.items, enum: values } }
-      : { ...prop, enum: values };
+      ? { ...prop, items: offering(prop.items ?? {}, list) }
+      : offering(prop, list);
   }
   return { ...schema, properties: nextProperties };
 }

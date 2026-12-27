@@ -10,18 +10,15 @@ door reuses it; holds no edge to jq (the jq fields render through the host's amb
 The host says per door whether it offers input injections (`inputInjections`). On a door
 that offers them the value is the api-client's `StateBinding` and each card has an Inputs
 list. On a door that offers none the value is a `StateBindingBase`: its attaches
-(`StateAttachBase`) carry no `input_injections` key and the card has no Inputs list; the
-attached templates' `input` jq stay offered as `tjq_…` inserts in the card's jq fields.
+(`StateAttachBase`) carry no `input_injections` key and the card has no Inputs list.
 
 ## Template call names
 
-A `tjq_…` insert is named, by default, as the platform's tool door names it: `tjq_<name>`,
-or `tjq_<enc(template)>__<name>` when two templates of the attach declare the name, where
-`enc` spells each `-` of the template name as `_`. A host whose runtime names template jq
-calls otherwise passes `templateCallName`, a `TemplateCallNaming` that maps the attached
-state, the template, the jq name and the whole binding to the call name; every insert then
-carries that name, and `resolveNamedCall` reads such a name back to its attached state and
-ref. A call name is made of `a-z`, `0-9` and `_`; a name outside that alphabet is refused.
+The attached templates' `input` jq are offered as `tjq_…` inserts in an update's jq fields
+alone, and only where the host passes `templateCallName`, a `TemplateCallNaming` that maps
+the attached state, the template, the jq name and the whole binding to the call name its
+runtime knows. `resolveNamedCall` reads such a name back to its attached state and ref. A
+call name is made of `a-z`, `0-9` and `_`; a name outside that alphabet is refused.
 
 ## The canonical jq contracts
 

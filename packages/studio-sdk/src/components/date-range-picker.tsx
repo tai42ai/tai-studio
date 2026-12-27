@@ -14,6 +14,7 @@
  */
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { clockToTheMinute } from '../local-date-time';
 import { Field } from './field';
 import { TextInput } from './inputs';
 import { Button } from './primitives';
@@ -92,18 +93,6 @@ function parseLocalInput(value: string, field: string): Date {
   return parsed;
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** A local instant as the `YYYY-MM-DDTHH:mm` a `datetime-local` input reads. */
-function toLocalInputValue(date: Date): string {
-  return (
-    `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
-}
-
 /**
  * A raw from/to pair resolved to a clean absolute range. Order matters: SWAP the
  * reversed pair first (earlier instant becomes start), THEN cap both ends at `now` —
@@ -175,10 +164,10 @@ export function DateRangePicker({
   const nextTo = value.kind === 'absolute' ? value.to : null;
 
   const [fromDraft, setFromDraft] = useState(() =>
-    nextFrom !== null ? toLocalInputValue(new Date(nextFrom)) : '',
+    nextFrom !== null ? clockToTheMinute(new Date(nextFrom)) : '',
   );
   const [toDraft, setToDraft] = useState(() =>
-    nextTo !== null ? toLocalInputValue(new Date(nextTo)) : '',
+    nextTo !== null ? clockToTheMinute(new Date(nextTo)) : '',
   );
   // The absolute ends that last seeded the drafts (null while a preset is active).
   // Comparing against the incoming ends re-seeds only when the caller swaps in a
@@ -191,8 +180,8 @@ export function DateRangePicker({
   if (seeded.from !== nextFrom || seeded.to !== nextTo) {
     setSeeded({ from: nextFrom, to: nextTo });
     if (nextFrom !== null && nextTo !== null) {
-      setFromDraft(toLocalInputValue(new Date(nextFrom)));
-      setToDraft(toLocalInputValue(new Date(nextTo)));
+      setFromDraft(clockToTheMinute(new Date(nextFrom)));
+      setToDraft(clockToTheMinute(new Date(nextTo)));
     }
   }
 

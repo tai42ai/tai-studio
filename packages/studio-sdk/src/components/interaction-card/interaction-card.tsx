@@ -91,7 +91,11 @@ function Ask({ interaction }: { readonly interaction: StreamInteraction }): Reac
   const { question, payload } = interaction;
   return (
     <>
-      {question !== '' ? <p style={promptStyle}>{question}</p> : null}
+      {question !== '' ? (
+        <p dir="auto" style={promptStyle}>
+          {question}
+        </p>
+      ) : null}
       {payload !== null ? <CodeBlock code={JSON.stringify(payload, null, 2)} /> : null}
     </>
   );
@@ -217,7 +221,7 @@ function OpenQuestion({ mayAnswer, onCancel, ...control }: InteractionCardProps)
           {interaction.wording?.malformed === true ? (
             <MalformedPayload message="This question's wording is malformed: the default words are shown." />
           ) : null}
-          <div data-answer-control="" style={answerControlStyle}>
+          <div data-answer-control="" dir="auto" style={answerControlStyle}>
             <AnswerControl {...control} />
           </div>
         </>

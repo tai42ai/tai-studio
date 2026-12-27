@@ -7,13 +7,13 @@ import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
 import { isRecord } from '../../guards';
+import type { FormAnswerCheck } from '../../schema-form/form-answer-check';
+import { checkFormAnswer } from '../../schema-form/form-answer-check';
 import { FormReadyScope, useFormReadiness } from '../../schema-form/form-readiness';
 import { schemaWithSendOptions } from '../../schema-form/offered-choices';
 import { useOpenFormValue } from '../../schema-form/open-form-value';
-import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
-import { validateAgainstSchema } from '../../schema-form/validate';
+import type { FieldWords, JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import type { AnswerRendererProps } from './answer-renderer-props';
-import type { FormFieldWords } from './caller-words';
 import { formFieldWording, nonBlankString, wordingOf } from './caller-words';
 import { initialFormValue, parseFormPayload } from './form-payload';
 import { SinglePageForm, SteppedForm } from './form-surfaces';
@@ -83,7 +83,7 @@ interface SchemaFormAnswerProps {
    */
   readonly stepProgressLabel: string | undefined;
   /** Per-field words (`wording.form.fields`): the form's field words and the readback's. */
-  readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
+  readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
   readonly onSubmit: (answer: unknown) => void;
   readonly onSubmitStart: () => void;
   /** The answer is being sent. */
@@ -110,7 +110,7 @@ function SchemaFormAnswer({
   // they are state, not a prop: the control re-renders against the current option set.
   const [options, setOptions] = useState(initialOptions);
   // The schema the controls and the validator both use: the published schema with each
-  // re-optioned property's enum set to this send's values. Prefilled `values` seed the
+  // re-optioned property offering this send's choices. Prefilled `values` seed the
   // initial value on top.
   const effectiveSchema = useMemo(() => schemaWithSendOptions(schema, options), [schema, options]);
   const formValue = useOpenFormValue(schema, () => initialFormValue(effectiveSchema, values));
@@ -174,13 +174,13 @@ function SchemaFormAnswer({
     }
   };
 
-  /** Validate the whole answer against `answerSchema`; on errors show them (turning a
-   * stepped form to the first page carrying one) and report `false`. */
-  const validateWhole = (answer: unknown, answerSchema: JsonSchema): boolean => {
-    const found = validateAgainstSchema(answerSchema, answer, { fieldWording });
-    showErrors(found);
-    turnToError(found);
-    return Object.keys(found).length === 0;
+  /** Check the whole answer against `answerSchema`, and show what is wrong with it, turning a
+   * stepped form to the first page carrying an error. */
+  const checkWhole = (filled: unknown, answerSchema: JsonSchema): FormAnswerCheck => {
+    const checked = checkFormAnswer(answerSchema, filled, { fieldWording });
+    showErrors(checked.errors);
+    turnToError(checked.errors);
+    return checked;
   };
 
   const { submit, submitting } = useFormSubmit({
@@ -188,7 +188,7 @@ function SchemaFormAnswer({
     value,
     reactions,
     vetAnswer,
-    validateWhole,
+    checkWhole,
     turnToError,
     onSubmitStart,
     onSubmit,
@@ -206,7 +206,6 @@ function SchemaFormAnswer({
           schema={effectiveSchema}
           value={value}
           errors={errors}
-          options={options}
           fieldWording={fieldWording}
           submitLabel={submitLabel}
           updateFailedLabel={updateFailedLabel}
@@ -243,7 +242,6 @@ function SchemaFormAnswer({
         objectValue={objectValue}
         value={value}
         errors={errors}
-        options={options}
         reactionDisplay={reactionDisplay}
         backLabel={backLabel}
         stepProgressLabel={stepProgressLabel}

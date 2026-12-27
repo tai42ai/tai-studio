@@ -2955,6 +2955,7 @@ const conversationFailedMessages: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -3286,6 +3287,7 @@ const conversationMessage: z.ZodObject<{
             name: z.ZodString;
             parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         }, z.core.$strict>>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -3615,6 +3617,7 @@ const conversationMessageSearchPage: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4960,6 +4963,7 @@ const conversationTranscriptPage: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -7983,6 +7987,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8231,6 +8236,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8668,6 +8674,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8998,6 +9005,7 @@ export function createApiClient(config: ApiConfig): {
             recipient: string | null;
             sensitive: boolean;
             server_verified: boolean | null;
+            time_zone: string | null;
             timeout_at: string;
             media: ({
                 readonly malformed: true;
@@ -11576,6 +11584,7 @@ export function createApiClient(config: ApiConfig): {
             result: unknown;
             status: "running" | "asking" | "failed" | "finished";
             thread_id: string | null;
+            time_zone: string | null;
             to: "caller" | "user" | null;
         }[];
         kind: "asks";
@@ -11705,6 +11714,7 @@ export function createApiClient(config: ApiConfig): {
                 result: unknown;
                 status: "running" | "asking" | "failed" | "finished";
                 thread_id: string | null;
+                time_zone: string | null;
                 to: "caller" | "user" | null;
             }[];
             kind: "asks";
@@ -11747,9 +11757,11 @@ export function createApiClient(config: ApiConfig): {
     }[]>;
     readonly baseUrl: string;
     readonly constants: {
+        readonly BOOLEAN_WORDS: readonly ["Yes", "No"];
         readonly MEDIA_ID_PATTERN: "[A-Za-z0-9_-]{43}";
         readonly MEDIA_ROUTE_PREFIX: "/api/interactions/media/";
         readonly PERSON_KIND: "person";
+        readonly RADIO_OPTION_THRESHOLD: 5;
         readonly THREAD_KIND: "thread";
     };
     readonly request: <S extends Parameters<apiRequest>[2]>(path: string, schema: S, options?: Parameters<apiRequest>[3]) => Promise<output<S>>;
@@ -13028,6 +13040,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     sensitive: z.ZodBoolean;
     server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+    time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     timeout_at: z.ZodString;
     format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
     media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13171,6 +13184,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: string | null;
     sensitive: boolean;
     server_verified: boolean | null;
+    time_zone: string | null;
     timeout_at: string;
     media: ({
         readonly malformed: true;
@@ -13197,6 +13211,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: string | null;
     sensitive: boolean;
     server_verified: boolean | null;
+    time_zone: string | null;
     timeout_at: string;
     media: ({
         readonly malformed: true;
@@ -13266,6 +13281,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         sensitive: z.ZodBoolean;
         server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         timeout_at: z.ZodString;
         format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13409,6 +13425,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13435,6 +13452,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13534,6 +13552,7 @@ const interactionsPage: z.ZodObject<{
         recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         sensitive: z.ZodBoolean;
         server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         timeout_at: z.ZodString;
         format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13677,6 +13696,7 @@ const interactionsPage: z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13703,6 +13723,7 @@ const interactionsPage: z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -15739,6 +15760,7 @@ const parkedCallerAsk: z.ZodObject<{
         finished: "finished";
     }>;
     thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         caller: "caller";
         user: "user";
@@ -17582,6 +17604,7 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -17978,6 +18001,7 @@ const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -19129,9 +19153,11 @@ export type ServedConstants = typeof servedConstants;
 
 // @public
 export const servedConstants: {
+    readonly BOOLEAN_WORDS: readonly ["Yes", "No"];
     readonly MEDIA_ID_PATTERN: "[A-Za-z0-9_-]{43}";
     readonly MEDIA_ROUTE_PREFIX: "/api/interactions/media/";
     readonly PERSON_KIND: "person";
+    readonly RADIO_OPTION_THRESHOLD: 5;
     readonly THREAD_KIND: "thread";
 };
 
@@ -29593,6 +29619,7 @@ export const toolRunParkAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -29702,6 +29729,7 @@ export const toolRunRecord: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 finished: "finished";
             }>;
             thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
                 caller: "caller";
                 user: "user";
@@ -30082,6 +30110,7 @@ const visitOutcome: z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";

@@ -38,10 +38,17 @@ export interface ValidateOptions {
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
 }
 
+/**
+ * What each object of a value was filled with, before the fields left empty left it: the values
+ * its `visibleWhen` rules read. An object with no entry was filled as it is.
+ */
+export type FilledObjects = ReadonlyMap<object, Record<string, unknown>>;
+
 /** The invariants every per-node validator shares while walking one value tree. */
 interface ValidateCtx {
   /** The document root, for `$ref` resolution during re-classification. */
   readonly root: JsonSchema;
+  readonly filled: FilledObjects;
   /**
    * The path-keyed error bag every validator writes into. It has no prototype, so a
    * path that names a built-in object member (`toString`, `__proto__`) is an ordinary key.
@@ -92,7 +99,8 @@ function childCtx(ctx: ValidateCtx, path: string, name: string): ValidateCtx {
   return path === '' ? { ...ctx, field: name } : ctx;
 }
 
-function joinPath(path: string, key: string): string {
+/** The error path of the field `key` of the object at `path`, `''` the root. */
+export function joinPath(path: string, key: string): string {
   return path === '' ? key : `${path}.${key}`;
 }
 
@@ -170,6 +178,15 @@ function validateString(
   }
 }
 
+// The weekday names an `unavailableDates` entry may give, indexed by `Date.getUTCDay()`.
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/** Whether `unavailable` excludes the date: by its own `YYYY-MM-DD` or by its weekday's name. */
+function isUnavailableDay(unavailable: readonly string[], value: string): boolean {
+  const weekday = WEEKDAYS[new Date(value).getUTCDay()];
+  return unavailable.some((entry) => entry === value || entry.toLowerCase() === weekday);
+}
+
 /** The inclusive bound/unavailable-day violation on a date value, or `undefined`. */
 function dateConstraintError(date: DateConstraints, value: string): string | undefined {
   // `YYYY-MM-DD` strings compare lexicographically in chronological order, so the bounds
@@ -178,7 +195,7 @@ function dateConstraintError(date: DateConstraints, value: string): string | und
   if (!DATE_RE.test(value)) return undefined;
   if (date.min !== undefined && value < date.min) return `must be on or after ${date.min}`;
   if (date.max !== undefined && value > date.max) return `must be on or before ${date.max}`;
-  if (date.unavailable.includes(value)) return 'is not an available date';
+  if (isUnavailableDay(date.unavailable, value)) return 'is not an available date';
   return undefined;
 }
 
@@ -234,12 +251,13 @@ function validateObject(
     return;
   }
   const propMap = new Map(model.properties);
+  const filled = ctx.filled.get(value) ?? value;
   for (const [name, propSchema] of model.properties) {
     // A field hidden by its `visibleWhen` predicate is not part of the answer:
     // it is not required and not validated, and a value left on it is dropped by the
-    // server, not an error here. Evaluated on the current values, so a field that was
+    // server, not an error here. Evaluated on the values as filled, so a field that was
     // hidden by the predicate is skipped even if it still carries a stale value.
-    if (!isFieldVisible(propSchema, value)) continue;
+    if (!isFieldVisible(propSchema, filled)) continue;
     const childPath = joinPath(path, name);
     const childValue = ownValue(value, name);
     if (childValue === undefined) {
@@ -310,10 +328,11 @@ function validateDateRanges(
   ctx: ValidateCtx,
 ): void {
   const propMap = new Map(model.properties);
+  const filled = ctx.filled.get(value) ?? value;
   for (const [name, propSchema] of model.properties) {
-    if (!isFieldVisible(propSchema, value)) continue;
+    if (!isFieldVisible(propSchema, filled)) continue;
     const resolved = resolveRef(propSchema, ctx.root);
-    const start = rangeStartOf(resolved, propMap, value, ctx.root);
+    const start = rangeStartOf(resolved, propMap, value, ctx.root, filled);
     if (start === undefined) continue;
     if (resolved.format === 'date-time' && start.schema.format === 'date-time') continue;
     const endDate = writtenDate(resolved, ownValue(value, name));
@@ -622,11 +641,22 @@ export function validateAgainstSchema(
   value: unknown,
   options?: ValidateOptions,
 ): SchemaFormErrors {
+  return validateFilled(schema, value, new Map(), options);
+}
+
+/** {@link validateAgainstSchema} for a `value` whose objects were `filled` with more than they hold. */
+export function validateFilled(
+  schema: JsonSchema,
+  value: unknown,
+  filled: FilledObjects,
+  options?: ValidateOptions,
+): SchemaFormErrors {
   const errors = Object.create(null) as Record<string, string>;
   const shapeErrorFields = new Map<string, string>();
   const requiredFields = new Map<string, string>();
   walk(schema, value, '', {
     root: schema,
+    filled,
     errors,
     maxUploadBytes: options?.maxUploadBytes,
     field: undefined,
