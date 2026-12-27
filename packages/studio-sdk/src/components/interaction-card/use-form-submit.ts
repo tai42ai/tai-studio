@@ -1,6 +1,7 @@
 import type { FormReactions } from '@tai42/api-client';
 import { useState } from 'react';
 
+import type { FormAnswerCheck } from '../../schema-form/form-answer-check';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import type { VetAnswer } from './vet-answer';
 
@@ -16,7 +17,7 @@ export function useFormSubmit({
   value,
   reactions,
   vetAnswer,
-  validateWhole,
+  checkWhole,
   turnToError,
   onSubmitStart,
   onSubmit,
@@ -27,8 +28,8 @@ export function useFormSubmit({
   readonly value: unknown;
   readonly reactions: FormReactions;
   readonly vetAnswer: VetAnswer;
-  /** Judge an answer whole, show what is wrong with it, and report whether it is clean. */
-  readonly validateWhole: (answer: unknown, answerSchema: JsonSchema) => boolean;
+  /** Judge what is filled whole, show what is wrong with it, and give the answer to send. */
+  readonly checkWhole: (filled: unknown, answerSchema: JsonSchema) => FormAnswerCheck;
   /** Bring the first page with one of the errored fields into view. */
   readonly turnToError: (errors: SchemaFormErrors) => void;
   readonly onSubmitStart: () => void;
@@ -39,15 +40,17 @@ export function useFormSubmit({
   const [vetting, setVetting] = useState(false);
 
   const vetAndSend = async (): Promise<void> => {
-    if (!validateWhole(value, effectiveSchema)) return;
+    const filled = checkWhole(value, effectiveSchema);
+    if (Object.keys(filled.errors).length > 0) return;
     if (!reactions.submitted) {
-      onSubmit(value);
+      onSubmit(filled.answer);
       return;
     }
     const vetted = await vetAnswer({ kind: 'submitted' });
     if (vetted.outcome === 'refused') turnToError(vetted.errors);
     if (vetted.outcome !== 'passed') return;
-    if (validateWhole(vetted.answer, vetted.answerSchema)) onSubmit(vetted.answer);
+    const checked = checkWhole(vetted.answer, vetted.answerSchema);
+    if (Object.keys(checked.errors).length === 0) onSubmit(checked.answer);
   };
 
   const submit = async (): Promise<void> => {

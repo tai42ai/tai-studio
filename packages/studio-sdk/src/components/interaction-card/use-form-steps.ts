@@ -2,10 +2,9 @@ import type { FormPage, FormReactions } from '@tai42/api-client';
 import { useState } from 'react';
 
 import { errorPathField, firstPageWithError } from '../../schema-form/error-pages';
+import { checkFormAnswer } from '../../schema-form/form-answer-check';
 import { fieldNamesOf } from '../../schema-form/page-elements';
-import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
-import { validateAgainstSchema } from '../../schema-form/validate';
-import type { FormFieldWords } from './caller-words';
+import type { FieldWords, JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import type { VetAnswer } from './vet-answer';
 
 export interface FormSteps {
@@ -35,7 +34,7 @@ export function useFormSteps({
   readonly effectiveSchema: JsonSchema;
   readonly value: unknown;
   readonly reactions: FormReactions;
-  readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
+  readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
   readonly vetAnswer: VetAnswer;
   /** Show what a page's check found, in place of what the last one did. */
   readonly showErrors: (errors: SchemaFormErrors) => void;
@@ -58,7 +57,7 @@ export function useFormSteps({
     const formFields = pageFields.flatMap(({ fields }) => fields);
     const onPage = new Set<string | undefined>(fieldNamesOf(page.elements));
     const found = Object.fromEntries(
-      Object.entries(validateAgainstSchema(answerSchema, answer, { fieldWording })).filter(
+      Object.entries(checkFormAnswer(answerSchema, answer, { fieldWording }).errors).filter(
         ([path]) => onPage.has(errorPathField(path, formFields)),
       ),
     );

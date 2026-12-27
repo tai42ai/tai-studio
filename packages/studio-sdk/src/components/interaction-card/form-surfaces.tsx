@@ -1,37 +1,25 @@
 /**
  * How an open form draws: the whole form on one surface, or one page of a stepped form, each
- * with the choices of this send and the buttons that move the form on.
+ * with the buttons that move the form on.
  */
-import type { DisplayBlock, FormOption, FormPage, FormUpdate } from '@tai42/api-client';
+import type { DisplayBlock, FormPage, FormUpdate } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { pageElementRuns } from '../../schema-form/page-elements';
 import { schemaWithRangeFloors } from '../../schema-form/range-floor';
 import { SchemaForm } from '../../schema-form/SchemaForm';
-import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
+import type { FieldWords, JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { Button } from '../primitives';
 import { AnswerButton } from './answer-button';
-import type { FormFieldWords } from './caller-words';
 import { DisplayBlocks, ReviewReadback } from './form-display';
 import { FormStepStatus, ReactionErrorNotice, type ReactionFailure } from './form-lines';
-import {
-  answerStackStyle,
-  contextHeadingStyle,
-  contextListStyle,
-  formContextStyle,
-  heldFieldsStyle,
-  optionFieldStyle,
-  optionRowStyle,
-  optionValuesStyle,
-  stepNavStyle,
-} from './renderer-styles';
+import { answerStackStyle, heldFieldsStyle, stepNavStyle } from './renderer-styles';
 
-/** The single-form surface: the whole schema, the options legend, and Submit. */
+/** The single-form surface: the whole schema and Submit. */
 export function SinglePageForm({
   schema,
   value,
   errors,
-  options,
   fieldWording,
   submitLabel,
   updateFailedLabel,
@@ -44,8 +32,7 @@ export function SinglePageForm({
   readonly schema: JsonSchema;
   readonly value: unknown;
   readonly errors: SchemaFormErrors;
-  readonly options: Record<string, readonly FormOption[]>;
-  readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
+  readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
   readonly submitLabel: string | undefined;
   readonly updateFailedLabel: string | undefined;
   readonly reactionError: ReactionFailure | null;
@@ -69,7 +56,6 @@ export function SinglePageForm({
           fieldWording={fieldWording}
         />
       </fieldset>
-      <FormSendOptions options={options} />
       <div>
         {/* The terminal button carries the caller's `wording.form.submit`, else "Submit". */}
         <AnswerButton held={busy} pending={submitting} onPress={onSubmit}>
@@ -87,8 +73,8 @@ function primaryWord(page: FormPage, isLast: boolean): string {
 }
 
 /** The stepped surface: a step status, the page's elements in drawing order (each stretch
- *  of display blocks in its place among the input fields), a review page's readback, the
- *  options legend, and the Back / Next / Submit navigation. */
+ *  of display blocks in its place among the input fields), a review page's readback, and the
+ *  Back / Next / Submit navigation. */
 export function SteppedForm({
   pages,
   step,
@@ -98,7 +84,6 @@ export function SteppedForm({
   objectValue,
   value,
   errors,
-  options,
   reactionDisplay,
   backLabel,
   stepProgressLabel,
@@ -121,12 +106,11 @@ export function SteppedForm({
   readonly objectValue: Record<string, unknown>;
   readonly value: unknown;
   readonly errors: SchemaFormErrors;
-  readonly options: Record<string, readonly FormOption[]>;
   readonly reactionDisplay: FormUpdate['display'];
   readonly backLabel: string | undefined;
   readonly stepProgressLabel: string | undefined;
   readonly updateFailedLabel: string | undefined;
-  readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
+  readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
   readonly reactionError: ReactionFailure | null;
   /** A round trip of the form is in flight, or a field holds work its value does not carry
    *  yet, so nothing moves it on. */
@@ -172,7 +156,6 @@ export function SteppedForm({
           <ReviewReadback schema={schema} value={objectValue} fieldWording={fieldWording} />
         ) : null}
       </fieldset>
-      <FormSendOptions options={options} />
       <div style={stepNavStyle}>
         <div>
           {step > 0 ? (
@@ -241,51 +224,4 @@ function fieldsInputSchema(schema: JsonSchema, names: readonly string[]): JsonSc
   );
   const required = (schema.required ?? []).filter((name) => names.includes(name));
   return { ...schema, properties, required };
-}
-
-/**
- * One option as text. The re-optioned control shows the VALUE, so a labelled option
- * reads `label (value)` to make the value→label mapping legible; an unlabelled one (or
- * a label equal to the value) is just the value, never an empty choice. An option's
- * second line (`description`) is appended as ` — <description>`; a null or blank
- * description is absent and adds nothing.
- */
-function optionText(option: FormOption): string {
-  const label = typeof option.label === 'string' ? option.label.trim() : '';
-  const head = label !== '' && label !== option.value ? `${label} (${option.value})` : option.value;
-  const description = typeof option.description === 'string' ? option.description.trim() : '';
-  return description !== '' ? `${head} — ${description}` : head;
-}
-
-/**
- * The read-only "Options for this send" list: per field, the value→label mapping this
- * send offered — the control renders the values, so this block names what each means.
- * A field whose per-send list is empty is omitted; with no field carrying one the whole
- * block is absent. It reflects the CURRENT option set, so a reaction that replaces a
- * field's choices updates the legend too.
- */
-function FormSendOptions({
-  options,
-}: {
-  readonly options: Record<string, readonly FormOption[]>;
-}): ReactNode {
-  const fields = Object.entries(options).filter(([, list]) => list.length > 0);
-  if (fields.length === 0) return null;
-  return (
-    <section
-      style={formContextStyle}
-      data-testid="form-send-options"
-      aria-label="Options for this send"
-    >
-      <p style={contextHeadingStyle}>Options for this send</p>
-      <dl style={contextListStyle}>
-        {fields.map(([field, list]) => (
-          <div key={field} style={optionRowStyle}>
-            <dt style={optionFieldStyle}>{field}</dt>
-            <dd style={optionValuesStyle}>{list.map(optionText).join(', ')}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
 }

@@ -6,16 +6,10 @@ import { ExpressionFieldContext, type ExpressionFieldProps } from '../schema-for
 import { appendTjq, BindingJqField } from './BindingJqField';
 
 describe('appendTjq', () => {
-  it('inserts a tjq_<name>({…}) call, space-separated when the field is non-empty', () => {
+  it('inserts a tjq_<callName>({…}) call, space-separated when the field is non-empty', () => {
     expect(appendTjq('', 'current')).toBe('tjq_current({})');
-    expect(appendTjq('.a +', 'tally.bump')).toBe('.a + tjq_tally__bump({})');
+    expect(appendTjq('.a +', 'tally__current')).toBe('.a + tjq_tally__current({})');
     expect(appendTjq('  .a  ', 'x')).toBe('.a tjq_x({})');
-  });
-
-  it('inserts the call under a host-given name', () => {
-    expect(appendTjq('.a +', 'current', 'counters__tally__current')).toBe(
-      '.a + tjq_counters__tally__current({})',
-    );
   });
 });
 
@@ -92,8 +86,8 @@ describe('BindingJqField', () => {
         value=".a"
         onChange={onChange}
         suggestions={[
-          { ref: 'current', purpose: 'input', description: 'the head' },
-          { ref: 'tally.bump', purpose: 'update' },
+          { ref: 'current', purpose: 'input', description: 'the head', callName: 'current' },
+          { ref: 'tally.bump', purpose: 'update', callName: 'tally__bump' },
         ]}
       />,
     );
@@ -117,7 +111,7 @@ describe('BindingJqField', () => {
         label="Subject"
         value=""
         onChange={vi.fn()}
-        suggestions={[{ ref: 'tally.bump', purpose: 'update' }]}
+        suggestions={[{ ref: 'tally.bump', purpose: 'update', callName: 'tally__bump' }]}
       />,
     );
     expect(

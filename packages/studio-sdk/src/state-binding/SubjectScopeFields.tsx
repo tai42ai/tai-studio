@@ -8,7 +8,6 @@
 import type { TemplatedText } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
-import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import type { TemplatedTextCatalog } from './types';
 
@@ -17,7 +16,6 @@ export interface SubjectScopeFieldsProps {
   readonly scopeExpr: TemplatedText | null;
   readonly onSubjectChange: (value: TemplatedText | null) => void;
   readonly onScopeChange: (value: TemplatedText | null) => void;
-  readonly suggestions?: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
 }
 
@@ -26,7 +24,6 @@ export function SubjectScopeFields({
   scopeExpr,
   onSubjectChange,
   onScopeChange,
-  suggestions,
   templates,
 }: SubjectScopeFieldsProps): ReactNode {
   return (
@@ -35,7 +32,6 @@ export function SubjectScopeFields({
         label="Subject"
         description="Optional. The record key this binding reads and updates: a key string, or a full subject object. Left empty, the run's context supplies the record, such as a conversation turn's own conversation."
         value={subjectExpr}
-        suggestions={suggestions}
         templates={templates}
         placeholder=".subject_id"
         onChange={onSubjectChange}
@@ -44,7 +40,6 @@ export function SubjectScopeFields({
         label="Scope"
         description="Optional. A jq condition; when it is false this state is skipped for the run."
         value={scopeExpr}
-        suggestions={suggestions}
         templates={templates}
         onChange={onScopeChange}
       />

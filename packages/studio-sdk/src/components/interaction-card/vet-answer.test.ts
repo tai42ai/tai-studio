@@ -65,8 +65,8 @@ describe('answerVetting', () => {
       answerSchema: {
         type: 'object',
         properties: {
-          colour: { type: 'string', enum: ['blue'] },
-          size: { type: 'string', enum: ['s', 'm'] },
+          colour: { type: 'string', oneOf: [{ const: 'blue' }] },
+          size: { type: 'string', oneOf: [{ const: 's' }, { const: 'm' }] },
           note: { type: 'string' },
         },
       },

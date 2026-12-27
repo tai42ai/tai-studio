@@ -93,10 +93,22 @@ export interface ControlRefProps<T> {
 export type TextInputProps = InputHTMLAttributes<HTMLInputElement> &
   ControlRefProps<HTMLInputElement>;
 
+// The types whose value sets the direction under `dir="auto"`; every other type would be
+// forced left to right by it instead of following the page around it.
+const TEXT_TYPES: ReadonlySet<string> = new Set([
+  'text',
+  'search',
+  'tel',
+  'url',
+  'email',
+  'password',
+]);
+
 export function TextInput({ className, type = 'text', ...props }: TextInputProps) {
   const field = useFieldControl();
   return (
     <input
+      dir={TEXT_TYPES.has(type) ? 'auto' : undefined}
       {...props}
       {...wireToField(field, props)}
       type={type}
@@ -127,6 +139,7 @@ export function Textarea({
   const { maxRows: _maxRows, ...attributes } = props;
   return (
     <textarea
+      dir="auto"
       {...attributes}
       {...wireToField(field, attributes)}
       rows={rows}
@@ -159,6 +172,7 @@ function GrowingTextarea({
         {`${props.value}\n`}
       </div>
       <textarea
+        dir="auto"
         {...props}
         {...wireToField(field, props)}
         rows={rows}

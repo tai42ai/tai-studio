@@ -114,37 +114,41 @@ export function RadioGroup({
       disabled={disabled}
       name={name}
       orientation={orientation}
+      asChild
     >
-      {options.map((option) => {
-        if (variant === 'segmented') {
+      {/* Radix writes `ltr` where no direction is given; unset, it is inherited. */}
+      <div dir={undefined}>
+        {options.map((option) => {
+          if (variant === 'segmented') {
+            return (
+              <RadixRadioGroup.Item
+                key={option.value}
+                className="tai-segment"
+                value={option.value}
+                disabled={option.disabled}
+              >
+                {option.icon}
+                <OptionLabel option={option} />
+              </RadixRadioGroup.Item>
+            );
+          }
+          const itemId = `${baseId}-${option.value}`;
           return (
-            <RadixRadioGroup.Item
-              key={option.value}
-              className="tai-segment"
-              value={option.value}
-              disabled={option.disabled}
-            >
+            <label key={option.value} htmlFor={itemId} className="tai-choice">
+              <RadixRadioGroup.Item
+                id={itemId}
+                className="tai-radio"
+                value={option.value}
+                disabled={option.disabled}
+              >
+                <RadixRadioGroup.Indicator className="tai-radio-indicator" />
+              </RadixRadioGroup.Item>
               {option.icon}
               <OptionLabel option={option} />
-            </RadixRadioGroup.Item>
+            </label>
           );
-        }
-        const itemId = `${baseId}-${option.value}`;
-        return (
-          <label key={option.value} htmlFor={itemId} className="tai-choice">
-            <RadixRadioGroup.Item
-              id={itemId}
-              className="tai-radio"
-              value={option.value}
-              disabled={option.disabled}
-            >
-              <RadixRadioGroup.Indicator className="tai-radio-indicator" />
-            </RadixRadioGroup.Item>
-            {option.icon}
-            <OptionLabel option={option} />
-          </label>
-        );
-      })}
+        })}
+      </div>
     </RadixRadioGroup.Root>
   );
 

@@ -305,7 +305,7 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
   'packages/features/states/src/DeclarationReadout.tsx':
     'The subject kinds, the default kind and the retention as plain text — no control, and each Field is marked group; the schema stands in a Field of its own around BaseSchema.',
   'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
-    'RadioGroup at or below RADIO_MAX_OPTIONS, Select above — group is branch-conditional.',
+    'RadioGroup at or below RADIO_OPTION_THRESHOLD, Select above — group is branch-conditional.',
   'packages/studio-sdk/src/components/named-list-picker.tsx':
     'ErrorState on a failed read, else a Select while one renders beside the MutedLine notes — group is branch-conditional.',
   'packages/studio-sdk/src/components/reveal-input.tsx':

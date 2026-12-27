@@ -146,18 +146,6 @@ describe('SchemaForm — string formats', () => {
     expect(emitted()).toBe('{"at":"09:30"}');
   });
 
-  it('renders a `format: date-time` string as a text box (datetime-local cannot post an RFC 3339 offset)', () => {
-    const schema: JsonSchema = {
-      type: 'object',
-      properties: { ts: { type: 'string', format: 'date-time', title: 'Timestamp' } },
-    };
-    render(<Harness schema={schema} initial={{}} />);
-    const input = screen.getByRole('textbox', { name: 'Timestamp' });
-    expect(input).toHaveAttribute('type', 'text');
-    fireEvent.change(input, { target: { value: '2024-05-01T09:30:00Z' } });
-    expect(emitted()).toBe('{"ts":"2024-05-01T09:30:00Z"}');
-  });
-
   it('keeps the native email and url controls for their formats', () => {
     const schema: JsonSchema = {
       type: 'object',

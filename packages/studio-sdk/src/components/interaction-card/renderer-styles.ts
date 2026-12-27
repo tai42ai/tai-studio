@@ -64,8 +64,7 @@ export const malformedStyle: CSSProperties = {
   gap: 'var(--tai-space-2)',
 };
 
-// A read-only context block beside the form (the per-send options): a small
-// heading over a muted list, distinct from the answer controls.
+// A block that stands apart from the answer controls under a small heading.
 export const formContextStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
@@ -77,31 +76,6 @@ export const contextHeadingStyle: CSSProperties = {
   fontSize: 'var(--tai-text-sm)',
   fontWeight: 600,
   color: 'var(--tai-color-text)',
-};
-
-export const contextListStyle: CSSProperties = {
-  margin: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-1)',
-  fontSize: 'var(--tai-text-sm)',
-  color: 'var(--tai-color-text-muted)',
-};
-
-export const optionRowStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 'var(--tai-space-2)',
-};
-
-export const optionFieldStyle: CSSProperties = {
-  margin: 0,
-  fontFamily: 'var(--tai-font-mono)',
-  color: 'var(--tai-color-text)',
-};
-
-export const optionValuesStyle: CSSProperties = {
-  margin: 0,
 };
 
 // A page's ordered display-only blocks (headings/body/images) stacked above its fields.

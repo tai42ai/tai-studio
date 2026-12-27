@@ -3297,9 +3297,14 @@
     }
   },
   "constants": {
+    "BOOLEAN_WORDS": [
+      "Yes",
+      "No"
+    ],
     "MEDIA_ID_PATTERN": "[A-Za-z0-9_-]{43}",
     "MEDIA_ROUTE_PREFIX": "/api/interactions/media/",
     "PERSON_KIND": "person",
+    "RADIO_OPTION_THRESHOLD": 5,
     "THREAD_KIND": "thread"
   },
   "contract_version": "42.0.0",

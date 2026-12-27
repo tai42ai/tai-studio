@@ -14,11 +14,10 @@ import type { DisplayBlock, FormUpdate } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { fieldDrawingOrder } from '../../schema-form/page-elements';
-import type { JsonSchema } from '../../schema-form/types';
+import type { FieldWords, JsonSchema } from '../../schema-form/types';
 import { formatReadbackValue, slotValueText } from '../../schema-form/value-text';
 import { isFieldVisible } from '../../schema-form/visibility';
 import { MediaImage } from '../served-media';
-import type { FormFieldWords } from './caller-words';
 import {
   displayBodyStyle,
   displayHeadingStyle,
@@ -110,9 +109,9 @@ function slotEntry(display: FormUpdate['display'], slot: string | null): SlotVal
 
 /**
  * A review step's generic readback: each visible top-level field's label and the value
- * entered for it, in drawing order (each `timeOf` time right after its date). A field hidden
- * by its `visibleWhen` predicate is absent from the readback, since it is absent from the
- * answer the consumer receives. A yes/no value reads in the field's own `trueLabel` /
+ * entered for it (a choice by its name), in drawing order (each `timeOf` time right after its
+ * date). A field hidden by its `visibleWhen` predicate is absent from the readback, since it
+ * is absent from the answer the consumer receives. A yes/no value reads in the field's own `trueLabel` /
  * `falseLabel` words, else "Yes" / "No".
  */
 export function ReviewReadback({
@@ -122,7 +121,7 @@ export function ReviewReadback({
 }: {
   readonly schema: JsonSchema;
   readonly value: Record<string, unknown>;
-  readonly fieldWording: Readonly<Record<string, FormFieldWords>> | undefined;
+  readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
 }): ReactNode {
   const properties = schema.properties ?? {};
   const rows = fieldDrawingOrder(Object.keys(properties), properties)
@@ -141,6 +140,7 @@ export function ReviewReadback({
               fieldWording !== undefined && Object.hasOwn(fieldWording, name)
                 ? fieldWording[name]
                 : undefined,
+              prop,
             )}
           </dd>
         </div>

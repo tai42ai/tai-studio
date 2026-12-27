@@ -481,6 +481,16 @@ describe('InteractionCard — malformed blocks', () => {
   });
 
   it.each([
+    ['radios', 5, { radio: 5, combobox: 0 }],
+    ['a dropdown', 6, { radio: 0, combobox: 1 }],
+  ])('draws a select question as %s at %i choices', (_, count, drawn) => {
+    const options = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, count);
+    renderCard(question({ answer_format: 'select', format_payload: { options } }));
+    expect(screen.queryAllByRole('radio')).toHaveLength(drawn.radio);
+    expect(screen.queryAllByRole('combobox')).toHaveLength(drawn.combobox);
+  });
+
+  it.each([
     ['no list', 'not-an-array'],
     ['a list that is not all text', ['red', 3]],
   ])('shows the notice in place of a select whose options are %s', (_, options) => {
@@ -515,7 +525,7 @@ describe("InteractionCard — the sender's words", () => {
     renderCard(
       question({
         answer_format: 'select',
-        format_payload: { options: ['red', 'green', 'blue', 'black'] },
+        format_payload: { options: ['red', 'green', 'blue', 'black', 'white', 'grey'] },
         wording: { choice: { label: 'Pick your colour' }, answer: { submit: 'Send pick' } },
       }),
     );

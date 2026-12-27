@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 
 import { Field } from '../components/field';
 import { TextInput } from '../components/inputs';
+import { filledText } from './resolve';
 import type { JsonSchema } from './types';
 
 /** A START/END pair drawable as one range control, resolved off a page's properties. */
@@ -101,7 +102,7 @@ export function dateRangePairs(
 
 /** The field's own `title`, else its property name. */
 function titleOf(schema: JsonSchema, name: string): string {
-  return typeof schema.title === 'string' && schema.title.length > 0 ? schema.title : name;
+  return filledText(schema.title) ?? name;
 }
 
 /**
@@ -128,11 +129,7 @@ function RangeEnd({
   const current = typeof value === 'string' ? value : '';
   return (
     <div className="tai-stack tai-stack-3">
-      <Field
-        label={heading}
-        description={typeof schema.description === 'string' ? schema.description : undefined}
-        error={error}
-      >
+      <Field label={heading} description={filledText(schema.description)} error={error}>
         <TextInput
           type="date"
           // The native control enforces its inclusive bounds; the validator enforces

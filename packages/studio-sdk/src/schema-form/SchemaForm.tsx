@@ -102,13 +102,14 @@ export interface SchemaFormProps {
   readonly expressionField?: ExpressionFieldComponent;
   /**
    * Optional. Per-field words, keyed by the root object's property name. A top-level
-   * `enum` field that draws as a select shows its entry's `choiceLabel` as the select
+   * choice field that draws as a select shows its entry's `choiceLabel` as the select
    * placeholder (in place of the default `Select…`); a top-level list field draws its
    * entry's `addItem`, `removeItem`, `itemLabel` (`{n}` the item's number) and `noItems`
    * (in place of `Add item`, `Remove`, `Item {n}` and `No items`). Nested fields and
    * other controls are unaffected, and a field with no entry draws the defaults. The
-   * entry's `invalid` and `required` sentences are not read here: pass the same record
-   * to `validateAgainstSchema` as `fieldWording`, and the errors it returns carry them.
+   * entry's `invalid` sentence is told of a date and time typed in part; every other error's
+   * sentence, `invalid` or `required`, is not read here: pass the same record to
+   * `validateAgainstSchema` as `fieldWording`, and the errors it returns carry them.
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
 }
@@ -136,7 +137,7 @@ export function SchemaForm({
     <CompletionProviderContext.Provider value={completionProvider}>
       <MaxUploadBytesContext.Provider value={maxUploadBytes}>
         <ExpressionFieldContext.Provider value={expressionField ?? ambientExpressionField}>
-          <div className={stackClass} data-testid={idPrefix}>
+          <div dir="auto" className={stackClass} data-testid={idPrefix}>
             <FieldNode
               schema={schema}
               root={schema}

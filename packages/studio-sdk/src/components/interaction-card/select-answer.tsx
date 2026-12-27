@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { isTextList } from '../../guards';
+import { RADIO_OPTION_THRESHOLD } from '../../radio-option-threshold';
 import { Field } from '../field';
 import { RadioGroup } from '../radio-group';
 import { Select } from '../select';
@@ -10,9 +11,6 @@ import type { AnswerRendererProps } from './answer-renderer-props';
 import { nonBlankString, wordingOf } from './caller-words';
 import { MalformedPayload } from './malformed-payload';
 import { answerStackStyle } from './renderer-styles';
-
-/** At most this many `select` options render as radios; more fall back to a Select. */
-const RADIO_MAX_OPTIONS = 3;
 
 export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {
   // `''` = nothing chosen yet; the control stays CONTROLLED from first render.
@@ -35,7 +33,7 @@ export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererP
 
   const items = options.map((option) => ({ value: option, label: option }));
   const control =
-    options.length <= RADIO_MAX_OPTIONS ? (
+    options.length <= RADIO_OPTION_THRESHOLD ? (
       <RadioGroup options={items} value={choice} onValueChange={setChoice} disabled={pending} />
     ) : (
       <Select
@@ -51,7 +49,7 @@ export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererP
     <div style={answerStackStyle}>
       {/* A RadioGroup is a group, so the Field label carries no `for`; a Select
           renders a labelable trigger, so there it still does. */}
-      <Field label={fieldLabel} group={options.length <= RADIO_MAX_OPTIONS}>
+      <Field label={fieldLabel} group={options.length <= RADIO_OPTION_THRESHOLD}>
         {control}
       </Field>
       <div>
