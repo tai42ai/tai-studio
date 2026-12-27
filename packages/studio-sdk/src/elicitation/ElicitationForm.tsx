@@ -9,6 +9,10 @@
  * answer. A decline/cancel is not modeled here (the platform bridge is
  * accept-or-raise); the optional `onCancel` is a UI affordance, not an MCP
  * decline round-trip. Reusable by any feature that must answer an elicit.
+ *
+ * One form answers one question: it keeps what was typed for as long as it is mounted,
+ * whatever `schema` it is handed next. A host that shows another question in the same place
+ * gives the form a `key` naming that question.
  */
 import type { ReactNode } from 'react';
 import { useState } from 'react';

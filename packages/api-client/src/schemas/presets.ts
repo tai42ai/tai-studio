@@ -39,6 +39,11 @@ export type PresetDetail = z.infer<typeof presetDetail>;
 export const presetVersion = openapi.documentVersion.extend({ body: presetBody });
 export type PresetVersion = z.infer<typeof presetVersion>;
 
+/** `POST /api/presets/{name}/versions` — the saved version, with the `notes` the save answered. */
+export const presetVersionSaved = presetVersion.extend({
+  notes: openapi.presetVersionSaveResult.shape.notes,
+});
+
 export const presetVersionList = z.array(presetVersion);
 
 /** `POST /api/presets/{name}/rollback` — the re-pointed active version. */

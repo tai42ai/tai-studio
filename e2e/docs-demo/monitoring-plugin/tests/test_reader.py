@@ -124,6 +124,18 @@ def test_get_trace_found_and_absent() -> None:
         asyncio.run(reader.get_trace("does-not-exist"))
 
 
+def test_a_trace_read_without_payloads_differs_in_them_alone() -> None:
+    reader = _reader()
+    full = asyncio.run(reader.get_trace("docs-demo-001"))
+    assert any(o.input is not None for o in full.observations)
+    none = {"input": None, "output": None}
+    expected = full.model_copy(
+        update={**none, "observations": [o.model_copy(update=none) for o in full.observations]}, deep=True
+    )
+    assert asyncio.run(reader.get_trace("docs-demo-001", with_payloads=False)) == expected
+    assert any(o.input is not None for o in asyncio.run(reader.get_trace("docs-demo-001")).observations)
+
+
 def test_list_spans_in_window() -> None:
     reader = _reader()
     spans = asyncio.run(reader.list_spans_in_window(FROM, TO))

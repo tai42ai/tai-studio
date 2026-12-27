@@ -1,15 +1,25 @@
 /**
- * Pure model for the route-mounting install flow: the env value/secret split, the
- * per-var secret band derivation, and the install/update body assembly.
+ * Pure model for the install / update window: the env value/secret split and the body
+ * assembly.
  */
-import type { MarketplaceInstallPreview } from '@tai42/api-client';
 
-/** The install/update body fields the mount form contributes. */
-export interface InstallExtras {
+/** What a version with routes adds to the body. */
+export interface RouteChoices {
   route_mounts: Record<string, string>;
   accept_public_routes: boolean;
+}
+
+/** The install/update body fields the window contributes. */
+export interface InstallExtras extends Partial<RouteChoices> {
+  /** The version the preview resolved, so the one written is the one shown. */
+  version: string;
   env?: Record<string, string>;
   secret_keys?: string[];
+}
+
+/** The plugin as an install names it: its ref, then the version where one is known. */
+export function versionedRef(refValue: string, version: string | null): string {
+  return version === null ? refValue : `${refValue} v${version}`;
 }
 
 /**
@@ -40,57 +50,22 @@ export function collectEnv(
 }
 
 /**
- * The effective per-var secret band for the vars to collect: the SERVER's per-var
- * `required_env[].secret` from the preview (the authority), OR the caller-supplied
- * `requiredEnvSecret`, OR an operator override.
- */
-export function deriveEnvSecretMap(
-  envToCollect: readonly string[],
-  preview: MarketplaceInstallPreview | undefined,
-  requiredEnvSecret: Record<string, boolean> | undefined,
-  envSecretOverride: Record<string, boolean>,
-): Record<string, boolean> {
-  const previewEnvSecret: Record<string, boolean> = {};
-  for (const req of preview?.required_env ?? []) previewEnvSecret[req.name] = req.secret;
-  return Object.fromEntries(
-    envToCollect.map((name) => [
-      name,
-      previewEnvSecret[name] === true ||
-        requiredEnvSecret?.[name] === true ||
-        envSecretOverride[name] === true,
-    ]),
-  );
-}
-
-/**
- * Assemble the install/update body. INSTALL sends every base (declared default is
- * correct). UPDATE sends ONLY the items whose base changed from its current stored
- * base — omitted items are preserved by the server's stored-mount precedence, so a
- * plugin installed at a non-default base is never reset to default on an edit-free
- * update. Collected env is attached only when at least one value was filled.
+ * Assemble the install/update body. `routes` is `null` for a version that carries none, whose
+ * body names neither bases nor an acceptance. Collected env is attached only when at least one
+ * value was filled.
  */
 export function buildInstallExtras(
-  verb: 'Install' | 'Update',
-  bases: Record<string, string>,
-  seededBases: Record<string, string>,
-  accepted: boolean,
+  version: string,
+  routes: RouteChoices | null,
   envToCollect: readonly string[],
   envValues: Record<string, string>,
   envSecretMap: Record<string, boolean>,
 ): InstallExtras {
-  const route_mounts =
-    verb === 'Update'
-      ? Object.fromEntries(
-          Object.entries(bases).filter(([name, base]) => base !== seededBases[name]),
-        )
-      : bases;
-  const extras: InstallExtras = { route_mounts, accept_public_routes: accepted };
-  if (envToCollect.length > 0) {
-    const { env, secretKeys } = collectEnv(envToCollect, envValues, envSecretMap);
-    if (Object.keys(env).length > 0) {
-      extras.env = env;
-      extras.secret_keys = secretKeys;
-    }
+  const extras: InstallExtras = { version, ...routes };
+  const { env, secretKeys } = collectEnv(envToCollect, envValues, envSecretMap);
+  if (Object.keys(env).length > 0) {
+    extras.env = env;
+    extras.secret_keys = secretKeys;
   }
   return extras;
 }

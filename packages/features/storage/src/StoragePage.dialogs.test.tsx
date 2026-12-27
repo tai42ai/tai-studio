@@ -1,15 +1,21 @@
 /** Page-level tests for the Storage surface: upload (text + files), the detail's
  * download, and the delete / delete-directory confirms with their invalidations. */
-import { type ApiClient, ApiError, ApiUnauthorizedError } from '@tai42/api-client';
+import { type ApiClient, ApiError, apiRoutes, ApiUnauthorizedError } from '@tai42/api-client';
 import { type RouteSearch } from '@tai42/studio-sdk';
-import { cancelDialog, heldWrite } from '@tai42/test-support';
+import { cancelDialog, heldWrite, settleReads } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StoragePage } from './StoragePage';
-import { fullProjection, renderWithProviders, storedFile, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  renderWithProviders,
+  scopedProjection,
+  storedFile,
+  type StubApiClient,
+} from './test-utils';
 import { UploadDialog } from './UploadDialog';
 
 const downloadBlob = vi.hoisted(() => vi.fn());
@@ -203,7 +209,7 @@ describe('StoragePage', () => {
       const upload = vi.fn().mockRejectedValue(new ApiUnauthorizedError());
       const onClose = vi.fn();
       renderWithProviders(
-        <UploadDialog door={door} existingIds={[]} onFailed={vi.fn()} onClose={onClose} />,
+        <UploadDialog door={door} storedNames={[]} onFailed={vi.fn()} onClose={onClose} />,
         {
           client: stubClient({ uploadStorageResource: upload, uploadTemplate: upload }),
         },
@@ -664,6 +670,221 @@ describe('StoragePage — a write that ends after its dialog was cancelled', () 
         'Could not upload 2 files: x.txt: the store is read-only; y.txt: too large',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Storage read through the storage door and written through the templates door', () => {
+  const admitted = [
+    apiRoutes.get_api_storage_resources,
+    apiRoutes.post_api_upload_template,
+    apiRoutes.post_api_delete_template,
+    apiRoutes.post_api_delete_template_dir,
+  ];
+
+  /** The page over a list that holds `before` until a write, then `after`. */
+  function openPage(before: string[], after: string[], search: RouteSearch<'storage'> = {}) {
+    let held = before;
+    const write = () => {
+      held = after;
+      return Promise.resolve({} as never);
+    };
+    renderWithProviders(<StoragePage search={search} />, {
+      client: stubClient({
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        listStorageResources: vi.fn(() =>
+          Promise.resolve({ resources: held.map((id) => storedFile(id)) }),
+        ),
+        readStorageResource: vi.fn((id: string) => Promise.resolve(textEntry(id))),
+        uploadTemplate: vi.fn(write),
+        deleteTemplate: vi.fn(write),
+        deleteTemplateDir: vi.fn(write),
+      }),
+      projection: scopedProjection(admitted.map(({ method, path }) => [method, path] as const)),
+    });
+    return userEvent.setup();
+  }
+
+  it('shows an uploaded file in the list', async () => {
+    const user = openPage(['a.txt'], ['a.txt', 'b.txt']);
+    await screen.findByRole('link', { name: 'Open a.txt' });
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText('Resource id'), 'b.txt');
+    await user.type(dialog.getByLabelText('Text content'), 'x');
+    await user.click(dialog.getByRole('button', { name: 'Upload' }));
+    expect(await screen.findByRole('link', { name: 'Open b.txt' })).toBeInTheDocument();
+  });
+
+  it('drops a deleted file from the list', async () => {
+    const user = openPage(['a.txt', 'b.txt'], ['b.txt'], { id: 'a.txt' });
+    await user.click(await screen.findByRole('button', { name: 'Delete a.txt' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('link', { name: 'Open a.txt' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Open b.txt' })).toBeInTheDocument();
+  });
+
+  it('drops the files of a deleted directory from the list', async () => {
+    const user = openPage(['d/a.txt', 'b.txt'], ['b.txt']);
+    await user.click(await screen.findByRole('button', { name: 'Delete files under d' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete files' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'd' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('link', { name: 'Open b.txt' })).toBeInTheDocument();
+  });
+});
+
+describe('a directory delete beside an open file', () => {
+  it('leaves a file outside the directory, and what is typed there, as it is', async () => {
+    const user = userEvent.setup();
+    const readStorageResource = vi.fn((id: string) => Promise.resolve(textEntry(id)));
+    renderWithProviders(<StoragePage search={{ id: 'reports.txt' }} />, {
+      client: stubClient({
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        listStorageResources: vi
+          .fn()
+          .mockResolvedValueOnce({
+            resources: [storedFile('reports.txt'), storedFile('reports/x.csv')],
+          })
+          .mockResolvedValue({ resources: [storedFile('reports.txt')] }),
+        readStorageResource,
+        deleteStorageDir: vi.fn().mockResolvedValue({ dir: 'reports', deleted: true }),
+      }),
+    });
+    const args = await screen.findByLabelText('Keyword arguments (JSON)');
+    await user.clear(args);
+    await user.type(args, '7');
+    await user.click(screen.getByRole('button', { name: 'Delete files under reports' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete files' }),
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'reports' })).not.toBeInTheDocument();
+    });
+    await settleReads();
+    expect(screen.getByLabelText('Keyword arguments (JSON)')).toBe(args);
+    expect(args).toHaveValue('7');
+    expect(readStorageResource).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a batch of files whose stored names are not read', () => {
+  const UNCHECKED =
+    'The stored names could not be checked. A file whose id is already stored is overwritten.';
+
+  async function chooseFile(overrides: StubApiClient, projection = fullProjection()) {
+    const user = userEvent.setup();
+    const upload = vi.fn().mockResolvedValue({ stored: true });
+    renderWithProviders(<StoragePage search={{}} />, {
+      client: stubClient({
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        uploadStorageResource: upload,
+        ...overrides,
+      }),
+      projection,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Upload' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('radio', { name: 'Files' }));
+    await user.upload(dialog.getByLabelText('Choose files'), new File(['abc'], 'a.txt'));
+    return { user, dialog, upload, submit: dialog.getByRole('button', { name: 'Upload' }) };
+  }
+
+  it('waits while the list is on its way', async () => {
+    const { user, dialog, upload, submit } = await chooseFile({
+      listStorageResources: vi.fn(() => new Promise<never>(() => undefined)),
+    });
+    expect(
+      dialog.getByText('Checking the stored names. The upload waits for them.'),
+    ).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('goes on, unchecked and said so, where the list failed', async () => {
+    const { user, dialog, upload, submit } = await chooseFile({
+      listStorageResources: vi.fn().mockRejectedValue(new ApiError('the list is down', 503)),
+    });
+    expect(await dialog.findByText(UNCHECKED)).toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('goes on, unchecked and said so, where no list is granted', async () => {
+    const { method, path } = apiRoutes.post_api_storage_resources;
+    const { user, dialog, upload, submit } = await chooseFile(
+      {},
+      scopedProjection([[method, path]]),
+    );
+    expect(dialog.getByText(UNCHECKED)).toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() => {
+      expect(upload).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe('a second batch while the list is read again after the first', () => {
+  async function secondBatch(reread: () => Promise<never>) {
+    const user = userEvent.setup();
+    const upload = vi.fn().mockResolvedValue({ stored: true });
+    renderWithProviders(<StoragePage search={{}} />, {
+      client: stubClient({
+        getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+        listStorageResources: vi
+          .fn()
+          .mockResolvedValueOnce({ resources: [] })
+          .mockImplementation(reread),
+        uploadStorageResource: upload,
+      }),
+    });
+    await screen.findByText('No resources');
+    const choose = async () => {
+      await user.click(screen.getByRole('button', { name: 'Upload' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await user.click(dialog.getByRole('radio', { name: 'Files' }));
+      await user.upload(dialog.getByLabelText('Choose files'), new File(['abc'], 'a.txt'));
+      return dialog;
+    };
+    const first = await choose();
+    await user.click(first.getByRole('button', { name: 'Upload' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    return { upload, dialog: await choose() };
+  }
+
+  it('waits for the list', async () => {
+    const { upload, dialog } = await secondBatch(() => new Promise<never>(() => undefined));
+    expect(
+      dialog.getByText('Checking the stored names. The upload waits for them.'),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Upload' })).toBeDisabled();
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that it overwrites where the list could not be read again', async () => {
+    const { dialog } = await secondBatch(() =>
+      Promise.reject(new ApiError('the list is down', 503)),
+    );
+    expect(
+      await dialog.findByText(
+        'The stored names could not be checked. A file whose id is already stored is overwritten.',
+      ),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Upload' })).toBeEnabled();
   });
 });
 

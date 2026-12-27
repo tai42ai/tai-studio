@@ -161,6 +161,7 @@ export function heldWrite(): HeldWrite {
 export const unheldLineEnds = {
   opened: (): void => undefined,
   failed: (): void => undefined,
+  noted: (): void => undefined,
 };
 
 /** The answer of a change that landed with its completion owed, saying `message`. */

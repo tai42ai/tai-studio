@@ -56,9 +56,9 @@ export interface QuestionCardsProps {
 }
 
 export function QuestionCards({ questions, titleRef }: QuestionCardsProps): ReactNode {
-  const { cards, firstRead, read, notLive, frameError } = questions;
+  const { cards, read, notLive, frameError } = questions;
   useRegisterRefreshableRead(read);
-  const report = useAppearanceFocus({ titleRef, firstRead });
+  const report = useAppearanceFocus({ titleRef });
   const empty =
     cards.length === 0 && !read.isLoadingError && notLive === null && frameError === null;
   return (

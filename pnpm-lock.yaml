@@ -270,8 +270,8 @@ importers:
         specifier: ^1.64.1
         version: 1.66.1
       '@tai42/e2e-playwright-target':
-        specifier: ^1.0.0
-        version: 1.0.0(@playwright/test@1.66.1)
+        specifier: ^2.0.0
+        version: 2.0.0(@playwright/test@1.66.1)
       '@tanstack/react-router':
         specifier: ^1.170.42
         version: 1.170.42(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2219,8 +2219,8 @@ packages:
     resolution: {integrity: sha512-hUnKANoseowG3nbyzi8nZx7L46T8bMZj0BLbbzEHUDwDrIsUHDXN2r7SwMODvh/52oHE0R0zr49MGfmpyxdgSg==}
     engines: {node: '>=20.9.0'}
 
-  '@tai42/e2e-playwright-target@1.0.0':
-    resolution: {integrity: sha512-C5fJfItgWJMgZxMpSvxrEW06T9eTKmhl4dw7op2bPJE0KJzvvRdEHcqx522Bs09NbYryMYy1BPy6RCn84ZSakw==}
+  '@tai42/e2e-playwright-target@2.0.0':
+    resolution: {integrity: sha512-iRkoXdeklz1U2p/zRtpXwjAupL3dnrU6QuMy0K1SrQTJq+uU/rbqDna6zoeXuna4nmm1H4kqUu88MD8GvgwQ/A==}
     engines: {node: '>=22'}
     peerDependencies:
       '@playwright/test': '>=1.62.0'
@@ -5493,7 +5493,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@tai42/e2e-playwright-target@1.0.0(@playwright/test@1.66.1)':
+  '@tai42/e2e-playwright-target@2.0.0(@playwright/test@1.66.1)':
     dependencies:
       '@playwright/test': 1.66.1
       yaml: 2.9.1

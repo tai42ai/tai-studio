@@ -205,6 +205,30 @@ describe('modal focus return without a trigger', () => {
     expect(list).not.toHaveAttribute('tabindex');
   });
 
+  it('keeps the fallback focused through a switch of window, until the focus moves on', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <ListHost removes />
+        <Button>Elsewhere</Button>
+      </>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete scope' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const list = screen.getByTestId('list');
+    await waitFor(() => {
+      expect(list).toHaveFocus();
+    });
+
+    // A window that loses the focus blurs its active element and leaves it the active one.
+    list.dispatchEvent(new FocusEvent('blur'));
+    expect(list).toHaveAttribute('tabindex', '-1');
+    expect(list).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(list).not.toHaveAttribute('tabindex');
+  });
+
   it('lands on the nearest connected ancestor when the opener is left disabled', async () => {
     const user = userEvent.setup();
     render(<ListHost removes={false} />);

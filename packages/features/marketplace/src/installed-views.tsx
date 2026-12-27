@@ -34,13 +34,56 @@ export const INSTALLED_VIEW_SURFACE = 'marketplace-installed';
 /** The accessible name both layouts give the installed set. */
 const INSTALLED_LABEL = 'Installed plugins';
 
-/** The update status badge for one installed plugin. */
-function StatusBadge({ row }: { readonly row: MarketplaceInstalledPlugin }): ReactNode {
-  if (row.missing_upstream) return <Badge>Not in the registry</Badge>;
-  if (row.update_available && row.latest !== null) {
-    return <Badge variant="warning">Update available: v{row.latest}</Badge>;
+/**
+ * The badges of an installed version that is not simply up to date, none where it is. An
+ * update is announced without a number: the newest version published may be one this core
+ * cannot take, and that one is named on its own.
+ */
+export function versionNotes(row: MarketplaceInstalledPlugin): readonly ReactNode[] {
+  const notes: ReactNode[] = [];
+  if (row.compat.status === 'incompatible') {
+    notes.push(
+      <Badge key="misfit" variant="danger">
+        Does not fit this core
+      </Badge>,
+    );
   }
-  return <Badge variant="success">Up to date</Badge>;
+  if (row.missing_upstream) notes.push(<Badge key="missing">Not in the registry</Badge>);
+  if (row.update_available) {
+    notes.push(
+      <Badge key="update" variant="warning">
+        Update available
+      </Badge>,
+    );
+  }
+  if (row.incompatible_newer !== null) {
+    notes.push(
+      <Badge key="newer">v{row.incompatible_newer} is published but does not fit this core</Badge>,
+    );
+  }
+  return notes;
+}
+
+/** Why an installed plugin does not fit this core, in the server's words. */
+export function MisfitReason({ row }: { readonly row: MarketplaceInstalledPlugin }): ReactNode {
+  if (row.compat.status !== 'incompatible') return null;
+  return (
+    <p className="tai-muted" style={{ margin: 0 }}>
+      {row.compat.reason}
+    </p>
+  );
+}
+
+/** The version status of one installed plugin. */
+function StatusBadge({ row }: { readonly row: MarketplaceInstalledPlugin }): ReactNode {
+  const notes = versionNotes(row);
+  if (notes.length === 0) return <Badge variant="success">Up to date</Badge>;
+  return (
+    <div className="tai-stack tai-stack-2">
+      <div className="tai-row">{notes}</div>
+      <MisfitReason row={row} />
+    </div>
+  );
 }
 
 /** The whole-entry open props and the link target for one installed plugin. */

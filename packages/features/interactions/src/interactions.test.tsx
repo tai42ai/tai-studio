@@ -403,4 +403,28 @@ describe('InteractionsPage — paged pending base + Load more', () => {
     expect(await screen.findByText('Second question?')).toBeInTheDocument();
     expect(screen.queryByTestId('interactions-load-more-error')).not.toBeInTheDocument();
   });
+
+  it('offers the rest once every question of the first page has ended', async () => {
+    const user = userEvent.setup();
+    const channel = makeChannel();
+    const listInteractions = vi.fn((cursor: string | undefined) =>
+      Promise.resolve(
+        cursor === undefined
+          ? interactionsPage([pendingItem('a', { question: 'First question?' })], {
+              total: 2,
+              next_cursor: 'c1',
+            })
+          : interactionsPage([pendingItem('b', { question: 'Second question?' })], { total: 2 }),
+      ),
+    );
+    const client = stubClient({ channel, listInteractions });
+    renderWithProviders(<InteractionsPage search={{}} />, { client });
+    expect(await screen.findByText('First question?')).toBeInTheDocument();
+
+    await emitFrame(channel, 'interaction.removed', idJson('a'));
+    expect(screen.queryByText('First question?')).not.toBeInTheDocument();
+    expect(screen.queryByText('No pending questions')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Second question?')).toBeInTheDocument();
+  });
 });

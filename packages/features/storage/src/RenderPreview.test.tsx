@@ -96,6 +96,25 @@ describe('RenderPreview', () => {
     expect(renderTemplate).not.toHaveBeenCalled();
   });
 
+  it('rejects a number that cannot be held exactly, naming it, and never calls the api', async () => {
+    const user = userEvent.setup();
+    const renderTemplate = vi.fn();
+    const client: StubApiClient = { renderTemplate };
+    renderWithProviders(<RenderPreview templateId="prompts/a.md" />, { client });
+
+    const kwargs = screen.getByLabelText('Keyword arguments (JSON)');
+    await user.clear(kwargs);
+    await user.type(kwargs, '{{"id": 123456789012345678}');
+    await user.click(screen.getByRole('button', { name: 'Render' }));
+
+    expect(
+      await screen.findByText(
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+      ),
+    ).toBeInTheDocument();
+    expect(renderTemplate).not.toHaveBeenCalled();
+  });
+
   it('clears the field error once a valid submit succeeds', async () => {
     const user = userEvent.setup();
     const renderTemplate = vi.fn().mockResolvedValue({ rendered: 'ok' });

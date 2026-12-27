@@ -16,7 +16,7 @@ import {
 import { type SyntheticEvent, useState } from 'react';
 
 import { parseJsonObject } from './jsonObjectField';
-import { HOOKS_KEY_ROOT, hooksListKey, hookVerifiersKey } from './keys';
+import { hooksListKey, hookVerifiersKey, readsTopicVerifiers } from './keys';
 
 /** One bind: the form as it was typed, and the body made of it. */
 export interface TopicBind {
@@ -76,7 +76,7 @@ export function useTopicVerifierForm(): TopicVerifierFormState {
         setSubmitted(false);
         setConfigError(null);
       }
-      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
+      void queryClient.invalidateQueries({ predicate: readsTopicVerifiers });
     },
   });
 

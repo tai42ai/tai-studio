@@ -128,4 +128,10 @@ describe('kwargs-rows model', () => {
     const nonObject = parseRows('123');
     expect('error' in nonObject && nonObject.error).toBe('Fixed kwargs must be a JSON object.');
   });
+
+  it('refuses a number that cannot be held exactly, naming it', () => {
+    expect(parseRows('{"id": 123456789012345678}')).toEqual({
+      error: 'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+    });
+  });
 });

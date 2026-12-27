@@ -1,21 +1,134 @@
 /**
  * The inline grammar for `Markdown`: locating code spans, links, images, strong
- * and emphasis runs, and resolving them to escaped React nodes. A single
- * forward-only cursor keeps the pass linear; a link is admitted only when
+ * and emphasis runs, and resolving them to escaped React nodes. Code spans and link
+ * addresses are found in one pass each, and a single forward-only cursor over the rest
+ * keeps the whole linear; a link is admitted only when
  * `safeHttpUrl` accepts it, and an image contributes its `alt` text alone.
  */
 import type { ReactNode } from 'react';
 
 import { safeHttpUrl } from './primitives';
 
-// Single-character predicates, so the `\S` and `\w` classes decide flanking
-// exactly — a non-breaking space is whitespace, an underscore a word character —
-// rather than an open-coded space test getting those edges wrong.
+// Character predicates, so the `\S` and letter classes decide flanking exactly — a
+// non-breaking space is whitespace, an underscore a word character — rather than an
+// open-coded test getting those edges wrong. A word character is an underscore or a letter,
+// mark or digit of any script; one outside the basic plane takes two units, so the two word
+// tests read a slice of two.
 const NON_SPACE = /\S/;
-const WORD = /\w/;
+const WORD_AT_START = /^[\p{L}\p{M}\p{N}_]/u;
+const WORD_AT_END = /[\p{L}\p{M}\p{N}_]$/u;
 
-/** Inline code: a run of backticks and its literal, unparsed content, on one line. */
-const CODE_SPAN = /`([^`\n]+)`/g;
+function wordStartsAt(text: string, j: number): boolean {
+  return WORD_AT_START.test(text.slice(j, j + 2));
+}
+
+function wordEndsAt(text: string, j: number): boolean {
+  return WORD_AT_END.test(text.slice(Math.max(0, j - 2), j));
+}
+
+/** Inline code: its literal, unparsed content and its whole length, backticks included. */
+interface CodeSpan {
+  readonly content: string;
+  readonly length: number;
+}
+
+/**
+ * The code spans of `text` by where they start: a run of backticks opens one that the next
+ * run of the same length on its line closes; a run no other closes is text.
+ */
+function findCodeSpans(text: string): ReadonlyMap<number, CodeSpan> {
+  const spans = new Map<number, CodeSpan>();
+  const runOrBreak = /`+|\n/g;
+  const runs: { readonly index: number; readonly length: number; readonly line: number }[] = [];
+  let line = 0;
+  for (let match = runOrBreak.exec(text); match !== null; match = runOrBreak.exec(text)) {
+    if (match[0] === '\n') line += 1;
+    else runs.push({ index: match.index, length: match[0].length, line });
+  }
+
+  // Each run's closer, read from the end: the nearest later run of its length.
+  const closers: (number | undefined)[] = [];
+  const nearest = new Map<number, number>();
+  for (let r = runs.length - 1; r >= 0; r -= 1) {
+    const length = runs[r]?.length ?? 0;
+    closers[r] = nearest.get(length);
+    nearest.set(length, r);
+  }
+
+  for (let r = 0; r < runs.length; r += 1) {
+    const open = runs[r];
+    const closer = closers[r];
+    const close = closer === undefined ? undefined : runs[closer];
+    if (open === undefined || closer === undefined || close?.line !== open.line) continue;
+    spans.set(open.index, {
+      content: text.slice(open.index + open.length, close.index),
+      length: close.index + close.length - open.index,
+    });
+    r = closer;
+  }
+  return spans;
+}
+
+/** What stands for each character of a code span: no marker, no space and no word character. */
+const BLANK = '\u0000';
+
+/** `text` with its code spans blanked out, every other character at its place. */
+function blankCode(text: string, spans: ReadonlyMap<number, CodeSpan>): string {
+  if (spans.size === 0) return text;
+  let blanked = '';
+  let pos = 0;
+  for (const [index, { length }] of spans) {
+    blanked += text.slice(pos, index) + BLANK.repeat(length);
+    pos = index + length;
+  }
+  return blanked + text.slice(pos);
+}
+
+/**
+ * Where the address after each `(` ends, from the first `](` on, by where the `(` stands: at the `)` that balances
+ * it, or, where none does, at the first `)`; no address holds a space. A `(` with neither has
+ * no entry.
+ */
+function findAddressEnds(text: string): ReadonlyMap<number, number> {
+  const ends = new Map<number, number>();
+  const first = text.indexOf('](');
+  if (first === -1) return ends;
+
+  let open: number[] = [];
+  let withoutEnd: number[] = [];
+  for (let j = first + 1; j < text.length; j += 1) {
+    const ch = text[j] ?? '';
+    if (ch === '(') {
+      open.push(j);
+      withoutEnd.push(j);
+    } else if (ch === ')') {
+      for (const start of withoutEnd) ends.set(start, j);
+      withoutEnd = [];
+      const balanced = open.pop();
+      if (balanced !== undefined) ends.set(balanced, j);
+    } else if (!NON_SPACE.test(ch)) {
+      open = [];
+      withoutEnd = [];
+    }
+  }
+  return ends;
+}
+
+/** A text, and what one pass each over it found for the rules to read. */
+interface InlineSource {
+  readonly text: string;
+  readonly codeSpans: ReadonlyMap<number, CodeSpan>;
+  /** `text` with its code spans blanked out: markers and brackets are looked for in this. */
+  readonly blanked: string;
+  /** See {@link findAddressEnds}. */
+  readonly addressEnds: ReadonlyMap<number, number>;
+}
+
+function readInline(text: string): InlineSource {
+  const codeSpans = findCodeSpans(text);
+  const blanked = blankCode(text, codeSpans);
+  return { text, codeSpans, blanked, addressEnds: findAddressEnds(blanked) };
+}
 
 // Emphasis runs carry CommonMark flanking: the opening marker must be followed by
 // a non-space and the closing marker preceded by a non-space, so spaced prose like
@@ -46,7 +159,7 @@ function isEmphasisCloser(
     opener !== -1 &&
     j >= opener + m + 1 &&
     NON_SPACE.test(text[j - 1] ?? '') &&
-    (!underscore || j + m >= text.length || !WORD.test(text[j + m] ?? ''))
+    (!underscore || !wordStartsAt(text, j + m))
   );
 }
 
@@ -65,7 +178,7 @@ function isEmphasisOpener(
     opener === -1 &&
     j + m < text.length &&
     NON_SPACE.test(text[j + m] ?? '') &&
-    (!underscore || j === 0 || !WORD.test(text[j - 1] ?? ''))
+    (!underscore || !wordEndsAt(text, j))
   );
 }
 
@@ -75,52 +188,30 @@ function isEmphasisOpener(
  * first marker a non-space away (and, for `_`, not abutting a word character on
  * its outer edges). One pending opener per line reproduces the leftmost lazy
  * match, quirks and all (`***a***` yields `***a**`, and `**a*` matches none); a
- * newline drops the opener. O(1) per character.
+ * newline drops the opener. A marker inside a code span is none. O(1) per character.
  */
-function findEmphasisSpan(text: string, from: number, marker: string): EmphasisSpan | null {
+function findEmphasisSpan(
+  { text, blanked }: InlineSource,
+  from: number,
+  marker: string,
+): EmphasisSpan | null {
   const m = marker.length;
   const mark = marker[0];
   const underscore = mark === '_';
   let opener = -1;
-  for (let j = from; j + m <= text.length; j += 1) {
-    const ch = text[j];
+  for (let j = from; j + m <= blanked.length; j += 1) {
+    const ch = blanked[j];
     if (ch === '\n') {
       opener = -1;
       continue;
     }
-    if (ch !== mark || (m === 2 && text[j + 1] !== mark)) continue;
-    if (isEmphasisCloser(text, j, opener, m, underscore)) {
+    if (ch !== mark || (m === 2 && blanked[j + 1] !== mark)) continue;
+    if (isEmphasisCloser(blanked, j, opener, m, underscore)) {
       return { index: opener, length: j + m - opener, content: text.slice(opener + m, j) };
     }
-    if (isEmphasisOpener(text, j, opener, m, underscore)) opener = j;
+    if (isEmphasisOpener(blanked, j, opener, m, underscore)) opener = j;
   }
   return null;
-}
-
-/** The outcome of a `scanDestination` sweep: the `)` it found, and where it halted. */
-interface DestinationScan {
-  /** The closing `)` index, or `-1` when the run is empty or unterminated. */
-  readonly end: number;
-  /**
-   * Where the walk halted — the `)` on success, else the whitespace or end-of-text
-   * that ended a failure. On a failure that advanced, `[start, stop)` provably
-   * holds no `)`, which the caller memoizes as a dead span.
-   */
-  readonly stop: number;
-}
-
-/**
- * The destination run of a bracketed construct: one-or-more non-`)`, non-space
- * characters bounded by `)`. Forward-only cursor. See {@link DestinationScan} for
- * `end`/`stop`.
- */
-function scanDestination(text: string, start: number): DestinationScan {
-  let k = start;
-  while (k < text.length && text[k] !== ')' && NON_SPACE.test(text[k] ?? '')) k += 1;
-  if (k > start && text[k] === ')') return { end: k, stop: k };
-  // A failure halts at `k`: the whitespace that stopped the walk, or `text.length`
-  // when the run reached the end. Either way `[start, k)` holds no `)`.
-  return { end: -1, stop: k };
 }
 
 /** A resolved link or image: its label/alt `content` and its destination `extra`. */
@@ -132,87 +223,36 @@ interface BracketedSpan {
 }
 
 /**
- * The forward-only memo one `findBracketed` sweep threads through its candidates:
- * the reusable `]` pointer, the destination cached on a `]`, and the span a scan
- * proved to hold no `)`.
- */
-interface BracketMemo {
-  /** First `]` at an index the current candidate can still use. */
-  close: number;
-  /** The `]` the memoized destination belongs to. */
-  destKey: number;
-  /** Closing `)` for `destKey`, or -1. */
-  destEnd: number;
-  /**
-   * Exclusive index up to which a scan proved no `)` exists; a destination start
-   * below it skips the scan. A start at or past it must still scan.
-   */
-  deadUntil: number;
-}
-
-/**
- * The closing `)` for the destination of the label ending at `close`, memoized on
- * that `]`. A destination start inside a proven no-`)` span skips the scan.
- */
-function resolveDestination(text: string, close: number, memo: BracketMemo): number {
-  if (memo.destKey === close) return memo.destEnd;
-  memo.destKey = close;
-  const destStart = close + 2;
-  if (memo.deadUntil !== -1 && destStart < memo.deadUntil) {
-    memo.destEnd = -1;
-    return -1;
-  }
-  const scan = scanDestination(text, destStart);
-  memo.destEnd = scan.end;
-  if (scan.end === -1 && scan.stop > destStart) memo.deadUntil = scan.stop;
-  return memo.destEnd;
-}
-
-/**
- * The bracketed span opening at `bracket` (label `start` accounts for an image's
- * `!`), or `null` when this candidate has no non-empty label followed by a
- * `(dest)`. Requires `memo.close` already advanced to a live `]`.
- */
-function matchAt(
-  text: string,
-  bracket: number,
-  start: number,
-  image: boolean,
-  memo: BracketMemo,
-): BracketedSpan | null {
-  const labelOk = image || memo.close > bracket + 1;
-  if (!labelOk || text[memo.close + 1] !== '(') return null;
-  const destEnd = resolveDestination(text, memo.close, memo);
-  if (destEnd === -1) return null;
-  return {
-    index: start,
-    length: destEnd + 1 - start,
-    content: text.slice(bracket + 1, memo.close),
-    extra: text.slice(memo.close + 2, destEnd),
-  };
-}
-
-/**
- * The earliest `[label](dest)` (or, when `image`, `![alt](dest)`) at or after
+ * The earliest `[label](address)` (or, when `image`, `![alt](address)`) at or after
  * `from`. A label runs from `[` to the first `]`; a link needs a non-empty label,
  * an image admits an empty one. Linear: each `[` candidate reuses a forward-only
- * `]` pointer and a destination memoized on that `]`, and `deadUntil` records a
- * proven no-`)` span so later candidates starting inside it skip the scan.
+ * `]` pointer, and an address's end is looked up.
  */
-function findBracketed(text: string, from: number, image: boolean): BracketedSpan | null {
-  const memo: BracketMemo = { close: -1, destKey: -1, destEnd: -1, deadUntil: -1 };
-
-  let bracket = text.indexOf('[', from);
-  while (bracket !== -1) {
+function findBracketed(
+  { text, blanked, addressEnds }: InlineSource,
+  from: number,
+  image: boolean,
+): BracketedSpan | null {
+  let close = -1;
+  for (
+    let bracket = blanked.indexOf('[', from);
+    bracket !== -1;
+    bracket = blanked.indexOf('[', bracket + 1)
+  ) {
     // An image opens at the `!` immediately before its `[`.
     const start = image ? bracket - 1 : bracket;
-    if (!image || (start >= from && text[start] === '!')) {
-      if (memo.close < bracket + 1) memo.close = text.indexOf(']', bracket + 1);
-      if (memo.close === -1) return null;
-      const span = matchAt(text, bracket, start, image, memo);
-      if (span !== null) return span;
-    }
-    bracket = text.indexOf('[', bracket + 1);
+    if (image && (start < from || blanked[start] !== '!')) continue;
+    if (close < bracket + 1) close = blanked.indexOf(']', bracket + 1);
+    if (close === -1) return null;
+    const address = close + 2;
+    const end = addressEnds.get(close + 1);
+    if (end === undefined || end === address || (!image && close === bracket + 1)) continue;
+    return {
+      index: start,
+      length: end + 1 - start,
+      content: text.slice(bracket + 1, close),
+      extra: text.slice(address, end),
+    };
   }
   return null;
 }
@@ -230,17 +270,19 @@ interface InlineFound {
   readonly extra?: string;
 }
 
-/** Inline code at or after `from`; the shared cursor is set immediately before the scan. */
-function findCode(text: string, from: number): InlineFound | null {
-  CODE_SPAN.lastIndex = from;
-  const match = CODE_SPAN.exec(text);
-  if (match === null) return null;
-  return { kind: 'code', index: match.index, length: match[0].length, content: match[1] ?? '' };
+/** Inline code at or after `from`. */
+function findCode({ text, codeSpans }: InlineSource, from: number): InlineFound | null {
+  if (codeSpans.size === 0) return null;
+  for (let index = text.indexOf('`', from); index !== -1; index = text.indexOf('`', index + 1)) {
+    const span = codeSpans.get(index);
+    if (span !== undefined) return { kind: 'code', index, ...span };
+  }
+  return null;
 }
 
 interface InlineRule {
   readonly kind: InlineKind;
-  readonly find: (text: string, from: number) => InlineFound | null;
+  readonly find: (source: InlineSource, from: number) => InlineFound | null;
 }
 
 /** Tags an emphasis span with its element kind, or passes `null` through. */
@@ -260,27 +302,33 @@ const INLINE_RULES: readonly InlineRule[] = [
   { kind: 'code', find: findCode },
   {
     kind: 'image',
-    find: (text, from) => {
-      const span = findBracketed(text, from, true);
+    find: (source, from) => {
+      const span = findBracketed(source, from, true);
       return span === null ? null : { kind: 'image', ...span };
     },
   },
   {
     kind: 'link',
-    find: (text, from) => {
-      const span = findBracketed(text, from, false);
+    find: (source, from) => {
+      const span = findBracketed(source, from, false);
       return span === null ? null : { kind: 'link', ...span };
     },
   },
-  { kind: 'strong', find: (text, from) => asFound('strong', findEmphasisSpan(text, from, '**')) },
-  { kind: 'strong', find: (text, from) => asFound('strong', findEmphasisSpan(text, from, '__')) },
   {
-    kind: 'emphasis',
-    find: (text, from) => asFound('emphasis', findEmphasisSpan(text, from, '*')),
+    kind: 'strong',
+    find: (source, from) => asFound('strong', findEmphasisSpan(source, from, '**')),
+  },
+  {
+    kind: 'strong',
+    find: (source, from) => asFound('strong', findEmphasisSpan(source, from, '__')),
   },
   {
     kind: 'emphasis',
-    find: (text, from) => asFound('emphasis', findEmphasisSpan(text, from, '_')),
+    find: (source, from) => asFound('emphasis', findEmphasisSpan(source, from, '*')),
+  },
+  {
+    kind: 'emphasis',
+    find: (source, from) => asFound('emphasis', findEmphasisSpan(source, from, '_')),
   },
 ];
 
@@ -293,6 +341,7 @@ const INLINE_RULES: readonly InlineRule[] = [
  * contributes its `alt` text alone.
  */
 export function renderInline(text: string, keyBase: string): ReactNode[] {
+  const source = readInline(text);
   const nodes: ReactNode[] = [];
   // Per rule: `undefined` not yet scanned, `null` no match through the end
   // (final), otherwise the pending match to reuse until the cursor passes it.
@@ -304,7 +353,7 @@ export function renderInline(text: string, keyBase: string): ReactNode[] {
     for (const [r, rule] of INLINE_RULES.entries()) {
       let hit = cache[r];
       if (hit === undefined || (hit !== null && hit.index < pos)) {
-        hit = rule.find(text, pos);
+        hit = rule.find(source, pos);
         cache[r] = hit;
       }
       if (hit !== null && (best === null || hit.index < best.index)) {

@@ -49,8 +49,6 @@ interface Door {
   /** Fills and sends the dialog's write. */
   readonly send: () => Promise<void>;
   readonly said: string;
-  /** The refusal as the dialog words it, where it rewords the server's. */
-  readonly words?: string;
 }
 
 const DOORS: readonly Door[] = [
@@ -123,7 +121,6 @@ const DOORS: readonly Door[] = [
     open: () => press('Create a service principal'),
     send: () => fillPrincipal('Relay'),
     said: 'create principal Relay',
-    words: 'A principal with that user ID already exists.',
   },
   {
     door: 'service principal disable',
@@ -159,12 +156,12 @@ async function renderOn(tab: string, method: keyof ApiClient) {
   };
 }
 
-const lineOf = (said: string, words = REFUSAL): string => `Could not ${said}: ${words}`;
+const lineOf = (said: string): string => `Could not ${said}: ${REFUSAL}`;
 
 describe('SettingsPage write line', () => {
   it.each(DOORS)(
     'says a refused $door whose dialog was cancelled, until the next dialog opens',
-    async ({ tab, method, open, send, said, words }) => {
+    async ({ tab, method, open, send, said }) => {
       const { refuse, sent } = await renderOn(tab, method);
       await open();
       await send();
@@ -172,9 +169,9 @@ describe('SettingsPage write line', () => {
       await cancelDialog(screen.getByRole('dialog'));
 
       await refuse(refused);
-      expect(screen.getByText(lineOf(said, words))).toBeInTheDocument();
+      expect(screen.getByText(lineOf(said))).toBeInTheDocument();
       await open();
-      expect(screen.queryByText(lineOf(said, words))).toBeNull();
+      expect(screen.queryByText(lineOf(said))).toBeNull();
     },
   );
 
@@ -314,7 +311,7 @@ describe('SettingsPage: a refused principal created for a key', () => {
     await user.click(within(form).getByRole('button', { name: 'Cancel' }));
     return held;
   }
-  const line = 'Could not create principal Relay: A principal with that user ID already exists.';
+  const line = lineOf('create principal Relay');
 
   it('is said under the picker while the key dialog is open, until the next create opens', async () => {
     const { refuse } = await createThenCancel();

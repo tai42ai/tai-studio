@@ -33,11 +33,19 @@ const captionStyle: CSSProperties = {
 export interface MintedLinkRevealProps {
   readonly url: string;
   readonly link: TriggerLinkCreated;
+  /** Whether the link's door also asks its caller for an api key. */
+  readonly needsApiKey: boolean;
   readonly qr: { readonly __html: string };
   readonly onClose: () => void;
 }
 
-export function MintedLinkReveal({ url, link, qr, onClose }: MintedLinkRevealProps): ReactNode {
+export function MintedLinkReveal({
+  url,
+  link,
+  needsApiKey,
+  qr,
+  onClose,
+}: MintedLinkRevealProps): ReactNode {
   return (
     <div style={sectionStyle}>
       <div
@@ -50,7 +58,11 @@ export function MintedLinkReveal({ url, link, qr, onClose }: MintedLinkRevealPro
       <CopyField
         value={url}
         label="Trigger link"
-        caption="Scan the QR or share this link — anyone who holds it fires the topic."
+        caption={
+          needsApiKey
+            ? 'Share this link — it fires the topic only for a caller who also sends an api key.'
+            : 'Scan the QR or share this link — anyone who holds it fires the topic.'
+        }
       />
       <p style={captionStyle}>
         {link.expires_at === null

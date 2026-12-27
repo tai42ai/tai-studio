@@ -1,42 +1,40 @@
 /**
- * The route-mounting install / update form: a base prefix per route-carrying item, a
- * live preview of the resulting absolute paths, loud collision blocking, explicit
- * acceptance of the routes served without authentication, and — on install — the
- * preview's missing env collected in the same form. `MountInstallForm` renders it in
- * place; `MountInstallDialog` renders it in a dialog.
+ * The install / update window: it asks the preview which version the server picks, then draws
+ * a base prefix per route-carrying item of that version with the resulting absolute paths, loud
+ * collision blocking, explicit acceptance of the routes served without authentication, and — on
+ * install — the preview's missing env. A version with no route shows the plain confirm.
+ * `MountInstallForm` renders it in place; `MountInstallDialog` renders it in a dialog.
  */
 import type { MarketplaceInstallPreview, MarketplaceInstallResult } from '@tai42/api-client';
-import { type ReactNode, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import { Badge } from '../components/badge';
 import { Checkbox } from '../components/checkbox';
 import { Field } from '../components/field';
-import { FormDialog } from '../components/form-dialog';
 import { XCircleIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
-import { ErrorState, Skeleton } from '../components/primitives';
+import { Skeleton } from '../components/primitives';
 import { EnvVarFields } from './env-var-fields';
-import { InstallShell, storeOffNote } from './install-shell';
+import { versionedRef } from './install-mount';
+import { InstallFailure, type InstallLayout, InstallShell, storeOffNote } from './install-shell';
 import type { RouteItem } from './route-items';
 import { useInstallAction } from './use-install-action';
 import { type MountInstallModel, useMountInstall } from './use-mount-install';
 
 export interface MountInstallDialogProps {
   readonly refValue: string;
+  /** The version to install; `null` lets the server pick. */
   readonly version: string | null;
   readonly verb: 'Install' | 'Update';
+  /** The route-carrying items the listing describes. */
   readonly routeItems: readonly RouteItem[];
-  /**
-   * On UPDATE, the installed row's stored `{item_name: base}` — the CURRENT mount each
-   * base input seeds from (declared default only for an item with no stored mount).
-   * Absent on INSTALL, where every input seeds from the declared default.
-   */
+  /** On UPDATE, the installed row's stored `{item_name: base}`, as the page read it. */
   readonly storedMounts?: Record<string, string>;
-  /** The server's per-var secret-ness: a toggle for a `true` var is locked on. */
-  readonly requiredEnvSecret?: Record<string, boolean>;
-  /** Per-var "which item needs it" hint. */
+  /** The listing's per-var "which item needs it" hint. */
   readonly envHints?: Record<string, string>;
-  /** After a 2xx install or update. */
+  /** The version `envHints` describe: of another one they are left out. */
+  readonly listedVersion?: string;
+  /** After a 2xx install or update; the host closes the window. */
   readonly onDone: (result: MarketplaceInstallResult) => void;
   /** After a failed call, already rendered in place. */
   readonly onFailed?: (error: unknown) => void;
@@ -47,13 +45,13 @@ export interface MountInstallDialogProps {
 /** The resolved routes for one item, from the live preview. */
 function ItemRoutes({
   item,
-  preview,
+  model,
 }: {
-  readonly item: RouteItem;
-  readonly preview: MarketplaceInstallPreview | undefined;
+  readonly item: string;
+  readonly model: MountInstallModel;
 }): ReactNode {
-  if (preview === undefined) return <Skeleton height={48} />;
-  const resolved = preview.items.find((row) => row.item === item.name);
+  if (model.preview === undefined) return model.isLoading ? <Skeleton height={48} /> : null;
+  const resolved = model.preview.items.find((row) => row.item === item);
   if (resolved === undefined) return null;
   return (
     <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
@@ -69,7 +67,8 @@ function ItemRoutes({
 }
 
 /**
- * The loud collision block: each clashing route, its owner, and the remap remedy.
+ * The loud collision block: each route that cannot mount, whose path it clashes with, and the
+ * remap remedy.
  * `role="alert"` on the error ground, with its own headline — a collision is a
  * refusal the operator resolves, not a malfunction, so it never wears the generic
  * "something went wrong".
@@ -86,14 +85,15 @@ function CollisionBlock({
         Route collision
       </strong>
       <p style={{ margin: 0 }}>
-        These routes already have an owner. Remap the base above until they no longer clash.
+        These routes cannot mount here. Remap the base above until none is listed.
       </p>
       <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
         {collisions.map((collision) => (
           <li key={`${collision.item}/${collision.full_path}/${collision.methods.join(',')}`}>
             <code className="tai-mono">{collision.full_path}</code>{' '}
-            <span className="tai-muted">{collision.methods.join(', ')}</span> — owned by{' '}
-            <strong>{collision.conflict_owner}</strong>
+            <span className="tai-muted">{collision.methods.join(', ')}</span> — clashes with{' '}
+            <strong>{collision.conflict_owner}</strong>{' '}
+            <code className="tai-mono">{collision.conflict_path}</code>
           </li>
         ))}
       </ul>
@@ -138,47 +138,71 @@ function PublicAcceptance({
   );
 }
 
-/** The form body both frames render: the bases, the preview, and the env to collect. */
+/** What the act does to a version with no route and nothing to fill in. */
+const PLAIN_WORDS = {
+  package: {
+    Install: 'The app will pip-install the package and reload.',
+    Update: 'The app will pip-install the package and reload.',
+  },
+  // A descriptor plugin installs nothing but its manifest entry.
+  descriptor: {
+    Install: 'The app will register this plugin and reload.',
+    Update: 'The app will re-fetch the descriptor and reload.',
+  },
+} as const;
+
+/** What the window says beside the version, once it knows what the version carries. */
+function openingWords(model: MountInstallModel, verb: 'Install' | 'Update'): string {
+  if (model.fields.length > 0) {
+    return 'Its routes mount under the bases below. Remap a base to move where a route answers.';
+  }
+  if (model.preview === undefined) return '';
+  if (model.envToCollect.length > 0) {
+    return 'This plugin needs these values to install. Leave a field blank if the deployment already provides it.';
+  }
+  return PLAIN_WORDS[model.preview.delivery][verb];
+}
+
+/** The body of the window: the version, the bases, the preview, and the env to collect. */
 function MountInstallFields({
   model,
   refValue,
   version,
   verb,
-  routeItems,
-  requiredEnvSecret,
   envHints,
+  listedVersion,
 }: {
   readonly model: MountInstallModel;
-  readonly refValue: string;
-  readonly version: string | null;
-  readonly verb: 'Install' | 'Update';
-  readonly routeItems: readonly RouteItem[];
-  readonly requiredEnvSecret?: Record<string, boolean>;
-  readonly envHints?: Record<string, string>;
-}): ReactNode {
+} & Pick<
+  MountInstallDialogProps,
+  'refValue' | 'version' | 'verb' | 'envHints' | 'listedVersion'
+>): ReactNode {
+  const { fields, preview, previewError } = model;
   return (
     <div className="tai-stack tai-stack-3">
       <p style={{ margin: 0 }}>
-        {verb} {refValue}
-        {version !== null ? ` v${version}` : ''}? Its routes mount under the bases below. Remap a
-        base to move where a route answers.
+        {verb} {versionedRef(refValue, preview?.version ?? version)}? {openingWords(model, verb)}
       </p>
-      {routeItems.map((item) => (
-        <div key={item.name} className="tai-stack tai-stack-2">
-          <Field label={`${item.name} base`}>
+      {model.isLoading && preview === undefined && fields.length === 0 ? (
+        <Skeleton height={48} />
+      ) : null}
+      {fields.map((field) => (
+        <div key={field.name} className="tai-stack tai-stack-2">
+          <Field label={`${field.name} base`}>
             <TextInput
-              value={model.bases[item.name] ?? ''}
+              value={field.base}
               onChange={(event) => {
-                const next = event.currentTarget.value;
-                model.setBases((prev) => ({ ...prev, [item.name]: next }));
+                model.setBase(field, event.currentTarget.value);
               }}
             />
           </Field>
-          <ItemRoutes item={item} preview={model.preview} />
+          <ItemRoutes item={field.name} model={model} />
         </div>
       ))}
-      {model.previewIsError ? (
-        <ErrorState message="The install preview failed. Fix the error and edit a base to retry." />
+      {fields.length > 0 && previewError !== null && storeOffNote(previewError) === undefined ? (
+        <p className="tai-muted" style={{ margin: 0 }}>
+          The {verb.toLowerCase()} preview failed. Fix the error and edit a base to retry.
+        </p>
       ) : null}
       {model.collisions.length > 0 ? <CollisionBlock collisions={model.collisions} /> : null}
       {model.requiresAccept ? (
@@ -192,9 +216,9 @@ function MountInstallFields({
         <EnvVarFields
           requiredVars={model.envToCollect}
           values={model.envValues}
-          secret={model.envSecretMap}
-          requiredSecret={requiredEnvSecret}
-          hints={envHints}
+          secret={model.secretMap}
+          requiredSecret={model.lockedSecret}
+          hints={preview?.version === listedVersion ? envHints : undefined}
           onChangeValue={(name, value) => {
             model.setEnvValues((prev) => ({ ...prev, [name]: value }));
           }}
@@ -207,86 +231,62 @@ function MountInstallFields({
   );
 }
 
-/** The mount form in place, with its own Cancel and submit buttons. */
-export function MountInstallForm(props: MountInstallDialogProps): ReactNode {
-  const { refValue, version, verb, routeItems, requiredEnvSecret, envHints } = props;
+/**
+ * The window in the frame `layout` names. It previews on open and on every (debounced) base
+ * edit, and blocks the submit until the preview of the bases as they stand is there, on a
+ * collision and on an unaccepted public route; a failure renders inside and it stays open.
+ */
+function InstallWindow({
+  layout,
+  ...props
+}: MountInstallDialogProps & { readonly layout: InstallLayout }): ReactNode {
+  const { refValue, version, verb, envHints, listedVersion, onDone, onFailed, onDismiss } = props;
   const model = useMountInstall(props);
   const action = useInstallAction(refValue, verb);
   const failure = action.state.status === 'failed' ? action.state.error : null;
+  const scope = verb.toLowerCase();
   return (
     <InstallShell
-      layout="panel"
+      layout={layout}
       title={`${verb} plugin`}
       submitLabel={verb}
       pendingLabel={verb === 'Install' ? 'Installing' : 'Updating'}
       isPending={action.state.status === 'pending'}
-      error={storeOffNote(failure) === undefined ? failure : null}
-      errorScope={verb.toLowerCase()}
-      disabledNote={storeOffNote(failure)}
+      error={failure}
+      errorScope={scope}
+      disabledNote={
+        model.previewError !== null ? (
+          <InstallFailure error={model.previewError} scope={`${scope} preview`} />
+        ) : (
+          storeOffNote(failure)
+        )
+      }
       submitDisabled={model.blocked}
       onSubmit={() => {
-        action.run(model.extras()).then(props.onDone, (error: unknown) => {
-          props.onFailed?.(error);
+        action.run(model.extras()).then(onDone, (error: unknown) => {
+          onFailed?.(error);
         });
       }}
-      onDismiss={props.onDismiss}
+      onDismiss={onDismiss}
     >
       <MountInstallFields
         model={model}
         refValue={refValue}
         version={version}
         verb={verb}
-        routeItems={routeItems}
-        requiredEnvSecret={requiredEnvSecret}
         envHints={envHints}
+        listedVersion={listedVersion}
       />
     </InstallShell>
   );
 }
 
-/**
- * The mount form in a dialog. It previews the resolved routes on open and on every
- * (debounced) base edit, blocks submit on a collision or an unaccepted public route,
- * and closes only after a 2xx; a failure renders in the dialog and it stays open.
- */
+/** The window in place, with its own Cancel and submit buttons. */
+export function MountInstallForm(props: MountInstallDialogProps): ReactNode {
+  return <InstallWindow layout="panel" {...props} />;
+}
+
+/** The window in a dialog. */
 export function MountInstallDialog(props: MountInstallDialogProps): ReactNode {
-  const { refValue, version, verb, routeItems, requiredEnvSecret, envHints } = props;
-  const model = useMountInstall(props);
-  const action = useInstallAction(refValue, verb);
-  // The dialog's own close after a 2xx is not a dismissal.
-  const doneRef = useRef(false);
-  const submit = async (): Promise<void> => {
-    let result: MarketplaceInstallResult;
-    try {
-      result = await action.run(model.extras());
-    } catch (error: unknown) {
-      props.onFailed?.(error);
-      throw error;
-    }
-    doneRef.current = true;
-    props.onDone(result);
-  };
-  return (
-    <FormDialog
-      title={`${verb} plugin`}
-      submitLabel={verb}
-      pendingLabel={verb === 'Install' ? 'Installing' : 'Updating'}
-      errorScope={verb.toLowerCase()}
-      submitDisabled={model.blocked}
-      onSubmit={submit}
-      onClose={() => {
-        if (!doneRef.current) props.onDismiss();
-      }}
-    >
-      <MountInstallFields
-        model={model}
-        refValue={refValue}
-        version={version}
-        verb={verb}
-        routeItems={routeItems}
-        requiredEnvSecret={requiredEnvSecret}
-        envHints={envHints}
-      />
-    </FormDialog>
-  );
+  return <InstallWindow layout="dialog" {...props} />;
 }

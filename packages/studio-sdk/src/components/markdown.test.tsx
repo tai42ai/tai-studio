@@ -11,6 +11,7 @@ import {
   parseMarkdown,
   scanInline,
 } from './markdown';
+import { MAX_QUOTE_DEPTH } from './markdown-blocks';
 import { safeHttpUrl } from './primitives';
 
 describe('parseMarkdown — pure block grammar', () => {
@@ -86,6 +87,98 @@ describe('parseMarkdown — pure block grammar', () => {
       { type: 'paragraph', text: 'body' },
       { type: 'heading', level: 1, text: 'Heading' },
     ]);
+  });
+
+  it('ends a numbered list at an item of another indent, each list with its own first number', () => {
+    expect(parseMarkdown('1. one\n2. two\n   1. sub a\n   2. sub b\n3. three\n4. four')).toEqual([
+      { type: 'list', ordered: true, items: ['one', 'two'], start: 1 },
+      { type: 'list', ordered: true, items: ['sub a', 'sub b'], start: 1 },
+      { type: 'list', ordered: true, items: ['three', 'four'], start: 3 },
+    ]);
+  });
+
+  it.each([3, 4, 7])('reads a code block %i spaces under a step without that indent', (width) => {
+    const pad = ' '.repeat(width);
+    const source = `1. step\n${pad}\`\`\`py\n${pad}def f():\n${pad}    return *a*\n\n${pad}\`\`\`\n2. next`;
+    expect(parseMarkdown(source)).toEqual([
+      { type: 'list', ordered: true, items: ['step'], start: 1 },
+      { type: 'code', language: 'py', code: 'def f():\n    return *a*\n' },
+      { type: 'list', ordered: true, items: ['next'], start: 2 },
+    ]);
+  });
+
+  it('takes from a code line only the indent it has, a tab as the columns it spans', () => {
+    expect(parseMarkdown('\t```\n\ta\n    b\n  c\n\t\td\n\t```')).toEqual([
+      { type: 'code', language: undefined, code: 'a\nb\nc\n\td' },
+    ]);
+  });
+
+  it('keeps a fence indented four more than the opening one as code', () => {
+    expect(parseMarkdown('```md\ntext\n    ```\nmore\n   ```\nafter')).toEqual([
+      { type: 'code', language: 'md', code: 'text\n    ```\nmore' },
+      { type: 'paragraph', text: 'after' },
+    ]);
+  });
+
+  it('reads a code block opened on an item’s own line as that item, up to its closing fence', () => {
+    const source =
+      '1. ```py\n   def f():\n       return 1\n\n   - x\n   ```\n2. next\n\nafter *it*';
+    expect(parseMarkdown(source)).toEqual([
+      {
+        type: 'list',
+        ordered: true,
+        items: ['```py\ndef f():\n    return 1\n\n- x', 'next'],
+        start: 1,
+      },
+      { type: 'paragraph', text: 'after *it*' },
+    ]);
+  });
+
+  it('ends a code block an item never closes at the end of the item', () => {
+    expect(parseMarkdown('- ```\n  a\n- b\n\nafter')).toEqual([
+      { type: 'list', ordered: false, items: ['```\na', 'b'] },
+      { type: 'paragraph', text: 'after' },
+    ]);
+    expect(parseMarkdown('- ~~~sh\n  a\nafter')).toEqual([
+      { type: 'list', ordered: false, items: ['~~~sh\na'] },
+      { type: 'paragraph', text: 'after' },
+    ]);
+    expect(parseMarkdown('- ```')).toEqual([{ type: 'list', ordered: false, items: ['```\n'] }]);
+  });
+
+  it('takes a tab as the columns it spans when it tells whether a line is still in the item', () => {
+    expect(parseMarkdown('- ```\n\tgo()\n\t```\nafter')).toEqual([
+      { type: 'list', ordered: false, items: ['```\n\tgo()'] },
+      { type: 'paragraph', text: 'after' },
+    ]);
+  });
+
+  it.each([
+    ['spaces', '1. step\n   - ```js\n     go()\n     ```\n   - sub\n2. next'],
+    ['tabs', '1. step\n\t-\t```js\n\t\tgo()\n\t\t```\n\t- sub\n2. next'],
+  ])('reads a code block on the line of a nested item, indented by %s', (_name, source) => {
+    expect(parseMarkdown(source)).toEqual([
+      { type: 'list', ordered: true, items: ['step'], start: 1 },
+      { type: 'list', ordered: false, items: ['```js\ngo()', 'sub'] },
+      { type: 'list', ordered: true, items: ['next'], start: 2 },
+    ]);
+  });
+
+  it('reads triple backticks at both ends of a line as text, not as the opening of a block', () => {
+    expect(parseMarkdown('```npm i``` installs it\n\nthen go on')).toEqual([
+      { type: 'paragraph', text: '```npm i``` installs it' },
+      { type: 'paragraph', text: 'then go on' },
+    ]);
+  });
+
+  it('nests quotes to a fixed depth, past which the marks are text', () => {
+    let blocks = parseMarkdown('> '.repeat(MAX_QUOTE_DEPTH + 2) + 'deep\n');
+    for (let depth = 0; depth < MAX_QUOTE_DEPTH; depth += 1) {
+      const [quote] = blocks;
+      if (quote?.type !== 'blockquote') throw new Error(`expected a quote at ${String(depth)}`);
+      blocks = [...quote.children];
+    }
+    expect(blocks).toEqual([{ type: 'paragraph', text: '> > deep' }]);
   });
 
   it('normalizes CRLF line endings', () => {
@@ -177,12 +270,78 @@ describe('Markdown — rendering', () => {
     expect(code).toHaveTextContent('render()');
   });
 
+  it('renders a one-line snippet in triple backticks as inline code, and the rest as text', () => {
+    const { container } = render(<Markdown markdown={'```npm i *x*``` then *go*'} />);
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('p > code')?.textContent).toBe('npm i *x*');
+    expect(container.querySelector('p')?.textContent).toBe('npm i *x* then go');
+  });
+
+  it('closes a code span with a run of as many backticks as opened it', () => {
+    const { container } = render(<Markdown markdown={'``a`b`` and ``c` d'} />);
+    expect(Array.from(container.querySelectorAll('code')).map((c) => c.textContent)).toEqual([
+      'a`b',
+    ]);
+    expect(container.querySelector('p')?.textContent).toBe('a`b and ``c` d');
+  });
+
+  it('never pairs a star outside code with one inside a code span', () => {
+    const { container } = render(<Markdown markdown={'use *.ts and `*.tsx` files'} />);
+    expect(container.querySelector('em')).toBeNull();
+    expect(container.querySelector('code')?.textContent).toBe('*.tsx');
+    expect(container.querySelector('p')?.textContent).toBe('use *.ts and *.tsx files');
+  });
+
+  it('keeps a code span whole inside an emphasis run', () => {
+    const { container } = render(<Markdown markdown={'*all `*.ts` files*'} />);
+    expect(container.querySelector('em')?.textContent).toBe('all *.ts files');
+    expect(container.querySelector('em > code')?.textContent).toBe('*.ts');
+  });
+
+  it.each(['имя_поля_один', 'שם_של_שדה', 'नाम_की_सूची', '𞤢_𞤣_𞤤'])(
+    'keeps the underscores inside the name %s',
+    (name) => {
+      const { container } = render(<Markdown markdown={`the ${name} field`} />);
+      expect(container.querySelector('em')).toBeNull();
+      expect(container.querySelector('p')?.textContent).toBe(`the ${name} field`);
+    },
+  );
+
+  it('draws a line of thousands of quote marks', () => {
+    const { container } = render(<Markdown markdown={'>'.repeat(20_000)} />);
+    expect(container.querySelectorAll('blockquote')).toHaveLength(MAX_QUOTE_DEPTH);
+    expect(container.textContent).toBe('>'.repeat(20_000 - MAX_QUOTE_DEPTH));
+  });
+
   it('delegates a fenced block to CodeBlock, preserving the code verbatim', () => {
     const { container } = render(<Markdown markdown={'```py\nprint(1)\n```'} />);
     const pre = container.querySelector('pre.tai-code-block');
     expect(pre).not.toBeNull();
     expect(pre).toHaveTextContent('print(1)');
     expect(screen.getByText('py')).toHaveClass('tai-label');
+  });
+
+  it('draws a code block opened on an item’s own line inside that item', () => {
+    const { container } = render(
+      <Markdown markdown={'- ```py\n  a = *b*\n  ```\n- `c` next\n\nafter'} />,
+    );
+    const [first, second] = container.querySelectorAll('ul > li');
+    expect(first?.querySelector('pre > code')?.textContent).toBe('a = *b*');
+    expect(first?.querySelector('.tai-label')?.textContent).toBe('py');
+    expect(second?.innerHTML).toBe('<code>c</code> next');
+    expect(container.querySelectorAll('pre')).toHaveLength(1);
+    expect(screen.getByText('after').tagName).toBe('P');
+  });
+
+  it('draws an item whose code block has no line yet as an empty code block', () => {
+    const { container } = render(<Markdown markdown={'- ```'} />);
+    expect(container.querySelector('li pre > code')?.textContent).toBe('');
+  });
+
+  it('never opens a code block inside a link’s text', () => {
+    const { container } = render(<Markdown markdown={'see [```\nx](https://example.com)'} />);
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('a')?.textContent).toBe('```\nx');
   });
 
   it('appends a caller className to the prose class without replacing it', () => {
@@ -198,6 +357,24 @@ describe('Markdown — link safety', () => {
     expect(link).toHaveAttribute('href', 'https://example.com/guide');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer external');
+  });
+
+  it.each([
+    'https://example.com/wiki/Mercury_(planet)',
+    'https://example.com/a_(b_(c)_d)_e',
+    'https://example.com/(a)(b)?q=(c)',
+  ])('takes the address %s whole, for a link and an image', (address) => {
+    const { container } = render(
+      <Markdown markdown={`see [it](${address}), ![pic](${address})!`} />,
+    );
+    expect(screen.getByRole('link', { name: 'it' })).toHaveAttribute('href', address);
+    expect(container.querySelector('p')?.textContent).toBe('see it, pic!');
+  });
+
+  it('ends an address whose parentheses do not balance at its first closing one', () => {
+    const { container } = render(<Markdown markdown="[it](https://example.com/(a) b" />);
+    expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.com/(a');
+    expect(container.querySelector('p')?.textContent).toBe('it b');
   });
 
   it('neutralizes a javascript: link into plain text with no anchor', () => {
@@ -403,6 +580,19 @@ describe('Markdown — inline scanner scans in near-linear time', () => {
     expect(large.reads).toBeLessThan(small.reads * NEAR_LINEAR);
   });
 
+  // Destinations whose parentheses never balance, one after another in a single run:
+  // each is resolved without walking the rest of the run again.
+  it('resolves a wall of destinations with unbalanced parentheses', () => {
+    const scan = (count: number): number => {
+      const { reads, nodes } = scanWork('[a]((b)'.repeat(count));
+      expect(countInlineElements(nodes, 'span')).toBe(count);
+      return reads;
+    };
+    const small = scan(2000);
+    const large = scan(8000);
+    expect(large).toBeLessThan(small * NEAR_LINEAR);
+  });
+
   // A many-matches input: every `*a*` run is a distinct match, so the scan emits one
   // node per run. The property guarded is that resolving each match does NOT re-walk
   // the remaining tail — a per-match cursor keeps the characters visited linear in
@@ -531,35 +721,95 @@ describe('Markdown — emphasis delimiter edge cases', () => {
   });
 });
 
-// A reference renderer that pins the single-pass alternation the linear scanner
-// must equal — per-rule `.exec` and a slice-based peel loop — so the fuzz below
-// proves the two are character-for-character equal.
-const REF_RULES = [
-  { kind: 'code', pattern: /`([^`\n]+)`/ },
-  { kind: 'image', pattern: /!\[([^\]]*)\]\(([^)\s]+)\)/ },
-  { kind: 'link', pattern: /\[([^\]]+)\]\(([^)\s]+)\)/ },
+// A reference renderer that pins the inline grammar the linear scanner must equal — a
+// regular expression per rule and a slice-based peel loop — so the fuzz below proves the two
+// are character-for-character equal. The rules read the text with its code spans blanked out,
+// so no marker or bracket inside a span takes part in one of them.
+const REF_CODE = /(?<!`)(`+)(?!`)([^\n]*?[^`\n])\1(?!`)/g;
+const REF_BRACKETED = {
+  image: /!\[([^\]]*)\]\(/g,
+  link: /\[([^\]]+)\]\(/g,
+} as const;
+const REF_RUNS = [
   {
     kind: 'strong',
-    pattern: /\*\*(?=\S)([^\n]+?)(?<=\S)\*\*|(?<!\w)__(?=\S)([^\n]+?)(?<=\S)__(?!\w)/,
+    pattern:
+      /\*\*(?=\S)([^\n]+?)(?<=\S)\*\*|(?<![\p{L}\p{M}\p{N}_])__(?=\S)([^\n]+?)(?<=\S)__(?![\p{L}\p{M}\p{N}_])/u,
   },
-  { kind: 'emphasis', pattern: /\*(?=\S)([^\n]+?)(?<=\S)\*|(?<!\w)_(?=\S)([^\n]+?)(?<=\S)_(?!\w)/ },
+  {
+    kind: 'emphasis',
+    pattern:
+      /\*(?=\S)([^\n]+?)(?<=\S)\*|(?<![\p{L}\p{M}\p{N}_])_(?=\S)([^\n]+?)(?<=\S)_(?![\p{L}\p{M}\p{N}_])/u,
+  },
 ] as const;
 
 interface RefMatch {
-  readonly kind: (typeof REF_RULES)[number]['kind'];
+  readonly kind: 'code' | 'image' | 'link' | 'strong' | 'emphasis';
   readonly index: number;
   readonly length: number;
-  readonly match: RegExpExecArray;
+  readonly content: string;
+  readonly address?: string;
+}
+
+/**
+ * The address starting at `start`: up to the `)` that closes the bracket before it, or, where
+ * none does, up to the first `)`; no space stands in it.
+ */
+function refAddress(text: string, start: number): string | null {
+  const run = /^\S*/.exec(text.slice(start))?.[0] ?? '';
+  let depth = 0;
+  for (let k = 0; k < run.length; k += 1) {
+    if (run[k] === '(') depth += 1;
+    if (run[k] === ')') depth -= 1;
+    if (depth < 0) return k > 0 ? run.slice(0, k) : null;
+  }
+  const first = run.indexOf(')');
+  return first > 0 ? run.slice(0, first) : null;
+}
+
+function refBracketed(kind: 'image' | 'link', text: string, blanked: string): RefMatch | null {
+  const pattern = REF_BRACKETED[kind];
+  pattern.lastIndex = 0;
+  for (let match = pattern.exec(blanked); match !== null; match = pattern.exec(blanked)) {
+    const start = match.index + match[0].length;
+    const address = refAddress(blanked, start);
+    if (address !== null) {
+      const open = match.index + (kind === 'image' ? 2 : 1);
+      return {
+        kind,
+        index: match.index,
+        length: start + address.length + 1 - match.index,
+        content: text.slice(open, start - 2),
+        address: text.slice(start, start + address.length),
+      };
+    }
+    pattern.lastIndex = match.index + 1;
+  }
+  return null;
 }
 
 function refNextInline(text: string): RefMatch | null {
+  const blanked = text.replace(REF_CODE, (span) => '\u0000'.repeat(span.length));
+  REF_CODE.lastIndex = 0;
+  const code = REF_CODE.exec(text);
+  const found: (RefMatch | null)[] = [
+    code === null
+      ? null
+      : { kind: 'code', index: code.index, length: code[0].length, content: code[2] ?? '' },
+    refBracketed('image', text, blanked),
+    refBracketed('link', text, blanked),
+    ...REF_RUNS.map(({ kind, pattern }): RefMatch | null => {
+      const match = pattern.exec(blanked);
+      if (match === null) return null;
+      const { index } = match;
+      const mark = kind === 'strong' ? 2 : 1;
+      const end = index + match[0].length;
+      return { kind, index, length: end - index, content: text.slice(index + mark, end - mark) };
+    }),
+  ];
   let best: RefMatch | null = null;
-  for (const rule of REF_RULES) {
-    const match = rule.pattern.exec(text);
-    if (match === null) continue;
-    if (best === null || match.index < best.index) {
-      best = { kind: rule.kind, index: match.index, length: match[0].length, match };
-    }
+  for (const match of found) {
+    if (match !== null && (best === null || match.index < best.index)) best = match;
   }
   return best;
 }
@@ -584,15 +834,15 @@ function refRenderInline(text: string, keyBase: string): ReactNode[] {
 }
 
 function refRenderMatch(found: RefMatch, key: string): ReactNode {
-  const groups = found.match;
+  const { content } = found;
   switch (found.kind) {
     case 'code':
-      return <code key={key}>{groups[1] ?? ''}</code>;
+      return <code key={key}>{content}</code>;
     case 'image':
-      return groups[1] ?? '';
+      return content;
     case 'link': {
-      const url = safeHttpUrl(groups[2] ?? '');
-      const children = refRenderInline(groups[1] ?? '', `${key}-t`);
+      const url = safeHttpUrl(found.address ?? '');
+      const children = refRenderInline(content, `${key}-t`);
       if (url === undefined) return <span key={key}>{children}</span>;
       return (
         <a key={key} href={url} target="_blank" rel="noopener noreferrer external">
@@ -601,9 +851,9 @@ function refRenderMatch(found: RefMatch, key: string): ReactNode {
       );
     }
     case 'strong':
-      return <strong key={key}>{refRenderInline(groups[1] ?? groups[2] ?? '', `${key}-t`)}</strong>;
+      return <strong key={key}>{refRenderInline(content, `${key}-t`)}</strong>;
     case 'emphasis':
-      return <em key={key}>{refRenderInline(groups[1] ?? groups[2] ?? '', `${key}-t`)}</em>;
+      return <em key={key}>{refRenderInline(content, `${key}-t`)}</em>;
   }
 }
 
@@ -672,17 +922,19 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** True when any block (or nested block) is a fenced code block. */
+/** True when any block (or nested block) is a fenced code block, or a list item holds one. */
 function hasCodeBlock(blocks: readonly MarkdownBlock[]): boolean {
   return blocks.some(
     (block) =>
-      block.type === 'code' || (block.type === 'blockquote' && hasCodeBlock(block.children)),
+      block.type === 'code' ||
+      (block.type === 'list' && block.items.some((item) => item.includes('\n'))) ||
+      (block.type === 'blockquote' && hasCodeBlock(block.children)),
   );
 }
 
 describe('Markdown — differential fuzz against the reference renderer', () => {
   it('renders identically to the reference over a seeded random corpus', () => {
-    const alphabet = ['*', '_', 'a', 'x', '`', '[', ']', '(', ')', '!', '\n', ' '];
+    const alphabet = ['*', '_', 'a', 'x', '`', '[', ']', '(', ')', '!', '\n', ' ', 'я'];
     const random = mulberry32(0x1a2b3c4d);
     let compared = 0;
     for (let sample = 0; sample < 3000; sample += 1) {

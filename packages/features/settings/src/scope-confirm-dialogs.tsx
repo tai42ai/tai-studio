@@ -4,10 +4,9 @@
  * open. Each names the cascade its mutation triggers and surfaces its error inline.
  */
 import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { invalidateMapperKeys } from './scope-mapping';
+import { useMapperWrite } from './use-mapper-write';
 
 export function DeleteScopeDialog({
   scopeId,
@@ -22,12 +21,11 @@ export function DeleteScopeDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const scope = 'delete scope';
-  const mutation = useMutation({
+  const mutation = useMapperWrite({
     mutationFn: () => api.removeScope(scopeId),
+    rewritesPolicies: true,
     onSuccess: () => {
-      invalidateMapperKeys(queryClient, true);
       onClose();
     },
     onError: (error) => {
@@ -68,12 +66,11 @@ export function RemoveLastUrlDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const scope = 'remove last URL';
-  const mutation = useMutation({
+  const mutation = useMapperWrite({
     mutationFn: () => api.removeUrlFromScope({ url }),
+    rewritesPolicies: true,
     onSuccess: () => {
-      invalidateMapperKeys(queryClient, true);
       onClose();
     },
     onError: (error) => {
@@ -114,12 +111,11 @@ export function PinPublicDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const scope = 'pin route public';
-  const mutation = useMutation({
+  const mutation = useMapperWrite({
     mutationFn: () => api.pinRoutePublic(pattern === undefined ? { url } : { url, pattern }),
+    rewritesPolicies: false,
     onSuccess: () => {
-      invalidateMapperKeys(queryClient, false);
       onClose();
     },
     onError: (error) => {
@@ -158,12 +154,11 @@ export function UnpinPublicDialog({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const scope = 'unpin public route';
-  const mutation = useMutation({
+  const mutation = useMapperWrite({
     mutationFn: () => api.unpinPublicRoute(url),
+    rewritesPolicies: false,
     onSuccess: () => {
-      invalidateMapperKeys(queryClient, false);
       onClose();
     },
     onError: (error) => {

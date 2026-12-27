@@ -41,16 +41,29 @@ export function useStateUpload(writeEnds: WriteLineEnds): StateUpload {
     if (jq !== undefined) {
       throw new Error('A .jq file goes with a state-template document, not a state.');
     }
+    // The server reads `true` as one day.
+    if (typeof body.retention_days === 'boolean') {
+      throw new Error(
+        `\`retention_days\` must be a number of days or null, not ${String(body.retention_days)}.`,
+      );
+    }
+    // Each field goes as the file has it: the server refuses a wrong type, naming the field.
+    const {
+      description = '',
+      schema = {},
+      subject_kinds = [],
+      default_subject_kind = '',
+      retention_days = null,
+    } = body as Partial<StateDeclarationBody>;
     // The declaration PUT is an upsert (no replace flag); a file carries no migration,
     // so a narrowing over records is refused with a 409.
     await putMutation.mutateAsync({
       name,
-      description: typeof body.description === 'string' ? body.description : '',
-      schema: (body.schema as Record<string, unknown> | undefined) ?? {},
-      subject_kinds: Array.isArray(body.subject_kinds) ? (body.subject_kinds as string[]) : [],
-      default_subject_kind:
-        typeof body.default_subject_kind === 'string' ? body.default_subject_kind : '',
-      retention_days: typeof body.retention_days === 'number' ? body.retention_days : null,
+      description,
+      schema,
+      subject_kinds,
+      default_subject_kind,
+      retention_days,
     });
     await refresh(name);
   };

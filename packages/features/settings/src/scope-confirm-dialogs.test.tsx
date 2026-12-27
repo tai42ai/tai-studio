@@ -1,8 +1,10 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { authRoutesKey, publicRoutesKey, scopesKey, tokensPayloadKey } from './keys';
 import {
   DeleteScopeDialog,
   PinPublicDialog,
@@ -90,6 +92,43 @@ describe('UnpinPublicDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Unpin' }));
     expect(await screen.findByText("url is not pinned public: '/c'")).toBeInTheDocument();
   });
+});
+
+describe('a refused write', () => {
+  const refused = () => vi.fn().mockRejectedValue(new ApiError('bad gateway', 502));
+  const ends = { onFailed: vi.fn(), onClose: vi.fn() };
+  const LISTS = [scopesKey, authRoutesKey, publicRoutesKey];
+
+  it.each([
+    ['pin', 'Pin public', 'pinRoutePublic', <PinPublicDialog key="d" url="/c" {...ends} />, LISTS],
+    ['unpin', 'Unpin', 'unpinPublicRoute', <UnpinPublicDialog key="d" url="/c" {...ends} />, LISTS],
+    [
+      'last-url removal',
+      'Remove URL',
+      'removeUrlFromScope',
+      <RemoveLastUrlDialog key="d" scopeId="s1" url="/c" {...ends} />,
+      [...LISTS, tokensPayloadKey],
+    ],
+    [
+      'scope delete',
+      'Delete scope',
+      'removeScope',
+      <DeleteScopeDialog key="d" scopeId="s1" itemCount={1} {...ends} />,
+      [...LISTS, tokensPayloadKey],
+    ],
+  ])(
+    'of a %s reads the route lists again, the confirm staying open',
+    async (_c, confirm, method, dialog, keys) => {
+      const user = userEvent.setup();
+      const queryClient = new QueryClient();
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+      renderWithProviders(dialog, { client: stubClient({ [method]: refused() }), queryClient });
+      await user.click(screen.getByRole('button', { name: confirm }));
+      expect(await screen.findByText('bad gateway')).toBeInTheDocument();
+      expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual(keys);
+      expect(ends.onClose).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('confirm dialog copy states the cascade', () => {

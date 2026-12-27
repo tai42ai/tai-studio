@@ -5,7 +5,12 @@
  * server-side match over the records and lists the hits, for a caller whose grant reaches
  * it. Every result opens the record page through the shell router (`?state=&subject=&target=`).
  */
-import type { StateDetail, StateSubject, SubjectRow } from '@tai42/api-client';
+import type {
+  ConversationTargetKind,
+  StateDetail,
+  StateSubject,
+  SubjectRow,
+} from '@tai42/api-client';
 import { apiRoutes, servedConstants } from '@tai42/api-client';
 import {
   Button,
@@ -16,6 +21,7 @@ import {
   FeatureDisabled,
   featureDisabledMessage,
   Field,
+  inexactNumberError,
   isFeatureDisabled,
   OutsideAccessNote,
   ScrollRegion,
@@ -34,17 +40,24 @@ import {
   useAppNavigate,
   useCanWrite,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
 
 import { CheckRecordsCard } from './CheckRecordsCard';
 import { HeldSubjectsLine } from './HeldSubjectsLine';
-import { conversationTargetsKey, stateSearchKey, stateSubjectsKey } from './keys';
+import { conversationTargetsKey, stateSearchKey, stateSubjectsKey, subjectIdentity } from './keys';
 import { formatSubjectParam, formatTargetParam } from './record-subject';
 import { formatWhen, isoWhen } from './recordTime';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
+
+/** Every kind of target a record's subject may have, in the order the lookup offers them. */
+const TARGET_KINDS = Object.keys({
+  agent: true,
+  tool: true,
+  session: true,
+} satisfies Record<ConversationTargetKind, true>);
 
 /** A discovered conversation target, as the target picker offers it. */
 interface TargetOption {
@@ -67,22 +80,22 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
   });
   useRegisterStatesRead(targetsQuery);
-  const targetOptions: TargetOption[] = (targetsQuery.data?.items ?? []).map((route) => ({
-    targetKind: route.target_kind,
-    targetName: route.target_name,
-  }));
+  // Several routes may lead to one target.
+  const knownTargets = [
+    ...new Map(
+      (targetsQuery.data?.items ?? []).map((route) => [
+        `${route.target_kind}:${route.target_name}`,
+        `${route.target_kind} · ${route.target_name}`,
+      ]),
+    ),
+  ];
   // A failed targets read is surfaced, never swallowed to `[]`: the picker drops out
-  // with an inline note while the free-entry target field stays usable.
+  // with an inline note while the free-entry target field stays usable. A deployment
+  // without conversation routes has no known target to offer, which is no failure.
   const targetsError =
     targetsQuery.isLoadingError && !isFeatureDisabled(targetsQuery.error)
       ? errorMessage(targetsQuery.error)
       : null;
-
-  if (targetsQuery.isError && isFeatureDisabled(targetsQuery.error)) {
-    return (
-      <FeatureDisabled feature="States" message={featureDisabledMessage(targetsQuery.error)} />
-    );
-  }
 
   const openRecord = (openKind: string, openKey: string, target: TargetOption): void => {
     navigate('states', {
@@ -122,10 +135,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
                 value={targetKind}
                 onValueChange={setTargetKind}
                 aria-label="Target kind"
-                options={[
-                  { value: 'agent', label: 'agent' },
-                  { value: 'tool', label: 'tool' },
-                ]}
+                options={TARGET_KINDS.map((k) => ({ value: k, label: k }))}
               />
             </Field>
             <Field label="Target name">
@@ -137,7 +147,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
                 }}
               />
             </Field>
-            {targetOptions.length > 0 ? (
+            {knownTargets.length > 0 ? (
               <Field label="Known targets">
                 <SearchableSelect
                   value=""
@@ -149,10 +159,7 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
                     setTargetKind(tk ?? 'agent');
                     setTargetName(rest.join(':'));
                   }}
-                  options={targetOptions.map((t) => ({
-                    value: `${t.targetKind}:${t.targetName}`,
-                    label: `${t.targetKind} · ${t.targetName}`,
-                  }))}
+                  options={knownTargets.map(([value, label]) => ({ value, label }))}
                 />
               </Field>
             ) : null}
@@ -242,9 +249,7 @@ function SubjectsBrowser({
           ...rows,
           ...page.subjects.filter(
             (item) =>
-              !rows.some(
-                (r) => r.subject.key === item.subject.key && r.subject.kind === item.subject.kind,
-              ),
+              !rows.some((r) => subjectIdentity(r.subject) === subjectIdentity(item.subject)),
           ),
         ];
 
@@ -298,9 +303,7 @@ function SubjectsBrowser({
                 </THead>
                 <TBody>
                   {merged.map((item) => (
-                    <TR
-                      key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.key}`}
-                    >
+                    <TR key={subjectIdentity(item.subject)}>
                       <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
                       <TD>
                         {item.subject.target_kind} {item.subject.target_name}
@@ -357,13 +360,16 @@ function RecordSearch({
   readonly onOpen: (subject: StateSubject) => void;
 }): ReactNode {
   const api = useApi();
+  const queryClient = useQueryClient();
   const canSearch = useCanWrite(apiRoutes.post_api_states_name_records_search.path);
   const [draft, setDraft] = useState('');
   const [filters, setFilters] = useState<Record<string, unknown> | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
 
+  const searchKey = (sought: Record<string, unknown> | null) =>
+    stateSearchKey(stateName, sought === null ? '' : JSON.stringify(sought));
   const search = useQuery({
-    queryKey: stateSearchKey(stateName, filters === null ? '' : JSON.stringify(filters)),
+    queryKey: searchKey(filters),
     queryFn: ({ signal }) => api.searchStateRecords(stateName, { filters: filters ?? {} }, signal),
     enabled: filters !== null,
   });
@@ -384,8 +390,17 @@ function RecordSearch({
       setFilters(null);
       return;
     }
+    const inexact = inexactNumberError(draft);
+    if (inexact !== undefined) {
+      setParseError(inexact);
+      setFilters(null);
+      return;
+    }
     setParseError(null);
-    setFilters(parsed as Record<string, unknown>);
+    const next = parsed as Record<string, unknown>;
+    // Every press asks the server, a filter searched before included.
+    void queryClient.invalidateQueries({ queryKey: searchKey(next) });
+    setFilters(next);
   };
 
   if (search.isError && isFeatureDisabled(search.error)) {
@@ -435,6 +450,12 @@ function RecordSearch({
             ) : (
               <>
                 <HeldSubjectsLine held={search.data.held} />
+                {search.data.next_cursor !== null ? (
+                  <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+                    These are the first matches, and there may be more. A narrower filter lists
+                    fewer.
+                  </p>
+                ) : null}
                 <ScrollRegion label="Matching records">
                   <Table>
                     <THead>

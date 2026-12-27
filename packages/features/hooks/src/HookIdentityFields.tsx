@@ -1,6 +1,6 @@
 /**
- * The register form's required identity block: name (with the overwrite notice when
- * the typed name hits another hook), topic, the target (its kind and the picker of the
+ * The register form's required identity block: name (read-only on a hook that is
+ * edited; with the overwrite notice when a typed name hits a registered hook), topic, the target (its kind and the picker of the
  * kind: every registered tool, searchable and labelled with display names, flagging a
  * stored tool the deployment no longer lists; the agents; the caller's sessions), the
  * execution-key picker, and what each fire carries for the target's kind: a tool's
@@ -46,6 +46,9 @@ export interface HookIdentityFieldsProps {
   };
   /** The save's refusal, shown under the control of the member it names. */
   readonly refusal: PlacedRefusal | null;
+  /** Whether a registered hook is edited: its name is its key, so a save under another name
+   *  would register a second hook. */
+  readonly nameFixed: boolean;
   readonly replacesExisting: boolean;
   readonly trimmedName: string;
   /** The api-key list read the execution-key picker renders. */
@@ -114,6 +117,7 @@ export function HookIdentityFields({
   fields,
   missing,
   refusal,
+  nameFixed,
   replacesExisting,
   trimmedName,
   keysQuery,
@@ -133,6 +137,7 @@ export function HookIdentityFields({
       <Field label="Name" error={submitted && missing.name ? 'A name is required.' : undefined}>
         <TextInput
           value={fields.name}
+          readOnly={nameFixed}
           placeholder="e.g. notify-on-event"
           onChange={(event) => {
             fields.setName(event.target.value);

@@ -43,7 +43,7 @@ function renderMenu(
   };
   const onLanded = vi.fn();
   const onRolesNeeded = vi.fn();
-  const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+  const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
   renderAsAdmin(
     <PrincipalActionMenu
       subject={subject}

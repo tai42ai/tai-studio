@@ -2712,3 +2712,127 @@ describe('Form answer — a field not ready', () => {
     });
   });
 });
+
+describe('Form answer — the page and the message of a refused answer', () => {
+  const PASS: FormUpdate = { values: {}, options: {}, errors: {}, display: {} };
+  const properties = { a: { type: 'string' }, b: { type: 'string' } };
+  const pages = [
+    { title: 'One', elements: [{ kind: 'field' as const, name: 'a' }] },
+    { title: 'Two', elements: [{ kind: 'field' as const, name: 'b' }] },
+    { title: 'Check', kind: 'review' as const, elements: [] },
+  ];
+  const status = (): HTMLElement => screen.getByTestId('form-step-status');
+  const press = (name: string): Promise<void> =>
+    userEvent.setup().click(screen.getByRole('button', { name }));
+
+  it('turns from the review page to the first page with a field the submit reaction refused', async () => {
+    const answer = vi.fn().mockResolvedValue(undefined);
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties } },
+        pages,
+        reactions: { submitted: true },
+      }),
+      { answer, react: vi.fn().mockResolvedValue({ ...PASS, errors: { b: 'taken', a: 'old' } }) },
+    );
+    await press('Next');
+    await press('Next');
+    expect(status()).toHaveTextContent('Step 3 of 3 — Check');
+    await press('Confirm');
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Step 1 of 3 — One');
+    });
+    expect(screen.getByText('old')).toBeInTheDocument();
+    await press('Next');
+    expect(await screen.findByText('taken')).toBeInTheDocument();
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("turns to the earlier page of a field a later page's own reaction refused", async () => {
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties } },
+        pages,
+        reactions: { page_advanced: ['Two'] },
+      }),
+      { react: vi.fn().mockResolvedValue({ ...PASS, errors: { a: 'not with this' } }) },
+    );
+    await press('Next');
+    await press('Next');
+    expect(await screen.findByText('not with this')).toBeInTheDocument();
+    expect(status()).toHaveTextContent('Step 1 of 3 — One');
+  });
+
+  it.each([
+    ['one surface', undefined, 'Submit'],
+    ['a page', pages, 'Next'],
+  ])(
+    "on %s, a required field emptied after a reaction's message reads as required",
+    async (_, sentPages, button) => {
+      const user = userEvent.setup();
+      const react = vi
+        .fn()
+        .mockResolvedValue({ ...PASS, errors: { a: 'too short', b: 'not free' } });
+      renderCard(
+        question({
+          answer_format: 'form',
+          format_payload: {
+            // A cleared number leaves its field without a value.
+            schema: {
+              type: 'object',
+              properties: { ...properties, a: { type: 'integer' } },
+              required: ['a'],
+            },
+          },
+          pages: sentPages,
+          reactions: { field_changed: ['a'] },
+        }),
+        { react },
+      );
+      await user.type(screen.getByLabelText(/^a/), '1');
+      expect(await screen.findByText('too short')).toBeInTheDocument();
+      react.mockRejectedValue(new Error('down'));
+      await user.clear(screen.getByLabelText(/^a/));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: button })).not.toHaveAttribute(
+          'aria-disabled',
+          'true',
+        );
+      });
+      expect(screen.getByText('too short')).toBeInTheDocument();
+
+      await press(button);
+      expect(await screen.findByText('"a" is required')).toBeInTheDocument();
+      expect(screen.queryByText('too short')).not.toBeInTheDocument();
+      expect(screen.queryAllByText('not free')).toHaveLength(sentPages === undefined ? 1 : 0);
+
+      react.mockResolvedValue({ ...PASS, errors: { a: 'still too short' } });
+      await user.type(screen.getByLabelText(/^a/), '2');
+      expect(await screen.findByText('still too short')).toBeInTheDocument();
+    },
+  );
+
+  it.each(['a.b', 'a[0]'])('holds the page of the empty required field %s', async (name) => {
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: { [name]: { type: 'string' }, a: { type: 'string' } },
+            required: [name],
+          },
+        },
+        pages: [
+          { title: 'One', elements: [{ kind: 'field', name }] },
+          { title: 'Two', elements: [{ kind: 'field', name: 'a' }] },
+        ],
+      }),
+    );
+    await press('Next');
+    expect(await screen.findByText(`"${name}" is required`)).toBeInTheDocument();
+    expect(status()).toHaveTextContent('Step 1 of 2 — One');
+  });
+});

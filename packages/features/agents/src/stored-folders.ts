@@ -19,14 +19,15 @@ function underInstalledSkills(folder: string): boolean {
 }
 
 /**
- * The folders of the given stored files: each file's path before its last segment, once each,
- * less those under the installed skills' place.
+ * The folders of the given stored files: every folder above a file, the outer one first,
+ * once each, less those under the installed skills' place.
  */
 export function storedFolders(ids: readonly string[]): string[] {
   const folders = new Set<string>();
   for (const id of ids) {
-    const cut = id.lastIndexOf('/');
-    if (cut > 0) folders.add(id.slice(0, cut));
+    for (let cut = id.indexOf('/', 1); cut > 0; cut = id.indexOf('/', cut + 1)) {
+      folders.add(id.slice(0, cut));
+    }
   }
   return [...folders].filter((folder) => !underInstalledSkills(folder));
 }

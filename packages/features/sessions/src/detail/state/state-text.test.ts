@@ -72,7 +72,7 @@ describe('the line of an expired session', () => {
       textOf({ state: 'expired', expires_at: EXPIRES, expiry_cause, removal_at: REMOVAL }),
     ).toBe(
       `Expired ${formatTimestamp(EXPIRES)}: ${words}. You can read the history and download the ` +
-        'workspace until the session is closed or the retention removes it on ' +
+        "workspace's files, one by one, until the session is closed or the retention removes it on " +
         `${formatTimestamp(REMOVAL)}. It still counts toward your open sessions.`,
     );
   });

@@ -2,10 +2,13 @@
  * The save-new-version draft: it seeds every field from the preset's ACTIVE body,
  * tracks which fields the user changed, and sends ONLY those (an untouched field is
  * omitted so the route carries it forward; a cleared extensions list, schema, map or
- * state binding is sent as an explicit `[]` / `null`). The active binding is not on
- * the record — it rides the current version body, so it seeds asynchronously from the
- * version list and its dirtiness is gated on the seed so a pre-seed `null` never reads
- * as a user clear.
+ * state binding is sent as an explicit `[]` / `null`). The seed is the body the dialog
+ * opened on: a field is changed when it differs from that seed, not from a later read
+ * of the preset, so a value another writer changed meanwhile is omitted and carried
+ * forward. The dialog closes on a save the server answers as landed, its activation
+ * cascades owed or not. The active binding is not on the record — it rides the current
+ * version body, so it seeds asynchronously from the version list and its dirtiness is
+ * gated on the seed so a pre-seed `null` never reads as a user clear.
  */
 import type {
   PresetDetail,
@@ -16,16 +19,18 @@ import type {
   ValidatePresetBody,
 } from '@tai42/api-client';
 import {
+  errorMessage,
   invalidateBoundStateAttachments,
+  type OwedEnd,
   type SchemaEditorDraft,
-  toolsListKey,
   useApi,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
-import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
+import { invalidateActiveVersionReads } from './active-version-reads';
+import { presetVersionsKey } from './keys';
 import { jsonEqual, parseJsonObject } from './parse';
 
 /** A stored map in the editor's shape: a plain string is the inline jq program. */
@@ -34,22 +39,22 @@ function mapSeed(stored: TemplatedText | string | null): TemplatedText | null {
 }
 
 /** The input/output contract fields seeded from the active body, each with its dirtiness. */
-function useIoDraftState(detail: PresetDetail) {
-  const seedInputMap = useMemo(() => mapSeed(detail.input_map), [detail]);
-  const seedOutputMap = useMemo(() => mapSeed(detail.output_map), [detail]);
+function useIoDraftState(seed: PresetDetail) {
+  const seedInputMap = useMemo(() => mapSeed(seed.input_map), [seed]);
+  const seedOutputMap = useMemo(() => mapSeed(seed.output_map), [seed]);
   const [inputSchema, setInputSchema] = useState<SchemaEditorDraft>({
-    schema: detail.input_schema,
+    schema: seed.input_schema,
     valid: true,
   });
   const [inputMap, setInputMap] = useState<TemplatedText | null>(seedInputMap);
   const [outputSchema, setOutputSchema] = useState<SchemaEditorDraft>({
-    schema: detail.output_schema,
+    schema: seed.output_schema,
     valid: true,
   });
   const [outputMap, setOutputMap] = useState<TemplatedText | null>(seedOutputMap);
-  const inputSchemaChanged = !jsonEqual(inputSchema.schema, detail.input_schema);
+  const inputSchemaChanged = !jsonEqual(inputSchema.schema, seed.input_schema);
   const inputMapChanged = !jsonEqual(inputMap, seedInputMap);
-  const outputSchemaChanged = !jsonEqual(outputSchema.schema, detail.output_schema);
+  const outputSchemaChanged = !jsonEqual(outputSchema.schema, seed.output_schema);
   const outputMapChanged = !jsonEqual(outputMap, seedOutputMap);
   return {
     inputSchema,
@@ -70,9 +75,9 @@ function useIoDraftState(detail: PresetDetail) {
 }
 
 /** The seeded field state plus the per-field dirtiness the save/validate bodies read. */
-function useVersionDraftState(detail: PresetDetail) {
+function useVersionDraftState(seed: PresetDetail) {
   const api = useApi();
-  const name = detail.name;
+  const name = seed.name;
 
   // The active binding rides the current version body, so read the version list
   // (already cached by the version-history panel) and seed from the `is_current` row.
@@ -84,34 +89,38 @@ function useVersionDraftState(detail: PresetDetail) {
     () => (versionsQuery.data ?? []).find((row) => row.is_current)?.body.state_binding ?? null,
     [versionsQuery.data],
   );
-  const seedKwargsText = useMemo(() => JSON.stringify(detail.fixed_kwargs, null, 2), [detail]);
-  const seedCombos = useMemo(() => detail.extensions.map((combo) => [...combo]), [detail]);
-  const io = useIoDraftState(detail);
+  const seedKwargsText = useMemo(() => JSON.stringify(seed.fixed_kwargs, null, 2), [seed]);
+  const seedCombos = useMemo(() => seed.extensions.map((combo) => [...combo]), [seed]);
+  const io = useIoDraftState(seed);
 
   const [kwargsText, setKwargsText] = useState(seedKwargsText);
-  const [description, setDescription] = useState(detail.description);
+  const [description, setDescription] = useState(seed.description);
   const [combos, setCombos] = useState<PresetExtensionElement[][]>(seedCombos);
   const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
-  const [bindingSeeded, setBindingSeeded] = useState(false);
+  const [openedBinding, setOpenedBinding] = useState<{
+    readonly value: StateBinding | null;
+  } | null>(null);
   const [kwargsError, setKwargsError] = useState<string | undefined>(undefined);
   const [extensionsValid, setExtensionsValid] = useState(true);
   const [kwargsRowsValid, setKwargsRowsValid] = useState(true);
   useEffect(() => {
-    if (versionsQuery.isSuccess && !bindingSeeded) {
+    if (versionsQuery.isSuccess && openedBinding === null) {
       setStateBinding(seedBinding);
-      setBindingSeeded(true);
+      setOpenedBinding({ value: seedBinding });
     }
-  }, [versionsQuery.isSuccess, bindingSeeded, seedBinding]);
+  }, [versionsQuery.isSuccess, openedBinding, seedBinding]);
 
   const parsed = parseJsonObject(kwargsText);
-  const kwargsChanged = 'error' in parsed ? true : !jsonEqual(parsed.value, detail.fixed_kwargs);
-  const descriptionChanged = description !== detail.description;
+  const kwargsChanged = 'error' in parsed ? true : !jsonEqual(parsed.value, seed.fixed_kwargs);
+  const descriptionChanged = description !== seed.description;
   // An EDITED description emptied to blank is rejected by the route (422); block it
   // client-side. An UNTOUCHED description is never validated — it carries forward.
   const descriptionInvalid = descriptionChanged && description.trim() === '';
-  const extensionsChanged = !jsonEqual(combos, detail.extensions);
-  // Compared only once the binding has seeded — a pre-seed `null` is not a clear.
-  const stateBindingChanged = bindingSeeded && !jsonEqual(stateBinding, seedBinding);
+  const extensionsChanged = !jsonEqual(combos, seed.extensions);
+  // Compared only once the binding has seeded, against the binding it seeded with — a
+  // pre-seed `null` is not a clear.
+  const stateBindingChanged =
+    openedBinding !== null && !jsonEqual(stateBinding, openedBinding.value);
   const dirty =
     kwargsChanged || descriptionChanged || extensionsChanged || io.ioChanged || stateBindingChanged;
   const canValidate =
@@ -129,7 +138,7 @@ function useVersionDraftState(detail: PresetDetail) {
     ...io,
     stateBinding,
     setStateBinding,
-    bindingSeeded,
+    bindingSeeded: openedBinding !== null,
     kwargsError,
     setKwargsError,
     extensionsValid,
@@ -206,25 +215,45 @@ export function useSaveVersionDraft(
   {
     onClose,
     onFailed,
-  }: { readonly onClose: () => void; readonly onFailed: WriteLineEnds['failed'] },
+    onNoted,
+    onOwed,
+  }: {
+    readonly onClose: () => void;
+    readonly onFailed: WriteLineEnds['failed'];
+    readonly onNoted: WriteLineEnds['noted'];
+    readonly onOwed: OwedEnd;
+  },
 ) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const draft = useVersionDraftState(detail);
+  const [seed] = useState(detail);
+  const draft = useVersionDraftState(seed);
   const { name, parsed } = draft;
 
   const save = useMutation({
     mutationFn: (body: SavePresetVersionBody) => api.savePresetVersion(name, body),
-    onSuccess: (_version, body) => {
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);
-      void queryClient.invalidateQueries({ queryKey: presetDetailKey(name) });
-      void queryClient.invalidateQueries({ queryKey: presetVersionsKey(name) });
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
+    onSuccess: ({ notes }) => {
+      if (notes.length > 0) onNoted({ lines: notes, scope: 'save version' });
       onClose();
     },
     onError: (error) => {
+      if (api.isCompletionOwedError(error)) {
+        onClose();
+        return;
+      }
       onFailed({ error, scope: 'save version', about: `save a new version of preset ${name}` });
+    },
+    // A save can land with its cascades owed, so the reads go stale on every answer; the
+    // page is told the owed text with the reads it follows. A returned promise would hold a
+    // refusal until then.
+    onSettled: (_version, error, body) => {
+      const reread = Promise.all([
+        invalidateActiveVersionReads(queryClient, name),
+        invalidateBoundStateAttachments(queryClient, body.state_binding ?? null),
+      ]);
+      if (error !== null && api.isCompletionOwedError(error)) {
+        onOwed(errorMessage(error), reread);
+      }
     },
   });
   const { validate, runValidate } = useVersionValidation(draft);

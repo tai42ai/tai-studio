@@ -20,6 +20,8 @@ function served(transport: string) {
   };
 }
 
+const UNREAD = 'The existing sub-MCPs are not read yet, so nothing was created. Create again.';
+
 describe('ServedEndpointsPage', () => {
   it('renders the page header', async () => {
     const client = {
@@ -187,6 +189,67 @@ describe('ServedEndpointsPage', () => {
     await waitFor(() => {
       expect(createSubMcp).toHaveBeenCalledWith('alpha', ['sum'], 'http');
     });
+  });
+
+  it('creates nothing while the list is being read, then confirms the replacement it shows', async () => {
+    const user = userEvent.setup();
+    const list = deferred<Record<string, ReturnType<typeof served>>>();
+    const createSubMcp = vi
+      .fn()
+      .mockResolvedValue({ slug: 'alpha', tools: ['sum'], transport: 'http' });
+    const client = {
+      listSubMcp: vi.fn(() => list.promise),
+      listTools: vi.fn().mockResolvedValue(TOOLS),
+      createSubMcp,
+    };
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client,
+      projection: fullProjection(),
+    });
+
+    await user.click(await screen.findByRole('checkbox', { name: 'sum' }));
+    const slug = screen.getByRole('textbox', { name: 'Slug' });
+    await user.type(slug, 'alpha{Enter}');
+    expect(createSubMcp).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+    expect(createSubMcp).not.toHaveBeenCalled();
+    expect(screen.getByText(UNREAD)).toBeInTheDocument();
+
+    await act(async () => {
+      list.resolve({ alpha: served('http') });
+      await list.promise;
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(UNREAD)).not.toBeInTheDocument();
+    });
+    await user.click(await screen.findByRole('button', { name: /Create sub-MCP/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(createSubMcp).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Replace sub-MCP' }));
+    await waitFor(() => {
+      expect(createSubMcp).toHaveBeenCalledExactlyOnceWith('alpha', ['sum'], 'http');
+    });
+  });
+
+  it('reads the list again on a create after its read failed, and creates nothing', async () => {
+    const user = userEvent.setup();
+    const createSubMcp = vi.fn();
+    const listSubMcp = vi.fn().mockRejectedValue(new Error('list boom'));
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client: { listSubMcp, listTools: vi.fn().mockResolvedValue(TOOLS), createSubMcp },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'sum' }));
+    await user.type(screen.getByRole('textbox', { name: 'Slug' }), 'alpha');
+    await screen.findByText(/Could not read the existing sub-MCPs/);
+    listSubMcp.mockResolvedValue({ alpha: served('http') });
+
+    await user.click(screen.getByRole('button', { name: /Create sub-MCP/ }));
+
+    expect(
+      await screen.findByText(/already exists\. Registering will replace it/),
+    ).toBeInTheDocument();
+    expect(createSubMcp).not.toHaveBeenCalled();
   });
 
   it('blocks creation with loud field errors and sends no request', async () => {

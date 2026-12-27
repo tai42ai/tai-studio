@@ -328,7 +328,9 @@ export function reads(
     getMarketplacePlugin: vi.fn().mockResolvedValue(detail),
     listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList(installed)),
     getMarketplaceAdvisories: vi.fn().mockResolvedValue(advisories),
-    previewMarketplaceInstall: vi.fn().mockResolvedValue(blankPreview()),
+    previewMarketplaceInstall: vi
+      .fn()
+      .mockResolvedValue({ ...blankPreview(), delivery: detail.latest?.delivery ?? 'package' }),
   };
 }
 
@@ -389,18 +391,16 @@ export function connectorDetail(): MarketplacePluginDetail {
   });
 }
 
-/** An install preview carrying only the env picture the env dialog reads. */
-export function envPreview(missing: string[]): MarketplaceInstallPreview {
+/** An install preview carrying only its env: every var it requires is missing. */
+export function envPreview(
+  required: MarketplaceInstallPreview['required_env'],
+): MarketplaceInstallPreview {
   return {
+    ...blankPreview(),
     ref: 'iota/relay',
     version: '1.0.0',
-    items: [],
-    collisions: [],
-    public_routes: [],
-    new_public_routes: [],
-    requires_public_acceptance: false,
-    required_env: [],
-    missing_env: missing,
+    required_env: required,
+    missing_env: required.map(({ name }) => name),
     delivery: 'descriptor',
   };
 }

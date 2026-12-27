@@ -3,7 +3,12 @@
  * no React, so the branchy parts are unit-testable apart from the dialog.
  */
 import type { ScheduleCreate, SessionInput, StateBinding, TemplatedText } from '@tai42/api-client';
-import { buildSubject, errorMessage, type TargetChoice } from '@tai42/studio-sdk';
+import {
+  buildSubject,
+  errorMessage,
+  inexactNumberError,
+  type TargetChoice,
+} from '@tai42/studio-sdk';
 
 export type ScheduleMode = 'interval' | 'crontab';
 
@@ -14,8 +19,8 @@ export const MODE_OPTIONS = [
 
 /**
  * Parse the tool arguments textarea into a JSON object. A blank field means "no arguments"
- * (`{}`). Anything that is not a JSON object (array, scalar, malformed) is a
- * validation failure carrying a human message — never silently coerced.
+ * (`{}`). Anything that is not a JSON object (array, scalar, malformed), and an
+ * object with a number that cannot be held exactly, is a validation failure carrying a human message — never silently coerced.
  */
 export function parseKwargs(
   raw: string,
@@ -31,6 +36,8 @@ export function parseKwargs(
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, message: 'Tool arguments must be a JSON object.' };
   }
+  const inexact = inexactNumberError(trimmed);
+  if (inexact !== undefined) return { ok: false, message: inexact };
   return { ok: true, value: parsed as Record<string, unknown> };
 }
 

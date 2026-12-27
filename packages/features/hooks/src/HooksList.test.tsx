@@ -139,6 +139,28 @@ describe('HooksList — row doors', () => {
   });
 });
 
+describe('HooksList — no hook to show', () => {
+  async function renderEmpty(topic: string): Promise<void> {
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic={topic} />, {
+      client: { listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, trigger_auth: {} }) },
+      projection: accountSessionProjection(),
+    });
+    await screen.findByText(/^No hooks/);
+  }
+
+  it('a topic with no hook says that nothing matches, never that there is none', async () => {
+    await renderEmpty('events');
+    expect(screen.getByText('No hooks match this topic')).toBeInTheDocument();
+    expect(screen.queryByText('No hooks registered')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Register a hook below/)).not.toBeInTheDocument();
+  });
+
+  it('a blank topic says that none is registered', async () => {
+    await renderEmpty(' ');
+    expect(screen.getByText('No hooks registered')).toBeInTheDocument();
+  });
+});
+
 describe('HooksList — low-emphasis row destructive controls', () => {
   it('wears the ghost style on the row Delete and the verifier Unbind, not filled danger', async () => {
     const client: StubApiClient = {

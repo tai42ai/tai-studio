@@ -8,15 +8,15 @@
  * `interaction.backlog_done`). The PENDING SET is not replayed on the stream — it
  * is the `seed` the caller passes from the paged `GET /api/interactions` door; this
  * hook overlays the live deltas onto it. The hook calls `onResync` on every
- * (re)connect ONLY, so the caller refetches that base to catch up anything missed
- * while disconnected; a live delta never triggers a refetch — the overlay updates
- * the list and the derived `count` in place.
+ * (re)connect, so the caller refetches that base to catch up anything missed while
+ * disconnected, and once for a burst of events naming questions no loaded page holds
+ * while pages are left to load. Any other live delta updates the list and the derived
+ * `count` in place, with no refetch.
  *
  * The published list is `merge(seed, live)`: every seeded pending item, plus any
  * item added on the tail since connect, minus any removed on the tail, with the
  * client `answered` flag set on an item the tail reported answered. The published
- * `count` is the live PENDING tally, derived from the same overlay without a
- * refetch, reconciled by EPOCH so a resync never double-counts.
+ * `count` is the live PENDING tally, derived from the same overlay.
  *
  * The hook holds the React state of the stream and no rule of it: the overlay is a ref the
  * connection mutates in place, the published list is `merge(seed, overlay)` held in state
@@ -35,6 +35,7 @@ import {
   emptyOverlay,
   type LiveOverlay,
   merge,
+  overlayApplyList,
   pendingCount,
   type StreamInteraction,
 } from './interactions-stream';
@@ -51,31 +52,33 @@ export interface InteractionsStreamOptions {
    */
   readonly seed: readonly Interaction[];
   /**
-   * The door's authoritative pending TOTAL for the current `seed` (the paged
-   * response's `total`). The published `count` derives the live pending tally from
-   * this plus the overlay delta, so the badge stays live without a refetch.
+   * The pending TOTAL over every page, as the read of the first page of `seed` gave it;
+   * `seed.length` where every page is loaded. A `total` above `seed.length` says that
+   * pages are left to load.
    */
   readonly total: number;
   /**
-   * Refetch `seed`. Called on every (re)connect ONLY — the tail carries no backlog,
-   * so this reconciles anything missed while disconnected. A live delta never calls
-   * it: the overlay updates the list and the derived `count` in place. MUST resolve
-   * `true` only when the refetch LANDED a fresh `total`, and `false` when it failed:
-   * the hook advances `countEpoch` only on `true`, so terminals and adds already
-   * folded into the fresh `total` are not applied to the count again, while after a
-   * failed refetch the prior-epoch deltas keep applying against the unchanged prior
-   * total instead of being discarded against a stale one.
+   * When the read that gave `seed` began, by `Date.now()` (for a `seed` of several pages,
+   * the read of its first page); `undefined` until one has landed. Whatever caused that
+   * read and whenever it is rendered, a `seed` read after a gap whose events are lost
+   * replaces the live questions that were pending before the gap.
    */
-  readonly onResync: () => boolean | Promise<boolean>;
+  readonly readAt: number | undefined;
+  /**
+   * Refetch `seed`. Called on every (re)connect, since the tail carries no backlog, and,
+   * while pages are left to load, once for a burst of events naming questions no loaded
+   * page holds. The connection's events wait until a (re)connect's refetch settles, not
+   * a burst's. A failed refetch leaves `seed` and `readAt` as they are; a rejection
+   * becomes the stream's `error`.
+   */
+  readonly onResync: () => void | Promise<void>;
 }
 
 export interface InteractionsStreamState {
   readonly interactions: StreamInteraction[];
   /**
-   * The live pending count: the seed `total` adjusted by the overlay delta stamped at
-   * or after the last landed resync's epoch (adds not in the seed, minus one per
-   * terminal id). Stays live without a refetch; a delta stamped before `countEpoch` is
-   * already reflected in `total` and not applied again.
+   * The live pending count: with every page loaded, the pending questions of
+   * `interactions`; otherwise `total` less the questions of `seed` that have ended since.
    */
   readonly count: number;
   readonly connected: boolean;
@@ -89,7 +92,7 @@ export interface InteractionsStreamState {
 }
 
 export function useInteractionsStream(options: InteractionsStreamOptions): InteractionsStreamState {
-  const { seed, total, onResync } = options;
+  const { seed, total, readAt, onResync } = options;
   const api = useApi();
 
   const [connectionState, setConnectionState] = useState<ConnectionState>({
@@ -106,44 +109,38 @@ export function useInteractionsStream(options: InteractionsStreamOptions): Inter
     merge(seed, overlayRef.current),
   );
 
-  // Resync epochs. `epochRef` increments on each (re)connect and stamps every frame;
-  // `countEpoch` advances to a connect's epoch only once its refetch landed fresh.
-  // `countEpoch` is STATE, not a ref: advancing it must republish the derived count
-  // even when the reconnect carries no frame after the refetch.
-  const epochRef = useRef(0);
-  const [countEpoch, setCountEpoch] = useState(0);
-
-  // The stream effect must not reopen when `seed`/`onResync` change, so they are
-  // read through refs the render keeps current.
+  // The stream effect must not reopen when `seed`/`total`/`onResync` change, so they
+  // are read through refs the render keeps current.
   const seedRef = useRef(seed);
   seedRef.current = seed;
+  const totalRef = useRef(total);
+  totalRef.current = total;
   const onResyncRef = useRef(onResync);
   onResyncRef.current = onResync;
 
   // A new paged base (initial load or a refetch) re-merges over the live overlay.
   useEffect(() => {
+    if (readAt !== undefined) overlayApplyList(overlayRef.current, readAt);
     setInteractions(merge(seed, overlayRef.current));
-  }, [seed]);
+  }, [seed, readAt]);
 
   useEffect(
     () =>
       startInteractionsStream({
         api,
         overlayRef,
-        epochRef,
         seedRef,
+        totalRef,
         onResyncRef,
         setConnectionState,
         setInteractions,
-        setCountEpoch,
       }),
     [api],
   );
 
-  // Derived live, not stored: every overlay mutation republishes `interactions`, and
-  // every seed/total change and every `countEpoch` advance is itself a render, so
-  // this recomputes from the current overlay ref on the same render.
-  const count = pendingCount(seed, total, overlayRef.current, countEpoch);
+  // Derived live, not stored: every overlay mutation republishes `interactions`, and every
+  // seed/total change is itself a render, so this reads the current overlay ref.
+  const count = pendingCount(interactions, seed, total, overlayRef.current);
 
   return {
     interactions,

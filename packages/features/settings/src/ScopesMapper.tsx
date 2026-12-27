@@ -35,7 +35,7 @@ import {
   useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import type { AddRoute } from './AddRouteRow';
@@ -44,13 +44,9 @@ import { authRoutesKey, publicRoutesKey, subMcpKey } from './keys';
 import { MapperZones } from './MapperZones';
 import { announcements } from './scope-announcements';
 import { MapperConfirmDialog, type MapperDialog } from './scope-confirm-dialogs';
-import {
-  deriveMapperChips,
-  dispatchDrop,
-  dropFromDragEvent,
-  invalidateMapperKeys,
-} from './scope-mapping';
+import { deriveMapperChips, dispatchDrop, dropFromDragEvent } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
+import { useMapperWrite } from './use-mapper-write';
 
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',
@@ -95,26 +91,23 @@ function useMapperActions(
   readonly onRemoveScopeChip: (data: ChipData, isLastUrl: boolean) => void;
 } {
   const api = useApi();
-  const queryClient = useQueryClient();
 
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
 
-  const assignMutation = useMutation({
+  const assignMutation = useMapperWrite({
     mutationFn: (body: AddUrlToScopeBody) => api.addUrlToScope(body),
+    rewritesPolicies: false,
     onSuccess: (_data, body) => {
       // A first assignment persists a pending scope — drop it from the pending set.
       setters.onScopePersisted(body.scope_id);
-      invalidateMapperKeys(queryClient, false);
     },
     onError: (error, { url, scope_id }) => {
       failedOnceGone({ error, scope: 'assign URL', about: `assign ${url} to scope ${scope_id}` });
     },
   });
-  const removeUrlMutation = useMutation({
+  const removeUrlMutation = useMapperWrite({
     mutationFn: (url: string) => api.removeUrlFromScope({ url }),
-    onSuccess: () => {
-      invalidateMapperKeys(queryClient, true);
-    },
+    rewritesPolicies: true,
     onError: (error, url) => {
       failedOnceGone({ error, scope: 'remove URL', about: `remove ${url} from its scope` });
     },

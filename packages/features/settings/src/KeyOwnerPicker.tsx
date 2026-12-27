@@ -14,20 +14,22 @@ import {
   errorMessage,
   ErrorState,
   OwedCompletionLine,
+  type OwedEnd,
   principalsQuery,
   readAgainAfterPrincipalCreated,
   rolesQuery,
   Select,
   type SelectOption,
   useApi,
+  useGone,
   useOpenDialog,
+  useOwedCompletion,
   useRegisterRefreshableRead,
-  useToldOnceGone,
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { useNestedWriteLine } from './use-nested-write-line';
 
@@ -62,8 +64,8 @@ export function KeyOwnerPicker({
   /** The id of the hint that describes the picker, wired as its `aria-describedby`. */
   readonly describedBy?: string;
   readonly onChange: (principal: PrincipalRef | null) => void;
-  /** Told the server's text of a create that landed and did not finish, once the picker is gone. */
-  readonly onOwed: (text: string) => void;
+  /** Told of a create that landed and did not finish, to say its text only once the picker is gone. */
+  readonly onOwed: OwedEnd;
   /** Told a refused create whose form is gone. */
   readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
@@ -73,8 +75,8 @@ export function KeyOwnerPicker({
   const creates = useOpenDialog<{ readonly kind: 'create' }>();
   const { dialog: creating } = creates;
   const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
-  const [owed, setOwed] = useState<string | null>(null);
-  const owedOnceGone = useToldOnceGone(onOwed);
+  const { say: sayOwed, line: owedLine } = useOwedCompletion();
+  const gone = useGone();
   useRegisterRefreshableRead(principals);
   const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
 
@@ -130,12 +132,7 @@ export function KeyOwnerPicker({
         }}
       />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      <OwedCompletionLine
-        text={owed}
-        onDismiss={() => {
-          setOwed(null);
-        }}
-      />
+      <OwedCompletionLine {...owedLine} />
       {creating !== null ? (
         <CreatePrincipalForm
           key={creates.key}
@@ -149,10 +146,9 @@ export function KeyOwnerPicker({
           }}
           onOwed={(text) => {
             creates.close(creating);
-            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
-              setOwed(text);
-              owedOnceGone(text);
-            });
+            const fresh = readAgainAfterPrincipalCreated(queryClient, { kind: 'service' });
+            sayOwed(text, fresh);
+            onOwed(text, fresh, gone);
           }}
           onFailed={creates.failureOfDialogAct(creating, lineEnds.failed)}
           onCancel={() => {

@@ -3,11 +3,12 @@
  * state, the add mutation, and the parse-then-add handler.
  */
 import type { ReloadConfigResult } from '@tai42/api-client';
-import { errorMessage } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { errorMessage, inexactNumberError } from '@tai42/studio-sdk';
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { manifestKey } from '../keys';
+import { invalidateMcpStatus } from '../mcp/mcp-status-refresh';
 
 /** The apply-result slice these editors render — the fleet fan-out the shared report
  *  handler interprets, the operation's `awaiting_respawn` verdict, the recycle roll it ran
@@ -18,9 +19,18 @@ export type ApplyFanout = Pick<
   'fanout' | 'awaiting_respawn' | 'recycle' | 'span_release_error'
 >;
 
+/** Reads again what a section write changes: the manifest, and the status of the MCP servers,
+ *  which the write's reload mounts anew. */
+export async function refreshAfterSectionWrite(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: manifestKey }),
+    invalidateMcpStatus(queryClient),
+  ]);
+}
+
 /** Parse the add-entries buffer into a list of entries, each an object carrying a
  *  non-empty `title` string. Accepts a single object or an array of them; anything
- *  else is a loud message (no request is sent). */
+ *  else, and a number that cannot be held exactly, is a loud message (no request is sent). */
 export function parseEntries(text: string): { entries: unknown[] } | { error: string } {
   const trimmed = text.trim();
   if (trimmed === '') return { error: 'Enter one entry object, or an array of them.' };
@@ -41,6 +51,8 @@ export function parseEntries(text: string): { entries: unknown[] } | { error: st
       return { error: `Entry ${String(index + 1)} must carry a non-empty "title" string.` };
     }
   }
+  const inexact = inexactNumberError(trimmed);
+  if (inexact !== undefined) return { error: inexact };
   return { entries: list };
 }
 
@@ -52,13 +64,11 @@ export function useEntrySection(
   const [replace, setReplace] = useState(false);
   const [parseError, setParseError] = useState<string | undefined>(undefined);
 
-  const invalidate = (): Promise<void> => queryClient.invalidateQueries({ queryKey: manifestKey });
-
   const addMutation = useMutation({
     mutationFn: (args: { text: string; entries: unknown[]; replace: boolean }) =>
       add(args.entries, args.replace),
     onSuccess: async (_reply, sent) => {
-      await invalidate();
+      await refreshAfterSectionWrite(queryClient);
       // Text typed while the add ran is the next add's.
       setText((current) => (current === sent.text ? '' : current));
     },

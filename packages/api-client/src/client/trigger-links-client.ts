@@ -14,7 +14,8 @@ import type { Transport } from './transport';
 export interface TriggerLinkCreateBody {
   readonly topic: string;
   readonly name?: string;
-  /** The key a fire runs as; omitted, the link runs as its owner. */
+  /** The key a fire runs as. With access control off it is omitted and the link runs as the
+   *  deployment; with it on a create without it is refused. */
   readonly runs_as?: string;
   // The link is a token door; this is its only auth knob (token → token+api_key).
   readonly require_api_key: boolean;

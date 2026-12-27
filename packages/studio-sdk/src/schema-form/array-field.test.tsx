@@ -77,4 +77,35 @@ describe('SchemaForm — an array field', () => {
       'c',
     ]);
   });
+
+  it.each([
+    ["the author's words", { points: { itemLabel: 'Stop {n}' } }, ['Stop 1', 'Stop 2']],
+    ['the built-in words', undefined, ['Item 1', 'Item 2']],
+  ])('heads each item of a titled model with its number, in %s', (_, fieldWording, headings) => {
+    const points: JsonSchema = {
+      type: 'object',
+      properties: {
+        points: { type: 'array', title: 'Points', items: { $ref: '#/$defs/Point' } },
+      },
+      $defs: {
+        Point: {
+          type: 'object',
+          title: 'Point',
+          properties: { x: { type: 'string', title: 'X' } },
+        },
+      },
+    };
+    render(
+      <SchemaForm
+        schema={points}
+        value={{ points: [{ x: 'a' }, { x: 'b' }] }}
+        onChange={() => undefined}
+        fieldWording={fieldWording}
+      />,
+    );
+    for (const heading of headings) {
+      expect(screen.getByRole('group', { name: heading })).toBeInTheDocument();
+    }
+    expect(screen.queryByText('Point')).not.toBeInTheDocument();
+  });
 });

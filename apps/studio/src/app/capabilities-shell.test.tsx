@@ -143,12 +143,16 @@ describe('capability-gated nav', () => {
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
     // Fail closed: the loud error, and NOT the nav, is shown.
-    expect(await screen.findByText(/Your access could not be loaded/)).toBeInTheDocument();
+    const message = await screen.findByText(
+      'Your access could not be loaded. Retry to reload the navigation.',
+    );
+    const navError = message.closest<HTMLElement>('[role="alert"]');
+    if (navError === null) throw new Error("the nav's error is no alert");
     expect(screen.queryByRole('link', { name: 'Tools' })).toBeNull();
     expect(spy).toHaveBeenCalled();
 
     // Retry re-fetches; the second attempt succeeds and the full nav appears.
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(within(navError).getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('link', { name: 'Tools' })).toBeInTheDocument();
     expect(attempts).toBe(2);
     spy.mockRestore();
@@ -417,17 +421,32 @@ describe('route capability boundary (content-area gate)', () => {
     expect(screen.queryByText(NOT_AVAILABLE)).toBeNull();
   });
 
-  it('renders nothing in the content area on a /me failure (nav ErrorState is the loud surface)', async () => {
+  it('shows the error with Retry in the content area on a /me failure, then the page', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let failing = true;
     server.use(
-      http.get('*/api/auth/me', () => HttpResponse.json({ error: 'boom' }, { status: 500 })),
+      http.get('*/api/auth/me', () =>
+        failing
+          ? HttpResponse.json({ error: 'boom' }, { status: 500 })
+          : HttpResponse.json({ data: FULL_PROJECTION }),
+      ),
+      okTools,
+      okToolTags,
+      okPlugins,
     );
     renderStudio({ initialPath: '/tools', sessionKey: 'k-cap' });
 
-    // The nav's retryable ErrorState shows; the content area is empty (no page, no panel).
-    expect(await screen.findByText(/Your access could not be loaded/)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Tools', level: 1 })).toBeNull();
-    expect(screen.queryByText(NOT_AVAILABLE)).toBeNull();
+    const content = within(await screen.findByRole('main'));
+    expect(
+      await content.findByText('Your access could not be loaded. Retry to reload, or sign out.'),
+    ).toBeInTheDocument();
+    expect(content.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(content.queryByRole('heading', { name: 'Tools', level: 1 })).toBeNull();
+    expect(content.queryByText(NOT_AVAILABLE)).toBeNull();
+
+    failing = false;
+    await userEvent.click(content.getByRole('button', { name: 'Retry' }));
+    expect(await content.findByRole('heading', { name: 'Tools', level: 1 })).toBeInTheDocument();
     spy.mockRestore();
   });
 

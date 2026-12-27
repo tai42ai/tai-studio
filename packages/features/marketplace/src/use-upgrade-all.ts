@@ -13,8 +13,9 @@ export function useUpgradeAll(): UpgradeAll {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.upgradeAllMarketplacePlugins(),
-    onSuccess: () => {
-      // The app pip-upgraded plugins and reloaded: tools, agents, extensions,
+    onSettled: () => {
+      // The app pip-upgraded plugins and reloaded, and a run that ends in an error may
+      // have landed its changes before it: tools, agents, extensions,
       // the manifest — ANY server-derived cache — may now be stale. Invalidate
       // the whole cache rather than a hand-picked subset.
       void queryClient.invalidateQueries();

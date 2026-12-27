@@ -2,9 +2,10 @@
  * Version-history tests: rows render newest-first with the current badge, and a
  * rollback confirm calls `rollbackPreset` and invalidates the list + detail keys.
  */
-import { toolsListKey } from '@tai42/studio-sdk';
-import { unheldLineEnds } from '@tai42/test-support';
-import { screen } from '@testing-library/react';
+import { ApiError } from '@tai42/api-client';
+import { type OwedEnd, toolsListKey } from '@tai42/studio-sdk';
+import { completionOwed, unheldLineEnds } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +42,12 @@ describe('PresetVersions', () => {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
     };
     const { container } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+      />,
       {
         projection: fullProjection(),
         client,
@@ -61,7 +67,12 @@ describe('PresetVersions', () => {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), tagged]),
     };
     renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+      />,
       {
         projection: fullProjection(),
         client,
@@ -84,7 +95,12 @@ describe('PresetVersions', () => {
       setPresetVersionTags,
     };
     const { queryClient } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+      />,
       {
         projection: fullProjection(),
         client,
@@ -104,13 +120,20 @@ describe('PresetVersions', () => {
 
   it('rolls back through the confirm and invalidates the list + detail keys', async () => {
     const user = userEvent.setup({ delay: null });
-    const rollbackPreset = vi.fn().mockResolvedValue({ name: 'paris_weather', active_version: 1 });
+    const rollbackPreset = vi
+      .fn()
+      .mockResolvedValue({ name: 'paris_weather', active_version: 1, notes: [] });
     const client: StubApiClient = {
       listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
       rollbackPreset,
     };
     const { queryClient } = renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+      />,
       {
         projection: fullProjection(),
         client,
@@ -127,5 +150,75 @@ describe('PresetVersions', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: presetVersionsKey('paris_weather') });
     // Rollback rebinds the live tool, so the tools master list must refetch too.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolsListKey });
+  });
+
+  it('marks the version now active where a rollback lands with its cascades owed', async () => {
+    const user = userEvent.setup({ delay: null });
+    const text = "preset 'paris_weather' stands at version 1; its activation cascades did not run";
+    const onOwed = vi.fn<OwedEnd>();
+    const failed = vi.fn();
+    const { queryClient } = renderWithProviders(
+      <PresetVersions
+        lineEnds={{ ...unheldLineEnds, failed }}
+        onOwed={onOwed}
+        name="paris_weather"
+        owner="u-test"
+      />,
+      {
+        projection: fullProjection(),
+        client: {
+          listPresetVersions: vi
+            .fn()
+            .mockResolvedValueOnce([version(1, false), version(2, true)])
+            .mockResolvedValue([version(1, true), version(2, false)]),
+          rollbackPreset: vi.fn().mockRejectedValue(completionOwed(text)),
+        },
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Roll back to version 1' }));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Roll back' }));
+
+    await waitFor(() => {
+      expect(onOwed).toHaveBeenCalledWith(text, expect.any(Promise));
+    });
+    await onOwed.mock.calls[0]?.[1];
+    expect(queryClient.getQueryData(presetVersionsKey('paris_weather'))).toEqual([
+      version(1, true),
+      version(2, false),
+    ]);
+    await waitFor(() => {
+      expect(within(screen.getByTestId('version-row-1')).getByText('Current')).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
+    expect(within(screen.getByTestId('version-row-2')).queryByText('Current')).toBeNull();
+  });
+
+  it('keeps the confirm open over a refused rollback', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onOwed = vi.fn();
+    renderWithProviders(
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={onOwed}
+        name="paris_weather"
+        owner="u-test"
+      />,
+      {
+        projection: fullProjection(),
+        client: {
+          listPresetVersions: vi.fn().mockResolvedValue([version(1, false), version(2, true)]),
+          rollbackPreset: vi.fn().mockRejectedValue(new ApiError('version 1 cannot bind', 400)),
+        },
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Roll back to version 1' }));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Roll back' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText(/version 1 cannot bind/)).toBeInTheDocument();
+    expect(onOwed).not.toHaveBeenCalled();
   });
 });

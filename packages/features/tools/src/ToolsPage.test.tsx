@@ -258,6 +258,36 @@ describe('ToolsPage — responsive master/detail', () => {
     });
   });
 
+  it('returns focus to the row of a renamed tool, found by its shown name', async () => {
+    const user = userEvent.setup();
+    stubSinglePane();
+    renderToolsHarness(
+      {
+        ...detailClient(['echo']),
+        listToolMeta: vi.fn().mockResolvedValue({
+          folders: [],
+          meta: [
+            {
+              tool_name: 'echo',
+              display_name: 'Say it back',
+              folder_id: null,
+              tags: [],
+              badges: [],
+              hidden: null,
+            },
+          ],
+        }),
+      },
+      { tool: 'echo' },
+    );
+    const link = await screen.findByRole('link', { name: 'Open tool Say it back echo' });
+
+    await user.click(await screen.findByRole('button', { name: 'Back' }));
+    await waitFor(() => {
+      expect(link).toHaveFocus();
+    });
+  });
+
   it('shows no Back control above 1024 (both panes visible)', async () => {
     // Default jsdom has no matchMedia → the `full` band → not single-pane.
     renderWithProviders(<ToolsPage search={{ tool: 'echo' }} />, {
@@ -1142,6 +1172,11 @@ describe('ToolsPage — folder actions and the tool_meta store', () => {
     });
 
     expect(await screen.findByText('No tools available')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'No tool is installed, or none is granted to you. Tools arrive as marketplace plugins; an administrator grants access to them.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Browse marketplace' })).toBeInTheDocument();
     expect(
       await screen.findByRole('button', { name: 'Rename folder Weather' }),

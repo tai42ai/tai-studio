@@ -216,8 +216,8 @@ const labelStyle: CSSProperties = {
 
 export interface MediaDocumentProps {
   readonly url: string;
-  /** The download label: the item's filename or caption, or the caller's default. */
-  readonly label: string;
+  /** The download label; the document's own default without one. */
+  readonly label?: string;
   /** Render the notice shown when the url fails the src gate. */
   readonly renderNotice: (url: string) => ReactNode;
 }
@@ -229,7 +229,11 @@ export interface MediaDocumentProps {
  * host. A url that fails {@link isRenderableMediaSrc} is the caller's notice, never a
  * live href.
  */
-export function MediaDocument({ url, label, renderNotice }: MediaDocumentProps): ReactNode {
+export function MediaDocument({
+  url,
+  label = 'Attached document',
+  renderNotice,
+}: MediaDocumentProps): ReactNode {
   const { baseUrl, constants } = useApi();
   if (!isRenderableMediaSrc(url, constants)) return renderNotice(url);
   return (
@@ -267,8 +271,8 @@ const videoStyle: CSSProperties = {
 export interface MediaPlayerProps {
   readonly kind: 'audio' | 'video';
   readonly url: string;
-  /** The player's accessible label. */
-  readonly label: string;
+  /** The player's accessible label; its kind's default without one. */
+  readonly label?: string;
   /**
    * Render the notice shown when no player is displayed: `state` is `'blocked'` when
    * the url is not a served reference and `'failed'` when it fails to LOAD.
@@ -284,7 +288,12 @@ export interface MediaPlayerProps {
  * other url, a bare `https:` one included, is the caller's notice. The load-failure
  * flag keys on the url that failed so a new url at the same position gets a fresh load.
  */
-export function MediaPlayer({ kind, url, label, renderNotice }: MediaPlayerProps): ReactNode {
+export function MediaPlayer({
+  kind,
+  url,
+  label = `Attached ${kind}`,
+  renderNotice,
+}: MediaPlayerProps): ReactNode {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const { baseUrl, constants } = useApi();
 

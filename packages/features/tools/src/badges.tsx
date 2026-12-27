@@ -22,7 +22,15 @@ export function ToolBadges({ badges }: { readonly badges: readonly string[] }): 
   if (badges.length === 0) return null;
   return (
     <Tooltip content={BADGES_NOTE}>
-      <span className="tai-row" style={badgeGroupStyle} data-testid="tool-badges">
+      <span
+        role="group"
+        aria-label={`Capability labels: ${badges.join(', ')}`}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the note opens at focus
+        tabIndex={0}
+        className="tai-row tai-scroll-region"
+        style={badgeGroupStyle}
+        data-testid="tool-badges"
+      >
         {badges.map((badge) => (
           <Badge key={badge} variant="neutral">
             {badge}

@@ -2,13 +2,14 @@
  * `TemplatedTextField` — the ONE control that authors a {@link TemplatedText}
  * value: an authored-text field that is either inline `content` (text written in
  * place) or a stored template `id` (a template resource fetched and rendered at
- * run time), with the render `kwargs` that apply in BOTH cases.
+ * run time), with the render `kwargs` that apply to it.
  *
  * The two sources are mutually exclusive by CONSTRUCTION: the mode toggle only ever
  * writes `content` XOR `id`, so a value can never carry both. "Neither" is a `null`
  * value, allowed only when the field is optional; a `required` field emits its
  * empty source instead so the schema's non-empty guard (and the field error) refuse
- * the save. The kwargs editor is shared across both modes.
+ * the save. The kwargs editor is shared across both modes, unless the caller's inline
+ * text takes none (`inlineTakesKwargs`).
  *
  * It seeds its editing state from `value` ONCE and drives itself thereafter,
  * emitting a normalized value on every change (a caller resets it by remounting
@@ -104,7 +105,7 @@ export interface TemplatedTextFieldProps {
   readonly renderInline?: (props: TemplatedTextInlineProps) => ReactNode;
   /**
    * Whether an inline source takes render parameters (the default). Where it does not, their
-   * editor stands for a stored source alone.
+   * editor stands for a stored source alone and an inline value carries none.
    */
   readonly inlineTakesKwargs?: boolean;
   /** Help for the stored-template picker, shown under it and announced as its description. */
@@ -154,7 +155,8 @@ export function TemplatedTextField({
     nextStored: string,
     nextKwargs: readonly KeyValueRow[],
   ): void => {
-    onChange(templatedValueFrom(nextMode, nextInline, nextStored, nextKwargs, required));
+    const taken = nextMode === 'stored' || inlineTakesKwargs ? nextKwargs : [];
+    onChange(templatedValueFrom(nextMode, nextInline, nextStored, taken, required));
   };
 
   const changeMode = (next: Mode): void => {

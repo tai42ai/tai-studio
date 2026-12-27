@@ -7,11 +7,12 @@
 import type { PluginContext, PluginPageProps } from '@tai42/studio-sdk';
 import { STUDIO_PLUGIN_API_VERSION, useRegisterRefreshableRead } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { FULL_PROJECTION, installServer, renderStudio, server } from './test-harness';
 
 installServer();
 
@@ -174,5 +175,37 @@ describe('plugin deep-link page', () => {
     });
 
     expect(await screen.findByText('Page not found')).toBeInTheDocument();
+  });
+
+  it('shows a failed access read with Retry in the page, then the plugin page', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    serveShell(['reports']);
+    let failing = true;
+    server.use(
+      http.get('*/api/auth/me', () =>
+        failing
+          ? HttpResponse.json({ error: 'boom' }, { status: 500 })
+          : HttpResponse.json({ data: FULL_PROJECTION }),
+      ),
+    );
+    const register = (ctx: PluginContext): void => {
+      ctx.registerPage({ path: 'reports', title: 'Reports', component: ReportsPage });
+    };
+    renderStudio({
+      initialPath: '/plugins/acme/reports',
+      sessionKey: 'k-deep',
+      importModule: vi.fn(() => Promise.resolve({ register })),
+    });
+
+    const content = within(await screen.findByRole('main'));
+    expect(
+      await content.findByText('Your access could not be loaded. Retry to reload, or sign out.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('echo')).toBeNull();
+
+    failing = false;
+    await userEvent.click(content.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('echo')).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

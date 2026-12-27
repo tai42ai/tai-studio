@@ -454,7 +454,7 @@
           "malformed": {
             "anyOf": [
               {
-                "enum": ["unlisted", "frameless", "frameless_usage"],
+                "enum": ["unlisted", "frameless"],
                 "type": "string"
               },
               {

@@ -21,6 +21,16 @@ export interface ToolItemProps {
   readonly onEdit: (view: ToolView) => void;
 }
 
+/** The selector, within a list, of the link that opens the tool of a real name. */
+export function toolLinkSelector(name: string): string {
+  return `[data-tool-name="${CSS.escape(name)}"] > a`;
+}
+
+/** The link's spoken name: the words the row shows, so a renamed tool answers to both. */
+function linkName(view: ToolView): string {
+  return `Open tool ${view.hasCustomName ? `${view.displayName} ${view.name}` : view.name}`;
+}
+
 export function ToolItem({
   view,
   selected,
@@ -30,7 +40,7 @@ export function ToolItem({
   onEdit,
 }: ToolItemProps): ReactNode {
   return (
-    <div className="tai-row">
+    <div className="tai-row" data-tool-name={view.name}>
       <AppLink
         to="tools"
         search={{
@@ -38,7 +48,7 @@ export function ToolItem({
           tags: preserveTags.length > 0 ? [...preserveTags] : undefined,
           q: preserveQuery,
         }}
-        aria-label={`Open tool ${view.name}`}
+        aria-label={linkName(view)}
         aria-current={selected ? 'page' : undefined}
         className="tai-nav-item"
       >

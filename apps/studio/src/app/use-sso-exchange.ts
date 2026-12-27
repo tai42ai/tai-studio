@@ -16,12 +16,15 @@ export function useSsoExchange({
   ssoCode,
   rememberRef,
   onError,
+  onSignedIn,
 }: {
   ssoCode?: string;
   /** The live "remember on this device" state, read AT EXCHANGE COMPLETION so a toggle
    * made while the exchange POST was in flight is honored. */
   rememberRef: RefObject<boolean>;
   onError: (message: string) => void;
+  /** Called once the exchanged session is the credential. */
+  onSignedIn: () => void;
 }): void {
   const api = useApi();
   const { login } = useAuth();
@@ -35,6 +38,7 @@ export function useSsoExchange({
       try {
         const result = await api.exchangeSsoCode(ssoCode);
         login(result.token, rememberRef.current);
+        onSignedIn();
       } catch (error) {
         if (error instanceof ApiLoginFailedError) onError(error.message);
         else {
@@ -43,7 +47,7 @@ export function useSsoExchange({
         }
       } finally {
         // Drop `sso` (single-use, now consumed) while keeping the `redirect` of the
-        // hand-back: a remembered sign-in may have left /login while the exchange was out.
+        // hand-back, the page a sign-in goes on to.
         void navigate({ to: '/login', search: { redirect }, replace: true });
       }
     })();

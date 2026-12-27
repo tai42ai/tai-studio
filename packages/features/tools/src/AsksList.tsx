@@ -2,8 +2,8 @@
  * The caller-ask list a synchronous run shows when its tool parked CALLER asks. It is a
  * read-only surface: one row per ask — its prompt and the ask's id. Resuming a parked ask
  * is done by running `resume_parked` from the same panel on the same subject; the list
- * carries no answer control. An empty list is the "parked with no open asks" note rather
- * than a blank box.
+ * carries no answer control. An empty list is the {@link ParkedNote} rather than a
+ * blank box.
  *
  * The list scrolls within a bounded height so many asks never grow the panel unbounded;
  * each prompt truncates to one line with a full-text title tooltip. The ask id is the
@@ -48,12 +48,13 @@ function AskRow({ ask }: { readonly ask: ParkedCallerAsk }): ReactNode {
   );
 }
 
-/** The note every park surface shows when the run parked with no caller ask left to act on:
- * a status line in the panel's muted tone. `testId` names the surface for its tests. */
+/** The note every park surface shows when the run waits with no question for its caller: a
+ * status line in the panel's muted tone, naming where a question to a person is answered. `testId` names the surface for its tests. */
 export function ParkedNote({ testId }: { readonly testId: string }): ReactNode {
   return (
     <p role="status" className="tai-muted" style={{ margin: 0 }} data-testid={testId}>
-      This run parked with no open asks.
+      This run is waiting. It has no question for its caller to answer here. If it asked a person a
+      question, that question is answered in Interactions.
     </p>
   );
 }

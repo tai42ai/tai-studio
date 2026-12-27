@@ -34,6 +34,33 @@ describe('variantLabels', () => {
     ]);
   });
 
+  it('names a definition by its name, however the pointer to it is written', () => {
+    const shape: JsonSchema = { type: 'object' };
+    const root: JsonSchema = {
+      $defs: { 'Postal address': shape, 'Email/chat': shape, 'a%20b': shape },
+    };
+    const refs = ['Postal%20address', 'Email~1chat', 'a%2520b'];
+    const variants = refs.map((name) => ({ $ref: `#/$defs/${name}` }));
+    expect(variantLabels(variants, [], root)).toEqual(['Postal address', 'Email/chat', 'A%20b']);
+  });
+
+  it('names a choice referenced by an anchor as the same choice referenced by path', () => {
+    const root: JsonSchema = {
+      $defs: {
+        PostalAddress: { $anchor: 'addr', type: 'object', properties: {} },
+        Titled: { $anchor: 'up', type: 'object', title: 'Upload' },
+      },
+      properties: { home: { $anchor: 'homeAddress', type: 'object' } },
+    };
+    expect(variantLabels([{ $ref: '#addr' }, { $ref: '#up' }], [], root)).toEqual([
+      'Postal address',
+      'Upload',
+    ]);
+    expect(
+      variantLabels([{ $ref: '#/$defs/PostalAddress' }, { $ref: '#homeAddress' }], [], root),
+    ).toEqual(['Postal address', 'Home address']);
+  });
+
   it('names a constant by its value and a value set by its first values', () => {
     expect(
       labels([{ const: 'auto' }, { enum: ['low', 'mid', 'high', 'max'] }, { enum: ['on'] }]),

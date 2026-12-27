@@ -3,46 +3,108 @@
  * small predicates the renderer, defaulting, and validation all share. Kept
  * side-effect-free so they can be unit-tested and reused across the module.
  */
+import { ownValue } from '../guards';
+import { jsonEqual } from '../json-equal';
 import type { JsonSchema, JsonSchemaType } from './types';
 
-/** Un-escape one JSON-Pointer reference token (`~1`→`/`, `~0`→`~`). */
-function unescapePointerToken(token: string): string {
-  return token.replace(/~1/g, '/').replace(/~0/g, '~');
+/**
+ * The reference tokens of a JSON pointer written as a URI `fragment` (`''`, or text that starts
+ * with `/`): percent-decoded, a `%` without two hex digits after it kept, each token un-escaped
+ * (`~1`→`/`, `~0`→`~`).
+ */
+export function pointerTokens(fragment: string): string[] {
+  return decodeURIComponent(fragment.replace(/%(?![0-9a-f]{2})/gi, '%25'))
+    .split('/')
+    .slice(1)
+    .map((token) => token.replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+
+/**
+ * A schema as a node: JSON Schema's short `true` takes any value, as an open schema does,
+ * and `false` takes none, as a choice of nothing does. Any other schema is returned as it is.
+ */
+export function schemaNode(schema: JsonSchema): JsonSchema {
+  const written: unknown = schema;
+  if (written === true) return {};
+  if (written === false) return { enum: [] };
+  return schema;
+}
+
+/** The first schema at or below `node` whose `$anchor` is `name`, or `undefined`. */
+function anchoredNode(node: unknown, name: string): unknown {
+  if (node === null || typeof node !== 'object') return undefined;
+  if ((node as JsonSchema).$anchor === name) return node;
+  for (const child of Object.values(node)) {
+    const found = anchoredNode(child, name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** What a JSON pointer's reference `tokens` lead to from `root`, or `undefined`. */
+function pointedNode(root: JsonSchema, tokens: readonly string[]): unknown {
+  let node: unknown = root;
+  for (const token of tokens) {
+    if (node === null || typeof node !== 'object') return undefined;
+    node = (node as Record<string, unknown>)[token];
+  }
+  return node;
+}
+
+/** What a same-document `ref` names: `#`, a pointer (`#/…`), or an anchor (`#Name`). */
+function referencedNode(ref: string, root: JsonSchema): unknown {
+  const fragment = ref.slice(1);
+  if (fragment === '' || fragment.startsWith('/')) {
+    return pointedNode(root, pointerTokens(fragment));
+  }
+  return anchoredNode(root, fragment);
+}
+
+/** The node a `$ref` of this document names; an external or unresolvable one throws. */
+function referenced(ref: string, root: JsonSchema): JsonSchema {
+  if (!ref.startsWith('#')) {
+    throw new Error(`SchemaForm: only same-document $ref is supported, got "${ref}"`);
+  }
+  const node = referencedNode(ref, root);
+  if (node === null || (typeof node !== 'object' && typeof node !== 'boolean')) {
+    throw new Error(`SchemaForm: unresolvable $ref "${ref}"`);
+  }
+  return schemaNode(node as JsonSchema);
 }
 
 /**
  * Resolve an internal `$ref` against the document root, following chained refs
- * (a `$ref` whose target is itself a `$ref`). Only same-document pointers are
- * supported (`#/$defs/Name`, `#/definitions/Name`, `#`); an external or
- * unresolvable ref throws LOUDLY rather than yielding a silent empty schema.
- * A schema with no `$ref` is returned unchanged. A pointer cycle throws.
+ * (a `$ref` whose target is itself a `$ref`). Only same-document references are
+ * supported (`#/$defs/Name`, `#/definitions/Name`, `#`, and `#Name` for the schema whose
+ * `$anchor` is `Name`); an external or unresolvable ref throws LOUDLY rather than
+ * yielding a silent empty schema. A schema with no `$ref` is returned unchanged, a `true`
+ * or `false` one as the node it stands for: an open schema, or a choice of nothing. A
+ * reference cycle throws.
  */
 export function resolveRef(schema: JsonSchema, root: JsonSchema): JsonSchema {
-  let current = schema;
+  let current = schemaNode(schema);
   const seen = new Set<string>();
   while (typeof current.$ref === 'string') {
-    const ref = current.$ref;
-    if (seen.has(ref)) {
-      throw new Error(`SchemaForm: circular $ref chain at "${ref}"`);
+    if (seen.has(current.$ref)) {
+      throw new Error(`SchemaForm: circular $ref chain at "${current.$ref}"`);
     }
-    seen.add(ref);
-    if (!ref.startsWith('#')) {
-      throw new Error(`SchemaForm: only same-document $ref is supported, got "${ref}"`);
-    }
-    const segments = ref.split('/').slice(1).map(unescapePointerToken);
-    let node: unknown = root;
-    for (const segment of segments) {
-      if (node === null || typeof node !== 'object') {
-        throw new Error(`SchemaForm: unresolvable $ref "${ref}"`);
-      }
-      node = (node as Record<string, unknown>)[segment];
-    }
-    if (node === null || typeof node !== 'object') {
-      throw new Error(`SchemaForm: unresolvable $ref "${ref}"`);
-    }
-    current = node as JsonSchema;
+    seen.add(current.$ref);
+    current = referenced(current.$ref, root);
   }
   return current;
+}
+
+/**
+ * All a schema says of a value, as one node: what a `$ref` names holds beside the words that
+ * stand next to it, as one more part of the node's `allOf`.
+ */
+export function wholeNode(schema: JsonSchema, root: JsonSchema): JsonSchema {
+  const node = schemaNode(schema);
+  if (node.$ref === undefined) return node;
+  const { $ref: ref, ...beside } = node;
+  const target = wholeNode(referenced(ref, root), root);
+  if (Object.keys(beside).length === 0) return target;
+  return { ...beside, allOf: [...(beside.allOf ?? []), target] };
 }
 
 /** Does this schema describe the JSON `null` type (and nothing else)? */
@@ -87,18 +149,117 @@ export function scalarLabel(value: unknown): string {
   return JSON.stringify(value);
 }
 
+/** The values a schema node states itself, by `const` or `enum`, or `undefined` for neither. */
+export function statedValues(node: JsonSchema): readonly unknown[] | undefined {
+  return 'const' in node ? [node.const] : node.enum;
+}
+
+/**
+ * The one schema a resolved node only wraps, drawn in the node's place: the member of a
+ * single-member `allOf` (Pydantic wraps a `$ref` this way), or the only member of a union
+ * beside `null`. `undefined` for a node that is drawn itself.
+ */
+export function wrappedSchema(node: JsonSchema, root: JsonSchema): JsonSchema | undefined {
+  if (statedValues(node) !== undefined) return undefined;
+  const members =
+    unionMembers(node)?.filter((member) => !isNullSchema(resolveRef(member, root))) ?? node.allOf;
+  return members?.length === 1 ? members[0] : undefined;
+}
+
+/** The unions a resolved node states: a value takes a member of each. */
+export function statedUnions(node: JsonSchema): readonly (readonly JsonSchema[])[] {
+  return [node.anyOf, node.oneOf].filter((members) => members !== undefined);
+}
+
+/** The values the members of a union allow between them, or `undefined` when one is not limited. */
+function unitedValues(
+  members: readonly JsonSchema[],
+  root: JsonSchema,
+): readonly unknown[] | undefined {
+  const values: unknown[] = [];
+  for (const member of members) {
+    const allowed = allowedValues(member, root);
+    if (allowed === undefined) return undefined;
+    values.push(...allowed);
+  }
+  return values;
+}
+
+/**
+ * The values a schema allows, or `undefined` when nothing limits it. What a node states, each
+ * part of its `allOf` and each of its unions all hold, so a value is allowed that every one
+ * of them that sets a limit allows.
+ */
+export function allowedValues(
+  schema: JsonSchema,
+  root: JsonSchema,
+): readonly unknown[] | undefined {
+  const node = wholeNode(schema, root);
+  const [first, ...others] = [
+    statedValues(node),
+    isNullSchema(node) ? [null] : undefined,
+    ...(node.allOf ?? []).map((part) => allowedValues(part, root)),
+    ...statedUnions(node).map((members) => unitedValues(members, root)),
+  ].filter((limit) => limit !== undefined);
+  return first?.filter((value) => others.every((limit) => isAllowed(limit, value)));
+}
+
+/** Whether `value` is one of the `allowed` ones, an equal copy of an object or a list too. */
+export function isAllowed(allowed: readonly unknown[], value: unknown): boolean {
+  return allowed.some((one) => jsonEqual(one, value));
+}
+
+/** The only one of the `allowed` values, or `undefined` when there are more or none. */
+function soleValue(allowed: readonly unknown[]): unknown {
+  return allowed.length === 1 ? allowed[0] : undefined;
+}
+
+/** The one value a field is fixed to, `null` aside where it may also be `null`. */
+export function fixedValue(allowed: readonly unknown[]): unknown {
+  const given = allowed.filter((value) => value !== null);
+  return soleValue(given.length === 0 ? allowed : given);
+}
+
+/**
+ * The schema of an object schema's property `name`, or `undefined` when nothing declares it:
+ * its own, those of each part of its `allOf`, and in a union those of its members.
+ */
+function propertySchema(
+  schema: JsonSchema,
+  name: string,
+  root: JsonSchema,
+): JsonSchema | undefined {
+  const node = wholeNode(schema, root);
+  const inUnion = (members: readonly JsonSchema[]): JsonSchema | undefined => {
+    const held = members
+      .filter((member) => !isNullSchema(resolveRef(member, root)))
+      .map((member) => propertySchema(member, name, root));
+    if (held.every((property) => property === undefined)) return undefined;
+    return { anyOf: held.map((property) => property ?? {}) };
+  };
+  const declared = [
+    ownValue(node.properties, name),
+    ...(node.allOf ?? []).map((part) => propertySchema(part, name, root)),
+    ...statedUnions(node).map(inUnion),
+  ].filter((property) => property !== undefined);
+  return declared.length > 1 ? { allOf: declared } : declared[0];
+}
+
+/** The values an object schema allows its property `name`, or `undefined` for any. */
+export function propertyValues(
+  schema: JsonSchema,
+  name: string,
+  root: JsonSchema,
+): readonly unknown[] | undefined {
+  const property = propertySchema(schema, name, root);
+  return property === undefined ? undefined : allowedValues(property, root);
+}
+
 /**
  * The single tag value a discriminated-union variant pins on the discriminator
  * property (Pydantic emits it as `const`, or a single-entry `enum`), or
  * `undefined` if the variant does not constrain that property to one value.
  */
 export function variantTag(variant: JsonSchema, propertyName: string, root: JsonSchema): unknown {
-  const resolved = resolveRef(variant, root);
-  const prop = resolved.properties?.[propertyName];
-  if (prop === undefined) return undefined;
-  const propSchema = resolveRef(prop, root);
-  if ('const' in propSchema) return propSchema.const;
-  const enumValues = propSchema.enum;
-  if (enumValues?.length === 1) return enumValues[0];
-  return undefined;
+  return soleValue(propertyValues(variant, propertyName, root) ?? []);
 }

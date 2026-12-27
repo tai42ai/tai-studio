@@ -10,6 +10,7 @@ import {
   coversAnyRoute,
   ErrorBoundary,
   isFullProjection,
+  type OwedEnd,
   type TabItem,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
@@ -83,7 +84,7 @@ export function buildSettingsTabs(input: {
   readonly projection: MeProjection;
   readonly lineEnds: WriteLineEnds;
   /** Told the server's text of an act that landed with its completion owed. */
-  readonly onOwed: (text: string) => void;
+  readonly onOwed: OwedEnd;
   readonly backupImport: BackupImport;
 }): TabItem[] {
   const { readOnly, lineEnds } = input;

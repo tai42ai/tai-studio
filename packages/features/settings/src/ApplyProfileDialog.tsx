@@ -1,10 +1,10 @@
 /**
  * The destructive profile apply flow (reused for a named profile and for `@previous`
- * revert): it reviews the diff first — the recycle/refused callouts and a warning —
- * then the fenced Apply fires. A diff carrying refused keys BLOCKS apply (a refusal
- * aborts, it is never sent). On success the dedicated apply report replaces the
- * review; on failure the review stays with a loud error. While the apply runs the dialog
- * cannot be left, since it alone shows the report.
+ * revert): it reviews the diff first — a warning, the recycle callout and the masked
+ * changes — then the fenced Apply fires. On success the dedicated apply report replaces the
+ * review; on failure, the server's refusal among them, the review stays with a loud error and
+ * Apply can be pressed again. While the apply runs neither the
+ * dialog nor the page can be left, since the dialog alone shows the report.
  */
 import { summarizeFleetFanout } from '@tai42/api-client';
 import {
@@ -14,8 +14,10 @@ import {
   errorMessage,
   ErrorState,
   FleetOutcomeReport,
+  isSettledRead,
   Spinner,
   useApi,
+  useNavigationGuard,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,9 +29,8 @@ import {
   settingsProfilesKey,
   settingsProfileVersionsKey,
 } from './keys';
-import { assertApplyable } from './profile-apply';
 import type { ApplyResponse } from './profile-secrets';
-import { DiffCallouts } from './ProfileDiffDialog';
+import { ProfileDiffReview } from './ProfileDiffDialog';
 
 const dangerPanelStyle: CSSProperties = {
   display: 'flex',
@@ -169,13 +170,7 @@ export function ApplyProfileDialog({
   });
 
   const apply = useMutation({
-    mutationFn: () => {
-      // Defense-in-depth for a fenced, destructive action: never issue a partial
-      // apply. If the reviewed diff carries boundary-refused keys, abort loudly
-      // rather than send — the disabled button is the first gate, this is the last.
-      assertApplyable(diffQuery.data?.refused_keys ?? []);
-      return api.applySettingsProfile(name);
-    },
+    mutationFn: () => api.applySettingsProfile(name),
     onSuccess: () => {
       // Apply full-replaces the live env and re-versions the profile.
       void queryClient.invalidateQueries({ queryKey: settingsProfilesKey });
@@ -185,10 +180,10 @@ export function ApplyProfileDialog({
     },
   });
 
-  const refusedByDiff = diffQuery.data !== undefined && diffQuery.data.refused_keys.length > 0;
-  // A destructive apply waits for a diff read that holds now: a failed re-read disables it,
-  // the dialog's line above saying why.
-  const canApply = diffQuery.isSuccess && !refusedByDiff;
+  // A destructive apply waits for a diff read that holds now: one a former opening left is
+  // being read again, and a failed re-read holds it, the dialog's line above saying why.
+  const canApply = isSettledRead(diffQuery);
+  useNavigationGuard(apply.isPending, () => false);
 
   return (
     <Dialog
@@ -221,7 +216,7 @@ export function ApplyProfileDialog({
                 onRetry={() => void diffQuery.refetch()}
               />
             ) : null}
-            {diffQuery.data !== undefined ? <DiffCallouts diff={diffQuery.data} /> : null}
+            {diffQuery.data !== undefined ? <ProfileDiffReview diff={diffQuery.data} /> : null}
 
             {apply.isPending ? (
               <p role="status" style={pendingStyle}>

@@ -6,7 +6,7 @@
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
 import { heldWrite, unheldLineEnds } from '@tai42/test-support';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -54,6 +54,7 @@ function withStorage(
   return {
     getStorageInfo: vi.fn().mockResolvedValue({ present, provider: null, module: null }),
     listTemplates: vi.fn().mockResolvedValue(templates),
+    listStates: vi.fn().mockResolvedValue([]),
     ...client,
   };
 }
@@ -113,6 +114,49 @@ describe('DeclareStateDialog', () => {
     expect(await screen.findByText('state store is down')).toBeInTheDocument();
     expect(onCreated).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('DeclareStateDialog on a name in use', () => {
+  async function declareProfile(client: StubApiClient) {
+    const user = userEvent.setup({ delay: null });
+    const onCreated = vi.fn();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={onClose} onCreated={onCreated} />,
+      { client: withStorage(client) },
+    );
+    await user.type(screen.getByLabelText('Name'), 'profile');
+    await user.type(screen.getByLabelText('Subject kinds'), 'person{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Declare' }));
+    return { user, onCreated, onClose };
+  }
+
+  it('refuses it in the dialog, writes nothing, and declares under another name', async () => {
+    const putState = vi.fn().mockResolvedValue(saved({ name: 'profile2' }));
+    const { user, onCreated, onClose } = await declareProfile({
+      listStates: vi.fn().mockResolvedValue([detail()]),
+      putState,
+    });
+    expect(await screen.findByText('A state named “profile” already exists.')).toBeInTheDocument();
+    expect(putState).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Name'), '2{Enter}');
+    await waitFor(() => {
+      expect(onCreated).toHaveBeenCalledWith('profile2');
+    });
+    expect(putState).toHaveBeenCalledOnce();
+  });
+
+  it('writes nothing while it cannot read the names in use', async () => {
+    const putState = vi.fn();
+    await declareProfile({
+      listStates: vi.fn().mockRejectedValue(new ApiError('state store is down', 503)),
+      putState,
+    });
+    expect(await screen.findByText('state store is down')).toBeInTheDocument();
+    expect(putState).not.toHaveBeenCalled();
   });
 });
 
@@ -573,6 +617,95 @@ describe('DeclarationTab', () => {
   });
 });
 
+describe('DeclarationTab over a newer read of the state', () => {
+  const NEWER = detail({
+    schema: { type: 'object', properties: { colour: { type: 'string' } } },
+    subject_kinds: ['person', 'team'],
+    default_subject_kind: 'team',
+    retention_days: 7,
+  });
+
+  function schemaBox(): HTMLTextAreaElement {
+    return screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Base schema JSON' });
+  }
+
+  /** The tab of a writer; `read` hands it the state as the page has read it again. */
+  async function renderRead(putState: StubApiClient['putState'] = vi.fn()) {
+    let read: (next: StateDetail) => void = () => undefined;
+    const Tab = (): ReactNode => {
+      const [state, setState] = useState(detail());
+      read = setState;
+      return <DeclarationTab state={state} writeEnds={unheldLineEnds} />;
+    };
+    renderWithProviders(<Tab />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+      projection: fullProjection(),
+    });
+    await screen.findByLabelText('Base schema JSON');
+    return (next: StateDetail): void => {
+      act(() => {
+        read(next);
+      });
+    };
+  }
+
+  it('fills an unchanged form with it, and Save stays closed', async () => {
+    const read = await renderRead();
+    read(NEWER);
+    expect(schemaBox().value).toMatch(/colour/);
+    expect(screen.getByRole('button', { name: 'Remove tag team' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Default subject kind' })).toHaveTextContent(
+      'team',
+    );
+    expect(screen.getByLabelText('Retention (days)')).toHaveValue(7);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps a changed form as typed, and takes it once the change is undone', async () => {
+    const user = userEvent.setup({ delay: null });
+    const read = await renderRead();
+    const retention = screen.getByLabelText('Retention (days)');
+    await user.type(retention, '30');
+    read(NEWER);
+    expect(retention).toHaveValue(30);
+    expect(schemaBox().value).not.toMatch(/colour/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+
+    await user.clear(retention);
+    expect(retention).toHaveValue(7);
+    expect(schemaBox().value).toMatch(/colour/);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps schema text that does not parse', async () => {
+    const read = await renderRead();
+    fireEvent.change(schemaBox(), { target: { value: '{ "type": ' } });
+    read(NEWER);
+    expect(schemaBox()).toHaveValue('{ "type": ');
+  });
+
+  it('keeps the focus in the schema box over a read that leaves the schema as it is', async () => {
+    const read = await renderRead();
+    schemaBox().focus();
+    read(detail({ retention_days: 7 }));
+    expect(screen.getByLabelText('Retention (days)')).toHaveValue(7);
+    expect(schemaBox()).toHaveFocus();
+  });
+
+  it('closes Save once a save has landed, and then shows what was stored', async () => {
+    const user = userEvent.setup({ delay: null });
+    const read = await renderRead(vi.fn().mockResolvedValue(saved()));
+    await user.type(screen.getByLabelText('Retention (days)'), '30');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    });
+    expect(screen.getByLabelText('Retention (days)')).toHaveValue(30);
+    read(NEWER);
+    expect(screen.getByLabelText('Retention (days)')).toHaveValue(7);
+  });
+});
+
 describe('DeclarationTab migration program', () => {
   const NARROWED_SCHEMA = '{"type":"object","properties":{}}';
 
@@ -667,6 +800,7 @@ describe('DeclarationTab migration program', () => {
 
     expect(screen.getByText('Saved. 2 records rewritten to version 2.')).toBeInTheDocument();
     expect(program).toHaveValue('.ab');
+    await user.type(screen.getByLabelText('Retention (days)'), '30');
     await save();
     expect(put.write.mock.calls.map((call) => call[2])).toEqual([
       { program: '.a' },

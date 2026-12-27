@@ -1,6 +1,6 @@
 /**
  * Behavioural tests for the read-only caller-ask list: each row's prompt and copyable ask
- * id; the no-prompt placeholder; the empty "no open asks" note; and the bounded, scrolling,
+ * id; the no-prompt placeholder; the note of an empty list; and the bounded, scrolling,
  * truncated presentation of many/long asks.
  */
 import { type ParkedCallerAsk, schemas } from '@tai42/api-client';
@@ -50,7 +50,7 @@ describe('AsksList', () => {
   it('states the empty case rather than a blank box', () => {
     renderList({ asks: [] });
     expect(screen.getByTestId('asks-empty')).toHaveTextContent(
-      'This run parked with no open asks.',
+      'This run is waiting. It has no question for its caller to answer here. If it asked a person a question, that question is answered in Interactions.',
     );
   });
 

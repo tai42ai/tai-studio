@@ -165,9 +165,11 @@ function Loaded({
               flexWrap: 'wrap',
             }}
           >
-            <Badge variant={totals.status === 'error' ? 'danger' : 'success'}>
-              {totals.status}
-            </Badge>
+            {totals.status === 'error' ? (
+              <Badge variant="danger">error</Badge>
+            ) : (
+              <Badge>no errors</Badge>
+            )}
             <SummaryStat label="Duration" value={formatLatencyMs(totals.durationMs)} />
             <SummaryStat label="Cost" value={formatCost(totals.totalCost)} />
             <SummaryStat label="Tokens" value={formatTokenCount(totals.totalTokens)} />

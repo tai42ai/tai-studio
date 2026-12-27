@@ -60,9 +60,9 @@ describe('interactions-connection — resync and connection state', () => {
     expect(onResync).toHaveBeenCalledTimes(1);
   });
 
-  it('fires onResync once per connect only, NOT on live deltas', async () => {
+  it('fires onResync once per connect, NOT on live deltas, with every page loaded', async () => {
     // The overlay updates the list and the derived count in place, so a live delta
-    // never refetches: one connect + three deltas (add/answered/removed) → ONE call.
+    // refetches nothing: one connect + three deltas (add/answered/removed) → ONE call.
     const { onResync } = renderStream(scriptedClient([add('a'), answered('a'), removed('a')]), {});
     await flush();
     expect(onResync).toHaveBeenCalledTimes(1);
@@ -71,7 +71,7 @@ describe('interactions-connection — resync and connection state', () => {
   it('the removed-then-refetch repro: count stays 0 across the reconnect, never negative', async () => {
     // seed [X] total 1; removed(X) → 0. On reconnect the base refetches WITHOUT X
     // (fresh total 0). The persisted terminal must NOT be subtracted from the fresh
-    // total a second time — epoch reconciliation keeps the count at 0, never -1.
+    // total a second time.
     const { result, rerender } = renderStream(scriptedClient([removed('X')], []), {
       seed: [seedItem('X')],
       total: 1,
@@ -79,21 +79,17 @@ describe('interactions-connection — resync and connection state', () => {
     await flush(); // conn1 connects, resync, removed(X) → 1 - 1 = 0
     expect(result.current.count).toBe(0);
 
-    await flush(750); // conn2 (re)connects → its landed resync advances countEpoch
+    await flush(750); // conn2 (re)connects and resyncs
     rerender({ seed: [], total: 0 }); // the refetch dropped X: fresh total 0
     await flush();
     expect(result.current.count).toBe(0);
     expect(result.current.count).toBeGreaterThanOrEqual(0);
   });
 
-  it('clamps at 0 when the base refetch folds a terminal BEFORE its frame arrives (the "-1 pending questions" race)', async () => {
-    // The live-observed race: the answer POST lands, the paged base refetches and
-    // drops X (fresh seed [] / total 0) BEFORE the answered frame reaches this
-    // client. The card is gone from the seed, so the answered frame cannot promote
-    // it (+1 has nothing to promote), while its terminal stamp (same epoch as
-    // countEpoch — no reconnect happened) still subtracts: 0 - 1 = -1, the badge
-    // that read "-1 pending questions". The published count clamps at 0; the next
-    // landed resync reconciles the epoch for real.
+  it('stays at 0 when the base refetch folds a terminal BEFORE its frame arrives', async () => {
+    // The answer POST lands and the paged base refetches and drops X (fresh seed [] /
+    // total 0) BEFORE the answered frame reaches this client: the frame names a question
+    // the fresh total already lacks.
     let releaseAnswered!: () => void;
     const gate = new Promise<void>((resolve) => (releaseAnswered = resolve));
     async function* gatedFrames(): AsyncGenerator<ParsedInteractionEvent> {
@@ -107,7 +103,7 @@ describe('interactions-connection — resync and connection state', () => {
     const client = { streamInteractions: stream } as unknown as ApiClient;
 
     const { result, rerender } = renderStream(client, { seed: [seedItem('X')], total: 1 });
-    await flush(); // conn1 connects, resync lands (countEpoch = conn1 epoch); frame still gated
+    await flush(); // conn1 connects, resync lands; frame still gated
     expect(result.current.count).toBe(1);
 
     rerender({ seed: [], total: 0 }); // the refetch already dropped answered X; no reconnect
@@ -120,56 +116,46 @@ describe('interactions-connection — resync and connection state', () => {
     expect(result.current.count).toBeGreaterThanOrEqual(0);
   });
 
-  it('holds the count when a reconnect refetch FAILS (onResync false), then reconciles when a later refetch lands', async () => {
-    // seed [a] total 2 (one more pending on an unloaded page); removed(a) → 1. On the
-    // first reconnect the base refetch FAILS: onResync resolves false, so countEpoch is
-    // NOT advanced and the prior-epoch removal keeps subtracting against the unchanged
-    // total — the count holds at 1, never the stale 2 an epoch advance would leave (the
-    // exact badge-wrong-for-the-outage bug). A LATER reconnect whose refetch LANDS
-    // (true) with the reduced total 1 then reconciles, still 1.
-    const onResync = vi.fn<() => Promise<boolean>>();
-    onResync.mockResolvedValue(true); // conn3+ land
-    onResync.mockResolvedValueOnce(true); // conn1 lands
-    onResync.mockResolvedValueOnce(false); // conn2 refetch fails
+  it('holds the count when a reconnect’s read fails, then reconciles when a later one lands', async () => {
+    // seed [a] total 2 (one more pending on an unloaded page); removed(a) → 1. The first
+    // reconnect's read fails, so the caller holds the same list: the removal keeps
+    // subtracting against its total. The next reconnect's read lands with total 1.
     const { result, rerender } = renderStream(scriptedClient([removed('a')]), {
       seed: [seedItem('a')],
       total: 2,
-      onResync,
     });
-    await flush(); // conn1: landed resync (epoch 1), removed(a) → 2 - 1 = 1
-    expect(result.current.count).toBe(1);
-
-    await flush(750); // conn2: resync FAILS (false) → countEpoch unchanged
-    expect(result.current.count).toBe(1); // NOT 2 — the prior-epoch terminal still applies
-
-    await flush(1500); // conn3: resync LANDS (true) with the reduced base
-    rerender({ seed: [], total: 1 }); // the door now reports total 1, a is gone
     await flush();
     expect(result.current.count).toBe(1);
-    expect(result.current.count).toBeGreaterThanOrEqual(0);
+
+    await flush(750);
+    expect(result.current.count).toBe(1);
+
+    await flush(1500);
+    rerender({ seed: [], total: 1 });
+    await flush();
+    expect(result.current.count).toBe(1);
   });
 
   it('subtracts five terminals once: after a reconnect refetch to total 2, count is 2', async () => {
     // Five seeded ids go terminal on conn1 (7 - 5 = 2). The reconnect refetch returns
     // the reduced total 2 (the five already dropped server-side); the persisted five
-    // terminals carry the old epoch and are not re-subtracted, so the count holds at 2.
+    // terminals are not re-subtracted, so the count holds at 2.
     const seed = Array.from({ length: 5 }, (_, i) => seedItem(`s${String(i)}`));
     const frames = seed.map((item) => removed(item.interaction_id));
     const { result, rerender } = renderStream(scriptedClient(frames, []), { seed, total: 7 });
     await flush(); // conn1: five removed → 7 - 5 = 2
     expect(result.current.count).toBe(2);
 
-    await flush(750); // conn2 resync advances countEpoch
+    await flush(750); // conn2 resyncs
     rerender({ seed: [], total: 2 }); // the five are gone from the base; two remain elsewhere
     await flush();
     expect(result.current.count).toBe(2); // NOT 2 - 5 = -3
   });
 
-  it('stamps a live add on the new connection at the new epoch, counted once against the refetched total', async () => {
+  it('counts a live add of the new connection once against the refetched total', async () => {
     // conn1 answers the only seeded id (count 0). On reconnect the base refetches
-    // WITHOUT it (total 0) and a live add for a new id arrives on conn2: it is stamped
-    // at the NEW epoch and counted once, while the prior terminal (old epoch) is not
-    // re-subtracted.
+    // WITHOUT it (total 0) and a live add for a new id arrives on conn2: it is counted
+    // once, while the prior terminal is not re-subtracted.
     const { result, rerender } = renderStream(scriptedClient([answered('a')], [add('z')]), {
       seed: [seedItem('a')],
       total: 1,
@@ -177,7 +163,7 @@ describe('interactions-connection — resync and connection state', () => {
     await flush(); // conn1: answered(a) → 1 - 1 = 0
     expect(result.current.count).toBe(0);
 
-    await flush(750); // conn2: resync advances countEpoch, then add(z) applies at the new epoch
+    await flush(750); // conn2: resync, then add(z)
     rerender({ seed: [], total: 0 }); // the refetch dropped the answered card
     await flush();
     expect(result.current.count).toBe(1); // z counted once; a not double-subtracted
@@ -185,7 +171,7 @@ describe('interactions-connection — resync and connection state', () => {
 
   it('lingers an answered seed card after the base refetch drops it while the count stays right', async () => {
     // The answered seed card is retained in the LIST unchanged (the door never lists
-    // answered items, so promotion keeps it), while the epoch-reconciled count stays
+    // answered items, so promotion keeps it), while the count stays
     // correct across the reconnect — retention and counting are independent.
     const { result, rerender } = renderStream(scriptedClient([answered('a')], []), {
       seed: [seedItem('a')],
@@ -196,7 +182,7 @@ describe('interactions-connection — resync and connection state', () => {
     expect(result.current.interactions[0]?.answered).toBe(true);
     expect(result.current.count).toBe(0);
 
-    await flush(750); // conn2 resync advances countEpoch
+    await flush(750); // conn2 resyncs
     rerender({ seed: [], total: 0 }); // the door never lists the answered card
     await flush();
     // Retention unchanged: the answered card still lingers…
@@ -265,6 +251,29 @@ describe('interactions-connection — resync and connection state', () => {
     expect(result.current.interactions[0]?.answered).toBe(true);
   });
 
+  it.each([
+    ['every page loaded', 0],
+    ['pages left to load', 57],
+  ])('counts the questions answered during a gap off once: %s', async (_case, elsewhere) => {
+    // The list read on the reconnect lacks a and b already; their replayed events follow it.
+    const seed = [seedItem('a'), seedItem('b'), seedItem('c')];
+    let land = (): void => undefined;
+    const onResync = vi.fn(() => {
+      land();
+    });
+    const { result, rerender } = renderStream(
+      scriptedClient([answered('x', '1-0')], [answered('a', '2-0'), removed('b', '3-0')]),
+      { seed, total: 3 + elsewhere, onResync },
+    );
+    await flush();
+    land = () => {
+      rerender({ seed: seed.slice(2), total: 1 + elsewhere });
+    };
+    await flush(750);
+    land = () => undefined;
+    expect(result.current.count).toBe(1 + elsewhere);
+  });
+
   it('resumes after a malformed frame, so a reconnect never asks for it again', async () => {
     const client = scriptedClient([add('a', '1-0'), malformed('interaction.answered', '2-0')]);
     renderStream(client, {});
@@ -274,9 +283,9 @@ describe('interactions-connection — resync and connection state', () => {
   });
 
   it('surfaces a resync that raises as the connection error and resyncs on the next connect', async () => {
-    const onResync = vi.fn<() => Promise<boolean>>();
+    const onResync = vi.fn<() => Promise<void>>();
     onResync.mockRejectedValueOnce(new Error('refetch failed'));
-    onResync.mockResolvedValue(true);
+    onResync.mockResolvedValue(undefined);
     const { result } = renderStream(scriptedClient([add('a')], [add('b')]), { onResync });
 
     await flush();
@@ -327,34 +336,129 @@ describe('interactions-connection — resync and connection state', () => {
     expect(result.current.error).toBe(notConfigured);
   });
 
-  it('resyncs on a refused cursor, keeping the list and showing no error', async () => {
-    // The cursor is older than the events the server still holds: the list is re-read on
-    // the next connect, and the refusal is no failure the user reads.
-    const expired = Object.assign(new Error("Last-Event-ID '1-0' is no longer in the stream"), {
-      name: 'ApiError',
-      status: 410,
-      code: 'interactions-resume-expired',
+  describe('after a gap that cannot be replayed', () => {
+    /** A connection that carries nothing and never ends. */
+    async function* openConnection(): AsyncGenerator<ParsedInteractionEvent> {
+      yield* iterate([]);
+      await new Promise<void>(() => undefined);
+    }
+
+    /** The first connection's frames, then a refused cursor, then the connection made again. */
+    function refusedResume(
+      frames: ParsedInteractionEvent[],
+      again: AsyncGenerator<ParsedInteractionEvent> = iterate([]),
+    ): ApiClient {
+      const expired = Object.assign(new Error("Last-Event-ID '1-0' is no longer in the stream"), {
+        name: 'ApiError',
+        status: 410,
+        code: 'interactions-resume-expired',
+      });
+      const stream =
+        vi.fn<
+          (
+            signal?: AbortSignal,
+            lastEventId?: string,
+          ) => Promise<AsyncGenerator<ParsedInteractionEvent>>
+        >();
+      stream.mockResolvedValueOnce(iterate(frames));
+      stream.mockRejectedValueOnce(expired);
+      stream.mockResolvedValueOnce(again);
+      stream.mockImplementation(() => Promise.resolve(iterate([])));
+      return { streamInteractions: stream } as unknown as ApiClient;
+    }
+
+    const listed = (state: { readonly interactions: readonly { interaction_id: string }[] }) =>
+      state.interactions.map((item) => item.interaction_id);
+
+    it('ends on the fresh list alone, showing no error', async () => {
+      // a ended during the gap: the fresh list, which the caller holds unchanged, lacks it.
+      const seed = [seedItem('s')];
+      const { result, rerender, onResync } = renderStream(refusedResume([add('a', '1-0')]), {
+        seed,
+        readAt: Date.now(),
+      });
+      await flush();
+      expect(onResync).toHaveBeenCalledTimes(1);
+      expect(result.current.count).toBe(2);
+
+      await flush(750);
+      expect(onResync).toHaveBeenCalledTimes(2);
+      rerender({ seed, total: 1, readAt: Date.now() });
+      await flush();
+      expect(listed(result.current)).toEqual(['s']);
+      expect(result.current.count).toBe(1);
+      expect(result.current.error).toBeNull();
+      expect(result.current.disabled).toBe(false);
     });
-    const stream =
-      vi.fn<
-        (
-          signal?: AbortSignal,
-          lastEventId?: string,
-        ) => Promise<AsyncGenerator<ParsedInteractionEvent>>
-      >();
-    stream.mockResolvedValueOnce(iterate([add('a', '1-0')]));
-    stream.mockRejectedValueOnce(expired);
-    stream.mockImplementation(() => Promise.resolve(iterate([])));
-    const client = { streamInteractions: stream } as unknown as ApiClient;
-    const { result, onResync } = renderStream(client, {});
 
-    await flush();
-    expect(onResync).toHaveBeenCalledTimes(1);
+    it('keeps a card just answered', async () => {
+      const { result, rerender } = renderStream(
+        refusedResume([add('a', '1-0'), add('b', '2-0'), answered('b', '3-0')]),
+      );
+      await flush();
+      await flush(750);
+      rerender({ seed: [], total: 0, readAt: Date.now() });
+      await flush();
+      expect(result.current.interactions).toEqual([{ ...seedItem('b'), answered: true }]);
+    });
 
-    await flush(750);
-    expect(onResync).toHaveBeenCalledTimes(2);
-    expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a']);
-    expect(result.current.error).toBeNull();
-    expect(result.current.disabled).toBe(false);
+    it('ends on a fresh list that comes late and by a read of the caller’s own', async () => {
+      // The reconnect's own read fails; the connection stays open and nothing asks again.
+      const { result, rerender, onResync } = renderStream(
+        refusedResume([add('a', '1-0')], openConnection()),
+        { seed: [seedItem('s')], readAt: Date.now() },
+      );
+      await flush();
+      await flush(750);
+      await flush(60_000);
+      expect(onResync).toHaveBeenCalledTimes(2);
+      expect(listed(result.current)).toEqual(['s', 'a']);
+
+      rerender({ seed: [seedItem('s'), seedItem('t')], total: 2, readAt: Date.now() });
+      await flush();
+      expect(listed(result.current)).toEqual(['s', 't']);
+      expect(result.current.count).toBe(2);
+    });
+
+    it('keeps the live questions through a list read before the connection was back', async () => {
+      const { result, rerender } = renderStream(refusedResume([add('a', '1-0')]));
+      await flush();
+      const before = Date.now();
+      await flush(750);
+      rerender({ seed: [seedItem('s')], total: 1, readAt: before });
+      await flush();
+      expect(listed(result.current)).toEqual(['s', 'a']);
+    });
+
+    it('keeps a question that came on the new connection and that the list is too old to hold', async () => {
+      const { result, rerender } = renderStream(
+        refusedResume(
+          [add('a', '1-0'), add('b', '2-0')],
+          iterate([add('b', '3-0'), add('c', '4-0')]),
+        ),
+      );
+      await flush();
+      await flush(750);
+      rerender({ seed: [], total: 0, readAt: Date.now() });
+      await flush();
+      expect(listed(result.current)).toEqual(['b', 'c']);
+    });
+
+    it('never takes a live question the fresh list holds off the screen', async () => {
+      const shown: string[][] = [];
+      const { result, rerender } = renderStream(refusedResume([add('a', '1-0')]), {
+        onRender: (ids) => shown.push(ids),
+      });
+      await flush();
+      expect(listed(result.current)).toEqual(['a']);
+      shown.length = 0;
+      await flush(750);
+      const readAt = Date.now();
+      await flush(50); // the caller renders the list as late as it likes
+      rerender({ seed: [seedItem('a')], total: 1, readAt });
+      await flush();
+      expect(listed(result.current)).toEqual(['a']);
+      expect(shown.every((ids) => ids.includes('a'))).toBe(true);
+    });
   });
 });

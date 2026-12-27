@@ -274,6 +274,30 @@ describe('ApiKeysTab', () => {
     expect(getAuthCapabilities).not.toHaveBeenCalled();
   });
 
+  it('without the mint grant, Retry reads only the keys and the scopes and shows them', async () => {
+    const user = userEvent.setup({ delay: null });
+    const getAuthCapabilities = vi.fn(() =>
+      Promise.reject(new ApiError('capabilities unavailable', 403)),
+    );
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({
+        getAuthCapabilities,
+        listTokensPayload: vi
+          .fn()
+          .mockRejectedValueOnce(new ApiError('keys unavailable', 502))
+          .mockResolvedValue(tokens()),
+      }),
+      projection: scopedProjection({ routes: [] }),
+    });
+    expect(await screen.findByText('keys unavailable')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+    expect(getAuthCapabilities).not.toHaveBeenCalled();
+    expect(screen.queryByText('capabilities unavailable')).not.toBeInTheDocument();
+  });
+
   it('renders the principal column with a kind badge and display name, dashing a principal-less row', async () => {
     const mixed: TokensPayload = [
       {

@@ -6,46 +6,13 @@ export function deliveryOf(detail: MarketplacePluginDetail): MarketplaceDelivery
   return detail.latest?.delivery ?? null;
 }
 
-/**
- * The env picture a listing's items declare, folded across the detail: each
- * required var's derived `secret`-ness and the item(s) that need it. Supplementary
- * only: the install PREVIEW is the authority on what env is collected.
- */
-interface RequiredEnvEntry {
-  readonly secret: boolean;
-  readonly items: string[];
-}
-
-function requiredEnvIndex(detail: MarketplacePluginDetail): Map<string, RequiredEnvEntry> {
-  const index = new Map<string, RequiredEnvEntry>();
+/** Per required env var of the listing's latest version, the items that need it, comma-separated. */
+export function requiredEnvHints(detail: MarketplacePluginDetail): Record<string, string> {
+  const items = new Map<string, string[]>();
   for (const item of detail.latest?.items ?? []) {
-    for (const req of item.required_env) {
-      const entry = index.get(req.name);
-      if (entry === undefined) {
-        index.set(req.name, { secret: req.secret, items: [item.name] });
-      } else {
-        index.set(req.name, {
-          secret: entry.secret || req.secret,
-          items: [...entry.items, item.name],
-        });
-      }
+    for (const { name } of item.required_env) {
+      items.set(name, [...(items.get(name) ?? []), item.name]);
     }
   }
-  return index;
-}
-
-export interface RequiredEnvHints {
-  readonly requiredEnvSecret: Record<string, boolean>;
-  readonly requiredEnvHints: Record<string, string>;
-}
-
-/** The detail's declared env folded into the secret band and per-var hint the forms seed from. */
-export function requiredEnvFromDetail(detail: MarketplacePluginDetail): RequiredEnvHints {
-  const requiredEnvSecret: Record<string, boolean> = {};
-  const requiredEnvHints: Record<string, string> = {};
-  for (const [envName, entry] of requiredEnvIndex(detail)) {
-    requiredEnvSecret[envName] = entry.secret;
-    requiredEnvHints[envName] = entry.items.join(', ');
-  }
-  return { requiredEnvSecret, requiredEnvHints };
+  return Object.fromEntries([...items].map(([name, needing]) => [name, needing.join(', ')]));
 }

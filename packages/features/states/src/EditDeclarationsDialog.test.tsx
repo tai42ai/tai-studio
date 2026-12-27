@@ -6,10 +6,10 @@
 import { ApiError, type StateAttachment, type StateTemplateListItem } from '@tai42/api-client';
 import { pressHeld } from '@tai42/test-support';
 import { useQuery } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ComponentProps, ReactNode } from 'react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, type Mock, onTestFinished, vi } from 'vitest';
 
 import { EditDeclarationsDialog } from './EditDeclarationsDialog';
 import { clickWhenInteractable, renderWithFullAccess, type StubApiClient } from './test-utils';
@@ -106,6 +106,18 @@ async function submit(user: UserEvent, name: string): Promise<void> {
   await clickWhenInteractable(user, await screen.findByRole('button', { name }));
 }
 
+/**
+ * The save is held: it reads as off and a press sends nothing. It is natively disabled while
+ * the values cannot be sent, and `aria-disabled` while a field refuses the text typed in it.
+ */
+async function expectSaveHeld(button: HTMLElement, patch: Mock): Promise<void> {
+  expect(button.matches(':disabled, [aria-disabled="true"]')).toBe(true);
+  const sent = patch.mock.calls.length;
+  fireEvent.click(button);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(patch).toHaveBeenCalledTimes(sent);
+}
+
 describe('EditDeclarationsDialog', () => {
   it('saves the declaration values and sends no options', async () => {
     const user = userEvent.setup({ delay: null });
@@ -167,7 +179,7 @@ describe('EditDeclarationsDialog', () => {
     await submit(user, 'Save changes');
     expect(await screen.findByText(INPUT_LINE)).toBeInTheDocument();
     const button = screen.getByRole('button', { name: 'Close 1 record item and save' });
-    expect(button).toBeDisabled();
+    await expectSaveHeld(button, patch);
 
     await user.type(screen.getByLabelText('Reason'), 'moved');
     expect(button).toBeEnabled();
@@ -238,12 +250,13 @@ describe('EditDeclarationsDialog', () => {
     openDialog(patch, withCloseInput(schema));
     await submit(user, 'Save changes');
     const button = await screen.findByRole('button', { name: 'Close 1 record item and save' });
-    expect(button).toBeDisabled();
+    await expectSaveHeld(button, patch);
     expect(screen.getAllByText(NOT_AN_OBJECT_MESSAGE)).toHaveLength(1);
 
     const editor = screen.getByRole('textbox', { name: /JSON$/ });
     await user.type(editor, '4');
-    expect(button).toBeDisabled();
+    await expectSaveHeld(button, patch);
+    expect(editor).toHaveFocus();
     expect(screen.getAllByText(NOT_AN_OBJECT_MESSAGE)).toHaveLength(1);
 
     await user.clear(editor);
@@ -278,7 +291,7 @@ describe('EditDeclarationsDialog', () => {
     );
     await submit(user, 'Save changes');
     const button = await screen.findByRole('button', { name: 'Close 1 record item and save' });
-    expect(button).toBeDisabled();
+    await expectSaveHeld(button, patch);
     expect(screen.getByText(NOT_AN_OBJECT_MESSAGE)).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: 'Variant' }));
@@ -441,8 +454,9 @@ describe('EditDeclarationsDialog', () => {
   it('says why a close input that admits no finite value cannot be filled', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const user = userEvent.setup({ delay: null });
+    const patch = vi.fn().mockRejectedValue(orphanRefusal(FIRST));
     openDialog(
-      vi.fn().mockRejectedValue(orphanRefusal(FIRST)),
+      patch,
       withCloseInput({
         type: 'object',
         properties: { next: { $ref: '#' } },
@@ -453,7 +467,10 @@ describe('EditDeclarationsDialog', () => {
     expect(
       await screen.findByText(/The close program of template 'notes' cannot be given an input:/),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Close 1 record item and save' })).toBeDisabled();
+    await expectSaveHeld(
+      screen.getByRole('button', { name: 'Close 1 record item and save' }),
+      patch,
+    );
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
   });

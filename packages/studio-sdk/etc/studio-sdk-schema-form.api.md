@@ -54,7 +54,7 @@ export function displayBlocksOf<E extends PageElement>(elements: readonly E[]): 
 export function elementDrawingOrder<E extends PageElement>(elements: readonly E[], properties: Readonly<Record<string, JsonSchema>>): E[];
 
 // @public
-export function errorPathField(path: string): string;
+export function errorPathField(path: string, fields: readonly string[]): string | undefined;
 
 // @public
 export type ExpressionFieldComponent = ComponentType<ExpressionFieldProps>;

@@ -4,7 +4,8 @@
  * the card), the save mutation that writes every combo at once, and the editor
  * draft/open/confirm-clear state. Saving an empty list clears the combos behind a
  * confirm; a save invalidates the tool's combos, the extension catalog, and the tool
- * list (a combo change binds or tears down branch tools). A save refused once the card is gone is
+ * list (a combo change binds or tears down branch tools), and closes the editor once the
+ * saved combos are read again. A save refused once the card is gone is
  * said on the page's line.
  */
 import type { ApiClient, PresetExtensionElement } from '@tai42/api-client';
@@ -59,10 +60,15 @@ export function useToolExtensions(tool: string, lineEnds: WriteLineEnds): ToolEx
   const tellOnceGone = useToldOnceGone(lineEnds.failed);
   const save = useMutation({
     mutationFn: (combos: PresetExtensionElement[][]) => api.setToolExtensions(tool, combos),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: toolExtensionsKey(tool) });
+    onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKey });
       void queryClient.invalidateQueries({ queryKey: toolsListKey });
+      // The next editor seeds from the combos read, so this one closes once that holds the
+      // save. The key sits under the tool list's, whose re-read just began is the one waited on.
+      await queryClient.invalidateQueries(
+        { queryKey: toolExtensionsKey(tool) },
+        { cancelRefetch: false },
+      );
       setOpen(false);
     },
     onError: (error) => {

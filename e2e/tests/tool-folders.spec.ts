@@ -54,10 +54,12 @@ async function clearFilter(page: Page): Promise<void> {
   await filter.press('Enter');
 }
 
-/** Open the root-level folder `name` in the explorer. */
-async function enterFolder(page: Page, name: string): Promise<void> {
+/** Open the root-level folder `name` in the explorer, which holds `TOOL` shown as `displayName`. */
+async function enterFolder(page: Page, name: string, displayName: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
-  await expect(page.getByRole('link', { name: `Open tool ${TOOL}`, exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: `Open tool ${displayName} ${TOOL}`, exact: true }),
+  ).toBeVisible();
 }
 
 /** Return to the explorer's root through the folder path. */
@@ -112,7 +114,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
 
         // The tool now lives in the folder; there the dialog reopens on the stored values.
         await clearFilter(page);
-        await enterFolder(page, folder);
+        await enterFolder(page, folder, displayName);
         dialog = await openEdit(page);
         await expect(dialog.getByLabel('Display name')).toHaveValue(displayName);
         await expect(dialog.getByRole('combobox', { name: 'Folder' })).toContainText(folder);
@@ -143,7 +145,7 @@ test.describe('', { tag: needs('kind:studio_plugins:reference_plugin', 'kind:too
         await expect(confirm).toBeHidden();
 
         // Unfile the tool and drop its display name, then the empty folder deletes.
-        await enterFolder(page, renamed);
+        await enterFolder(page, renamed, displayName);
         dialog = await openEdit(page);
         await dialog.getByLabel('Display name').fill('');
         await fileAndSave(page, dialog, 'No folder');

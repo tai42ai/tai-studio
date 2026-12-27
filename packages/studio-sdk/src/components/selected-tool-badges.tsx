@@ -20,17 +20,20 @@ export function SelectedToolBadges({
   readonly badgesByTool: Readonly<Record<string, readonly string[]>> | undefined;
   readonly idPrefix: string;
 }): ReactNode {
-  if (value === null || badgesByTool === undefined || (badgesByTool[value]?.length ?? 0) === 0) {
-    return null;
-  }
+  const badges = value === null ? [] : (badgesByTool?.[value] ?? []);
+  if (badges.length === 0) return null;
   return (
     <Tooltip content={BADGES_NOTE}>
       <span
-        className="tai-row"
+        role="group"
+        aria-label={`Capability labels: ${badges.join(', ')}`}
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the note opens at focus
+        tabIndex={0}
+        className="tai-row tai-scroll-region"
         data-testid={`${idPrefix}-badges`}
         style={{ gap: 'var(--tai-space-1)' }}
       >
-        {(badgesByTool[value] ?? []).map((badge) => (
+        {badges.map((badge) => (
           <Badge key={badge} variant="neutral">
             {badge}
           </Badge>

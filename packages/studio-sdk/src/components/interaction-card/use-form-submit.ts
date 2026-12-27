@@ -1,7 +1,7 @@
 import type { FormReactions } from '@tai42/api-client';
 import { useState } from 'react';
 
-import type { JsonSchema } from '../../schema-form/types';
+import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import type { VetAnswer } from './vet-answer';
 
 export interface FormSubmit {
@@ -17,6 +17,7 @@ export function useFormSubmit({
   reactions,
   vetAnswer,
   validateWhole,
+  turnToError,
   onSubmitStart,
   onSubmit,
   pending,
@@ -28,6 +29,8 @@ export function useFormSubmit({
   readonly vetAnswer: VetAnswer;
   /** Judge an answer whole, show what is wrong with it, and report whether it is clean. */
   readonly validateWhole: (answer: unknown, answerSchema: JsonSchema) => boolean;
+  /** Bring the first page with one of the errored fields into view. */
+  readonly turnToError: (errors: SchemaFormErrors) => void;
   readonly onSubmitStart: () => void;
   readonly onSubmit: (answer: unknown) => void;
   /** The answer is being sent. */
@@ -42,9 +45,9 @@ export function useFormSubmit({
       return;
     }
     const vetted = await vetAnswer({ kind: 'submitted' });
-    if (vetted !== null && validateWhole(vetted.answer, vetted.answerSchema)) {
-      onSubmit(vetted.answer);
-    }
+    if (vetted.outcome === 'refused') turnToError(vetted.errors);
+    if (vetted.outcome !== 'passed') return;
+    if (validateWhole(vetted.answer, vetted.answerSchema)) onSubmit(vetted.answer);
   };
 
   const submit = async (): Promise<void> => {

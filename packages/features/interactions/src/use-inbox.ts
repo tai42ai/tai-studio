@@ -1,6 +1,6 @@
 /**
  * The composed inbox state: the paged pending base (an infinite query) seeding the
- * tail-only SSE stream, read again on every (re)connect. Both the page and the
+ * tail-only SSE stream, read again when that stream asks. Both the page and the
  * always-mounted badge consume it.
  */
 import type { Interaction } from '@tai42/api-client';
@@ -18,8 +18,8 @@ interface Inbox {
   /** The merged live list: the paged base with the tail's deltas overlaid. */
   readonly interactions: StreamInteraction[];
   /**
-   * The live pending count for the badge: the door's `total` adjusted by the stream
-   * overlay (adds/answered/removed), so it moves on a live delta without a refetch.
+   * The live pending count for the badge: the pending questions of the list, or, with
+   * pages left to load, the door's `total` less the listed questions that have ended.
    */
   readonly count: number;
   readonly connected: boolean;
@@ -37,6 +37,8 @@ interface Inbox {
   readonly loading: boolean;
   readonly loadError: Error | null;
   readonly hasNextPage: boolean;
+  /** Any read of the paged base is in flight. */
+  readonly isFetching: boolean;
   readonly isFetchingNextPage: boolean;
   /**
    * The most recent `fetchNextPage` FAILED (the next-page fetch 500s): surfaced
@@ -45,6 +47,8 @@ interface Inbox {
    */
   readonly loadMoreFailed: boolean;
   fetchNextPage(): void;
+  /** Read the loaded pages again, after a next page still loading has landed. */
+  readonly readListAgain: () => Promise<void>;
 }
 
 export function useInbox(): Inbox {
@@ -52,7 +56,10 @@ export function useInbox(): Inbox {
   const queryClient = useQueryClient();
   const query = useInfiniteQuery({
     queryKey: inboxKey(INBOX_PAGE_SIZE),
-    queryFn: ({ pageParam, signal }) => api.listInteractions(pageParam, INBOX_PAGE_SIZE, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      const readAt = Date.now();
+      return { ...(await api.listInteractions(pageParam, INBOX_PAGE_SIZE, signal)), readAt };
+    },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
@@ -62,24 +69,30 @@ export function useInbox(): Inbox {
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
     [query.data],
   );
-  // Read the paged base again and report whether it LANDED. A list read that began before
-  // the connect may lack a question the tail will not replay, so it never counts as the
-  // resync. `throwOnError` rejects when the list door fails, so a failed resync resolves `false` and the stream hook
-  // holds its resync epoch — the prior-epoch deltas keep applying against the prior
-  // total instead of being discarded against a stale one. The failure is still loud:
-  // `query.isRefetchError` flips the badge to its degraded state.
-  const onResync = useCallback(async (): Promise<boolean> => {
-    try {
-      await readAgain(queryClient, inboxKey(INBOX_PAGE_SIZE), { throwOnError: true });
-      return true;
-    } catch {
-      return false;
+  // A list read that began before the connect may lack a question the tail will not replay,
+  // so one in flight is replaced. A next page in flight is not: the person asked for it, and
+  // replaced it would never load. A failure is the query's own state, which the badge and
+  // the screen's line say.
+  const { fetchNextPage } = query;
+  const readListAgain = useCallback(async (): Promise<void> => {
+    const queryKey = inboxKey(INBOX_PAGE_SIZE);
+    const state = queryClient.getQueryState(queryKey);
+    if (state?.fetchStatus !== 'idle' && state?.fetchMeta?.fetchMore?.direction === 'forward') {
+      // Joins the page's own read.
+      await fetchNextPage({ cancelRefetch: false });
     }
-  }, [queryClient]);
-  // Every page echoes the same total; the newest read is the freshest. The stream
-  // derives the live badge count from this base total plus its overlay delta.
-  const total = query.data?.pages.at(-1)?.total ?? 0;
-  const stream = useInteractionsStream({ seed, total, onResync });
+    await readAgain(queryClient, queryKey);
+  }, [queryClient, fetchNextPage]);
+  // Pages are read one after the other, so their totals can differ. The first page's is the
+  // one every listed question is counted in, so one that ended is taken off it exactly once.
+  const firstPage = query.data?.pages[0];
+  const total = query.hasNextPage && firstPage !== undefined ? firstPage.total : seed.length;
+  const stream = useInteractionsStream({
+    seed,
+    total,
+    readAt: firstPage?.readAt,
+    onResync: readListAgain,
+  });
   return {
     interactions: stream.interactions,
     count: stream.count,
@@ -89,15 +102,17 @@ export function useInbox(): Inbox {
     // `isRefetchError` is a resync failure with pages retained (as opposed to
     // `isLoadingError`, the initial-load failure): the badge degrades on it.
     refetchFailed: query.isRefetchError,
-    reread: { isRefetchError: query.isRefetchError, error: query.error, refetch: query.refetch },
+    reread: { isRefetchError: query.isRefetchError, error: query.error, refetch: readListAgain },
     // `isLoadingError` (not `isError`) is the INITIAL-load failure: query-core flags
     // `status:'error'` on any fetch error even with pages retained.
     loading: query.status === 'pending',
     loadError: query.isLoadingError ? query.error : null,
     hasNextPage: query.hasNextPage,
+    isFetching: query.isFetching,
     isFetchingNextPage: query.isFetchingNextPage,
     loadMoreFailed: query.isFetchNextPageError,
-    fetchNextPage: () => void query.fetchNextPage(),
+    fetchNextPage: () => void fetchNextPage(),
+    readListAgain,
   };
 }
 

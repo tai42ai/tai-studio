@@ -15,9 +15,15 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ChangeEvent, type CSSProperties, type ReactNode, useState } from 'react';
 
-import { listKey, storageEntryKey, templateNamesKey } from './keys';
+import { rereadLists, storageEntryKey } from './keys';
 import { monoStyle } from './storage-view';
-import { STATUS_BADGE, type UploadFailure, type UploadMode } from './upload-data';
+import {
+  notTextMessage,
+  STATUS_BADGE,
+  type StoredNames,
+  type UploadFailure,
+  type UploadMode,
+} from './upload-data';
 import { type FilesUpload, useFilesUpload } from './use-files-upload';
 import type { StorageDoor } from './use-storage-doors';
 
@@ -30,6 +36,16 @@ const endRowStyle: CSSProperties = {
 /** The page's line of a refused upload. */
 function uploadRefusal({ error, what }: UploadFailure): Required<WriteFailureProps> {
   return { error, scope: 'upload resource', about: `upload ${what}` };
+}
+
+/** What an upload does to an id that exists, by its mode and what is known of the stored names. */
+function existingIdLine(mode: UploadMode, storedNames: StoredNames): string {
+  if (mode === 'text') return 'Uploading an existing id overwrites its content.';
+  if (storedNames === 'pending') return 'Checking the stored names. The upload waits for them.';
+  if (storedNames === 'unread') {
+    return 'The stored names could not be checked. A file whose id is already stored is overwritten.';
+  }
+  return 'A file whose id is already stored is refused.';
 }
 
 /** FILES mode's fields: the picker, each file's status and the batch's refusals. It draws the
@@ -64,12 +80,13 @@ function FilesUploadPanel({
           className="tai-stack tai-stack-2"
           aria-label="Selected files"
         >
-          {entries.map((entry) => {
+          {entries.map((entry, at) => {
             const badge = STATUS_BADGE[entry.status];
             const conflict = conflictSet.has(entry.id);
             return (
               <li
-                key={entry.id}
+                // A batch may hold one id twice, and never changes its order.
+                key={at}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -92,11 +109,7 @@ function FilesUploadPanel({
         </ul>
       ) : null}
 
-      {notText.length > 0 ? (
-        <ErrorState
-          message={`These files are not UTF-8 text: ${notText.join(', ')}. Your access stores text only; ask for the storage grant to upload other files.`}
-        />
-      ) : null}
+      {notText.length > 0 ? <ErrorState message={notTextMessage(notText)} /> : null}
       {conflicts.length > 0 ? (
         <ErrorState
           message={`These ids already exist or repeat in this batch: ${conflicts.join(', ')}. Rename or remove them before uploading.`}
@@ -130,18 +143,18 @@ function FilesUploadPanel({
 /**
  * The upload dialog. TEXT mode authors one resource: an id + its text content
  * (`content_text`). FILES mode picks one or more files (see {@link FilesUploadPanel}).
- * Uploading an existing id overwrites its content. It posts through the upload door
+ * It says what the mode does to an id that exists. It posts through the upload door
  * the caller reaches; while an upload runs, the source and the files cannot be changed; the
  * dialog can still be left. Server errors render verbatim.
  */
 export function UploadDialog({
   door,
-  existingIds,
+  storedNames,
   onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
-  readonly existingIds: readonly string[];
+  readonly storedNames: StoredNames;
   /** Told every refused upload. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
@@ -153,8 +166,7 @@ export function UploadDialog({
   const [text, setText] = useState('');
 
   const onWritten = (ids: readonly string[]): void => {
-    void queryClient.invalidateQueries({ queryKey: listKey(door) });
-    void queryClient.invalidateQueries({ queryKey: templateNamesKey });
+    rereadLists(queryClient);
     for (const written of ids) {
       void queryClient.invalidateQueries({ queryKey: storageEntryKey(written) });
     }
@@ -178,7 +190,7 @@ export function UploadDialog({
   });
   const filesUpload = useFilesUpload({
     door,
-    existingIds,
+    storedNames,
     onWritten,
     onFailed: (failure) => {
       onFailed(uploadRefusal(failure));
@@ -197,8 +209,8 @@ export function UploadDialog({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-        <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-          Uploading an existing id overwrites its content.
+        <p role="status" style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+          {existingIdLine(mode, storedNames)}
         </p>
         <Field label="Source" group>
           <RadioGroup

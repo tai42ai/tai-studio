@@ -7,11 +7,9 @@ import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
 import { isRecord } from '../../guards';
-import { firstPageWithError } from '../../schema-form/error-pages';
 import { FormReadyScope, useFormReadiness } from '../../schema-form/form-readiness';
 import { schemaWithSendOptions } from '../../schema-form/offered-choices';
 import { useOpenFormValue } from '../../schema-form/open-form-value';
-import { fieldNamesOf } from '../../schema-form/page-elements';
 import type { JsonSchema, SchemaFormErrors } from '../../schema-form/types';
 import { validateAgainstSchema } from '../../schema-form/validate';
 import type { AnswerRendererProps } from './answer-renderer-props';
@@ -146,16 +144,26 @@ function SchemaFormAnswer({
     clearFailure,
   } = useLatestReaction(interactionId, applyUpdate);
 
+  /** Show what the form's own check found; it takes the place of a reaction's older message
+   * on the same field. */
+  const showErrors = (found: SchemaFormErrors): void => {
+    setValidationErrors(found);
+    setReactionErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([path]) => !Object.hasOwn(found, path))),
+    );
+  };
+
   const objectValue = isRecord(value) ? value : {};
   const errors: SchemaFormErrors = { ...validationErrors, ...reactionErrors };
   const vetAnswer = answerVetting({ schema, options, value, fireReaction });
-  const { step, turnTo, advance, checking } = useFormSteps({
+  const { step, turnTo, turnToError, advance, checking } = useFormSteps({
+    pages,
     effectiveSchema,
     value,
     reactions,
     fieldWording,
     vetAnswer,
-    showErrors: setValidationErrors,
+    showErrors,
   });
 
   const handleChange = (next: unknown, names?: readonly string[]): void => {
@@ -170,14 +178,9 @@ function SchemaFormAnswer({
    * stepped form to the first page carrying one) and report `false`. */
   const validateWhole = (answer: unknown, answerSchema: JsonSchema): boolean => {
     const found = validateAgainstSchema(answerSchema, answer, { fieldWording });
-    setValidationErrors(found);
-    if (Object.keys(found).length === 0) return true;
-    const target = firstPageWithError(
-      pages.map((page) => ({ fields: fieldNamesOf(page.elements) })),
-      found,
-    );
-    if (target !== -1) turnTo(target);
-    return false;
+    showErrors(found);
+    turnToError(found);
+    return Object.keys(found).length === 0;
   };
 
   const { submit, submitting } = useFormSubmit({
@@ -186,6 +189,7 @@ function SchemaFormAnswer({
     reactions,
     vetAnswer,
     validateWhole,
+    turnToError,
     onSubmitStart,
     onSubmit,
     pending,

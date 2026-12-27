@@ -152,6 +152,21 @@ describe('TraceView', () => {
     expect(within(summary).getByText('alpha')).toBeInTheDocument();
   });
 
+  it('reads "no errors", never a success, on a trace whose root is not there yet', async () => {
+    const client: StubApiClient = {
+      getRunTrace: vi.fn().mockResolvedValue(
+        traceFixture({
+          spans: [span({ id: 'gen', parentId: 'root', start: '2026-01-01T00:00:00.500Z' })],
+        }),
+      ),
+    };
+    renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });
+
+    const summary = await screen.findByTestId('trace-summary');
+    expect(within(summary).getByText('no errors')).toHaveAttribute('data-variant', 'neutral');
+    expect(within(summary).queryByText('success')).toBeNull();
+  });
+
   it('renders the waterfall span tree with a proportional bar on the shared axis', async () => {
     const client: StubApiClient = { getRunTrace: vi.fn().mockResolvedValue(traceFixture()) };
     renderWithProviders(<TraceView traceId="t1" onBack={vi.fn()} />, { client });

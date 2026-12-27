@@ -557,6 +557,56 @@ describe('EnvironmentTab', () => {
     });
   });
 
+  it('keeps a renamed secret masked at every letter, and saves the new name as secret', async () => {
+    const user = userEvent.setup();
+    const setEnvConfig = vi.fn(saved);
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: baseStub(setEnvConfig),
+    });
+    const name = await screen.findByLabelText('Name of variable FOO');
+    await user.type(name, '2');
+    expect(screen.getByLabelText('Value of variable FOO2')).toHaveAttribute('type', 'password');
+    await user.clear(name);
+    expect(screen.getByDisplayValue('bar')).toHaveAttribute('type', 'password');
+    await user.type(name, 'RENAMED');
+    expect(screen.getByLabelText('Value of variable RENAMED')).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(setEnvConfig).toHaveBeenCalledWith({
+        env: { OPENAI_API_KEY: 'sk-openai', TAI_PORT: '8000', RENAMED: 'bar', FOO: '' },
+        secret_keys: ['RENAMED'],
+      });
+    });
+  });
+
+  it('keeps a variable whose setting is secret masked and saved as secret under a new name', async () => {
+    const user = userEvent.setup();
+    const setEnvConfig = vi.fn(saved);
+    const schema = schemaFixture();
+    for (const field of schema.groups[0]?.fields ?? []) field.secret = true;
+    renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        getEnvConfig: vi.fn(() =>
+          Promise.resolve({ env: { TAI_PORT: '8000' }, secret_keys: [], deployment_keys: [] }),
+        ),
+        getSettingsSchema: vi.fn(() => Promise.resolve(schema)),
+        setEnvConfig,
+      }),
+    });
+    await user.type(await screen.findByLabelText('Name of variable TAI_PORT'), '_OLD');
+    expect(screen.getByLabelText('Value of variable TAI_PORT_OLD')).toHaveAttribute(
+      'type',
+      'password',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(setEnvConfig).toHaveBeenCalledWith({
+        env: { TAI_PORT: '', TAI_PORT_OLD: '8000' },
+        secret_keys: ['TAI_PORT_OLD'],
+      });
+    });
+  });
+
   it('does not offer a secret toggle for a settings-owned key', async () => {
     renderWithProviders(<EnvironmentTab lineEnds={unheldLineEnds} readOnly={false} />, {
       client: baseStub(),

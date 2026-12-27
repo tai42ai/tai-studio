@@ -118,7 +118,7 @@ describe('trigger-link client transport', () => {
     expect(captured[0]?.body).not.toHaveProperty('tool_kwargs');
   });
 
-  it('omits runs_as when the link runs as its owner', async () => {
+  it('omits runs_as when the link runs as the deployment', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: CREATED }));
     await client.createTriggerLink(createBody({ runs_as: undefined }));
     expect(captured[0]?.body).not.toHaveProperty('runs_as');

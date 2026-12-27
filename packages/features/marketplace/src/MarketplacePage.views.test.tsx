@@ -154,7 +154,7 @@ describe('Marketplace Installed — list/card switch', () => {
     const relay = cards[1];
     if (relay === undefined) throw new Error('no card for the second installed plugin');
     expect(within(relay).getByRole('link', { name: 'acme/relay' })).toBeInTheDocument();
-    expect(within(relay).getByText('Update available: v2.0.0')).toBeInTheDocument();
+    expect(within(relay).getByText('Update available')).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
   });
 

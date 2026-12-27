@@ -153,6 +153,32 @@ const NO_PROGRAMS = {
 
 const identityBox = (): HTMLElement => screen.getByRole('textbox', { name: 'Our identity' });
 
+/** Fill the fields an agent route behind the API door needs. */
+async function fillApiRoute(user: User): Promise<void> {
+  await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+  await pickTarget(user, 'Agent', 'assistant v1');
+  await pickOption(user, 'Door', 'API');
+  await pickKey(user);
+}
+
+/** The rows of one fixed reply. */
+function replyGroup(reply: string): HTMLElement {
+  return within(screen.getByRole('group', { name: 'Reply texts' })).getByRole('group', {
+    name: reply,
+  });
+}
+
+/** Add a fixed reply's text in one language, as a new last row. */
+async function addReplyText(user: User, reply: string, tag: string, text: string): Promise<void> {
+  const group = within(replyGroup(reply));
+  await user.click(group.getByRole('button', { name: 'Add entry' }));
+  const key = group.getAllByRole('textbox', { name: /^Key / }).at(-1);
+  const value = group.getAllByRole('textbox', { name: 'Text' }).at(-1);
+  if (key === undefined || value === undefined) throw new Error(`${reply} drew no new row`);
+  await user.type(key, tag);
+  await user.type(value, text);
+}
+
 describe('RouteFormDialog — create', () => {
   it('renders the blank create form with the identity, target, door, and key fields', async () => {
     renderDialog();
@@ -434,7 +460,7 @@ describe('RouteFormDialog — create', () => {
     });
   });
 
-  it('sends the reply texts the operator filled in, leaving every other reply built-in', async () => {
+  it('sends the texts typed per language, leaving every other reply built-in', async () => {
     const user = userEvent.setup({ delay: null });
     const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
       created: true,
@@ -444,25 +470,76 @@ describe('RouteFormDialog — create', () => {
     });
     renderDialog({ client: { createOrReplaceConversationRoute } });
 
-    expect(screen.getByRole('group', { name: 'Reply texts' })).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
-    await pickTarget(user, 'Agent', 'assistant v1');
-    await pickOption(user, 'Door', 'API');
-    await pickKey(user);
-    await user.type(screen.getByRole('textbox', { name: /^Failed turn\b/ }), 'Please try again.');
-    await user.type(
-      screen.getByRole('textbox', { name: /^Pairing code(?! refused)/ }),
-      'Your code is {{pairing_code}.',
-    );
+    await fillApiRoute(user);
+    await addReplyText(user, 'Failed turn', 'en', 'Please try again.');
+    await addReplyText(user, 'Failed turn', 'de', 'Bitte noch einmal.');
+    await addReplyText(user, 'Pairing code', 'en', 'Your code is {{pairing_code}.');
     await user.click(screen.getByRole('button', { name: 'Create route' }));
 
     await waitFor(() => {
       expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
         expect.objectContaining({
-          reply_texts: { error: 'Please try again.', pairing_code: 'Your code is {pairing_code}.' },
+          reply_texts: {
+            error: { en: 'Please try again.', de: 'Bitte noch einmal.' },
+            pairing_code: { en: 'Your code is {pairing_code}.' },
+          },
         }),
       );
     });
+  });
+
+  it('draws a reply with no text as no entries under the words on who reads which text', () => {
+    renderDialog();
+
+    expect(screen.getByRole('group', { name: 'Reply texts' })).toHaveAccessibleDescription(
+      "Texts per language, keyed by BCP 47 tag. A participant reads the text of their language, else the route's language, else the built-in English.",
+    );
+    const failedTurn = replyGroup('Failed turn');
+    expect(within(failedTurn).getByText('No entries')).toBeInTheDocument();
+    expect(within(failedTurn).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('refuses a blank reply text under its input and sends nothing', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = vi.fn();
+    renderDialog({ client: { createOrReplaceConversationRoute } });
+
+    await fillApiRoute(user);
+    await addReplyText(user, 'Failed turn', 'en', 'Please try again.');
+    await addReplyText(user, 'Failed turn', 'de', ' ');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    const [english, german] = within(replyGroup('Failed turn')).getAllByRole('textbox', {
+      name: 'Text',
+    });
+    expect(german).toHaveAccessibleDescription(
+      expect.stringContaining('Enter the reply text (up to 2,000 characters).') as string,
+    );
+    expect(english).not.toHaveAccessibleDescription(
+      expect.stringContaining('Enter the reply text') as string,
+    );
+    expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's refusal of a language tag and keeps the typed text", async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal =
+      "invalid conversation route: reply_texts.error: Value error, 'german!' is not a well-formed BCP 47 language tag";
+    const createOrReplaceConversationRoute = vi
+      .fn()
+      .mockRejectedValue(new ApiError(refusal, 400, undefined, undefined, { error: refusal }));
+    renderDialog({ client: { createOrReplaceConversationRoute } });
+
+    await fillApiRoute(user);
+    await addReplyText(user, 'Failed turn', 'german!', 'Bitte noch einmal.');
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(refusal);
+    const failedTurn = replyGroup('Failed turn');
+    expect(within(failedTurn).getByRole('textbox', { name: 'Key 1' })).toHaveValue('german!');
+    expect(within(failedTurn).getByRole('textbox', { name: 'Text' })).toHaveValue(
+      'Bitte noch einmal.',
+    );
   });
 
   it("surfaces a server attach-check refusal through the dialog's error state", async () => {

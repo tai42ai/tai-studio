@@ -5,6 +5,7 @@
  * invalidation targets every variant by matching the `'hooks'` root, so a
  * register or unregister refreshes the list regardless of the active filter.
  */
+import type { Query } from '@tanstack/react-query';
 
 export { tokensPayloadKey } from '@tai42/studio-sdk';
 
@@ -24,6 +25,12 @@ export function hooksListKey(topic: string): readonly [typeof HOOKS_KEY_ROOT, st
  */
 export const hookVerifiersKey = ['hook-verifiers'] as const;
 
+/**
+ * Key for the conversation targets a hook's subject may point at. It sits under its OWN root,
+ * distinct from {@link HOOKS_KEY_ROOT}: any second segment there is a topic someone may filter by.
+ */
+export const conversationTargetsKey = ['hook-conversation-targets'] as const;
+
 /** The shared root segment the trigger-links list key starts with. It sits under
  * its OWN root, distinct from {@link HOOKS_KEY_ROOT}: a hook register/unregister
  * must not needlessly refetch the trigger links, and vice versa. */
@@ -32,4 +39,10 @@ export const TRIGGER_LINKS_KEY_ROOT = 'trigger-links' as const;
 /** Key for the trigger-links list (there is one unfiltered list). */
 export function triggerLinksListKey(): readonly [typeof TRIGGER_LINKS_KEY_ROOT] {
   return [TRIGGER_LINKS_KEY_ROOT];
+}
+
+/** Matches every read a topic's verifier binding shows in: the hook lists, which carry the
+ *  bindings, and the trigger links, whose doors are derived from them. */
+export function readsTopicVerifiers({ queryKey }: Pick<Query, 'queryKey'>): boolean {
+  return queryKey[0] === HOOKS_KEY_ROOT || queryKey[0] === TRIGGER_LINKS_KEY_ROOT;
 }

@@ -86,7 +86,6 @@ export function pageClient(over: Partial<Record<keyof ApiClient, unknown>>): Api
       removed: [],
       changed: [],
       recycle_keys: [],
-      refused_keys: [],
     }),
     listSettingsProfileVersions: read(history(PROFILE)),
     getSettingsProfileVersion: vi.fn((_name: string, version: number) =>

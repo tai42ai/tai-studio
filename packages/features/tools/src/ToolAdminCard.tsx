@@ -27,6 +27,7 @@ import {
   ConfirmDialog,
   Field,
   FleetReport,
+  readAgain,
   Stack,
   TextInput,
   toolMetaKey,
@@ -40,13 +41,13 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { toolsListKey } from './keys';
+import { toolSchemaKey, toolsListKey } from './keys';
 
 /** The fenced live-registry doors — each gated on its OWN route. */
 const TOOL_RELOAD_ROUTE = apiRoutes.post_api_tools_reload.path;
 const TOOL_REMOVE_ROUTE = apiRoutes.post_api_tools_remove.path;
 
-/** Re-read what the live registry feeds: the catalog list and the overlay. */
+/** Re-read what the live registry feeds every screen: the catalog list and the overlay. */
 function useInvalidateCatalog(): () => Promise<void> {
   const queryClient = useQueryClient();
   return async () => {
@@ -116,6 +117,7 @@ interface RemovalReport {
 
 export function ToolAdminCard(): ReactNode {
   const api = useApi();
+  const queryClient = useQueryClient();
   const invalidateCatalog = useInvalidateCatalog();
   // Reload and Remove are SEPARATE doors; each affordance gates on its own route so a
   // caller fenced to one is never shown the other (a door that can only refuse is never
@@ -131,7 +133,9 @@ export function ToolAdminCard(): ReactNode {
 
   const reload = useMutation({
     mutationFn: (args: ToolAdminArgs) => api.reloadTool(args),
-    onSuccess: invalidateCatalog,
+    onSuccess: async (_result, { name: reloaded }) => {
+      await Promise.all([invalidateCatalog(), readAgain(queryClient, toolSchemaKey(reloaded))]);
+    },
   });
 
   // A card whose every door can only refuse is never offered.

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type OpenTargetOptions, openTargetProps } from './open-target';
@@ -82,6 +83,41 @@ describe('openTargetProps', () => {
     render(<Entry onOpen={onOpen} />);
     await userEvent.click(screen.getByRole('menuitem', { name: 'menu choice' }));
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a text field', <input key="f" data-testid="hit" />],
+    ['a text area', <textarea key="f" data-testid="hit" />],
+    ['a select', <select key="f" data-testid="hit" />],
+    ['an editable block', <div key="f" data-testid="hit" contentEditable />],
+    [
+      "a field's label",
+      <label key="f">
+        <span data-testid="hit">Name</span>
+        <input />
+      </label>,
+    ],
+    [
+      'a window drawn in place',
+      <div key="f" role="dialog">
+        <p data-testid="hit">Sure?</p>
+      </div>,
+    ],
+    [
+      'a window drawn through a portal',
+      createPortal(<p data-testid="hit">Sure?</p>, document.body, 'f'),
+    ],
+  ])('yields to %s of the entry', async (_case, nested) => {
+    const onOpen = vi.fn();
+    render(
+      <div data-testid="entry" {...openTargetProps({ onOpen })}>
+        {nested}
+      </div>,
+    );
+    await userEvent.click(screen.getByTestId('hit'));
+    expect(onOpen).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('entry'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('yields to a caller ignoreWithin subtree', async () => {

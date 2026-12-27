@@ -35,10 +35,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
       renamePreset: vi.fn().mockRejectedValue(new Error(serverMessage)),
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     await user.type(screen.getByRole('textbox'), 'london_weather');
@@ -59,10 +62,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     await user.type(screen.getByRole('textbox'), 'london_weather');
@@ -91,10 +97,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      projection: fullProjection(),
-      client,
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
 
     expect(
       await screen.findByText('name shadowed by manifest tool weather at boot'),
@@ -117,10 +126,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     expect(await screen.findByText('Still used by — update these first:')).toBeInTheDocument();
@@ -159,7 +171,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       renamePreset,
     };
     const { queryClient } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
       {
         client,
         projection: fullProjection(),
@@ -191,7 +203,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       renamePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
       {
         client,
         projection: fullProjection(),
@@ -222,10 +234,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockRejectedValue(new Error('referees door 503')),
       renamePreset,
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     // The advisory error shows muted, but a legal rename is NOT blocked.
@@ -253,14 +268,17 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees,
       renamePreset,
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client,
-      // The rename write is admitted; the referees read is not.
-      projection: fullProjection({
-        admin: false,
-        routes: [{ path: apiRoutes.post_api_presets_name_rename.path, methods: ['POST'] }],
-      }),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client,
+        // The rename write is admitted; the referees read is not.
+        projection: fullProjection({
+          admin: false,
+          routes: [{ path: apiRoutes.post_api_presets_name_rename.path, methods: ['POST'] }],
+        }),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     expect(
@@ -288,10 +306,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
       renamePreset: vi.fn().mockRejectedValue(refusal),
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Rename preset paris_weather' }));
     await user.type(screen.getByRole('textbox'), 'london_weather');
@@ -321,10 +342,13 @@ describe('PresetDetail — rename preflight + delete', () => {
       }),
       deletePreset,
     };
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client,
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client,
+        projection: fullProjection(),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Delete preset paris_weather' }));
     expect(await screen.findByText('Still used by — remove these first:')).toBeInTheDocument();
@@ -347,7 +371,7 @@ describe('PresetDetail — rename preflight + delete', () => {
       deletePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
       {
         projection: fullProjection(),
         client,

@@ -14,6 +14,7 @@ import { settingsProfilesKey } from './keys';
 import { DiffDialog } from './ProfileDiffDialog';
 import { ProfileFormDialog } from './ProfileFormDialog';
 import { ProfileVersionsDialog } from './ProfileVersionsDialog';
+import type { OwnedSecrets } from './settings-secrets';
 
 /** The reserved profile that every apply auto-saves the replaced env into. */
 const PREVIOUS_PROFILE = schemas.previousProfileName.value;
@@ -76,7 +77,7 @@ export function ProfileDialogHost({
   lineEnds,
 }: {
   readonly dialogs: ReturnType<typeof useOpenDialog<OpenDialog>>;
-  readonly ownedSecret: ReadonlyMap<string, boolean>;
+  readonly ownedSecret: OwnedSecrets;
   readonly readOnly: boolean;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {

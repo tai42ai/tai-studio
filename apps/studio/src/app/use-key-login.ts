@@ -24,11 +24,14 @@ export const INVALID_KEY_ERROR = 'That API key was not accepted. Check it and tr
 export function useKeyLogin({
   remember,
   onError,
+  onSignedIn,
 }: {
   /** The live "remember on this device" opt-in, passed to `login` on a verified key. */
   remember: boolean;
   /** Set the screen's login error, or clear it with `null` on a fresh submit. */
   onError: (message: string | null) => void;
+  /** Called once the sign-in went through. */
+  onSignedIn: () => void;
 }): {
   submitting: boolean;
   submitKey: (key: string) => Promise<void>;
@@ -49,6 +52,7 @@ export function useKeyLogin({
       const verifier = createApiClient({ getToken: () => trimmed, baseUrl: api.baseUrl });
       await verifier.getMe();
       login(trimmed, remember);
+      onSignedIn();
     } catch (error) {
       if (error instanceof ApiUnauthorizedError) onError(INVALID_KEY_ERROR);
       else {

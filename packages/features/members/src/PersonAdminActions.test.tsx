@@ -61,7 +61,7 @@ function renderActions(overrides: Partial<ApiClient> = {}) {
     <PersonAdminActions
       member={MEMBER}
       onPrincipalActLanded={vi.fn()}
-      lineEnds={{ opened: vi.fn(), failed: vi.fn() }}
+      lineEnds={{ opened: vi.fn(), failed: vi.fn(), noted: vi.fn() }}
     />,
     {
       wrapper: wrapper(client, adminProjection()),

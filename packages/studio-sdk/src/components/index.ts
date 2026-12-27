@@ -321,6 +321,8 @@ export type { ViewMode, ViewToggleProps } from './view-toggle';
 export { useViewMode, ViewToggle } from './view-toggle';
 export type { WriteFailureProps } from './write-failure';
 export { WriteFailure } from './write-failure';
+export type { WriteNotesProps } from './write-notes';
+export { WriteNotes } from './write-notes';
 
 // -- Iconography (the only sanctioned marks; Unicode glyphs are banned) -------
 export type { IconComponent, IconProps } from './icons';

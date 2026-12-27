@@ -17,9 +17,12 @@
  * So the door arrives from the host instead, through
  * {@link ExpressionFieldContext} (or the form's `expressionField` prop), and an
  * annotated field with no injected door falls back to the plain string input.
+ *
+ * A one-line input drops line breaks, so a text that holds one is drawn in a textarea,
+ * which then stays while the field does: another control would take the focus with it.
  */
 import type { ReactNode } from 'react';
-import { useCallback, useContext, useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { CompletionInput } from '../components/completion-input';
 import { Field } from '../components/field';
@@ -70,6 +73,8 @@ export function StringField({
   const completionProvider = useContext(CompletionProviderContext);
   const expressionField = useContext(ExpressionFieldContext);
   const current = typeof value === 'string' ? value : '';
+  const manyLine = useHeldLineBreaks(control.type === 'text' ? current : '');
+  const completes = completionProvider !== undefined && !manyLine;
   // An empty optional field emits `undefined` (drops the key); a required one
   // keeps the empty string so validation can flag it.
   const emit = (next: string): void => {
@@ -117,17 +122,18 @@ export function StringField({
 
   return (
     <Field label={heading} description={description} error={error}>
-      {completionProvider !== undefined ? (
+      {completes ? (
         <CompletionField
           argName={argName}
           value={current}
           onChange={emit}
           provider={completionProvider}
         />
-      ) : multiline ? (
+      ) : multiline || manyLine ? (
         // `control: textarea` draws a multi-line control; the length bounds draw
         // natively, and a live counter shows the maximum (below).
         <Textarea
+          inputMode={control.inputMode}
           maxLength={maxLength}
           minLength={minLength}
           value={current}
@@ -160,11 +166,19 @@ export function StringField({
       {/* The live length counter, shown whenever a maximum is declared — on both the
           text box and the text area. It counts code points, matching the validator's
           own `maxLength` check. */}
-      {completionProvider === undefined && maxLength !== undefined ? (
+      {!completes && maxLength !== undefined ? (
         <LengthCounter current={current} max={maxLength} />
       ) : null}
     </Field>
   );
+}
+
+/** Whether `text` holds a line break, or held one since the field was drawn. */
+function useHeldLineBreaks(text: string): boolean {
+  const [held, setHeld] = useState(false);
+  const holds = held || /[\r\n]/.test(text);
+  if (holds !== held) setHeld(holds);
+  return holds;
 }
 
 /** The `n / max` length hint under a bounded string control. */
@@ -177,9 +191,9 @@ function LengthCounter({ current, max }: { current: string; max: number }): Reac
 }
 
 /**
- * A string field backed by argument completions. Split out so its memoised
- * hooks stay unconditional (they cannot live behind the provider check in
- * {@link StringField}) and so the completion `provider` is a non-optional prop.
+ * A string field backed by argument completions. Split out so its hook stays
+ * unconditional (it cannot live behind the provider check in {@link StringField})
+ * and so the completion `provider` is a non-optional prop.
  */
 function CompletionField({
   argName,
@@ -192,27 +206,16 @@ function CompletionField({
   onChange: (value: string) => void;
   provider: CompletionProvider;
 }): ReactNode {
-  // Memoised so its identity is stable across renders: CompletionInput lists
-  // `fetchCompletions` in its effect deps, so a fresh function each render would
-  // re-fetch on every keystroke in every string field.
-  const fetchCompletions = useCallback(
-    (partial: string) => provider(argName, partial),
-    [provider, argName],
-  );
   // A completion fetch is a best-effort enhancement, not a fatal error — but it
   // must never be swallowed. The failure goes to the human as a hint under the
   // input AND to the console with the field's path, because the two audiences
   // need different things: the reason the suggestions are gone, and which field
   // and which throw produced it.
   const [failure, setFailure] = useState<string | null>(null);
-  // Memoised for the same effect-deps reason as `fetchCompletions`.
-  const onError = useCallback(
-    (error: unknown) => {
-      console.error(`SchemaForm: completion fetch failed for field "${argName}"`, error);
-      setFailure(errorMessage(error));
-    },
-    [argName],
-  );
+  const onError = (error: unknown): void => {
+    console.error(`SchemaForm: completion fetch failed for field "${argName}"`, error);
+    setFailure(errorMessage(error));
+  };
 
   return (
     <>
@@ -224,7 +227,7 @@ function CompletionField({
           setFailure(null);
           onChange(next);
         }}
-        fetchCompletions={fetchCompletions}
+        fetchCompletions={(partial) => provider(argName, partial)}
         onError={onError}
       />
       {/* A degradation, not a rejected value: the field still accepts what is

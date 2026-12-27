@@ -33,6 +33,7 @@ export function SetupEntry({
   keyError,
   keySubmitting,
   onKeySubmit,
+  onSignedIn,
 }: {
   setupLogin: SetupLogin;
   remember: boolean;
@@ -48,6 +49,8 @@ export function SetupEntry({
   /** Verify the pasted key and sign in on success (the same verified leg the login
    * screen uses). */
   onKeySubmit: () => void;
+  /** Called once the new owner's key is the credential. */
+  onSignedIn: () => void;
 }): ReactNode {
   const { login } = useAuth();
   const form = useSetupForm(setupLogin);
@@ -73,6 +76,7 @@ export function SetupEntry({
         email={form.email.trim()}
         onContinue={() => {
           login(key, remember);
+          onSignedIn();
         }}
       />
     );
@@ -311,10 +315,9 @@ function SetupSuccess({
   email: string;
   onContinue: () => void;
 }): ReactNode {
+  // The served path carries the invite token.
   const inviteLink =
-    result.invite_token != null && result.login_path != null
-      ? `${window.location.origin}${result.login_path}?invite=${result.invite_token}`
-      : null;
+    result.login_path != null ? `${window.location.origin}${result.login_path}` : null;
 
   return (
     <>

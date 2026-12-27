@@ -8,9 +8,11 @@
 import { ApiError, type Extension, type PresetRecord } from '@tai42/api-client';
 import {
   failureWithRoll,
+  heldWrite,
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  settleReads,
   unheldLineEnds,
 } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -228,6 +230,31 @@ describe('ToolExtensionsCard', () => {
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
   });
 
+  it('closes the editor once the saved sets are read again, and opens it next on them', async () => {
+    const user = userEvent.setup();
+    const reread = heldWrite();
+    const getToolExtensions = vi
+      .fn()
+      .mockResolvedValueOnce({ combos: [['marka'], ['markb']], available })
+      .mockImplementation(reread.write);
+    renderWithProviders(<ToolExtensionsCard tool="shout" lineEnds={unheldLineEnds} />, {
+      projection: fullProjection(),
+      client: baseClient({ getToolExtensions }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit extension sets' }));
+    await user.click(screen.getByRole('button', { name: 'Remove extension set markb' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await settleReads();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    await reread.land({ combos: [['marka']], available });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit extension sets' }));
+    expect(screen.getByRole('button', { name: 'Remove extension set marka' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove extension set markb' })).toBeNull();
+    expect(getToolExtensions).toHaveBeenCalledTimes(2);
+  });
+
   it('invalidates the three affected caches on a successful save', async () => {
     const user = userEvent.setup();
     const { queryClient } = renderWithProviders(
@@ -244,7 +271,10 @@ describe('ToolExtensionsCard', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tools', 'extensions', 'shout'] });
+      expect(invalidate).toHaveBeenCalledWith(
+        { queryKey: ['tools', 'extensions', 'shout'] },
+        { cancelRefetch: false },
+      );
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tools'] });

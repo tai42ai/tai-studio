@@ -130,7 +130,7 @@ describe('TemplateReplaceDialog', () => {
     const { user } = renderDialog({ storedJq: false });
     await user.click(await screen.findByText('Migration program · none'));
     expect(screen.getByLabelText('Migration program')).toHaveAccessibleDescription(
-      "A jq program that rewrites the template's subtree in every stored record of each attached state. It reads the subtree as ., the record's subject as $subject and the attachment's parameters as $parameters. Nothing changes unless every record fits the new schema.",
+      "A jq program that rewrites the template's subtree in every stored record of each attached state. It reads the subtree as ., the record's subject as $subject, the attachment's parameters as $parameters and its declarations as $declarations. Nothing changes unless every record fits the new schema.",
     );
   });
 

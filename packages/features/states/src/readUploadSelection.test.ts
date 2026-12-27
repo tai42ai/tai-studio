@@ -66,4 +66,12 @@ describe('readUploadSelection', () => {
       'This file must be a JSON object.',
     );
   });
+
+  it('refuses a document with a number that cannot be held exactly, naming it', async () => {
+    await expect(
+      readUploadSelection([file('x.json', '{"id": 123456789012345678}')]),
+    ).rejects.toThrow(
+      'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+    );
+  });
 });

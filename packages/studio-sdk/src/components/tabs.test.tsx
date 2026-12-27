@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
+import { ConfirmDialog } from './confirm-dialog';
 import { Tabs } from './tabs';
 
 const ITEMS = [
@@ -61,5 +63,63 @@ describe('Tabs', () => {
     expect(tab).toHaveAccessibleName('One');
     expect(tab).toHaveClass('tai-tab');
     expect(screen.getByText('first panel')).toBeInTheDocument();
+  });
+
+  describe('a switch that asks first', () => {
+    function AskingTabs({ onAnswer }: { readonly onAnswer: (answer: string) => void }) {
+      const [value, setValue] = useState('one');
+      const [asked, setAsked] = useState<string | null>(null);
+      return (
+        <>
+          <Tabs items={ITEMS} value={value} onValueChange={setAsked} activationMode="manual" />
+          {asked !== null ? (
+            <ConfirmDialog
+              title="Switch tab?"
+              confirmLabel="Switch"
+              pendingLabel="Switching"
+              isPending={false}
+              onConfirm={() => {
+                onAnswer('confirm');
+                setValue(asked);
+                setAsked(null);
+              }}
+              onClose={() => {
+                onAnswer('close');
+                setAsked(null);
+              }}
+            >
+              <p>This clears the first panel.</p>
+            </ConfirmDialog>
+          ) : null}
+        </>
+      );
+    }
+
+    it('Enter on the other tab opens the question and leaves it unanswered', async () => {
+      const user = userEvent.setup();
+      const onAnswer = vi.fn();
+      render(<AskingTabs onAnswer={onAnswer} />);
+      await user.tab();
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('tab', { name: 'Two' })).toHaveFocus();
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('dialog', { name: 'Switch tab?' })).toBeInTheDocument();
+      expect(onAnswer).not.toHaveBeenCalled();
+    });
+
+    it('takes the answer from the keyboard once the question is open', async () => {
+      const user = userEvent.setup();
+      const onAnswer = vi.fn();
+      render(<AskingTabs onAnswer={onAnswer} />);
+      await user.tab();
+      await user.keyboard('{ArrowRight}{Enter}');
+      await user.tab();
+      expect(screen.getByRole('button', { name: 'Switch' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onAnswer.mock.calls).toEqual([['confirm']]);
+      expect(screen.getByText('second panel')).toBeInTheDocument();
+    });
   });
 });

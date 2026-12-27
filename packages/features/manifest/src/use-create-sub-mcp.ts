@@ -8,6 +8,23 @@ import { type SyntheticEvent, useState } from 'react';
 
 import { subMcpAvailableToolsKey, subMcpKey } from './keys';
 
+/**
+ * The already-registered slugs, read from the shared list cache; they drive the
+ * slug-swap pre-check (register is a silent-swap upsert server-side).
+ */
+function useRegisteredSlugs() {
+  const api = useApi();
+  const slugsRead = useQuery({
+    queryKey: subMcpKey,
+    queryFn: ({ signal }) => api.listSubMcp(signal),
+  });
+  const existingSlugs =
+    slugsRead.data === undefined ? undefined : new Set(Object.keys(slugsRead.data));
+  return { slugsRead, existingSlugs };
+}
+
+const UNREAD = 'The existing sub-MCPs are not read yet, so nothing was created. Create again.';
+
 export function useCreateSubMcp() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -15,13 +32,7 @@ export function useCreateSubMcp() {
     queryKey: subMcpAvailableToolsKey,
     queryFn: ({ signal }) => api.listTools(signal),
   });
-  // The already-registered slugs, read from the shared list cache, drive the
-  // slug-swap pre-check (register is a silent-swap upsert server-side).
-  const listQuery = useQuery({
-    queryKey: subMcpKey,
-    queryFn: ({ signal }) => api.listSubMcp(signal),
-  });
-  const existingSlugs = new Set(Object.keys(listQuery.data ?? {}));
+  const { slugsRead, existingSlugs } = useRegisteredSlugs();
 
   const [slug, setSlug] = useState('');
   const [selected, setSelected] = useState<readonly string[]>([]);
@@ -29,6 +40,7 @@ export function useCreateSubMcp() {
   const [slugError, setSlugError] = useState<string | undefined>(undefined);
   const [toolsError, setToolsError] = useState<string | undefined>(undefined);
   const [confirmSwap, setConfirmSwap] = useState(false);
+  const [heldUnread, setHeldUnread] = useState(false);
 
   const trimmedSlug = slug.trim();
   /** What a create of the form as it stands sends. */
@@ -53,7 +65,7 @@ export function useCreateSubMcp() {
     );
   };
 
-  const wouldSwap = trimmedSlug !== '' && existingSlugs.has(trimmedSlug);
+  const wouldSwap = existingSlugs?.has(trimmedSlug) === true;
 
   const runCreate = (): void => {
     create.mutate(input);
@@ -68,7 +80,14 @@ export function useCreateSubMcp() {
       selected.length === 0 ? 'Select at least one tool for the sub-MCP.' : undefined;
     setSlugError(nextSlugError);
     setToolsError(nextToolsError);
+    setHeldUnread(false);
     if (nextSlugError !== undefined || nextToolsError !== undefined) return;
+    // Unread, the list cannot tell an add from a replace: nothing is sent until it is read.
+    if (existingSlugs === undefined) {
+      setHeldUnread(true);
+      void slugsRead.refetch({ cancelRefetch: false });
+      return;
+    }
     // A matching slug is a REPLACE, not an add — confirm before the swap.
     if (wouldSwap) {
       setConfirmSwap(true);
@@ -80,13 +99,13 @@ export function useCreateSubMcp() {
   return {
     toolsQuery,
     /** The registered slugs' read the replace check rests on. */
-    slugsRead: listQuery,
+    slugsRead,
     slug,
     setSlug,
     selected,
     transport,
     setTransport,
-    slugError,
+    slugError: slugError ?? (heldUnread && existingSlugs === undefined ? UNREAD : undefined),
     toolsError,
     confirmSwap,
     setConfirmSwap,

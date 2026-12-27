@@ -1,8 +1,12 @@
-/** Upload-dialog data: the file-entry model, its status badges, the base64 reader,
- * the pre-flight conflict check, and a batch's failure. */
+/** Upload-dialog data: the file-entry model, its status badges, the file readers, the stored
+ * names and the pre-flight conflict check against them, and a batch's failure. */
 import { errorMessage } from '@tai42/studio-sdk';
 
 export type UploadMode = 'text' | 'files';
+
+/** The stored ids an upload is checked against: `pending` while they are read, `unread` where
+ *  they cannot be. */
+export type StoredNames = readonly string[] | 'pending' | 'unread';
 
 /** One picked file, its derived resource id, and its per-file upload outcome. */
 export interface FileEntry {
@@ -31,6 +35,19 @@ export function batchFailure(failures: readonly UploadFailure[]): UploadFailure 
     what: `${String(failures.length)} files`,
   };
 }
+
+/** Why a batch with files that are no text is refused on the templates door. */
+export const notTextMessage = (ids: readonly string[]): string =>
+  `These files are not UTF-8 text: ${ids.join(', ')}. Only text can be stored here: this deployment does not serve the storage doors, or your access does not reach them.`;
+
+/** The one failure of a batch of which nothing is sent, since its files `notText` are no text. */
+export const notTextFailure = (
+  batch: readonly FileEntry[],
+  notText: readonly string[],
+): UploadFailure => ({
+  error: new Error(notTextMessage(notText)),
+  what: batch.length === 1 ? notText.join() : `${String(batch.length)} files`,
+});
 
 export const STATUS_BADGE: Record<FileEntry['status'], { label: string; variant: string }> = {
   pending: { label: 'Ready', variant: 'neutral' },
@@ -84,13 +101,13 @@ export async function readFileUtf8(file: File): Promise<string | null> {
 /**
  * The pre-flight conflict check, run BEFORE any request: a derived id that already
  * exists (upload overwrites) or a name picked twice in the batch blocks the whole
- * batch so nothing is clobbered by accident.
+ * batch so nothing is clobbered by accident. Names that are not read hold no id.
  */
 export function uploadConflicts(
   outstanding: readonly FileEntry[],
-  existingIds: readonly string[],
+  storedNames: StoredNames,
 ): string[] {
-  const existing = new Set(existingIds);
+  const existing = new Set(typeof storedNames === 'string' ? [] : storedNames);
   const seen = new Map<string, number>();
   for (const entry of outstanding) seen.set(entry.id, (seen.get(entry.id) ?? 0) + 1);
   return outstanding

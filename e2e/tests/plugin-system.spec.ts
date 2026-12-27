@@ -240,6 +240,21 @@ test.describe('', { tag: needs('kind:identity', 'kind:studio_plugins:reference_p
     expect(html).toContain(`<script type="importmap" nonce="${nonce}">`);
   });
 
+  test('the served policy lets the browser prove its integrity check: no warning shows', async ({
+    page,
+  }) => {
+    await seedCredential(page);
+    // The frame's two loads of one file: the plain one arrives, the wrongly hashed one is refused.
+    const loaded = page.waitForEvent('requestfinished', (request) =>
+      request.url().includes('/vendor/react.js?'),
+    );
+    await page.goto('/plugins/reference_plugin/demo');
+    await expect(page.getByTestId('reference-demo-page')).toBeVisible();
+    await loaded;
+    await expect(page.getByTestId('integrity-probe')).toHaveCount(0);
+    await expect(page.getByTestId('integrity-banner')).toHaveCount(0);
+  });
+
   test('a two-consecutive index.html responses carry DIFFERENT nonces (per-response CSPRNG)', async ({
     page,
   }) => {

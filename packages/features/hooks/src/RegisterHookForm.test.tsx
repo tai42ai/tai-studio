@@ -46,7 +46,9 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
     expect(screen.queryByText(/current registration is overwritten/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Name'), 'notify-event');
-    expect(await screen.findByText(/current registration is overwritten/)).toBeInTheDocument();
+    expect(await screen.findByText(/current registration is overwritten/)).toHaveTextContent(
+      'Replaces the existing hook notify-event — its current registration is overwritten.',
+    );
 
     // A fresh name that hits no existing hook clears the notice.
     await user.clear(screen.getByLabelText('Name'));
@@ -54,6 +56,25 @@ describe('RegisterHookForm — overwrite notice (create)', () => {
     await waitFor(() =>
       expect(screen.queryByText(/current registration is overwritten/)).not.toBeInTheDocument(),
     );
+  });
+
+  it('says nothing of an overwrite in Edit when the hooks list cannot load: the name is fixed', async () => {
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockRejectedValue(new Error('list boom')),
+      listToolTags: vi.fn().mockRejectedValue(new Error('tags boom')),
+    };
+    renderWithProviders(<RegisterHookForm initial={hook({ name: 'notify-event' })} />, {
+      client,
+      projection: accountSessionProjection(),
+    });
+
+    // The other read's notice shows, so the notices are drawn and the list has failed too.
+    expect(await screen.findByText(/Could not load tool descriptions/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(client.listHooks).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/Could not load existing hooks/)).not.toBeInTheDocument();
   });
 
   it('still allows a register when the hooks list cannot load, with a loud fallback', async () => {
@@ -397,13 +418,12 @@ describe('RegisterHookForm — edit mode', () => {
     expect(registerHook.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ subject }));
   });
 
-  it('does not warn on the edited hook itself, only when renamed onto another hook', async () => {
-    const user = userEvent.setup({ delay: null });
+  it("keeps the edited hook's name fixed and draws no overwrite notice on it", async () => {
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHooks: vi.fn().mockResolvedValue({
-        items: [hook({ name: 'notify-event' }), hook({ name: 'other-hook' })],
-        total: 2,
+        items: [hook({ name: 'notify-event' })],
+        total: 1,
       }),
       registerHook: vi.fn(),
     };
@@ -415,13 +435,11 @@ describe('RegisterHookForm — edit mode', () => {
     await waitFor(() => {
       expect(client.listHooks).toHaveBeenCalled();
     });
-    expect(screen.getByLabelText('Name')).toHaveValue('notify-event');
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveValue('notify-event');
+    expect(name).toHaveAttribute('readonly');
     // Saving over its own name is the edit's whole point — no overwrite notice.
     expect(screen.queryByText(/current registration is overwritten/)).not.toBeInTheDocument();
-
-    await user.clear(screen.getByLabelText('Name'));
-    await user.type(screen.getByLabelText('Name'), 'other-hook');
-    expect(await screen.findByText(/current registration is overwritten/)).toBeInTheDocument();
   });
 
   it('Cancel closes the edit dialog through onClose without registering', async () => {
@@ -768,7 +786,7 @@ describe('RegisterHookForm — execution-key binding', () => {
     });
   });
 
-  it('access control off: an edit posts no runs_as; a taken name still warns', async () => {
+  it('access control off: an edit posts no runs_as, under the name it was opened with', async () => {
     const user = userEvent.setup({ delay: null });
     const { client, registerHook } = keyClient(vi.fn().mockResolvedValue([]));
     renderWithProviders(
@@ -776,18 +794,13 @@ describe('RegisterHookForm — execution-key binding', () => {
       { client, projection: gateOffProjection() },
     );
 
-    await user.clear(screen.getByLabelText('Name'));
-    await user.type(screen.getByLabelText('Name'), 'taken');
-    const notice = await screen.findByText(/current registration is/);
-    expect(notice).toHaveTextContent(
-      'Replaces the existing hook taken — its current registration is overwritten.',
-    );
     await clickWhenInteractable(user, screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => {
       expect(registerHook).toHaveBeenCalledOnce();
     });
     expect(registerHook.mock.calls[0]?.[0]).not.toHaveProperty('runs_as');
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({ name: 'greet' });
   });
 
   it('with no projection the key field is pending, unread, and Register is off', async () => {

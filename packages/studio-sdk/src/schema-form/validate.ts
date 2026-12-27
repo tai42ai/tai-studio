@@ -6,6 +6,7 @@
  * malformed value — a malformed value IS the error it reports.
  */
 import { isRecord, ownValue } from '../guards';
+import { jsonEqual } from '../json-equal';
 import { classifySchema } from './classify';
 import type { DateConstraints, FieldModel } from './field-model';
 import { DATE_RE, formatError } from './formats';
@@ -118,7 +119,8 @@ function validateConst(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  if (value !== model.value) shapeError(ctx, path, `must equal ${scalarLabel(model.value)}`);
+  if (!jsonEqual(value, model.value))
+    shapeError(ctx, path, `must equal ${scalarLabel(model.value)}`);
 }
 
 function validateEnum(
@@ -127,7 +129,7 @@ function validateEnum(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  const allowed = model.options.some((option) => option.value === value);
+  const allowed = model.options.some((option) => jsonEqual(option.value, value));
   if (!allowed) shapeError(ctx, path, 'must be one of the allowed values');
 }
 
@@ -153,7 +155,7 @@ function validateString(
       return;
     }
   }
-  if (value.length > 0 && model.format !== undefined) {
+  if (model.format !== undefined) {
     const message = formatError(model.format, value);
     if (message !== undefined) {
       shapeError(ctx, path, message);
@@ -162,7 +164,7 @@ function validateString(
   }
   // Date bounds and unavailable days. Range span/ordering needs the sibling
   // start field, so it is enforced at the object level (see validateDateRanges).
-  if (model.date !== undefined && value.length > 0) {
+  if (model.date !== undefined) {
     const message = dateConstraintError(model.date, value);
     if (message !== undefined) shapeError(ctx, path, message);
   }
@@ -190,7 +192,14 @@ function validateNumber(
     shapeError(ctx, path, model.integer ? 'must be an integer' : 'must be a number');
     return;
   }
-  if (model.integer && !Number.isInteger(value)) shapeError(ctx, path, 'must be an integer');
+  if (!model.integer) return;
+  if (!Number.isInteger(value)) {
+    shapeError(ctx, path, 'must be an integer');
+  } else if (!Number.isSafeInteger(value)) {
+    // Past this range a typed integer may already be rounded to another one.
+    const [min, max] = [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
+    shapeError(ctx, path, `must be between ${String(min)} and ${String(max)}`);
+  }
 }
 
 function validateBoolean(value: unknown, path: string, ctx: ValidateCtx): void {
@@ -208,7 +217,9 @@ function validateArray(
     return;
   }
   value.forEach((item, index) => {
-    walk(model.items, item, `${path}[${String(index)}]`, ctx);
+    const itemPath = `${path}[${String(index)}]`;
+    if (item === undefined) markRequired(itemPath, `Item ${String(index + 1)}`, ctx);
+    else walk(model.items, item, itemPath, ctx);
   });
 }
 
@@ -393,6 +404,24 @@ function applyBounds(schema: JsonSchema, value: unknown, path: string, ctx: Vali
   else if (Array.isArray(value)) applyArrayBounds(schema, value, path, ctx);
 }
 
+/** `source` as a regular expression under `flags`, or `undefined` when they cannot read it. */
+function compiledPattern(source: string, flags: string): RegExp | undefined {
+  try {
+    return new RegExp(source, flags);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A schema's `pattern` as a regular expression: read by code points, as JSON Schema says,
+ * or, where that reading refuses it (a needless escape such as `\-`), by the looser one.
+ * `undefined` when neither reads it.
+ */
+function patternOf(source: string): RegExp | undefined {
+  return compiledPattern(source, 'u') ?? compiledPattern(source, '');
+}
+
 function applyStringBounds(
   schema: JsonSchema,
   value: string,
@@ -409,10 +438,8 @@ function applyStringBounds(
     return;
   }
   if (typeof schema.pattern !== 'string' || schema.pattern === '') return;
-  let pattern: RegExp;
-  try {
-    pattern = new RegExp(schema.pattern);
-  } catch {
+  const pattern = patternOf(schema.pattern);
+  if (pattern === undefined) {
     keptError(ctx, path, 'has an invalid pattern constraint');
     return;
   }

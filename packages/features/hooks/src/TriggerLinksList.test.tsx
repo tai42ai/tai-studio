@@ -15,11 +15,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   clickWhenInteractable,
   fullProjection,
+  openSelect,
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
   triggerLink,
 } from './test-utils';
+import { TopicVerifierForm } from './TopicVerifierForm';
+import { TopicVerifiers } from './TopicVerifiers';
 import { TriggerLinksList } from './TriggerLinksList';
 
 describe('TriggerLinksList — table', () => {
@@ -277,6 +280,72 @@ describe('TriggerLinksList — revoke', () => {
     const dialogB = await screen.findByRole('dialog');
     expect(within(dialogB).queryByText('revoke of link-a forbidden')).not.toBeInTheDocument();
     expect(within(dialogB).queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('TriggerLinksList — a verifier write on the same page', () => {
+  /** The links' read: the first link's door, then the one the write leaves it with. */
+  function doors(before: 'token' | 'out-of-service', after: 'token' | 'out-of-service') {
+    const linksOf = (door: typeof before) => ({
+      items: [triggerLink({ topic: 'events.created', trigger_auth: door })],
+      total: 1,
+    });
+    return vi.fn().mockResolvedValueOnce(linksOf(before)).mockResolvedValue(linksOf(after));
+  }
+
+  it('binding a verifier reads the links again', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <>
+        <TriggerLinksList lineEnds={unheldLineEnds} />
+        <TopicVerifierForm />
+      </>,
+      {
+        client: {
+          listTriggerLinks: doors('token', 'out-of-service'),
+          listHooks: vi.fn().mockResolvedValue({ items: [], total: 0, topic_verifiers: {} }),
+          listHookVerifiers: vi.fn().mockResolvedValue(['shared_secret']),
+          setTopicVerifier: vi.fn().mockResolvedValue({}),
+        },
+        projection: fullProjection(),
+      },
+    );
+    expect(await screen.findByText('QR token')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Topic'), 'events.created');
+    await openSelect(user, 'Verifier');
+    await user.click(await screen.findByRole('option', { name: 'shared_secret' }));
+    await user.click(screen.getByRole('button', { name: 'Bind verifier' }));
+
+    expect(await screen.findByText('Out of service')).toBeInTheDocument();
+  });
+
+  it('unbinding a verifier reads the links again', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <>
+        <TriggerLinksList lineEnds={unheldLineEnds} />
+        <TopicVerifiers
+          verifiers={{ 'events.created': { verifier: 'shared_secret', config: {} } }}
+          lineEnds={unheldLineEnds}
+        />
+      </>,
+      {
+        client: {
+          listTriggerLinks: doors('out-of-service', 'token'),
+          deleteTopicVerifier: vi.fn().mockResolvedValue({}),
+        },
+        projection: fullProjection(),
+      },
+    );
+    expect(await screen.findByText('Out of service')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Unbind verifier from events.created' }));
+    const dialog = await screen.findByRole('dialog');
+    await clickWhenInteractable(
+      user,
+      within(dialog).getByRole('button', { name: 'Unbind verifier' }),
+    );
+
+    expect(await screen.findByText('QR token')).toBeInTheDocument();
   });
 });
 

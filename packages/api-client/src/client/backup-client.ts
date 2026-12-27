@@ -15,7 +15,7 @@ export function backupClient(t: Transport) {
         body: { sections },
         signal,
       }),
-    importBackup: (body: { document: unknown; sections: string[] }) =>
+    importBackup: (body: { document: unknown; sections: string[]; mode: s.BackupImportMode }) =>
       req(apiRoutes.post_api_backup_import.path, s.backupImportReport, { method: 'POST', body }),
   };
 }

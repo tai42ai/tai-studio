@@ -647,6 +647,92 @@ describe('AutoFormRunPanel — run-door capability gate', () => {
   });
 });
 
+describe('RunPanel — the open form after its schema is read again', () => {
+  const textField = (name: string, value: string) => ({
+    [name]: { type: 'string', title: name, default: value },
+  });
+  const schemaOf = (properties: Record<string, unknown>) => ({
+    input: { type: 'object', properties },
+    output: null,
+    description: null,
+  });
+
+  /** Opens a form of `before`, types and runs it, then reads the schema again as `after`. */
+  async function runThenReread(before: object, after: object) {
+    const user = userEvent.setup();
+    const runTool = vi.fn().mockResolvedValue({ kind: 'result', result: 'first answer' });
+    const { queryClient } = renderWithProviders(<RunPanel toolName="echo" />, {
+      client: {
+        getToolSchema: vi.fn().mockResolvedValueOnce(before).mockResolvedValue(after),
+        runTool,
+        listToolRuns: vi.fn().mockResolvedValue([]),
+      },
+      projection: fullProjection(),
+    });
+    const field = await screen.findByLabelText('old');
+    await user.clear(field);
+    await user.type(field, 'typed');
+    await user.click(await findEnabled('Run'));
+    expect(await screen.findByText(/first answer/)).toBeInTheDocument();
+    await act(() => queryClient.invalidateQueries({ queryKey: toolSchemaKey('echo') }));
+    return { user, runTool };
+  }
+
+  it('starts again from a changed schema, and keeps the result', async () => {
+    const { user, runTool } = await runThenReread(
+      schemaOf({ ...textField('old', 'a'), ...textField('kept', 'b') }),
+      schemaOf(textField('kept', 'c')),
+    );
+    await waitFor(() => {
+      expect(screen.queryByLabelText('old')).toBeNull();
+    });
+    expect(screen.getByLabelText('kept')).toHaveValue('c');
+    expect(screen.getByText(/first answer/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run' }));
+    expect(runTool).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kwargs: { kept: 'c' } }),
+      expect.anything(),
+    );
+  });
+
+  it('keeps what is typed where the schema did not change', async () => {
+    const { user, runTool } = await runThenReread(
+      schemaOf(textField('old', 'a')),
+      schemaOf(textField('old', 'a')),
+    );
+    expect(screen.getByLabelText('old')).toHaveValue('typed');
+    expect(screen.getByText(/first answer/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run' }));
+    expect(runTool).toHaveBeenLastCalledWith(
+      expect.objectContaining({ kwargs: { old: 'typed' } }),
+      expect.anything(),
+    );
+  });
+
+  it('drops an error of the older form', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderWithProviders(<RunPanel toolName="echo" />, {
+      client: {
+        getToolSchema: vi
+          .fn()
+          .mockResolvedValueOnce({ ...schemaOf({}), input: REQUIRED_NAME_SCHEMA })
+          .mockResolvedValue({
+            ...schemaOf({}),
+            input: { ...REQUIRED_NAME_SCHEMA, title: 'Changed' },
+          }),
+        listToolRuns: vi.fn().mockResolvedValue([]),
+      },
+      projection: fullProjection(),
+    });
+    await user.click(await findEnabled('Run'));
+    expect(screen.getByLabelText(/Name/)).toBeInvalid();
+    await act(() => queryClient.invalidateQueries({ queryKey: toolSchemaKey('echo') }));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Name/)).toBeValid();
+    });
+  });
+});
+
 describe('RunPanel — panel vs auto-form', () => {
   it('falls back to the auto-form when no panel is contributed', async () => {
     const client: StubApiClient = {
@@ -684,6 +770,45 @@ describe('RunPanel — panel vs auto-form', () => {
 
     expect(await screen.findByText('Custom panel for echo')).toBeInTheDocument();
     expect(screen.queryByTestId('schema-form')).toBeNull();
+  });
+
+  it("hands a contributed panel its run's answer, with its kind", async () => {
+    const answered = vi.fn();
+    function EchoPanel({ run }: ToolPanelProps): ReactNode {
+      return (
+        <button
+          onClick={() => {
+            void run({ text: 'hi' }).then(answered);
+          }}
+        >
+          Echo
+        </button>
+      );
+    }
+    await loadPlugin(
+      'acme',
+      (ctx) => {
+        ctx.registerToolPanel({ toolName: 'echo', component: EchoPanel });
+      },
+      NO_HOST_INPUTS,
+    );
+    const answer = { kind: 'result', result: 'hi' };
+    renderWithProviders(<RunPanel toolName="echo" />, {
+      client: {
+        getToolSchema: vi.fn().mockResolvedValue({
+          input: EMPTY_OBJECT_SCHEMA,
+          output: null,
+          description: null,
+        }),
+        runTool: vi.fn().mockResolvedValue(answer),
+      },
+    });
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Echo' }));
+
+    await waitFor(() => {
+      expect(answered).toHaveBeenCalledWith(answer);
+    });
   });
 
   it('hands a contributed panel the rejection of its run', async () => {

@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 
 import { Field } from './field';
+import { XCircleIcon } from './icons';
 import { Textarea } from './inputs';
 import { ErrorState, Skeleton } from './primitives';
 import { RadioGroup } from './radio-group';
@@ -15,8 +16,14 @@ import type { TemplatedTextInlineProps, TemplatedTextTemplateOption } from './te
 import type { Mode } from './templated-text-kwargs';
 
 /** A labeled read-only reference to a stored template id, plus the note that
- *  stored templates are unavailable here — NOT an editable field. */
-function ReadOnlyStoredReference({ id }: { readonly id: string }): ReactNode {
+ *  stored templates are unavailable here — NOT an editable field — and the field's error. */
+function ReadOnlyStoredReference({
+  id,
+  error,
+}: {
+  readonly id: string;
+  readonly error?: string;
+}): ReactNode {
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
@@ -30,6 +37,12 @@ function ReadOnlyStoredReference({ id }: { readonly id: string }): ReactNode {
       >
         Stored templates are unavailable — this deployment has no storage backend.
       </p>
+      {error !== undefined ? (
+        <p role="alert" className="tai-field-error" style={{ margin: 0 }}>
+          <XCircleIcon />
+          {error}
+        </p>
+      ) : null}
     </>
   );
 }
@@ -203,7 +216,7 @@ export function TemplatedTextSource({
   if (storagePresenceLoading) return <Skeleton height={36} />;
   if (storageAbsent) {
     return authoredStoredId !== undefined ? (
-      <ReadOnlyStoredReference id={authoredStoredId} />
+      <ReadOnlyStoredReference id={authoredStoredId} error={error} />
     ) : (
       inlineEditor
     );

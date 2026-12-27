@@ -8,6 +8,7 @@ import { toolsListKey } from '@tai42/studio-sdk';
 import { pressHeld, refocusWindow } from '@tai42/test-support';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
@@ -70,6 +71,7 @@ function client(overrides: StubApiClient = {}): StubApiClient {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     }),
     ...overrides,
   };
@@ -78,7 +80,13 @@ function client(overrides: StubApiClient = {}): StubApiClient {
 describe('SaveVersionDialog', () => {
   it('disables submit until at least one field is dirty', () => {
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client(),
       },
@@ -88,7 +96,13 @@ describe('SaveVersionDialog', () => {
 
   it('states in the Fixed kwargs help that a secret reference stores only the variable name', () => {
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client(),
       },
@@ -105,9 +119,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -129,7 +150,13 @@ describe('SaveVersionDialog', () => {
   it("keeps the typed draft over a failed re-read, said on the dialog's line", async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({
           listPresetVersions: vi
@@ -154,7 +181,13 @@ describe('SaveVersionDialog', () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn().mockReturnValue(new Promise(() => undefined));
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -178,9 +211,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     const { queryClient } = renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       { client: client({ savePresetVersion }) },
     );
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
@@ -200,11 +240,53 @@ describe('SaveVersionDialog', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolsListKey });
   });
 
+  it('a field the person never touched is not sent when the preset is read again under the open dialog', async () => {
+    const user = userEvent.setup({ delay: null });
+    const savePresetVersion = vi.fn().mockResolvedValue({ ...detail, notes: [] });
+    function ReadAgain() {
+      const [read, setRead] = useState(detail);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRead({ ...detail, fixed_kwargs: { city: 'London' } });
+            }}
+          >
+            Read again
+          </button>
+          <SaveVersionDialog
+            onFailed={vi.fn()}
+            onNoted={vi.fn()}
+            onOwed={vi.fn()}
+            detail={read}
+            onClose={vi.fn()}
+          />
+        </>
+      );
+    }
+    renderWithProviders(<ReadAgain />, { client: client({ savePresetVersion }) });
+    await user.type(screen.getByLabelText('Description'), ' again');
+    // The open dialog holds the rest of the page out of a person's reach.
+    fireEvent.click(screen.getByText('Read again'));
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+
+    expect(savePresetVersion).toHaveBeenCalledWith('paris_weather', {
+      description: 'Paris weather again',
+    });
+  });
+
   it('rejects an edited-blank description client side (inline error, submit blocked)', async () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -229,9 +311,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -252,6 +341,7 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     // Two combos, the first config-bearing; the name-only builder shows both as names.
     const configDetail = {
@@ -259,7 +349,13 @@ describe('SaveVersionDialog', () => {
       extensions: [[{ name: 'chain', config: { verifier: 'x' } }], ['batch']],
     };
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={configDetail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={configDetail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({
           savePresetVersion,
@@ -294,9 +390,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -319,9 +422,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={withSchema} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={withSchema}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -344,9 +454,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={withSchema} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={withSchema}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -365,7 +482,13 @@ describe('SaveVersionDialog', () => {
       'output_schema cannot be set both as a field and as an explicit output_schema extension';
     const savePresetVersion = vi.fn().mockRejectedValue(new Error(message));
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -383,7 +506,13 @@ describe('SaveVersionDialog', () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -407,7 +536,13 @@ describe('SaveVersionDialog', () => {
       .fn()
       .mockRejectedValue(new Error("preset 'paris_weather' is conflicted and is delete-only"));
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -426,7 +561,13 @@ describe('SaveVersionDialog', () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ validatePreset }),
       },
@@ -453,7 +594,13 @@ describe('SaveVersionDialog', () => {
     const user = userEvent.setup({ delay: null });
     const validatePreset = vi.fn(() => new Promise<never>(() => undefined));
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       { client: client({ validatePreset }) },
     );
     const validate = await screen.findByRole('button', { name: 'Validate' });
@@ -467,7 +614,13 @@ describe('SaveVersionDialog', () => {
     // The catalog resolves WITHOUT `chain`, so the seeded `[['chain']]` is stale.
     const savePresetVersion = vi.fn();
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({
           listExtensions: vi
@@ -493,7 +646,13 @@ describe('SaveVersionDialog', () => {
   it('stays quiet (no unknown-name note) while the extension catalog is still loading', () => {
     // A never-resolving catalog keeps the builder in its loading state.
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({
           listExtensions: vi.fn().mockReturnValue(new Promise<never>(() => undefined)),
@@ -512,9 +671,16 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         // A seeded session lets the kind table settle, so the map editors draw.
         projection: fullProjection(),
@@ -543,10 +709,13 @@ describe('SaveVersionDialog', () => {
       tags: [],
       created_at: 'now',
       is_current: true,
+      notes: [],
     });
     renderWithProviders(
       <SaveVersionDialog
         onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
         detail={{ ...detail, output_map: '.temp' }}
         onClose={vi.fn()}
       />,
@@ -567,7 +736,13 @@ describe('SaveVersionDialog', () => {
     const user = userEvent.setup({ delay: null });
     const savePresetVersion = vi.fn();
     renderWithProviders(
-      <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
       {
         client: client({ savePresetVersion }),
       },
@@ -594,7 +769,13 @@ describe('SaveVersionDialog', () => {
       // The active binding rides the version body, not the record — the dialog reads it
       // from the `is_current` row and opens the disclosure on a non-empty binding.
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({
             listPresetVersions: vi
@@ -613,7 +794,13 @@ describe('SaveVersionDialog', () => {
 
     it('says an outcome update applies only on a conversation turn: a preset run may start outside one', async () => {
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({
             listPresetVersions: vi.fn().mockResolvedValue([
@@ -652,9 +839,16 @@ describe('SaveVersionDialog', () => {
         tags: [],
         created_at: 'now',
         is_current: true,
+        notes: [],
       });
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({
             savePresetVersion,
@@ -694,9 +888,16 @@ describe('SaveVersionDialog', () => {
         tags: [],
         created_at: 'now',
         is_current: true,
+        notes: [],
       });
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({
             savePresetVersion,
@@ -720,7 +921,13 @@ describe('SaveVersionDialog', () => {
       const user = userEvent.setup({ delay: null });
       const validatePreset = vi.fn().mockResolvedValue({ valid: true, error: null });
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({
             validatePreset,
@@ -756,7 +963,13 @@ describe('SaveVersionDialog', () => {
         error: 'invalid state_binding: state "counters" is not declared',
       });
       renderWithProviders(
-        <SaveVersionDialog onFailed={vi.fn()} detail={detail} onClose={vi.fn()} />,
+        <SaveVersionDialog
+          onFailed={vi.fn()}
+          onNoted={vi.fn()}
+          onOwed={vi.fn()}
+          detail={detail}
+          onClose={vi.fn()}
+        />,
         {
           client: client({ validatePreset }),
         },

@@ -2,16 +2,16 @@
  * The reload-config confirmation. A self-contained dialog that owns its own mutation
  * and is mounted only while the operator is confirming, so any close discards the
  * mutation's error state — a reopened dialog always starts clean. On success it
- * invalidates the census and hands the per-worker fleet report, with the targets it was
- * sent for, back through `onReloaded` so the card can render it after this
- * (now-unmounted) dialog closes.
+ * invalidates what a reload changes (the census, the plugin kinds, the backend) and hands the
+ * per-worker fleet report, with the targets it was sent for, back through `onReloaded` so the
+ * card can render it after this (now-unmounted) dialog closes.
  */
 import type { FleetReloadResult } from '@tai42/api-client';
 import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { fleetWorkersKey } from './keys';
+import { backendInfoKey, fleetWorkersKey, systemKindsKey } from './keys';
 
 const SCOPE = 'reload';
 
@@ -39,7 +39,9 @@ export function ReloadConfigDialog({
   const reload = useMutation({
     mutationFn: (sentTargets: string[] | null) => api.reloadFleetConfig(sentTargets),
     onSuccess: (result, sentTargets) => {
-      void queryClient.invalidateQueries({ queryKey: fleetWorkersKey });
+      for (const queryKey of [fleetWorkersKey, systemKindsKey, backendInfoKey]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       onReloaded(result, sentTargets);
     },
     onError: (error, sentTargets) => {

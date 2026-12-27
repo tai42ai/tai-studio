@@ -8,8 +8,8 @@
  * class-derived secret state READ-ONLY (no toggle — the owning class decides).
  * Keys owned by NO settings class get a per-row secret toggle that updates the
  * operator's secret marks; the marks ride out in the same Save as its
- * `secret_keys` list. Any row whose key is effectively secret renders MASKED
- * through `RevealInput` (reveal-on-click; display masking only, never logged).
+ * `secret_keys` list. Any row that is secret renders MASKED through `RevealInput`
+ * (reveal-on-click; display masking only, never logged), under a new name too.
  *
  * A row whose key the server names in `deployment_keys` (a stored key the deployment's
  * own environment sets, aliases of a deployment-set settings field included) is locked:
@@ -55,9 +55,16 @@ import {
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { type EnvVarRow, EnvVarRows, useEnvVarRows } from './env-var-rows';
+import {
+  type EnvVarRow,
+  EnvVarRows,
+  rowsSignature,
+  secretMarks,
+  seedSignature,
+  useEnvVarRows,
+} from './env-var-rows';
 import { envConfigKey, settingsSchemaKey } from './keys';
-import { ownedSecretMap, SECRET_MARKS_ENV_VAR } from './settings-secrets';
+import { ownedSecretMap, type OwnedSecrets, SECRET_MARKS_ENV_VAR } from './settings-secrets';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -126,18 +133,16 @@ interface EnvSave {
 function assembleEnvSave(input: {
   readonly rows: readonly EnvVarRow[];
   readonly initialEnv: Record<string, string>;
-  readonly secretKeys: ReadonlySet<string>;
-  readonly isOwned: (key: string) => boolean;
+  readonly ownedSecret: OwnedSecrets;
 }): EnvSave {
-  const { rows, initialEnv, secretKeys, isOwned } = input;
+  const { rows, initialEnv, ownedSecret } = input;
   const env: Record<string, string> = {};
   for (const row of rows) env[row.key] = row.value;
   const presentKeys = new Set(rows.map((row) => row.key));
   for (const key of Object.keys(initialEnv)) {
     if (key !== SECRET_MARKS_ENV_VAR && !presentKeys.has(key)) env[key] = '';
   }
-  const marks = [...secretKeys].filter((key) => presentKeys.has(key) && !isOwned(key)).sort();
-  return { env, secret_keys: marks };
+  return { env, secret_keys: secretMarks(rows, ownedSecret) };
 }
 
 /** The Save button and its fleet-reload pending line — hidden in read-only mode. */
@@ -193,7 +198,7 @@ interface EditorProps {
   readonly schemaRead: UseQueryResult;
   readonly initialEnv: Record<string, string>;
   readonly initialSecretKeys: readonly string[];
-  readonly ownedSecret: Map<string, boolean>;
+  readonly ownedSecret: OwnedSecrets;
   readonly deploymentSet: ReadonlySet<string>;
   readonly readOnly: boolean;
   /** The page's line of a write refused once this form is gone. */
@@ -213,7 +218,12 @@ function EnvironmentEditor({
   const api = useApi();
   const queryClient = useQueryClient();
 
-  const editor = useEnvVarRows({ env: initialEnv, secretKeys: initialSecretKeys });
+  // A mark on an owned key says nothing here: its class decides.
+  const seed = {
+    env: initialEnv,
+    secretKeys: initialSecretKeys.filter((key) => !ownedSecret.has(key)),
+  };
+  const editor = useEnvVarRows(seed, ownedSecret);
 
   // The server state the rows were seeded from. When it MOVES — this editor's own
   // save, or a background refetch — the rows are re-seeded DURING RENDER (React's
@@ -223,7 +233,7 @@ function EnvironmentEditor({
   // dropping the keyboard caret from the Save button onto `document.body`
   // (WCAG 2.4.3) and deleting the fleet report the save just produced.
   useFollowCopy(
-    { env: initialEnv, secretKeys: initialSecretKeys },
+    seed,
     () => false,
     (copy) => {
       editor.reseed(copy);
@@ -257,31 +267,15 @@ function EnvironmentEditor({
   // Report to the enclosing tab guard whenever the editable state has diverged from
   // the server baseline, so a tab switch / navigation / unload confirms before the
   // fleet-reloading env is dropped unsaved. A read-only editor is never dirty.
-  const currentSignature = JSON.stringify({
-    rows: editor.rows.map((row) => [row.key, row.value]),
-    secrets: [...editor.secretKeys].sort(),
-  });
-  const initialSignature = JSON.stringify({
-    rows: Object.entries(initialEnv).filter(([key]) => key !== SECRET_MARKS_ENV_VAR),
-    secrets: [...initialSecretKeys].sort(),
-  });
-  useRegisterDirty(!readOnly && currentSignature !== initialSignature);
+  useRegisterDirty(
+    !readOnly && rowsSignature(editor.rows, ownedSecret) !== seedSignature(seed, ownedSecret),
+  );
 
-  const isOwned = (key: string): boolean => ownedSecret.has(key);
-  const isSecret = (key: string): boolean =>
-    isOwned(key) ? (ownedSecret.get(key) ?? false) : editor.secretKeys.has(key);
   const isDeploymentSet = (key: string): boolean => deploymentSet.has(key);
 
   const onSave = (): void => {
     lineEnds.opened();
-    mutation.mutate(
-      assembleEnvSave({
-        rows: editor.rows,
-        initialEnv,
-        secretKeys: editor.secretKeys,
-        isOwned,
-      }),
-    );
+    mutation.mutate(assembleEnvSave({ rows: editor.rows, initialEnv, ownedSecret }));
   };
 
   return (
@@ -317,13 +311,12 @@ function EnvironmentEditor({
             rows={editor.rows}
             readOnly={readOnly}
             secretIdPrefix="env-secret"
-            isSecret={isSecret}
-            isOwned={isOwned}
+            ownedSecret={ownedSecret}
             isDeploymentSet={isDeploymentSet}
             onKeyChange={editor.setKey}
             onValueChange={editor.setValue}
             onRemove={editor.removeRow}
-            onToggleSecret={editor.toggleSecret}
+            onSecretChange={editor.setSecret}
           />
         )}
       </fieldset>

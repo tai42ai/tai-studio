@@ -2,6 +2,7 @@
  * The rows of an add/remove key/value editor: the row shape, the round-trip between a stored
  * object and its rows, and why a row is left out of it. Pure — no React.
  */
+import { parseExactJson } from '../exact-json';
 
 /** One name and its value, as the two texts a person edits. */
 export interface KeyValueRow {
@@ -26,12 +27,15 @@ function rowName(row: KeyValueRow): string | undefined {
   return typed === '' ? undefined : typed;
 }
 
-/** Parse a cell as JSON when it can be (numbers/bools/objects), else keep the string. */
+/**
+ * Parse a cell as JSON when it can be (numbers/bools/objects), else keep the string. A number
+ * that would be rounded is kept as the text of its digits, inside an object or a list too.
+ */
 function parseCellValue(raw: string): unknown {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return '';
   try {
-    return JSON.parse(trimmed);
+    return parseExactJson(trimmed);
   } catch {
     return raw;
   }

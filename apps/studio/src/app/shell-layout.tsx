@@ -27,9 +27,9 @@ import {
   useBreakpoint,
   useCapabilities,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-import { importMapIntegrityEnforced } from './integrity';
+import { probeImportMapIntegrity } from './integrity';
 import { NavBody } from './nav-body';
 import type { PluginLoader } from './plugin-loader';
 import { Brand, ShellMain, SignOutButton, ThemeControl } from './shell-chrome';
@@ -45,7 +45,9 @@ const INTERACTIONS_ROUTE = '/api/interactions';
 export function ShellLayout({ loader }: { loader: PluginLoader }): ReactNode {
   const { state, retry } = useCapabilities();
   const { band, isPhone } = useBreakpoint();
-  const integrityEnforced = useMemo(() => importMapIntegrityEnforced(), []);
+  // Holds until the probe answers otherwise, so no warning shows before the answer.
+  const [integrityEnforced, setIntegrityEnforced] = useState(true);
+  useEffect(() => probeImportMapIntegrity(setIntegrityEnforced), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // The drawer is a phone-only affordance: its opener (the top-bar hamburger) is

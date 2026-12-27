@@ -312,10 +312,10 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
     await seedCredential(page);
     await page.goto(RECORD_PATH);
 
-    // The Writes table here reads through the fold to the fold target's trail.
+    // The Writes table of a folded subject is the record's: the two writes made to this
+    // subject and the fold, under the header row.
     const writes = page.getByRole('heading', { name: 'Writes' }).locator('..');
-    await expect(writes.getByRole('row').nth(1)).toBeVisible();
-    const targetRows = await writes.getByRole('row').count();
+    await expect(writes.getByRole('row')).toHaveCount(4);
 
     await page.getByRole('button', { name: 'Erase' }).click();
     const dialog = page.getByRole('dialog', { name: 'Erase record' });
@@ -336,12 +336,12 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
     await expect(page.getByText('No record for this subject yet')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create' })).toBeVisible();
 
-    // The record erased is the fold target's: it has no document either, and its own Writes
-    // table carries one more row, the erase.
+    // The record erased is the fold target's: it has no document either. The erase ended the
+    // fold, so its Writes table holds the fold and the erase, under the header row.
     await page.goto(
       `/states?state=${STATE}&subject=thread:${FOLD_INTO_KEY}&target=${TARGET_KIND}:${TARGET_NAME}`,
     );
     await expect(page.getByText('No record for this subject yet')).toBeVisible();
-    await expect(writes.getByRole('row')).toHaveCount(targetRows + 1);
+    await expect(writes.getByRole('row')).toHaveCount(3);
   });
 });

@@ -16,10 +16,11 @@ import {
   SchemaForm,
   Select,
   useApi,
+  validateAgainstSchema,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { MigrationProgramSection } from './MigrationProgramSection';
 import {
@@ -135,9 +136,13 @@ export function AttachTemplateDialog({
   const [templateError, setTemplateError] = useState<string | undefined>(undefined);
   const [path, setPath] = useState('');
   const selected = templates.find((t) => t.name === template);
-  const paramSchema = paramsSchema(selected);
+  const paramSchema = useMemo(() => paramsSchema(selected), [selected]);
   const declSchema = declarationsSchema(selected);
   const [params, setParams] = useState<unknown>({});
+  const paramErrors = useMemo(
+    () => (declaresAnything(paramSchema) ? validateAgainstSchema(paramSchema, params) : {}),
+    [paramSchema, params],
+  );
   const [declarations, setDeclarations] = useState<unknown>({});
 
   const available = templates.filter((t) => !attachedTemplates.includes(t.name));
@@ -178,7 +183,7 @@ export function AttachTemplateDialog({
       submitLabel="Attach"
       pendingLabel="Attaching"
       errorScope={ATTACH}
-      submitDisabled={template === ''}
+      submitDisabled={template === '' || Object.keys(paramErrors).length > 0}
       onSubmit={onSubmit}
       onClose={onClose}
       failureShownInBody={(error) => api.stateMigrationRefusalFromError(error) !== null}
@@ -216,9 +221,15 @@ export function AttachTemplateDialog({
           options={pathOptions}
         />
       </Field>
-      {selected !== undefined && Object.keys(paramSchema).length > 0 ? (
+      {declaresAnything(paramSchema) ? (
         <Field label="Parameters" group>
-          <SchemaForm key={template} schema={paramSchema} value={params} onChange={setParams} />
+          <SchemaForm
+            key={template}
+            schema={paramSchema}
+            value={params}
+            onChange={setParams}
+            errors={paramErrors}
+          />
         </Field>
       ) : null}
       {selected !== undefined && declaresAnything(declSchema) ? (

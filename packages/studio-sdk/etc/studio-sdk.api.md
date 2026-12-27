@@ -14,7 +14,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { Channels } from '@tai42/api-client';
 import { Component } from 'react';
 import type { ComponentType } from 'react';
-import type { ConnectionView } from '@tai42/api-client';
+import { ConnectionView } from '@tai42/api-client';
 import { Context } from 'react';
 import { ConversationDeliveryStatus } from '@tai42/api-client';
 import { ConversationRouteView } from '@tai42/api-client';
@@ -38,12 +38,12 @@ import { MarketplaceInstallResult } from '@tai42/api-client';
 import { MarketplacePluginDetail } from '@tai42/api-client';
 import { MarketplaceRoutesDecl } from '@tai42/api-client';
 import { MarketplaceUpdateBody } from '@tai42/api-client';
-import type { MemberDirectory } from '@tai42/api-client';
+import { MemberDirectory } from '@tai42/api-client';
 import { MeProjection } from '@tai42/api-client';
 import type { MouseEvent as MouseEvent_2 } from 'react';
 import { MouseEventHandler } from 'react';
 import { PresetExtensionElement } from '@tai42/api-client';
-import type { Principal } from '@tai42/api-client';
+import { Principal } from '@tai42/api-client';
 import { Provider } from 'react';
 import { ProviderProps } from 'react';
 import { ReactElement } from 'react';
@@ -54,12 +54,12 @@ import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
 import { RunAnswer } from '@tai42/api-client';
-import type { RunOutcome } from '@tai42/api-client';
+import { RunOutcome } from '@tai42/api-client';
 import { ServedConstants } from '@tai42/api-client';
 import { Session } from '@tai42/api-client';
 import { SessionInput } from '@tai42/api-client';
 import { SessionListing } from '@tai42/api-client';
-import type { SessionState } from '@tai42/api-client';
+import { SessionState } from '@tai42/api-client';
 import { SetStateAction } from 'react';
 import { ShareAudience } from '@tai42/api-client';
 import { StateAttach } from '@tai42/api-client';
@@ -69,19 +69,19 @@ import { StateListItem } from '@tai42/api-client';
 import { StateSubject } from '@tai42/api-client';
 import { StateTemplateListItem } from '@tai42/api-client';
 import { StateUpdate } from '@tai42/api-client';
-import type { StorageInfo } from '@tai42/api-client';
-import type { StoredFileRow } from '@tai42/api-client';
+import { StorageInfo } from '@tai42/api-client';
+import { StoredFileRow } from '@tai42/api-client';
 import type { SVGProps } from 'react';
 import type { TdHTMLAttributes } from 'react';
-import type { TeamThing } from '@tai42/api-client';
-import type { TeamThingCursor } from '@tai42/api-client';
-import type { TeamThingPage } from '@tai42/api-client';
+import { TeamThing } from '@tai42/api-client';
+import { TeamThingCursor } from '@tai42/api-client';
+import { TeamThingPage } from '@tai42/api-client';
 import { TemplatedText } from '@tai42/api-client';
 import type { TextareaHTMLAttributes } from 'react';
 import type { ThHTMLAttributes } from 'react';
 import { TokensPayload } from '@tai42/api-client';
 import { ToolMetaRecord } from '@tai42/api-client';
-import type { ToolSchema } from '@tai42/api-client';
+import { ToolSchema } from '@tai42/api-client';
 import { ToolTagEntry } from '@tai42/api-client';
 import { useComposedRefs } from '@radix-ui/react-compose-refs';
 
@@ -870,6 +870,8 @@ export interface ConfirmDialogProps {
 // @public
 export const connectionsKey: readonly ["connections"];
 
+export { ConnectionView }
+
 // @public
 export const ConnectorsIcon: IconComponent;
 
@@ -1250,7 +1252,7 @@ export interface ErrorBoundaryState {
 export function errorMessage(error: unknown): string;
 
 // @public
-export function errorPathField(path: string): string;
+export function errorPathField(path: string, fields: readonly string[]): string | undefined;
 
 // @public (undocumented)
 export function ErrorState(input: ErrorStateProps): JSX.Element;
@@ -1951,6 +1953,9 @@ export type IconComponent = (props: IconProps) => ReactElement;
 export type IconProps = SVGProps<SVGSVGElement>;
 
 // @public
+export function inexactNumberError(json: string): string | undefined;
+
+// @public
 export interface InheritedBindingReads {
     readonly presets: Read<Awaited<ReturnType<ApiClient['listPresets']>>>;
     readonly presetVersions: (presets: readonly {
@@ -2043,7 +2048,8 @@ export const InteractionsIcon: IconComponent;
 
 // @public
 export interface InteractionsStreamOptions {
-    readonly onResync: () => boolean | Promise<boolean>;
+    readonly onResync: () => void | Promise<void>;
+    readonly readAt: number | undefined;
     readonly seed: readonly Interaction[];
     readonly total: number;
 }
@@ -2404,7 +2410,7 @@ export function MediaDocument(input: MediaDocumentProps): ReactNode;
 
 // @public (undocumented)
 export interface MediaDocumentProps {
-    readonly label: string;
+    readonly label?: string;
     readonly renderNotice: (url: string) => ReactNode;
     // (undocumented)
     readonly url: string;
@@ -2432,11 +2438,13 @@ export function MediaPlayer(input: MediaPlayerProps): ReactNode;
 export interface MediaPlayerProps {
     // (undocumented)
     readonly kind: 'audio' | 'video';
-    readonly label: string;
+    readonly label?: string;
     readonly renderNotice: (state: 'blocked' | 'failed', url: string) => ReactNode;
     // (undocumented)
     readonly url: string;
 }
+
+export { MemberDirectory }
 
 // @public
 export const MembersIcon: IconComponent;
@@ -2502,18 +2510,16 @@ export function MountInstallDialog(props: MountInstallDialogProps): ReactNode;
 // @public (undocumented)
 export interface MountInstallDialogProps {
     readonly envHints?: Record<string, string>;
+    readonly listedVersion?: string;
     readonly onDismiss: () => void;
     readonly onDone: (result: MarketplaceInstallResult) => void;
     readonly onFailed?: (error: unknown) => void;
     // (undocumented)
     readonly refValue: string;
-    readonly requiredEnvSecret?: Record<string, boolean>;
-    // (undocumented)
     readonly routeItems: readonly RouteItem[];
     readonly storedMounts?: Record<string, string>;
     // (undocumented)
     readonly verb: 'Install' | 'Update';
-    // (undocumented)
     readonly version: string | null;
 }
 
@@ -2721,6 +2727,9 @@ export interface OwedCompletionLineProps {
     readonly onDismiss: () => void;
     readonly text: string | null;
 }
+
+// @public
+export type OwedEnd = (text: string, fresh: Promise<unknown>, sayHere?: () => boolean) => void;
 
 // @public
 export function ownConnectionOf(connections: readonly ConnectionView[], connectorId: string): ConnectionView | null;
@@ -2999,7 +3008,6 @@ export interface PluginInstallProps {
     readonly onInstalled: (result: MarketplaceInstallResult) => void;
     // (undocumented)
     readonly refValue: string;
-    // (undocumented)
     readonly version: string | null;
 }
 
@@ -3057,6 +3065,8 @@ export interface PresetVersionsQueryLike extends BindingOpeningRead {
 
 // @public
 export function previewHolders(state: HolderPreviewState): readonly ReferenceHolder[];
+
+export { Principal }
 
 // @public (undocumented)
 export function PrincipalActionMenu(input: PrincipalActionMenuProps): ReactNode;
@@ -3628,6 +3638,8 @@ export interface RunIdCellProps {
     readonly runId: string | null;
 }
 
+export { RunOutcome }
+
 // @public
 export const RUNS_AS_LABEL = "Runs as";
 
@@ -4037,6 +4049,8 @@ export type SessionsReadFailure = {
     readonly retry: () => void;
 } | null;
 
+export { SessionState }
+
 // @public
 export interface SessionTargets<R extends TargetedRecord> {
     // (undocumented)
@@ -4382,6 +4396,8 @@ export interface StepperStep {
 // @public
 export const StorageIcon: IconComponent;
 
+export { StorageInfo }
+
 // @public
 export const storageInfoKey: readonly ["storage", "info"];
 
@@ -4403,6 +4419,8 @@ export interface StoragePresenceQueryLike {
 
 // @public
 export const storedFileIds: (rows: readonly StoredFileRow[]) => string[];
+
+export { StoredFileRow }
 
 // @public
 export const storedFilesKey: readonly ["storage", "resources"];
@@ -4430,7 +4448,7 @@ export interface StructuredOutputProps {
 }
 
 // @public
-export const STUDIO_PLUGIN_API_VERSION = 6;
+export const STUDIO_PLUGIN_API_VERSION = 7;
 
 // @public
 export const SUBJECT_INCOMPLETE_MESSAGE = "A subject needs a target, a kind, and a key.";
@@ -4720,6 +4738,8 @@ export interface TDProps extends TdHTMLAttributes<HTMLTableCellElement>, Numeric
     readonly ref?: Ref<HTMLTableCellElement>;
 }
 
+export { TeamThing }
+
 // @public
 export type TeamThingAct = 'transfer' | 'disable' | 'enable';
 
@@ -4738,6 +4758,10 @@ export interface TeamThingActDialogProps {
     readonly row: TeamThing;
     readonly told: TeamThingsSubject['told'];
 }
+
+export { TeamThingCursor }
+
+export { TeamThingPage }
 
 // @public (undocumented)
 export function TeamThingsDialog(input: TeamThingsDialogProps): ReactNode;
@@ -5106,6 +5130,8 @@ export interface ToolPickerProps {
     readonly value: string | null;
 }
 
+export { ToolSchema }
+
 // @public
 export function toolSchemaKey(name: string): readonly ['tool-schema', string];
 
@@ -5247,6 +5273,9 @@ export function useFollowCopy<T>(copy: T, holds: (taken: T) => boolean, take: (c
 export function useFormReadiness(): FormReadiness;
 
 // @public
+export function useGone(): () => boolean;
+
+// @public
 export function useHolderHref(): (holder: ReferenceHolder) => HolderHref | null;
 
 // @public (undocumented)
@@ -5293,6 +5322,12 @@ export function useOpenFormValue(schema: JsonSchema, initial: () => unknown): Op
 
 // @public
 export function useOverflowRegion(ref: Ref<HTMLElement> | undefined, label: string, axis?: OverflowAxis): OverflowRegionAttributes;
+
+// @public
+export function useOwedCompletion(): {
+    readonly say: OwedEnd;
+    readonly line: OwedCompletionLineProps;
+};
 
 // @public
 export function usePageFillActive(): boolean;
@@ -5375,6 +5410,7 @@ export function useViewMode(surface: string, fallback?: ViewMode): readonly [Vie
 export function useWriteLine(view: unknown): {
     readonly ends: WriteLineEnds;
     readonly line: Required<WriteFailureProps> | null;
+    readonly notes: WriteNotesProps | null;
 };
 
 // @public
@@ -5479,7 +5515,18 @@ export interface WriteLineEnds {
     // (undocumented)
     readonly failed: (line: Required<WriteFailureProps>) => void;
     // (undocumented)
+    readonly noted: (notes: WriteNotesProps) => void;
+    // (undocumented)
     readonly opened: () => void;
+}
+
+// @public (undocumented)
+export function WriteNotes(input: WriteNotesProps): ReactNode;
+
+// @public (undocumented)
+export interface WriteNotesProps {
+    readonly lines: readonly string[];
+    readonly scope: string;
 }
 
 // @public

@@ -33,7 +33,9 @@ pnpm add @tai42/studio-sdk
   its items without one.
 - `@tai42/studio-sdk/testing` — test-only helpers: a registry reset,
   `installJsdomStubs()`, which fills the browser APIs jsdom omits, and
-  `destructiveColorOffences()`, the destructive-emphasis rule below.
+  `destructiveColorOffences()`, the destructive-emphasis rule below. The SDK's
+  entries are built for a bundler, so a plugin's Vitest config inlines the package:
+  `test: { server: { deps: { inline: [/@tai42\/studio-sdk/] } } }`.
 - `@tai42/studio-sdk/tokens.css` — the design-token stylesheet. It also emits the
   canonical `@layer` order, so a host imports it FIRST.
 - `@tai42/studio-sdk/fonts.css` — the self-hosted Inter Variable and Geist Mono
@@ -547,8 +549,8 @@ for an outcome and `role="alert"` (or an `ErrorState`) for a failure.
 
 **Pickers.** A picker is an SDK component wrapped in `Field` with a visible
 label. It reads a structural query interface
-(`{ data, isPending, isError, isSuccess, error, refetch }`, the shape
-`ExecutionKeyPicker` takes) and names no query library. Pending is the control
+(`{ data, isPending, isError, isLoadingError, isRefetchError, error, refetch }`, the
+shape `ExecutionKeyPicker` takes) and names no query library. Pending is the control
 disabled with the placeholder "Loading <plural noun>…"; error is an `ErrorState`
 with retry inside the field (`group` set); empty is a muted `role="status"` line
 naming where to create one; no grant to read the list is the no-grant line in

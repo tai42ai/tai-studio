@@ -1,8 +1,8 @@
 /**
- * The profile diff review: the recycle/refused key callouts shared with the apply
- * flow, and the read-only masked diff dialog. The diff route carries REAL env values,
- * so the preview masks every value — the key names and the recycle/refused lists are
- * the actionable safety information.
+ * The profile diff review shared by the read-only diff dialog and the apply flow: the
+ * recycle callout over the masked diff. The diff route carries REAL env values, so the
+ * review masks every value — the key names and the recycle list are the actionable safety
+ * information.
  */
 import {
   Button,
@@ -20,42 +20,29 @@ import type { CSSProperties, ReactNode } from 'react';
 import { settingsProfileKey } from './keys';
 import { maskedDiffSides, type ProfileDiff } from './profile-secrets';
 
-const dangerPanelStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-1)',
-  margin: '0 0 var(--tai-space-3)',
-  padding: 'var(--tai-space-3)',
-  borderRadius: 'var(--tai-radius-md)',
-  border: '1px solid var(--tai-color-err-text)',
-  background: 'var(--tai-color-err-tint)',
-  color: 'var(--tai-color-err-text)',
-  fontSize: 'var(--tai-text-sm)',
-};
-
 const warnPanelStyle: CSSProperties = { margin: '0 0 var(--tai-space-3)' };
 
-/** The recycle-class and boundary-refused key callouts — shown before any apply. */
-export function DiffCallouts({ diff }: { readonly diff: ProfileDiff }): ReactNode {
+/** The callout of the keys that restart a worker. */
+function RecycleCallout({ keys }: { readonly keys: readonly string[] }): ReactNode {
+  if (keys.length === 0) return null;
   return (
-    <>
-      {diff.refused_keys.length > 0 ? (
-        <div role="alert" style={dangerPanelStyle} data-testid="diff-refused">
-          <strong>Refused keys — apply is blocked</strong>
-          <span>
-            These keys cannot be applied, because each is a key that locates the worker bus or a key
-            set by the deployment:
-          </span>
-          <span className="tai-mono">{diff.refused_keys.join(', ')}</span>
-        </div>
-      ) : null}
-      {diff.recycle_keys.length > 0 ? (
-        <p role="note" className="tai-warn-state" style={warnPanelStyle} data-testid="diff-recycle">
-          These keys need a process recycle to take effect — applying orchestrates a rolling
-          restart: <span className="tai-mono">{diff.recycle_keys.join(', ')}</span>
-        </p>
-      ) : null}
-    </>
+    <p role="note" className="tai-warn-state" style={warnPanelStyle} data-testid="diff-recycle">
+      These keys need a process recycle to take effect — applying orchestrates a rolling restart:{' '}
+      <span className="tai-mono">{keys.join(', ')}</span>
+    </p>
+  );
+}
+
+/** What applying the profile would do: the restarts, then each key it adds, removes or changes. */
+export function ProfileDiffReview({ diff }: { readonly diff: ProfileDiff }): ReactNode {
+  const { before, after } = maskedDiffSides(diff);
+  return (
+    <div className="tai-stack">
+      <RecycleCallout keys={diff.recycle_keys} />
+      <ScrollRegion label="Profile diff">
+        <JsonDiff before={before} after={after} />
+      </ScrollRegion>
+    </div>
   );
 }
 
@@ -83,15 +70,7 @@ export function DiffDialog({
       />
     );
   } else {
-    const { before, after } = maskedDiffSides(diffQuery.data);
-    body = (
-      <div className="tai-stack">
-        <DiffCallouts diff={diffQuery.data} />
-        <ScrollRegion label="Profile diff">
-          <JsonDiff before={before} after={after} />
-        </ScrollRegion>
-      </div>
-    );
+    body = <ProfileDiffReview diff={diffQuery.data} />;
   }
 
   return (

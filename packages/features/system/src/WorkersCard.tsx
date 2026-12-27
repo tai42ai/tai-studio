@@ -47,6 +47,12 @@ interface LandedReload {
   readonly targets: string[] | null;
 }
 
+/** The open reload confirm, holding the workers it was opened for, `null` for all. */
+interface ReloadConfirm {
+  readonly kind: 'reload';
+  readonly targets: string[] | null;
+}
+
 export function WorkersCard(): ReactNode {
   const api = useApi();
   const workers = useQuery({
@@ -60,7 +66,7 @@ export function WorkersCard(): ReactNode {
   const canReloadFleet = useCanWrite(FLEET_RELOAD_ROUTE, 'POST');
   const hideReload = state.status === 'ready' && !canReloadFleet;
 
-  const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
+  const dialogs = useOpenDialog<ReloadConfirm>();
   const { dialog } = dialogs;
   const { ends, line: refusalLine } = useWriteLine(null);
   const [landed, setLanded] = useState<LandedReload | null>(null);
@@ -121,7 +127,7 @@ export function WorkersCard(): ReactNode {
                 // Starting a fresh reload clears any prior outcome before the clean dialog mounts.
                 ends.opened();
                 setLanded(null);
-                dialogs.open({ kind: 'reload' });
+                dialogs.open({ kind: 'reload', targets: selection.targets });
               }}
             >
               {selection.reloadLabel}
@@ -160,7 +166,7 @@ export function WorkersCard(): ReactNode {
       {dialog !== null ? (
         <ReloadConfigDialog
           key={dialogs.key}
-          targets={selection.targets}
+          targets={dialog.targets}
           onReloaded={(reply, targets) => {
             setLanded({ reply, targets });
             dialogs.close(dialog);

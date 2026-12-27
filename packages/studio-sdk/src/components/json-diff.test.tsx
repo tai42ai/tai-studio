@@ -75,6 +75,15 @@ describe('diffJson — pure structural diff', () => {
     expect(diffJson({ v: null }, {})).toEqual([{ path: 'v', kind: 'removed', before: null }]);
   });
 
+  it.each(['constructor', 'toString', '__proto__'])(
+    'reads a key named %s on one side only as added or removed',
+    (key) => {
+      const holding: unknown = JSON.parse(`{"${key}": 1}`);
+      expect(diffJson({}, holding)).toEqual([{ path: key, kind: 'added', after: 1 }]);
+      expect(diffJson(holding, {})).toEqual([{ path: key, kind: 'removed', before: 1 }]);
+    },
+  );
+
   it('diffs two root scalars as a single root-path changed row', () => {
     expect(diffJson('before', 'after')).toEqual([
       { path: '', kind: 'changed', before: 'before', after: 'after' },

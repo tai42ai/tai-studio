@@ -43,6 +43,7 @@ const PROGRAM_SHAPE: Record<MigrationInput, ExpressionInputShape> = {
     variables: [
       SUBJECT_VARIABLE,
       { name: 'parameters', blurb: "The attachment's parameters.", keys: [] },
+      { name: 'declarations', blurb: "The attachment's declarations.", keys: [] },
     ],
   },
 };
@@ -59,8 +60,9 @@ const PROGRAM_HELP: Record<MigrationInput, ReactNode> = {
     <>
       A jq program that rewrites the template&apos;s subtree in every stored record of each attached
       state. It reads the subtree as <code className="tai-mono">.</code>, the record&apos;s subject
-      as <code className="tai-mono">$subject</code> and the attachment&apos;s parameters as{' '}
-      <code className="tai-mono">$parameters</code>. Nothing changes unless every record fits the
+      as <code className="tai-mono">$subject</code>, the attachment&apos;s parameters as{' '}
+      <code className="tai-mono">$parameters</code> and its declarations as{' '}
+      <code className="tai-mono">$declarations</code>. Nothing changes unless every record fits the
       new schema.
     </>
   ),

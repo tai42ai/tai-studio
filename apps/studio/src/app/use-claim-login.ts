@@ -1,6 +1,6 @@
 /**
  * The claim hand-off: a QR/onboarding link lands on `/login#claim=<token>`. Exchange
- * the one-time token for a session, then let the `isAuthenticated` effect navigate to
+ * the one-time token for a session, then tell the caller, whose effect navigates to
  * `returnTo`. The latch flips SYNCHRONOUSLY before the async exchange because the token
  * is single-use and burns server-side: a strict-mode double-invoke or a remount
  * mid-flight would otherwise fire a second exchange that 404s and paints failure over a
@@ -15,9 +15,12 @@ import { GENERIC_ERROR, readClaimToken } from './login-methods';
 
 export function useClaimLogin({
   onError,
+  onSignedIn,
   onFailure,
 }: {
   onError: (message: string) => void;
+  /** Called once the exchanged session is the credential. */
+  onSignedIn: () => void;
   /** Called when the exchange fails, so the caller can expand the key-paste fallback. */
   onFailure: () => void;
 }): boolean {
@@ -35,9 +38,10 @@ export function useClaimLogin({
     void (async () => {
       try {
         const result = await api.claimLogin({ token });
-        // Session-only by default (remember=false); the existing `isAuthenticated`
-        // effect does the navigate, so the busy state stays up until this unmounts.
+        // Session-only by default (remember=false); the caller's effect does the
+        // navigate, so the busy state stays up until this unmounts.
         login(result.token, false);
+        onSignedIn();
       } catch (error) {
         if (error instanceof ApiLoginFailedError) onError(error.message);
         else {

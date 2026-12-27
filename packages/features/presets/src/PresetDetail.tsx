@@ -15,6 +15,7 @@ import {
   Card,
   errorMessage,
   ErrorState,
+  type OwedEnd,
   Skeleton,
   toolMetaKey,
   useApi,
@@ -49,10 +50,13 @@ export function PresetDetail({
   version,
   headingRef,
   lineEnds,
+  onOwed,
 }: {
   readonly name: string;
   /** The page's line of a refusal that lands once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a version change that landed with its cascades owed. */
+  readonly onOwed: OwedEnd;
   /** The version a deep link points at, marked in the version history. */
   readonly version?: number;
   // Focus target for the page's master/detail focus management: the parent moves
@@ -185,6 +189,7 @@ export function PresetDetail({
             owner={preset.owner}
             version={version}
             lineEnds={lineEnds}
+            onOwed={onOwed}
           />
         </section>
       )}
@@ -194,6 +199,7 @@ export function PresetDetail({
         preset={preset}
         overlay={overlay}
         lineEnds={lineEnds}
+        onOwed={onOwed}
         onRenamed={(to) => {
           follow({ from: preset.name, to });
         }}

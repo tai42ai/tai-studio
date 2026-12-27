@@ -70,6 +70,27 @@ describe('useSearchCommit', () => {
     expect(navigate).toHaveBeenCalledWith('tools', { q: 'abc' }, { replace: true });
   });
 
+  it('commits nothing when the box leaves the page with its text unfinished', async () => {
+    const navigate = vi.fn();
+    const view = renderBox('', navigate);
+    const box = screen.getByRole('textbox');
+    await userEvent.type(box, 'abc');
+    // A browser blurs a focused element as it removes it, before it is detached.
+    const { container } = view;
+    const detach = container.removeChild.bind(container);
+    const removed = vi
+      .spyOn(container, 'removeChild')
+      .mockImplementation(<T extends Node>(child: T): T => {
+        box.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        return detach(child);
+      });
+    view.rerender(<NavigationProvider value={makeNav(navigate)}>gone</NavigationProvider>);
+    await Promise.resolve();
+    expect(removed).toHaveBeenCalled();
+    expect(box.isConnected).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('suppresses a redundant commit when the draft already equals the committed value', async () => {
     const navigate = vi.fn();
     renderBox('abc', navigate);

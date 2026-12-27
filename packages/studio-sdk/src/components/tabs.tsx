@@ -5,7 +5,7 @@
  * in the stylesheet, keyed off the `data-state` Radix stamps on each trigger.
  */
 import * as RadixTabs from '@radix-ui/react-tabs';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 export interface TabItem {
   readonly value: string;
@@ -23,6 +23,11 @@ export interface TabsProps {
   readonly activationMode?: 'automatic' | 'manual';
 }
 
+/** The key press already chose the tab: its default click would land on whatever took the focus. */
+function dropEnterClick(event: KeyboardEvent) {
+  if (event.key === 'Enter') event.preventDefault();
+}
+
 export function Tabs({
   items,
   value,
@@ -38,7 +43,7 @@ export function Tabs({
       onValueChange={onValueChange}
       activationMode={activationMode}
     >
-      <RadixTabs.List className="tai-tablist">
+      <RadixTabs.List className="tai-tablist" onKeyDown={dropEnterClick}>
         {items.map((item) => (
           <RadixTabs.Trigger
             key={item.value}

@@ -22,11 +22,11 @@ import {
   useRegisterRefreshableRead,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
-import { statesListKey } from './keys';
+import { rowCountKeys, statesListKey } from './keys';
 import { TemplateSavedLine } from './MigrationSavedLine';
 import { useStateUpload } from './state-upload';
 import { StatesTable } from './StatesTable';
@@ -43,6 +43,7 @@ export function StatesList({
 }): ReactNode {
   const api = useApi();
   const navigate = useAppNavigate();
+  const queryClient = useQueryClient();
   // Split mode: a state is open on the detail pane, so the master pane is narrow.
   const compact = selected !== undefined;
   const query = useQuery({
@@ -50,6 +51,10 @@ export function StatesList({
     queryFn: ({ signal }) => api.listStates(signal),
   });
   useRegisterRefreshableRead(query);
+  const refresh = (): void => {
+    void query.refetch();
+    for (const queryKey of rowCountKeys) void queryClient.invalidateQueries({ queryKey });
+  };
 
   const dialogs = useOpenDialog<{ readonly kind: 'declare' }>();
   const { dialog } = dialogs;
@@ -71,7 +76,7 @@ export function StatesList({
         canUpload={canUpload}
         refreshing={query.isFetching}
         uploading={upload.uploading}
-        onRefresh={() => void query.refetch()}
+        onRefresh={refresh}
         onDeclare={openDeclare}
         onFile={(event) => void upload.onFile(event)}
       />

@@ -52,14 +52,18 @@ describe('AreaChart', () => {
     expect(within(screen.getByRole('img')).getByText('Tue: 7')).toBeInTheDocument();
   });
 
-  it('degrades a single point to a centered, flat-baseline polyline', () => {
+  it('draws a single point as its dot alone, with no slope', () => {
     render(
       <AreaChart points={[{ label: 'Mon', value: 5 }]} ariaLabel="Runs" formatValue={String} />,
     );
+    const chart = screen.getByRole('img');
+    expect(chart.querySelector('polygon')).toBeNull();
+    expect(chart.querySelector('polyline')).toBeNull();
     // A single datum sits at the horizontal center (viewBox width 600 → x=300) and,
     // as the series max, on the top inner edge (y = PAD = 4).
-    const polyline = screen.getByRole('img').querySelector('polyline');
-    expect(polyline).toHaveAttribute('points', '300,4');
+    const dot = chart.querySelector('circle');
+    expect(dot).toHaveAttribute('cx', '300');
+    expect(dot).toHaveAttribute('cy', '4');
   });
 
   it('draws token gridlines behind the series', () => {

@@ -6,10 +6,11 @@ import {
   reportHeading,
   ROLL_FAILURE_HEADING,
   ROLL_FAILURE_MESSAGE,
+  settleReads,
   unheldLineEnds,
 } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -56,20 +57,18 @@ function profilesFixture(): { name: string; description: string }[] {
   ];
 }
 
-/** A diff whose apply is allowed (empty `refused_keys`). */
+/** A diff with one key of each change, a recycle key among them. */
 function cleanDiff(): {
   added: string[];
   removed: string[];
   changed: { key: string; old: string; new: string }[];
   recycle_keys: string[];
-  refused_keys: string[];
 } {
   return {
     added: ['NEW_KEY'],
     removed: ['OLD_KEY'],
     changed: [{ key: 'API_TOKEN', old: 'old-secret', new: 'new-secret' }],
     recycle_keys: ['TAI_DEFAULT_REDIS_URL'],
-    refused_keys: [],
   };
 }
 
@@ -214,26 +213,8 @@ describe('ProfilesTab — diff preview', () => {
     });
     expect(screen.queryByText(/old-secret/)).not.toBeInTheDocument();
     expect(screen.queryByText(/new-secret/)).not.toBeInTheDocument();
-    // The recycle-class key is called out; there is no refusal on a clean diff.
+    // The recycle-class key is called out.
     expect(screen.getByTestId('diff-recycle')).toHaveTextContent('TAI_DEFAULT_REDIS_URL');
-    expect(screen.queryByTestId('diff-refused')).not.toBeInTheDocument();
-  });
-
-  it('calls out refused keys prominently, naming every reason a key may be refused', async () => {
-    const user = userEvent.setup();
-    const diff = { ...cleanDiff(), refused_keys: ['APP_LOG_LEVEL', 'TAI_BUS_REDIS_URL'] };
-    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
-      client: stubClient({ diffSettingsProfile: vi.fn(() => Promise.resolve(diff)) }),
-      projection: fullProjection(),
-    });
-
-    await user.click(await screen.findByRole('button', { name: 'Diff profile prod' }));
-    const refused = await screen.findByTestId('diff-refused');
-    expect(refused).toHaveTextContent('Refused keys — apply is blocked');
-    expect(refused).toHaveTextContent(
-      'These keys cannot be applied, because each is a key that locates the worker bus or a key set by the deployment:',
-    );
-    expect(refused).toHaveTextContent('APP_LOG_LEVEL, TAI_BUS_REDIS_URL');
   });
 });
 
@@ -270,6 +251,85 @@ describe('ProfilesTab — apply', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('shows what is added, removed and changed, masked, before the apply', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({ diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())) }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByTestId('diff-row-API_TOKEN')).toHaveTextContent('changed');
+    expect(dialog.getByTestId('diff-row-NEW_KEY')).toHaveTextContent('added');
+    expect(dialog.getByTestId('diff-row-OLD_KEY')).toHaveTextContent('removed');
+    expect(dialog.queryByText(/old-secret|new-secret/)).toBeNull();
+  });
+
+  it('holds Back while the apply runs, then shows its report', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const apply = heldWrite();
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
+        applySettingsProfile: apply.write,
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    await screen.findByTestId('diff-recycle');
+    const restored = vi.spyOn(window.history, 'pushState');
+    const replayed = vi.spyOn(window.history, 'go');
+    window.dispatchEvent(new Event('popstate'));
+    expect(restored).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Apply profile' }));
+    window.dispatchEvent(new Event('popstate'));
+    expect(restored).toHaveBeenCalledExactlyOnceWith(null, '', window.location.href);
+    await settleReads();
+    expect(replayed).not.toHaveBeenCalled();
+    await apply.land(await applyReport());
+    expect(screen.getByTestId('apply-report')).toBeInTheDocument();
+    window.dispatchEvent(new Event('popstate'));
+    expect(restored).toHaveBeenCalledTimes(1);
+    restored.mockRestore();
+    replayed.mockRestore();
+  });
+
+  it('holds Apply on a second opening over the earlier diff until this opening has read its own', async () => {
+    const user = userEvent.setup();
+    let answer: () => void = () => undefined;
+    const diffSettingsProfile = vi
+      .fn<ApiClient['diffSettingsProfile']>()
+      .mockResolvedValueOnce(cleanDiff())
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () => {
+              resolve({ ...cleanDiff(), added: ['LATER_KEY'] });
+            };
+          }),
+      );
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({ diffSettingsProfile }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Apply profile' })).toBeEnabled();
+    });
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    await settleReads();
+    expect(screen.getByTestId('diff-recycle')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apply profile' })).toBeDisabled();
+    act(() => {
+      answer();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Apply profile' })).toBeEnabled();
+    });
+    expect(screen.getByTestId('diff-row-LATER_KEY')).toBeInTheDocument();
+  });
+
   it('can be left once the apply is refused', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
@@ -285,6 +345,38 @@ describe('ProfilesTab — apply', () => {
     expect(await screen.findByText('fleet busy')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("shows the server's refusal with its reason and lets the apply be pressed again", async () => {
+    const user = userEvent.setup();
+    const reason =
+      'Refusing this settings profile: it changes bus-reaching key(s): TAI_DEFAULT_REDIS_URL.';
+    const applySettingsProfile = vi
+      .fn<ApiClient['applySettingsProfile']>()
+      .mockRejectedValueOnce(new ApiError(reason, 400))
+      .mockImplementationOnce(applyReport);
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        diffSettingsProfile: vi.fn(() => Promise.resolve(cleanDiff())),
+        applySettingsProfile,
+      }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByTestId('diff-recycle');
+    await user.click(dialog.getByRole('button', { name: 'Apply profile' }));
+
+    expect((await dialog.findByText(reason)).closest('[role="alert"]')).not.toBeNull();
+    expect(dialog.getByTestId('diff-row-API_TOKEN')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    const again = dialog.getByRole('button', { name: 'Apply profile' });
+    expect(again).toBeEnabled();
+    await user.click(again);
+
+    expect(await dialog.findByTestId('apply-report')).toBeInTheDocument();
+    expect(dialog.queryByText(reason)).toBeNull();
+    expect(applySettingsProfile).toHaveBeenCalledTimes(2);
   });
 
   it('applies after review and renders the report (recycle lives + self-deferred line)', async () => {
@@ -512,26 +604,6 @@ describe('ProfilesTab — apply', () => {
     expect(refused).toHaveTextContent('TAI_APP_PROVIDERS');
   });
 
-  it('ABORTS apply when the diff carries refused keys — the button is blocked', async () => {
-    const user = userEvent.setup();
-    const applySettingsProfile = vi.fn(() => applyReport());
-    const diff = { ...cleanDiff(), refused_keys: ['TAI_K8S_NAMESPACE'] };
-    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
-      client: stubClient({
-        diffSettingsProfile: vi.fn(() => Promise.resolve(diff)),
-        applySettingsProfile,
-      }),
-      projection: fullProjection(),
-    });
-
-    await user.click(await screen.findByRole('button', { name: 'Apply profile prod' }));
-    expect(await screen.findByTestId('diff-refused')).toBeInTheDocument();
-    const apply = screen.getByRole('button', { name: 'Apply profile' });
-    expect(apply).toBeDisabled();
-    await user.click(apply);
-    expect(applySettingsProfile).not.toHaveBeenCalled();
-  });
-
   it('reverts the last apply by applying the reserved @previous profile', async () => {
     const user = userEvent.setup();
     const applySettingsProfile = vi.fn(() => applyReport());
@@ -670,6 +742,46 @@ describe('ProfilesTab — version history', () => {
     await waitFor(() => {
       expect(rollbackSettingsProfile).toHaveBeenCalledWith('prod', 1);
     });
+  });
+
+  it('compares a secret whose value differs as changed, and one that is equal as no difference, all masked', async () => {
+    const user = userEvent.setup();
+    const values: Record<number, string> = {
+      1: 'first-secret',
+      2: 'second-secret',
+      3: 'first-secret',
+    };
+    renderWithProviders(<ProfilesTab lineEnds={unheldLineEnds} readOnly={false} />, {
+      client: stubClient({
+        listSettingsProfileVersions: vi.fn(() =>
+          Promise.resolve([{ ...versionBody(2), version: 3 }, versionBody(1), versionBody(2)]),
+        ),
+        getSettingsProfileVersion: vi.fn((_name: string, version: number) => {
+          const row = versionBody(version);
+          const env = { ...row.body.env, API_TOKEN: values[version] ?? '' };
+          return Promise.resolve({ ...row, body: { ...row.body, env } });
+        }),
+      }),
+      projection: fullProjection(),
+    });
+    const compare = async (from: number, to: number): Promise<HTMLElement> => {
+      for (const version of [from, to]) {
+        await user.click(
+          await screen.findByRole('button', { name: `Compare version ${String(version)}` }),
+        );
+      }
+      return screen.findByRole('dialog', { name: /compared with/ });
+    };
+    await user.click(await screen.findByRole('button', { name: 'Version history for prod' }));
+    const changed = within(await compare(1, 2));
+    const row = changed.getByTestId('diff-row-env.API_TOKEN');
+    expect(row).toHaveTextContent('changed');
+    expect(row).toHaveTextContent('•••••• (value 1)');
+    expect(row).toHaveTextContent('•••••• (value 2)');
+    expect(screen.queryByText(/first-secret|second-secret/)).toBeNull();
+    await user.keyboard('{Escape}');
+    const equal = within(await compare(1, 3));
+    expect(equal.getByText('No differences between the two values.')).toBeInTheDocument();
   });
 });
 

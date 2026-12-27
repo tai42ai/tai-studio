@@ -42,7 +42,7 @@ import {
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
-import { hooksListKey } from './keys';
+import { conversationTargetsKey, hooksListKey } from './keys';
 import { useExecutionKeys } from './use-execution-keys';
 
 export interface HookFormData {
@@ -103,7 +103,7 @@ function useStateBinding(tool: string, stateBinding: StateBinding | null): State
 function useConversationTargets(subjectOpen: boolean): SubjectTargetsRead {
   const api = useApi();
   const targetsQuery = useQuery({
-    queryKey: ['hooks', 'conversation-targets'],
+    queryKey: conversationTargetsKey,
     queryFn: ({ signal }) => api.listConversationRoutes(signal),
     enabled: subjectOpen,
   });

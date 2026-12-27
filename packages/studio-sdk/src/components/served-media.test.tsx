@@ -175,6 +175,11 @@ describe('MediaDocument', () => {
     expect(anchor.hasAttribute('download')).toBe(true);
   });
 
+  it('names a document that comes without a label', () => {
+    withApi(<MediaDocument url={SERVED} renderNotice={notice} />, '');
+    expect(screen.getByRole('link', { name: 'Attached document' })).toBeInTheDocument();
+  });
+
   it('renders the caller notice for a url that fails the src gate', () => {
     withApi(<MediaDocument url="javascript:alert(1)" label="x" renderNotice={notice} />, '');
     expect(screen.getByTestId('notice')).toHaveTextContent('refused javascript:alert(1)');
@@ -198,6 +203,11 @@ describe('MediaPlayer', () => {
   it('renders a served reference as an audio player', () => {
     withApi(<MediaPlayer kind="audio" url={SERVED} label="tone" renderNotice={notice} />, '');
     expect(screen.getByTestId('media-audio').getAttribute('aria-label')).toBe('tone');
+  });
+
+  it.each(['audio', 'video'] as const)('names %s that comes without a label', (kind) => {
+    withApi(<MediaPlayer kind={kind} url={SERVED} renderNotice={notice} />, '');
+    expect(screen.getByTestId(`media-${kind}`).getAttribute('aria-label')).toBe(`Attached ${kind}`);
   });
 
   it('refuses an https url: a player has no referrer control', () => {

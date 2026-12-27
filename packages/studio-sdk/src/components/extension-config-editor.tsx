@@ -7,8 +7,10 @@
  * every other property is authored by one `SchemaForm`. A top-level setting whose
  * seeded value holds an `!ENV` marker is sealed: it renders as a read-only row naming
  * the variables, is emitted exactly as seeded, and counts as valid (the server checks
- * the resolved value). A schema this editor cannot render — a meta-schema `$ref` below
- * the top level, or a `$ref` outside the document — shows an error and reports invalid.
+ * the resolved value). A schema setting stored as `true` or `false`, which the editor of a
+ * schema object cannot hold, is emitted as stored while that editor is empty, and its hint
+ * says what is stored. A schema this editor cannot render — a meta-schema `$ref` below the
+ * top level, or a `$ref` outside the document — shows an error and reports invalid.
  *
  * It reports `{ config, valid }` through `onChange` on mount and on every edit.
  */
@@ -102,6 +104,8 @@ interface Split {
   readonly formSchema: JsonSchema;
   readonly schemaKeys: readonly string[];
   readonly sealed: Readonly<Record<string, unknown>>;
+  /** The schema settings stored as `true` or `false`. */
+  readonly truthValues: ReadonlyMap<string, boolean>;
 }
 
 function splitSchema(schema: JsonSchema, seed: Record<string, unknown> | undefined): Split {
@@ -119,12 +123,35 @@ function splitSchema(schema: JsonSchema, seed: Record<string, unknown> | undefin
     if (isMetaRef(node)) schemaKeys.push(key);
     else rest[key] = node;
   }
+  const truthValues = new Map<string, boolean>();
+  for (const key of schemaKeys) {
+    const stored = seed?.[key];
+    if (typeof stored === 'boolean') truthValues.set(key, stored);
+  }
   const formSchema: JsonSchema = {
     ...schema,
     properties: rest,
     required: (schema.required ?? []).filter((key) => key in rest),
   };
-  return { formSchema, schemaKeys, sealed };
+  return { formSchema, schemaKeys, sealed, truthValues };
+}
+
+/** What a schema setting is saved as: the schema its editor holds, else its stored truth value. */
+function schemaSettingValue(
+  draft: SchemaEditorDraft | undefined,
+  stored: boolean | undefined,
+): Record<string, unknown> | boolean | undefined {
+  return draft?.schema ?? stored;
+}
+
+/** The hint of a schema setting's editor: its declared description, then what is stored. */
+function schemaSettingHint(
+  description: string | undefined,
+  stored: boolean | undefined,
+): string | undefined {
+  if (stored === undefined) return description;
+  const words = `Stored as ${String(stored)}, which allows ${stored ? 'any' : 'no'} value. It is kept until you write a schema here.`;
+  return description === undefined ? words : `${description} ${words}`;
 }
 
 function settingLabel(schema: JsonSchema, key: string): string {
@@ -227,7 +254,7 @@ function RenderableSettings({
   idPrefix,
 }: ExtensionConfigEditorProps): ReactNode {
   const [split] = useState(() => splitSchema(schema, value));
-  const { formSchema, schemaKeys, sealed } = split;
+  const { formSchema, schemaKeys, sealed, truthValues } = split;
   const [formValue, setFormValue] = useState<unknown>(() => {
     if (value === undefined) return defaultValueForSchema(formSchema);
     const seeded: Record<string, unknown> = {};
@@ -252,7 +279,9 @@ function RenderableSettings({
     schemaKeys.every((key) => {
       const setting = schemaSettings[key];
       return (
-        setting !== undefined && setting.valid && (!required.has(key) || setting.schema !== null)
+        setting !== undefined &&
+        setting.valid &&
+        (!required.has(key) || schemaSettingValue(setting, truthValues.get(key)) !== undefined)
       );
     });
 
@@ -260,12 +289,12 @@ function RenderableSettings({
   useEffect(() => {
     const config: Record<string, unknown> = { ...(isRecord(formValue) ? formValue : {}) };
     for (const key of schemaKeys) {
-      const setting = schemaSettings[key]?.schema;
-      if (setting !== null && setting !== undefined) config[key] = setting;
+      const setting = schemaSettingValue(schemaSettings[key], truthValues.get(key));
+      if (setting !== undefined) config[key] = setting;
     }
     Object.assign(config, sealed);
     latest.current({ config, valid });
-  }, [latest, formValue, schemaSettings, schemaKeys, sealed, valid]);
+  }, [latest, formValue, schemaSettings, schemaKeys, sealed, truthValues, valid]);
 
   const hasFormFields = Object.keys(formSchema.properties ?? {}).length > 0;
   return (
@@ -293,7 +322,10 @@ function RenderableSettings({
             }}
             requireTitle={false}
             label={settingLabel(schema, key)}
-            description={node?.description}
+            description={schemaSettingHint(
+              node?.description,
+              schemaSettings[key]?.schema === null ? truthValues.get(key) : undefined,
+            )}
             disabled={disabled}
             idPrefix={`${idPrefix}-${key}`}
           />

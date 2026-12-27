@@ -33,7 +33,8 @@ import { useExecutionKeys } from './use-execution-keys';
 interface CreateBodyValues {
   readonly topic: string;
   readonly name: string;
-  /** The key a fire runs as; `undefined` sends none, and the link runs as its owner. */
+  /** The key a fire runs as. `undefined` sends none: with access control off the link runs as
+   *  the deployment, with it on the server refuses the create. */
   readonly executionKey: string | undefined;
   readonly requireApiKey: boolean;
   readonly expiryChoice: ExpiryChoice;
@@ -100,6 +101,9 @@ export interface CreateTriggerLinkForm {
   readonly binding: ExecutionKeyBinding;
   readonly unsatisfiable: boolean;
   readonly link: TriggerLinkCreated | null;
+  /** Whether the minted link's door also asks for an api key; with access control off it asks
+   *  nobody. */
+  readonly linkNeedsApiKey: boolean;
   readonly url: string | null;
   readonly qr: { readonly __html: string } | null;
   readonly onSubmit: (event: SyntheticEvent) => void;
@@ -146,6 +150,8 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
   const topicMissing = topic.trim() === '';
   const boundKey = boundExecutionKey(executionKey, binding);
   const unsatisfiable = fireGateUnsatisfiable(keysQuery, binding, boundKey ?? '');
+  const linkNeedsApiKey =
+    mutation.variables?.require_api_key === true && binding.mode !== 'unchecked';
   const url = link !== null ? composeTriggerUrl(api.baseUrl, link.trigger_path) : null;
   // Held by identity so a re-render does not re-encode + re-write the QR's innerHTML.
   const qr = useMemo(() => (url === null ? null : { __html: renderSVG(url) }), [url]);
@@ -200,6 +206,7 @@ export function useCreateTriggerLink(): CreateTriggerLinkForm {
     binding,
     unsatisfiable,
     link,
+    linkNeedsApiKey,
     url,
     qr,
     onSubmit,

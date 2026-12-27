@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode } from 'react';
+import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SchemaForm } from '../schema-form/SchemaForm';
@@ -49,7 +50,7 @@ function renderFormDialog(overrides: Partial<Parameters<typeof FormDialog>[0]> =
       onClose={onClose}
       {...overrides}
     >
-      <input aria-label="Name" name="name" />
+      {overrides.children ?? <input aria-label="Name" name="name" />}
     </FormDialog>,
   );
   return { onSubmit, onClose };
@@ -78,6 +79,82 @@ describe('FormDialog', () => {
     expect(cancel).toBeDisabled();
     await user.click(cancel);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('takes no Escape as the close while cancelDisabled is set, and closes after it', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const dialog = (held: boolean) => (
+      <FormDialog
+        errorScope="save"
+        title="Create scope"
+        submitLabel="Create scope"
+        pendingLabel="Creating"
+        onSubmit={vi.fn()}
+        onClose={() => {
+          if (!held) onClose();
+        }}
+        cancelDisabled={held}
+      >
+        <input aria-label="Name" name="name" />
+      </FormDialog>
+    );
+    const { rerender } = render(dialog(true));
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(dialog(false));
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['form window', true],
+    ['plain form', false],
+  ])('submits its own form alone, not the %s around it', async (_around, inWindow) => {
+    const user = userEvent.setup();
+    const onOuter = vi.fn();
+    const onInner = vi.fn();
+    const inner = (
+      <FormDialog
+        errorScope="save"
+        title="Add owner"
+        submitLabel="Add"
+        pendingLabel="Adding"
+        onSubmit={onInner}
+        onClose={vi.fn()}
+      >
+        <input aria-label="Owner" />
+      </FormDialog>
+    );
+    renderWithRefusalReaders(
+      inWindow ? (
+        <FormDialog
+          errorScope="save"
+          title="Create scope"
+          submitLabel="Create scope"
+          pendingLabel="Creating"
+          onSubmit={onOuter}
+          onClose={vi.fn()}
+        >
+          {inner}
+        </FormDialog>
+      ) : (
+        <form onSubmit={onOuter}>{inner}</form>
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await settle();
+    expect(onInner).toHaveBeenCalledTimes(1);
+    expect(onOuter).not.toHaveBeenCalled();
+  });
+
+  it('takes no submit of another form drawn from inside it', async () => {
+    const { onSubmit } = renderFormDialog({
+      children: createPortal(<form data-testid="other" />, document.body),
+    });
+    fireEvent.submit(screen.getByTestId('other'));
+    await settle();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it('says a failed re-read of the reads it shows on its own line, under the title', () => {

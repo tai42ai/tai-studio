@@ -162,13 +162,16 @@ function createPluginNavigation(
     },
     updatePluginEntryState: (pluginId: string, state: unknown): void => {
       // Rewrite the CURRENT entry's slot in place: a REPLACE navigation to the very same
-      // location (path + search unchanged) with scroll preserved, so the reader stays put
-      // and only `history.state` changes. Other plugins' slots are merge-preserved.
+      // location (path + search + hash unchanged) with scroll preserved and no scroll to the
+      // hash's section, so the reader stays put and only `history.state` changes. Other
+      // plugins' slots are merge-preserved.
       const current = router.state.location;
       const priorBag = entryStateBag(current.state);
       go(router, {
         to: current.pathname,
         search: current.search,
+        hash: current.hash,
+        hashScrollIntoView: false,
         replace: true,
         resetScroll: false,
         state: { [ENTRY_STATE_KEY]: { ...priorBag, [pluginId]: state } },

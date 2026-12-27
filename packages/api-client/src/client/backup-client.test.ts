@@ -59,7 +59,7 @@ describe('backup client transport', () => {
     expect(out[1]).toEqual({ name: 'api-keys', secret: true });
   });
 
-  it('importBackup POSTs { document, sections } and parses the per-section report (incl. the manifest fanout)', async () => {
+  it('importBackup POSTs { document, sections, mode } and parses the per-section report (incl. the manifest fanout)', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
         data: {
@@ -95,10 +95,18 @@ describe('backup client transport', () => {
       }),
     );
     const document = { version: 1, created_at: 'now', sections: { presets: [], manifest: {} } };
-    const out = await client.importBackup({ document, sections: ['presets', 'manifest'] });
+    const out = await client.importBackup({
+      document,
+      sections: ['presets', 'manifest'],
+      mode: 'overwrite',
+    });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/backup/import');
-    expect(captured[0]?.body).toEqual({ document, sections: ['presets', 'manifest'] });
+    expect(captured[0]?.body).toEqual({
+      document,
+      sections: ['presets', 'manifest'],
+      mode: 'overwrite',
+    });
     expect(out.ok).toBe(true);
     expect(out.sections.presets?.created).toBe(1);
     expect(out.sections.manifest?.fanout?.mode).toBe('local-only');
@@ -129,6 +137,7 @@ describe('backup client transport', () => {
     const out = await client.importBackup({
       document: { version: 1, created_at: 'now', sections: { env: {} } },
       sections: ['env'],
+      mode: 'skip',
     });
     expect(out.ok).toBe(false);
     expect(out.sections.env?.fanout).toBeNull();
@@ -160,7 +169,11 @@ describe('backup client transport', () => {
         },
       }),
     );
-    const out = await client.importBackup({ document: {}, sections: ['access_control'] });
+    const out = await client.importBackup({
+      document: {},
+      sections: ['access_control'],
+      mode: 'skip',
+    });
     expect(out.sections.access_control?.details).toEqual({
       skipped_existing: 2,
       new_api_keys: [
@@ -196,8 +209,8 @@ describe('backup client transport', () => {
 
   it('throws ApiSchemaError LOUDLY on a drifting import report (ok missing)', async () => {
     const { client } = harness(() => jsonResponse({ data: { sections: {} } }));
-    await expect(client.importBackup({ document: {}, sections: [] })).rejects.toBeInstanceOf(
-      ApiSchemaError,
-    );
+    await expect(
+      client.importBackup({ document: {}, sections: [], mode: 'skip' }),
+    ).rejects.toBeInstanceOf(ApiSchemaError);
   });
 });

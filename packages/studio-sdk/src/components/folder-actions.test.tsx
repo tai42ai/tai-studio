@@ -40,7 +40,7 @@ function ProjectionStatus(): ReactNode {
 
 function renderMenu(client: Partial<ApiClient>, folder: Folder = ALPHA, projection?: MeProjection) {
   const onFoldersChanged = vi.fn(() => Promise.resolve());
-  const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+  const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
   render(
     <>
       <FolderActionsMenu

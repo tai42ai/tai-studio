@@ -1,41 +1,70 @@
 /**
- * Import-map `integrity` support honesty. The byte-integrity of every
- * served Studio-plugin bundle is enforced by the browser ONLY where import-map
- * `integrity` is supported (Chrome 127+ / Firefox 138+ / Safari 18.4+); older
- * browsers ignore the entries and load unchecked. When enforcement is absent the
- * shell shows a LOUD, non-blocking warning banner rather than silently pretending
- * every byte is pinned.
- *
- * There is no dedicated platform flag for "import-map integrity is enforced", so
- * this is a capability probe: import-map `integrity` shipped together with — or
- * strictly after — `HTMLScriptElement.supports('importmap')` on every baseline
- * browser, so a browser that cannot report import-map support definitionally
- * cannot enforce integrity. The probe is injectable so the unit test can drive the
- * unsupported path.
+ * Whether the browser enforces import-map `integrity`, the check that holds every served
+ * Studio-plugin bundle to its manifest hash. A browser that lacks it ignores the entries and
+ * loads unchecked, and no platform flag tells it apart: support for import maps came years
+ * before support for their `integrity`. So the browser is tried, and where the check does not
+ * hold the shell shows a LOUD, non-blocking warning banner.
  */
 import { AlertTriangleIcon } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-interface ScriptSupport {
-  supports?: (type: string) => boolean;
-}
+/** The Studio's own file the frame loads: it imports nothing, so it needs no map to run. */
+const PROBED_FILE = '/vendor/react.js';
+
+/** A well-formed hash no file has: a browser skips a malformed one and loads the file. */
+const WRONG_HASH = `sha384-${'A'.repeat(64)}`;
 
 /**
- * True when the running browser enforces import-map `integrity`. Defaults to
- * probing the real `HTMLScriptElement`; tests pass a stub to force either path.
+ * Try the check in a blank frame, which has an import map of its own under the page's content
+ * policy: its map gives one of the Studio's files a wrong hash, and the file is loaded by an
+ * address the map does not name and by the one it does. The check holds only when the first
+ * arrives and the second is refused. `onAnswer` is told once both loads have ended; the
+ * returned function drops the frame.
  */
-export function importMapIntegrityEnforced(
-  scriptCtor: ScriptSupport | undefined = typeof HTMLScriptElement === 'undefined'
-    ? undefined
-    : HTMLScriptElement,
-): boolean {
-  const supports = scriptCtor?.supports;
-  if (typeof supports !== 'function') return false;
-  try {
-    return supports.call(scriptCtor, 'importmap');
-  } catch {
-    return false;
-  }
+export function probeImportMapIntegrity(onAnswer: (enforced: boolean) => void): () => void {
+  const named = `${window.location.origin}${PROBED_FILE}`;
+  const unnamed = `${named}?unnamed`;
+  const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce;
+
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  frame.dataset.testid = 'integrity-probe';
+
+  const run = async (): Promise<void> => {
+    const page = frame.contentDocument;
+    if (page === null) throw new Error('the integrity probe has no document of its own');
+    const script = (type: string): HTMLScriptElement => {
+      const element = page.createElement('script');
+      element.type = type;
+      if (nonce !== undefined) element.nonce = nonce;
+      return element;
+    };
+    const arrives = (src: string): Promise<boolean> =>
+      new Promise((resolve) => {
+        const element = script('module');
+        element.src = src;
+        element.addEventListener('load', () => {
+          resolve(true);
+        });
+        element.addEventListener('error', () => {
+          resolve(false);
+        });
+        page.head.append(element);
+      });
+
+    const map = script('importmap');
+    map.text = JSON.stringify({ integrity: { [named]: WRONG_HASH } });
+    page.head.append(map);
+    const [plain, wronglyHashed] = await Promise.all([arrives(unnamed), arrives(named)]);
+    onAnswer(plain && !wronglyHashed);
+    frame.remove();
+  };
+  // Some browsers replace a new frame's document until its load event.
+  frame.addEventListener('load', () => void run(), { once: true });
+  document.body.append(frame);
+  return () => {
+    frame.remove();
+  };
 }
 
 /**

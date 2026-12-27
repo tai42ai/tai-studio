@@ -69,6 +69,13 @@ describe('rowValueJq — the per-row "show jq"', () => {
     });
   });
 
+  it('rejects a literal with a number that cannot be held exactly, naming it', () => {
+    expect(rowValueJq({ kind: 'literal', json: '{"id": 123456789012345678}' })).toEqual({
+      ok: false,
+      error: 'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+    });
+  });
+
   it('passes a jq expression through and rejects an empty one', () => {
     expect(rowValueJq({ kind: 'jq', expr: '.total + 1' })).toEqual({
       ok: true,
@@ -214,6 +221,13 @@ describe('parseAdapter — the round-trip parse(generate(rows)) === rows', () =>
       expect(parseAdapter(compiled.jq)).toEqual(rows);
     });
   }
+
+  it('keeps a stored number that cannot be held exactly as the jq it is', () => {
+    const jq = '{ id: (123456789012345678) }';
+    const rows = parseAdapter(jq);
+    expect(rows).toEqual([{ target: 'id', source: { kind: 'jq', expr: '123456789012345678' } }]);
+    expect(compileAdapter(rows ?? [])).toEqual({ ok: true, jq });
+  });
 
   it('recovers the empty object as no rows', () => {
     expect(parseAdapter('{}')).toEqual([]);

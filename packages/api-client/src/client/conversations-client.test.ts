@@ -138,6 +138,18 @@ describe('conversation routes transport', () => {
     expect(out.items[0]?.reply_texts).toBeNull();
   });
 
+  it('reads a fixed reply as its texts per language, and refuses one that is a bare text', async () => {
+    const texts = { ...route, reply_texts: { error: { en: 'Sorry.', de: 'Entschuldigung.' } } };
+    const { client } = harness(() => jsonResponse({ data: { items: [texts], total: 1 } }));
+    const out = await client.listConversationRoutes();
+    expect(out.items[0]?.reply_texts?.error).toEqual({ en: 'Sorry.', de: 'Entschuldigung.' });
+    expect(out.items[0]?.reply_texts?.slow_down).toBeNull();
+
+    const bare = { ...route, reply_texts: { error: 'Sorry.' } };
+    const refusing = harness(() => jsonResponse({ data: { items: [bare], total: 1 } }));
+    await expect(refusing.client.listConversationRoutes()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
   it('defaults the overlap policy a stub omits, and parses a supplied one', async () => {
     const custom = { ...route, overlap: { running: 'cancel', deliver: 'all', settle_seconds: 5 } };
     const { client } = harness(() => jsonResponse({ data: { items: [route, custom], total: 2 } }));

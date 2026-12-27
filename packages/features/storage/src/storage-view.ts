@@ -25,7 +25,7 @@ export const emptyStatesOf = (canUpload: boolean): ExplorerEmptyStates => ({
   },
   noMatch: {
     title: 'No matching resources',
-    description: 'No id contains the filter text.',
+    description: 'No id in the open directory contains the filter text.',
   },
 });
 

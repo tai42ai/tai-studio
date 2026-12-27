@@ -11,6 +11,9 @@ export function parentPrefix(id: string): string | null {
   return cut === -1 ? null : id.slice(0, cut);
 }
 
+/** Whether the object `id` is filed under the directory `dir`, at any depth. */
+export const liesUnder = (id: string, dir: string): boolean => id.startsWith(`${dir}/`);
+
 /**
  * The folder tree implied by `ids`: each ancestor prefix becomes a {@link Folder}
  * (`id` = the prefix, `name` = its final segment, `parentId` = the parent prefix).

@@ -4,7 +4,7 @@
  * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
-import type { useOpenDialog, WriteLineEnds } from '@tai42/studio-sdk';
+import type { OwedEnd, useOpenDialog, WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
@@ -26,6 +26,7 @@ export function OpenPresetDialog({
   preset,
   overlay,
   lineEnds,
+  onOwed,
   onRenamed,
   onDeleted,
 }: {
@@ -34,6 +35,8 @@ export function OpenPresetDialog({
   /** The preset's overlay row and the FULL folder tree its folder picker offers. */
   readonly overlay: PresetOverlay;
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a saved version that landed with its cascades owed. */
+  readonly onOwed: OwedEnd;
   readonly onRenamed: (newName: string) => void;
   readonly onDeleted: () => void;
 }): ReactNode {
@@ -85,7 +88,16 @@ export function OpenPresetDialog({
         />
       );
     case 'save':
-      return <SaveVersionDialog key={key} detail={preset} onClose={close} onFailed={onFailed} />;
+      return (
+        <SaveVersionDialog
+          key={key}
+          detail={preset}
+          onClose={close}
+          onFailed={onFailed}
+          onNoted={lineEnds.noted}
+          onOwed={onOwed}
+        />
+      );
     case 'share':
       return <PresetShareDialog key={key} preset={preset} onFailed={onFailed} onClose={close} />;
   }

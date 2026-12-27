@@ -32,6 +32,7 @@ export function InboxList({
   onCancel,
   hasNextPage,
   loadMoreFailed,
+  isFetching,
   isFetchingNextPage,
   onLoadMore,
 }: {
@@ -39,6 +40,8 @@ export function InboxList({
   readonly onCancel: (interaction: StreamInteraction) => void;
   readonly hasNextPage: boolean;
   readonly loadMoreFailed: boolean;
+  /** Any read of the list is in flight. A next page asked for then would replace that read. */
+  readonly isFetching: boolean;
   readonly isFetchingNextPage: boolean;
   readonly onLoadMore: () => void;
 }): ReactNode {
@@ -55,11 +58,7 @@ export function InboxList({
               <Badge variant="warning">Could not load more questions. Try again.</Badge>
             </div>
           ) : null}
-          <Button
-            onClick={onLoadMore}
-            disabled={isFetchingNextPage}
-            data-testid="interactions-load-more"
-          >
+          <Button onClick={onLoadMore} disabled={isFetching} data-testid="interactions-load-more">
             {isFetchingNextPage ? 'Loading…' : 'Load more'}
           </Button>
         </div>

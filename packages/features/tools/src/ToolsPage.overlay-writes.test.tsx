@@ -10,7 +10,7 @@
 import { ApiError, type ToolMetaOverlay } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
 import { __resetContributions } from '@tai42/studio-sdk/testing';
-import { heldWrite } from '@tai42/test-support';
+import { heldWrite, settleReads } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -127,6 +127,36 @@ describe('ToolsPage — a failed overlay save shows its error', () => {
     await user.click(screen.getByRole('button', { name: 'Edit tool echo' }));
     await screen.findByText('Edit echo');
     expect(screen.queryByText(/database exploded/)).toBeNull();
+  });
+});
+
+describe('ToolsPage — the edit dialog after a save', () => {
+  it('closes once the saved values are read again, and opens next on them', async () => {
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    const reread = heldWrite();
+    const listToolMeta = vi
+      .fn()
+      .mockResolvedValueOnce(FILED_OVERLAY)
+      .mockImplementation(reread.write);
+    renderWithProviders(<ToolsPage search={{}} />, {
+      client: client({ listToolMeta }),
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Edit tool echo' }));
+    await user.clear(screen.getByLabelText('Display name'));
+    await user.type(screen.getByLabelText('Display name'), 'Say it back');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await settleReads();
+    expect(screen.getByText('Edit echo')).toBeInTheDocument();
+
+    await reread.land({
+      ...FILED_OVERLAY,
+      meta: FILED_OVERLAY.meta.map((row) => ({ ...row, display_name: 'Say it back' })),
+    });
+    expect(screen.queryByText('Edit echo')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit tool echo' }));
+    expect(screen.getByLabelText('Display name')).toHaveValue('Say it back');
+    expect(listToolMeta).toHaveBeenCalledTimes(2);
   });
 });
 

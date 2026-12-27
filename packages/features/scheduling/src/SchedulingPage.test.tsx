@@ -145,6 +145,28 @@ describe('SchedulingPage — table', () => {
     });
   });
 
+  it('reads the server time again with the list on Refresh, and says it is of the last refresh', async () => {
+    const user = userEvent.setup({ delay: null });
+    const listSchedules = vi.fn().mockResolvedValue([]);
+    const client = makeClient({
+      listSchedules,
+      getServerDateTime: vi
+        .fn()
+        .mockResolvedValueOnce({ utc: { date: '2026-07-05', time: '12:00:00' } })
+        .mockResolvedValue({ utc: { date: '2026-07-05', time: '12:07:30' } }),
+    });
+    renderWithProviders(<SchedulingPage search={{}} />, { client });
+    const time = await screen.findByText('2026-07-05 12:00:00');
+    expect(time.parentElement).toHaveTextContent(
+      'Server time (UTC) at the last refresh: 2026-07-05 12:00:00',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByText('2026-07-05 12:07:30')).toBeInTheDocument();
+    expect(listSchedules).toHaveBeenCalledTimes(2);
+  });
+
   it('shows a "server time unavailable" note when the datetime tool 501s', async () => {
     const client = makeClient({
       listSchedules: vi.fn().mockResolvedValue([]),

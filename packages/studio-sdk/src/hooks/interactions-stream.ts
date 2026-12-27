@@ -24,94 +24,88 @@ const ANSWERED_CAP = 200;
  * adds (kept whether or not the base already lists them, so a fresher add wins),
  * the answered stamps (wall-clock ms, for the aging sweep), and the tombstones for
  * ids removed on the tail OR aged out of the answered window (a tombstone stops a
- * still-stale seed from re-showing a gone card; ids are never reused). `addEpoch`
- * and `goneEpoch` carry the resync epoch current when an add / a first terminal frame
- * arrived, so the count applies an add (or subtracts a terminal) only while it is not
- * yet folded into the refetched `total`; the merge and the aging sweep ignore them.
+ * still-stale seed from re-showing a gone card; ids are never reused).
+ *
+ * `doubted` holds the pending adds that may have ended in a gap whose events are lost, each
+ * with the moment from which a read of the list tells: one begun earlier may still list a
+ * question that ended, or lack one that stands.
  */
 export interface LiveOverlay {
   readonly adds: Map<string, Interaction>;
-  readonly addEpoch: Map<string, number>;
   readonly answeredAt: Map<string, number>;
   readonly removed: Set<string>;
-  readonly goneEpoch: Map<string, number>;
+  readonly doubted: Map<string, number>;
 }
 
 export function emptyOverlay(): LiveOverlay {
-  return {
-    adds: new Map(),
-    addEpoch: new Map(),
-    answeredAt: new Map(),
-    removed: new Set(),
-    goneEpoch: new Map(),
-  };
+  return { adds: new Map(), answeredAt: new Map(), removed: new Set(), doubted: new Map() };
 }
 
 /** Record an `interaction.add`: a live add overwrites any prior copy in place. */
-export function overlayApplyAdd(
-  overlay: LiveOverlay,
-  interaction: Interaction,
-  epoch: number,
-): void {
+export function overlayApplyAdd(overlay: LiveOverlay, interaction: Interaction): void {
   overlay.adds.set(interaction.interaction_id, interaction);
-  overlay.addEpoch.set(interaction.interaction_id, epoch);
+  overlay.doubted.delete(interaction.interaction_id);
 }
 
 /**
- * Record an `interaction.answered`. The answered time and terminal epoch are
- * stamped on the FIRST answered frame only (a redelivery keeps the original stamp,
- * so the retention window is not extended and a later terminal never re-dates it
- * into a fresher resync). A seed-origin card is promoted into the overlay so it
- * lingers uniformly with a live-add card, since the paged base never carries
- * answered items and a refetch would otherwise drop it before its window elapses.
+ * Record an `interaction.answered`. The answered time is stamped on the FIRST answered
+ * frame only, so a redelivery does not extend the retention window. A seed-origin card is
+ * promoted into the overlay so it lingers uniformly with a live-add card, since the paged
+ * base never carries answered items and a refetch would otherwise drop it before its
+ * window elapses.
  */
 export function overlayApplyAnswered(
   overlay: LiveOverlay,
   id: string,
-  epoch: number,
   seed: readonly Interaction[],
 ): void {
   if (!overlay.answeredAt.has(id)) overlay.answeredAt.set(id, Date.now());
-  if (!overlay.goneEpoch.has(id)) overlay.goneEpoch.set(id, epoch);
+  overlay.doubted.delete(id);
   if (!overlay.adds.has(id)) {
     const seeded = seed.find((item) => item.interaction_id === id);
-    if (seeded !== undefined) {
-      overlay.adds.set(id, seeded);
-      overlay.addEpoch.set(id, epoch);
-    }
+    if (seeded !== undefined) overlay.adds.set(id, seeded);
   }
 }
 
-/** Record an `interaction.removed`: tombstone the id and stamp its first terminal epoch. */
-export function overlayApplyRemoved(overlay: LiveOverlay, id: string, epoch: number): void {
+/** Record an `interaction.removed`: tombstone the id. */
+export function overlayApplyRemoved(overlay: LiveOverlay, id: string): void {
   overlay.adds.delete(id);
-  overlay.addEpoch.delete(id);
   overlay.answeredAt.delete(id);
+  overlay.doubted.delete(id);
   overlay.removed.add(id);
-  if (!overlay.goneEpoch.has(id)) overlay.goneEpoch.set(id, epoch);
+}
+
+/** Events were lost up to `since`: every live add still pending may have ended unseen. */
+export function overlayDoubtPending(overlay: LiveOverlay, since: number): void {
+  for (const id of overlay.adds.keys()) {
+    if (!overlay.answeredAt.has(id)) overlay.doubted.set(id, since);
+  }
+}
+
+/** Fold in a list whose read began at `readAt`: it alone says which doubted adds still stand. */
+export function overlayApplyList(overlay: LiveOverlay, readAt: number): void {
+  for (const [id, since] of overlay.doubted) {
+    if (readAt < since) continue;
+    overlay.doubted.delete(id);
+    overlay.adds.delete(id);
+  }
 }
 
 /**
  * Age answered cards out (the server sends no removal for them): tombstone any past
  * the retention window, then — as a flood backstop — the oldest beyond the count
  * cap. A tombstone (not a bare delete) so a still-stale seed cannot resurrect a card
- * the client has retired; the id keeps its original `goneEpoch` so moving
- * answered→removed never re-dates it into a fresher resync.
+ * the client has retired.
  */
 export function sweepAnswered(overlay: LiveOverlay): void {
   const now = Date.now();
-  const retire = (id: string) => {
-    overlay.answeredAt.delete(id);
-    overlay.adds.delete(id);
-    overlay.addEpoch.delete(id);
-    overlay.removed.add(id);
-  };
   for (const [id, at] of overlay.answeredAt) {
-    if (now - at >= ANSWERED_RETENTION_MS) retire(id);
+    if (now - at >= ANSWERED_RETENTION_MS) overlayApplyRemoved(overlay, id);
   }
   if (overlay.answeredAt.size > ANSWERED_CAP) {
     const oldest = [...overlay.answeredAt.entries()].sort((a, b) => a[1] - b[1]);
-    for (const [id] of oldest.slice(0, oldest.length - ANSWERED_CAP)) retire(id);
+    for (const [id] of oldest.slice(0, oldest.length - ANSWERED_CAP))
+      overlayApplyRemoved(overlay, id);
   }
 }
 
@@ -129,36 +123,27 @@ export function merge(seed: readonly Interaction[], live: LiveOverlay): StreamIn
   return Array.from(out.values());
 }
 
+/** Whether the seed is the whole pending set, no page of it left to load. */
+export function everyPageLoaded(seed: readonly Interaction[], total: number): boolean {
+  return seed.length >= total;
+}
+
 /**
- * The live pending tally: the door's `total` for the seed, plus live adds whose id
- * is absent from the seed AND stamped at or after `countEpoch` (a new question not
- * yet folded into `total`), minus one for every terminal id — answered OR removed —
- * stamped at or after `countEpoch`, deduped per id so an id counts once however many
- * terminal frames it drew. `countEpoch` is the epoch of the last resync whose refetch
- * LANDED (a failed refetch never advances it): a delta stamped before it is already
- * reflected in the fresh `total`, so it is NOT applied again — this is what stops a
- * resync from re-subtracting a terminal it already dropped from `total`, while a
- * failed refetch keeps the prior-epoch deltas applying against the prior total. One
- * residual race remains: a frame arriving while a refetch is in flight may already be
- * reflected in that refetch's `total`, so the raw tally can transiently dip below zero
- * until the next resync reconciles. A pending tally below zero is meaningless, so the
- * published count clamps at 0; the clamp covers only the negative symptom (a transient
- * positive under-count reconciles on the next resync, not here).
+ * The live pending tally. With every page loaded it is the pending questions of the
+ * published list. Otherwise it is the `total` less the questions of the seed that the tail
+ * has ended: the seed holds them as pending, so the total counts them. An event for a
+ * question the seed does not hold moves nothing here, since nothing tells whether the total
+ * already reflects it; the list read again does.
  */
 export function pendingCount(
+  published: readonly StreamInteraction[],
   seed: readonly Interaction[],
   total: number,
   live: LiveOverlay,
-  countEpoch: number,
 ): number {
-  const seedIds = new Set(seed.map((item) => item.interaction_id));
-  let count = total;
-  for (const id of live.adds.keys()) {
-    if (!seedIds.has(id) && (live.addEpoch.get(id) ?? 0) >= countEpoch) count += 1;
-  }
-  const gone = new Set<string>([...live.answeredAt.keys(), ...live.removed]);
-  for (const id of gone) {
-    if ((live.goneEpoch.get(id) ?? 0) >= countEpoch) count -= 1;
-  }
-  return Math.max(count, 0);
+  if (everyPageLoaded(seed, total)) return published.filter((item) => !item.answered).length;
+  const ended = seed.filter(
+    ({ interaction_id: id }) => live.answeredAt.has(id) || live.removed.has(id),
+  );
+  return total - ended.length;
 }

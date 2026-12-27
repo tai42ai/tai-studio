@@ -820,6 +820,20 @@ describe('the tail', () => {
     expect(region.scrollTop).toBe(50);
   });
 
+  it('is followed again where a resize leaves the reader at it, with no scroll', () => {
+    const { container, show } = renderTimeline(log);
+    const { region, grow, scrollTo } = laidOut(container);
+    scrollTo(0);
+    grow(90);
+    act(() => {
+      flushResizeObserversFor(present(region.lastElementChild));
+    });
+    expect(screen.queryByRole('button', jump)).not.toBeInTheDocument();
+    grow(500);
+    show([...log, ...log]);
+    expect(region.scrollTop).toBe(500);
+  });
+
   it('stays in view when the rows above it take their height', () => {
     const { container } = renderTimeline(log);
     const { region, grow } = laidOut(container);

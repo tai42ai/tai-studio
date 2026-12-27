@@ -42,9 +42,8 @@ describe('InteractionsBadge — floating count', () => {
   });
 
   it('stays live: a live interaction.add bumps the count WITHOUT a refetch', async () => {
-    // The badge count is derived: the door total (1) plus the overlay delta. A live
-    // add for a new id raises it to 2 from the overlay alone — no refetch of the
-    // paged base is triggered by the delta.
+    // Every question is loaded, so a live add for a new id raises the count from the
+    // overlay alone — no refetch of the paged base is triggered by the delta.
     const listInteractions = vi
       .fn()
       .mockResolvedValue(interactionsPage([pendingItem('a')], { total: 1 }));
@@ -73,14 +72,13 @@ describe('InteractionsBadge — floating count', () => {
     // seed [a] with total 2 (one more pending on an unloaded page). Removing `a` drops
     // the count to 1 through the overlay. The reconnect refetches the base to total 1
     // (a is gone server-side); the persisted removal must NOT be subtracted from the
-    // fresh total a second time — epoch reconciliation holds the badge at 1, never a
-    // stale 0 (which would wrongly hide the badge). Pin the jitter to 0 for an
-    // immediate reconnect.
+    // fresh total a second time: the badge holds at 1, never a stale 0 (which would
+    // wrongly hide the badge). Pin the jitter to 0 for an immediate reconnect.
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
     try {
       // All fetches before the swap return total 2; the reconnect's resync (after the
       // swap) returns the reduced total 1.
-      let page = interactionsPage([pendingItem('a')], { total: 2 });
+      let page = interactionsPage([pendingItem('a')], { total: 2, next_cursor: 'c1' });
       const listInteractions = vi.fn(() => Promise.resolve(page));
       const first = makeChannel();
       const reconnect = makeChannel();
@@ -104,13 +102,13 @@ describe('InteractionsBadge — floating count', () => {
       });
 
       // The connection drops → the reconnect refetches the base to the reduced total 1.
-      page = interactionsPage([], { total: 1 });
+      page = interactionsPage([], { total: 1, next_cursor: 'c1' });
       await act(async () => {
         first.close();
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
-      // The badge holds at 1, not a stale 0 — the removal is reconciled by epoch, so it
-      // is not re-subtracted from the fresh total.
+      // The badge holds at 1, not a stale 0: the removal is not re-subtracted from the
+      // fresh total.
       await waitFor(() => {
         expect(screen.getByTestId('interactions-badge')).toHaveTextContent('1');
       });
@@ -153,6 +151,9 @@ describe('InteractionsBadge — floating count', () => {
         },
         { timeout: 5000 },
       );
+      expect(screen.getByRole('link')).toHaveAccessibleName(
+        'Interactions list failed to refresh (last known: 1 pending question)',
+      );
     } finally {
       randomSpy.mockRestore();
     }
@@ -161,9 +162,8 @@ describe('InteractionsBadge — floating count', () => {
   it('holds the count after a removal when the reconnect refetch fails, then reconciles when it recovers', async () => {
     // Initial load: total 2 with one seeded card. Removing the seeded id drops the
     // badge to 1 via the overlay. The reconnect resyncs the base and the list door
-    // 500s: the count must HOLD at 1 (the failed refetch does not advance the epoch, so
-    // the prior-epoch removal keeps subtracting against the unchanged total) while the
-    // badge degrades — never the stale 2 that swallowing the refetch error would leave.
+    // 500s: the count must HOLD at 1 (the removal keeps subtracting against the unchanged
+    // total) while the badge degrades — never the stale 2 that swallowing the refetch error would leave.
     // A further reconnect resyncs successfully to the reduced total 1: still 1, healthy.
     // Pin the reconnect jitter to 0 for an immediate reconnect.
     const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0);
@@ -175,8 +175,8 @@ describe('InteractionsBadge — floating count', () => {
         }
         return Promise.resolve(
           phase === 'ok2'
-            ? interactionsPage([pendingItem('a')], { total: 2 })
-            : interactionsPage([], { total: 1 }),
+            ? interactionsPage([pendingItem('a')], { total: 2, next_cursor: 'c1' })
+            : interactionsPage([], { total: 1, next_cursor: 'c1' }),
         );
       });
       const first = makeChannel();
@@ -324,5 +324,31 @@ describe('InteractionsBadge — navigation + degraded state', () => {
     );
     // WCAG 1.4.1: the outage is marked by an icon, not the warning tint alone.
     expect(badge.querySelector('svg')).not.toBeNull();
+  });
+
+  it('warns when the first read of the list fails, with and without live questions', async () => {
+    const channel = makeChannel();
+    const client = stubClient({
+      channel,
+      listInteractions: vi.fn().mockRejectedValue(new Error('list door down')),
+    });
+    renderWithProviders(<InteractionsBadge />, { client });
+    await settle();
+
+    const badge = screen.getByTestId('interactions-badge');
+    expect(badge).toHaveAttribute('data-degraded', 'true');
+    expect(within(badge).getByRole('link')).toHaveAccessibleName(
+      'Interactions list failed to load (known so far: 0 pending questions)',
+    );
+
+    await emitFrame(
+      channel,
+      'interaction.add',
+      interactionJson({ interaction_id: 'b', format: 'text' }),
+    );
+    expect(badge).toHaveAttribute('data-degraded', 'true');
+    expect(within(badge).getByRole('link')).toHaveAccessibleName(
+      'Interactions list failed to load (known so far: 1 pending question)',
+    );
   });
 });

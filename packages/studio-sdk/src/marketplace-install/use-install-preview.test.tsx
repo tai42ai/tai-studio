@@ -1,9 +1,8 @@
 /**
- * The install-preview state machine: idle on a `null` request, loading → ready or
+ * The install-preview state machine: loading → ready or
  * failed, the last ready preview kept while a re-preview loads, the in-flight request
  * aborted when the request changes and on unmount, a late reply of an aborted request
- * ignored, `refetch` re-asking the same request, and a store-off refusal surfacing as
- * the failure with its muted note.
+ * ignored, and a store-off refusal surfacing as the failure with its muted note.
  */
 import type { ApiClient, MarketplaceInstallPreview } from '@tai42/api-client';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
@@ -25,7 +24,7 @@ function wrapperFor(previewMarketplaceInstall: PreviewCall) {
   };
 }
 
-function renderPreview(call: PreviewCall, request: InstallPreviewRequest | null) {
+function renderPreview(call: PreviewCall, request: InstallPreviewRequest) {
   return renderHook(({ req }) => useInstallPreview(req), {
     wrapper: wrapperFor(call),
     initialProps: { req: request },
@@ -35,13 +34,6 @@ function renderPreview(call: PreviewCall, request: InstallPreviewRequest | null)
 const BASE: InstallPreviewRequest = { ref: 'acme/relay', version: '1.0.0' };
 
 describe('useInstallPreview', () => {
-  it('stays idle and calls nothing on a null request', () => {
-    const call = vi.fn();
-    const { result } = renderPreview(call, null);
-    expect(result.current.state).toEqual({ status: 'loading', previous: null });
-    expect(call).not.toHaveBeenCalled();
-  });
-
   it('loads, then lands ready with the preview, sending the request and a signal', async () => {
     const preview = previewFixture();
     const call = vi.fn().mockResolvedValue(preview);
@@ -104,6 +96,29 @@ describe('useInstallPreview', () => {
     expect(result.current.state).toEqual({ status: 'ready', preview: next });
   });
 
+  it('never reads ready for a request its preview does not answer', async () => {
+    const readings: [string | null | undefined, string][] = [];
+    const client = {
+      previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
+    } as unknown as ApiClient;
+    const { rerender } = renderHook(
+      ({ req }) => {
+        const { state } = useInstallPreview(req);
+        readings.push([req.version, state.status]);
+        return state;
+      },
+      {
+        wrapper: ({ children }) => <ApiProvider value={client}>{children}</ApiProvider>,
+        initialProps: { req: BASE },
+      },
+    );
+    await waitFor(() => {
+      expect(readings.at(-1)).toEqual(['1.0.0', 'ready']);
+    });
+    rerender({ req: { ...BASE, version: '2.0.0' } });
+    expect(readings.find(([version]) => version === '2.0.0')).toEqual(['2.0.0', 'loading']);
+  });
+
   it('ignores the late reply of an aborted request', async () => {
     const stale = deferred<MarketplaceInstallPreview>();
     const fresh = previewFixture({ version: '2.0.0' });
@@ -144,23 +159,6 @@ describe('useInstallPreview', () => {
     expect(seen?.aborted).toBe(false);
     unmount();
     expect(seen?.aborted).toBe(true);
-  });
-
-  it('re-asks the same request on refetch', async () => {
-    const failure = new Error('boom: preview');
-    const preview = previewFixture();
-    const call = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(preview);
-    const { result } = renderPreview(call, BASE);
-    await waitFor(() => {
-      expect(result.current.state.status).toBe('failed');
-    });
-    act(() => {
-      result.current.refetch();
-    });
-    await waitFor(() => {
-      expect(result.current.state).toEqual({ status: 'ready', preview });
-    });
-    expect(call).toHaveBeenCalledTimes(2);
   });
 
   it('surfaces a store-off refusal as the failure, rendered as the muted note', async () => {

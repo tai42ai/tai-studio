@@ -170,6 +170,32 @@ describe('SubjectSection', () => {
     expect(screen.getByText(SECTION_COPY.subjectKeyDescription)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(SUBJECT_INCOMPLETE_MESSAGE);
   });
+
+  it('shows the error while collapsed, and once when the section opens', () => {
+    const section = (open: boolean) => (
+      <SubjectSection
+        open={open}
+        onToggle={vi.fn()}
+        target=""
+        onTargetChange={vi.fn()}
+        kind="person"
+        onKindChange={vi.fn()}
+        subjectKey=""
+        onKeyChange={vi.fn()}
+        error={SUBJECT_INCOMPLETE_MESSAGE}
+        targets={listedTargets([])}
+        {...SECTION_COPY}
+      />
+    );
+    const { rerender } = render(section(false));
+    expect(screen.getByRole('alert')).toHaveTextContent(SUBJECT_INCOMPLETE_MESSAGE);
+    expect(screen.queryByLabelText('Subject kind')).toBeNull();
+
+    rerender(section(true));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByLabelText('Subject kind')).toHaveValue('person');
+  });
+
   it('searches the targets and reports the one chosen', async () => {
     const user = userEvent.setup({ delay: null });
     const onTargetChange = vi.fn();

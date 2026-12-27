@@ -70,6 +70,45 @@ describe('StatesList', () => {
     expect(screen.getByTestId('state-row-profile')).toBeInTheDocument();
   });
 
+  it('Refresh reads the list and every count on screen again', async () => {
+    const user = userEvent.setup({ delay: null });
+    const consumer = { kind: 'hook', name: 'h1', detail: null, link: null, unavailable: null };
+    const attached = { template: 'notes', path: [], parameters: {}, declarations: {} };
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
+      client: listClient([], {
+        listStates: vi
+          .fn()
+          .mockResolvedValueOnce([stateRow()])
+          .mockResolvedValue([stateRow({ subject_kinds: ['team'] })]),
+        getStateStats: vi
+          .fn()
+          .mockResolvedValueOnce({ records: 4 })
+          .mockResolvedValue({ records: 41 }),
+        listStateAttachments: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValue([attached, attached]),
+        stateConsumers: vi
+          .fn()
+          .mockResolvedValueOnce([consumer])
+          .mockResolvedValue([consumer, consumer, consumer]),
+      }),
+    });
+    const row = await screen.findByTestId('state-row-profile');
+    const cells = (): (string | null)[] =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(1, 5)
+        .map((cell) => cell.textContent);
+    await waitFor(() => {
+      expect(cells()).toEqual(['personthread', '4', '0', '1']);
+    });
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => {
+      expect(cells()).toEqual(['team', '41', '2', '3']);
+    });
+  });
+
   it('renders every column, with person as a primary badge and the lazy consumers count', async () => {
     renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()]),
@@ -406,6 +445,8 @@ describe('StatesList', () => {
           client: listClient([], {
             listStates: vi
               .fn()
+              // The page's read, then the dialog's; the state is listed once it is declared.
+              .mockResolvedValueOnce([stateRow()])
               .mockResolvedValueOnce([stateRow()])
               .mockResolvedValue([stateRow(), stateRow({ name: 'newone' })]),
             putState,

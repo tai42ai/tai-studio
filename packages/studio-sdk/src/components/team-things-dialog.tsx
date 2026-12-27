@@ -14,12 +14,13 @@
  * query client and hands them in; the three acts are the dialog's own over the API client.
  */
 import type { TeamThing, TeamThingPage } from '@tai42/api-client';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
 import { useOpenDialog } from '../hooks/useOpenDialog';
+import { useOwedCompletion } from '../hooks/useOwedCompletion';
 import { useWriteLine, type WriteLineEnds } from '../hooks/useWriteLine';
 import { ActionMenu } from './action-menu';
 import { Badge } from './badge';
@@ -139,7 +140,7 @@ export function TeamThingsDialog({
   const acts = useOpenDialog<ActiveAct>();
   const { dialog: active } = acts;
   const { ends, line: refusalLine } = useWriteLine(null);
-  const [owed, setOwed] = useState<string | null>(null);
+  const { say: sayOwed, line: owedLine } = useOwedCompletion();
 
   const runAct = async ({ act: which, row }: ActiveAct, to: string): Promise<void> => {
     let completion: string | null = null;
@@ -158,12 +159,8 @@ export function TeamThingsDialog({
     }
     const reread = view.refetch();
     if (completion === null) return;
-    const text = completion;
-    // Said once the re-read has settled, so beside the rows as they stand after the act.
-    const say = (): void => {
-      setOwed(text);
-    };
-    void reread.then(say, say);
+    // A failed re-read is the view's own line, and the text is said beside the rows it left.
+    sayOwed(completion, Promise.allSettled([reread]));
   };
 
   let body: ReactNode;
@@ -214,12 +211,7 @@ export function TeamThingsDialog({
         <ErrorState message={errorMessage(view.error)} onRetry={() => void view.fetchNextPage()} />
       ) : null}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      <OwedCompletionLine
-        text={owed}
-        onDismiss={() => {
-          setOwed(null);
-        }}
-      />
+      <OwedCompletionLine {...owedLine} />
       <div className="tai-dialog-actions">
         <Button type="button" onClick={onClose}>
           Close

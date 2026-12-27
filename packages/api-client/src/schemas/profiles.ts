@@ -43,8 +43,8 @@ export type SettingsProfileRollback = z.infer<typeof settingsProfileRollback>;
 /**
  * `POST /api/config/profiles/{name}/diff` — the SAVED profile vs the stored env
  * (action=secret). `changed` carries real `old`/`new` values (UI masks via
- * JsonDiff); `recycle_keys`/`refused_keys` are the diff's recycle-class and
- * boundary-refused key names, called out in the UI before apply.
+ * JsonDiff); `recycle_keys` are the diff's recycle-class key names, called out in the UI
+ * before apply.
  */
 export const settingsProfileDiff = openapi.profileDiff;
 export type SettingsProfileDiff = z.infer<typeof settingsProfileDiff>;
@@ -59,8 +59,7 @@ export type SettingsProfileDiff = z.infer<typeof settingsProfileDiff>;
  * reload confirmed no moved recycle-class key, left running; `fresh` is the per-kind list of NEW ready lives observed since the pre-apply snapshot
  * (each `{name, kind, generation}`), evidence of fresh capacity and never claimed as any
  * target's successor; `refused` is `[]` on success by construction (the refused key
- * names only on a refusal), the populated refusal surfaces being the diff preview and
- * the refusal error report; `recycle_stopped` names the target a stopped recycle roll
+ * names only on a refusal), the populated refusal surface being the refusal error report; `recycle_stopped` names the target a stopped recycle roll
  * halted at, or is `null` when the roll ran to its end; `awaiting_respawn` names the
  * workers (name + keys) still awaiting a respawn after the apply — when the roll
  * converged, only the workers whose reload was refused at their epoch build, left running

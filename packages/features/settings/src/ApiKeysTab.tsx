@@ -23,6 +23,7 @@ import {
   Button,
   errorMessage,
   ErrorState,
+  type OwedEnd,
   Spinner,
   useApi,
   useCanWrite,
@@ -145,7 +146,7 @@ function OpenKeyDialog({
   readonly readOnly: boolean;
   readonly lineEnds: WriteLineEnds;
   /** Told the server's text of a principal created whose create did not finish. */
-  readonly onOwed: (text: string) => void;
+  readonly onOwed: OwedEnd;
 }): ReactNode {
   const { dialog, key } = dialogs;
   if (dialog === null) return null;
@@ -204,7 +205,7 @@ export interface ApiKeysTabProps {
   /** The page's line of a write refused once its dialog, or the mapper, is gone. */
   readonly lineEnds: WriteLineEnds;
   /** Told the server's text of a principal created whose create did not finish. */
-  readonly onOwed: (text: string) => void;
+  readonly onOwed: OwedEnd;
 }
 
 export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): ReactNode {
@@ -240,10 +241,14 @@ export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): Rea
   useRegisterRefreshableRead(scopesQuery);
   useRegisterRefreshableRead(capabilitiesQuery);
 
-  // The capabilities query is disabled (perpetually pending, never failed) without
-  // the mint grant, so it only joins the whole-tab gates with the grant. A failed re-read
+  // Without the mint grant nothing reads the capabilities, so that read joins the whole-tab
+  // gates and their Retry only with the grant. A failed re-read
   // keeps the tab, its open dialogs and their drafts; the screen's line says it.
-  if (keysQuery.isLoadingError || scopesQuery.isLoadingError || capabilitiesQuery.isLoadingError) {
+  if (
+    keysQuery.isLoadingError ||
+    scopesQuery.isLoadingError ||
+    (canWriteKeys && capabilitiesQuery.isLoadingError)
+  ) {
     const error = keysQuery.isLoadingError
       ? keysQuery.error
       : scopesQuery.isLoadingError
@@ -255,7 +260,7 @@ export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): Rea
         onRetry={() => {
           void keysQuery.refetch();
           void scopesQuery.refetch();
-          void capabilitiesQuery.refetch();
+          if (canWriteKeys) void capabilitiesQuery.refetch();
         }}
       />
     );

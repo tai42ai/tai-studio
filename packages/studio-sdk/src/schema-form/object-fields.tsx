@@ -3,13 +3,15 @@
  * property, and records the object's `shape` as expanded for every field below it
  * (see {@link ExpandedShapesContext}). Each child's edits are folded back into an immutable copy of the
  * object value; an optional `skip` omits a property (used for a union's
- * discriminator tag, which the variant picker owns).
+ * discriminator tag, which the variant picker owns). The first edit in an object the
+ * value does not hold brings the object's required fixed values, which nobody can type.
  */
 import { type ReactNode, useContext, useMemo } from 'react';
 
 import { isRecord, ownValue } from '../guards';
 import { ExpandedShapesContext } from './context';
 import { DateRangeField, dateRangePairs } from './date-range-field';
+import { requiredFixedValues } from './default-value';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
 import { useNewestValue } from './newest-value';
@@ -34,7 +36,7 @@ export function ObjectFields({
 }: {
   properties: readonly (readonly [string, JsonSchema])[];
   /** The object model's `shape`, recorded as expanded for the fields below. */
-  shape: object;
+  shape: Readonly<Record<string, JsonSchema>>;
   requiredKeys: ReadonlySet<string>;
   root: JsonSchema;
   value: unknown;
@@ -61,7 +63,9 @@ export function ObjectFields({
   const expanded = useMemo(() => new Set(above).add(shape), [above, shape]);
   const changeFor = useKeyedCallbacks<string, unknown>(
     (name, next) => {
-      newest.emit(setKey(objectOf(newest.read()), name, next));
+      const held = newest.read();
+      const base = isRecord(held) ? held : requiredFixedValues(shape, requiredKeys, root);
+      newest.emit(setKey(base, name, next));
     },
     properties.map(([name]) => name),
   );

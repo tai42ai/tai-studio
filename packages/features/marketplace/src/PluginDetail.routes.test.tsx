@@ -267,6 +267,7 @@ describe('PluginDetail — route surface and mounting', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/toolbox',
+        version: '1.2.0',
         route_mounts: { web: 'channels/web' },
         accept_public_routes: false,
       });
@@ -287,6 +288,18 @@ describe('PluginDetail — route surface and mounting', () => {
       advisories: [],
       routes: [],
     });
+    // The server answers an update preview at the stored base.
+    const mounted = previewFixture({
+      version: '2.0.0',
+      items: previewFixture().items.map((item) => ({
+        ...item,
+        base: 'channels/relay-2',
+        routes: item.routes.map((route) => ({
+          ...route,
+          full_path: `/api/channels/relay-2${route.path}`,
+        })),
+      })),
+    });
     const client: StubApiClient = {
       ...reads(routeDetail(), [
         // Installed at a NON-default base — the picture the reset bug corrupted.
@@ -296,7 +309,7 @@ describe('PluginDetail — route surface and mounting', () => {
           route_mounts: { web: 'channels/relay-2' },
         }),
       ]),
-      previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
+      previewMarketplaceInstall: vi.fn().mockResolvedValue(mounted),
       updateMarketplacePlugin,
     };
     renderWithProviders(
@@ -311,7 +324,8 @@ describe('PluginDetail — route surface and mounting', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Update' }));
     const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByText('/api/channels/web/inbound');
+    await within(dialog).findByText('/api/channels/relay-2/inbound');
+    expect(within(dialog).getByText(/Update tai42\/toolbox v2\.0\.0\?/)).toBeInTheDocument();
     // A base input seeds from the stored mount, not the declared default, so an
     // item installed at a non-default base shows that base on reopen.
     const baseInput = within(dialog).getByLabelText<HTMLInputElement>('web base');
@@ -324,6 +338,7 @@ describe('PluginDetail — route surface and mounting', () => {
     await waitFor(() => {
       expect(updateMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/toolbox',
+        version: '2.0.0',
         route_mounts: {},
         accept_public_routes: false,
       });
@@ -331,6 +346,36 @@ describe('PluginDetail — route surface and mounting', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Updated tai42/toolbox 2.0.0');
     });
+  });
+
+  it.each([
+    { act: 'Install', rows: [] },
+    { act: 'Update', rows: [installedRow({ update_available: true, latest: '1.2.0' })] },
+  ])('$act leaves the version to the server, not to the one published last', async (each) => {
+    const user = userEvent.setup();
+    const previewMarketplaceInstall = vi
+      .fn()
+      .mockResolvedValue(previewFixture({ version: '2.0.0' }));
+    const client: StubApiClient = { ...reads(routeDetail(), each.rows), previewMarketplaceInstall };
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
+
+    await user.click(await screen.findByRole('button', { name: each.act }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText(`${each.act} tai42/toolbox v2.0.0?`, { exact: false }),
+    ).toBeInTheDocument();
+    expect(previewMarketplaceInstall).toHaveBeenCalledWith(
+      { ref: 'tai42/toolbox', version: undefined },
+      expect.anything(),
+    );
   });
 
   it('renders an installed plugin’s routes at the ACTUAL mounted base, not the declared default', async () => {

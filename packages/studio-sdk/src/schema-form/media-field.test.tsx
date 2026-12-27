@@ -301,3 +301,57 @@ it('keeps the focus in the page once the file is removed', async () => {
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   expect(document.body).not.toHaveFocus();
 });
+
+describe('the types the file field takes', () => {
+  const schemaOf = (contentMediaType: string): JsonSchema => ({
+    type: 'object',
+    properties: { file: { type: 'string', title: 'File', format: 'data-url', contentMediaType } },
+  });
+
+  function TypeHost({ accepts, initial = {} }: { accepts: string; initial?: unknown }) {
+    const [value, setValue] = useState<unknown>(initial);
+    return (
+      <>
+        <SchemaForm schema={schemaOf(accepts)} value={value} onChange={setValue} />
+        <output data-testid="value">{JSON.stringify(value)}</output>
+      </>
+    );
+  }
+
+  const paste = (text: string): void => {
+    fireEvent.change(screen.getByLabelText('Or paste a value'), { target: { value: text } });
+  };
+
+  it('takes a file of a known type where any type is accepted', async () => {
+    // The simulated picker's own filter reads no `*/*`, which a browser does.
+    const user = userEvent.setup({ applyAccept: false });
+    render(<TypeHost accepts="*/*" />);
+    await user.upload(screen.getByLabelText('File'), image('one.png'));
+    await vi.waitFor(() => {
+      expect(emitted()).toContain('data:image/png;base64,');
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('refuses pasted data of another type and keeps the value before it', () => {
+    render(<TypeHost accepts="image/*" initial={{ file: FIRST_READ }} />);
+    paste('data:text/plain;charset=utf-8;base64,aGk=');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The pasted value is text/plain, which does not match the required image/*.',
+    );
+    expect(emitted()).toBe(JSON.stringify({ file: FIRST_READ }));
+  });
+
+  it.each([
+    ['of an accepted type', SECOND_READ],
+    ['of an accepted type in capitals', 'DATA:IMAGE/PNG;base64,c2Vjb25k'],
+    ['that names no type', 'data:;base64,c2Vjb25k'],
+    ['that is no data URL', 'c2Vjb25k'],
+    ['whose type is not typed to its end yet', 'data:im'],
+  ])('takes a paste %s', (_, text) => {
+    render(<TypeHost accepts="image/*" initial={{ file: FIRST_READ }} />);
+    paste(text);
+    expect(emitted()).toBe(JSON.stringify({ file: text }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

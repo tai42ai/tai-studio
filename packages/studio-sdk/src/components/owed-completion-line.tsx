@@ -1,7 +1,7 @@
 /**
  * `OwedCompletionLine` — the host's line after an act that landed whose completion is owed: the
  * server's text verbatim in a `role="alert"` row in the error tone, with its one "Dismiss".
- * The host sets the text once its listing is read again, the row already changed.
+ * The text is set once the act's reads are fresh, the row already changed.
  */
 import type { ReactNode } from 'react';
 

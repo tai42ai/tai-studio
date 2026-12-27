@@ -188,6 +188,8 @@ export type FieldModel =
       // as `array.items` is.
       readonly kind: 'record';
       readonly values: JsonSchema;
+      /** The first of the key schema's (`propertyNames`) examples, when it is a string. */
+      readonly keyExample: string | undefined;
     }
   | {
       // A property typed as the platform's templated text (its schema carries

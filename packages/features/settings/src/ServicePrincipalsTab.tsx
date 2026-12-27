@@ -17,6 +17,7 @@ import {
   FailedRefreshBoundary,
   formatInstant,
   membersQuery,
+  type OwedEnd,
   PrincipalActionMenu,
   principalsKey,
   principalsQuery,
@@ -203,8 +204,8 @@ function CreateServicePrincipal({
 export interface ServicePrincipalsTabProps {
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
-  /** Told the server's text of an act that landed with its completion owed, its row read again. */
-  readonly onOwed: (text: string) => void;
+  /** Told the server's text of an act that landed with its completion owed, and its row's reread. */
+  readonly onOwed: OwedEnd;
 }
 
 export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabProps): ReactNode {
@@ -216,8 +217,9 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: principalsKey });
   const onLanded = async (text: string | null): Promise<void> => {
-    await readAgain();
-    if (text !== null) onOwed(text);
+    const fresh = readAgain();
+    if (text !== null) onOwed(text, fresh);
+    await fresh;
   };
 
   let body: ReactNode;
@@ -288,9 +290,7 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
           }}
           onOwed={(text) => {
             dialogs.close(dialog);
-            void readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }).then(() => {
-              onOwed(text);
-            });
+            onOwed(text, readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }));
           }}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {

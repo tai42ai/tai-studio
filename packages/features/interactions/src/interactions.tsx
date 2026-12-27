@@ -4,7 +4,7 @@
  *
  * STATE comes from `useInbox` — the paged base from `GET /api/interactions` overlaid
  * by the tail-only SSE stream. This page renders that state (loading → skeleton,
- * settled-empty → EmptyState, otherwise the grouped list). The two writes:
+ * settled with no question and no page left → EmptyState, otherwise the grouped list). The two writes:
  *
  *   - ANSWER: each pending card's own `useAnswerInteraction` (`InboxCard`); a refusal shows
  *     the server's text on that card.
@@ -30,14 +30,13 @@ import {
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { ChannelsCard } from './ChannelsCard';
 import { resolveCancelError, resolveErrorMessage } from './inbox-messages';
 import { InboxList, InboxLoading } from './InboxList';
-import { inboxKey } from './keys';
-import { INBOX_PAGE_SIZE, useInbox } from './use-inbox';
+import { useInbox } from './use-inbox';
 
 const WITHDRAW_SCOPE = 'withdraw question';
 
@@ -45,21 +44,22 @@ const WITHDRAW_SCOPE = 'withdraw question';
  *  re-read of the paged base or on the server's `interaction.removed`, whichever lands first. */
 function WithdrawQuestionDialog({
   interactionId,
+  onWithdrawn,
   onFailed,
   onClose,
 }: {
   readonly interactionId: string;
+  readonly onWithdrawn: () => void;
   /** Told a refused write. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
   const withdraw = useMutation({
     mutationFn: () => api.cancelInteraction(interactionId),
     onSuccess: () => {
       onClose();
-      void queryClient.invalidateQueries({ queryKey: inboxKey(INBOX_PAGE_SIZE) });
+      onWithdrawn();
     },
     onError: (error) => {
       onFailed({
@@ -109,7 +109,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   let body: ReactNode;
   if (inbox.loading) {
     body = <InboxLoading />;
-  } else if (inbox.interactions.length === 0) {
+  } else if (inbox.interactions.length === 0 && !inbox.hasNextPage) {
     body = readFailed ? null : (
       <EmptyState title="No pending questions" description="Questions you may see appear here." />
     );
@@ -123,6 +123,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
         }}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}
+        isFetching={inbox.isFetching}
         isFetchingNextPage={inbox.isFetchingNextPage}
         onLoadMore={() => {
           inbox.fetchNextPage();
@@ -156,6 +157,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
         <WithdrawQuestionDialog
           key={dialogs.key}
           interactionId={dialog.interaction.interaction_id}
+          onWithdrawn={() => void inbox.readListAgain()}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {
             dialogs.close(dialog);

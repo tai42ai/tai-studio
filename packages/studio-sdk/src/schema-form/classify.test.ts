@@ -334,3 +334,109 @@ describe('classifySchema — x-tai42-attachment items', () => {
     ).toMatchObject({ kind: 'array', attachments: false });
   });
 });
+
+/** A drawing keyword on a property site draws the type the site refers to or wraps. */
+describe('classifySchema — drawing keywords beside a reference and on an optional field', () => {
+  const root: JsonSchema = {
+    $defs: {
+      Text: { type: 'string' },
+      Level: { type: 'string', enum: ['low', 'high'] },
+      Levels: { type: 'array', items: { type: 'string', enum: ['low', 'high'] } },
+      OwnControl: { type: 'string', enum: ['low', 'high'], control: 'chips' },
+      OwnMode: { type: 'string', inputMode: 'tel' },
+      OwnUpload: { type: 'string', contentEncoding: 'base64', contentMediaType: 'image/png' },
+    },
+  };
+  const sites: readonly (readonly [string, (name: string, keywords: JsonSchema) => JsonSchema])[] =
+    [
+      ['beside a $ref', (name, keywords) => ({ $ref: `#/$defs/${name}`, ...keywords })],
+      [
+        'on an optional field',
+        (name, keywords) => ({
+          anyOf: [{ $ref: `#/$defs/${name}` }, { type: 'null' }],
+          ...keywords,
+        }),
+      ],
+      [
+        'around a single-member allOf',
+        (name, keywords) => ({ allOf: [{ $ref: `#/$defs/${name}` }], ...keywords }),
+      ],
+    ];
+
+  describe.each(sites)('%s', (_, site) => {
+    const modelOf = (name: string, keywords: JsonSchema) =>
+      classifySchema(site(name, keywords), root).model;
+
+    it('draws `control`', () => {
+      expect(modelOf('Text', { control: 'textarea' })).toMatchObject({
+        kind: 'string',
+        multiline: true,
+      });
+      expect(modelOf('Level', { control: 'chips' })).toMatchObject({
+        kind: 'enum',
+        control: 'chips',
+      });
+      expect(modelOf('Levels', { control: 'chips' })).toMatchObject({
+        kind: 'multiselect',
+        control: 'chips',
+      });
+    });
+
+    it('draws `inputMode`', () => {
+      expect(modelOf('Text', { inputMode: 'numeric' })).toMatchObject({ inputMode: 'numeric' });
+    });
+
+    it('draws the upload keywords', () => {
+      expect(
+        modelOf('Text', {
+          contentEncoding: 'base64',
+          contentMediaType: 'image/*',
+          contentMaxBytes: 10,
+        }),
+      ).toMatchObject({ media: { encoding: 'base64', mediaType: 'image/*', maxBytes: 10 } });
+      expect(modelOf('Text', { format: 'data-url' })).toMatchObject({
+        media: { encoding: 'data-url' },
+      });
+    });
+
+    it("keeps the type's own keyword over the site's", () => {
+      expect(modelOf('OwnControl', { control: 'textarea' })).toMatchObject({ control: 'chips' });
+      expect(modelOf('OwnMode', { inputMode: 'numeric' })).toMatchObject({ inputMode: 'tel' });
+      expect(modelOf('OwnUpload', { format: 'data-url' })).toMatchObject({
+        media: { encoding: 'base64', mediaType: 'image/png' },
+      });
+    });
+  });
+});
+
+describe('classifySchema — a `true` and a `false` schema', () => {
+  const root = JSON.parse(
+    '{"$defs":{"Any":true,"None":false},"properties":{"any":true,"none":false,"anyRef":{"$ref":"#/$defs/Any"},"noneRef":{"$ref":"#/$defs/None"},"anyList":{"type":"array","items":true},"noneList":{"type":"array","items":false},"orNull":{"anyOf":[true,{"type":"null"}],"control":"textarea"},"noneOrNull":{"anyOf":[false,{"type":"null"}],"control":"textarea"}}}',
+  ) as JsonSchema;
+  const classified = (name: string) => classifySchema(root.properties?.[name] ?? {}, root);
+
+  it.each(['any', 'anyRef', 'orNull'])('reads %s as any value', (name) => {
+    expect(classified(name)).toMatchObject({
+      model: { kind: 'json', jsonType: 'any' },
+      nullable: true,
+    });
+  });
+
+  it.each(['none', 'noneRef'])('reads %s as a choice of nothing', (name) => {
+    expect(classified(name)).toMatchObject({
+      model: { kind: 'enum', options: [] },
+      nullable: false,
+    });
+  });
+
+  it('reads an optional `false` as nothing but null', () => {
+    expect(classified('noneOrNull')).toMatchObject({
+      model: { kind: 'enum', options: [] },
+      nullable: true,
+    });
+  });
+
+  it.each(['anyList', 'noneList'])('reads the list %s as a list', (name) => {
+    expect(classified(name).model).toMatchObject({ kind: 'array', attachments: false });
+  });
+});

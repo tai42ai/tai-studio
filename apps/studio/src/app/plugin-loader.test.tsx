@@ -774,6 +774,8 @@ describe('a load pass across sign-ins', () => {
       importModule: acmeModule,
     });
     const reads = vi.spyOn(studio.apiClient, 'listStudioPlugins');
+    // The page waits on /login for the exchange, so the old key's pass is asked for directly.
+    void studio.pluginLoader.ensureLoaded();
     await waitFor(() => {
       expect(registryKeys).toEqual(['old-key']);
     });

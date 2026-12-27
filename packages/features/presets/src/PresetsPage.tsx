@@ -11,12 +11,15 @@ import {
   Card,
   EmptyState,
   FailedRefreshBoundary,
+  OwedCompletionLine,
   PageHeader,
   type PageProps,
   useBreakpoint,
   useDetailFocus,
+  useOwedCompletion,
   useWriteLine,
   WriteFailure,
+  WriteNotes,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -29,9 +32,11 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
   // `list` shows the list full width; `detail` shows the split. Below 1024 it
   // collapses to the one pane the selection names.
   const pane = selected !== undefined ? 'detail' : 'list';
-  // A write the server refused once its dialog is gone stands under the header, on the
-  // preset the person is on when it lands.
-  const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
+  // A write the server refused once its dialog is gone, or the notes a version change answered
+  // with, stands under the header, on the preset the person is on when it lands.
+  const { ends: lineEnds, line: refusalLine, notes } = useWriteLine(selected);
+  // The text of a version change that landed with its cascades owed, until it is dismissed.
+  const { say: sayOwed, line: owedLine } = useOwedCompletion();
 
   const { listRef, detailRef } = useDetailFocus(
     selected,
@@ -46,6 +51,8 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
         description="Named, versioned tool presets — a base tool with fixed kwargs baked in."
       />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      {notes === null ? null : <WriteNotes {...notes} />}
+      <OwedCompletionLine {...owedLine} />
 
       <FailedRefreshBoundary noun="presets">
         <div className="tai-split" data-pane={pane}>
@@ -71,6 +78,7 @@ export function PresetsPage({ search }: PageProps<'presets'>): ReactNode {
                 version={search.version}
                 headingRef={detailRef}
                 lineEnds={lineEnds}
+                onOwed={sayOwed}
               />
             ) : (
               <Card>

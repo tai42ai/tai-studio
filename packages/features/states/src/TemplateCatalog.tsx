@@ -65,6 +65,12 @@ export function TemplateCatalog({
     },
   });
 
+  const openDelete = (name: string): void => {
+    // A confirm opens with no refusal of an earlier delete.
+    deleteMutation.reset();
+    setDeleteName(name);
+  };
+
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
       <div
@@ -135,7 +141,7 @@ export function TemplateCatalog({
           }
         />
       ) : (
-        <TemplateCatalogTable templates={templates} onDelete={setDeleteName} />
+        <TemplateCatalogTable templates={templates} onDelete={openDelete} />
       )}
 
       {deleteName !== null ? (

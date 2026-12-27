@@ -85,25 +85,66 @@ export function scriptedClient(...batches: ParsedInteractionEvent[][]): ApiClien
   return { streamInteractions: stream } as unknown as ApiClient;
 }
 
+/** A client whose one connection stays open and delivers each frame when the test sends it. */
+export function openClient(): {
+  readonly client: ApiClient;
+  readonly send: (...frames: ParsedInteractionEvent[]) => Promise<void>;
+} {
+  const sent: ParsedInteractionEvent[] = [];
+  let wake = (): void => undefined;
+  async function* tail(): AsyncGenerator<ParsedInteractionEvent> {
+    for (;;) {
+      yield* sent.splice(0);
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+    }
+  }
+  return {
+    client: { streamInteractions: () => Promise.resolve(tail()) } as unknown as ApiClient,
+    send: (...frames) => {
+      sent.push(...frames);
+      wake();
+      return flush();
+    },
+  };
+}
+
 export interface RenderOpts {
   readonly seed?: readonly Interaction[];
   readonly total?: number;
-  readonly onResync?: () => boolean | Promise<boolean>;
+  readonly readAt?: number;
+  readonly onResync?: () => void | Promise<void>;
+  /** Told the ids of the published list at each render. */
+  readonly onRender?: (ids: string[]) => void;
+}
+
+/** What the caller holds of the list; `readAt` matters only after a gap whose events are lost. */
+interface ListProps {
+  readonly seed: readonly Interaction[];
+  readonly total: number;
+  readonly readAt?: number | undefined;
 }
 
 export function renderStream(client: ApiClient, opts: RenderOpts = {}) {
-  // The default models a resync whose refetch LANDED (true), so a (re)connect advances
-  // the count epoch; a test drives the failed-refetch path by passing its own onResync.
-  const onResync = opts.onResync ?? vi.fn(() => true);
+  const onResync = opts.onResync ?? vi.fn(() => undefined);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <ApiProvider value={client}>{children}</ApiProvider>
   );
+  const initialProps: ListProps = {
+    seed: opts.seed ?? [],
+    total: opts.total ?? opts.seed?.length ?? 0,
+    readAt: opts.readAt,
+  };
   const view = renderHook(
-    ({ seed, total }: { seed: readonly Interaction[]; total: number }) =>
-      useInteractionsStream({ seed, total, onResync }),
+    ({ seed, total, readAt }: ListProps) => {
+      const state = useInteractionsStream({ seed, total, readAt, onResync });
+      opts.onRender?.(state.interactions.map((item) => item.interaction_id));
+      return state;
+    },
     {
       wrapper,
-      initialProps: { seed: opts.seed ?? [], total: opts.total ?? opts.seed?.length ?? 0 },
+      initialProps,
     },
   );
   return { ...view, onResync };

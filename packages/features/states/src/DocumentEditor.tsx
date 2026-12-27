@@ -11,6 +11,7 @@ import {
   ErrorState,
   Field,
   FormReadyScope,
+  inexactNumberError,
   type JsonSchema,
   SchemaForm,
   Textarea,
@@ -79,6 +80,11 @@ export function DocumentEditor({
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       setTextError('The document must be a JSON object.');
+      return;
+    }
+    const inexact = inexactNumberError(text);
+    if (inexact !== undefined) {
+      setTextError(inexact);
       return;
     }
     setTextError(null);

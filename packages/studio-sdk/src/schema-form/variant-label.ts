@@ -2,13 +2,22 @@
  * The names a union's variants are offered under. Each name is read from the variant's
  * own schema, so a union whose members carry no title still offers choices a reader can
  * tell apart: its discriminator tag, else its title, else the name of the definition it
- * refers to (a reference to the whole document reads "Same shape as the whole value"),
- * else the schema a single-member `allOf` wraps, else its constant or its allowed values,
- * else its members when it is a union, else a description of its shape ("Text", "Whole
+ * refers to (a reference to the whole document reads "Same shape as the whole value", an
+ * anchor outside the definitions as its own words),
+ * else its constant or its allowed values, else its members when it is a union, else the
+ * schema a single-member `allOf` wraps, else a description of its shape ("Text", "Whole
  * number", "List of text", "Object with name, size"). Two variants that would read the
  * same are told apart by their position.
  */
-import { resolveRef, scalarLabel, typeList, unionMembers } from './resolve';
+import {
+  pointerTokens,
+  resolveRef,
+  scalarLabel,
+  statedValues,
+  typeList,
+  unionMembers,
+  wrappedSchema,
+} from './resolve';
 import type { JsonSchema, JsonSchemaType } from './types';
 
 /** How many allowed values or property names a shape description lists before "…". */
@@ -35,15 +44,23 @@ const TYPE_NAMES: Readonly<Record<JsonSchemaType, string>> = {
   object: 'Object',
 };
 
+/** The name of the definition an anchor `ref` leads to, else the anchor's own. */
+function anchoredName(ref: string, root: JsonSchema): string {
+  const target = resolveRef({ $ref: ref }, root);
+  const definitions = Object.entries({ ...root.definitions, ...root.$defs });
+  return definitions.find(([, definition]) => definition === target)?.[0] ?? ref.slice(1);
+}
+
 /**
  * The name a reference reads under: its definition name as words (`MediaRef` and
- * `media_ref` both read "Media ref"), else the pointer itself when that name holds no
+ * `media_ref` both read "Media ref"), else the reference itself when that name holds no
  * words. A reference is always named, never described again, so naming a schema that
  * refers to itself ends.
  */
-function referenceName(ref: string): string {
+function referenceName(ref: string, root: JsonSchema): string {
   if (ref === '#') return 'Same shape as the whole value';
-  const words = (ref.split('/').at(-1) ?? '')
+  const name = ref.startsWith('#/') ? pointerTokens(ref.slice(1)).at(-1) : anchoredName(ref, root);
+  const words = (name ?? '')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')
     .trim()
@@ -107,18 +124,16 @@ function typeShape(type: JsonSchemaType, schema: JsonSchema, root: JsonSchema): 
 function schemaName(schema: JsonSchema, root: JsonSchema): Name {
   const resolved = resolveRef(schema, root);
   if (typeof resolved.title === 'string' && resolved.title !== '') return verbatim(resolved.title);
-  if (typeof schema.$ref === 'string') return shaped(referenceName(schema.$ref));
-  // A single-member `allOf` wraps the schema it holds, and the form draws that schema.
-  const [wrapped, ...others] = resolved.allOf ?? [];
-  if (wrapped !== undefined && others.length === 0) return schemaName(wrapped, root);
-  if ('const' in resolved) return verbatim(scalarLabel(resolved.const));
-  const values = resolved.enum ?? [];
+  if (typeof schema.$ref === 'string') return shaped(referenceName(schema.$ref, root));
+  const values = statedValues(resolved) ?? [];
   if (values.length === 1) return verbatim(scalarLabel(values[0]));
   if (values.length > 1) return shaped(`One of ${listed(values.map(scalarLabel))}`);
   const members = unionMembers(resolved);
   if (members !== undefined) {
     return alternatives(members.map((member) => schemaName(member, root)));
   }
+  const wrapped = wrappedSchema(resolved, root);
+  if (wrapped !== undefined) return schemaName(wrapped, root);
   const types = typeList(resolved);
   if (types.length === 0) {
     return resolved.properties === undefined

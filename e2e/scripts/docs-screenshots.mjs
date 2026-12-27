@@ -2323,9 +2323,10 @@ const AUTHED_PAGES = [
   },
   {
     // The CREATE dialog for an agent target framing its Reply texts group: the route's own
-    // words for the platform's fixed participant replies, each blank input drawing the
-    // built-in English. The action fills the required fields and two of the group's inputs. Nothing is
-    // submitted, so no backend state is touched and the frame is deterministic.
+    // words for the platform's fixed participant replies, one text per language, a reply with
+    // no text being the built-in English. The action fills the required fields and gives two
+    // of the replies a text. Nothing is submitted, so no backend state is touched and the frame
+    // is deterministic.
     name: 'conversation-route-reply-texts',
     path: '/conversations',
     wait: 'button:has-text("Create route")',
@@ -2335,11 +2336,20 @@ const AUTHED_PAGES = [
       await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
-      await replyTexts
-        .getByRole('textbox', { name: /^Failed turn\b/ })
-        .fill('Something went wrong, please try again.');
-      const pairingCode = replyTexts.getByRole('textbox', { name: /^Pairing code(?! refused)/ });
-      await pairingCode.fill('Your code is {pairing_code}. It works until {expires_at}.');
+      const addText = async (reply, tag, text) => {
+        const group = replyTexts.getByRole('group', { name: reply, exact: true });
+        await group.getByRole('button', { name: 'Add entry' }).click();
+        await group.getByRole('textbox', { name: 'Key 1' }).fill(tag);
+        const field = group.getByRole('textbox', { name: 'Text' });
+        await field.fill(text);
+        return field;
+      };
+      await addText('Failed turn', 'en', 'Something went wrong, please try again.');
+      const pairingCode = await addText(
+        'Pairing code',
+        'en',
+        'Your code is {pairing_code}. It works until {expires_at}.',
+      );
       // Drop the focus and move the pointer off the dialog so no input wears the focus or
       // hover border, then scroll the group's heading and hint, which sit just above its
       // box, to the top of the dialog.

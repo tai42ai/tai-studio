@@ -1,13 +1,10 @@
 /**
  * The pure scope ↔ URL mapping logic behind the access-control mapper: grouping the
- * scope map, resolving what a drag-drop does, and invalidating the source surface
- * after a mutation.
+ * scope map and resolving what a drag-drop does.
  */
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { AddUrlToScopeBody, AuthRoute, SubMcpMount } from '@tai42/api-client';
-import type { QueryClient } from '@tanstack/react-query';
 
-import { authRoutesKey, publicRoutesKey, scopesKey, tokensPayloadKey } from './keys';
 import type { ChipData, ZoneRef } from './ScopeItemChip';
 
 /**
@@ -181,12 +178,4 @@ export function deriveMapperChips(
     .sort((a, b) => a.path.localeCompare(b.path));
 
   return { groups, publicSet, realScopeIds, unassignedChips, publicChips, declaredPublic };
-}
-
-/** Invalidate the mapper's coherent source surface after a successful mutation. */
-export function invalidateMapperKeys(queryClient: QueryClient, policyCascade: boolean): void {
-  void queryClient.invalidateQueries({ queryKey: scopesKey });
-  void queryClient.invalidateQueries({ queryKey: authRoutesKey });
-  void queryClient.invalidateQueries({ queryKey: publicRoutesKey });
-  if (policyCascade) void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
 }

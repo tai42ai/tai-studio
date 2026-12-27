@@ -8,9 +8,11 @@
  *
  * Validation is LOUD and local: the buffer must parse as JSON, and — when the
  * schema commits to a container (`jsonType` `'object'`/`'array'`) — the parsed
- * value must be that container. An invalid buffer shows an inline error and does
+ * value must be that container; a number in it that cannot be held exactly is
+ * refused by name. An invalid buffer shows an inline error and does
  * NOT commit, so a half-typed edit never writes a broken value through; the last
- * committed value stands until the buffer is valid again.
+ * committed value stands until the buffer is valid again, and the form is held not
+ * ready meanwhile, so that older value is not sent in place of the text shown.
  *
  * The buffer is LOCAL state (an invalid buffer has no committed value to derive
  * from), resynced only when a value this field did not emit arrives from the
@@ -23,7 +25,9 @@ import { useState } from 'react';
 import { Field } from '../components/field';
 import { Textarea } from '../components/inputs';
 import { errorMessage } from '../errors';
+import { inexactNumberError } from '../exact-json';
 import { isRecord } from '../guards';
+import { useFormReadyHold } from './form-readiness';
 import { useNewestValue } from './newest-value';
 
 /** The JSON container a `json` field commits to (see `classify`). */
@@ -35,20 +39,20 @@ function serialize(value: unknown): string {
 }
 
 /**
- * The container constraint on a PARSED buffer, or `null` when it satisfies the
+ * The container constraint on a PARSED buffer, or `undefined` when it satisfies the
  * schema. `null` (the JSON literal) is rejected only when the schema is not
  * nullable — matching `validateAgainstSchema`, so the inline check and the
  * pre-submit check agree.
  */
-function containerError(value: unknown, jsonType: JsonType, nullable: boolean): string | null {
-  if (value === null) return nullable ? null : 'Must not be null.';
+function containerError(value: unknown, jsonType: JsonType, nullable: boolean): string | undefined {
+  if (value === null) return nullable ? undefined : 'Must not be null.';
   if (jsonType === 'object' && !isRecord(value)) {
     return 'Must be a JSON object (e.g. {"key": "value"}).';
   }
   if (jsonType === 'array' && !Array.isArray(value)) {
     return 'Must be a JSON array (e.g. [1, 2, 3]).';
   }
-  return null;
+  return undefined;
 }
 
 /** The muted hint's leading noun, so the user knows what a valid buffer must be. */
@@ -82,6 +86,7 @@ export function JsonField({
     setBuffer(serialize(value));
     setParseError(null);
   }
+  useFormReadyHold(parseError === null);
 
   const handleChange = (text: string): void => {
     setBuffer(text);
@@ -101,9 +106,9 @@ export function JsonField({
       setParseError(`Invalid JSON: ${errorMessage(thrown)}`);
       return;
     }
-    const container = containerError(parsed, jsonType, nullable);
-    if (container !== null) {
-      setParseError(container);
+    const refused = containerError(parsed, jsonType, nullable) ?? inexactNumberError(text);
+    if (refused !== undefined) {
+      setParseError(refused);
       return;
     }
     setParseError(null);

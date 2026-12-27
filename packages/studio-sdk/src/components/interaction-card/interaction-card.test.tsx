@@ -82,6 +82,66 @@ describe("InteractionCard — each format's value is sent as the answer", () => 
   });
 });
 
+describe("InteractionCard — a text question's suggested replies", () => {
+  const replies = { format_payload: { options: ['On my way', 'Later'] } };
+
+  it('stand beside the text box, and a tap answers with the text of the one tapped', async () => {
+    const answer = held();
+    renderCard(question(replies), { answer });
+    const group = screen.getByRole('group', { name: 'Suggested replies' });
+    const first = within(group).getByRole('button', { name: 'On my way' });
+    const second = within(group).getByRole('button', { name: 'Later' });
+    await userEvent.setup().click(second);
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: 'Later' });
+
+    expect(second).toHaveAccessibleName('Submitting…');
+    expect(second).toHaveFocus();
+    expect(first).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByLabelText('Your answer')).toBeDisabled();
+  });
+
+  it('constrain nothing: a typed text is still the answer', async () => {
+    const user = userEvent.setup();
+    const answer = held();
+    renderCard(question(replies), { answer });
+    await user.type(screen.getByLabelText('Your answer'), 'Never');
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    await user.click(submit);
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: 'Never' });
+    expect(submit).toHaveAccessibleName('Submitting…');
+    expect(screen.getByRole('button', { name: 'On my way' })).toBeDisabled();
+  });
+
+  it('leave the text box as the control that answers', () => {
+    const { container } = renderCard(question(replies));
+    expect(answeringControlOf(container)).toBe(screen.getByLabelText('Your answer'));
+  });
+
+  it.each([
+    ['no list', {}],
+    ['a null list', { options: null }],
+    ['an empty list', { options: [] }],
+  ])('are not drawn for a question with %s', (_, format_payload) => {
+    renderCard(question({ format_payload }));
+    expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveAccessibleName('Submit');
+  });
+
+  it('that are no list of texts are said to be malformed, over a text box that answers', async () => {
+    const user = userEvent.setup();
+    const answer = landed();
+    renderCard(question({ format_payload: { options: ['Later', 3] } }), { answer });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "This question's suggested replies are malformed and are not shown.",
+    );
+    await user.type(screen.getByLabelText('Your answer'), 'Later');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(answer).toHaveBeenCalledExactlyOnceWith('q-1', { answer: 'Later' });
+  });
+});
+
 describe('InteractionCard — sending, refused, answered', () => {
   const openForm = { schema: { type: 'object', properties: { note: { type: 'string' } } } };
   const type = async (label: string): Promise<void> => {
@@ -90,6 +150,12 @@ describe('InteractionCard — sending, refused, answered', () => {
   const sends: readonly (readonly [string, SentQuestion, string, () => Promise<void>])[] = [
     ['free', { answer_format: 'free' }, 'Submit', () => type('Your answer')],
     ['text', { answer_format: 'text' }, 'Submit', () => type('Your answer')],
+    [
+      'text, a suggested reply',
+      { answer_format: 'text', format_payload: { options: ['Later', 'Now'] } },
+      'Later',
+      () => Promise.resolve(),
+    ],
     ['confirm, yes', { answer_format: 'confirm' }, 'Yes', () => Promise.resolve()],
     ['confirm, no', { answer_format: 'confirm' }, 'No', () => Promise.resolve()],
     [
@@ -414,8 +480,11 @@ describe('InteractionCard — malformed blocks', () => {
     expect(screen.queryByTestId('malformed-payload')).not.toBeInTheDocument();
   });
 
-  it('shows the notice in place of a select whose options are no list', () => {
-    renderCard(question({ answer_format: 'select', format_payload: { options: 'not-an-array' } }));
+  it.each([
+    ['no list', 'not-an-array'],
+    ['a list that is not all text', ['red', 3]],
+  ])('shows the notice in place of a select whose options are %s', (_, options) => {
+    renderCard(question({ answer_format: 'select', format_payload: { options } }));
     expect(screen.getByTestId('malformed-payload')).toHaveAttribute('role', 'alert');
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument();

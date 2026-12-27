@@ -18,6 +18,7 @@ import {
   errorMessage,
   ErrorState,
   Field,
+  type OwedEnd,
   Spinner,
   StateBindingSection,
   TextInput,
@@ -37,13 +38,19 @@ export function SaveVersionDialog({
   detail,
   onClose,
   onFailed,
+  onNoted,
+  onOwed,
 }: {
   readonly detail: PresetDetail;
   readonly onClose: () => void;
   /** Told each refusal, for the page's seat once the dialog is gone. */
   readonly onFailed: WriteLineEnds['failed'];
+  /** Told the notes a save's answer carries. */
+  readonly onNoted: WriteLineEnds['noted'];
+  /** Told the server's text of a save that landed with its cascades owed, the dialog closed. */
+  readonly onOwed: OwedEnd;
 }): ReactNode {
-  const draft = useSaveVersionDraft(detail, { onClose, onFailed });
+  const draft = useSaveVersionDraft(detail, { onClose, onFailed, onNoted, onOwed });
   const { reads: bindingReads, ...binding } = useStateBindingSources(
     detail.base_tool,
     draft.outputSchema.schema,

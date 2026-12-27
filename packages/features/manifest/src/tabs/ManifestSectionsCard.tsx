@@ -11,9 +11,10 @@
  * `tools`/`agents` entries or the `api_tools` lists, so this is a deliberate DELTA surface: an entry is added by pasting
  * its JSON (title validated client-side) and removed by naming its title; an api-tools
  * name is added to / removed from a list by name. Every write crosses the config
- * pipeline and reloads the fleet, so a save re-reads the manifest artifact and reports
- * its fleet outcome: any failed propagation, the workers left awaiting a restart, and the
- * recycle roll it ran. Removes are destructive and ask the house confirm.
+ * pipeline and reloads the fleet, so a save re-reads the manifest artifact and the MCP
+ * status and reports its fleet outcome: any failed propagation, the workers left awaiting a
+ * restart, and the recycle roll it ran. Removing an entry is destructive and asks the house
+ * confirm; taking a name off an `api_tools` list does not, since the same form adds it again.
  * Each section renders only for a caller whose projection can reach its door.
  */
 import type { ApiClient } from '@tai42/api-client';
@@ -40,8 +41,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { manifestKey } from '../keys';
-import { type ApplyFanout, useEntrySection } from './use-entry-section';
+import { type ApplyFanout, refreshAfterSectionWrite, useEntrySection } from './use-entry-section';
 
 /** The removal of one entry, as its report and its failure name it. */
 const removalOf = (noun: string, title: string): string => `remove ${noun} entry ${title}`;
@@ -67,7 +67,7 @@ function RemoveEntryDialog({
   const removal = useMutation({
     mutationFn: () => remove(title),
     onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: manifestKey });
+      await refreshAfterSectionWrite(queryClient);
       onRemoved(result);
     },
     onError: (error) => {
@@ -115,7 +115,6 @@ function EntryRemoval({
   const [report, setReport] = useState<RemovalReport | null>(null);
   const dialogs = useOpenDialog<{ readonly title: string }>();
   const { dialog } = dialogs;
-  const title = draft.trim();
   return (
     <>
       <Field label={`Remove ${noun} entry`} description="The title of the entry to remove.">
@@ -132,11 +131,12 @@ function EntryRemoval({
         <Button
           type="button"
           variant="danger"
-          disabled={title === ''}
+          disabled={draft.trim() === ''}
           onClick={() => {
             ends.opened();
             setReport(null);
-            dialogs.open({ title });
+            // A stored title keeps the spaces around it, so it is sent as typed.
+            dialogs.open({ title: draft });
           }}
         >
           Remove {noun} entry
@@ -274,7 +274,7 @@ function ApiToolsEditor({ api }: { readonly api: ApiClient }): ReactNode {
       return api.updateApiTools({ [field]: [args.name] });
     },
     onSuccess: async (_reply, sent) => {
-      await queryClient.invalidateQueries({ queryKey: manifestKey });
+      await refreshAfterSectionWrite(queryClient);
       // A name typed while the edit ran is the next edit's.
       setName((current) => (current.trim() === sent.name ? '' : current));
     },

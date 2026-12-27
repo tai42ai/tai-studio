@@ -1,8 +1,8 @@
 /**
  * The optional-subject sub-form shared by every form that keys a run's state to a
  * conversation subject (the add-schedule dialog, the tool run panel and the hook form). A
- * collapsible block whose target / kind / key fields render only while expanded, so a
- * form's default (collapsed) shape sends no subject.
+ * collapsible block whose target / kind / key fields render only while expanded. The error
+ * shows whether the block is open or closed, since a closed block still holds its values.
  *
  * Presentational and prop-driven, like {@link ExecutionKeyPicker}: the host feature owns
  * the conversation-targets query (the SDK holds no data-fetching library) and hands the read
@@ -258,12 +258,15 @@ export function SubjectSection(props: SubjectSectionProps): ReactNode {
             />
           </Field>
           <SubjectKeyField {...props} />
-          {error !== null ? (
-            <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-              {error}
-            </p>
-          ) : null}
         </div>
+      ) : null}
+      {error !== null ? (
+        <p
+          role="alert"
+          style={{ margin: 'var(--tai-space-3) 0 0', color: 'var(--tai-color-err-text)' }}
+        >
+          {error}
+        </p>
       ) : null}
     </div>
   );

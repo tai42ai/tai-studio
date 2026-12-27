@@ -40,6 +40,7 @@ const {
   storedPresetFaultFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
+  isCompletionOwedError,
   failedReplyRoll,
 } = createApiClient({ getToken: () => null });
 const refusalReaders = {
@@ -47,6 +48,7 @@ const refusalReaders = {
   storedPresetFaultFromError,
   isMcpStartingError,
   isMcpNotLoadedError,
+  isCompletionOwedError,
   failedReplyRoll,
 };
 

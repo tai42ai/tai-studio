@@ -572,9 +572,10 @@ describe('ProfilesTab — create & edit', () => {
     await user.click(screen.getByRole('button', { name: 'New profile' }));
     await user.type(await screen.findByLabelText('Profile name'), 'staging');
 
+    const reads = listSettingsProfiles.mock.calls.length;
     await remove.land({ ok: true });
     expect(screen.getByLabelText('Profile name')).toHaveValue('staging');
-    expect(listSettingsProfiles).toHaveBeenCalledTimes(2);
+    expect(listSettingsProfiles).toHaveBeenCalledTimes(reads + 1);
   });
 });
 

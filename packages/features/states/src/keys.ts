@@ -12,7 +12,7 @@
  * catalog and the conversation-target list are SIBLINGS of the state list, so
  * invalidating one state never refetches them.
  */
-import { statesListKey, stateTemplatesKey } from '@tai42/studio-sdk';
+import { stateAttachmentsKey, statesListKey, stateTemplatesKey } from '@tai42/studio-sdk';
 
 // The state list, the state-template catalog and a state's attachments are also read by
 // every state-binding door screen (presets, routes, hooks, schedules), and a door's save
@@ -48,6 +48,13 @@ export function stateConsumersKey(
 ): readonly [typeof STATES_KEY_ROOT, 'consumers', string] {
   return [STATES_KEY_ROOT, 'consumers', name];
 }
+
+/** The key prefixes of the per-state reads a list row counts, those of every state: records, templates, consumers. */
+export const rowCountKeys: readonly (readonly string[])[] = [
+  stateStatsKey,
+  stateAttachmentsKey,
+  stateConsumersKey,
+].map((key) => key('').slice(0, 2));
 
 /** Key for one state's migrations, by name. */
 export function stateMigrationsKey(

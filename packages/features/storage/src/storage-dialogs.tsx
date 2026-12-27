@@ -13,7 +13,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { listKey, storageEntryKey, storageEntryRoot, templateNamesKey } from './keys';
+import { rereadLists, storageEntriesUnder, storageEntryKey } from './keys';
 import { monoStyle } from './storage-view';
 import type { StorageDoor } from './use-storage-doors';
 
@@ -66,8 +66,7 @@ export function DeleteResourceDialog({
       else await api.deleteTemplate(id);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: listKey(door) });
-      void queryClient.invalidateQueries({ queryKey: templateNamesKey });
+      rereadLists(queryClient);
       queryClient.removeQueries({ queryKey: storageEntryKey(id) });
       onDeleted();
     },
@@ -99,7 +98,7 @@ export function DeleteResourceDialog({
 
 /**
  * The delete-directory confirm for one folder prefix: a danger confirm that removes the files
- * under it and invalidates the list and every object's detail. With access control on the
+ * under it, reads the lists again and forgets the details of the files under it. With access control on the
  * server removes the caller's own files alone, other people's staying; with it off it removes
  * every file there. The question says which. A rejected delete renders the server message verbatim.
  */
@@ -127,9 +126,8 @@ export function DeleteDirDialog({
       else await api.deleteTemplateDir(dir);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: listKey(door) });
-      void queryClient.invalidateQueries({ queryKey: templateNamesKey });
-      queryClient.removeQueries({ queryKey: storageEntryRoot });
+      rereadLists(queryClient);
+      queryClient.removeQueries(storageEntriesUnder(dir));
       onDeleted();
     },
     onError: (error) => {

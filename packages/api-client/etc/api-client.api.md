@@ -493,21 +493,21 @@ const apiConversationRouteCreate: z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -2006,6 +2006,19 @@ const backupExportDocument: z.ZodObject<{
     version: z.ZodNumber;
 }, z.core.$strip>;
 
+// @public
+const backupImport: z.ZodObject<{
+    document: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    mode: z.ZodDefault<z.ZodEnum<{
+        skip: "skip";
+        overwrite: "overwrite";
+    }>>;
+    sections: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+
+// @public
+type BackupImportMode = z.infer<typeof backupImport>['mode'];
+
 // @public (undocumented)
 export type BackupImportReport = z.infer<typeof backupImportReport>;
 
@@ -2019,6 +2032,7 @@ const backupImportReport: z.ZodObject<{
         }, z.core.$strip>>>;
         created: z.ZodDefault<z.ZodNumber>;
         errors: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        notes: z.ZodDefault<z.ZodArray<z.ZodString>>;
         recycle: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             fresh: z.ZodArray<z.ZodObject<{
                 generation: z.ZodNumber;
@@ -2124,6 +2138,7 @@ const backupSectionReport: z.ZodObject<{
     }, z.core.$strip>>>;
     created: z.ZodDefault<z.ZodNumber>;
     errors: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    notes: z.ZodDefault<z.ZodArray<z.ZodString>>;
     recycle: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         fresh: z.ZodArray<z.ZodObject<{
             generation: z.ZodNumber;
@@ -2259,21 +2274,21 @@ const channelConversationRouteCreate: z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -3923,21 +3938,21 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4005,21 +4020,21 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4090,21 +4105,21 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4161,21 +4176,21 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4250,21 +4265,21 @@ const conversationRoutes: z.ZodObject<{
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
         reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         }, z.core.$strict>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
@@ -4331,21 +4346,21 @@ const conversationRoutes: z.ZodObject<{
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
         reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         }, z.core.$strict>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
@@ -4421,21 +4436,21 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4502,21 +4517,21 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     }, z.core.$strict>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -4592,21 +4607,21 @@ const conversationRouteWritten: z.ZodObject<{
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
         reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         }, z.core.$strict>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
@@ -4673,21 +4688,21 @@ const conversationRouteWritten: z.ZodObject<{
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
         reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
+            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         }, z.core.$strict>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
@@ -5976,6 +5991,7 @@ export function createApiClient(config: ApiConfig): {
     readonly importBackup: (body: {
         document: unknown;
         sections: string[];
+        mode: BackupImportMode;
     }) => Promise<{
         ok: boolean;
         sections: Record<string, {
@@ -5985,6 +6001,7 @@ export function createApiClient(config: ApiConfig): {
             }[];
             created: number;
             errors: string[];
+            notes: string[];
             recycle: {
                 fresh: {
                     generation: number;
@@ -7622,21 +7639,21 @@ export function createApiClient(config: ApiConfig): {
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
             reply_texts: {
-                error: string | null;
-                pairing_code: string | null;
-                pairing_code_invalid: string | null;
-                pairing_link_unavailable: string | null;
-                pairing_linked: string | null;
-                pairing_not_linked: string | null;
-                pairing_unlink_unavailable: string | null;
-                pairing_unlinked: string | null;
-                rejected_choice_unavailable: string | null;
-                rejected_could_not_receive: string | null;
-                rejected_too_large: string | null;
-                rejected_unreadable: string | null;
-                rejected_unsupported_type: string | null;
-                slow_down: string | null;
-                unavailable: string | null;
+                error: Record<string, string> | null;
+                pairing_code: Record<string, string> | null;
+                pairing_code_invalid: Record<string, string> | null;
+                pairing_link_unavailable: Record<string, string> | null;
+                pairing_linked: Record<string, string> | null;
+                pairing_not_linked: Record<string, string> | null;
+                pairing_unlink_unavailable: Record<string, string> | null;
+                pairing_unlinked: Record<string, string> | null;
+                rejected_choice_unavailable: Record<string, string> | null;
+                rejected_could_not_receive: Record<string, string> | null;
+                rejected_too_large: Record<string, string> | null;
+                rejected_unreadable: Record<string, string> | null;
+                rejected_unsupported_type: Record<string, string> | null;
+                slow_down: Record<string, string> | null;
+                unavailable: Record<string, string> | null;
             } | null;
             resume_expr: {
                 content?: string | undefined;
@@ -7687,21 +7704,21 @@ export function createApiClient(config: ApiConfig): {
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
             reply_texts: {
-                error: string | null;
-                pairing_code: string | null;
-                pairing_code_invalid: string | null;
-                pairing_link_unavailable: string | null;
-                pairing_linked: string | null;
-                pairing_not_linked: string | null;
-                pairing_unlink_unavailable: string | null;
-                pairing_unlinked: string | null;
-                rejected_choice_unavailable: string | null;
-                rejected_could_not_receive: string | null;
-                rejected_too_large: string | null;
-                rejected_unreadable: string | null;
-                rejected_unsupported_type: string | null;
-                slow_down: string | null;
-                unavailable: string | null;
+                error: Record<string, string> | null;
+                pairing_code: Record<string, string> | null;
+                pairing_code_invalid: Record<string, string> | null;
+                pairing_link_unavailable: Record<string, string> | null;
+                pairing_linked: Record<string, string> | null;
+                pairing_not_linked: Record<string, string> | null;
+                pairing_unlink_unavailable: Record<string, string> | null;
+                pairing_unlinked: Record<string, string> | null;
+                rejected_choice_unavailable: Record<string, string> | null;
+                rejected_could_not_receive: Record<string, string> | null;
+                rejected_too_large: Record<string, string> | null;
+                rejected_unreadable: Record<string, string> | null;
+                rejected_unsupported_type: Record<string, string> | null;
+                slow_down: Record<string, string> | null;
+                unavailable: Record<string, string> | null;
             } | null;
             resume_expr: {
                 content?: string | undefined;
@@ -7759,21 +7776,21 @@ export function createApiClient(config: ApiConfig): {
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
             reply_texts: {
-                error: string | null;
-                pairing_code: string | null;
-                pairing_code_invalid: string | null;
-                pairing_link_unavailable: string | null;
-                pairing_linked: string | null;
-                pairing_not_linked: string | null;
-                pairing_unlink_unavailable: string | null;
-                pairing_unlinked: string | null;
-                rejected_choice_unavailable: string | null;
-                rejected_could_not_receive: string | null;
-                rejected_too_large: string | null;
-                rejected_unreadable: string | null;
-                rejected_unsupported_type: string | null;
-                slow_down: string | null;
-                unavailable: string | null;
+                error: Record<string, string> | null;
+                pairing_code: Record<string, string> | null;
+                pairing_code_invalid: Record<string, string> | null;
+                pairing_link_unavailable: Record<string, string> | null;
+                pairing_linked: Record<string, string> | null;
+                pairing_not_linked: Record<string, string> | null;
+                pairing_unlink_unavailable: Record<string, string> | null;
+                pairing_unlinked: Record<string, string> | null;
+                rejected_choice_unavailable: Record<string, string> | null;
+                rejected_could_not_receive: Record<string, string> | null;
+                rejected_too_large: Record<string, string> | null;
+                rejected_unreadable: Record<string, string> | null;
+                rejected_unsupported_type: Record<string, string> | null;
+                slow_down: Record<string, string> | null;
+                unavailable: Record<string, string> | null;
             } | null;
             resume_expr: {
                 content?: string | undefined;
@@ -7824,21 +7841,21 @@ export function createApiClient(config: ApiConfig): {
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
             reply_texts: {
-                error: string | null;
-                pairing_code: string | null;
-                pairing_code_invalid: string | null;
-                pairing_link_unavailable: string | null;
-                pairing_linked: string | null;
-                pairing_not_linked: string | null;
-                pairing_unlink_unavailable: string | null;
-                pairing_unlinked: string | null;
-                rejected_choice_unavailable: string | null;
-                rejected_could_not_receive: string | null;
-                rejected_too_large: string | null;
-                rejected_unreadable: string | null;
-                rejected_unsupported_type: string | null;
-                slow_down: string | null;
-                unavailable: string | null;
+                error: Record<string, string> | null;
+                pairing_code: Record<string, string> | null;
+                pairing_code_invalid: Record<string, string> | null;
+                pairing_link_unavailable: Record<string, string> | null;
+                pairing_linked: Record<string, string> | null;
+                pairing_not_linked: Record<string, string> | null;
+                pairing_unlink_unavailable: Record<string, string> | null;
+                pairing_unlinked: Record<string, string> | null;
+                rejected_choice_unavailable: Record<string, string> | null;
+                rejected_could_not_receive: Record<string, string> | null;
+                rejected_too_large: Record<string, string> | null;
+                rejected_unreadable: Record<string, string> | null;
+                rejected_unsupported_type: Record<string, string> | null;
+                slow_down: Record<string, string> | null;
+                unavailable: Record<string, string> | null;
             } | null;
             resume_expr: {
                 content?: string | undefined;
@@ -9326,7 +9343,6 @@ export function createApiClient(config: ApiConfig): {
             old: string;
         }[];
         recycle_keys: string[];
-        refused_keys: string[];
         removed: string[];
     }>;
     readonly applySettingsProfile: (name: string) => Promise<{
@@ -11429,6 +11445,7 @@ export function createApiClient(config: ApiConfig): {
                 }[];
             } | null;
         };
+        notes: string[];
     }>;
     readonly rollbackPreset: (name: string, version: number) => Promise<{
         active_version: number;
@@ -11448,6 +11465,7 @@ export function createApiClient(config: ApiConfig): {
             }[] | null;
         };
         name: string;
+        notes: string[];
     }>;
     readonly deletePreset: (name: string) => Promise<{
         deleted: boolean;
@@ -16367,6 +16385,7 @@ const presetRollback: z.ZodObject<{
         }, z.core.$strip>>>>;
     }, z.core.$strip>;
     name: z.ZodString;
+    notes: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -16552,6 +16571,93 @@ const presetVersionList: z.ZodArray<z.ZodObject<{
         }, z.core.$strict>>>;
     }, z.core.$strip>;
 }, z.core.$strip>>;
+
+// @public
+const presetVersionSaved: z.ZodObject<{
+    created_at: z.ZodString;
+    is_current: z.ZodDefault<z.ZodBoolean>;
+    tags: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    version: z.ZodNumber;
+    body: z.ZodObject<{
+        base_tool: z.ZodString;
+        description: z.ZodString;
+        extensions: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>>>;
+        fixed_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        input_map: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>, z.ZodString, z.ZodNull]>>;
+        input_schema: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodNull]>>;
+        output_map: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>, z.ZodString, z.ZodNull]>>;
+        output_schema: z.ZodDefault<z.ZodUnion<readonly [z.ZodObject<{
+            content: z.ZodOptional<z.ZodString>;
+            id: z.ZodOptional<z.ZodString>;
+            kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+        }, z.core.$strict>, z.ZodRecord<z.ZodString, z.ZodUnknown>, z.ZodNull]>>;
+        state_binding: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            states: z.ZodArray<z.ZodObject<{
+                input_injections: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                    into: z.ZodString;
+                    jq: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                        content: z.ZodOptional<z.ZodString>;
+                        id: z.ZodOptional<z.ZodString>;
+                        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                    }, z.core.$strict>>>;
+                    params: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                        content: z.ZodOptional<z.ZodString>;
+                        id: z.ZodOptional<z.ZodString>;
+                        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                    }, z.core.$strict>>>;
+                    template_jq: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>;
+                scope_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    content: z.ZodOptional<z.ZodString>;
+                    id: z.ZodOptional<z.ZodString>;
+                    kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strict>>>;
+                state: z.ZodString;
+                subject_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    content: z.ZodOptional<z.ZodString>;
+                    id: z.ZodOptional<z.ZodString>;
+                    kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                }, z.core.$strict>>>;
+                templates: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                updates: z.ZodDefault<z.ZodArray<z.ZodObject<{
+                    adapter: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                        content: z.ZodOptional<z.ZodString>;
+                        id: z.ZodOptional<z.ZodString>;
+                        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                    }, z.core.$strict>>>;
+                    jq: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                        content: z.ZodOptional<z.ZodString>;
+                        id: z.ZodOptional<z.ZodString>;
+                        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                    }, z.core.$strict>>>;
+                    on: z.ZodDefault<z.ZodEnum<{
+                        result: "result";
+                        outcome: "outcome";
+                    }>>;
+                    op_id: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                        content: z.ZodOptional<z.ZodString>;
+                        id: z.ZodOptional<z.ZodString>;
+                        kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+                    }, z.core.$strict>>>;
+                    template_jq: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+    }, z.core.$strip>;
+    notes: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type PresetVersionTags = z.infer<typeof presetVersionTags>;
@@ -18273,6 +18379,8 @@ declare namespace schemas {
         BackupExportDocument,
         backupDocument,
         BackupDocument,
+        backupImport,
+        BackupImportMode,
         backupNewApiKeys,
         BackupNewApiKeys,
         backupSectionReport,
@@ -18660,6 +18768,7 @@ declare namespace schemas {
         PresetDetail,
         presetVersion,
         PresetVersion,
+        presetVersionSaved,
         presetVersionList,
         presetRollback,
         presetDeleted,
@@ -20052,6 +20161,18 @@ export const servedDocumentsJson: {
                 readonly title: "ChannelConversationRoute";
                 readonly type: "object";
             };
+            readonly LocalizedReplyText: {
+                readonly additionalProperties: {
+                    readonly maxLength: 2000;
+                    readonly minLength: 1;
+                    readonly pattern: "\\S";
+                    readonly type: "string";
+                };
+                readonly description: "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
+                readonly minProperties: 1;
+                readonly title: "LocalizedReplyText";
+                readonly type: "object";
+            };
             readonly OverlapPolicy: {
                 readonly description: "How a route treats a running turn and the newer participant messages that overlap it.\n\nGoverns participant MESSAGE turns on one thread only (``origin=\"client\"``,\n``inbound_kind=\"message\"``); an event turn always runs as its own turn. Two knobs and a\nwindow:\n\n* ``running`` — what happens to the turn in flight when a newer message is accepted:\n  ``continue`` leaves it running (one turn per message), ``cancel`` cancels it cooperatively\n  in favour of the newer message.\n* ``deliver`` — what a turn carries: ``one`` exactly one message per turn, ``all`` every\n  message accepted since the last turn started, in order, as one turn.\n* ``settle_seconds`` — a turn starts no earlier than this many seconds after its lead\n  message was accepted, so a burst inside the window rides in one turn. ``0`` disables it.\n\nThe default policy (``continue``/``one``/``0``) runs one turn per message and leaves the\npayload unchanged. Frozen.";
                 readonly properties: {
@@ -20081,187 +20202,127 @@ export const servedDocumentsJson: {
             };
             readonly ReplyTexts: {
                 readonly additionalProperties: false;
-                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.";
+                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.";
                 readonly properties: {
                     readonly error: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Error";
                     };
                     readonly pairing_code: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Code";
                     };
                     readonly pairing_code_invalid: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Code Invalid";
                     };
                     readonly pairing_link_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Link Unavailable";
                     };
                     readonly pairing_linked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Linked";
                     };
                     readonly pairing_not_linked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Not Linked";
                     };
                     readonly pairing_unlink_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Unlink Unavailable";
                     };
                     readonly pairing_unlinked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Unlinked";
                     };
                     readonly rejected_choice_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Choice Unavailable";
                     };
                     readonly rejected_could_not_receive: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Could Not Receive";
                     };
                     readonly rejected_too_large: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Too Large";
                     };
                     readonly rejected_unreadable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Unreadable";
                     };
                     readonly rejected_unsupported_type: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Unsupported Type";
                     };
                     readonly slow_down: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Slow Down";
                     };
                     readonly unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Unavailable";
                     };
                 };
                 readonly title: "ReplyTexts";
@@ -20999,6 +21060,18 @@ export const servedDocumentsJson: {
                 readonly title: "ChannelConversationRouteCreate";
                 readonly type: "object";
             };
+            readonly LocalizedReplyText: {
+                readonly additionalProperties: {
+                    readonly maxLength: 2000;
+                    readonly minLength: 1;
+                    readonly pattern: "\\S";
+                    readonly type: "string";
+                };
+                readonly description: "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
+                readonly minProperties: 1;
+                readonly title: "LocalizedReplyText";
+                readonly type: "object";
+            };
             readonly OverlapPolicy: {
                 readonly description: "How a route treats a running turn and the newer participant messages that overlap it.\n\nGoverns participant MESSAGE turns on one thread only (``origin=\"client\"``,\n``inbound_kind=\"message\"``); an event turn always runs as its own turn. Two knobs and a\nwindow:\n\n* ``running`` — what happens to the turn in flight when a newer message is accepted:\n  ``continue`` leaves it running (one turn per message), ``cancel`` cancels it cooperatively\n  in favour of the newer message.\n* ``deliver`` — what a turn carries: ``one`` exactly one message per turn, ``all`` every\n  message accepted since the last turn started, in order, as one turn.\n* ``settle_seconds`` — a turn starts no earlier than this many seconds after its lead\n  message was accepted, so a burst inside the window rides in one turn. ``0`` disables it.\n\nThe default policy (``continue``/``one``/``0``) runs one turn per message and leaves the\npayload unchanged. Frozen.";
                 readonly properties: {
@@ -21028,187 +21101,127 @@ export const servedDocumentsJson: {
             };
             readonly ReplyTexts: {
                 readonly additionalProperties: false;
-                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.";
+                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.";
                 readonly properties: {
                     readonly error: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Error";
                     };
                     readonly pairing_code: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Code";
                     };
                     readonly pairing_code_invalid: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Code Invalid";
                     };
                     readonly pairing_link_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Link Unavailable";
                     };
                     readonly pairing_linked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Linked";
                     };
                     readonly pairing_not_linked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Not Linked";
                     };
                     readonly pairing_unlink_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Unlink Unavailable";
                     };
                     readonly pairing_unlinked: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Pairing Unlinked";
                     };
                     readonly rejected_choice_unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Choice Unavailable";
                     };
                     readonly rejected_could_not_receive: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Could Not Receive";
                     };
                     readonly rejected_too_large: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Too Large";
                     };
                     readonly rejected_unreadable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Unreadable";
                     };
                     readonly rejected_unsupported_type: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Rejected Unsupported Type";
                     };
                     readonly slow_down: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Slow Down";
                     };
                     readonly unavailable: {
                         readonly anyOf: readonly [{
-                            readonly maxLength: 2000;
-                            readonly minLength: 1;
-                            readonly pattern: "\\S";
-                            readonly type: "string";
+                            readonly $ref: "#/$defs/LocalizedReplyText";
                         }, {
                             readonly type: "null";
                         }];
                         readonly default: null;
-                        readonly title: "Unavailable";
                     };
                 };
                 readonly title: "ReplyTexts";
@@ -25682,7 +25695,7 @@ export const servedDocumentsJson: {
             };
             readonly StateTemplateTrace: {
                 readonly additionalProperties: false;
-                readonly description: "The trace switch: when ``enabled``, every write under an attachment of the template stamps ``_trace``.";
+                readonly description: "The trace switch: when ``enabled``, an operation under an attachment of the template stamps ``_trace``.\n\nThe stamp lands in the object the operation writes, or in each object of the list it writes.";
                 readonly properties: {
                     readonly enabled: {
                         readonly default: false;
@@ -27336,7 +27349,6 @@ const settingsProfileDiff: z.ZodObject<{
         old: z.ZodString;
     }, z.core.$strip>>;
     recycle_keys: z.ZodArray<z.ZodString>;
-    refused_keys: z.ZodArray<z.ZodString>;
     removed: z.ZodArray<z.ZodString>;
 }, z.core.$strip>;
 

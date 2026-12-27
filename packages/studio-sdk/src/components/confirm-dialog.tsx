@@ -19,7 +19,7 @@
  * The footer is the design system's `tai-dialog-actions` row, so every confirm
  * across Studio lands its buttons in the same place.
  */
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 
 import { Dialog, type DialogProps } from './dialog';
 import { Button } from './primitives';
@@ -38,7 +38,8 @@ export interface ConfirmDialogProps {
    * A muted node shown in the error slot INSTEAD of the failure, for the
    * OFF (disabled-feature) case: the action's store is not configured, so the
    * failure is a state, not an error. When set it takes the error slot AND disables
-   * the confirm button — the action can only refuse, so there is nothing to retry.
+   * the confirm button — the action can only refuse, so there is nothing to retry. A node
+   * that draws nothing (`false`, `null`, `''`) is no note.
    */
   readonly disabledNote?: ReactNode;
   /** Hold the confirm button disabled while the caller knows the action cannot pass. */
@@ -64,6 +65,11 @@ export interface ConfirmDialogProps {
   readonly refreshReads?: DialogProps['refreshReads'];
 }
 
+/** Whether React draws nothing for `node`. */
+function drawsNothing(node: ReactNode): boolean {
+  return Children.toArray(node).every((child) => child === '');
+}
+
 export function ConfirmDialog({
   title,
   confirmLabel,
@@ -81,6 +87,7 @@ export function ConfirmDialog({
   refreshNoun,
   refreshReads,
 }: ConfirmDialogProps): ReactNode {
+  const off = !drawsNothing(disabledNote);
   return (
     <Dialog
       title={title}
@@ -92,10 +99,11 @@ export function ConfirmDialog({
       }}
     >
       {children}
-      {disabledNote ??
-        (failure?.error != null ? (
-          <WriteFailure error={failure.error} scope={failure.scope} />
-        ) : null)}
+      {off ? (
+        disabledNote
+      ) : failure?.error != null ? (
+        <WriteFailure error={failure.error} scope={failure.scope} />
+      ) : null}
       <div className="tai-dialog-actions">
         <Button type="button" disabled={cancelDisabled} onClick={onClose}>
           {cancelLabel}
@@ -103,7 +111,7 @@ export function ConfirmDialog({
         <Button
           type="button"
           variant={confirmVariant}
-          disabled={disabledNote != null || confirmDisabled}
+          disabled={off || confirmDisabled}
           pending={isPending}
           pendingLabel={pendingLabel}
           onClick={onConfirm}

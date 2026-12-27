@@ -264,7 +264,7 @@ describe('login renderer setup mode', () => {
             key_fingerprint: 'fp',
             login_attached: false,
             invite_token: 'inv-9',
-            login_path: '/login',
+            login_path: '/login?invite=inv-9',
           },
         });
       }),

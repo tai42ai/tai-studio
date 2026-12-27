@@ -1,4 +1,4 @@
-/** The Storage list: the ids from the list door explored through
+/** The Storage list: the ids of the {@link StoredList} explored through
  * {@link ResourceExplorer} (each stored file with its visibility), the `?q=` filter
  * commit, and the per-directory delete. */
 import {
@@ -7,8 +7,6 @@ import {
   ErrorState,
   type RouteSearch,
   Skeleton,
-  storedFilesQuery,
-  useApi,
   useAppNavigate,
   useLeaveWhereStillOn,
   useOpenDialog,
@@ -17,27 +15,24 @@ import {
   useSearchDraft,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 
-import { templateNamesKey } from './keys';
+import { liesUnder } from './folders';
 import { ResourceExplorer } from './resource-views';
 import { DeleteDirDialog } from './storage-dialogs';
 import { SEARCH_LABEL } from './storage-view';
 import type { StorageDoor } from './use-storage-doors';
-
-const liesUnder = (id: string, dir: string): boolean => id.startsWith(`${dir}/`);
+import type { StoredList } from './use-stored-list';
 
 export function ResourceBrowser({
-  door,
+  list,
   deleteDoor,
   canUpload,
   selected,
   committedQuery,
-  onIdsLoaded,
   lineEnds,
 }: {
-  readonly door: StorageDoor;
+  readonly list: StoredList;
   /** The door a folder's delete goes through; `null` where none is offered. */
   readonly deleteDoor: StorageDoor | null;
   /** Whether the page offers Upload. */
@@ -45,32 +40,12 @@ export function ResourceBrowser({
   readonly selected: string | undefined;
   /** The committed `?q=` value from the URL (`''` when the param is absent). */
   readonly committedQuery: string;
-  /** Receives the loaded ids, for the upload conflict pre-check. */
-  readonly onIdsLoaded: (ids: readonly string[]) => void;
   /** The page's line of a refusal that lands once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  const api = useApi();
   const navigate = useAppNavigate();
-  const files = useQuery({ ...storedFilesQuery(api), enabled: door === 'storage' });
-  const templates = useQuery({
-    queryKey: templateNamesKey,
-    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listTemplates(signal),
-    enabled: door === 'templates',
-  });
-  const resources = door === 'storage' ? files : templates;
-  useRegisterRefreshableRead(resources);
-  const fileRows = useMemo(
-    () => (files.data === undefined ? undefined : new Map(files.data.map((row) => [row.id, row]))),
-    [files.data],
-  );
-  const ids = useMemo(
-    () => (door === 'storage' ? fileRows && [...fileRows.keys()] : templates.data),
-    [door, fileRows, templates.data],
-  );
-  useEffect(() => {
-    if (ids !== undefined) onIdsLoaded(ids);
-  }, [ids, onIdsLoaded]);
+  const { read, ids, fileRows } = list;
+  useRegisterRefreshableRead(read);
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const deleting = useOpenDialog<{ readonly dir: string }>();
@@ -104,14 +79,9 @@ export function ResourceBrowser({
   const preserveQuery = query.trim() === '' ? undefined : query.trim();
 
   let body: ReactNode;
-  if (resources.isLoadingError) {
-    body = (
-      <ErrorState
-        message={errorMessage(resources.error)}
-        onRetry={() => void resources.refetch()}
-      />
-    );
-  } else if (resources.isPending || ids === undefined) {
+  if (read.isLoadingError) {
+    body = <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
+  } else if (ids === undefined) {
     body = (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
         <Skeleton height={32} />
@@ -124,7 +94,7 @@ export function ResourceBrowser({
       <ResourceExplorer
         ids={ids}
         canUpload={canUpload}
-        fileRows={door === 'storage' ? fileRows : undefined}
+        fileRows={fileRows}
         selected={selected}
         preserveQuery={preserveQuery}
         currentFolderId={currentFolderId}

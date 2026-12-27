@@ -40,17 +40,32 @@ export function isAttachment(schema: JsonSchema): boolean {
   return schema[ATTACHMENT_KEYWORD] === true;
 }
 
+/** The keywords that say how a property is drawn, each read by itself. */
+const DRAWING_KEYWORDS = [EXPRESSION_KEYWORD, 'control', 'inputMode'] as const;
+
+/** The keywords that together make an upload of a string ({@link mediaUpload}). */
+const UPLOAD_KEYWORDS = [
+  'format',
+  'contentEncoding',
+  'contentMediaType',
+  'contentMaxBytes',
+] as const;
+
 /**
- * A schema node as its property site declares it: the `x-tai42-expression`
- * annotation sits on the property site (a union wrapper, or the node holding a
- * `$ref`), and it governs the node the value is checked against (the union member
- * the value takes, or the referenced definition), so a node that carries none of its
- * own gets the site's. The node is returned unchanged when there is nothing to carry.
+ * A schema node as its property site declares it: a drawing keyword (the
+ * `x-tai42-expression` annotation, `control`, `inputMode`, the upload keywords as one)
+ * sits on the property site (a union wrapper, a single-member `allOf`, or the node holding
+ * a `$ref`), and it governs the node the value is checked against (the member the value
+ * takes, or the referenced definition), so a node that carries none of its own gets the
+ * site's. The node is returned unchanged when there is nothing to carry.
  */
-export function withSiteExpression(member: JsonSchema, site: JsonSchema): JsonSchema {
-  const annotation: unknown = site[EXPRESSION_KEYWORD];
-  if (annotation === undefined || member[EXPRESSION_KEYWORD] !== undefined) return member;
-  return { ...member, [EXPRESSION_KEYWORD]: annotation };
+export function withSiteDrawing(member: JsonSchema, site: JsonSchema): JsonSchema {
+  const uploads = mediaUpload(site) !== undefined && mediaUpload(member) === undefined;
+  const carried = [...DRAWING_KEYWORDS, ...(uploads ? UPLOAD_KEYWORDS : [])].filter(
+    (keyword) => site[keyword] !== undefined && member[keyword] === undefined,
+  );
+  if (carried.length === 0) return member;
+  return { ...member, ...Object.fromEntries(carried.map((keyword) => [keyword, site[keyword]])) };
 }
 
 /**

@@ -256,7 +256,7 @@ describe('Storage detail: doors by projection and surfaces', () => {
 
     expect(
       await within(dialog).findByText(
-        'These files are not UTF-8 text: logo.png. Your access stores text only; ask for the storage grant to upload other files.',
+        'These files are not UTF-8 text: logo.png. Only text can be stored here: this deployment does not serve the storage doors, or your access does not reach them.',
       ),
     ).toBeInTheDocument();
     await pressHeld(submit);

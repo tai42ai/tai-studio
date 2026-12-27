@@ -1,6 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { flushResizeObservers, setElementOverflow } from '../testing';
 import { SchemaEditor, type SchemaEditorChange } from './SchemaEditor';
 
@@ -259,5 +262,74 @@ describe('SchemaEditor', () => {
     expect(screen.getByLabelText('Schema JSON')).toHaveClass('tai-textarea-mono');
     const preview = screen.getByTestId('schema-editor-preview');
     expect(within(preview).getByText('Headline')).toBeVisible();
+  });
+
+  describe('inside a form', () => {
+    const value = {
+      type: 'object',
+      properties: {
+        headline: { type: 'string', title: 'Headline' },
+        contact: { type: 'string', format: 'email', title: 'Contact' },
+        config: { type: 'object', title: 'Config' },
+      },
+      required: ['headline', 'contact'],
+    };
+
+    function OuterForm({ onSubmit }: { readonly onSubmit: () => void }) {
+      const readiness = useFormReadiness();
+      return (
+        <form
+          aria-label="Outer"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <FormReadyScope value={readiness.hold}>
+            <SchemaEditor value={value} onChange={vi.fn()} requireTitle={false} />
+          </FormReadyScope>
+          <button type="submit" disabled={!readiness.ready}>
+            Save
+          </button>
+        </form>
+      );
+    }
+
+    it('sends nothing when Enter is pressed in the preview', async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      const windowSubmit = vi.fn();
+      window.addEventListener('submit', windowSubmit);
+      onTestFinished(() => {
+        window.removeEventListener('submit', windowSubmit);
+      });
+      render(
+        <StrictMode>
+          <OuterForm onSubmit={onSubmit} />
+        </StrictMode>,
+      );
+      const headline = screen.getByRole<HTMLInputElement>('textbox', { name: 'Headline' });
+      await user.type(headline, 'x{Enter}');
+      headline.form?.requestSubmit();
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(windowSubmit).not.toHaveBeenCalled();
+      expect(headline).toHaveValue('x');
+
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the form ready and valid whatever the preview holds', async () => {
+      const user = userEvent.setup();
+      render(<OuterForm onSubmit={vi.fn()} />);
+      await user.type(screen.getByRole('textbox', { name: 'Contact' }), 'no address');
+      fireEvent.change(screen.getByRole('textbox', { name: 'Config JSON' }), {
+        target: { value: '{ not json' },
+      });
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+      expect(screen.getByRole<HTMLFormElement>('form', { name: 'Outer' }).checkValidity()).toBe(
+        true,
+      );
+    });
   });
 });

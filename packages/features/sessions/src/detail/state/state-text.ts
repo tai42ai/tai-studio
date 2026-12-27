@@ -62,7 +62,7 @@ export function expiredLine(session: Session): string | null {
   const removal = removal_at === null ? '' : ` on ${formatTimestamp(removal_at)}`;
   return (
     `Expired ${formatTimestamp(expires_at)}: ${words}. ` +
-    'You can read the history and download the workspace until the session is closed ' +
+    "You can read the history and download the workspace's files, one by one, until the session is closed " +
     `or the retention removes it${removal}. It still counts toward your open sessions.`
   );
 }

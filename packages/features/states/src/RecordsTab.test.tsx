@@ -150,6 +150,60 @@ describe('RecordsTab', () => {
     expect(await screen.findByText('p-2')).toBeInTheDocument();
   });
 
+  it('Load more keeps a subject held for two targets, one row each', async () => {
+    const user = userEvent.setup({ delay: null });
+    const other = { ...subject, target_name: 'relay' };
+    const listStateSubjects = vi
+      .fn()
+      .mockResolvedValueOnce({ subjects: [subjectRow], next_cursor: 'c2', held: [] })
+      .mockResolvedValueOnce({
+        subjects: [subjectRow, { subject: other, updated_at: 1767312000 }],
+        next_cursor: null,
+        held: [],
+      });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ listStateSubjects }) });
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('cell', { name: 'agent relay' })).toBeInTheDocument();
+    expect(screen.getAllByRole('cell', { name: 'p-1' })).toHaveLength(2);
+    expect(screen.getAllByRole('cell', { name: 'agent assistant' })).toHaveLength(1);
+  });
+
+  it('offers a target two routes lead to once', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<RecordsTab state={state} />, {
+      client: client({
+        listConversationRoutes: vi.fn().mockResolvedValue({
+          items: [
+            { target_kind: 'agent', target_name: 'assistant' },
+            { target_kind: 'agent', target_name: 'assistant' },
+            { target_kind: 'tool', target_name: 'relay' },
+          ],
+          total: 3,
+        }),
+      }),
+    });
+    await user.click(await screen.findByLabelText('Known targets'));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'agent · assistant',
+      'tool · relay',
+    ]);
+  });
+
+  it('the lookup form opens the record of a session target', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, { client: client() });
+    await user.type(await screen.findByLabelText('Key'), 'p-1');
+    await user.click(screen.getByLabelText('Target kind'));
+    await user.click(await screen.findByRole('option', { name: 'session' }));
+    await user.type(screen.getByLabelText('Target name'), 's-1');
+    await user.click(screen.getByRole('button', { name: 'Lookup' }));
+    expect(navigate).toHaveBeenCalledWith('states', {
+      state: 'profile',
+      subject: 'person:p-1',
+      target: 'session:s-1',
+    });
+  });
+
   it('a known target fills the lookup target', async () => {
     const user = userEvent.setup({ delay: null });
     const { navigate } = renderWithFullAccess(<RecordsTab state={state} />, {
@@ -207,6 +261,43 @@ describe('RecordsTab', () => {
     expect(await screen.findByText('No matches')).toBeInTheDocument();
   });
 
+  it('a second press of Search asks again with the same filter', async () => {
+    const user = userEvent.setup({ delay: null });
+    const searchStateRecords = vi
+      .fn()
+      .mockResolvedValueOnce({ matches: [], next_cursor: null, held: [] })
+      .mockResolvedValue({ matches: [subjectRow], next_cursor: null, held: [] });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ searchStateRecords }) });
+    await user.type(await screen.findByLabelText('Filters (JSON)'), '{{"a":"x"}');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByText('No matches')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(await screen.findByRole('columnheader', { name: 'Kind' })).toBeInTheDocument();
+    expect(searchStateRecords).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['says there may be more matches where the answer names a next page', 'c2', 1],
+    ['says nothing of more matches where the answer names no next page', null, 0],
+  ])('%s', async (_says, next_cursor, lines) => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<RecordsTab state={state} />, {
+      client: client({
+        searchStateRecords: vi
+          .fn()
+          .mockResolvedValue({ matches: [subjectRow], next_cursor, held: [] }),
+      }),
+    });
+    await user.type(await screen.findByLabelText('Filters (JSON)'), '{{"a":"x"}');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await screen.findByRole('columnheader', { name: 'Kind' });
+    expect(
+      screen.queryAllByText(
+        'These are the first matches, and there may be more. A narrower filter lists fewer.',
+      ),
+    ).toHaveLength(lines);
+  });
+
   it('a content search error surfaces loudly', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(<RecordsTab state={state} />, {
@@ -232,6 +323,22 @@ describe('RecordsTab', () => {
     expect(searchStateRecords).not.toHaveBeenCalled();
   });
 
+  it('a search for a number that cannot be held exactly names it and never queries', async () => {
+    const user = userEvent.setup({ delay: null });
+    const searchStateRecords = vi
+      .fn()
+      .mockResolvedValue({ matches: [], next_cursor: null, held: [] });
+    renderWithFullAccess(<RecordsTab state={state} />, { client: client({ searchStateRecords }) });
+    await user.type(await screen.findByLabelText('Filters (JSON)'), '{{"id": 123456789012345678}');
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    expect(
+      await screen.findByText(
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+      ),
+    ).toBeInTheDocument();
+    expect(searchStateRecords).not.toHaveBeenCalled();
+  });
+
   it('a failed targets read surfaces inline while the free-entry target stays usable', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithFullAccess(<RecordsTab state={state} />, {
@@ -248,13 +355,20 @@ describe('RecordsTab', () => {
     expect(screen.queryByLabelText('Known targets')).toBeNull();
   });
 
-  it('a 501 from the targets read shows FeatureDisabled', async () => {
+  it('without conversation routes only the picker of known targets goes', async () => {
+    const listConversationRoutes = vi.fn().mockRejectedValue(new ApiError('no store', 501));
     renderWithFullAccess(<RecordsTab state={state} />, {
-      client: client({
-        listConversationRoutes: vi.fn().mockRejectedValue(new ApiError('no store', 501)),
-      }),
+      client: client({ listConversationRoutes }),
     });
-    expect(await screen.findByTestId('feature-disabled')).toBeInTheDocument();
+    expect(await screen.findByText('p-1')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(listConversationRoutes).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId('feature-disabled')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Lookup' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Filters (JSON)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Known targets')).toBeNull();
+    expect(screen.queryByText(/Could not load known targets/)).toBeNull();
   });
 
   it('a 501 from the content search shows FeatureDisabled', async () => {

@@ -19,7 +19,8 @@
  * SAFETY: the schema text is operator-authored and every derived value renders as
  * React TEXT (through the DS controls / `JsonTree` / `SchemaForm`), never an HTML sink.
  */
-import { Component, type ReactNode, useMemo, useState } from 'react';
+import { Component, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Field } from '../components/field';
 import { Textarea } from '../components/inputs';
@@ -27,6 +28,7 @@ import { JsonTree } from '../components/json-tree';
 import { ScrollRegion } from '../components/scroll-region';
 import { classifySchema } from '../schema-form/classify';
 import { defaultValueForSchema } from '../schema-form/default-value';
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { SchemaForm } from '../schema-form/SchemaForm';
 import type { JsonSchema } from '../schema-form/types';
 import { lintSchemaText } from './lint';
@@ -90,13 +92,50 @@ function canRenderWithForm(schema: JsonSchema): boolean {
   }
 }
 
+/** A form whose submit is never sent and never leaves it. */
+function createDeadForm(): HTMLFormElement {
+  const form = document.createElement('form');
+  form.noValidate = true;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return form;
+}
+
+/**
+ * Gives the controls in it a form and a readiness of their own, so nothing done in them
+ * submits, checks or holds the form around it. The form is made by hand and drawn into
+ * through a portal: the browser takes a form nested that way, and React refuses one
+ * written in JSX.
+ */
+function DetachedForm({ children }: { readonly children: ReactNode }): ReactNode {
+  const readiness = useFormReadiness();
+  const [form] = useState(createDeadForm);
+  const attach = useCallback(
+    (host: HTMLDivElement | null) => {
+      host?.append(form);
+    },
+    [form],
+  );
+  return (
+    <div ref={attach}>
+      {createPortal(<FormReadyScope value={readiness.hold}>{children}</FormReadyScope>, form)}
+    </div>
+  );
+}
+
 /**
  * An interactive preview of the authored schema. Seeds a throwaway value from the
  * schema's defaults so the operator can see (and poke) the shape they defined.
  */
 function PreviewForm({ schema }: { readonly schema: JsonSchema }): ReactNode {
   const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
-  return <SchemaForm schema={schema} value={value} onChange={setValue} idPrefix="schema-preview" />;
+  return (
+    <DetachedForm>
+      <SchemaForm schema={schema} value={value} onChange={setValue} idPrefix="schema-preview" />
+    </DetachedForm>
+  );
 }
 
 /**

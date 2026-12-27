@@ -1,12 +1,12 @@
 /**
- * The two frames an install form renders in: a dialog (the confirm shell) or a panel
- * in place (its own `<form>` with Cancel and the submit button), so a step can embed
- * the form without a dialog inside a dialog. The failure of the last call renders
+ * The two frames the install form renders in: a dialog, or a panel in place, so a step can
+ * embed the form without a dialog inside a dialog. Either way it is a `<form>` with Cancel
+ * and the submit button, so Enter in a field submits. The failure of the last call renders
  * inside the frame, read as a `WriteFailure`, and the frame stays open.
  */
 import type { ReactNode, SyntheticEvent } from 'react';
 
-import { ConfirmDialog } from '../components/confirm-dialog';
+import { Dialog } from '../components/dialog';
 import { Button } from '../components/primitives';
 import { WriteFailure, type WriteFailureProps } from '../components/write-failure';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
@@ -59,32 +59,18 @@ export function InstallShell({
   onDismiss,
   children,
 }: InstallShellProps): ReactNode {
-  if (layout === 'dialog') {
-    return (
-      <ConfirmDialog
-        title={title}
-        confirmLabel={submitLabel}
-        pendingLabel={pendingLabel}
-        confirmVariant="primary"
-        isPending={isPending}
-        failure={{ error, scope: errorScope }}
-        disabledNote={disabledNote}
-        confirmDisabled={submitDisabled}
-        onConfirm={onSubmit}
-        onClose={onDismiss}
-      >
-        {children}
-      </ConfirmDialog>
-    );
-  }
   const blocked =
     isPending || submitDisabled || (disabledNote !== undefined && disabledNote !== null);
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (!blocked) onSubmit();
   };
-  return (
-    <form aria-label={title} className="tai-stack tai-stack-3" onSubmit={handleSubmit}>
+  const form = (
+    <form
+      aria-label={layout === 'panel' ? title : undefined}
+      className="tai-stack tai-stack-3"
+      onSubmit={handleSubmit}
+    >
       {children}
       {disabledNote ?? (error != null ? <WriteFailure error={error} scope={errorScope} /> : null)}
       <div className="tai-dialog-actions">
@@ -102,5 +88,17 @@ export function InstallShell({
         </Button>
       </div>
     </form>
+  );
+  if (layout === 'panel') return form;
+  return (
+    <Dialog
+      title={title}
+      open
+      onOpenChange={(next) => {
+        if (!next) onDismiss();
+      }}
+    >
+      {form}
+    </Dialog>
   );
 }

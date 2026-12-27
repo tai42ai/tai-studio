@@ -71,9 +71,20 @@ function Tile({ label, value }: { readonly label: string; readonly value: string
   );
 }
 
+/**
+ * A bucket's label: a day or a week starts at UTC midnight and is named by its UTC date, an
+ * hour by its instant in the viewer's time.
+ */
+function bucketLabel(bucket: string | null, granularity: string): string {
+  if (bucket === null || granularity === 'hour') return formatTimestamp(bucket);
+  const start = new Date(bucket);
+  if (Number.isNaN(start.getTime())) return bucket;
+  return start.toLocaleDateString(undefined, { timeZone: 'UTC' });
+}
+
 function trendPoints(metrics: DashboardMetrics, metric: TrendMetric): AreaPoint[] {
   return metrics.timeSeries.map((bucket) => ({
-    label: formatTimestamp(bucket.bucket),
+    label: bucketLabel(bucket.bucket, metrics.granularity),
     value: bucket[metric],
   }));
 }

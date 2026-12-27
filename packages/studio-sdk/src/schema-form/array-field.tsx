@@ -85,6 +85,7 @@ export function ArrayField({
               onChange={changeFor(id)}
               path={`${path}[${String(index)}]`}
               label={itemLabel(index)}
+              labelOverTitle
               required
               errors={errors}
               idPrefix={idPrefix}

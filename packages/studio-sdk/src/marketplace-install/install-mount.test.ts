@@ -1,12 +1,10 @@
 /**
- * Unit tests for the pure install-mount model: the env collection, the per-var secret
- * band derivation and the install/update body assembly (route-mount diff + env
- * attachment).
+ * Unit tests for the pure install model: the env collection and the install/update body
+ * assembly.
  */
-import type { MarketplaceInstallPreview } from '@tai42/api-client';
 import { describe, expect, it } from 'vitest';
 
-import { buildInstallExtras, collectEnv, deriveEnvSecretMap } from './install-mount';
+import { buildInstallExtras, collectEnv } from './install-mount';
 
 describe('collectEnv', () => {
   it('omits a blank var and masks a filled var only when its toggle is on', () => {
@@ -32,54 +30,23 @@ describe('collectEnv', () => {
   });
 });
 
-describe('deriveEnvSecretMap', () => {
-  it('marks a var secret when the preview says so', () => {
-    const preview = {
-      required_env: [
-        { name: 'TOKEN', secret: true },
-        { name: 'ID', secret: false },
-      ],
-    } as unknown as MarketplaceInstallPreview;
-    expect(deriveEnvSecretMap(['TOKEN', 'ID'], preview, undefined, {})).toEqual({
-      TOKEN: true,
-      ID: false,
-    });
-  });
-
-  it('honors a caller-supplied band and an operator override', () => {
-    expect(deriveEnvSecretMap(['A', 'B'], undefined, { A: true }, { B: true })).toEqual({
-      A: true,
-      B: true,
-    });
-  });
-});
-
 describe('buildInstallExtras', () => {
-  it('sends every base on install', () => {
-    const extras = buildInstallExtras('Install', { web: 'x' }, { web: 'x' }, false, [], {}, {});
-    expect(extras).toEqual({ route_mounts: { web: 'x' }, accept_public_routes: false });
+  it('sends the bases and the acceptance of a version with routes', () => {
+    const routes = { route_mounts: { web: 'x' }, accept_public_routes: true };
+    expect(buildInstallExtras('1.0.0', routes, [], {}, {})).toEqual({
+      version: '1.0.0',
+      ...routes,
+    });
   });
 
-  it('sends only changed bases on update', () => {
-    const extras = buildInstallExtras(
-      'Update',
-      { web: 'y', api: 'a' },
-      { web: 'x', api: 'a' },
-      true,
-      [],
-      {},
-      {},
-    );
-    expect(extras.route_mounts).toEqual({ web: 'y' });
-    expect(extras.accept_public_routes).toBe(true);
+  it('names neither bases nor an acceptance for a version without routes', () => {
+    expect(buildInstallExtras('1.0.0', null, [], {}, {})).toEqual({ version: '1.0.0' });
   });
 
   it('attaches filled env and its secret keys', () => {
     const extras = buildInstallExtras(
-      'Install',
-      {},
-      {},
-      false,
+      '1.0.0',
+      null,
       ['TOKEN', 'ID'],
       { TOKEN: 'abc', ID: '' },
       { TOKEN: true, ID: false },
@@ -89,8 +56,7 @@ describe('buildInstallExtras', () => {
   });
 
   it('omits env entirely when nothing was filled', () => {
-    const extras = buildInstallExtras('Install', {}, {}, false, ['TOKEN'], {}, { TOKEN: true });
-    expect(extras.env).toBeUndefined();
-    expect(extras.secret_keys).toBeUndefined();
+    const extras = buildInstallExtras('1.0.0', null, ['TOKEN'], {}, { TOKEN: true });
+    expect(extras).toEqual({ version: '1.0.0' });
   });
 });

@@ -6,8 +6,9 @@
  * per-topic verifier bindings render below as {@link TopicVerifiers}. A deep link's
  * `highlight` marks that hook's row, or says above the table that no hook has the name.
  *
- * Server state is surfaced loudly: loading → `Skeleton`, empty → `EmptyState`, and
- * any failed request → an always-visible `ErrorState` — never a silent empty render.
+ * Server state is surfaced loudly: loading → `Skeleton`, empty → `EmptyState` (under a topic
+ * filter it says that nothing matches, since other topics may have hooks), and any failed
+ * request → an always-visible `ErrorState` — never a silent empty render.
  */
 import { apiRoutes, type HookParams } from '@tai42/api-client';
 import {
@@ -118,12 +119,15 @@ export function HooksList({
   } else if (query.isLoadingError) {
     body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   } else if (query.data.items.length === 0) {
-    body = (
-      <EmptyState
-        title="No hooks registered"
-        description={canRegister ? REGISTER_INVITE : undefined}
-      />
-    );
+    body =
+      trimmedTopic === '' ? (
+        <EmptyState
+          title="No hooks registered"
+          description={canRegister ? REGISTER_INVITE : undefined}
+        />
+      ) : (
+        <EmptyState title="No hooks match this topic" />
+      );
   } else {
     body = (
       <HooksTable

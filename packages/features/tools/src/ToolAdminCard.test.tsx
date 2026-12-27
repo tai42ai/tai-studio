@@ -5,10 +5,13 @@
  * whether the card renders at all.
  */
 import { cancelDialog, heldWrite, reportHeading } from '@tai42/test-support';
+import { useQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { toolSchemaKey } from './keys';
 import { fullProjection, renderWithProviders, scopedProjection } from './test-utils';
 import { ToolAdminCard } from './ToolAdminCard';
 
@@ -44,6 +47,39 @@ describe('ToolAdminCard', () => {
     await user.click(screen.getByRole('button', { name: 'Reload tool' }));
 
     expect(reloadTool).toHaveBeenCalledWith({ kind: 'example_tool', name: 'echo' });
+  });
+
+  it("reads the reloaded tool's schema again, once, and no other tool's", async () => {
+    const user = userEvent.setup();
+    const getToolSchema = vi.fn((_name: string) =>
+      Promise.resolve({
+        input: { type: 'object', properties: {} },
+        output: null,
+        description: null,
+      }),
+    );
+    function OpenTool({ name }: { readonly name: string }): ReactNode {
+      useQuery({ queryKey: toolSchemaKey(name), queryFn: () => getToolSchema(name) });
+      return null;
+    }
+    renderWithProviders(
+      <>
+        <OpenTool name="echo" />
+        <OpenTool name="ping" />
+        <ToolAdminCard />
+      </>,
+      {
+        client: { reloadTool: vi.fn().mockResolvedValue(fleetOk('reload_tool')) },
+        projection: fullProjection(),
+      },
+    );
+    await screen.findByText('App tool administration');
+    await user.type(screen.getByLabelText('Kind'), 'example_tool');
+    await user.type(screen.getByLabelText('Name'), 'echo');
+    await user.click(screen.getByRole('button', { name: 'Reload tool' }));
+
+    await screen.findByText('Reloaded');
+    expect(getToolSchema.mock.calls).toEqual([['echo'], ['ping'], ['echo']]);
   });
 
   it('removes a tool only after the house confirm', async () => {

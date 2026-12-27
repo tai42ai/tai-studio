@@ -2,10 +2,11 @@
  * A batch of picked files and its upload. The backend door stays single-item, so the
  * batch LOOPS it — one request per file, each id derived from the file name — keeping a
  * per-file success/failure. A conflict (an id already stored, or a name picked twice)
- * blocks the whole batch first. `onClose` runs only when every file succeeded; a partial
+ * blocks the whole batch first, which waits for the stored ids; where they cannot be read, only
+ * a name picked twice does. `onClose` runs only when every file succeeded; a partial
  * failure keeps the failed files listed to retry, and a 401 ends the batch at its file.
  * The templates door stores text only, so on it every file must decode as UTF-8 and a
- * file that does not blocks the batch. A file that cannot be read fails alone, on either door.
+ * file that does not blocks the batch, a refusal like any other. A file that cannot be read fails alone, on either door.
  */
 import { ApiUnauthorizedError } from '@tai42/api-client';
 import { errorMessage, useApi } from '@tai42/studio-sdk';
@@ -14,8 +15,10 @@ import { useState } from 'react';
 import {
   batchFailure,
   type FileEntry,
+  notTextFailure,
   readFileBase64,
   readFileUtf8,
+  type StoredNames,
   uploadConflicts,
   type UploadFailure,
 } from './upload-data';
@@ -57,13 +60,13 @@ async function readTexts(door: StorageDoor, entries: readonly FileEntry[]): Prom
 
 export function useFilesUpload({
   door,
-  existingIds,
+  storedNames,
   onWritten,
   onFailed,
   onClose,
 }: {
   readonly door: StorageDoor;
-  readonly existingIds: readonly string[];
+  readonly storedNames: StoredNames;
   readonly onWritten: (ids: readonly string[]) => void;
   readonly onFailed: (failure: UploadFailure) => void;
   readonly onClose: () => void;
@@ -74,9 +77,13 @@ export function useFilesUpload({
   const [notText, setNotText] = useState<readonly string[]>([]);
 
   const outstanding = entries.filter((entry) => entry.status !== 'done');
-  const conflicts = uploadConflicts(outstanding, existingIds);
+  const conflicts = uploadConflicts(outstanding, storedNames);
   const canSubmit =
-    outstanding.length > 0 && conflicts.length === 0 && notText.length === 0 && !submitting;
+    outstanding.length > 0 &&
+    storedNames !== 'pending' &&
+    conflicts.length === 0 &&
+    notText.length === 0 &&
+    !submitting;
 
   const choose = (files: readonly File[]): void => {
     setEntries(files.map((file) => ({ id: file.name, file, status: 'pending', error: null })));
@@ -103,6 +110,7 @@ export function useFilesUpload({
     if (read.notText.length > 0) {
       setNotText(read.notText);
       setSubmitting(false);
+      onFailed(notTextFailure(outstanding, read.notText));
       return;
     }
     for (const entry of outstanding) {

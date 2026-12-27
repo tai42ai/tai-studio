@@ -11,13 +11,27 @@ export function subjectLabel(subject: StateSubjectRef): string {
   return `${subject.kind} ${subject.key} · ${subject.target_kind} ${subject.target_name}`;
 }
 
-/** Split a `<head>:<tail>` param on the FIRST colon; the tail is URL-decoded. */
+/** `text` URL-decoded, or `null` where it holds an escape that does not decode. */
+function decoded(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+}
+
+/**
+ * Split a `<head>:<tail>` param on the FIRST colon; the tail is URL-decoded. `null` where the
+ * param has no such pair or its tail does not decode.
+ */
 export function parseColonPair(raw: string): { head: string; tail: string } | null {
   const idx = raw.indexOf(':');
   if (idx < 0) return null;
   const head = raw.slice(0, idx);
   if (head === '') return null;
-  return { head, tail: decodeURIComponent(raw.slice(idx + 1)) };
+  const tail = decoded(raw.slice(idx + 1));
+  return tail === null ? null : { head, tail };
 }
 
 /** Format one subject param `<kind>:<key>` (key URL-encoded). */

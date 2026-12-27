@@ -113,10 +113,14 @@ export function presetsClient(t: Transport) {
         { signal },
       ),
     savePresetVersion: (name: string, body: SavePresetVersionBody) =>
-      req(buildPath(apiRoutes.post_api_presets_name_versions.path, { name }), s.presetVersion, {
-        method: 'POST',
-        body,
-      }),
+      req(
+        buildPath(apiRoutes.post_api_presets_name_versions.path, { name }),
+        s.presetVersionSaved,
+        {
+          method: 'POST',
+          body,
+        },
+      ),
     rollbackPreset: (name: string, version: number) =>
       req(buildPath(apiRoutes.post_api_presets_name_rollback.path, { name }), s.presetRollback, {
         method: 'POST',

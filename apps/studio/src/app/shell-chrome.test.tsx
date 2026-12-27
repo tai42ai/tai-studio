@@ -1,13 +1,15 @@
 /**
- * Shell chrome behaviors: the globally-mounted interactions badge gates on the
- * projection (never opens a stream the server would deny), and sign-out revokes the
- * server session before clearing local auth (quiet on the expected 404, loud on a real
- * failure), then sends the browser to the identity provider's end-session URL when the
- * logout result carries one.
+ * Shell chrome behaviors: the globally-mounted interactions badge gates on the projection (never
+ * opens a stream the server would deny), and sign-out revokes the server session before
+ * clearing local auth (quiet on the expected 404, loud on a real failure or no answer in time),
+ * then sends the browser to the identity provider's end-session URL when the logout result
+ * carries one.
  */
 import type { ApiClient } from '@tai42/api-client';
+import type { PluginContext } from '@tai42/studio-sdk';
+import { DirtyGuardBoundary, STUDIO_PLUGIN_API_VERSION, useRegisterDirty } from '@tai42/studio-sdk';
 import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -245,6 +247,120 @@ describe('sign-out', () => {
     expect(globalThis.sessionStorage.getItem('tai-studio.signout-notice')).toBeNull();
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+
+  it('signs out with the notice when the server never answers', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let asked = 0;
+    server.use(
+      http.post('*/api/auth/logout', () => {
+        asked += 1;
+        return new Promise<Response>(() => undefined);
+      }),
+      okPlugins,
+      okChannels,
+    );
+    const { studio } = renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
+    const button = await screen.findByRole('button', { name: 'Sign out' });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      fireEvent.click(button);
+      await waitFor(() => {
+        expect(asked).toBe(1);
+      });
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(studio.router.state.location.pathname).toBe('/interactions');
+      await vi.advanceTimersByTimeAsync(1_000);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await screen.findByText(/the server session may still be active/i)).toBeInTheDocument();
+    expect(studio.router.state.location.pathname).toBe('/login');
+    expect(globalThis.sessionStorage.getItem('tai-studio.apiKey')).toBeNull();
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  describe('over unsaved changes', () => {
+    function DirtyForm() {
+      useRegisterDirty(true);
+      return <div>half-written form</div>;
+    }
+
+    async function pressSignOut(
+      logout: ReturnType<typeof logoutHandler>,
+    ): Promise<ReturnType<typeof renderStudio>> {
+      const manifest = {
+        name: 'acme',
+        version: '1.0.0',
+        api_version: STUDIO_PLUGIN_API_VERSION,
+        mounts: {},
+        entry: 'index.js',
+        integrity: { 'index.js': 'sha384-abc' },
+        contributions: { tool_panels: {}, pages: ['form'], settings_tabs: [] },
+      };
+      server.use(
+        logout.handler,
+        http.get('*/api/plugins', () => HttpResponse.json({ data: [manifest] })),
+        okChannels,
+      );
+      const register = (ctx: PluginContext): void => {
+        ctx.registerPage({
+          path: 'form',
+          title: 'Form',
+          component: () => (
+            <DirtyGuardBoundary>
+              <DirtyForm />
+            </DirtyGuardBoundary>
+          ),
+        });
+      };
+      const view = renderStudio({
+        initialPath: '/plugins/acme/form',
+        sessionKey: 'k-cap',
+        importModule: () => Promise.resolve({ register }),
+      });
+      await screen.findByText('half-written form');
+      await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+      return view;
+    }
+
+    it('asks first, and staying sends nothing and keeps the session', async () => {
+      const logout = logoutHandler(200, { data: { revoked: true } });
+      const { studio } = await pressSignOut(logout);
+
+      const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(logout.calls()).toBe(0);
+      expect(studio.router.state.location.pathname).toBe('/plugins/acme/form');
+      expect(globalThis.sessionStorage.getItem('tai-studio.apiKey')).toBe('k-cap');
+      expect(screen.getByText('half-written form')).toBeInTheDocument();
+    });
+
+    it('signs out once the changes are discarded, and the browser asks no second time', async () => {
+      const logout = logoutHandler(200, {
+        data: { revoked: true, end_session_url: END_SESSION_URL },
+      });
+      let promptedAtAssign: boolean | undefined;
+      assign.mockImplementation(() => {
+        promptedAtAssign = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+      });
+      await pressSignOut(logout);
+
+      const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+
+      await waitFor(() => {
+        expect(assign).toHaveBeenCalledWith(END_SESSION_URL);
+      });
+      expect(logout.calls()).toBe(1);
+      expect(promptedAtAssign).toBe(false);
+    });
   });
 
   it('shows no sign-out notice on the login screen when the revoke succeeded', async () => {
