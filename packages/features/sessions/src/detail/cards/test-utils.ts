@@ -44,6 +44,7 @@ export function page(items: readonly Interaction[], next: string | null = null):
     page_size: 200,
     next_cursor: next,
     truncated: false,
+    unreadable: [],
   };
 }
 

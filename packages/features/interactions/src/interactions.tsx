@@ -4,17 +4,17 @@
  *
  * STATE comes from `useInbox` — the paged base from `GET /api/interactions` overlaid
  * by the tail-only SSE stream. This page renders that state (loading → skeleton,
- * settled with no question and no page left → EmptyState, otherwise the grouped list). The two writes:
+ * settled with no question, readable or not, and no page left → EmptyState, otherwise the grouped list). The two writes:
  *
  *   - ANSWER: each pending card's own `useAnswerInteraction` (`InboxCard`); a refusal shows
  *     the server's text on that card.
- *   - WITHDRAW: each pending card's quiet "Cancel question" ghost opens the house
+ *   - WITHDRAW: each pending or unreadable card's quiet "Cancel question" ghost opens the house
  *     `ConfirmDialog`; on confirm `cancelInteraction(id)` withdraws the ask without
  *     answering it and refetches the paged base. A failed cancel keeps the dialog
  *     open with its specific, non-retryable copy, said under the page's header once
  *     the dialog is gone.
  */
-import type { PageProps, StreamInteraction } from '@tai42/studio-sdk';
+import type { PageProps } from '@tai42/studio-sdk';
 import {
   ConfirmDialog,
   EmptyState,
@@ -97,7 +97,7 @@ function WithdrawQuestionDialog({
  */
 export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   const inbox = useInbox();
-  const dialogs = useOpenDialog<{ readonly interaction: StreamInteraction }>();
+  const dialogs = useOpenDialog<{ readonly interactionId: string }>();
   const { dialog } = dialogs;
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
@@ -109,7 +109,11 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   let body: ReactNode;
   if (inbox.loading) {
     body = <InboxLoading />;
-  } else if (inbox.interactions.length === 0 && !inbox.hasNextPage) {
+  } else if (
+    inbox.interactions.length === 0 &&
+    inbox.unreadable.length === 0 &&
+    !inbox.hasNextPage
+  ) {
     body = readFailed ? null : (
       <EmptyState title="No pending questions" description="Questions you may see appear here." />
     );
@@ -117,9 +121,10 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
     body = (
       <InboxList
         interactions={inbox.interactions}
-        onCancel={(interaction) => {
+        unreadable={inbox.unreadable}
+        onCancel={(interactionId) => {
           lineEnds.opened();
-          dialogs.open({ interaction });
+          dialogs.open({ interactionId });
         }}
         hasNextPage={inbox.hasNextPage}
         loadMoreFailed={inbox.loadMoreFailed}
@@ -156,7 +161,7 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
       {dialog !== null ? (
         <WithdrawQuestionDialog
           key={dialogs.key}
-          interactionId={dialog.interaction.interaction_id}
+          interactionId={dialog.interactionId}
           onWithdrawn={() => void inbox.readListAgain()}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={() => {

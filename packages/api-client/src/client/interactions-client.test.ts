@@ -58,6 +58,7 @@ describe('interactions client transport', () => {
       page_size: 50,
       next_cursor: null,
       truncated: false,
+      unreadable: [],
     };
     const { client, captured } = harness(() => jsonResponse({ data: window }));
     const out = await client.listInteractions('c1', 50);

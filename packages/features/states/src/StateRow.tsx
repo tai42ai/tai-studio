@@ -97,7 +97,11 @@ export function StateRow({ state, selected, compact }: StateRowProps): ReactNode
             <LazyCountCell
               queryKey={stateConsumersKey(state.name)}
               queryFn={(api, signal) => api.stateConsumers(state.name, signal)}
-              count={(data) => data.filter((row) => row.unavailable === null).length}
+              count={(data) =>
+                data
+                  .filter((row) => row.unavailable === null)
+                  .reduce((total, row) => total + (row.withheld ?? 1), 0)
+              }
             />
           </TD>
           <TD style={{ whiteSpace: 'nowrap' }} title={state.updated_at ?? undefined}>

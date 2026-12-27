@@ -1,6 +1,6 @@
 /**
- * The attach form: pick a template (only those not yet attached), place it at an
- * object-level path, and set its parameter and up-front declaration values.
+ * The attach form: pick a template (only those not yet attached), place it under its own
+ * name or at an object-level path, and set its parameter and up-front declaration values.
  * Declarations can also be edited later on the attachment. An attach that narrows the schema
  * over stored records takes a migration program.
  */
@@ -146,7 +146,9 @@ export function AttachTemplateDialog({
   const [declarations, setDeclarations] = useState<unknown>({});
 
   const available = templates.filter((t) => !attachedTemplates.includes(t.name));
-  const pathOptions = objectLevelPaths(stateSchema).map((segments) => ({
+  const levels = objectLevelPaths(stateSchema);
+  const ownName = levels.some((level) => level.join('/') === template) ? [] : [[template]];
+  const pathOptions = [...ownName, ...levels].map((segments) => ({
     value: segments.join('/'),
     label: segments.length === 0 ? '(root)' : segments.join(' / '),
   }));
@@ -206,6 +208,7 @@ export function AttachTemplateDialog({
           }
           setTemplateError(undefined);
           setTemplate(next);
+          setPath(next);
           setParams(seed.params);
           setDeclarations(seed.declarations);
         }}

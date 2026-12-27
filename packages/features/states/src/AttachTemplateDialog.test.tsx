@@ -175,3 +175,37 @@ describe('AttachTemplateDialog — the parameters of a template', () => {
     });
   });
 });
+
+describe('the path a template is attached at', () => {
+  it("starts at the chosen template's name", async () => {
+    const { user, dialog, choose, attachStateTemplate } = await attachFirst({}, {});
+    expect(dialog.getByLabelText('Attachment path')).toHaveTextContent('alpha');
+
+    await choose('beta');
+    expect(dialog.getByLabelText('Attachment path')).toHaveTextContent('beta');
+
+    await user.click(dialog.getByRole('button', { name: 'Attach' }));
+    await waitFor(() => {
+      expect(attachStateTemplate).toHaveBeenCalledExactlyOnceWith(
+        'profile',
+        'beta',
+        expect.objectContaining({ path: ['beta'] }),
+      );
+    });
+  });
+
+  it('can be the root', async () => {
+    const { user, dialog, attachStateTemplate } = await attachFirst({}, {});
+    await clickWhenInteractable(user, dialog.getByLabelText('Attachment path'));
+    await user.click(await screen.findByRole('option', { name: '(root)' }));
+
+    await user.click(dialog.getByRole('button', { name: 'Attach' }));
+    await waitFor(() => {
+      expect(attachStateTemplate).toHaveBeenCalledExactlyOnceWith(
+        'profile',
+        'alpha',
+        expect.objectContaining({ path: [] }),
+      );
+    });
+  });
+});

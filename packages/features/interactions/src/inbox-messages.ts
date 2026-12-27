@@ -1,5 +1,9 @@
-/** The messages the inbox shows for a failed withdraw and a failed read. */
+/** The messages the inbox shows for a question that cannot be read, a failed withdraw and a failed read. */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
+
+export const UNREADABLE_LABEL = 'Cannot be read';
+export const UNREADABLE_MESSAGE =
+  'This question cannot be read, so it cannot be answered. It waits until it is cancelled.';
 
 /**
  * The withdraw-confirm's specific failure copy. A 409 means the question was answered
