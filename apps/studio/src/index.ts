@@ -6,7 +6,7 @@
  */
 export type { Studio, StudioDeps } from './app/create-studio';
 export { createStudio } from './app/create-studio';
-export { importMapIntegrityEnforced, IntegrityBanner } from './app/integrity';
+export { IntegrityBanner, probeImportMapIntegrity } from './app/integrity';
 export { createNavigation } from './app/navigation';
 export type {
   ImportModule,

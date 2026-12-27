@@ -211,6 +211,29 @@ describe('the body by state and compute', () => {
   });
 });
 
+/** The person comes back to the window, then the network comes back. */
+async function comeBack(): Promise<void> {
+  refocusWindow();
+  await settleReads();
+  act(() => {
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+  });
+  await settleReads();
+}
+
+describe('coming back to a workspace listed while its sandbox was up', () => {
+  it('lists nothing by itself, since the sandbox may sleep by now; "Refresh" lists', async () => {
+    const { user } = await renderPanel();
+    await comeBack();
+    expect(listed()).toEqual(['']);
+    expect(screen.getByText('a.md')).toBeInTheDocument();
+    await user.click(button('Refresh'));
+    await settleReads();
+    expect(listed()).toEqual(['', '']);
+  });
+});
+
 describe('a workspace whose sandbox is down', () => {
   const ASLEEP = { compute: 'asleep' } as const;
 
@@ -308,13 +331,7 @@ describe('an asked listing of a sandbox that is down', () => {
     const { user } = await renderPanel({ compute: 'asleep' });
     await user.click(button('List files'));
     expect(await screen.findByText(shown)).toBeInTheDocument();
-    refocusWindow();
-    await settleReads();
-    act(() => {
-      onlineManager.setOnline(false);
-      onlineManager.setOnline(true);
-    });
-    await settleReads();
+    await comeBack();
     expect(listed()).toEqual(['']);
     expect(screen.getByText(shown)).toBeInTheDocument();
   });
@@ -338,11 +355,13 @@ describe('an asked listing of a sandbox that is down', () => {
     expect(listed()).toEqual(['', '']);
   });
 
-  it('is read again by the focus once the sandbox is up', async () => {
+  it('is read again by "Refresh" alone once the sandbox is up', async () => {
     const { user, become } = await renderPanel({ compute: 'asleep' });
     await user.click(button('List files'));
     await become({});
-    refocusWindow();
+    await comeBack();
+    expect(listed()).toEqual(['']);
+    await user.click(button('Refresh'));
     await settleReads();
     expect(listed()).toEqual(['', '']);
   });

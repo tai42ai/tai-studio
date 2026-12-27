@@ -171,3 +171,14 @@ describe('installStaleChunkReload', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('recoverFromImportFailure', () => {
+  it('reloads once for a caught import failure, then leaves the next one to its caller', async () => {
+    vi.resetModules();
+    const { recoverFromImportFailure } = await import('./stale-chunk-reload');
+    const gone = new TypeError('Failed to fetch dynamically imported module: /plugin/page-old.js');
+    expect(recoverFromImportFailure('a failed page', gone)).toBe(true);
+    expect(recoverFromImportFailure('a failed page', gone)).toBe(false);
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+});

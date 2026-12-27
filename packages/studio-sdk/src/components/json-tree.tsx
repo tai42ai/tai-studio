@@ -11,7 +11,8 @@
  * - Nodes deeper than {@link AUTO_EXPAND_DEPTH} start COLLAPSED, and a collapsed node
  *   renders no children. `defaultExpanded` overrides per call site.
  * - Expand-all opens breadth-first only until {@link AUTO_EXPAND_NODE_BUDGET} nodes
- *   render and never past {@link MAX_AUTO_DEPTH}; a node beyond either opens on click.
+ *   render and never past {@link MAX_AUTO_DEPTH}; a node beyond either opens on click,
+ *   and one that stood open stays open.
  * - `openPaths` opens exactly the containers along the paths a caller names, at any
  *   depth, beside the baseline; collapse-all and the reader's toggles close them.
  * - A container over {@link PAGE_SIZE} children renders one page plus a "show more".
@@ -29,10 +30,12 @@ import { JsonTreeContext, type JsonTreeContextValue } from './json-tree-context'
 import {
   type Baseline,
   computeOpen,
+  expandedBaseline,
   expandedOpenPaths,
   initialBaseline,
   isContainer,
   namedOpenPaths,
+  openedOverrides,
   PAGE_SIZE,
 } from './json-tree-model';
 import { COPY_LABEL, CopyButton, JsonNode } from './json-tree-nodes';
@@ -87,10 +90,11 @@ export function JsonTree({
   const region = useOverflowRegion(undefined, label ?? DEFAULT_LABEL);
 
   // Expand-all's open set is a function of the data alone, and it is consulted only
-  // while that baseline is active; deriving it lazily keeps a collapsed or
+  // while such a baseline is active; deriving it lazily keeps a collapsed or
   // depth-default tree from sweeping the payload at all.
   const expandedPaths = useMemo(
-    () => (baseline === 'expanded' ? expandedOpenPaths(data) : null),
+    () =>
+      baseline === 'expanded' || baseline === 'depth-expanded' ? expandedOpenPaths(data) : null,
     [baseline, data],
   );
 
@@ -123,8 +127,8 @@ export function JsonTree({
   );
 
   const expandAll = (): void => {
-    setBaseline('expanded');
-    setOverrides(new Map());
+    setBaseline(expandedBaseline);
+    setOverrides(openedOverrides);
   };
   const collapseAll = (): void => {
     setBaseline('closed');

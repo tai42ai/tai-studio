@@ -7,6 +7,7 @@ import {
   flush,
   iterate,
   malformed,
+  openClient,
   removed,
   renderStream,
   scriptedClient,
@@ -127,48 +128,175 @@ describe('interactions-stream — events, overlay and count', () => {
     expect(result.current.count).toBe(0);
   });
 
-  it('drops the count for a terminal id outside the loaded seed page', async () => {
-    // total=60 but only page 1 (50 items) is seeded; #55 lives on an unloaded page.
-    // Every terminal frame refers to a question within the caller's own total, so an
-    // answer for the unseen id drops the badge from 60 to 59 without a refetch.
-    const seed = Array.from({ length: 50 }, (_, i) => seedItem(`s${String(i)}`));
-    const { result } = renderStream(scriptedClient([answered('u55')]), { seed, total: 60 });
+  it('counts a question that came and was withdrawn as zero, before and after its card leaves', async () => {
+    const { client, send } = openClient();
+    const { result } = renderStream(client, { seed: [seedItem('a')], total: 1 });
     await flush();
-    expect(result.current.count).toBe(59);
+    await send(add('b'));
+    expect(result.current.count).toBe(2);
+    await send(removed('b'));
+    expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a']);
+    expect(result.current.count).toBe(1);
   });
 
-  it('counts a repeated answered for the same unseen id once', async () => {
+  it('counts a question that came and was answered as zero, before and after its card ages out', async () => {
+    const { client, send } = openClient();
+    const { result } = renderStream(client, { seed: [seedItem('a')], total: 1 });
+    await flush();
+    await send(add('b'), answered('b'));
+    expect(result.current.interactions).toHaveLength(2);
+    expect(result.current.count).toBe(1);
+
+    await flush(10 * 60 * 1000);
+    await send(add('c'));
+    expect(result.current.interactions.map((i) => i.interaction_id)).toEqual(['a', 'c']);
+    expect(result.current.count).toBe(2);
+  });
+
+  it.each([
+    ['every page loaded', ['a', 'b', 'c'], 3],
+    ['pages left to load', ['a', 'b', 'c'], 60],
+  ])(
+    'takes a withdrawn question off once, whichever lands first: %s',
+    async (_case, ids, total) => {
+      const seed = ids.map((id) => seedItem(id));
+      const fresh = { seed: seed.slice(1), total: total - 1 };
+
+      const eventFirst = openClient();
+      const first = renderStream(eventFirst.client, { seed, total });
+      await flush();
+      await eventFirst.send(removed('a'));
+      expect(first.result.current.count).toBe(total - 1);
+      first.rerender(fresh);
+      await flush();
+      expect(first.result.current.count).toBe(total - 1);
+
+      const listFirst = openClient();
+      const second = renderStream(listFirst.client, { seed, total });
+      await flush();
+      second.rerender(fresh);
+      await flush();
+      expect(second.result.current.count).toBe(total - 1);
+      await listFirst.send(removed('a'));
+      expect(second.result.current.count).toBe(total - 1);
+    },
+  );
+
+  describe('with pages left to load', () => {
     const seed = Array.from({ length: 50 }, (_, i) => seedItem(`s${String(i)}`));
-    const { result } = renderStream(scriptedClient([answered('u55'), answered('u55')]), {
-      seed,
-      total: 60,
+
+    it('takes an ended question of a loaded page off once, however often it is told', async () => {
+      const { client, send } = openClient();
+      const { result, onResync } = renderStream(client, { seed, total: 60 });
+      await flush();
+      await send(answered('s1'), answered('s1'), removed('s1'), answered('s2'));
+      expect(result.current.count).toBe(58);
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(1); // the connect's alone
     });
-    await flush();
-    expect(result.current.count).toBe(59);
-  });
 
-  it('counts an answered-then-removed unseen id once', async () => {
-    const seed = Array.from({ length: 50 }, (_, i) => seedItem(`s${String(i)}`));
-    const { result } = renderStream(scriptedClient([answered('u55'), removed('u55')]), {
-      seed,
-      total: 60,
+    it('reads the list again for a new question, counted once by the fresh total', async () => {
+      const { client, send } = openClient();
+      const { result, rerender, onResync } = renderStream(client, { seed, total: 60 });
+      await flush();
+      await send(add('n'));
+      expect(result.current.interactions).toHaveLength(51);
+      expect(result.current.count).toBe(60); // nothing is guessed
+      await flush(500);
+      expect(onResync).toHaveBeenCalledTimes(2);
+
+      rerender({ seed: [seedItem('n'), ...seed.slice(0, 49)], total: 61 });
+      await flush();
+      expect(result.current.count).toBe(61);
+      await send(removed('n'));
+      expect(result.current.count).toBe(60);
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(2);
     });
-    await flush();
-    expect(result.current.count).toBe(59);
-  });
 
-  it('never goes negative for honest server data (terminals bounded by total)', async () => {
-    // Honest data: every terminal id is within total. Answering all 60 (the 50 seeded
-    // plus 10 on unloaded pages) drives the count to exactly 0, never below.
-    const seed = Array.from({ length: 50 }, (_, i) => seedItem(`s${String(i)}`));
-    const frames = [
-      ...seed.map((item) => answered(item.interaction_id)),
-      ...Array.from({ length: 10 }, (_, i) => answered(`u${String(i)}`)),
-    ];
-    const { result } = renderStream(scriptedClient(frames), { seed, total: 60 });
-    await flush();
-    expect(result.current.count).toBe(0);
-    expect(result.current.count).toBeGreaterThanOrEqual(0);
+    it('reads the list again for an ended question no loaded page holds', async () => {
+      const { client, send } = openClient();
+      const { result, rerender, onResync } = renderStream(client, { seed, total: 60 });
+      await flush();
+      await send(answered('u55'));
+      expect(result.current.count).toBe(60);
+      await flush(500);
+      expect(onResync).toHaveBeenCalledTimes(2);
+      rerender({ seed, total: 59 });
+      await flush();
+      expect(result.current.count).toBe(59);
+    });
+
+    it("reads the list again for an event that comes before the connect's list is rendered", async () => {
+      const { client, send } = openClient();
+      const { rerender, onResync } = renderStream(client, {});
+      await flush();
+      await send(add('n'));
+      rerender({ seed, total: 60 });
+      await flush(500);
+      expect(onResync).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the list again once for a burst of events', async () => {
+      const { client, send } = openClient();
+      const { onResync } = renderStream(client, { seed, total: 60 });
+      await flush();
+      for (let i = 0; i < 8; i += 1) {
+        await send(add(`n${String(i)}`), answered(`u${String(i)}`));
+        await flush(50);
+      }
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads once more for the events that came during the read', async () => {
+      const { client, send } = openClient();
+      const releases: (() => void)[] = [];
+      const onResync = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            releases.push(resolve);
+          }),
+      );
+      renderStream(client, { seed, total: 60, onResync });
+      await flush();
+      releases[0]?.(); // the connect's read
+      await flush();
+      await send(add('n'));
+      await flush(500);
+      expect(onResync).toHaveBeenCalledTimes(2);
+
+      await send(add('o'), add('p'));
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(2); // never a second read beside the first
+      releases[1]?.();
+      await flush(500);
+      expect(onResync).toHaveBeenCalledTimes(3);
+      releases[2]?.();
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(3);
+    });
+
+    it('shows a read that raises as the error', async () => {
+      const { client, send } = openClient();
+      const onResync = vi.fn(() => Promise.resolve());
+      const { result } = renderStream(client, { seed, total: 60, onResync });
+      await flush();
+      onResync.mockRejectedValueOnce(new Error('refetch failed'));
+      await send(add('n'));
+      await flush(500);
+      expect(result.current.error?.message).toBe('refetch failed');
+    });
+
+    it('makes no read once unmounted', async () => {
+      const { client, send } = openClient();
+      const { unmount, onResync } = renderStream(client, { seed, total: 60 });
+      await flush();
+      await send(add('n'));
+      unmount();
+      await flush(5000);
+      expect(onResync).toHaveBeenCalledTimes(1);
+    });
   });
 
   it.each(['interaction.add', 'interaction.answered', 'interaction.removed'])(

@@ -17,6 +17,8 @@ export const CHANNEL_VARIANT = ROUTE_DOCUMENT.$defs.ChannelConversationRouteCrea
 export const OVERLAP_POLICY = ROUTE_DOCUMENT.$defs.OverlapPolicy;
 /** The catalogue of the route's own words for the platform's fixed participant replies. */
 export const REPLY_TEXTS = ROUTE_DOCUMENT.$defs.ReplyTexts;
+/** One fixed reply in each language it is written in, keyed by BCP 47 tag. */
+export const LOCALIZED_REPLY_TEXT = ROUTE_DOCUMENT.$defs.LocalizedReplyText;
 /** The templated text each door-contract expression is: inline jq or a stored template. */
 export const TEMPLATED_TEXT = ROUTE_DOCUMENT.$defs.TemplatedText;
 

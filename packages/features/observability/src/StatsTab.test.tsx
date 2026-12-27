@@ -8,7 +8,7 @@ import { ApiError, type DashboardMetrics } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StatsTab } from './StatsTab';
 import { renderWithProviders, type StubApiClient } from './test-utils';
@@ -35,7 +35,36 @@ function metricsFixture(overrides: Partial<DashboardMetrics> = {}): DashboardMet
   };
 }
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('StatsTab', () => {
+  it.each(['day', 'week'] as const)(
+    'dates a %s point by its own UTC date west of UTC',
+    async (granularity) => {
+      vi.stubEnv('TZ', 'America/New_York');
+      renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+        client: {
+          getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture({ granularity })),
+        },
+      });
+      const date = new Date(2026, 0, 2).toLocaleDateString();
+      expect(await screen.findByText(`${date}: 5`)).toBeInTheDocument();
+    },
+  );
+
+  it('keeps an hourly point in local time', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    renderWithProviders(<StatsTab search={{ tab: 'dashboard' }} onViewRuns={vi.fn()} />, {
+      client: {
+        getObservabilityMetrics: vi.fn().mockResolvedValue(metricsFixture({ granularity: 'hour' })),
+      },
+    });
+    const time = new Date(2026, 0, 1, 19).toLocaleString();
+    expect(await screen.findByText(`${time}: 5`)).toBeInTheDocument();
+  });
+
   it('shows the drill-through action while the metrics are loading', () => {
     const client: StubApiClient = {
       getObservabilityMetrics: vi.fn(() => new Promise<DashboardMetrics>(() => undefined)),

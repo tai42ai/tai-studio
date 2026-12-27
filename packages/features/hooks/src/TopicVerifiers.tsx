@@ -21,7 +21,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { HOOKS_KEY_ROOT } from './keys';
+import { readsTopicVerifiers } from './keys';
 
 /** A topic's bound verifier plus its config (a `secret_env` name, never a secret). */
 export interface TopicVerifier {
@@ -47,7 +47,7 @@ function UnbindVerifierDialog({
     mutationFn: () => api.deleteTopicVerifier(topic),
     onSuccess: () => {
       onClose();
-      void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === HOOKS_KEY_ROOT });
+      void queryClient.invalidateQueries({ predicate: readsTopicVerifiers });
     },
     onError: (error) => {
       onFailed({ error, scope: UNBIND_SCOPE, about: `unbind the verifier from ${topic}` });

@@ -1,11 +1,13 @@
 /**
  * The live-worker census table: one selectable row per worker with its kind, generation
  * (a plain monotonic life counter), state badge, relative seen-since (absolute in the
- * tooltip), and last op. Every server-supplied string renders as escaped React text.
+ * tooltip), and last op. A cell with a tooltip is a button, so the keyboard reaches it and
+ * its focus opens the bubble. Every server-supplied string renders as escaped React text.
  */
 import type { FleetWorker } from '@tai42/api-client';
 import {
   Badge,
+  badgeTriggerStyle,
   Checkbox,
   ScrollRegion,
   Table,
@@ -21,6 +23,9 @@ import type { ReactNode } from 'react';
 import { monoStyle } from './cardChrome';
 import { formatAbsoluteInstant, formatRelativeInstant } from './relativeTime';
 import { workerStateBadge } from './workerStateBadge';
+
+/** A button that reads as the cell's plain text. */
+const timeTriggerStyle = { ...badgeTriggerStyle, color: 'inherit' };
 
 export interface FleetWorkersTableProps {
   readonly workers: readonly FleetWorker[];
@@ -88,15 +93,17 @@ export function FleetWorkersTable({
                   <Tooltip
                     content={`Last beat ${formatAbsoluteInstant(worker.beat_at)} · joined ${formatAbsoluteInstant(worker.joined_at)}`}
                   >
-                    <span>{formatRelativeInstant(worker.beat_at)}</span>
+                    <button type="button" style={timeTriggerStyle}>
+                      {formatRelativeInstant(worker.beat_at)}
+                    </button>
                   </Tooltip>
                 </TD>
                 <TD>
                   {worker.last_op !== null ? (
                     <Tooltip content={formatAbsoluteInstant(worker.last_op.at)}>
-                      <span>
+                      <button type="button" style={timeTriggerStyle}>
                         {worker.last_op.op} · {worker.last_op.outcome}
-                      </span>
+                      </button>
                     </Tooltip>
                   ) : (
                     '—'

@@ -208,13 +208,120 @@ describe('NotificationsPage', () => {
     expect(image).toHaveAttribute('src', 'https://cdn.example.com/ship.png');
     // The link renders through the safe external-link button, labelled by its caption.
     expect(within(card).getByText('Release notes')).toBeInTheDocument();
-    // Options render as inert chips.
+    // A reply renders as an inert chip, a link opens its address.
     const options = within(card).getByTestId('notification-options');
     expect(within(options).getByText('Acknowledge')).toBeInTheDocument();
-    expect(within(options).getByText('Snooze')).toBeInTheDocument();
+    expect(within(options).queryByRole('button')).toBeNull();
+    expect(within(options).getByRole('link', { name: 'Snooze' })).toHaveAttribute(
+      'href',
+      'https://example.com/snooze',
+    );
     // The addressed identity shows in the metadata.
     expect(within(card).getByText('Audience: u-42')).toBeInTheDocument();
   });
+
+  /** The one card of a feed holding `fields` over the plain record. */
+  async function cardOf(fields: object): Promise<HTMLElement> {
+    const client = stubClient(
+      vi.fn().mockResolvedValue({ notifications: [{ ...record, ...fields }] }),
+    );
+    renderWithProviders(<NotificationsPage search={{}} />, { client });
+    return screen.findByTestId('notification-card');
+  }
+
+  it('keeps a link option whose address is not trusted as text', async () => {
+    const card = await cardOf({
+      options: [{ kind: 'link', label: 'Open report', url: 'javascript:alert(1)' }],
+    });
+    expect(within(card).getByText('Open report')).toBeInTheDocument();
+    expect(within(card).queryByRole('link')).toBeNull();
+  });
+
+  it('draws the header above the message, and the footer under the options', async () => {
+    const card = await cardOf({
+      message: 'Pick a slot',
+      header: { kind: 'image', url: 'https://cdn.example.com/top.png', caption: 'Banner' },
+      options: [{ kind: 'reply', text: 'Morning' }],
+      footer: 'Reply by Friday',
+    });
+    const banner = within(card).getByRole('img', { name: 'Banner' });
+    const message = within(card).getByText('Pick a slot');
+    const option = within(card).getByText('Morning');
+    const footer = within(card).getByText('Reply by Friday');
+    for (const [above, below] of [
+      [banner, message],
+      [message, option],
+      [option, footer],
+    ] as const) {
+      expect(above.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('draws a location that came with no text: its name, address and coordinates', async () => {
+    const card = await cardOf({
+      message: '',
+      location: { latitude: 48.8584, longitude: 2.2945, name: 'Tower', address: '5 Example Ave' },
+    });
+    const location = within(card).getByTestId('notification-location');
+    expect(within(location).getByText('Tower')).toBeInTheDocument();
+    expect(within(location).getByText('5 Example Ave')).toBeInTheDocument();
+    expect(within(location).getByText('48.8584, 2.2945')).toBeInTheDocument();
+    expect(card.querySelector('p')).toBeNull();
+  });
+
+  it('draws the option sections: each title over its rows and their descriptions', async () => {
+    const card = await cardOf({
+      sections: [
+        { title: 'Today', rows: [{ kind: 'reply', text: 'Noon', description: 'Half an hour' }] },
+        { title: 'Tomorrow', rows: [{ kind: 'reply', text: 'Nine', description: null }] },
+      ],
+    });
+    const today = within(card).getByRole('list', { name: 'Today' });
+    expect(within(today).getByText('Noon')).toBeInTheDocument();
+    expect(within(today).getByText('Half an hour')).toBeInTheDocument();
+    expect(
+      within(within(card).getByRole('list', { name: 'Tomorrow' })).getByText('Nine'),
+    ).toBeInTheDocument();
+  });
+
+  const STORED = `/api/interactions/media/${'A'.repeat(43)}`;
+
+  it('opens a stored document by its file name', async () => {
+    const card = await cardOf({
+      media: [{ kind: 'document', url: STORED, filename: 'report.pdf', caption: 'The report' }],
+    });
+    expect(within(card).getByRole('link', { name: 'report.pdf' })).toHaveAttribute('href', STORED);
+  });
+
+  it.each(['audio', 'video'])(
+    'plays a stored %s, and says one that fails to load',
+    async (kind) => {
+      const card = await cardOf({ media: [{ kind, url: STORED, caption: 'Recording' }] });
+      const player = within(card).getByLabelText('Recording');
+      expect(player.tagName.toLowerCase()).toBe(kind);
+      expect(player).toHaveAttribute('src', STORED);
+      fireEvent.error(player);
+      const failed = await within(card).findByTestId('notification-media-failed');
+      expect(failed).toHaveTextContent('Media item 1 failed to load.');
+      expect(within(card).queryByLabelText('Recording')).toBeNull();
+    },
+  );
+
+  it.each(['audio', 'video'])('links a remote %s, which the player does not load', async (kind) => {
+    const url = `https://cdn.example.com/clip-${kind}`;
+    const card = await cardOf({ media: [{ kind, url, caption: 'Clip' }] });
+    expect(within(card).getByRole('link', { name: 'Clip' })).toHaveAttribute('href', url);
+  });
+
+  it.each(['document', 'audio', 'video'])(
+    'never makes a %s of an untrusted address live',
+    async (kind) => {
+      const card = await cardOf({ media: [{ kind, url: 'javascript:alert(1)' }] });
+      expect(within(card).getByText('javascript:alert(1)')).toBeInTheDocument();
+      expect(within(card).queryByRole('link')).toBeNull();
+      expect(card.querySelector('audio, video')).toBeNull();
+    },
+  );
 
   it('renders an inline data:image (the sink stores media raw)', async () => {
     const dataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCA';
@@ -422,6 +529,19 @@ describe('NotificationsPage', () => {
     expect(
       await screen.findByText(
         'Notifications addressed to you, sent by your things or about them, appear here.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("a key's empty page says that it reads its own acts and runs, not its owner's notifications", async () => {
+    const client = stubClient(vi.fn().mockResolvedValue({ notifications: [] }));
+    renderWithProviders(<NotificationsPage search={{}} />, {
+      client,
+      projection: scopedProjection({ user_id: 'key-1', owner_user_id: 'u-test' }),
+    });
+    expect(
+      await screen.findByText(
+        "Notifications of this key's own acts and runs appear here. Its owner's appear only where the owner is an administrator.",
       ),
     ).toBeInTheDocument();
   });

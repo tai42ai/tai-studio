@@ -162,9 +162,7 @@ describe('plugin capability gating', () => {
     expect(screen.queryByText(/Not available/)).toBeNull();
   });
 
-  it('renders nothing in the plugin content area on a projection failure (fail closed)', async () => {
-    // The nav's loud retryable ErrorState is the single failure surface; the plugin
-    // page fails closed to nothing rather than rendering fail-open.
+  it('never renders the plugin page on a projection failure (fail closed)', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     server.use(
       http.get('*/api/auth/me', () => HttpResponse.json({ error: 'boom' }, { status: 500 })),
@@ -176,7 +174,8 @@ describe('plugin capability gating', () => {
     );
     renderStudio({ initialPath: '/plugins/acme/demo', sessionKey: 'k-cap', importModule });
 
-    expect(await screen.findByText(/Your access could not be loaded/)).toBeInTheDocument();
+    const content = within(await screen.findByRole('main'));
+    expect(await content.findByText(/Your access could not be loaded/)).toBeInTheDocument();
     expect(screen.queryByText('secret demo page')).toBeNull();
     expect(screen.queryByTestId('route-content-skeleton')).toBeNull();
     spy.mockRestore();

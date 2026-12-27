@@ -11,6 +11,7 @@ import { Field } from '../components/field';
 import { NumberInput, TextInput } from '../components/inputs';
 import { isRecord, ownValue } from '../guards';
 import { useApiIfProvided } from '../hooks/useApi';
+import { jsonEqual } from '../json-equal';
 import { ArrayField } from './array-field';
 import { AttachmentsField } from './attachments-field';
 import { classifySchema } from './classify';
@@ -37,6 +38,8 @@ interface FieldNodeProps {
   readonly path: string;
   /** The label to show — a property key, array-item caption, or `undefined` at root. */
   readonly label: string | undefined;
+  /** Draw `label` over the schema's own title: a list's items share one title. */
+  readonly labelOverTitle?: boolean;
   readonly required: boolean;
   /**
    * Append the design system's required marker (a trailing ` *`, the same
@@ -59,8 +62,9 @@ interface FieldNodeProps {
   readonly listWords?: FieldWords;
 }
 
-function labelText(explicit: string | undefined, label: string | undefined): string {
-  return explicit ?? label ?? 'Value';
+function labelText(title: string | undefined, props: FieldNodeProps): string {
+  const { label } = props;
+  return (props.labelOverTitle === true ? (label ?? title) : (title ?? label)) ?? 'Value';
 }
 
 /**
@@ -75,7 +79,7 @@ function FieldNodeImpl(props: FieldNodeProps): ReactNode {
   const expanded = useContext(ExpandedShapesContext);
   const canUpload = useApiIfProvided() !== null;
   const classified = classifySchema(props.schema, root);
-  const base = labelText(classified.title, props.label);
+  const base = labelText(classified.title, props);
   const heading = props.markRequired === true && required ? `${base} *` : base;
   const { model, description } = classified;
   return renderField({
@@ -148,6 +152,9 @@ function renderField(args: RenderFieldArgs): ReactNode {
           description={description}
           error={error}
           constValue={model.value}
+          value={value}
+          required={required}
+          onChange={onChange}
         />
       );
     case 'enum':
@@ -238,7 +245,7 @@ function renderCompositeField(
   model: Extract<FieldModel, { kind: 'array' | 'object' | 'record' | 'union' }>,
 ): ReactNode {
   const { heading, description, error, root, value, onChange, path, errors, idPrefix } = args;
-  const { fieldWording } = args;
+  const { required, fieldWording } = args;
   switch (model.kind) {
     case 'array':
       if (model.attachments && args.canUpload) {
@@ -307,6 +314,7 @@ function renderCompositeField(
           description={description}
           error={error}
           values={model.values}
+          keyExample={model.keyExample}
           root={root}
           value={value}
           onChange={onChange}
@@ -326,6 +334,7 @@ function renderCompositeField(
           value={value}
           onChange={onChange}
           path={path}
+          required={required}
           errors={errors}
           idPrefix={idPrefix}
         />
@@ -342,16 +351,40 @@ interface ScalarFieldChrome {
   readonly error: string | undefined;
 }
 
-/** A `const`-pinned value: shown read-only, never editable. */
+/**
+ * A `const`-pinned value, shown as the form holds it: read-only when required, else a
+ * checkbox that sets the one value or leaves it out.
+ */
 function ConstField({
   heading,
   description,
   error,
   constValue,
-}: ScalarFieldChrome & { constValue: unknown }): ReactNode {
+  value,
+  required,
+  onChange,
+}: ScalarFieldChrome & {
+  constValue: unknown;
+  value: unknown;
+  required: boolean;
+  onChange: (value: unknown) => void;
+}): ReactNode {
+  if (required) {
+    return (
+      <Field label={heading} description={description} error={error}>
+        <TextInput value={value === undefined ? '' : scalarLabel(value)} readOnly disabled />
+      </Field>
+    );
+  }
   return (
     <Field label={heading} description={description} error={error}>
-      <TextInput value={scalarLabel(constValue)} readOnly disabled />
+      <Checkbox
+        label={scalarLabel(constValue)}
+        checked={jsonEqual(value, constValue)}
+        onCheckedChange={(checked) => {
+          onChange(checked ? constValue : undefined);
+        }}
+      />
     </Field>
   );
 }

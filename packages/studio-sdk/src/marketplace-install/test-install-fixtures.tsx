@@ -8,6 +8,8 @@ import type {
   ApiClient,
   MarketplaceInstallPreview,
   MarketplaceInstallResult,
+  MarketplaceItem,
+  MarketplacePluginDetail,
 } from '@tai42/api-client';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -81,6 +83,68 @@ export function previewFixture(
     missing_env: [],
     delivery: 'package',
     ...overrides,
+  };
+}
+
+/** A preview's item mounted at `base`: one POST route, `/inbound`, that is not public. */
+export function previewItem(
+  item: string,
+  defaultBase: string,
+  base = defaultBase,
+): MarketplaceInstallPreview['items'][number] {
+  return {
+    item,
+    kind: 'channel',
+    base,
+    default_base: defaultBase,
+    routes: [
+      { path: '/inbound', full_path: `/api/${base}/inbound`, methods: ['POST'], public: false },
+    ],
+  };
+}
+
+/** A packaged listing whose version published last is `version`, with `items`. */
+export function listingDetail({
+  version = '1.0.0',
+  items = [],
+}: {
+  version?: string;
+  items?: readonly (Pick<MarketplaceItem, 'kind' | 'name'> & Partial<MarketplaceItem>)[];
+} = {}): MarketplacePluginDetail {
+  return {
+    namespace: 'acme',
+    name: 'relay',
+    display_name: 'Relay',
+    icon_url: null,
+    package: 'acme-relay',
+    source: 'pypi',
+    description: 'A relay.',
+    readme_md: null,
+    license: 'Apache-2.0',
+    homepage_url: null,
+    repository_url: null,
+    categories: [],
+    tags: [],
+    trust_tier: 'community',
+    pricing: 'free',
+    premium: false,
+    downloads: 0,
+    latest: {
+      version,
+      contract_range: '>=1.0',
+      status: 'published',
+      published_at: '2026-07-01T00:00:00Z',
+      delivery: 'package',
+      items: items.map((item) => ({
+        description: '',
+        tags: [],
+        group: null,
+        required_env: [],
+        connector: null,
+        ...item,
+      })),
+    },
+    versions: [],
   };
 }
 

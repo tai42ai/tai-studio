@@ -160,8 +160,8 @@ describe('routeToFormValue', () => {
         turns_per_hour_override: 30,
         reply_texts: {
           ...NO_REPLY_TEXTS,
-          error: 'sorry',
-          slow_down: 'One moment.',
+          error: { en: 'sorry', de: 'Entschuldigung' },
+          slow_down: { en: 'One moment.' },
         },
       }),
     );
@@ -171,7 +171,10 @@ describe('routeToFormValue', () => {
       initial_mode: 'manual',
       overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
       turns_per_hour_override: 30,
-      reply_texts: { error: 'sorry', slow_down: 'One moment.' },
+      reply_texts: {
+        error: { en: 'sorry', de: 'Entschuldigung' },
+        slow_down: { en: 'One moment.' },
+      },
       target: {
         target_kind: 'tool',
         target_name: 'lookup',
@@ -256,7 +259,11 @@ describe('formValueToBody', () => {
       runs_as: 'svc',
       initial_mode: 'agent',
       turns_per_hour_override: 12,
-      reply_texts: { error: 'oops', pairing_code: 'Your code: {pairing_code}', slow_down: '  ' },
+      reply_texts: {
+        error: { en: 'oops', de: 'hoppla' },
+        pairing_code: { en: 'Your code: {pairing_code}' },
+        slow_down: {},
+      },
     });
     expect(body).toEqual({
       route_name: 'events',
@@ -273,7 +280,10 @@ describe('formValueToBody', () => {
       our_identity: '+1',
       callback_url: null,
       turns_per_hour_override: 12,
-      reply_texts: { error: 'oops', pairing_code: 'Your code: {pairing_code}' },
+      reply_texts: {
+        error: { en: 'oops', de: 'hoppla' },
+        pairing_code: { en: 'Your code: {pairing_code}' },
+      },
       locale: null,
     });
   });
@@ -457,17 +467,22 @@ describe('reply texts', () => {
     delivery: { door: 'api', callback_url },
   });
 
-  it('groups one optional text field per member the form authors, each with the document bounds', () => {
+  it('groups one optional map per member the form authors, its texts under the document bounds', () => {
     const group = routeFormSchema().properties?.reply_texts;
     expect(group).toMatchObject({ type: 'object', title: 'Reply texts' });
     expect(group?.required).toBeUndefined();
     expect(Object.keys(group?.properties ?? {}).sort()).toEqual(Object.keys(NO_REPLY_TEXTS).sort());
     for (const field of Object.values(group?.properties ?? {})) {
       expect(field).toMatchObject({
-        type: ['string', 'null'],
-        minLength: 1,
-        maxLength: 2000,
-        pattern: '\\S',
+        type: 'object',
+        propertyNames: { examples: ['de'] },
+        additionalProperties: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 2000,
+          pattern: '\\S',
+          control: 'textarea',
+        },
       });
       expect(field.title).toEqual(expect.any(String));
       expect(field.description).toEqual(expect.any(String));
@@ -485,10 +500,10 @@ describe('reply texts', () => {
     expect(keys.at(-1)).toBe('reply_texts');
   });
 
-  it('sends an all-blank catalogue as null, never an empty object', () => {
+  it('sends a catalogue whose replies hold no text as null, never an empty object', () => {
     const body = formValueToBody({
       ...apiRoute('https://sink.example/cb'),
-      reply_texts: { error: ' ', slow_down: '' },
+      reply_texts: { error: {}, slow_down: {} },
     });
     expect(body.reply_texts).toBeNull();
   });
@@ -496,14 +511,17 @@ describe('reply texts', () => {
   it('carries a stored member the form does not draw through an edit unchanged', () => {
     const stored = {
       ...NO_REPLY_TEXTS,
-      unavailable: 'Back on Monday.',
-      error: 'Sorry.',
+      unavailable: { en: 'Back on Monday.' },
+      error: { en: 'Sorry.', de: 'Entschuldigung.' },
     };
     const value = routeToFormValue(makeRoute({ reply_texts: stored }));
-    expect(value.reply_texts).toEqual({ unavailable: 'Back on Monday.', error: 'Sorry.' });
+    expect(value.reply_texts).toEqual({
+      unavailable: { en: 'Back on Monday.' },
+      error: { en: 'Sorry.', de: 'Entschuldigung.' },
+    });
     expect(formValueToBody(value).reply_texts).toEqual({
-      unavailable: 'Back on Monday.',
-      error: 'Sorry.',
+      unavailable: { en: 'Back on Monday.' },
+      error: { en: 'Sorry.', de: 'Entschuldigung.' },
     });
   });
 
@@ -511,13 +529,13 @@ describe('reply texts', () => {
     const stored = {
       ...NO_REPLY_TEXTS,
       unavailable: null,
-      pairing_linked: 'Linked.',
-      rejected_too_large: 'Too big.',
+      pairing_linked: { en: 'Linked.' },
+      rejected_too_large: { en: 'Too big.', 'pt-BR': 'Grande demais.' },
     };
     const value = routeToFormValue(makeRoute({ reply_texts: stored }));
     expect(formValueToBody(value).reply_texts).toEqual({
-      pairing_linked: 'Linked.',
-      rejected_too_large: 'Too big.',
+      pairing_linked: { en: 'Linked.' },
+      rejected_too_large: { en: 'Too big.', 'pt-BR': 'Grande demais.' },
     });
   });
 });

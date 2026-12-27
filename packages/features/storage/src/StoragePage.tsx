@@ -37,14 +37,16 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { storageEntryRoot, storageInfoKey, templateNamesKey } from './keys';
 import { ResourceBrowser } from './ResourceBrowser';
 import { monoStyle } from './storage-view';
 import { StorageDetail } from './StorageDetail';
+import type { StoredNames } from './upload-data';
 import { UploadDialog } from './UploadDialog';
 import { type StorageDoors, useStorageDoors } from './use-storage-doors';
+import { type StoredList, useStoredList } from './use-stored-list';
 
 /** The page header every Storage state shares. */
 function StorageTitle({ actions }: { readonly actions?: ReactNode }): ReactNode {
@@ -74,14 +76,14 @@ function ProviderCard({ info }: { readonly info: StorageInfo }): ReactNode {
 function StorageBody({
   info,
   doors,
+  list,
   search,
-  onIdsLoaded,
   lineEnds,
 }: {
   readonly info: StorageInfo;
   readonly doors: StorageDoors;
+  readonly list: StoredList;
   readonly search: PageProps<'storage'>['search'];
-  readonly onIdsLoaded: (ids: readonly string[]) => void;
   /** The page's line of a refusal that lands once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
@@ -91,8 +93,7 @@ function StorageBody({
     selected,
     (id) => `[aria-label="Open ${CSS.escape(id)}"]`,
   );
-  const list = doors.list;
-  if (list === null) {
+  if (doors.list === null) {
     return (
       <>
         <ProviderCard info={info} />
@@ -112,12 +113,11 @@ function StorageBody({
       <div className="tai-split" data-pane={selected !== undefined ? 'detail' : 'list'}>
         <div className="tai-split-list" ref={listRef}>
           <ResourceBrowser
-            door={list}
+            list={list}
             deleteDoor={doors.deleteDir}
             canUpload={doors.upload !== null}
             selected={selected}
             committedQuery={search.q ?? ''}
-            onIdsLoaded={onIdsLoaded}
             lineEnds={lineEnds}
           />
         </div>
@@ -153,11 +153,11 @@ function StorageBody({
 
 function StorageHeader({
   doors,
-  existingIds,
+  storedNames,
   lineEnds,
 }: {
   readonly doors: StorageDoors | null;
-  readonly existingIds: readonly string[];
+  readonly storedNames: StoredNames;
   /** The page's line of a refusal that lands once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
@@ -215,7 +215,7 @@ function StorageHeader({
         <UploadDialog
           key={uploading.key}
           door={upload}
-          existingIds={existingIds}
+          storedNames={storedNames}
           onFailed={uploading.failureOfDialogAct(uploadDialog, lineEnds.failed)}
           onClose={() => {
             uploading.close(uploadDialog);
@@ -237,25 +237,19 @@ function PresentStorage({
   readonly search: PageProps<'storage'>['search'];
 }): ReactNode {
   const doors = useStorageDoors(info.surfaces);
-  const [existingIds, setExistingIds] = useState<readonly string[]>([]);
+  const list = useStoredList(doors.list);
   // A write the server refused once its dialog is gone stands under the header, on the
   // resource the person is on when it lands.
   const { ends: lineEnds, line: refusalLine } = useWriteLine(search.id);
   return (
     <>
-      <StorageHeader doors={doors} existingIds={existingIds} lineEnds={lineEnds} />
+      <StorageHeader doors={doors} storedNames={list.names} lineEnds={lineEnds} />
       {doors.list !== null && doors.upload === null ? (
         <OutsideAccessNote>Uploading is outside your access.</OutsideAccessNote>
       ) : null}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <FailedRefreshBoundary noun="storage" reads={[infoRead]}>
-        <StorageBody
-          info={info}
-          doors={doors}
-          search={search}
-          onIdsLoaded={setExistingIds}
-          lineEnds={lineEnds}
-        />
+        <StorageBody info={info} doors={doors} list={list} search={search} lineEnds={lineEnds} />
       </FailedRefreshBoundary>
     </>
   );

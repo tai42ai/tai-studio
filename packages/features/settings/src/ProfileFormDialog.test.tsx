@@ -362,6 +362,97 @@ describe('ProfileFormDialog — focus', () => {
   });
 });
 
+describe('ProfileFormDialog — a renamed secret', () => {
+  it('stays masked and is saved as secret under its new name', async () => {
+    const { server, client, putSettingsProfile } = profileServer();
+    server.stored = { ...prodBody(), secret_keys: ['PLAIN'] };
+    renderTab(client);
+    const user = userEvent.setup();
+    await openDialog(user);
+    await user.type(await screen.findByLabelText('Name of variable PLAIN'), '2');
+    expect(screen.getByLabelText('Value of variable PLAIN2')).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => {
+      expect(putSettingsProfile).toHaveBeenCalledExactlyOnceWith('prod', {
+        description: 'Production settings',
+        env: { PLAIN2: 'hello' },
+        secret_keys: ['PLAIN2'],
+      });
+    });
+  });
+});
+
+describe('ProfileFormDialog — the name of a create', () => {
+  it('refuses the name of an existing profile in the form, and sends nothing', async () => {
+    const { client, putSettingsProfile } = profileServer();
+    renderTab(client);
+    const user = userEvent.setup();
+    await openDialog(user, 'New profile');
+    const name = screen.getByLabelText('Profile name');
+    await user.type(name, 'prod');
+    expect(screen.getByText('A profile with that name already exists.')).toBeInTheDocument();
+    const create = screen.getByRole('button', { name: 'Create profile' });
+    expect(create).toBeDisabled();
+    await user.type(name, '{Enter}');
+    expect(putSettingsProfile).not.toHaveBeenCalled();
+    await user.type(name, '-2');
+    expect(screen.queryByText('A profile with that name already exists.')).toBeNull();
+    await waitFor(() => {
+      expect(create).toBeEnabled();
+    });
+  });
+
+  it('waits until the profile list is read, which may hold the name by then', async () => {
+    const { client } = profileServer();
+    let answer: () => void = () => undefined;
+    const listSettingsProfiles = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () => {
+              resolve([{ name: 'staging', description: '' }]);
+            };
+          }),
+      );
+    renderTab({ ...client, listSettingsProfiles });
+    const user = userEvent.setup();
+    await openDialog(user, 'New profile');
+    await user.type(screen.getByLabelText('Profile name'), 'staging');
+    expect(screen.getByRole('button', { name: 'Create profile' })).toBeDisabled();
+    expect(screen.queryByText('A profile with that name already exists.')).toBeNull();
+    act(() => {
+      answer();
+    });
+    expect(await screen.findByText('A profile with that name already exists.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create profile' })).toBeDisabled();
+  });
+
+  it('says a list that could not be read again, and holds the create until Retry reads it', async () => {
+    const { client } = profileServer();
+    let down = false;
+    const listSettingsProfiles = vi.fn(() =>
+      down ? Promise.reject(new ApiError('bad gateway', 502)) : Promise.resolve([]),
+    );
+    renderTab({ ...client, listSettingsProfiles });
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'New profile' });
+    down = true;
+    const dialog = within(await openDialog(user, 'New profile'));
+    await user.type(screen.getByLabelText('Profile name'), 'staging');
+    expect(
+      await dialog.findByText('Could not refresh create profile: bad gateway'),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Create profile' })).toBeDisabled();
+    down = false;
+    await user.click(dialog.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(dialog.getByRole('button', { name: 'Create profile' })).toBeEnabled();
+    });
+  });
+});
+
 describe('ProfileFormDialog — a refused save', () => {
   it('is shown in the dialog, which stays open', async () => {
     const { client, putSettingsProfile } = profileServer();

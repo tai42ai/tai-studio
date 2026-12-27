@@ -74,32 +74,28 @@ describe('CreatePrincipalDialog', () => {
     });
   });
 
-  it('names a duplicate id in its own line, and tells its host the same words', async () => {
-    const { onFailed } = renderDialog({
-      createPrincipal: vi.fn().mockRejectedValue(refusal('exists', 409)),
-    });
-    await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada', 'p-new');
-    expect(
-      await screen.findByText('A principal with that user ID already exists.'),
-    ).toBeInTheDocument();
-    expect(onFailed.mock.calls).toEqual([
-      [
-        {
-          error: 'A principal with that user ID already exists.',
-          scope: 'create principal',
-          about: 'create principal Ada',
-        },
-      ],
-    ]);
-  });
-
-  it("shows any other refusal's server text", async () => {
-    renderDialog({
-      createPrincipal: vi.fn().mockRejectedValue(refusal("unknown role: 'editor'", 400)),
-    });
-    await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada');
-    expect(await screen.findByText("unknown role: 'editor'")).toBeInTheDocument();
-  });
+  it.each([
+    ['an id that is taken', "principal already exists: 'p-new'", 409],
+    [
+      "the deployment's own id",
+      "principal id 'deployment' is the deployment's own; choose another id",
+      409,
+    ],
+    ['a reserved id', "principal id 'system:x' is reserved for the platform; choose another", 409],
+    ['an unknown role', "unknown role: 'editor'", 400],
+  ])(
+    "shows the server's reason for refusing %s, and tells its host the same words",
+    async (_what, reason, status) => {
+      const { onFailed } = renderDialog({
+        createPrincipal: vi.fn().mockRejectedValue(refusal(reason, status)),
+      });
+      await fill(screen.getByRole('dialog', { name: 'Add a person' }), 'Ada', 'p-new');
+      expect(await screen.findByText(reason)).toBeInTheDocument();
+      expect(onFailed.mock.calls).toEqual([
+        [{ error: reason, scope: 'create principal', about: 'create principal Ada' }],
+      ]);
+    },
+  );
 
   it("hands back the server's text of a create that landed and did not finish, as no refusal", async () => {
     const text = 'principal p-new was created; its enforcement is not yet refreshed';

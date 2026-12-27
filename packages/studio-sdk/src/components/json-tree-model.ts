@@ -25,7 +25,8 @@ export const PAGE_SIZE = 100;
  * multiplies them — auto-opening every node up to the cap would lay out on the order
  * of PAGE_SIZE^depth nodes and freeze the tab. Expand-all instead opens containers
  * breadth-first only until this budget is spent; a node past it stays collapsed and
- * opens on an explicit click, so a huge payload opens a bounded, usable subset.
+ * opens on an explicit click, so a huge payload opens a bounded, usable subset. A node
+ * that already stood open is never closed by it.
  */
 export const AUTO_EXPAND_NODE_BUDGET = 1500;
 
@@ -64,12 +65,11 @@ export function containerSummary(value: unknown, count: number): string {
 }
 
 /**
- * A child's identity for the open-state map. Each segment is percent-encoded, so a
- * key that itself contains the separator cannot collide with a different path.
+ * A child's identity for the open-state map: the keys from the root, each as a JSON string,
+ * so every key, an empty one or half a surrogate pair among them, has a path of its own.
  */
 export function childPath(parent: string, name: string): string {
-  const segment = encodeURIComponent(name);
-  return parent === '' ? segment : `${parent}/${segment}`;
+  return parent + JSON.stringify(name);
 }
 
 /**
@@ -92,15 +92,28 @@ export function namedOpenPaths(paths: readonly (readonly string[])[]): ReadonlyS
 
 /**
  * The open state the nodes start from: the three a call site's `defaultExpanded`
- * selects (the depth-guarded default, expand-all, collapsed), and `closed`, the
- * reader's collapse-all, which also shuts the caller's named paths.
+ * selects (the depth-guarded default, expand-all, collapsed); `closed`, the reader's
+ * collapse-all, which also shuts the caller's named paths; and `depth-expanded`, the
+ * reader's expand-all on a tree whose depth default is on the screen and stays open.
  */
-export type Baseline = 'depth' | 'expanded' | 'collapsed' | 'closed';
+export type Baseline = 'depth' | 'expanded' | 'depth-expanded' | 'collapsed' | 'closed';
 
 export function initialBaseline(defaultExpanded: boolean | undefined): Baseline {
   if (defaultExpanded === true) return 'expanded';
   if (defaultExpanded === false) return 'collapsed';
   return 'depth';
+}
+
+/** The baseline the reader's expand-all sets on a tree that stands at `baseline`. */
+export function expandedBaseline(baseline: Baseline): Baseline {
+  return baseline === 'depth' || baseline === 'depth-expanded' ? 'depth-expanded' : 'expanded';
+}
+
+/** The reader's own toggles that expand-all keeps: the nodes they opened. */
+export function openedOverrides(
+  overrides: ReadonlyMap<string, boolean>,
+): ReadonlyMap<string, boolean> {
+  return new Map([...overrides].filter(([, open]) => open));
 }
 
 /**
@@ -147,7 +160,7 @@ export function expandedOpenPaths(root: unknown): ReadonlySet<string> {
  * opens nothing; otherwise a node on a named path is open beside any baseline a call
  * site selects, and the baseline decides the rest — a collapsed baseline opens
  * nothing else, the depth-guarded default opens through {@link AUTO_EXPAND_DEPTH},
- * expand-all opens the budgeted breadth-first set.
+ * expand-all opens the budgeted breadth-first set, beside that default where it stood.
  */
 export function computeOpen(
   baseline: Baseline,
@@ -162,6 +175,6 @@ export function computeOpen(
   if (baseline === 'closed') return false;
   if (namedPaths.has(path)) return true;
   if (baseline === 'collapsed') return false;
-  if (baseline === 'expanded') return expandedPaths?.has(path) ?? false;
-  return depth <= AUTO_EXPAND_DEPTH;
+  if (baseline !== 'expanded' && depth <= AUTO_EXPAND_DEPTH) return true;
+  return expandedPaths?.has(path) ?? false;
 }

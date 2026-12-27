@@ -44,9 +44,12 @@ const DirtyGuardContext = createContext<DirtyGuardValue | null>(null);
  * back/forward) confirms through the shared discard dialog, and a full-page unload
  * raises the native prompt. Use this directly to guard a dirty editor that is a plain
  * page section (no tabs); {@link GuardedTabs} wraps this same boundary to additionally
- * guard tab switches.
+ * guard tab switches. A boundary inside another reports its editors to the enclosing one
+ * too, which asks for them all, once.
  */
 export function DirtyGuardBoundary({ children }: { readonly children: ReactNode }): ReactNode {
+  const outer = useContext(DirtyGuardContext);
+  const setOuterDirty = outer?.setDirty;
   const dirtyIds = useRef<Set<string>>(new Set());
   // Mirror the registry's non-empty state into React so the navigation guard's
   // `when` re-arms as editors go dirty/clean.
@@ -54,11 +57,15 @@ export function DirtyGuardBoundary({ children }: { readonly children: ReactNode 
   const [open, setOpen] = useState(false);
   const resolverRef = useRef<((ok: boolean) => void) | null>(null);
 
-  const setDirty = useCallback((id: string, dirty: boolean): void => {
-    if (dirty) dirtyIds.current.add(id);
-    else dirtyIds.current.delete(id);
-    setAnyDirty(dirtyIds.current.size > 0);
-  }, []);
+  const setDirty = useCallback(
+    (id: string, dirty: boolean): void => {
+      if (dirty) dirtyIds.current.add(id);
+      else dirtyIds.current.delete(id);
+      setAnyDirty(dirtyIds.current.size > 0);
+      setOuterDirty?.(id, dirty);
+    },
+    [setOuterDirty],
+  );
 
   const confirmLeaveIfDirty = useCallback((): Promise<boolean> => {
     if (dirtyIds.current.size === 0) return Promise.resolve(true);
@@ -78,8 +85,9 @@ export function DirtyGuardBoundary({ children }: { readonly children: ReactNode 
   }, []);
 
   // The route navigation guard is armed from the SAME registry, so it confirms
-  // through this dialog and any armed guard raises the native unload prompt.
-  useNavigationGuard(anyDirty, confirmLeaveIfDirty);
+  // through this dialog and any armed guard raises the native unload prompt. An enclosing
+  // boundary holds the same editors and asks for them, so an inner one arms nothing.
+  useNavigationGuard(anyDirty && outer === null, confirmLeaveIfDirty);
 
   return (
     <DirtyGuardContext.Provider value={{ setDirty, confirmLeaveIfDirty }}>

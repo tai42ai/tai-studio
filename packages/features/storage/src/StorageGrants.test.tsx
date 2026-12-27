@@ -1,6 +1,6 @@
 /** What each grant offers on the Storage screen: every write reads the route it sends, so a key
- * admitting one is offered that one and no other; on the storage door, opening and downloading
- * read the list's grant. */
+ * admitting one is offered that one and no other, "Share…" standing for a share and an unshare;
+ * on the storage door, opening and downloading read the list's grant. */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,11 +58,39 @@ describe('Storage — one act per grant, on the storage door', () => {
     ['nothing else', [], []],
     ['uploads', [apiRoutes.post_api_storage_resources], ['Upload']],
     ['shares', [apiRoutes.post_api_storage_resources_resource_id_share], [`Share ${ID}`]],
+    ['unshares', [apiRoutes.post_api_storage_resources_resource_id_unshare], [`Share ${ID}`]],
     ['file deletes', [apiRoutes.delete_api_storage_resources_resource_id], [`Delete ${ID}`]],
     ['folder deletes', [apiRoutes.delete_api_storage_dirs_dir_path], ['Delete files under d']],
   ] as const)('a key admitting the list and %s', async (_name, admitted, offered) => {
     const acts = await offeredActs(client, [apiRoutes.get_api_storage_resources, ...admitted]);
     expect(new Set(acts)).toEqual(new Set([`Download ${ID}`, ...offered]));
+  });
+
+  it('a key admitting the list and unshares unshares a shared file', async () => {
+    const user = userEvent.setup();
+    const unshareFile = vi.fn().mockResolvedValue({});
+    const list = apiRoutes.get_api_storage_resources;
+    const unshare = apiRoutes.post_api_storage_resources_resource_id_unshare;
+    renderWithProviders(<StoragePage search={{ id: ID }} />, {
+      client: {
+        ...client,
+        listStorageResources: vi
+          .fn()
+          .mockResolvedValue({ resources: [storedFile(ID, { shared_with: '*' })] }),
+        listPrincipals: vi.fn().mockRejectedValue(new ApiError('outside your access', 403)),
+        unshareFile,
+      },
+      projection: scopedProjection([
+        [list.method, list.path],
+        [unshare.method, unshare.path],
+      ]),
+    });
+
+    await user.click(await screen.findByRole('button', { name: `Share ${ID}` }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Unshare' }),
+    );
+    expect(unshareFile).toHaveBeenCalledExactlyOnceWith(ID);
   });
 
   const LIST_ONLY = scopedProjection([['GET', apiRoutes.get_api_storage_resources.path]]);

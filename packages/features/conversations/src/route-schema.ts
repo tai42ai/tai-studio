@@ -424,7 +424,7 @@ export type RouteTargetKind = ConversationRouteView['target_kind'];
 /** The form's (nested) value shape — the mirror image of {@link routeFormSchema}. */
 export interface RouteFormValue {
   route_name?: string;
-  // Absent when access control is off: the route then runs as its owner.
+  // Absent when access control is off: the route then runs as the deployment.
   runs_as?: string;
   initial_mode?: ConversationMode;
   turns_per_hour_override?: number;

@@ -112,10 +112,13 @@ describe('PresetsList access', () => {
 
 describe('PresetDetail access', () => {
   it('a viewer reads the body and history with no write control', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
+      },
+    );
     expect(await screen.findByText(READ_ONLY_LINE)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Fixed kwargs' })).toBeInTheDocument();
     expect(await screen.findByRole('table')).toBeInTheDocument();
@@ -133,10 +136,13 @@ describe('PresetDetail access', () => {
   });
 
   it('an editor gets every control under its template path, with no status line', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: scoped([...EDITOR_ROUTES, META_ROUTE]),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: scoped([...EDITOR_ROUTES, META_ROUTE]),
+      },
+    );
     expect(await screen.findByRole('button', { name: 'New version' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Edit details for paris_weather' }),
@@ -152,10 +158,13 @@ describe('PresetDetail access', () => {
   });
 
   it('a presets editor without PATCH on the overlay gets no Edit details and no line', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: scoped(EDITOR_ROUTES),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: scoped(EDITOR_ROUTES),
+      },
+    );
     expect(await screen.findByRole('button', { name: 'New version' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Edit details for paris_weather' }),
@@ -165,7 +174,7 @@ describe('PresetDetail access', () => {
 
   it('draws the input schema, input map and output map cards when the body sets them', async () => {
     const { container } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />,
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
       {
         client: detailClient({
           getPreset: vi.fn().mockResolvedValue({
@@ -187,10 +196,13 @@ describe('PresetDetail access', () => {
   });
 
   it('draws no schema or map card when the body sets none', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: fullProjection(),
+      },
+    );
     expect(await screen.findByRole('heading', { name: 'Fixed kwargs' })).toBeInTheDocument();
     for (const name of ['Input schema', 'Input map', 'Output schema', 'Output map']) {
       expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
@@ -218,7 +230,7 @@ describe('the stored-preset fault view', () => {
     const user = userEvent.setup({ delay: null });
     const deletePreset = vi.fn().mockResolvedValue({ name: 'broken', deleted: true });
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} name="broken" />,
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="broken" />,
       {
         client: {
           getPreset: vi.fn().mockRejectedValue(faultError('broken')),
@@ -313,12 +325,15 @@ describe('PresetDetail version history, by owner and grant', () => {
     ['an editor', scoped(EDITOR_ROUTES)],
     ['an administrator', fullProjection()],
   ])("%s reads another person's preset's history with neither act", async (_, projection) => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient({
-        getPreset: vi.fn().mockResolvedValue({ ...detail, owner: 'u-other', shared_with: '*' }),
-      }),
-      projection,
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient({
+          getPreset: vi.fn().mockResolvedValue({ ...detail, owner: 'u-other', shared_with: '*' }),
+        }),
+        projection,
+      },
+    );
     expect(await screen.findByRole('button', { name: 'View version 2' })).toBeInTheDocument();
     for (const name of HISTORY_ACTS) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -326,20 +341,26 @@ describe('PresetDetail version history, by owner and grant', () => {
   });
 
   it('the owner with the grants is offered both acts', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: scoped(EDITOR_ROUTES),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: scoped(EDITOR_ROUTES),
+      },
+    );
     for (const name of HISTORY_ACTS) {
       expect(await screen.findByRole('button', { name })).toBeInTheDocument();
     }
   });
 
   it('the owner without the grants reads the history with neither act', async () => {
-    renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name="paris_weather" />, {
-      client: detailClient(),
-      projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
-    });
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient(),
+        projection: scoped([{ path: '/api/presets', methods: ['GET'] }]),
+      },
+    );
     expect(await screen.findByRole('button', { name: 'View version 2' })).toBeInTheDocument();
     for (const name of HISTORY_ACTS) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -350,7 +371,13 @@ describe('PresetDetail version history, by owner and grant', () => {
 describe('PresetVersions deep link', () => {
   it('marks the linked version row', async () => {
     renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" version={2} />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+        version={2}
+      />,
       {
         client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
         projection: fullProjection(),
@@ -363,7 +390,13 @@ describe('PresetVersions deep link', () => {
 
   it('says so when the linked version is not in the history', async () => {
     renderWithProviders(
-      <PresetVersions lineEnds={unheldLineEnds} name="paris_weather" owner="u-test" version={9} />,
+      <PresetVersions
+        lineEnds={unheldLineEnds}
+        onOwed={vi.fn()}
+        name="paris_weather"
+        owner="u-test"
+        version={9}
+      />,
       {
         client: { listPresetVersions: vi.fn().mockResolvedValue(versions) },
         projection: fullProjection(),

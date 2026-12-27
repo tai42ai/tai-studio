@@ -37,6 +37,18 @@ describe('validateAgainstSchema', () => {
     expect(errors.tombstone).toMatch(/must equal/);
   });
 
+  it('takes an equal copy of an object that is a fixed value or a choice, and no other', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: { mode: { const: { a: 1, b: [2] } }, size: { enum: [{ w: 1 }, { w: 2 }] } },
+    };
+    expect(validateAgainstSchema(schema, { mode: { b: [2], a: 1 }, size: { w: 2 } })).toEqual({});
+    expect(validateAgainstSchema(schema, { mode: { a: 1 }, size: { w: 3 } })).toEqual({
+      mode: 'must equal {"a":1,"b":[2]}',
+      size: 'must be one of the allowed values',
+    });
+  });
+
   it('flags a type mismatch on a number field', () => {
     const schema: JsonSchema = {
       type: 'object',
@@ -772,5 +784,123 @@ describe('validateAgainstSchema — a range with times and a mixed range', () =>
         end: '2026-03-01T09:00:00Z',
       }),
     ).toEqual({});
+  });
+});
+
+describe('validateAgainstSchema — an empty text that would be sent', () => {
+  it.each<[string, JsonSchema, RegExp]>([
+    ['date', { type: 'string', format: 'date' }, /valid date/],
+    ['time', { type: 'string', format: 'time' }, /valid time/],
+    ['email', { type: 'string', format: 'email' }, /valid email/],
+    ['pattern', { type: 'string', pattern: '^[a-z]+$' }, /required pattern/],
+  ])('is checked: %s', (_, field, message) => {
+    const schema: JsonSchema = { type: 'object', properties: { field }, required: ['field'] };
+    expect(validateAgainstSchema(schema, { field: '' }).field).toMatch(message);
+  });
+
+  it('is fine where neither a format nor a pattern stands against it', () => {
+    expect(validateAgainstSchema({ type: 'string' }, '')).toEqual({});
+  });
+});
+
+describe('validateAgainstSchema — a time', () => {
+  const time: JsonSchema = { type: 'string', format: 'time' };
+
+  it.each(['09:30', '23:59:59', '09:30:15.250', '09:30:00Z', '09:30:00+02:00'])(
+    'takes %s',
+    (value) => {
+      expect(validateAgainstSchema(time, value)).toEqual({});
+    },
+  );
+
+  it.each(['9:30', '24:00', '09:60', '09:30:60', '09:30 pm', '09:30:00+25:00', '2026-03-01'])(
+    'refuses %s',
+    (value) => {
+      expect(validateAgainstSchema(time, value)).toEqual({ '': 'must be a valid time (HH:MM)' });
+    },
+  );
+});
+
+describe('validateAgainstSchema — a list that several variants could take', () => {
+  const list = (type: 'string' | 'integer'): JsonSchema => ({ type: 'array', items: { type } });
+  const schema: JsonSchema = { anyOf: [list('string'), list('integer')] };
+
+  it('checks the list by the kind its entries fit', () => {
+    expect(validateAgainstSchema(schema, [1, 2])).toEqual({});
+    expect(validateAgainstSchema(schema, ['a', 'b'])).toEqual({});
+  });
+
+  it('names the entry that breaks the kind most of them fit', () => {
+    expect(validateAgainstSchema(schema, [1, 'b', 3])).toEqual({ '[1]': 'must be an integer' });
+  });
+});
+
+describe('validateAgainstSchema — an integer past the exact range', () => {
+  it.each([Number.MAX_SAFE_INTEGER, Number.MIN_SAFE_INTEGER])('takes %d', (value) => {
+    expect(validateAgainstSchema({ type: 'integer' }, value)).toEqual({});
+  });
+
+  it.each([Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1])('refuses %d', (value) => {
+    expect(validateAgainstSchema({ type: 'integer' }, value)['']).toBe(
+      'must be between -9007199254740991 and 9007199254740991',
+    );
+  });
+
+  it('leaves a number field as it is', () => {
+    expect(validateAgainstSchema({ type: 'number' }, 1e21)).toEqual({});
+  });
+});
+
+describe('validateAgainstSchema — how a pattern is read', () => {
+  const errorOf = (pattern: string, value: string): string | undefined =>
+    validateAgainstSchema({ type: 'string', pattern }, value)[''];
+
+  it('reads the letters of any language', () => {
+    for (const name of ['Ada', 'Zoë', 'Łukasz', 'Ольга', '美咲']) {
+      expect(errorOf('^\\p{L}+$', name)).toBeUndefined();
+    }
+    expect(errorOf('^\\p{L}+$', 'Ada1')).toMatch(/required pattern/);
+  });
+
+  it('counts a character outside the basic plane once', () => {
+    expect(errorOf('^.$', '😀')).toBeUndefined();
+  });
+
+  it('still reads a pattern with a needless escape', () => {
+    expect(errorOf('^\\d{3}\\-\\d{4}$', '555-1234')).toBeUndefined();
+    expect(errorOf('^\\d{3}\\-\\d{4}$', '5551234')).toMatch(/required pattern/);
+  });
+});
+
+describe('validateAgainstSchema — a list item with no value', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { rows: { type: 'array', items: {} } },
+  };
+
+  it('is flagged as missing', () => {
+    expect(validateAgainstSchema(schema, { rows: [1, undefined] })).toEqual({
+      'rows[1]': '"Item 2" is required',
+    });
+  });
+
+  it("shows the field's required sentence", () => {
+    const fieldWording = { rows: { required: 'Fill this in.' } };
+    expect(validateAgainstSchema(schema, { rows: [undefined] }, { fieldWording })).toEqual({
+      'rows[0]': 'Fill this in.',
+    });
+  });
+
+  it('leaves a null item to the item type', () => {
+    expect(validateAgainstSchema(schema, { rows: [null] })).toEqual({});
+  });
+});
+
+describe('validateAgainstSchema — a `false` schema', () => {
+  it('refuses any value and takes its absence', () => {
+    const schema = JSON.parse('{"type":"object","properties":{"none":false}}') as JsonSchema;
+    expect(validateAgainstSchema(schema, {})).toEqual({});
+    expect(validateAgainstSchema(schema, { none: 1 }).none).toMatch(/allowed values/);
+    expect(validateAgainstSchema(schema, { none: null }).none).toMatch(/null/);
   });
 });

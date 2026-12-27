@@ -4,7 +4,7 @@
  * env the preview names; the submit stays blocked while the preview loads or after
  * it failed; a failed install renders in the frame, a store-off refusal as the muted
  * note, and an install refused because an MCP server holds no tool listing on the
- * answering worker as that refusal; a plugin with routes installs through the mount form.
+ * answering worker as that refusal; a version with routes draws a base per item.
  */
 import type { MarketplaceInstallPreview, MarketplacePluginDetail } from '@tai42/api-client';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -16,6 +16,7 @@ import { pressHeld } from '../test-press-held';
 import { PluginInstallDialog, PluginInstallPanel } from './plugin-install';
 import {
   installReceipt,
+  listingDetail,
   noop,
   pending,
   previewFixture,
@@ -53,85 +54,23 @@ async function expectListingRefusal(
   expect(within(frame).queryByText('Something went wrong')).toBeNull();
 }
 
-function detail(overrides: Partial<MarketplacePluginDetail> = {}): MarketplacePluginDetail {
-  return {
-    namespace: 'acme',
-    name: 'relay',
-    display_name: 'Relay',
-    icon_url: null,
-    package: 'acme-relay',
-    source: 'pypi',
-    description: 'A relay.',
-    readme_md: null,
-    license: 'Apache-2.0',
-    homepage_url: null,
-    repository_url: null,
-    categories: [],
-    tags: [],
-    trust_tier: 'community',
-    pricing: 'free',
-    premium: false,
-    downloads: 0,
-    latest: {
-      version: '1.0.0',
-      contract_range: '>=1.0',
-      status: 'published',
-      published_at: '2026-07-01T00:00:00Z',
-      delivery: 'package',
-      items: [
-        {
-          kind: 'mcp-server',
-          name: 'relay',
-          description: '',
-          tags: [],
-          group: null,
-          required_env: [],
-          connector: null,
-        },
-      ],
-    },
-    versions: [],
-    ...overrides,
-  };
+function detail(): MarketplacePluginDetail {
+  return listingDetail({ items: [{ kind: 'mcp-server', name: 'relay' }] });
 }
 
-/** A descriptor plugin: it names no package and the registry delivers it as a `descriptor`. */
-function descriptorDetail(): MarketplacePluginDetail {
-  const base = detail();
-  if (base.latest === null) throw new Error('the base detail has no latest version');
-  return {
-    ...base,
-    package: null,
-    source: 'spec',
-    latest: { ...base.latest, delivery: 'descriptor' },
-  };
-}
-
-/** A plugin with one route-carrying channel item, so it installs through the mount form. */
+/** A listing with one route-carrying channel item. */
 function routedDetail(): MarketplacePluginDetail {
-  return detail({
-    latest: {
-      version: '1.0.0',
-      contract_range: '>=1.0',
-      status: 'published',
-      published_at: '2026-07-01T00:00:00Z',
-      delivery: 'package',
-      items: [
-        {
-          kind: 'channel',
-          name: 'web',
-          description: '',
-          tags: [],
-          group: null,
-          required_env: [],
-          connector: null,
-          routes: {
-            base: 'channels/web',
-            paths: [{ path: '/status', methods: ['GET'], public: false }],
-          },
+  return listingDetail({
+    items: [
+      {
+        kind: 'channel',
+        name: 'web',
+        routes: {
+          base: 'channels/web',
+          paths: [{ path: '/status', methods: ['GET'], public: false }],
         },
-      ],
-    },
+      },
+    ],
   });
 }
 
@@ -169,7 +108,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
     await waitFor(() => {
       expect(onInstalled).toHaveBeenCalledWith(receipt);
     });
-    expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'acme/relay' });
+    expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'acme/relay', version: '1.0.0' });
     expect(previewMarketplaceInstall).toHaveBeenCalledTimes(1);
     expect(previewMarketplaceInstall).toHaveBeenCalledWith(
       { ref: 'acme/relay', version: '1.0.0' },
@@ -177,16 +116,48 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
     );
   });
 
+  it('names and installs the version the preview resolved, not the one the page read', async () => {
+    const user = userEvent.setup();
+    const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt());
+    renderWithApi(
+      <PluginInstallPanel
+        refValue="acme/relay"
+        version={null}
+        detail={detail()}
+        onInstalled={noop}
+        onDismiss={noop}
+      />,
+      {
+        previewMarketplaceInstall: vi
+          .fn()
+          .mockResolvedValue(previewFixture({ items: [], version: '1.0.1' })),
+        installMarketplacePlugin,
+      },
+    );
+    expect(await screen.findByText(/Install acme\/relay v1\.0\.1\?/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() => {
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'acme/relay',
+        version: '1.0.1',
+      });
+    });
+  });
+
   it('words the confirm for a descriptor plugin', async () => {
     renderWithApi(
       <PluginInstallPanel
         refValue="acme/relay"
         version={null}
-        detail={descriptorDetail()}
+        detail={detail()}
         onInstalled={noop}
         onDismiss={noop}
       />,
-      { previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview([])) },
+      {
+        previewMarketplaceInstall: vi
+          .fn()
+          .mockResolvedValue(previewFixture({ items: [], delivery: 'descriptor' })),
+      },
     );
     expect(
       await screen.findByText(/The app will register this plugin and reload\./),
@@ -271,6 +242,7 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'acme/relay',
+        version: '1.0.0',
         env: { RELAY_ID: 'id-1', RELAY_SECRET: 'sh-1' },
         secret_keys: ['RELAY_SECRET'],
       });
@@ -296,7 +268,10 @@ describe('PluginInstallPanel — a plugin with no routes', () => {
     await screen.findByLabelText('RELAY_ID');
     await user.click(screen.getByRole('button', { name: 'Install' }));
     await waitFor(() => {
-      expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'acme/relay' });
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'acme/relay',
+        version: '1.0.0',
+      });
     });
   });
 
@@ -370,7 +345,7 @@ describe('PluginInstallDialog', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('installs a plugin with routes through the mount form', async () => {
+  it('installs a version with routes at the bases shown', async () => {
     const user = userEvent.setup();
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt());
     const withRoutes = routedDetail();
@@ -394,6 +369,7 @@ describe('PluginInstallDialog', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'acme/relay',
+        version: '1.0.0',
         route_mounts: { web: 'channels/web' },
         accept_public_routes: false,
       });
@@ -449,31 +425,28 @@ describe('An install refused because an MCP server holds no tool listing', () =>
     expect(within(dialog).getByRole('button', { name: 'Install' })).toBeEnabled();
   });
 
-  it.each(LISTING_REFUSALS)(
-    'shows $code in the mount form dialog as that refusal',
-    async (refusal) => {
-      const user = userEvent.setup();
-      renderWithApi(
-        <PluginInstallDialog
-          refValue="acme/relay"
-          version="1.0.0"
-          detail={routedDetail()}
-          onInstalled={noop}
-          onDismiss={noop}
-        />,
-        {
-          previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
-          installMarketplacePlugin: vi
-            .fn()
-            .mockRejectedValue(listingRefusal(refusal.code, refusal.message)),
-        },
-      );
-      const dialog = await screen.findByRole('dialog', { name: 'Install plugin' });
-      await within(dialog).findByText('/api/channels/web/status');
-      await user.click(within(dialog).getByRole('button', { name: 'Install' }));
-      await expectListingRefusal(dialog, refusal);
-    },
-  );
+  it.each(LISTING_REFUSALS)('shows $code beside the bases as that refusal', async (refusal) => {
+    const user = userEvent.setup();
+    renderWithApi(
+      <PluginInstallDialog
+        refValue="acme/relay"
+        version="1.0.0"
+        detail={routedDetail()}
+        onInstalled={noop}
+        onDismiss={noop}
+      />,
+      {
+        previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture()),
+        installMarketplacePlugin: vi
+          .fn()
+          .mockRejectedValue(listingRefusal(refusal.code, refusal.message)),
+      },
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Install plugin' });
+    await within(dialog).findByText('/api/channels/web/status');
+    await user.click(within(dialog).getByRole('button', { name: 'Install' }));
+    await expectListingRefusal(dialog, refusal);
+  });
 });
 
 describe('PluginInstallPanel — a failed install that carries a recycle roll', () => {

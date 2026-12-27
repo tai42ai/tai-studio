@@ -5,6 +5,7 @@
  * guard that keeps an obviously-broken schema from ever leaving the dialog.
  */
 
+import { inexactNumberError } from '../exact-json';
 import { isRecord } from '../guards';
 
 /** The parse/lint outcome for one editor text buffer. */
@@ -31,6 +32,7 @@ export interface SchemaLintResult {
  *  - Empty text is VALID (an unset, optional schema) with a `null` schema.
  *  - Malformed JSON is INVALID; the parser message is surfaced verbatim.
  *  - A top-level value that is not a JSON object (an array or a scalar) is INVALID.
+ *  - A number that cannot be held exactly is INVALID; the first one is named.
  *  - When `requireTitle`, a top-level string `"title"` is REQUIRED (the
  *    `response_format` contract the backend enforces); its absence is INVALID.
  *
@@ -55,6 +57,9 @@ export function lintSchemaText(text: string, requireTitle: boolean): SchemaLintR
   if (!isRecord(parsed)) {
     return { schema: null, valid: false, error: 'The schema must be a JSON object.' };
   }
+
+  const inexact = inexactNumberError(trimmed);
+  if (inexact !== undefined) return { schema: parsed, valid: false, error: inexact };
 
   if (requireTitle && typeof parsed.title !== 'string') {
     return {

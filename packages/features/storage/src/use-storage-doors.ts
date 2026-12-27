@@ -4,7 +4,8 @@
  * (`storageInfo.surfaces`). The storage doors win where both reach; the templates
  * doors serve a caller holding only the templates grant.
  *
- * Each write reads the grant of its own route, a templated route by its template. On the
+ * Each write reads the grant of its own route, a templated route by its template; Share… opens
+ * both the share and the unshare, so either grant offers it. On the
  * storage door, opening and downloading a file read the list's grant: the projection decides
  * a templated route on one sample path, so it holds neither route for a key fenced to one
  * folder, whose files the server does serve. On the templates door, opening a file reads the
@@ -27,7 +28,7 @@ export interface StorageDoors {
   readonly deleteFile: StorageDoor | null;
   /** The door a folder's delete goes through. */
   readonly deleteDir: StorageDoor | null;
-  /** Whether a stored file's share reaches its door, on the storage doors alone. */
+  /** Whether a stored file's share or its unshare is reached, on the storage doors alone. */
   readonly share: boolean;
   readonly render: boolean;
   readonly clearCache: boolean;
@@ -63,7 +64,9 @@ export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors
       reaches('storage', apiRoutes.delete_api_storage_dirs_dir_path),
       reaches('templates', apiRoutes.post_api_delete_template_dir),
     ),
-    share: reaches('storage', apiRoutes.post_api_storage_resources_resource_id_share),
+    share:
+      reaches('storage', apiRoutes.post_api_storage_resources_resource_id_share) ||
+      reaches('storage', apiRoutes.post_api_storage_resources_resource_id_unshare),
     render: reaches('templates', apiRoutes.post_api_render_template),
     clearCache: reaches('templates', apiRoutes.post_api_clear_templates_cache),
     templatesMounted: surfaces.includes('templates'),

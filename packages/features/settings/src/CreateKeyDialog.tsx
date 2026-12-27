@@ -11,6 +11,7 @@ import {
   errorMessage,
   ErrorState,
   isFullProjection,
+  type OwedEnd,
   useApi,
   useCapabilities,
   useNavigationGuard,
@@ -56,7 +57,7 @@ function KeyOwnerField({
   readonly projection: MeProjection | null;
   readonly owner: PrincipalRef | null;
   readonly onOwnerChange: (owner: PrincipalRef | null) => void;
-  readonly onOwed: (text: string) => void;
+  readonly onOwed: OwedEnd;
   readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
   return (
@@ -99,9 +100,9 @@ export function CreateKeyDialog({
   readonly fullAccessAvailable: boolean;
   /** The key was minted: the host closes the dialog. */
   readonly onMinted: (apiKey: string, principal: PrincipalRef | null) => void;
-  /** Told the server's text of a principal the owner picker created whose create did not finish,
-   *  once the dialog is gone. */
-  readonly onOwed: (text: string) => void;
+  /** Told of a principal's create in the owner picker that landed and did not finish, to say its
+   *  text only once the dialog is gone. */
+  readonly onOwed: OwedEnd;
   /** Told a principal's refused create in the owner picker whose form is gone. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;

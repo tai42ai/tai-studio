@@ -16,6 +16,8 @@ import { CreateTriggerLinkDialog } from './CreateTriggerLinkDialog';
 import {
   accountSessionProjection,
   apiKey,
+  clickWhenInteractable,
+  gateOffProjection,
   openSelect,
   renderWithProviders,
   type StubApiClient,
@@ -58,6 +60,51 @@ async function fillRequired(
   await pickExecutionKey(user);
   await user.click(screen.getByRole('radio', { name: expiry }));
 }
+
+describe('CreateTriggerLinkDialog — who can fire the minted link', () => {
+  const HOLDER = 'Scan the QR or share this link — anyone who holds it fires the topic.';
+  const KEY_HOLDER =
+    'Share this link — it fires the topic only for a caller who also sends an api key.';
+
+  async function mint(requireApiKey: boolean): Promise<void> {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: accountSessionProjection(),
+      client: baseClient(vi.fn().mockResolvedValue(CREATED)),
+    });
+    await fillRequired(user);
+    if (requireApiKey) {
+      await user.click(screen.getByRole('checkbox', { name: 'Also require an api key' }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Create link' }));
+    await screen.findByTestId('trigger-link-qr');
+  }
+
+  it('a link that needs no api key is fired by anyone who holds it', async () => {
+    await mint(false);
+    expect(screen.getByText(HOLDER)).toBeInTheDocument();
+    expect(screen.queryByText(KEY_HOLDER)).not.toBeInTheDocument();
+  });
+
+  it('a link that needs an api key is said to need one', async () => {
+    await mint(true);
+    expect(screen.getByText(KEY_HOLDER)).toBeInTheDocument();
+    expect(screen.queryByText(HOLDER)).not.toBeInTheDocument();
+  });
+
+  it('with access control off the requirement binds nobody', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<CreateTriggerLinkDialog onClose={vi.fn()} />, {
+      projection: gateOffProjection(),
+      client: baseClient(vi.fn().mockResolvedValue(CREATED)),
+    });
+    await user.type(screen.getByLabelText('Topic'), 'events.created');
+    await user.click(screen.getByRole('radio', { name: 'Permanent' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Also require an api key' }));
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByText(HOLDER)).toBeInTheDocument();
+  });
+});
 
 describe('CreateTriggerLinkDialog — create + QR', () => {
   it('creates a permanent link and shows the QR (shown once, no reopen affordance)', async () => {

@@ -7,7 +7,8 @@
  * A successful rollback invalidates the list, this preset's detail + versions, and
  * the tools master list (rollback rebinds the live tool). The confirm copy states
  * the live tool rebinds immediately; a rollback refused once the confirm is gone is said on
- * the page's line.
+ * the page's line, as are the notes a rollback's answer carries. A rollback that landed with
+ * its activation cascades owed closes the confirm, and its text is the page's.
  *
  * Per-version tags are threaded into the panel (a Tags column) and editable: the
  * panel's `onEditTags` callback runs `setPresetVersionTags` and invalidates this
@@ -26,8 +27,8 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  type OwedEnd,
   Skeleton,
-  toolsListKey,
   useApi,
   useCapabilities,
   useRegisterRefreshableRead,
@@ -38,21 +39,25 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { presetDetailKey, presetsListKey, presetVersionsKey } from './keys';
+import { invalidateActiveVersionReads } from './active-version-reads';
+import { presetVersionsKey } from './keys';
 
 export function PresetVersions({
   name,
   owner,
   version,
   lineEnds,
+  onOwed,
 }: {
   readonly name: string;
   /** The preset's owner. */
   readonly owner: string;
   /** The version a deep link points at, if any. */
   readonly version?: number;
-  /** The page's line of a write refused once its dialog is gone. */
+  /** The page's line of a write refused once its dialog is gone, and of a rollback's notes. */
   readonly lineEnds: WriteLineEnds;
+  /** Told the server's text of a rollback that landed with its cascades owed. */
+  readonly onOwed: OwedEnd;
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -71,11 +76,17 @@ export function PresetVersions({
 
   const rollback = useMutation({
     mutationFn: (version: number) => api.rollbackPreset(name, version),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void queryClient.invalidateQueries({ queryKey: presetDetailKey(name) });
-      void queryClient.invalidateQueries({ queryKey: presetVersionsKey(name) });
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
+    onSuccess: ({ notes }) => {
+      if (notes.length > 0) lineEnds.noted({ lines: notes, scope: 'rollback' });
+    },
+    // A rollback can land with its cascades owed, so the reads go stale on every answer; the
+    // page is told the owed text with the reads it follows. A returned promise would hold a
+    // refusal until then.
+    onSettled: (_answer, error) => {
+      const reread = invalidateActiveVersionReads(queryClient, name);
+      if (error !== null && api.isCompletionOwedError(error)) {
+        onOwed(errorMessage(error), reread);
+      }
     },
   });
 
@@ -141,7 +152,11 @@ export function PresetVersions({
         versions={entries}
         record={`preset ${name}`}
         onRollback={async (target) => {
-          await rollback.mutateAsync(target);
+          try {
+            await rollback.mutateAsync(target);
+          } catch (error) {
+            if (!api.isCompletionOwedError(error)) throw error;
+          }
         }}
         lineEnds={lineEnds}
         // The panel's read-only mode withholds every row mutation; Edit tags is

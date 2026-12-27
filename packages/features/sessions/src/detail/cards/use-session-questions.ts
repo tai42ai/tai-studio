@@ -22,8 +22,15 @@ const PAGE_SIZE = 200;
 
 const NO_FRAMES: readonly Interaction[] = [];
 
+interface QuestionList {
+  readonly frames: readonly Interaction[];
+  /** When the read of the list began. */
+  readonly readAt: number;
+}
+
 /** Every page of the caller's pending questions, read in turn. */
-async function readEveryPage(api: ApiClient, signal: AbortSignal): Promise<readonly Interaction[]> {
+async function readEveryPage(api: ApiClient, signal: AbortSignal): Promise<QuestionList> {
+  const readAt = Date.now();
   const frames: Interaction[] = [];
   let cursor: string | undefined;
   do {
@@ -31,7 +38,7 @@ async function readEveryPage(api: ApiClient, signal: AbortSignal): Promise<reado
     frames.push(...page.items);
     cursor = page.next_cursor ?? undefined;
   } while (cursor !== undefined);
-  return frames;
+  return { frames, readAt };
 }
 
 export interface SessionQuestions {
@@ -42,8 +49,6 @@ export interface SessionQuestions {
   readonly cards: readonly StreamInteraction[];
   /** Every `ask_id` whose frame is held: a pending question outside it still waits for its card. */
   readonly framed: ReadonlySet<string>;
-  /** The questions the first read that landed held; absent until one has. */
-  readonly firstRead: ReadonlySet<string> | undefined;
   /** The inbox's paged read. */
   readonly read: RefreshableRead & { readonly isLoadingError: boolean };
   /** Why the deployment serves no live questions; `null` where it does. */
@@ -52,7 +57,7 @@ export interface SessionQuestions {
   readonly frameError: Error | null;
 }
 
-/** The caller is keyed by the session: the cards that stand and the first read are its own. */
+/** The caller is keyed by the session: the cards that stand are its own. */
 export function useSessionQuestions(sessionId: string, timeline: Timeline): SessionQuestions {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -60,26 +65,19 @@ export function useSessionQuestions(sessionId: string, timeline: Timeline): Sess
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => readEveryPage(api, signal),
-    // The read of an earlier visit is never this visit's first read.
+    // An earlier visit's read is not shown: its questions may have ended since.
     gcTime: 0,
   });
 
-  const [firstRead, setFirstRead] = useState<ReadonlySet<string>>();
-  if (firstRead === undefined && query.data !== undefined) {
-    setFirstRead(new Set(query.data.map((frame) => frame.interaction_id)));
-  }
-
   // A failure is the query's own state, which the screen says.
-  const onResync = useCallback(
-    () =>
-      readAgain(queryClient, queryKey, { throwOnError: true }).then(
-        () => true,
-        () => false,
-      ),
-    [queryClient, queryKey],
-  );
-  const seed = query.data ?? NO_FRAMES;
-  const stream = useInteractionsStream({ seed, total: seed.length, onResync });
+  const onResync = useCallback(() => readAgain(queryClient, queryKey), [queryClient, queryKey]);
+  const seed = query.data?.frames ?? NO_FRAMES;
+  const stream = useInteractionsStream({
+    seed,
+    total: seed.length,
+    readAt: query.data?.readAt,
+    onResync,
+  });
 
   const { interactions } = stream;
   const frames = useMemo(
@@ -105,7 +103,6 @@ export function useSessionQuestions(sessionId: string, timeline: Timeline): Sess
   return {
     cards,
     framed,
-    firstRead,
     read: query,
     notLive: stream.disabled ? stream.error : null,
     // A lost connection's error is the reconnect's, which the screen does not say here.

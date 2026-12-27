@@ -18,9 +18,10 @@ import {
   Skeleton,
   useCanWrite,
 } from '@tai42/studio-sdk';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { DocumentEditor } from './DocumentEditor';
+import { subjectIdentity } from './keys';
 import type { StateRecordController } from './useStateRecord';
 
 const RECORD_SAVE = apiRoutes.put_api_states_name_records_target_kind_target_name_kind_key;
@@ -99,6 +100,44 @@ function MissingRecord({ rec, canSave }: SavedByCaller): ReactNode {
   );
 }
 
+/** The subject `subject` is folded into, whose document `record` holds; `null` where it is its own. */
+function foldedInto(subject: StateSubjectRef, record: StateRecord | null): StateSubjectRef | null {
+  if (record === null) return null;
+  const canonical = record.canonical_subject;
+  return subjectIdentity(canonical) === subjectIdentity(subject) ? null : canonical;
+}
+
+interface FoldLineProps {
+  readonly subject: StateSubjectRef;
+  readonly record: StateRecord | null;
+}
+
+const foldLineStyle: CSSProperties = { margin: 0, color: 'var(--tai-color-text-muted)' };
+
+/** Whose document a folded subject's page shows. */
+function FoldedIntoLine({ subject, record }: FoldLineProps): ReactNode {
+  const canonical = foldedInto(subject, record);
+  if (canonical === null) return null;
+  const here = `${subject.kind} ${subject.key}`;
+  const owner = `${canonical.kind} ${canonical.key}`;
+  return (
+    <p style={foldLineStyle}>
+      {`‘${here}’ is folded into ‘${owner}’: this is the document of ‘${owner}’.`}
+    </p>
+  );
+}
+
+/** How many subjects are folded into this one, on the page of the subject holding the document. */
+function FoldedFromLine({ subject, record }: FoldLineProps): ReactNode {
+  const count = record?.folded_from.length ?? 0;
+  if (count === 0 || foldedInto(subject, record) !== null) return null;
+  return (
+    <p style={foldLineStyle}>
+      Folded from {count} other {count === 1 ? 'subject' : 'subjects'}.
+    </p>
+  );
+}
+
 export interface RecordDocumentCardProps {
   readonly subject: StateSubjectRef;
   readonly rec: StateRecordController;
@@ -124,6 +163,8 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
               <RecordActs rec={rec} canSave={canSave} />
             ) : null}
           </div>
+
+          <FoldedIntoLine subject={subject} record={record} />
 
           {recordQuery.isPending || detailQuery.isPending ? (
             <Skeleton height={160} />
@@ -156,12 +197,7 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
           ) : (
             <>
               <JsonTree data={record.data} label="Record document" />
-              {record.folded_from.length > 0 ? (
-                <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-                  Folded from {record.folded_from.length} other{' '}
-                  {record.folded_from.length === 1 ? 'subject' : 'subjects'}.
-                </p>
-              ) : null}
+              <FoldedFromLine subject={subject} record={record} />
             </>
           )}
         </div>
@@ -203,9 +239,9 @@ function EraseConfirmText({
   readonly subject: StateSubjectRef;
   readonly record: StateRecord | null;
 }): ReactNode {
-  const canonical = record?.canonical_subject ?? subject;
+  const canonical = foldedInto(subject, record);
   const here = `${subject.kind} ${subject.key}`;
-  if (canonical.kind === subject.kind && canonical.key === subject.key) {
+  if (canonical === null) {
     return (
       <>
         Erase record &lsquo;{here}&rsquo;? Its document is deleted for good, and any subjects folded

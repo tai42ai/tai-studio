@@ -14,9 +14,9 @@
  * The route boundary passes `/plugins/*` through untouched, so this page owns its
  * own capability gate. It mirrors the {@link RouteCapabilityBoundary} state machine:
  * a loading projection shows the boundary's content skeleton (never the page, whose
- * reads would 403), a failed projection renders nothing (fail closed — the nav's
- * ErrorState is the loud surface), and only a ready projection reaches the
- * registry/plugin-error checks and the page's own contribution gate.
+ * reads would 403), a failed projection renders the boundary's access error (fail
+ * closed), and only a ready projection reaches the registry/plugin-error checks and the
+ * page's own contribution gate.
  */
 import type { RegisteredPage } from '@tai42/studio-sdk';
 import {
@@ -33,7 +33,7 @@ import { useStore } from 'zustand';
 
 import type { PluginLoader } from './plugin-loader';
 import { type PluginPageResolution, resolvePluginPage } from './plugin-page-resolve';
-import { ContentSkeleton } from './route-capability-boundary';
+import { AccessError, ContentSkeleton } from './route-capability-boundary';
 import { contributionCovered } from './token-requirements';
 
 export function PluginPage({
@@ -82,13 +82,13 @@ export function PluginPage({
     return resolvePluginPage(pages, path, rawSearch);
   }, [status, pluginId, path, rawSearch]);
   // Mirror the route boundary's capability state machine before touching any
-  // plugin data: while the projection is LOADING, or no load pass stands complete, show
-  // the same content skeleton the boundary uses (never the page), and on a FAILED
-  // projection render nothing (fail closed — the shell nav's ErrorState is the loud,
-  // single surface). Only a ready projection over a completed pass reaches the
-  // registry/plugin-error checks and the contribution gate.
+  // plugin data: on a FAILED projection show the same access error (fail closed), and
+  // while the projection is LOADING, or no load pass stands complete, the same content
+  // skeleton (never the page). A failed projection starts no pass, so it is read first.
+  // Only a ready projection over a completed pass reaches the registry/plugin-error
+  // checks and the contribution gate.
+  if (state.status === 'failed') return <AccessError />;
   if (state.status === 'loading' || resolution === null) return <ContentSkeleton />;
-  if (state.status === 'failed') return null;
 
   if (registryError !== null) {
     return (

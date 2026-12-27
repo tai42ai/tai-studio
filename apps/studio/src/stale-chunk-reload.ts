@@ -5,8 +5,8 @@
  * Studio's hashed assets are served `immutable, max-age=1y`. A tab holding an
  * OLD bundle that lazily imports a sibling chunk by its old hashed name AFTER a
  * new deploy hits a 404 ("Failed to fetch dynamically imported module") and the
- * feature silently breaks. This covers the shell's OWN chunks AND the Vite-built
- * plugin bundles loaded into the same page.
+ * feature silently breaks. A plugin's lazily loaded files go the same way when the
+ * plugin is updated under an open tab.
  *
  * The cure is to reload ONCE: the reload re-fetches the no-cache HTML entry and
  * with it a consistent, current chunk set. The one-shot guard is load-bearing —
@@ -14,9 +14,9 @@
  * error, NOT reload-loop. So we reload at most once per 60s window, and not at
  * all when the browser gives the guard no storage to remember the reload in.
  *
- * The page's boot (`boot.ts`) applies the same guard to the app's own dynamic
- * import through {@link recoverFromImportFailure}, so the boot and a later lazy
- * chunk share one window and can never reload twice inside it.
+ * A failure someone catches never reaches the window's listeners: whoever catches it hands
+ * it to {@link recoverFromImportFailure}, so every path shares one window and can never
+ * reload twice inside it.
  */
 
 /** Guard window: never auto-reload twice inside this span (a broken deploy stays visible). */
@@ -87,20 +87,20 @@ function reloadOnce(signal: string, specifier: string | undefined): boolean {
  * a failing lazy route during boot is caught too.
  */
 export function installStaleChunkReload(): void {
-  // Vite's built preload helper dispatches this cancelable event on window when a
-  // dynamic chunk (or its css) fails; plugin bundles are Vite-built too, so their
-  // failures land here as well. `event.payload` is the underlying Error (see the
-  // installed vite's client.d.ts: VitePreloadErrorEvent). preventDefault() — which
-  // stops Vite re-throwing — is called ONLY when the reload was actually taken;
-  // a guard-blocked failure re-throws and stays visible.
+  // Vite's built preload helper dispatches this cancelable event on window when a dynamic
+  // chunk (or its css) of the shell fails. A plugin is a library build, which Vite emits without that
+  // helper, so its failures never land here. `event.payload` is the underlying Error (see the
+  // installed vite's client.d.ts: VitePreloadErrorEvent). preventDefault() — which stops Vite
+  // re-throwing — is called ONLY when the reload was actually taken; a guard-blocked failure
+  // re-throws and stays visible.
   window.addEventListener('vite:preloadError', (event) => {
     if (reloadOnce('vite:preloadError', event.payload.message)) {
       event.preventDefault();
     }
   });
 
-  // Fallback for direct import() failures that bypass the preload helper (older
-  // plugin builds / non-Vite bundlers): match the browser error message narrowly.
+  // A plain import() that bypasses the preload helper and that nobody catches, a
+  // plugin's among them: match the browser error message narrowly.
   // Same rule: suppress the rejection only when the reload was taken.
   window.addEventListener('unhandledrejection', (event) => {
     if (recoverFromImportFailure('unhandledrejection', event.reason)) {

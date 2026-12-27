@@ -178,7 +178,7 @@ describe('ServicePrincipalsTab', () => {
       }),
     );
     await waitFor(() => {
-      expect(api.onOwed.mock.calls).toEqual([[text]]);
+      expect(api.onOwed.mock.calls).toEqual([[text, expect.any(Promise)]]);
     });
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
   });

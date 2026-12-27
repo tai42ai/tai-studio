@@ -4,7 +4,7 @@
  *
  * Legs: the per-row Edit door opens the register form PREFILLED from that hook, a tool
  * target's and an agent target's alike, and saves an agent target back with its input and
- * no tool member;
+ * no tool member, the hook's name read-only there;
  * typing an already-registered name into the create form warns BEFORE the overwrite
  * (a register POST is a silent upsert, so the replace must be announced first). With
  * access control off the Edit door sends no runs_as, the stored key included; a key session
@@ -79,7 +79,9 @@ test.describe('', { tag: needs() }, () => {
     const dialog = page.getByRole('dialog', { name: 'Edit hook' });
     await expect(dialog).toBeVisible();
     // The form starts from the hook's own values, not blank.
-    await expect(dialog.getByLabel('Name')).toHaveValue(HOOK.name);
+    const name = dialog.getByLabel('Name');
+    await expect(name).toHaveValue(HOOK.name);
+    await expect(name).not.toBeEditable();
     await expect(dialog.getByLabel('Topic')).toHaveValue(HOOK.topic);
     await expect(dialog.getByRole('combobox', { name: 'Tool' })).toContainText(HOOK.target_name);
   });

@@ -62,6 +62,9 @@ describe('AddScheduleDialog — render', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Add schedule')).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription(
+      'Create a scheduled task. A name already in use replaces that schedule.',
+    );
     expect(within(dialog).getByLabelText('Name')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Tool arguments')).toBeInTheDocument();
     // Crontab is the default mode, so the cron field is shown and the interval hidden.

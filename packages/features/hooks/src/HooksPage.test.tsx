@@ -1318,6 +1318,16 @@ describe('a write that ends after its dialog was cancelled', () => {
     expect(screen.getByRole('dialog', { name: 'Delete hook' })).toHaveTextContent('second');
   });
 
+  it("the edited hook's name is fixed, while its topic can be changed", async () => {
+    const user = renderPage({});
+    await user.click(await screen.findByRole('button', { name: 'Edit hook first' }));
+    const edit = within(screen.getByRole('dialog', { name: 'Edit hook' }));
+    expect(edit.getByLabelText('Name')).toHaveAttribute('readonly');
+    expect(edit.getByLabelText('Topic')).not.toHaveAttribute('readonly');
+    await user.type(edit.getByLabelText('Name'), '-renamed');
+    expect(edit.getByLabelText('Name')).toHaveValue('first');
+  });
+
   it('a save leaves the edit dialog opened since, and what is typed there', async () => {
     const save = heldWrite();
     const user = renderPage({ registerHook: save.write });

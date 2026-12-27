@@ -184,7 +184,7 @@ describe('AutoFormRunPanel — caller asks', () => {
     expect(screen.getByLabelText('Ask id ask-1')).toHaveTextContent('ask-1');
   });
 
-  it('states the empty case when the run parked with no open asks', async () => {
+  it('says the run waits with no question here when it parked with an empty ask list', async () => {
     const user = userEvent.setup();
     const runTool = vi.fn().mockResolvedValue({ kind: 'asks', asks: [], suspended: SUSPENDED });
     renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
@@ -195,11 +195,11 @@ describe('AutoFormRunPanel — caller asks', () => {
     await user.click(await findEnabledRun());
 
     expect(await screen.findByTestId('asks-empty')).toHaveTextContent(
-      'This run parked with no open asks.',
+      'This run is waiting. It has no question for its caller to answer here. If it asked a person a question, that question is answered in Interactions.',
     );
   });
 
-  it('shows the no-open-asks note when a run parks only user asks', async () => {
+  it('says the run waits with no question here when it parks only user asks', async () => {
     const user = userEvent.setup();
     const runTool = vi.fn().mockResolvedValue({ kind: 'parked', suspended: SUSPENDED });
     renderWithProviders(<AutoFormRunPanel toolName="echo" schema={EMPTY_OBJECT_SCHEMA} />, {
@@ -210,7 +210,7 @@ describe('AutoFormRunPanel — caller asks', () => {
     await user.click(await findEnabledRun());
 
     expect(await screen.findByTestId('run-parked-note')).toHaveTextContent(
-      'This run parked with no open asks.',
+      'This run is waiting. It has no question for its caller to answer here. If it asked a person a question, that question is answered in Interactions.',
     );
   });
 

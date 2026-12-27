@@ -5,6 +5,8 @@
  */
 import type { ApiClient } from '@tai42/api-client';
 
+import type { OwnedSecrets } from './settings-secrets';
+
 /** The stored profile document (`{ description, env, secret_keys }`). */
 export type ProfileBody = Awaited<ReturnType<ApiClient['getSettingsProfile']>>;
 export type ProfileDiff = Awaited<ReturnType<ApiClient['diffSettingsProfile']>>;
@@ -15,28 +17,46 @@ export type ProfileVersion = Awaited<ReturnType<ApiClient['getSettingsProfileVer
 export const MASK = '••••••';
 
 /** The secret-mask union: a key is masked when the settings class owns it as secret OR the profile marks it secret. */
-export function isSecretKey(
+function isSecretKey(
   key: string,
   secretKeys: ReadonlySet<string>,
-  ownedSecret: ReadonlyMap<string, boolean>,
+  ownedSecret: OwnedSecrets,
 ): boolean {
   return (ownedSecret.get(key) ?? false) || secretKeys.has(key);
 }
 
-/** A profile/version body with every secret env value replaced by the mask — a read view. */
-export function maskBody(body: ProfileBody, ownedSecret: ReadonlyMap<string, boolean>): unknown {
-  const secretKeys = new Set(body.secret_keys);
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(body.env)) {
-    env[key] = isSecretKey(key, secretKeys, ownedSecret) ? MASK : value;
+/**
+ * Profile bodies with every secret env value replaced by the mask — a read view. Where the
+ * bodies hold more than one value of a secret, its masks number them in the bodies' order,
+ * so two bodies compare as changed exactly where the values differ.
+ */
+export function maskBodies(bodies: readonly ProfileBody[], ownedSecret: OwnedSecrets): unknown[] {
+  const secretsOf = bodies.map((body) => {
+    const marked = new Set(body.secret_keys);
+    return Object.entries(body.env).filter(([key]) => isSecretKey(key, marked, ownedSecret));
+  });
+  const values = new Map<string, string[]>();
+  for (const [key, value] of secretsOf.flat()) {
+    const known = values.get(key) ?? [];
+    if (!known.includes(value)) values.set(key, [...known, value]);
   }
-  return { description: body.description, env, secret_keys: body.secret_keys };
+  const maskOf = (key: string, value: string): string => {
+    const known = values.get(key) ?? [];
+    return known.length > 1 ? `${MASK} (value ${String(known.indexOf(value) + 1)})` : MASK;
+  };
+  return bodies.map((body, index) => {
+    const masked = (secretsOf[index] ?? []).map(([key, value]) => [key, maskOf(key, value)]);
+    return {
+      description: body.description,
+      env: { ...body.env, ...(Object.fromEntries(masked) as Record<string, string>) },
+      secret_keys: body.secret_keys,
+    };
+  });
 }
 
 /**
  * The diff carries REAL env values (secret route). The preview masks every value —
- * the key names and the recycle/refused key lists are the actionable safety
- * information, and the change kind is spelled out by `JsonDiff` from the masked
+ * the key names and the recycle list are the actionable safety information, and the change kind is spelled out by `JsonDiff` from the masked
  * before/after (`was`/`now` differ, so a changed key never collapses to no row).
  */
 export function maskedDiffSides(diff: ProfileDiff): { before: unknown; after: unknown } {

@@ -11,7 +11,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { createNavigation } from './navigation';
 import { createPluginLoader } from './plugin-loader';
@@ -444,6 +444,35 @@ describe('shell plugin entry-state channel', () => {
     // In place: same URL, no new history entry.
     expect(studio.router.state.location.href).toBe(hrefBefore);
     expect(studio.router.history.length).toBe(depth);
+  });
+
+  it('updatePluginEntryState keeps the section anchor and does not scroll to it', async () => {
+    serveEmpty();
+    const { studio } = renderStudio({
+      initialPath: '/plugins/acme/reports?dir=eu#totals',
+      sessionKey: 'k-es-hash',
+    });
+    await screen.findByRole('link', { name: 'Tools' });
+    const update = studio.navigation.updatePluginEntryState;
+    if (update === undefined) throw new Error('host is missing updatePluginEntryState');
+    const section = document.createElement('section');
+    section.id = 'totals';
+    const scrollIntoView = vi.fn();
+    section.scrollIntoView = scrollIntoView;
+    document.body.append(section);
+    onTestFinished(() => {
+      section.remove();
+    });
+
+    update('acme', { sel: 2 });
+    await waitFor(() => {
+      expect(slots(studio.router.state.location.state)).toEqual({ acme: { sel: 2 } });
+    });
+    await waitFor(() => {
+      expect(studio.router.state.status).toBe('idle');
+    });
+    expect(studio.router.state.location.href).toBe('/plugins/acme/reports?dir=eu#totals');
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
   it('namespace isolation: two plugins hold distinct slots on one entry without collision', async () => {

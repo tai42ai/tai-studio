@@ -79,11 +79,36 @@ describe('PluginDetail — install state', () => {
       { client },
     );
 
-    expect(await screen.findByText('Update available: v2.0.0')).toBeInTheDocument();
+    expect(await screen.findByText('Update available')).toBeInTheDocument();
     // `←`/`→` are in NO shipped font subset, so a literal arrow paints in a
     // platform fallback face beside Inter. The icon set carries the mark instead.
     expect(document.body.textContent).not.toMatch(/[\u2190\u2192]/u);
     expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument();
+  });
+
+  it('says that the installed version does not fit and names the newer one that does not', async () => {
+    const reason = 'tai42-toolbox requires tai42-contract <2, but 2.1.0 is running';
+    const client = reads(detailFixture(), [
+      installedRow({
+        compat: { status: 'incompatible', reason },
+        latest: '9.0.0',
+        incompatible_newer: '9.0.0',
+      }),
+    ]);
+    renderWithProviders(
+      <PluginDetail
+        lineEnds={unheldLineEnds}
+        refusalLine={null}
+        refValue="tai42/toolbox"
+        onBack={noop}
+      />,
+      { client },
+    );
+
+    expect(await screen.findByText('Does not fit this core')).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.getByText('v9.0.0 is published but does not fit this core')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update' })).toBeNull();
   });
 
   it('renders the not-in-registry badge for a missing-upstream install', async () => {
@@ -171,7 +196,10 @@ describe('PluginDetail — install flow', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Install' }));
 
     await waitFor(() => {
-      expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'tai42/toolbox' });
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'tai42/toolbox',
+        version: '1.2.0',
+      });
     });
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Installed tai42/toolbox 1.2.0');

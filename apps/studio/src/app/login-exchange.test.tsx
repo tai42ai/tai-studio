@@ -5,12 +5,12 @@
  * consumed value from the URL.
  */
 import { __resetContributions } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { FULL_PROJECTION, installServer, renderStudio, server, signIn } from './test-harness';
 import {
   capturingMetrics,
   capturingTools,
@@ -19,6 +19,7 @@ import {
   okToolTags,
   passwordForm,
 } from './test-login-support';
+import { INVALID_KEY_ERROR } from './use-key-login';
 
 installServer();
 
@@ -80,7 +81,7 @@ describe('SSO hand-back exchange', () => {
     spy.mockRestore();
   });
 
-  it('lands on returnTo when a remembered key left /login before the exchange answered', async () => {
+  it('holds a remembered key on /login until the exchange answers, then enters as the new sign-in', async () => {
     const tools = capturingTools();
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
@@ -99,20 +100,37 @@ describe('SSO hand-back exchange', () => {
       initialPath: '/login?sso=abc&redirect=%2Ftools',
       sessionKey: 'remembered-key',
     });
-    await waitFor(() => {
-      expect(studio.router.state.location.pathname).toBe('/tools');
-    });
     const visited: string[] = [];
     studio.router.history.subscribe(({ location }) => visited.push(location.pathname));
+    await screen.findByLabelText('API key');
+    expect(studio.router.state.location.pathname).toBe('/login');
+    expect(visited).toEqual([]);
 
     release();
     await waitFor(() => {
-      expect(visited).toHaveLength(2);
+      expect(studio.router.state.location.pathname).toBe('/tools');
     });
-    expect(visited).toEqual(['/login', '/tools']);
     await waitFor(() => {
       expect(tools.header()).toBe('tai-sess-sso');
     });
+  });
+
+  it('keeps a remembered key on /login with the error when the code is refused', async () => {
+    server.use(
+      http.post('*/api/login/sso/exchange', () =>
+        HttpResponse.json({ error: 'code expired' }, { status: 400 }),
+      ),
+    );
+    const { studio } = renderStudio({
+      initialPath: '/login?sso=stale&redirect=%2Ftools',
+      sessionKey: 'remembered-key',
+    });
+
+    expect(await screen.findByText('code expired')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(studio.router.state.location.search).not.toHaveProperty('sso');
+    });
+    expect(studio.router.state.location.pathname).toBe('/login');
   });
 
   it('NEVER writes localStorage on a form login or an SSO exchange', async () => {
@@ -292,6 +310,103 @@ describe('claim login leg (#claim=<token>)', () => {
     // With a method present the key-paste form is normally collapsed; a claim
     // failure expands it so the operator has an immediate recovery path.
     expect(await screen.findByLabelText('API key')).toBeInTheDocument();
+  });
+
+  describe('over a remembered key', () => {
+    function refuseClaim(): void {
+      server.use(
+        http.post('*/api/login/claim', () =>
+          HttpResponse.json({ error: 'This claim link is invalid' }, { status: 404 }),
+        ),
+        okPlugins,
+        okToolTags,
+      );
+      window.location.hash = '#claim=stale';
+    }
+
+    it('stays on /login with the error when the link is refused', async () => {
+      refuseClaim();
+      const { studio } = renderStudio({ initialPath: '/login', sessionKey: 'remembered-key' });
+
+      expect(await screen.findByText('This claim link is invalid')).toBeInTheDocument();
+      expect(studio.router.state.location.pathname).toBe('/login');
+    });
+
+    it('enters as the new sign-in once the link is accepted', async () => {
+      const metrics = capturingMetrics();
+      server.use(
+        http.post('*/api/login/claim', () =>
+          HttpResponse.json({ data: { token: 'tai-sess-claim', user_id: 'u-claim' } }),
+        ),
+        okPlugins,
+        metrics.handler,
+        okToolTags,
+      );
+      window.location.hash = '#claim=clm-abc';
+      const { studio } = renderStudio({ initialPath: '/login', sessionKey: 'remembered-key' });
+
+      await waitFor(() => {
+        expect(studio.router.state.location.pathname).toBe('/observability');
+      });
+      await waitFor(() => {
+        expect(metrics.header()).toBe('tai-sess-claim');
+      });
+    });
+
+    it('enters after the refusal with the same key pasted on the page, not with a refused one', async () => {
+      refuseClaim();
+      const tools = capturingTools();
+      server.use(tools.handler);
+      const { studio } = renderStudio({
+        initialPath: '/login?redirect=%2Ftools',
+        sessionKey: 'remembered-key',
+      });
+      await screen.findByText('This claim link is invalid');
+
+      server.use(
+        http.get('*/api/auth/me', ({ request }) =>
+          request.headers.get('x-api-key') === 'remembered-key'
+            ? HttpResponse.json({ data: FULL_PROJECTION })
+            : HttpResponse.json({ error: 'no' }, { status: 401 }),
+        ),
+      );
+      await signIn('wrong-key');
+      expect(await screen.findByText(INVALID_KEY_ERROR)).toBeInTheDocument();
+      expect(studio.router.state.location.pathname).toBe('/login');
+
+      await userEvent.clear(screen.getByLabelText('API key'));
+      await signIn('remembered-key');
+      await waitFor(() => {
+        expect(studio.router.state.location.pathname).toBe('/tools');
+      });
+    });
+
+    it('enters after the refusal with a sign-in form', async () => {
+      refuseClaim();
+      const tools = capturingTools();
+      server.use(
+        methods({ needs_setup: false, claim_fragment_key: 'claim', methods: [passwordForm] }),
+        http.post('*/api/login/password', () =>
+          HttpResponse.json({ data: { token: 'tai-sess-form', user_id: 'u1' } }),
+        ),
+        tools.handler,
+      );
+      const { studio } = renderStudio({
+        initialPath: '/login?redirect=%2Ftools',
+        sessionKey: 'remembered-key',
+      });
+      await screen.findByText('This claim link is invalid');
+
+      await userEvent.type(await screen.findByLabelText('Email'), 'a@b.co');
+      await userEvent.type(screen.getByLabelText('Password'), 'pw');
+      const form = screen.getByLabelText('Email').closest('form');
+      if (form === null) throw new Error('the sign-in form is missing');
+      await userEvent.click(within(form).getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => {
+        expect(tools.header()).toBe('tai-sess-form');
+      });
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
   });
 
   it('rides the fragment only — never a query param, a storage write, or a console call', async () => {

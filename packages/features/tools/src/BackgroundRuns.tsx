@@ -11,8 +11,8 @@
  * (the server restarted mid-run) renders its own explanation — the result is
  * unrecoverable. A `parked` run (its tool async-parked) carries the park answer as
  * its `result`, parsed by the api-client into the run answer's two park kinds: a
- * caller-ask park (`asks`) shows the `AsksList`, a user-only park (`parked`) the "no
- * open asks" note. A parked record whose stored answer is neither is refused on the read
+ * caller-ask park (`asks`) shows the `AsksList`, a park with no question for the caller
+ * (`parked`) the `ParkedNote`. A parked record whose stored answer is neither is refused on the read
  * (an `ApiSchemaError` on `result`), and the card shows the unreadable panel in place of
  * the record.
  *
@@ -78,8 +78,8 @@ function LostNotice(): ReactNode {
   );
 }
 
-/** A `parked` run's park answer by its kind: the caller-ask list, or the user-only "no
- * open asks" note — the same two surfaces the sync run panel shows for a park;
+/** A `parked` run's park answer by its kind: the caller-ask list, or the note of a park
+ * with no question for the caller — the same two surfaces the sync run panel shows for a park;
  * `AsksList` renders the note for an empty ask set. */
 function ParkedRun({ answer }: { readonly answer: ToolRunParkAnswer }): ReactNode {
   if (answer.kind === 'asks') {

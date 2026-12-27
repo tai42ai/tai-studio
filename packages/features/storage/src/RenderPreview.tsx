@@ -1,7 +1,7 @@
 /**
  * Render preview: the caller supplies `kwargs` as JSON in a `<Textarea>`.
  * The JSON is parsed to an object BEFORE any request; a parse failure (or a
- * non-object value) is a LOUD inline field error and the render call is never
+ * non-object value, or a number that cannot be held exactly) is a LOUD inline field error and the render call is never
  * made. On success the rendered string is shown in a `<CodeBlock>` as ESCAPED
  * text — the no-HTML-sink rule applies to rendered output too, so a template
  * that emits `<script>` is displayed verbatim, never executed. A template the
@@ -13,6 +13,7 @@ import {
   errorMessage,
   ErrorState,
   Field,
+  inexactNumberError,
   Textarea,
   useApi,
 } from '@tai42/studio-sdk';
@@ -34,6 +35,8 @@ function parseKwargs(text: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('kwargs must be a JSON object, e.g. { "name": "Ada" }.');
   }
+  const inexact = inexactNumberError(trimmed);
+  if (inexact !== undefined) throw new Error(inexact);
   return value as Record<string, unknown>;
 }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import { isTextList } from '../../guards';
 import { Field } from '../field';
 import { RadioGroup } from '../radio-group';
 import { Select } from '../select';
@@ -13,18 +14,11 @@ import { answerStackStyle } from './renderer-styles';
 /** At most this many `select` options render as radios; more fall back to a Select. */
 const RADIO_MAX_OPTIONS = 3;
 
-/** `value` as a `string[]`, or `null` when it is not an array of only strings. */
-function asStringArray(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const strings = value.filter((item): item is string => typeof item === 'string');
-  return strings.length === value.length ? strings : null;
-}
-
 export function SelectAnswer({ interaction, onSubmit, pending }: AnswerRendererProps): ReactNode {
   // `''` = nothing chosen yet; the control stays CONTROLLED from first render.
   const [choice, setChoice] = useState('');
-  const options = asStringArray(interaction.format_payload.options);
-  if (options === null) {
+  const { options } = interaction.format_payload;
+  if (!isTextList(options)) {
     return (
       <MalformedPayload message="This select question is malformed: its options must be a list of text choices." />
     );

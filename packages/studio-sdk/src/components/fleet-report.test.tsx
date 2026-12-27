@@ -51,7 +51,7 @@ describe('FleetReport', () => {
     };
     render(<FleetReport scope="save" summary={summary} />);
     const alert = screen.getByRole('alert');
-    expect(within(alert).getByText(/4 workers did not converge/)).toBeInTheDocument();
+    expect(within(alert).getByText(/3 workers did not converge/)).toBeInTheDocument();
     expect(within(alert).getByText('serve-a')).toBeInTheDocument();
     // The per-worker message (from error/detail) renders alongside the worker.
     expect(within(alert).getByText(/reload raised/)).toBeInTheDocument();
@@ -617,6 +617,65 @@ describe('FleetReport — a worker whose reload was refused at its epoch build',
     expect(retry.nextElementSibling).not.toHaveTextContent('serve-a');
     expect(withheld.nextElementSibling).toHaveTextContent('serve-a');
     expect(withheld.nextElementSibling).not.toHaveTextContent('serve-b');
+  });
+});
+
+describe('FleetReport — a worker that left', () => {
+  const summary = (failures: FleetReportSummary['failures']): FleetReportSummary => ({
+    restartsPending: [],
+    reloadsUnconfirmed: [],
+    spanReleaseError: null,
+    status: 'degraded',
+    awaiting: [],
+    note: null,
+    failures,
+    error: null,
+  });
+  const left = (name: string) =>
+    ({ name, outcome: 'departed', message: null, withheld: false }) as const;
+
+  it('says a departed worker alone is gone, with nothing to do for it', () => {
+    const { rerender } = render(<FleetReport scope="save" summary={summary([left('serve-a')])} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Change saved, but 1 worker left mid-broadcast — save');
+    expect(
+      within(alert).getByText('This worker is gone, so there is nothing to do for it.'),
+    ).toBeInTheDocument();
+    expect(within(alert).getByText('serve-a')).toBeInTheDocument();
+    expect(alert).not.toHaveTextContent('old config');
+    expect(alert).not.toHaveTextContent('reload');
+    expect(alert).not.toHaveTextContent('did not converge');
+
+    rerender(
+      <FleetReport
+        action="reload"
+        scope="reload"
+        summary={summary([left('serve-a'), left('serve-b')])}
+      />,
+    );
+    expect(alert).toHaveTextContent(/^2 workers left mid-broadcast — reload/);
+    expect(
+      within(alert).getByText('These workers are gone, so there is nothing to do for them.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps a departed worker out of the count and the advice of the others', () => {
+    render(
+      <FleetReport
+        scope="save"
+        summary={summary([
+          left('serve-a'),
+          { name: 'serve-b', outcome: 'timed_out', message: null, withheld: false },
+        ])}
+      />,
+    );
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Change saved, but 1 worker did not converge — save');
+    const retry = within(alert).getByText(/^This worker may still be running the old config/);
+    expect(retry.nextElementSibling).toHaveTextContent('serve-b');
+    expect(retry.nextElementSibling).not.toHaveTextContent('serve-a');
+    const gone = within(alert).getByText('This worker is gone, so there is nothing to do for it.');
+    expect(gone.nextElementSibling).toHaveTextContent('serve-a');
   });
 });
 

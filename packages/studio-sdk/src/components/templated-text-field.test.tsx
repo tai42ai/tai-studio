@@ -230,6 +230,25 @@ describe('TemplatedTextField', () => {
     expect(screen.getByRole('button', { name: 'Add render parameters' })).toBeEnabled();
   });
 
+  it('saves no parameters with an inline text that takes none, and has them again on the way back', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TemplatedTextField
+        label="Condition"
+        value={{ id: 'tmpl_a', kwargs: { tier: 'pro' } }}
+        templates={[{ id: 'tmpl_a' }]}
+        inlineTakesKwargs={false}
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole('radio', { name: 'Inline text' }));
+    await user.type(screen.getByRole('textbox', { name: 'Condition' }), 'x');
+    expect(onChange).toHaveBeenLastCalledWith({ content: 'x' });
+    await user.click(screen.getByRole('radio', { name: 'Stored template' }));
+    expect(onChange).toHaveBeenLastCalledWith({ id: 'tmpl_a', kwargs: { tier: 'pro' } });
+  });
+
   it('keeps the focus in the page as each render parameter is removed, the last one too', async () => {
     const user = userEvent.setup();
     render(<Harness onEmit={vi.fn()} initial={{ content: '.x', kwargs: { a: '1', b: '2' } }} />);
@@ -333,6 +352,20 @@ describe('TemplatedTextField storage presence', () => {
     // The value is neither converted nor dropped (no emit on mount).
     expect(screen.getByText(/no storage backend/i)).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the error of a stored id under its read-only reference when storage is absent', () => {
+    render(
+      <TemplatedTextField
+        label="Condition"
+        value={{ id: 'welcome' }}
+        storageAbsent
+        error="This template is refused."
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('welcome')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('This template is refused.');
   });
 
   it('renders a placeholder and no source controls while storage presence is unknown', () => {

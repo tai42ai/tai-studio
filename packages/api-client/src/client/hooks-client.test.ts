@@ -169,7 +169,7 @@ describe('hook listed-record contract', () => {
     await expect(client.listHooks()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
-  it('parses a listed hook with no runs_as: it runs as its owner', async () => {
+  it('parses a listed hook with no runs_as: it runs as the deployment', async () => {
     const { runs_as: _key, runs_as_fingerprint: _fingerprint, ...keyless } = hookRecord();
     const { client } = harness(() =>
       jsonResponse({ data: { items: [keyless], total: 1, trigger_auth: {}, topic_verifiers: {} } }),

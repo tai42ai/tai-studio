@@ -10,6 +10,7 @@ import { ChipGroup } from '../components/chip-group';
 import { Field } from '../components/field';
 import { RadioGroup } from '../components/radio-group';
 import { Select } from '../components/select';
+import { jsonEqual } from '../json-equal';
 import type { FieldModel } from './field-model';
 
 // The documented radio-vs-select threshold, shared across channels: a choice of this many
@@ -39,7 +40,7 @@ export function EnumField({
     label: option.label,
     value: option.value,
   }));
-  const selected = options.find((option) => option.value === value);
+  const selected = options.find((option) => jsonEqual(option.value, value));
   // Always a defined string so the control stays controlled from first render
   // (an `undefined` → string transition warns about uncontrolled→controlled).
   const selectedKey = selected?.key ?? '';

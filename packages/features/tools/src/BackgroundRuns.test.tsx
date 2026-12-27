@@ -236,7 +236,7 @@ describe('BackgroundRuns — active run detail', () => {
     expect(within(list).getByLabelText('Ask id ask-1')).toBeInTheDocument();
   });
 
-  it('renders a user-only park as the "no open asks" note', async () => {
+  it('renders a park with no question for the caller as its note', async () => {
     const client: StubApiClient = {
       listToolRuns: vi.fn().mockResolvedValue([listItem({ status: 'parked' })]),
       getToolRun: vi.fn().mockResolvedValue(
@@ -252,7 +252,7 @@ describe('BackgroundRuns — active run detail', () => {
     const detail = await screen.findByTestId('tool-run-detail');
     expect(within(detail).getByText('Parked')).toBeInTheDocument();
     expect(within(detail).getByTestId('tool-run-parked-note')).toHaveTextContent(
-      'This run parked with no open asks.',
+      'This run is waiting. It has no question for its caller to answer here. If it asked a person a question, that question is answered in Interactions.',
     );
     expect(within(detail).queryByTestId('asks-list')).not.toBeInTheDocument();
   });

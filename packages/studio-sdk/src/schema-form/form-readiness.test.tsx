@@ -1,8 +1,10 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { FormReadyScope, useFormReadiness, useFormReadyHold } from './form-readiness';
+import { SchemaForm } from './SchemaForm';
+import type { JsonSchema } from './types';
 
 function Holder({ ready }: { readonly ready: boolean }) {
   useFormReadyHold(ready);
@@ -60,6 +62,53 @@ describe('useFormReadiness', () => {
     act(() => {
       setHolders([]);
     });
+    expect(reading()).toBe('ready');
+  });
+});
+
+describe('a JSON field and the form around it', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { config: { type: 'object', title: 'Config' } },
+  };
+
+  function JsonHost({ shown }: { readonly shown: boolean }) {
+    const readiness = useFormReadiness();
+    const [value, setValue] = useState<unknown>({ config: { a: 1 } });
+    return (
+      <>
+        <FormReadyScope value={readiness.hold}>
+          {shown ? <SchemaForm schema={schema} value={value} onChange={setValue} /> : null}
+        </FormReadyScope>
+        <output>{readiness.ready ? 'ready' : 'not ready'}</output>
+      </>
+    );
+  }
+
+  const type = (text: string): void => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Config JSON' }), {
+      target: { value: text },
+    });
+  };
+
+  it('holds it while the text is refused, and frees it once repaired or emptied', () => {
+    render(<JsonHost shown />);
+    expect(reading()).toBe('ready');
+    type('{"a": 2');
+    expect(reading()).toBe('not ready');
+    type('{"a": 2}');
+    expect(reading()).toBe('ready');
+    type('[1]');
+    expect(reading()).toBe('not ready');
+    type('');
+    expect(reading()).toBe('ready');
+  });
+
+  it('frees it when the field leaves with a refused text', () => {
+    const view = render(<JsonHost shown />);
+    type('{"a": 2');
+    expect(reading()).toBe('not ready');
+    view.rerender(<JsonHost shown={false} />);
     expect(reading()).toBe('ready');
   });
 });

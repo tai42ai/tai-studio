@@ -112,6 +112,55 @@ describe('useStateUpload — kind resolution', () => {
   });
 });
 
+describe('useStateUpload — the fields of a state document', () => {
+  it('sends an absent field as its default', async () => {
+    const putState = vi.fn().mockResolvedValue({ name: 'p' });
+    const { view } = setup({ putState });
+    await act(async () => {
+      await view.result.current.onFile(fileEvent(jsonFile({ kind: 'state', name: 'p' })) as never);
+    });
+    expect(putState).toHaveBeenCalledWith('p', {
+      name: 'p',
+      description: '',
+      schema: {},
+      subject_kinds: [],
+      default_subject_kind: '',
+      retention_days: null,
+    });
+  });
+
+  it('sends every field as the file has it, whatever its type', async () => {
+    const putState = vi.fn().mockResolvedValue({ name: 'p' });
+    const { view } = setup({ putState });
+    const fields = {
+      name: 'p',
+      description: 7,
+      schema: null,
+      subject_kinds: 'person',
+      default_subject_kind: ['person'],
+      retention_days: '30',
+    };
+    await act(async () => {
+      await view.result.current.onFile(fileEvent(jsonFile({ kind: 'state', ...fields })) as never);
+    });
+    expect(putState).toHaveBeenCalledWith('p', fields);
+  });
+
+  it.each([true, false])('refuses a retention_days of %s, sending nothing', async (value) => {
+    const putState = vi.fn();
+    const { view } = setup({ putState });
+    await act(async () => {
+      await view.result.current.onFile(
+        fileEvent(jsonFile({ kind: 'state', name: 'p', retention_days: value })) as never,
+      );
+    });
+    expect(view.result.current.uploadError).toBe(
+      `\`retention_days\` must be a number of days or null, not ${String(value)}.`,
+    );
+    expect(putState).not.toHaveBeenCalled();
+  });
+});
+
 describe('useStateUpload — a refused upload', () => {
   it.each([
     ['state', 'putState'],

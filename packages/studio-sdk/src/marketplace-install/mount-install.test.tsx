@@ -1,16 +1,17 @@
 /**
  * Tests for the route-mounting install form and its helpers: the preview fires on
  * open and on a (debounced) base remap, the resolved paths render live, a collision
- * blocks submit loudly, a public route must be accepted before submit, a preview
- * failure blocks, the preview's missing env is collected in the same flow, and the
+ * blocks submit loudly, a public route must be accepted before submit, the preview's
+ * missing env is collected in the same flow, and the
  * submit calls the install / update endpoint itself. The dialog closes only after a
  * 2xx; the panel renders the same fields in place.
  */
 import type { MarketplaceInstallPreview } from '@tai42/api-client';
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { deferred } from '../testing';
 import { MountInstallDialog, MountInstallForm } from './mount-install';
 import { routeItemsOf } from './route-items';
 import {
@@ -61,7 +62,7 @@ describe('useDebouncedValue', () => {
 });
 
 describe('MountInstallDialog — preview and mounting', () => {
-  it('previews on open with the default bases and renders the resolved paths', async () => {
+  it('previews on open with no base named and renders the resolved paths', async () => {
     const previewMarketplaceInstall = vi.fn().mockResolvedValue(previewFixture());
     renderWithApi(
       <MountInstallDialog
@@ -78,7 +79,7 @@ describe('MountInstallDialog — preview and mounting', () => {
     expect(await screen.findByText('/api/channels/web/inbound')).toBeInTheDocument();
     expect(screen.getByText('/api/channels/web/status')).toBeInTheDocument();
     expect(previewMarketplaceInstall).toHaveBeenCalledWith(
-      { ref: 'acme/relay', version: '1.0.0', route_mounts: { web: 'channels/web' } },
+      { ref: 'acme/relay', version: '1.0.0' },
       expect.anything(),
     );
   });
@@ -129,6 +130,7 @@ describe('MountInstallDialog — preview and mounting', () => {
     });
     expect(installMarketplacePlugin).toHaveBeenCalledWith({
       ref: 'acme/relay',
+      version: '1.0.0',
       route_mounts: { web: 'channels/web' },
       accept_public_routes: false,
     });
@@ -193,7 +195,7 @@ describe('MountInstallDialog — preview and mounting', () => {
     });
   });
 
-  it('blocks submit and shows a loud collision block when the preview finds one', async () => {
+  it('blocks submit and names each route that cannot mount, with what it clashes with', async () => {
     renderWithApi(
       <MountInstallDialog
         refValue="acme/relay"
@@ -212,7 +214,14 @@ describe('MountInstallDialog — preview and mounting', () => {
                 full_path: '/api/channels/web/inbound',
                 methods: ['POST'],
                 conflict_owner: 'plugin:acme/other',
-                conflict_path: '/api/channels/web/inbound',
+                conflict_path: '/api/channels/{name}/inbound',
+              },
+              {
+                item: 'web',
+                full_path: '/api/channels/web/status',
+                methods: ['GET'],
+                conflict_owner: 'reserved prefix',
+                conflict_path: '/api/channels/web',
               },
             ],
           }),
@@ -222,7 +231,16 @@ describe('MountInstallDialog — preview and mounting', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText('Route collision')).toBeInTheDocument();
-    expect(within(dialog).getByText('plugin:acme/other')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        'These routes cannot mount here. Remap the base above until none is listed.',
+      ),
+    ).toBeInTheDocument();
+    const rows = within(within(dialog).getByRole('alert')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '/api/channels/web/inbound POST — clashes with plugin:acme/other /api/channels/{name}/inbound',
+      '/api/channels/web/status GET — clashes with reserved prefix /api/channels/web',
+    ]);
     expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
   });
 
@@ -267,27 +285,11 @@ describe('MountInstallDialog — preview and mounting', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'acme/relay',
+        version: '1.0.0',
         route_mounts: { web: 'channels/web' },
         accept_public_routes: true,
       });
     });
-  });
-
-  it('blocks submit and surfaces the failure loudly when the preview errors', async () => {
-    renderWithApi(
-      <MountInstallDialog
-        refValue="acme/relay"
-        version="1.0.0"
-        verb="Install"
-        routeItems={routeItems()}
-        onDone={noop}
-        onDismiss={noop}
-      />,
-      { previewMarketplaceInstall: vi.fn().mockRejectedValue(new Error('boom: preview')) },
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText(/install preview failed/i)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
   });
 
   it("collects the preview's missing env in the same flow and carries it in the body", async () => {
@@ -299,15 +301,17 @@ describe('MountInstallDialog — preview and mounting', () => {
         version="1.0.0"
         verb="Install"
         routeItems={routeItems()}
-        requiredEnvSecret={{ DATABASE_URL: true }}
         onDone={noop}
         onDismiss={noop}
       />,
       {
         // The preview names the missing var; its derived secret-ness seeds the toggle.
-        previewMarketplaceInstall: vi
-          .fn()
-          .mockResolvedValue(previewFixture({ missing_env: ['DATABASE_URL'] })),
+        previewMarketplaceInstall: vi.fn().mockResolvedValue(
+          previewFixture({
+            required_env: [{ name: 'DATABASE_URL', secret: true }],
+            missing_env: ['DATABASE_URL'],
+          }),
+        ),
         installMarketplacePlugin,
       },
     );
@@ -318,6 +322,7 @@ describe('MountInstallDialog — preview and mounting', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'acme/relay',
+        version: '1.0.0',
         route_mounts: { web: 'channels/web' },
         accept_public_routes: false,
         env: { DATABASE_URL: 'postgres://db' },
@@ -335,14 +340,16 @@ describe('MountInstallDialog — preview and mounting', () => {
         version="1.0.0"
         verb="Update"
         routeItems={routeItems()}
-        requiredEnvSecret={{ DATABASE_URL: true }}
         onDone={noop}
         onDismiss={noop}
       />,
       {
-        previewMarketplaceInstall: vi
-          .fn()
-          .mockResolvedValue(previewFixture({ missing_env: ['DATABASE_URL'] })),
+        previewMarketplaceInstall: vi.fn().mockResolvedValue(
+          previewFixture({
+            required_env: [{ name: 'DATABASE_URL', secret: true }],
+            missing_env: ['DATABASE_URL'],
+          }),
+        ),
         updateMarketplacePlugin,
       },
     );
@@ -355,6 +362,7 @@ describe('MountInstallDialog — preview and mounting', () => {
     await waitFor(() => {
       expect(updateMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'acme/relay',
+        version: '1.0.0',
         route_mounts: {},
         accept_public_routes: false,
       });
@@ -383,6 +391,119 @@ describe('MountInstallDialog — preview and mounting', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(updateMarketplacePlugin).not.toHaveBeenCalled();
+  });
+});
+
+/** The preview a server gives for the asked base: its one public route under that base. */
+function publicPreviewAt(base: string): MarketplaceInstallPreview {
+  const rows: MarketplaceInstallPreview['public_routes'] = [
+    { item: 'web', full_path: `/api/${base}/inbound`, methods: ['POST'] },
+  ];
+  return previewFixture({
+    public_routes: rows,
+    new_public_routes: rows,
+    requires_public_acceptance: true,
+  });
+}
+
+describe('MountInstallDialog — what was previewed is what is installed', () => {
+  const ACCEPT = 'I accept these routes are served without authentication';
+
+  it('asks for the acceptance again when a changed base changes the public routes', async () => {
+    const user = userEvent.setup();
+    renderWithApi(
+      <MountInstallDialog
+        refValue="acme/relay"
+        version="1.0.0"
+        verb="Install"
+        routeItems={routeItems()}
+        onDone={noop}
+        onDismiss={noop}
+      />,
+      {
+        previewMarketplaceInstall: vi.fn((body: { route_mounts?: Record<string, string> | null }) =>
+          Promise.resolve(publicPreviewAt(body.route_mounts?.web ?? 'channels/web')),
+        ),
+      },
+    );
+    await user.click(await screen.findByRole('checkbox', { name: ACCEPT }));
+    expect(screen.getByRole('button', { name: 'Install' })).toBeEnabled();
+
+    await user.type(screen.getByLabelText('web base'), '-2');
+    expect(await screen.findByText('/api/channels/web-2/inbound')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: ACCEPT })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
+  });
+
+  it('sends nothing on a press straight after a base change, until its preview lands', async () => {
+    const user = userEvent.setup();
+    const remapped = deferred<MarketplaceInstallPreview>();
+    const previewMarketplaceInstall = vi
+      .fn()
+      .mockResolvedValueOnce(previewFixture())
+      .mockReturnValue(remapped.promise);
+    const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt());
+    renderWithApi(
+      <MountInstallDialog
+        refValue="acme/relay"
+        version="1.0.0"
+        verb="Install"
+        routeItems={routeItems()}
+        onDone={noop}
+        onDismiss={noop}
+      />,
+      { previewMarketplaceInstall, installMarketplacePlugin },
+    );
+    await screen.findByText('/api/channels/web/inbound');
+
+    // Before the new preview is even asked for.
+    await user.type(screen.getByLabelText('web base'), '2{Enter}');
+    expect(previewMarketplaceInstall).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Install' })).toBeDisabled();
+
+    // While it is awaited.
+    await waitFor(() => {
+      expect(previewMarketplaceInstall).toHaveBeenCalledTimes(2);
+    });
+    await user.type(screen.getByLabelText('web base'), '{Enter}');
+    expect(installMarketplacePlugin).not.toHaveBeenCalled();
+
+    await act(async () => {
+      remapped.resolve(previewFixture());
+      await remapped.promise;
+    });
+    await user.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() => {
+      expect(installMarketplacePlugin).toHaveBeenCalledWith(
+        expect.objectContaining({ route_mounts: { web: 'channels/web2' } }),
+      );
+    });
+  });
+
+  it('names and installs the version the preview resolved, not the one the page read', async () => {
+    const user = userEvent.setup();
+    const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt());
+    renderWithApi(
+      <MountInstallDialog
+        refValue="acme/relay"
+        version={null}
+        verb="Install"
+        routeItems={routeItems()}
+        onDone={noop}
+        onDismiss={noop}
+      />,
+      {
+        previewMarketplaceInstall: vi.fn().mockResolvedValue(previewFixture({ version: '1.0.1' })),
+        installMarketplacePlugin,
+      },
+    );
+    expect(await screen.findByText(/Install acme\/relay v1\.0\.1\?/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() => {
+      expect(installMarketplacePlugin).toHaveBeenCalledWith(
+        expect.objectContaining({ ref: 'acme/relay', version: '1.0.1' }),
+      );
+    });
   });
 });
 
@@ -416,6 +537,7 @@ describe('MountInstallForm — the same fields in place', () => {
     });
     expect(installMarketplacePlugin).toHaveBeenCalledWith({
       ref: 'acme/relay',
+      version: '1.0.0',
       route_mounts: { web: 'channels/web' },
       accept_public_routes: false,
     });

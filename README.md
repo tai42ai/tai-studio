@@ -7,7 +7,7 @@ The Studio: a React 19 + TypeScript web UI — the platform's visual workbench f
 a `tai42-skeleton` MCP server. Browse and exercise tools, extensions, connectors,
 templates, and human-in-the-loop interactions against a running skeleton,
 straight from the browser. It is the platform's web UI, and the
-[documentation site](https://tai42.ai/studio) is its full doc home — the screens
+[documentation site](https://docs.tai42.ai/studio) is its full doc home — the screens
 tour, the sync-vs-background run modes, the admin console, API-key provisioning,
 and the deploy notes all live there.
 
@@ -102,8 +102,8 @@ lower ever imports something higher).
 The Studio's screens, run modes, admin console, and deploy notes live in the
 unified documentation site, and its plugin contract in the Studio SDK reference:
 
-- Studio (the desktop workbench): https://tai42.ai/studio
-- Studio SDK reference (`@tai42/studio-sdk` public API): https://tai42.ai/reference/studio-sdk
+- Studio (the desktop workbench): https://docs.tai42.ai/studio
+- Studio SDK reference (`@tai42/studio-sdk` public API): https://docs.tai42.ai/reference/studio-sdk
 
 ## License
 

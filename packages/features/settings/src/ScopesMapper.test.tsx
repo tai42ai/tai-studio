@@ -502,9 +502,54 @@ describe('ScopesMapper add-route row', () => {
     // invalidated on this path (unlike remove-url / delete-scope).
     expect(invalidated).not.toContainEqual(tokensPayloadKey);
   });
+
+  it('reads the route lists again after a refused map, which may stand', async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    const addUrlToScope = vi.fn().mockRejectedValue(new ApiError('bad gateway', 502));
+    renderMapper({ addUrlToScope });
+    await screen.findByText('/a');
+
+    await user.type(screen.getByLabelText('Add route to s1'), '/x');
+    await user.click(within(zoneEl('zone-scope-s1')).getByRole('button', { name: 'Add route' }));
+
+    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
+    expect(spy.mock.calls.map((call) => call[0]?.queryKey)).toEqual([
+      scopesKey,
+      authRoutesKey,
+      publicRoutesKey,
+    ]);
+  });
 });
 
 describe('ScopesMapper remove/delete', () => {
+  it('reads the route lists and the token payloads again after a refused removal, which may stand', async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    renderWithProviders(
+      <ScopesMapper
+        lineEnds={unheldLineEnds}
+        scopes={{ '/a': 's1', '/b': 's1' }}
+        readOnly={false}
+        publicId="public"
+      />,
+      {
+        client: mapperStub({
+          removeUrlFromScope: vi.fn().mockRejectedValue(new ApiError('bad gateway', 502)),
+        }),
+      },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Remove URL /a' }));
+
+    expect(await screen.findByText('bad gateway')).toBeInTheDocument();
+    expect(spy.mock.calls.map((call) => call[0]?.queryKey)).toEqual([
+      scopesKey,
+      authRoutesKey,
+      publicRoutesKey,
+      tokensPayloadKey,
+    ]);
+  });
+
   it('removes a non-last url without a confirm and invalidates the token payloads', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
@@ -715,7 +760,7 @@ describe('ScopesMapper public surface interactions', () => {
   it("tells the page's line the refusal of a cancelled confirm, and the next act it opens", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const unpin = heldWrite();
-    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
     renderPinned({ unpinPublicRoute: unpin.write }, lineEnds);
     await user.click(await screen.findByRole('button', { name: 'Unpin /health' }));
     expect(lineEnds.opened).toHaveBeenCalledTimes(1);

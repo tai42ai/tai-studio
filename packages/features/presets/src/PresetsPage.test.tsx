@@ -229,7 +229,7 @@ describe('PresetsPage — a write that ends after its dialog was cancelled', () 
     await user.click(screen.getByRole('button', { name: 'New version' }));
     await user.type(await screen.findByLabelText('Description'), ' typed');
 
-    await save.land({});
+    await save.land({ notes: [] });
     expect(screen.getByLabelText('Description')).toHaveValue('A preset typed');
   });
 

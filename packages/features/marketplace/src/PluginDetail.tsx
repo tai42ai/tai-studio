@@ -85,7 +85,6 @@ export function PluginDetail({
   // The route-carrying items of the latest version — a channel or router that
   // declares HTTP routes. When present, an update runs through the mount dialog.
   const routeItems = routeItemsOf(plugin.latest?.items ?? []);
-  const version = plugin.latest?.version ?? null;
   // The stored `{item_name: base}` mounts of this plugin's installed row (absent until
   // the installed query lands, or when not installed): the routes card renders at the
   // ACTUAL base and the update dialog seeds from the CURRENT mount.
@@ -141,7 +140,9 @@ export function PluginDetail({
           refValue={refValue}
           detail={plugin}
           routeItems={routeItems}
-          version={version}
+          // The server picks the highest version that fits this core: the listing's latest is
+          // the one published last, which may be lower or not fit.
+          version={null}
           installedMounts={installedMounts}
         />
       </FailedRefreshBoundary>

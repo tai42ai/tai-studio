@@ -33,8 +33,9 @@
  * live chain is used instead, so an opener that moved is followed rather than
  * remembered wrongly.
  *
- * A borrowed `tabindex` is handed back on the element's `blur`, so the DOM keeps
- * the attribute only while that element actually holds focus — and an element
+ * A borrowed `tabindex` is handed back on the `blur` that takes the focus off the
+ * element, so the DOM keeps the attribute only while that element actually holds
+ * focus — a switch of window blurs it and leaves it the active one — and an element
  * that is itself removed first takes the listener with it. Removing it any
  * earlier would strip the attribute out from under the focus it exists to hold.
  *
@@ -90,13 +91,12 @@ export function focusAsFallback(element: HTMLElement, options?: FocusOptions): b
     return false;
   }
   if (borrowed) {
-    element.addEventListener(
-      'blur',
-      () => {
-        element.removeAttribute('tabindex');
-      },
-      { once: true },
-    );
+    const onBlur = (): void => {
+      if (element.ownerDocument.activeElement === element) return;
+      element.removeEventListener('blur', onBlur);
+      element.removeAttribute('tabindex');
+    };
+    element.addEventListener('blur', onBlur);
   }
   return true;
 }

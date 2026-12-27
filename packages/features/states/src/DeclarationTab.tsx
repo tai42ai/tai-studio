@@ -14,6 +14,9 @@
  * beneath the schema, with the program; any other refusal shows by Save, and one that lands once
  * the tab is gone on the page's write line. A caller who may not save sees the declaration as
  * content ({@link DeclarationReadout}), not as a form.
+ *
+ * The tab's form follows the state as it is read while the person has changed nothing in it; the
+ * dialog declares new names only, since the PUT would write over a state that has the name.
  */
 import { apiRoutes, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
 import {
@@ -35,12 +38,13 @@ import {
   TextInput,
   useApi,
   useCanWrite,
+  useFollowCopy,
   useRegisterRefreshableRead,
   useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { type AttachedSubtree, AttachedSubtrees, ResolvedSchema } from './ComposedSchema';
 import { DeclarationReadout } from './DeclarationReadout';
@@ -90,6 +94,34 @@ function toBody(name: string, draft: DeclarationDraft): StateDeclarationBody {
  */
 function initialSchema(served: StateDetail['schema']): SchemaUnion | null {
   return served !== undefined && Object.keys(served).length > 0 ? served : null;
+}
+
+/** The form a served declaration opens as. */
+function draftOf(state: StateDetail): DeclarationDraft {
+  return {
+    description: state.description,
+    schema: initialSchema(state.schema),
+    schemaValid: true,
+    subjectKinds: [...state.subject_kinds],
+    defaultKind: state.default_subject_kind,
+    retentionDays: state.retention_days === null ? '' : String(state.retention_days),
+  };
+}
+
+function sameSchema(a: SchemaUnion | null, b: SchemaUnion | null): boolean {
+  return JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+}
+
+/** Whether the person changed `draft` from `baseline`, schema text that does not parse included. */
+function draftChanged(draft: DeclarationDraft, baseline: DeclarationDraft): boolean {
+  return (
+    !sameSchema(draft.schema, baseline.schema) ||
+    draft.schemaValid !== baseline.schemaValid ||
+    JSON.stringify(draft.subjectKinds) !== JSON.stringify(baseline.subjectKinds) ||
+    draft.defaultKind !== baseline.defaultKind ||
+    draft.description !== baseline.description ||
+    draft.retentionDays !== baseline.retentionDays
+  );
 }
 
 /** Whether a draft is complete enough to submit (schema valid, ≥1 kind, default in kinds). */
@@ -184,7 +216,13 @@ export function DeclareStateDialog({
   const ready = nameValid && draftReady(draft);
 
   const declareMutation = useMutation({
-    mutationFn: (body: StateDeclarationBody) => api.putState(body.name, body),
+    mutationFn: async (body: StateDeclarationBody) => {
+      const states = await api.listStates();
+      if (states.some((state) => state.name === body.name)) {
+        throw new Error(`A state named “${body.name}” already exists.`);
+      }
+      return api.putState(body.name, body);
+    },
     onError: (error, body) => {
       onFailed({ error, scope: DECLARE, about: `${DECLARE} ${body.name}` });
     },
@@ -241,6 +279,7 @@ function DeclarationEditorBody({
   onDraft,
   attachments,
   resolvedSchema,
+  schemaKey,
   belowSchema,
 }: {
   readonly draft: DeclarationDraft;
@@ -252,6 +291,8 @@ function DeclarationEditorBody({
    * create, where nothing is resolved yet.
    */
   readonly resolvedSchema?: Record<string, unknown> | null;
+  /** Changes when the form takes another schema: the schema control keeps the text it opened on. */
+  readonly schemaKey?: number;
   /** What the tab shows beneath the schema; a create has nothing to show there. */
   readonly belowSchema?: ReactNode;
 }): ReactNode {
@@ -270,6 +311,7 @@ function DeclarationEditorBody({
   return (
     <>
       <SchemaField
+        key={schemaKey}
         label="Base schema"
         description="The document shape for a subject before any template is attached."
         value={draft.schema}
@@ -368,35 +410,21 @@ export function DeclarationTab({
     queryFn: ({ signal }) => api.getStateStats(state.name, signal),
   });
 
-  const initial = useMemo<DeclarationDraft>(
-    () => ({
-      description: state.description,
-      schema: initialSchema(state.schema),
-      schemaValid: true,
-      subjectKinds: [...state.subject_kinds],
-      defaultKind: state.default_subject_kind,
-      retentionDays: state.retention_days === null ? '' : String(state.retention_days),
-    }),
-    [state],
-  );
-  const [draft, setDraft] = useState<DeclarationDraft>(initial);
-
-  const schemaChanged = JSON.stringify(draft.schema ?? {}) !== JSON.stringify(state.schema ?? {});
-  const subjectsChanged =
-    JSON.stringify(draft.subjectKinds) !== JSON.stringify(state.subject_kinds) ||
-    draft.defaultKind !== state.default_subject_kind;
-  const dirty =
-    schemaChanged ||
-    subjectsChanged ||
-    draft.description !== state.description ||
-    draft.retentionDays !== initial.retentionDays;
+  const initial = draftOf(state);
+  const [draft, setDraft] = useState(initial);
+  // What the form was last filled from or saved as: the person's changes are counted from it.
+  const [baseline, setBaseline] = useState(initial);
+  const [schemaKey, setSchemaKey] = useState(0);
+  const dirty = draftChanged(draft, baseline);
 
   const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const saveMutation = useMutation({
-    mutationFn: () =>
-      migration.run((body) => api.putState(state.name, toBody(state.name, draft), body)),
-    onSuccess: () => {
-      void refresh(state.name);
+    mutationFn: (sent: DeclarationDraft) =>
+      migration.run((body) => api.putState(state.name, toBody(state.name, sent), body)),
+    // The save runs until the state is read again, so the form never falls back to an older copy.
+    onSuccess: (_saved, sent) => {
+      setBaseline(sent);
+      return refresh(state.name);
     },
     onError: (error) => {
       tellOnceGone({
@@ -406,6 +434,16 @@ export function DeclarationTab({
       });
     },
   });
+
+  useFollowCopy(
+    initial,
+    () => dirty || saveMutation.isPending,
+    (copy) => {
+      if (!sameSchema(copy.schema, draft.schema)) setSchemaKey((key) => key + 1);
+      setDraft(copy);
+      setBaseline(copy);
+    },
+  );
 
   if (statsQuery.isError && isFeatureDisabled(statsQuery.error)) {
     return <FeatureDisabled feature="States" message={featureDisabledMessage(statsQuery.error)} />;
@@ -419,7 +457,10 @@ export function DeclarationTab({
           draft={draft}
           onDraft={setDraft}
           attachments={state.attachments}
-          resolvedSchema={schemaChanged ? null : state.effective_schema}
+          schemaKey={schemaKey}
+          resolvedSchema={
+            sameSchema(draft.schema, state.schema ?? null) ? state.effective_schema : null
+          }
           belowSchema={<MigrationProgramSection migration={migration} input="document" />}
         />
       ) : (
@@ -433,7 +474,7 @@ export function DeclarationTab({
         saved={saveMutation.data ?? null}
         onSave={() => {
           writeEnds.opened();
-          saveMutation.mutate();
+          saveMutation.mutate(draft);
         }}
       />
     </div>

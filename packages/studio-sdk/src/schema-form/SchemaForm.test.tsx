@@ -394,6 +394,29 @@ describe('SchemaForm — composite', () => {
 });
 
 describe('SchemaForm — record (additionalProperties map)', () => {
+  it("shows the key schema's first example as the placeholder of a key input, none without one", async () => {
+    const user = userEvent.setup();
+    const map: JsonSchema = { type: 'object', additionalProperties: { type: 'string' } };
+    render(
+      <Harness
+        schema={{
+          type: 'object',
+          properties: {
+            texts: { ...map, title: 'Texts', propertyNames: { examples: ['de', 'fr'] } },
+            labels: { ...map, title: 'Labels' },
+          },
+        }}
+        initial={{}}
+      />,
+    );
+    const texts = within(screen.getByRole('group', { name: 'Texts' }));
+    const labels = within(screen.getByRole('group', { name: 'Labels' }));
+    await user.click(texts.getByRole('button', { name: 'Add entry' }));
+    await user.click(labels.getByRole('button', { name: 'Add entry' }));
+    expect(texts.getByRole('textbox', { name: 'Key 1' })).toHaveAttribute('placeholder', 'de');
+    expect(labels.getByRole('textbox', { name: 'Key 1' })).not.toHaveAttribute('placeholder');
+  });
+
   const recordSchema: JsonSchema = {
     type: 'object',
     properties: {
@@ -2282,5 +2305,160 @@ describe('SchemaForm — a property named like a built-in object member', () => 
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Too short');
+  });
+});
+
+describe('SchemaForm — an argument of several kinds', () => {
+  const textOrNumber = (required: readonly string[]): JsonSchema => ({
+    type: 'object',
+    properties: {
+      size: { anyOf: [{ type: 'string' }, { type: 'integer' }, { type: 'null' }], title: 'Size' },
+    },
+    required,
+  });
+
+  it('leaves an optional one out once its text is cleared, and types on in the same box', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={textOrNumber([])} initial={{ size: 'ab' }} />);
+    const box = screen.getByRole('textbox');
+
+    await user.clear(box);
+    expect(emitted()).toBe('{}');
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveFocus();
+
+    await user.keyboard('xy');
+    expect(box).toHaveValue('xy');
+    expect(emitted()).toBe('{"size":"xy"}');
+  });
+
+  it('keeps the empty text of a required one', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={textOrNumber(['size'])} initial={{ size: 'ab' }} />);
+
+    await user.clear(screen.getByRole('textbox'));
+    expect(emitted()).toBe('{"size":""}');
+  });
+
+  it('opens a value another owner sets on the kind that takes it', async () => {
+    const user = userEvent.setup();
+    const schema = textOrNumber([]);
+    const view = render(<SchemaForm schema={schema} value={{ size: 'ab' }} onChange={vi.fn()} />);
+    await user.type(screen.getByRole('textbox'), 'c');
+
+    view.rerender(<SchemaForm schema={schema} value={{ size: 7 }} onChange={vi.fn()} />);
+    expect(screen.getByRole('spinbutton')).toHaveValue(7);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('opens on the list kind once it is picked, and takes its items', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+    };
+    render(<Harness schema={schema} initial={undefined} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Variant' }));
+    await user.click(await screen.findByRole('option', { name: 'List of text' }));
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    await user.type(screen.getByRole('textbox', { name: 'Item 1' }), 'a');
+
+    expect(emitted()).toBe('["a"]');
+    expect(validateAgainstSchema(schema, ['a'])).toEqual({});
+  });
+
+  it("holds the new kind's own fixed value after a switch, with no discriminator declared", async () => {
+    const user = userEvent.setup();
+    const tagged = (title: string, kind: JsonSchema): JsonSchema => ({
+      type: 'object',
+      title,
+      properties: { kind, name: { type: 'string', title: 'name' } },
+      required: ['kind', 'name'],
+    });
+    const schema: JsonSchema = {
+      anyOf: [
+        tagged('First', { const: 'first' }),
+        tagged('Second', { const: 'second' }),
+        tagged('Third', { type: 'string', enum: ['third'] }),
+      ],
+    };
+    render(<Harness schema={schema} initial={{ kind: 'first', name: 'n' }} />);
+
+    for (const [title, kind] of [
+      ['Second', 'second'],
+      ['Third', 'third'],
+      ['First', 'first'],
+    ] as const) {
+      await user.click(screen.getByRole('combobox', { name: 'Variant' }));
+      await user.click(await screen.findByRole('option', { name: title }));
+      expect(JSON.parse(emitted())).toEqual({ kind, name: 'n' });
+      expect(validateAgainstSchema(schema, JSON.parse(emitted()))).toEqual({});
+    }
+  });
+
+  it('shows a picked kind whose tag allows several values until its tag is given', async () => {
+    const user = userEvent.setup();
+    const several = (title: string, key: string, tags: string[]): JsonSchema => ({
+      type: 'object',
+      title,
+      properties: {
+        format: { type: 'string', enum: tags, title: 'Format' },
+        [key]: { type: 'string', title: key },
+        note: { type: 'string', title: 'note' },
+      },
+      required: ['format', key],
+    });
+    const schema: JsonSchema = {
+      discriminator: { propertyName: 'format' },
+      oneOf: [
+        several('Table', 'delimiter', ['csv', 'tsv']),
+        several('Tree', 'indent', ['json', 'yaml']),
+      ],
+    };
+    render(<Harness schema={schema} initial={undefined} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Format' }));
+    await user.click(await screen.findByRole('option', { name: 'Tree' }));
+    await user.type(screen.getByRole('textbox', { name: 'note' }), 'n');
+    expect(screen.getByRole('textbox', { name: 'indent *' })).toBeInTheDocument();
+    expect(validateAgainstSchema(schema, JSON.parse(emitted()))).toEqual({
+      format: '"format" is required',
+    });
+
+    await user.click(screen.getByRole('radio', { name: 'yaml' }));
+    expect(JSON.parse(emitted())).toEqual({ format: 'yaml', indent: '', note: 'n' });
+    expect(screen.getByRole('radio', { name: 'yaml' })).toBeChecked();
+    expect(validateAgainstSchema(schema, JSON.parse(emitted()))).toEqual({});
+  });
+});
+
+describe('SchemaForm — an optional group with a fixed value', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: {
+      target: {
+        type: 'object',
+        title: 'Target',
+        properties: {
+          kind: { const: 'queue', title: 'Kind' },
+          name: { type: 'string', title: 'Name' },
+          mode: { const: 'fast', title: 'Mode' },
+        },
+        required: ['kind', 'name'],
+      },
+    },
+  };
+
+  it('brings the required fixed value with the first edit', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={schema} initial={{}} />);
+    expect(emitted()).toBe('{}');
+    expect(screen.getByRole('textbox', { name: 'Kind' })).toHaveValue('');
+
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'jobs');
+
+    expect(JSON.parse(emitted())).toEqual({ target: { kind: 'queue', name: 'jobs' } });
+    expect(screen.getByRole('textbox', { name: 'Kind' })).toHaveValue('queue');
+    expect(validateAgainstSchema(schema, JSON.parse(emitted()))).toEqual({});
   });
 });

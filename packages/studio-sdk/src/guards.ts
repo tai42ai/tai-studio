@@ -6,6 +6,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Whether `value` is a list whose entries are all text. */
+export function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
 /**
  * `record[key]` when `key` is one of the record's own keys, else `undefined`. A key
  * that names a built-in object member (`toString`, `constructor`, `__proto__`) reads

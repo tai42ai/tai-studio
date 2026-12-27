@@ -264,6 +264,24 @@ describe('StoragePage', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('says a filter without a match of the open directory, which alone it searched', async () => {
+    const user = userEvent.setup();
+    const client = stubClient({
+      getStorageInfo: vi.fn().mockResolvedValue(presentInfo),
+      listStorageResources: vi.fn().mockResolvedValue({
+        resources: [storedFile('notes/a.txt'), storedFile('reports/b.txt')],
+      }),
+    });
+    renderPage(<StoragePage search={{}} />, { client });
+
+    await user.click(await screen.findByRole('button', { name: 'notes' }));
+    await user.type(screen.getByRole('textbox', { name: 'Filter resources' }), 'b.txt');
+    expect(await screen.findByText('No matching resources')).toBeInTheDocument();
+    expect(
+      screen.getByText('No id in the open directory contains the filter text.'),
+    ).toBeInTheDocument();
+  });
+
   it('commits the filter to the URL on Enter', async () => {
     const user = userEvent.setup();
     const navigate = vi.fn();

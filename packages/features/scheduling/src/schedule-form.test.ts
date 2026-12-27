@@ -39,6 +39,14 @@ describe('parseKwargs', () => {
       message: 'Tool arguments must be a JSON object.',
     });
   });
+
+  it('rejects a number that cannot be held exactly, naming it', () => {
+    expect(parseKwargs('{"id": 123456789012345678}')).toEqual({
+      ok: false,
+      message:
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+    });
+  });
 });
 
 const TOOL_TARGET = { target_kind: 'tool', target_name: 't' } as const;

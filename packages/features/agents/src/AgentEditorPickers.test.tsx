@@ -170,8 +170,8 @@ describe.each(PICKER_SECTIONS)('the $title picker', (words) => {
       within(group)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['skills/review', 'docs']);
-    expect(screen.getAllByRole('option')).toHaveLength(2);
+    ).toEqual(['skills', 'skills/review', 'docs']);
+    expect(screen.getAllByRole('option')).toHaveLength(3);
     await user.click(screen.getByRole('option', { name: 'skills/review' }));
     const chip = within(screen.getByRole('list', { name: title })).getByRole('listitem');
     expect(chip).toHaveTextContent(/^reviewskills\/review$/);
@@ -578,12 +578,12 @@ describe('the Skills picker', () => {
       const id = search.getAttribute('aria-activedescendant');
       return id === null ? undefined : document.getElementById(id)?.textContent;
     };
-    expect(highlighted()).toBe('team/notes');
+    expect(highlighted()).toBe('team');
     installed.resolve([installedSkill()]);
     await waitFor(() => {
       expect(screen.getByRole('group', { name: 'Installed skills' })).toBeInTheDocument();
     });
-    expect(highlighted()).toBe('team/notes');
+    expect(highlighted()).toBe('team');
   });
 
   it('the keys search both groups, move through them in order, add with Enter and close with Esc', async () => {

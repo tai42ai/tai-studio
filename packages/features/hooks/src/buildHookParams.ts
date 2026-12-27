@@ -17,7 +17,8 @@ export interface HookFormValues {
   readonly topic: string;
   readonly targetKind: TargetKind;
   readonly targetName: string;
-  /** The key the hook runs as; `undefined` sends none, and the hook runs as its owner. */
+  /** The key the hook runs as. `undefined` sends none: with access control off the hook runs as
+   *  the deployment, with it on the server refuses the write. */
   readonly executionKey: string | undefined;
   /** A tool target's arguments, as typed. */
   readonly toolKwargs: string;

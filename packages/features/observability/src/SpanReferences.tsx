@@ -86,6 +86,16 @@ export function hasUnrecorded(value: unknown): boolean {
   return found;
 }
 
+/** The line under a value that holds the not-recorded statement. */
+function UnrecordedNote({ value }: { readonly value: unknown }): ReactNode {
+  if (!hasUnrecorded(value)) return null;
+  return (
+    <p className="tai-muted" style={noteStyle}>
+      Some values were not recorded (monitoring was off when those steps ran).
+    </p>
+  );
+}
+
 type View = 'recorded' | 'resolved';
 
 const VIEW_OPTIONS = [
@@ -192,6 +202,7 @@ function Resolved({
       <p className="tai-muted" style={noteStyle}>
         Full value assembled from {plural(references, 'reference')}.
       </p>
+      <UnrecordedNote value={query.data.value} />
     </div>
   );
 }
@@ -253,18 +264,16 @@ export function SpanValueSection({
         // every reference object, so each shows its `$tai42_ref` key, span id, field and
         // pointer as recorded at any depth the walk reaches; a value without references
         // opens collapsed.
-        <JsonTree
-          data={value}
-          defaultExpanded={references > 0 ? undefined : false}
-          openPaths={paths}
-          label={name}
-        />
+        <>
+          <JsonTree
+            data={value}
+            defaultExpanded={references > 0 ? undefined : false}
+            openPaths={paths}
+            label={name}
+          />
+          <UnrecordedNote value={value} />
+        </>
       )}
-      {hasUnrecorded(value) ? (
-        <p className="tai-muted" style={noteStyle}>
-          Some values were not recorded (monitoring was off when those steps ran).
-        </p>
-      ) : null}
     </div>
   );
 }

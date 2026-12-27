@@ -101,8 +101,14 @@ export function useReadingPlace(rows: unknown, acts: unknown): ReadingPlace {
       };
       // A region that shrinks keeps its offset and sends no scroll event, nor do rows that grow.
       const resized = new ResizeObserver(() => {
-        if (followingNow.current) scrollToTail(element);
-        else keepLine();
+        if (followingNow.current) {
+          scrollToTail(element);
+          return;
+        }
+        keepLine();
+        if (!isAtTail(element)) return;
+        follow(true);
+        keepLine();
       });
       element.addEventListener('scroll', onScroll);
       resized.observe(element);

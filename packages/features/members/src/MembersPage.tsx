@@ -58,6 +58,7 @@ import {
   TR,
   useApi,
   useOpenDialog,
+  useOwedCompletion,
   useWriteLine,
   WriteFailure,
   type WriteLineEnds,
@@ -437,7 +438,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   const [active, setActive] = useState<ActiveAction | null>(null);
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
   const { dialog: addDialog } = adding;
-  const [owed, setOwed] = useState<string | null>(null);
+  const { say: sayOwed, line: owedProps } = useOwedCompletion();
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
   const onInvoke: OnInvoke = (descriptor, targetHandle) => {
@@ -448,10 +449,10 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     void queryClient.invalidateQueries({ queryKey: membersKey });
     void queryClient.invalidateQueries({ queryKey: memberActionsKey });
   };
-  const onPrincipalActLanded = async (text: string | null): Promise<void> => {
-    await queryClient.invalidateQueries({ queryKey: membersKey });
+  const onPrincipalActLanded = (text: string | null): void => {
+    const fresh = queryClient.invalidateQueries({ queryKey: membersKey });
     // An act that owes nothing leaves an earlier act's owed text standing.
-    if (text !== null) setOwed(text);
+    if (text !== null) sayOwed(text, fresh);
   };
   const retry = (): void => {
     void listing.refetch();
@@ -462,14 +463,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
     lineEnds.opened();
     adding.open({ kind: 'add' });
   };
-  const owedLine = (
-    <OwedCompletionLine
-      text={owed}
-      onDismiss={() => {
-        setOwed(null);
-      }}
-    />
-  );
+  const owedLine = <OwedCompletionLine {...owedProps} />;
   let pageDescriptors: readonly MemberActionDescriptor[] | undefined;
   let body: ReactNode;
   // Both reads gate the page together: the directory carries the rows, the catalog
@@ -512,7 +506,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
                 members={listing.data.members}
                 byKey={byKey}
                 onInvoke={onInvoke}
-                onPrincipalActLanded={(text) => void onPrincipalActLanded(text)}
+                onPrincipalActLanded={onPrincipalActLanded}
                 lineEnds={lineEnds}
               />
               {owedLine}
@@ -557,7 +551,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
           onOwed={(text) => {
             setActive(null);
             void queryClient.invalidateQueries({ queryKey: memberActionsKey });
-            void onPrincipalActLanded(text);
+            onPrincipalActLanded(text);
           }}
         />
       ) : null}
@@ -570,9 +564,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
           }}
           onOwed={(text) => {
             adding.close(addDialog);
-            void readAgainAfterPrincipalCreated(queryClient, { kind: 'human' }).then(() => {
-              setOwed(text);
-            });
+            sayOwed(text, readAgainAfterPrincipalCreated(queryClient, { kind: 'human' }));
           }}
           onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           onClose={() => {

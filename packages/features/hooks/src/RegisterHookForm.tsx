@@ -10,10 +10,10 @@
  * under another kind is kept for a switch back and not sent.
  *
  * Two modes on one form. With no `initial` it is the blank create form. With an
- * `initial` hook (the per-row Edit door) it starts prefilled, saves back over it and
- * closes via `onClose` on success. Its host supplies the surface and the heading. A register POST is an upsert: the form watches the full
- * hooks list and shows an inline replace notice the moment the typed name hits
- * another hook (never the one being edited). A failed request surfaces loudly and
+ * `initial` hook (the per-row Edit door) it starts prefilled, saves back over it under
+ * its fixed name and closes via `onClose` on success. Its host supplies the surface and the
+ * heading. A register POST is an upsert: the create form watches the full hooks list and shows
+ * an inline replace notice the moment the typed name hits a registered hook. A failed request surfaces loudly and
  * inline: under the control of the member it names while that control is on screen,
  * else in an `ErrorState`.
  */
@@ -127,10 +127,9 @@ export function RegisterHookForm({
     refusedFieldFromError(mutation.error),
     kind === undefined ? [] : MEMBERS_ON_SCREEN[kind],
   );
-  // A register POST is an upsert: warn when the typed name hits ANOTHER hook — never
-  // the one being edited, whose own name saving back over is the point of the edit.
-  const replacesExisting =
-    trimmedName !== '' && trimmedName !== initial?.name && data.existingNames.has(trimmedName);
+  // A register POST is an upsert: warn when the typed name hits a registered hook. Saving
+  // back over the edited hook is the point of the edit.
+  const replacesExisting = !editing && data.existingNames.has(trimmedName);
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -159,11 +158,12 @@ export function RegisterHookForm({
       onSubmit={onSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
     >
-      <HookFormReadNotices data={data} target={fields.target} />
+      <HookFormReadNotices data={data} target={fields.target} nameFixed={editing} />
       <HookIdentityFields
         fields={fields}
         missing={missing}
         refusal={refusal}
+        nameFixed={editing}
         replacesExisting={replacesExisting}
         trimmedName={trimmedName}
         keysQuery={data.keysQuery}

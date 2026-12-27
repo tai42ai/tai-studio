@@ -1,8 +1,11 @@
 import type { ApiClient, TeamThing, TeamThingPage } from '@tai42/api-client';
+import { QueryClient, QueryClientProvider, useInfiniteQuery } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { useApi } from '../hooks/useApi';
+import { teamThingsQuery } from '../shared-reads';
 import { deferred } from '../testing';
 import type { TeamThingsSubject } from './team-things';
 import { TeamThingsDialog, type TeamThingsViewRead } from './team-things-dialog';
@@ -358,6 +361,58 @@ describe('TeamThingsDialog', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     },
   );
+
+  it('says what the second of two transfers still owes, sent before the re-read of the first has ended', async () => {
+    const first = "digest is Ada's now; its former owner is not yet told";
+    const second = "nightly is Ada's now; its former owner is not yet told";
+    const page: TeamThingPage = { items: [PRIVATE, DISABLED], next: null };
+    const reread = deferred<undefined>();
+    const listTeamThings = vi
+      .fn()
+      .mockResolvedValueOnce(page)
+      .mockImplementation(() => reread.promise.then(() => page));
+    const transferTeamThing = vi
+      .fn()
+      .mockRejectedValueOnce(completionOwed(first))
+      .mockRejectedValueOnce(completionOwed(second));
+    function Host() {
+      const view = useInfiniteQuery(teamThingsQuery(useApi(), SUBJECT.owners));
+      return (
+        <TeamThingsDialog
+          subject={SUBJECT}
+          view={view}
+          directory={directoryRead([memberRow('m-0', 'admin@example.com', ['p-admin'])])}
+          onFailed={vi.fn()}
+          onClose={vi.fn()}
+        />
+      );
+    }
+    renderAsAdmin(
+      <QueryClientProvider client={new QueryClient()}>
+        <Host />
+      </QueryClientProvider>,
+      { listTeamThings, transferTeamThing },
+    );
+    for (const name of ['digest', 'nightly']) {
+      await openRowAct(name, 'Transfer…');
+      const press = screen.getByRole('button', { name: 'Transfer' });
+      await waitFor(() => {
+        expect(press).toBeEnabled();
+      });
+      await userEvent.setup().click(press);
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Transfer' })).toBeNull();
+      });
+    }
+    expect(transferTeamThing).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      reread.resolve(undefined);
+      await reread.promise;
+    });
+
+    expect(await screen.findByText(second)).toBeInTheDocument();
+    expect(screen.queryByText(first)).toBeNull();
+  });
 
   it("holds each act's in-flight state in its own confirm, and names the record of a refusal", async () => {
     const user = userEvent.setup();

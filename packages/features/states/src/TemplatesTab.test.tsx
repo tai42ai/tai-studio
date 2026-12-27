@@ -213,10 +213,14 @@ describe('TemplatesTab', () => {
     const user = userEvent.setup({ delay: null });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const loop = {
-      $defs: { R: { type: 'object', properties: { c: { $ref: '#/$defs/R' } }, required: ['c'] } },
-      type: 'object',
-      properties: { r: { $ref: '#/$defs/R' } },
-      required: ['r'],
+      r: {
+        schema: {
+          $defs: {
+            R: { type: 'object', properties: { c: { $ref: '#/$defs/R' } }, required: ['c'] },
+          },
+          $ref: '#/$defs/R',
+        },
+      },
     };
     renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
@@ -240,13 +244,9 @@ describe('TemplatesTab', () => {
 
   it('Attach template lets a seeding error other than no finite value propagate', async () => {
     const user = userEvent.setup({ delay: null });
-    // The required `r` points at a definition the document lacks: seeding the
+    // The required `r` points at a definition its schema lacks: seeding the
     // parameters resolves it and throws.
-    const broken = {
-      type: 'object',
-      properties: { r: { $ref: '#/$defs/Missing' } },
-      required: ['r'],
-    };
+    const broken = { r: { schema: { $ref: '#/$defs/Missing' } } };
     renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([templateDoc({ parameters: broken })]),
@@ -269,7 +269,9 @@ describe('TemplatesTab', () => {
     } finally {
       window.removeEventListener('error', onError);
     }
-    expect(uncaught).toEqual([new Error('SchemaForm: unresolvable $ref "#/$defs/Missing"')]);
+    expect(uncaught).toEqual([
+      new Error('SchemaForm: unresolvable $ref "#/properties/r/$defs/Missing"'),
+    ]);
     // The throw leaves the option list open, so the dialog behind it is aria-hidden.
     expect(within(dialog).queryByRole('alert', { hidden: true })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Attach', hidden: true })).toBeDisabled();
@@ -484,6 +486,28 @@ describe('TemplatesTab', () => {
     });
   });
 
+  it('opens a delete confirm with no refusal of an earlier one', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<TemplatesTab writeEnds={unheldLineEnds} state={detail()} />, {
+      client: client({
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValue([templateDoc(), templateDoc({ name: 'other' })]),
+        deleteStateTemplate: vi.fn().mockRejectedValue(new ApiError('still attached', 409)),
+      }),
+    });
+    const [first, second] = await screen.findAllByRole('button', { name: 'Delete' });
+    if (first === undefined || second === undefined) throw new Error('no Delete buttons');
+    await user.click(first);
+    const refused = within(await screen.findByRole('dialog'));
+    await clickWhenInteractable(user, refused.getByRole('button', { name: 'Delete template' }));
+    expect(await refused.findByText('still attached')).toBeInTheDocument();
+    await clickWhenInteractable(user, refused.getByRole('button', { name: 'Cancel' }));
+    await clickWhenInteractable(user, second);
+    expect(await screen.findByRole('dialog', { name: "Delete template 'other'?" })).toBeVisible();
+    expect(screen.queryByText('still attached')).toBeNull();
+  });
+
   it('holds Cancel while the delete of a template runs', async () => {
     const user = userEvent.setup({ delay: null });
     const held = heldWrite();
@@ -635,7 +659,7 @@ describe('TemplatesTab', () => {
       client: client({
         listStateTemplates: vi.fn().mockResolvedValue([
           templateDoc({
-            parameters: { type: 'object', properties: { limit: { type: 'number' } } },
+            parameters: { limit: { schema: { type: 'number' }, default: 7 } },
           }),
         ]),
       }),
@@ -646,8 +670,7 @@ describe('TemplatesTab', () => {
     const dialog = await screen.findByRole('dialog');
     await clickWhenInteractable(user, within(dialog).getByLabelText('Template'));
     await user.click(await screen.findByRole('option', { name: 'notes — A notes fragment' }));
-    // The parameter field from the template schema renders.
-    expect(await within(dialog).findByText('limit')).toBeInTheDocument();
+    expect(await within(dialog).findByRole('spinbutton', { name: 'limit' })).toHaveValue(7);
   });
 
   it('a template upload that clashes prompts Replace and retries with replace=true', async () => {

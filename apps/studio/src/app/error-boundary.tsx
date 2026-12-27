@@ -8,6 +8,8 @@
  * error boundary's reset key, clearing the boundary too. That covers both a
  * render throw and a loader throw (whose error is persisted on the match and would
  * re-throw on the next render, so merely resetting the boundary would be a no-op).
+ * The boundary is also where a plugin page's lazily loaded file that is gone ends up, so
+ * the shell's one recovery reload is taken from here.
  *
  * `AppErrorBoundary` is a React error boundary wrapping the shell, so a render
  * throw OUTSIDE the routed tree (the navigation layer, the router provider) is
@@ -16,12 +18,17 @@
  */
 import { errorMessage, ErrorState } from '@tai42/studio-sdk';
 import { type ErrorComponentProps, useRouter } from '@tanstack/react-router';
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, useEffect } from 'react';
+
+import { recoverFromImportFailure } from '../stale-chunk-reload';
 
 const wrapperStyle = { padding: 'var(--tai-space-6)' } as const;
 
 export function RouteErrorComponent({ error }: ErrorComponentProps): ReactNode {
   const router = useRouter();
+  useEffect(() => {
+    recoverFromImportFailure('a failed page', error);
+  }, [error]);
   return (
     <div style={wrapperStyle}>
       <ErrorState

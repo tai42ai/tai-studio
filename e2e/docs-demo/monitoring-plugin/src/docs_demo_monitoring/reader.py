@@ -258,11 +258,16 @@ class DemoReader:
 
     # --- trace detail -----------------------------------------------------
 
-    async def get_trace(self, trace_id: str) -> MonitoringTrace:
+    async def get_trace(self, trace_id: str, *, with_payloads: bool = True) -> MonitoringTrace:
         trace = self._store.get(trace_id)
         if trace is None:
             raise TraceNotFoundError(f"trace {trace_id!r} not found")
-        return trace
+        if with_payloads:
+            return trace
+        none = {"input": None, "output": None}
+        return trace.model_copy(
+            update={**none, "observations": [o.model_copy(update=none) for o in trace.observations]}
+        )
 
     async def get_observation(self, trace_id: str, observation_id: str) -> MonitoringObservation:
         """One observation of a stored trace; ``TraceNotFoundError`` / ``ObservationNotFoundError`` when absent."""

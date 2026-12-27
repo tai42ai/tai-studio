@@ -267,6 +267,25 @@ describe('SpanValueSection', () => {
     expect(await screen.findByText('Full value assembled from 2 references.')).toBeInTheDocument();
   });
 
+  it.each([
+    ['only the resolved value misses', RECORDED],
+    ['the recorded value misses too', { ...RECORDED, a: { $tai42_unrecorded: true } }],
+  ])('says once, over a resolved value, that a part %s was not recorded', async (_part, value) => {
+    const user = userEvent.setup();
+    const getResolvedSpanValue = vi
+      .fn()
+      .mockResolvedValue(resolved({ ...value, context: { $tai42_unrecorded: true } }));
+    renderSection({ getResolvedSpanValue }, value);
+
+    await user.click(screen.getByRole('radio', { name: 'Resolved' }));
+    await screen.findByTestId('resolved-tree');
+    expect(
+      screen.getAllByText(
+        'Some values were not recorded (monitoring was off when those steps ran).',
+      ),
+    ).toHaveLength(1);
+  });
+
   it('says when some values were not recorded', () => {
     renderSection({}, { a: { $tai42_unrecorded: true } });
     expect(

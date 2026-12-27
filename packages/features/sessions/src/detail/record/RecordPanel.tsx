@@ -67,7 +67,7 @@ function NetworkRow({
   return (
     <PanelRow label="Network">
       {network}
-      {sandbox.data?.egress_allow_list === true ? ' (allow-list)' : null}
+      {network === 'egress' && sandbox.data?.egress_allow_list === true ? ' (allow-list)' : null}
       <OpeningFailure read={sandbox} />
     </PanelRow>
   );
@@ -121,9 +121,15 @@ function IdentityRows({
   );
 }
 
+/** The moment the session runs until; of one that has ended, when it ended. */
+function runsUntil({ state, expires_at, closed_at }: SessionDetail): string {
+  if (state === 'closed') return `Closed ${formatTimestamp(closed_at)}`;
+  const expires = formatTimestamp(expires_at);
+  return state === 'expired' ? `Expired ${expires}` : expires;
+}
+
 /** When the session ran and until when, and how it was opened. */
 function LifeRows({ session }: Pick<RecordPanelProps, 'session'>): ReactNode {
-  const expires = formatTimestamp(session.expires_at);
   const openWork = Object.keys(session.open_work).length;
   return (
     <>
@@ -131,9 +137,7 @@ function LifeRows({ session }: Pick<RecordPanelProps, 'session'>): ReactNode {
       <PanelRow label="Last turn">
         {session.last_turn_at === null ? 'No turn yet' : formatTimestamp(session.last_turn_at)}
       </PanelRow>
-      <PanelRow label="Runs until">
-        {session.state === 'expired' ? `Expired ${expires}` : expires}
-      </PanelRow>
+      <PanelRow label="Runs until">{runsUntil(session)}</PanelRow>
       <PanelRow label="Idle shutdown">{idleShutdownWords(session.idle_shutdown_seconds)}</PanelRow>
       <PanelRow label="Keep running">{session.keep_running ? 'On' : 'Off'}</PanelRow>
       <PanelRow label="Opened as">

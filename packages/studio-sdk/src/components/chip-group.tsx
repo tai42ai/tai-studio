@@ -2,11 +2,13 @@
  * `ChipGroup` — a tap-to-select grid of pill chips (`.tai-chip`), in two modes.
  *
  * `single` is a `role="radiogroup"` of `role="radio"` chips carrying `aria-checked`:
- * exactly one value is selected, the arrow keys move the selection, and only the
- * selected chip (or the first, when none is) sits in the tab order. `multi` is a
+ * exactly one value is selected, and the arrow keys move the selection. `multi` is a
  * group of toggle buttons carrying `aria-pressed`: any number are selected, the
  * arrow keys move focus, and Space/Enter (the native button activation) toggles the
  * focused chip.
+ *
+ * One chip sits in the tab order: the one holding the focus, else the first selected
+ * one, else the first enabled one.
  *
  * Roving tabindex and arrow-key movement are owned here — there is no multi-select
  * primitive to borrow — so both modes share one keyboard model: ←/↑ to the previous
@@ -54,21 +56,19 @@ export function ChipGroup(props: ChipGroupProps): ReactNode {
   const isSelected = (option: ChipOption): boolean =>
     props.mode === 'single' ? props.value === option.value : props.value.includes(option.value);
 
-  // The chip in the tab order: the (first) selected one, else the first enabled
-  // one — so Tab lands on the active choice and the arrows rove from there.
-  const [rovingIndex, setRovingIndex] = useState<number>(() => {
-    const selected = options.findIndex(isSelected);
-    if (selected >= 0) return selected;
-    const firstEnabled = options.findIndex((option) => option.disabled !== true);
-    return firstEnabled >= 0 ? firstEnabled : 0;
-  });
+  // The value of the chip holding the focus, `null` while the focus is outside the group.
+  const [focusedValue, setFocusedValue] = useState<string | null>(null);
+  const enabled = options.filter((option) => option.disabled !== true);
+  const tabStop =
+    enabled.find((option) => option.value === focusedValue) ??
+    enabled.find(isSelected) ??
+    enabled[0];
 
   const enabledIndices = options
     .map((option, index) => (option.disabled === true ? -1 : index))
     .filter((index) => index >= 0);
 
   const focusChip = (index: number): void => {
-    setRovingIndex(index);
     chipRefs.current[index]?.focus();
   };
 
@@ -85,9 +85,9 @@ export function ChipGroup(props: ChipGroupProps): ReactNode {
     props.onValueChange(options.map((candidate) => candidate.value).filter((v) => chosen.has(v)));
   };
 
-  const onChipKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+  const onChipKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     if (disabled || enabledIndices.length === 0) return;
-    const position = enabledIndices.indexOf(rovingIndex);
+    const position = enabledIndices.indexOf(index);
     let nextPosition: number;
     switch (event.key) {
       case 'ArrowRight':
@@ -140,13 +140,21 @@ export function ChipGroup(props: ChipGroupProps): ReactNode {
             // `role="group"` does not support `aria-invalid` (ARIA 1.2), so the
             // chips carry the enclosing errored Field's invalid state.
             aria-invalid={field['aria-invalid']}
-            tabIndex={index === rovingIndex ? 0 : -1}
+            tabIndex={option === tabStop ? 0 : -1}
             disabled={disabled || option.disabled === true}
             onClick={() => {
               focusChip(index);
               select(option);
             }}
-            onKeyDown={onChipKeyDown}
+            onFocus={() => {
+              setFocusedValue(option.value);
+            }}
+            onBlur={() => {
+              setFocusedValue(null);
+            }}
+            onKeyDown={(event) => {
+              onChipKeyDown(event, index);
+            }}
           >
             {option.label}
           </button>

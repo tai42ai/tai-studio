@@ -137,6 +137,18 @@ describe("the record's rows", () => {
     );
   });
 
+  it('says when a closed session closed, and no deadline', async () => {
+    await renderPanel({
+      state: 'closed',
+      compute: 'none',
+      expires_at: '2999-01-01T00:00:00Z',
+      closed_at: '2026-12-02T12:00:00Z',
+    });
+    expect(rowValue('Runs until').textContent).toBe(
+      `Closed ${formatTimestamp('2026-12-02T12:00:00Z')}`,
+    );
+  });
+
   it('says why the compute sleeps where a recovery put it to sleep', async () => {
     await renderPanel({
       compute: 'asleep',
@@ -169,6 +181,21 @@ describe('the Origin row', () => {
     await renderPanel({ origin: { key, record: { kind, name } } });
     expect(rowValue('Origin').textContent).toBe(words);
   });
+});
+
+describe('the Network row', () => {
+  it.each([
+    ['none', 'none'],
+    ['internal', 'internal'],
+    ['egress', 'egress (allow-list)'],
+  ] as const)(
+    "says the deployment's allow-list beside the egress tier alone: %s",
+    async (network, words) => {
+      api.getSandbox.mockResolvedValue(sandboxInfo(true));
+      await renderPanel({ network });
+      expect(rowValue('Network').textContent).toBe(words);
+    },
+  );
 });
 
 describe('the Forked from row', () => {

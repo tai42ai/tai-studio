@@ -2,7 +2,8 @@
  * `CompletionInput` — a text field wired to MCP `completion/complete`. As the
  * human types, it asks the provided `fetchCompletions` (a thin wrapper over the
  * MCP completions capability) for argument suggestions and renders them as a
- * selectable list; picking one fills the field. A fetch failure clears the
+ * selectable list; picking one fills the field. The list is open only while the human
+ * types: Escape, and leaving the field and its list, close it. A fetch failure clears the
  * suggestions and surfaces through `onError` — never a silent swallow.
  *
  * The field is a `tai-input` and its popup wears the Select popup's classes
@@ -58,8 +59,8 @@ const listStyle: CSSProperties = {
 };
 
 /**
- * A completion-backed text input. Suggestions refresh on every edit (a
- * per-request sequence guard drops a stale response) and render as an ARIA
+ * A completion-backed text input. Suggestions refresh on every edit and on nothing
+ * else (a per-request sequence guard drops a stale response) and render as an ARIA
  * listbox; selecting an option fills the field and clears the list.
  */
 export function CompletionInput({
@@ -72,43 +73,68 @@ export function CompletionInput({
   const field = useFieldControl();
   const listboxId = useId();
   const [suggestions, setSuggestions] = useState<readonly string[]>([]);
-  // The list is only shown while the human is typing. Selecting an option (a
-  // programmatic value change) closes it until the next keystroke, so the field
-  // does not immediately re-suggest against the value it just accepted.
   const [open, setOpen] = useState(false);
-  const seq = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+  const newest = useRef(0);
+  useEffect(
+    () => () => {
+      newest.current += 1;
+    },
+    [],
+  );
 
-  useEffect(() => {
-    const requestId = ++seq.current;
-    let cancelled = false;
-    fetchCompletions(value)
-      .then((values) => {
+  const edit = (typed: string): void => {
+    const own = ++newest.current;
+    setOpen(true);
+    onChange(typed);
+    fetchCompletions(typed).then(
+      (values) => {
         // Drop a stale response so a slow earlier request cannot overwrite a
         // newer one's suggestions.
-        if (!cancelled && requestId === seq.current) setSuggestions(values);
-      })
-      .catch((error: unknown) => {
-        if (cancelled || requestId !== seq.current) return;
+        if (own === newest.current) setSuggestions(values);
+      },
+      (error: unknown) => {
+        if (own !== newest.current) return;
         setSuggestions([]);
         onError?.(error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [value, fetchCompletions, onError]);
+      },
+    );
+  };
 
-  const select = (suggestion: string) => {
+  const select = (suggestion: string): void => {
+    newest.current += 1;
     setOpen(false);
     setSuggestions([]);
     onChange(suggestion);
   };
 
   const showList = open && suggestions.length > 0;
+  // An enclosing dialog closes on an Escape it hears on the document before any handler
+  // in it, unless the event is already prevented: the window is heard before that.
+  useEffect(() => {
+    if (!showList) return undefined;
+    const closeOnEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      input.current?.focus();
+      setOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape, { capture: true });
+    };
+  }, [showList]);
 
   return (
-    <div style={wrapStyle}>
+    <div
+      style={wrapStyle}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <input
         {...field}
+        ref={input}
         className="tai-input"
         type="text"
         role="combobox"
@@ -118,8 +144,7 @@ export function CompletionInput({
         value={value}
         placeholder={placeholder}
         onChange={(event) => {
-          setOpen(true);
-          onChange(event.target.value);
+          edit(event.target.value);
         }}
       />
       {/* `tai-select-viewport` carries the inset that gives an option's focus ring
@@ -132,6 +157,11 @@ export function CompletionInput({
           role="listbox"
           className="tai-select-content tai-select-viewport"
           style={listStyle}
+          // A press leaves the focus in the field: Safari gives a pressed button none, and
+          // the blur would close the list before the click lands.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
         >
           {suggestions.map((suggestion) => (
             <li key={suggestion} role="presentation">

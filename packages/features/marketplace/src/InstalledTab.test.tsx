@@ -131,7 +131,7 @@ describe('InstalledTab — status badges', () => {
     };
     renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
 
-    expect(await screen.findByText('Update available: v2.0.0')).toBeInTheDocument();
+    expect(await screen.findByText('Update available')).toBeInTheDocument();
     // Every table is inside a `ScrollRegion`: a bare table on a 320 px page
     // widens the document instead of scrolling inside its own box.
     for (const table of document.querySelectorAll('table')) {
@@ -142,6 +142,38 @@ describe('InstalledTab — status badges', () => {
     expect(document.body.textContent).not.toMatch(/[\u2190\u2192]/u);
     expect(screen.getByText('Up to date')).toBeInTheDocument();
     expect(screen.getByText('Not in the registry')).toBeInTheDocument();
+  });
+});
+
+describe('InstalledTab — a version this core does not take', () => {
+  function clientWith(row: Partial<MarketplaceInstalledPlugin>): StubApiClient {
+    return {
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValue(installedList([installedRow(row)])),
+      getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
+    };
+  }
+
+  it('says that an installed plugin does not fit, with the served reason', async () => {
+    const reason = 'tai42-toolbox requires tai42-contract <2, but 2.1.0 is running';
+    renderWithProviders(<InstalledTabOnPage search={{}} />, {
+      client: clientWith({ compat: { status: 'incompatible', reason } }),
+    });
+    expect(await screen.findByText('Does not fit this core')).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).toBeNull();
+  });
+
+  it('names a newer version that does not fit, in place of "Up to date"', async () => {
+    renderWithProviders(<InstalledTabOnPage search={{}} />, {
+      client: clientWith({ latest: '9.0.0', incompatible_newer: '9.0.0' }),
+    });
+    expect(
+      await screen.findByText('v9.0.0 is published but does not fit this core'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).toBeNull();
+    expect(screen.queryByText('Update available')).toBeNull();
   });
 });
 
@@ -429,6 +461,25 @@ describe('InstalledTab — upgrade all', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: upgrade-all');
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('reads the installed plugins again after a run that ended in an error', async () => {
+    const user = userEvent.setup();
+    const client: StubApiClient = {
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValueOnce(installedList([installedRow({ version: '1.0.0' })]))
+        .mockResolvedValue(installedList([installedRow({ version: '2.0.0' })])),
+      getMarketplaceAdvisories: vi.fn().mockResolvedValue(noAdvisories),
+      upgradeAllMarketplacePlugins: vi.fn().mockRejectedValue(new Error('boom: recycle')),
+    };
+    renderWithProviders(<InstalledTabOnPage search={{}} />, { client });
+
+    await screen.findByText('1.0.0');
+    await user.click(screen.getByRole('button', { name: 'Upgrade all' }));
+
+    expect(await screen.findByText('2.0.0')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('boom: recycle');
   });
 
   it('shows the OFF note and disables Upgrade all when the install store is not configured', async () => {

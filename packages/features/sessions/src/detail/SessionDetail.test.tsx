@@ -232,12 +232,19 @@ describe('the opening', () => {
     ['listConnections', 'the connections'],
     ['getSandbox', 'the sandbox'],
     ['listAgentVersions', 'the versions'],
-    ['listSessionDir', 'the files'],
   ] as const)('says a failed re-read of %s on one line, the screen kept', async (read, what) => {
     await open();
     api[read].mockRejectedValue(new ApiError(`${what} are away`, 503));
     refocusWindow();
     expect(await screen.findByText(`Could not refresh session: ${what} are away`)).toBeVisible();
+    expect(message()).toBeVisible();
+  });
+
+  it('says a refused Refresh of the files on the same line, the screen kept', async () => {
+    const { user } = await open();
+    api.listSessionDir.mockRejectedValue(new ApiError('the files are away', 503));
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Could not refresh session: the files are away')).toBeVisible();
     expect(message()).toBeVisible();
   });
 

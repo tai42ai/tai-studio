@@ -42,12 +42,15 @@ describe('answerVetting', () => {
 
   it('holds the answer when the reaction failed', async () => {
     const vet = vettingWith(() => Promise.resolve(null));
-    await expect(vet({ kind: 'submitted' })).resolves.toBeNull();
+    await expect(vet({ kind: 'submitted' })).resolves.toEqual({ outcome: 'failed' });
   });
 
-  it('holds the answer when the reaction refused a field', async () => {
+  it('hands over the errors when the reaction refused a field', async () => {
     const vet = vettingWith(() => Promise.resolve(update({ errors: { note: 'Too short' } })));
-    await expect(vet({ kind: 'submitted' })).resolves.toBeNull();
+    await expect(vet({ kind: 'submitted' })).resolves.toEqual({
+      outcome: 'refused',
+      errors: { note: 'Too short' },
+    });
   });
 
   it("folds the update into the answer, and the update's choice lists over the send's", async () => {
@@ -57,6 +60,7 @@ describe('answerVetting', () => {
       ),
     );
     await expect(vet({ kind: 'submitted' })).resolves.toEqual({
+      outcome: 'passed',
       answer: { size: 's', note: 'second' },
       answerSchema: {
         type: 'object',

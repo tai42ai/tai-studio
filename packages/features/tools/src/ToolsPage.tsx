@@ -72,6 +72,7 @@ import { RunPanel } from './RunPanel';
 import { ToolAdminCard } from './ToolAdminCard';
 import { SEARCH_LABEL, ToolExplorer } from './ToolExplorer';
 import { ToolExtensionsCard } from './ToolExtensionsCard';
+import { toolLinkSelector } from './ToolItem';
 import { ToolMetaEditDialog } from './ToolMetaEditDialog';
 import type { ToolView } from './toolView';
 import { type ToolCatalog, useToolCatalog } from './useToolCatalog';
@@ -271,11 +272,12 @@ function EditToolDialog({
   const reportRefusal = useReportToolMetaRefusal();
   const upsert = useMutation({
     mutationFn: (patch: ToolMetaPatch) => api.upsertToolMeta(tool.name, patch),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: toolMetaKey });
+    onSuccess: async () => {
       // The edit may have changed a display name; refresh the SDK-level overlay so
       // every tool picker across the app re-labels alongside this list.
       reloadDisplayNames();
+      // The next dialog seeds from the overlay read, so this one closes once that holds the save.
+      await queryClient.invalidateQueries({ queryKey: toolMetaKey });
       onClose();
     },
     onError: (error) => {
@@ -326,10 +328,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   );
   const createFolder = useCreateFolder(onFoldersChanged);
 
-  const { listRef, detailRef } = useDetailFocus(
-    selected,
-    (name) => `[aria-label="Open tool ${CSS.escape(name)}"]`,
-  );
+  const { listRef, detailRef } = useDetailFocus(selected, toolLinkSelector);
 
   const selectionAvailable =
     selected === undefined ||

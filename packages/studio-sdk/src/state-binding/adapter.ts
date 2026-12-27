@@ -17,6 +17,8 @@
  * object.
  */
 
+import { inexactNumberError, inexactNumbers } from '../exact-json';
+
 /** Which value a picked field reads: the tool output (the program's `.`) or the run input (`$input`). */
 export type FieldRoot = 'output' | 'input';
 
@@ -88,6 +90,8 @@ export function rowValueJq(source: MappingSource): AdapterCompileResult {
       } catch {
         return { ok: false, error: 'This is not valid JSON.' };
       }
+      const inexact = inexactNumberError(text);
+      if (inexact !== undefined) return { ok: false, error: inexact };
       // A parsed JSON value is a valid jq literal verbatim.
       return { ok: true, jq: JSON.stringify(parsed) };
     }
@@ -178,12 +182,16 @@ export function parseFieldPath(value: string): FieldSource | null {
   return { kind: 'field', root, path };
 }
 
-/** Classify one recovered value into its source (field, else JSON literal, else jq). */
+/**
+ * Classify one recovered value into its source: a field, else a JSON literal, else jq, which a
+ * literal with a number that cannot be held exactly stays too, its digits kept.
+ */
 function parseValue(value: string): MappingSource {
   const field = parseFieldPath(value);
   if (field !== null) return field;
   try {
     const parsed = JSON.parse(value) as unknown;
+    if (inexactNumbers(value).length > 0) return { kind: 'jq', expr: value };
     return { kind: 'literal', json: JSON.stringify(parsed) };
   } catch {
     return { kind: 'jq', expr: value };

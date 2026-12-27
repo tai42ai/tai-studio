@@ -70,6 +70,7 @@ export function RecordField({
   description,
   error,
   values,
+  keyExample,
   root,
   value,
   onChange,
@@ -81,6 +82,8 @@ export function RecordField({
   description: string | undefined;
   error: string | undefined;
   values: JsonSchema;
+  /** An example key, shown as the placeholder of an empty key input. */
+  keyExample?: string | undefined;
   root: JsonSchema;
   value: unknown;
   onChange: (value: unknown) => void;
@@ -172,6 +175,7 @@ export function RecordField({
             <Field label={`Key ${String(position)}`} error={keyFault}>
               <TextInput
                 value={row.key}
+                placeholder={keyExample}
                 onChange={(event) => {
                   setKey(row.id, event.target.value);
                 }}

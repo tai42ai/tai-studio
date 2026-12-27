@@ -1,12 +1,12 @@
 /**
  * The route form's `reply_texts` group: the route's own words for the platform's fixed
- * participant replies, read from the contract's published `ReplyTexts` document, and the
- * mappers between the form's sub-value and the wire catalogue.
+ * participant replies, one text per language, read from the contract's published
+ * `ReplyTexts` document, and the mappers between the form's sub-value and the wire catalogue.
  */
 import type { ConversationRouteCreate, ConversationRouteView } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 
-import { documentConstraints, REPLY_TEXTS } from './route-document';
+import { documentConstraints, LOCALIZED_REPLY_TEXT, REPLY_TEXTS } from './route-document';
 
 /** One `reply_texts` member: the platform's fixed reply it words, and when that reply is sent. */
 interface ReplyTextMember {
@@ -99,32 +99,35 @@ export const REPLY_TEXT_MEMBERS: readonly ReplyTextMember[] = [
 ];
 
 /** A reply-text member name. */
-export type ReplyTextName = ReplyTextMember['name'];
+type ReplyTextName = ReplyTextMember['name'];
 
-/** The form's `reply_texts` sub-value: the members the operator filled in. */
-export type ReplyTextsValue = Partial<Record<ReplyTextName, string>>;
-
-/** The form path of one `reply_texts` member. */
-export function replyTextPath(name: ReplyTextName): string {
-  return `reply_texts.${name}`;
-}
+/** The form's `reply_texts` sub-value: each member's texts, keyed by language tag. */
+export type ReplyTextsValue = Partial<Record<ReplyTextName, Readonly<Record<string, string>>>>;
 
 /**
  * The `reply_texts` property — the route's own words for the platform's fixed participant
- * replies. A nested plain object, every field optional: an unset field is the built-in
- * English reply, and a catalogue with nothing set is sent as no catalogue.
+ * replies. A nested plain object, every member an optional map of language tag to text: a
+ * member with no text is the built-in English reply, and a catalogue with nothing set is
+ * sent as no catalogue.
  */
 export function replyTextsProperty(): JsonSchema {
+  const text: JsonSchema = {
+    ...documentConstraints(LOCALIZED_REPLY_TEXT.additionalProperties),
+    title: 'Text',
+    control: 'textarea',
+  };
   return {
     title: 'Reply texts',
     type: 'object',
     description:
-      "The route's own words for the replies the platform sends on its own, in the line's language. Leave a field blank for the built-in English reply.",
+      "Texts per language, keyed by BCP 47 tag. A participant reads the text of their language, else the route's language, else the built-in English.",
     properties: Object.fromEntries(
       REPLY_TEXT_MEMBERS.map((member) => [
         member.name,
         {
-          ...documentConstraints(REPLY_TEXTS.properties[member.name]),
+          type: 'object',
+          propertyNames: { examples: ['de'] },
+          additionalProperties: text,
           title: member.title,
           description: member.description,
         },
@@ -146,22 +149,23 @@ export function replyTextsValue(
 ): ReplyTextsValue {
   const value: ReplyTextsValue = {};
   for (const name of REPLY_TEXT_NAMES) {
-    const text = stored[name];
-    if (text !== null) value[name] = text;
+    const texts = stored[name];
+    if (texts !== null) value[name] = texts;
   }
   return value;
 }
 
 /**
- * The reply-text catalogue body: each member set and not blank, a member the form does not
- * draw carried through unchanged (the upsert replaces the whole row), or `null` when none is
- * (the contract refuses an empty catalogue, and no catalogue sends every built-in reply).
+ * The reply-text catalogue body: each member holding a text, a member the form does not
+ * draw carried through unchanged (the upsert replaces the whole row), or `null` when none
+ * does (the contract refuses an empty member and an empty catalogue, and no catalogue sends
+ * every built-in reply).
  */
 export function replyTextsBody(value: ReplyTextsValue): ConversationRouteCreate['reply_texts'] {
   const body: NonNullable<ConversationRouteCreate['reply_texts']> = {};
   for (const name of REPLY_TEXT_NAMES) {
-    const text = value[name];
-    if (text !== undefined && text.trim() !== '') body[name] = text;
+    const texts = value[name];
+    if (texts !== undefined && Object.keys(texts).length > 0) body[name] = texts;
   }
   return Object.keys(body).length > 0 ? body : null;
 }

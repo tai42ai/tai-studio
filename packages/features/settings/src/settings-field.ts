@@ -15,9 +15,12 @@ export function toText(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Interpret a field value as a boolean for a checkbox. */
+/** The texts the server reads as true, in any case. */
+const TRUE_TEXTS: ReadonlySet<unknown> = new Set(['1', 'true', 't', 'yes', 'y', 'on']);
+
+/** Whether the server reads a field value as true, for a checkbox. */
 export function toBool(value: unknown): boolean {
-  return value === true || value === 'true';
+  return value === true || (typeof value === 'string' && TRUE_TEXTS.has(value.toLowerCase()));
 }
 
 /** True when a field is a reference to another settings group (non-editable). */

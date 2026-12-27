@@ -113,6 +113,18 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Delete scope' })).toBeDisabled();
   });
 
+  it.each([[false], [null], [''], [[false, null]]])(
+    'takes a disabledNote that draws nothing (%j) as none',
+    (disabledNote) => {
+      renderConfirm({
+        failure: { error: new Error('scope is referenced by 3 agents'), scope: 'delete scope' },
+        disabledNote,
+      });
+      expect(screen.getByRole('alert')).toHaveTextContent('scope is referenced by 3 agents');
+      expect(screen.getByRole('button', { name: 'Delete scope' })).toBeEnabled();
+    },
+  );
+
   it('keeps the focus on the confirm whose own answer brings the disabledNote', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn();

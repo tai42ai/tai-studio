@@ -153,4 +153,43 @@ describe('ExtensionConfigEditor', () => {
     );
     expect(last()).toEqual({ config: { label: '!ENV ${EXT_TOKEN}' }, valid: true });
   });
+
+  describe('a schema setting stored as a truth value', () => {
+    const schema = (required: readonly string[]): JsonSchema => ({
+      type: 'object',
+      properties: {
+        label: { type: 'string', title: 'Label' },
+        shape: { $ref: JSON_SCHEMA_META_URI, title: 'Result shape', description: 'What it gives.' },
+      },
+      required: [...required],
+    });
+
+    it.each([
+      [true, 'Stored as true, which allows any value.'],
+      [false, 'Stored as false, which allows no value.'],
+    ])('is saved as %s when another setting is edited, and says so', async (stored, words) => {
+      const user = userEvent.setup();
+      const { last } = renderEditor(schema(['shape']), { label: 'a', shape: stored });
+      expect(last()).toEqual({ config: { label: 'a', shape: stored }, valid: true });
+      await user.type(screen.getByRole('textbox', { name: /^Label/ }), 'b');
+      expect(last()).toEqual({ config: { label: 'ab', shape: stored }, valid: true });
+      expect(
+        screen.getByRole('textbox', { name: 'Result shape JSON' }),
+      ).toHaveAccessibleDescription(
+        `What it gives. ${words} It is kept until you write a schema here.`,
+      );
+    });
+
+    it('gives way to a schema a person writes, and stands again once the editor is emptied', () => {
+      const { last } = renderEditor(schema([]), { shape: true });
+      const box = screen.getByRole('textbox', { name: 'Result shape JSON' });
+      fireEvent.change(box, { target: { value: '{"type": "string"}' } });
+      expect(last()).toEqual({ config: { shape: { type: 'string' } }, valid: true });
+      expect(box).toHaveAccessibleDescription('What it gives.');
+      fireEvent.change(box, { target: { value: '{' } });
+      expect(last()?.valid).toBe(false);
+      fireEvent.change(box, { target: { value: '' } });
+      expect(last()).toEqual({ config: { shape: true }, valid: true });
+    });
+  });
 });

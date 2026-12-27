@@ -57,8 +57,8 @@ export interface FormDialogProps extends DialogFormProps {
   readonly title: string;
   readonly description?: string;
   /**
-   * Called on a close gesture (Cancel, Escape, overlay) and on a successful
-   * submit — at most once per dialog lifecycle. A close landing mid-submit wins:
+   * Called on a close gesture (Cancel, Escape, overlay; none while `cancelDisabled`) and on
+   * a successful submit — at most once per dialog lifecycle. A close landing mid-submit wins:
    * the later resolution does not fire a second `onClose`.
    */
   readonly onClose: () => void;
@@ -108,6 +108,10 @@ export function DialogForm({
   }, []);
 
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>): void {
+    // React hands a submit up through the elements a form was drawn from, a dialog's portal
+    // included: one of a form drawn inside is not this form's, and this one stops here.
+    if (event.target !== event.currentTarget) return;
+    event.stopPropagation();
     // SPA: the form never navigates, so the default GET is prevented.
     event.preventDefault();
     // Also covers a programmatic `requestSubmit` and a second Enter mid-flight, so the
@@ -163,6 +167,7 @@ export function FormDialog({
   title,
   description,
   onClose,
+  cancelDisabled = false,
   refreshNoun,
   refreshReads,
   ...form
@@ -176,10 +181,11 @@ export function FormDialog({
       refreshReads={refreshReads}
       open
       onOpenChange={(next) => {
-        if (!next) close();
+        // A close the caller does not take is not the one close of this lifecycle.
+        if (!next && !cancelDisabled) close();
       }}
     >
-      <DialogForm {...form} onClose={close} />
+      <DialogForm {...form} cancelDisabled={cancelDisabled} onClose={close} />
     </Dialog>
   );
 }

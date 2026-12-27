@@ -5,7 +5,8 @@
  * flow. The Status reads the schedule's `paused` as Active · Paused beside its visibility and,
  * while disabled, Disabled; pausing is the schedule tools' act, not this page's. A row carrying
  * the backend's last scheduling failure shows a warning `Error` badge whose tooltip names it.
- * The server clock (`getServerDateTime`) is shown so operators can reason about cron timing. A
+ * The server time (`getServerDateTime`), read again with the list on Refresh, is shown so operators
+ * can reason about cron timing. A
  * deep link's `schedule` marks that row, or says above the table that no schedule has the name.
  * Each row names its target as every list does (`RecordTarget`), a session target read against
  * the caller's sessions on the rows the caller owns.
@@ -22,7 +23,7 @@
  * arbitrary names / tool names / error text, so every cell renders server strings as
  * ESCAPED text through the DS components (React escapes them) — never an HTML sink.
  */
-import { ApiError, apiRoutes, type ScheduleListRow } from '@tai42/api-client';
+import { type ApiClient, ApiError, apiRoutes, type ScheduleListRow } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
@@ -126,10 +127,11 @@ function serverClockText(utc: unknown): string {
   return JSON.stringify(utc);
 }
 
-function ServerClock(): ReactNode {
-  const api = useApi();
-  const query = useQuery({ queryKey: serverDateTimeKey, queryFn: () => api.getServerDateTime() });
-
+function ServerClock({
+  query,
+}: {
+  readonly query: UseQueryResult<Awaited<ReturnType<ApiClient['getServerDateTime']>>>;
+}): ReactNode {
   const unavailable = query.error instanceof ApiError && query.error.status === 501;
   useRegisterRefreshableRead({
     isRefetchError: query.isRefetchError && !unavailable,
@@ -150,7 +152,7 @@ function ServerClock(): ReactNode {
   }
   return (
     <span style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}>
-      Server time (UTC):{' '}
+      Server time (UTC) at the last refresh:{' '}
       <code style={{ fontFamily: 'var(--tai-font-mono)' }}>{serverClockText(query.data.utc)}</code>
     </span>
   );
@@ -427,6 +429,8 @@ function SchedulesBody({
 export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const api = useApi();
   const query = useQuery({ queryKey: schedulesKey, queryFn: () => api.listSchedules() });
+  const clock = useQuery({ queryKey: serverDateTimeKey, queryFn: () => api.getServerDateTime() });
+  const refreshing = query.isFetching || clock.isFetching;
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
   const { dialog: addDialog } = adding;
   const canAdd = useCanWrite(apiRoutes.post_api_schedules.path);
@@ -447,8 +451,14 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
         title="Scheduling"
         actions={
           <>
-            <Button onClick={() => void query.refetch()} disabled={query.isFetching}>
-              {query.isFetching ? <Spinner label="Refreshing" /> : null}
+            <Button
+              onClick={() => {
+                void query.refetch();
+                void clock.refetch();
+              }}
+              disabled={refreshing}
+            >
+              {refreshing ? <Spinner label="Refreshing" /> : null}
               Refresh
             </Button>
             {canAdd ? (
@@ -481,7 +491,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           },
         ]}
       >
-        <ServerClock />
+        <ServerClock query={clock} />
 
         {linkedMissing ? (
           <p role="status" style={{ margin: 0 }}>

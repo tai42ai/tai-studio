@@ -2,11 +2,13 @@
  * The edit-key dialog: changes an existing key's description, scopes (or Full
  * access) and policy fields, refusing before sending what the server would refuse.
  * The user_id is fixed and shown read-only. A key holding the universal scope opens
- * with Full access chosen. Scopes are sent only when the choice differs from the one
- * the dialog opened with, so an edit that leaves them untouched keeps the stored set
- * (the server checks sent scopes against the caller's own).
+ * with Full access chosen. The boxes are the scopes the deployment serves, then those the
+ * key holds beside them. Scopes are sent only when the choice differs from the one the
+ * dialog opened with, or once a save that sent some may have landed, so an edit that
+ * leaves them untouched keeps the stored set (the server checks sent scopes against the
+ * caller's own).
  */
-import type { ApiClient } from '@tai42/api-client';
+import { type ApiClient, ApiError } from '@tai42/api-client';
 import {
   Button,
   Dialog,
@@ -26,6 +28,14 @@ import { KeyFormFields } from './KeyFormFields';
 import { tokensPayloadKey } from './keys';
 import type { PolicyFields, PolicySeed } from './policy-data';
 import { PolicySection } from './PolicySection';
+
+/**
+ * Whether a save that failed with `error` may stand. A `409` is among them: the server can meet
+ * the conflict once the scopes are saved.
+ */
+function mayHaveLanded(error: unknown): boolean {
+  return !(error instanceof ApiError && error.status < 500 && error.status !== 409);
+}
 
 export function EditKeyDialog({
   payload,
@@ -55,6 +65,12 @@ export function EditKeyDialog({
     () => new Set(storedScopes.filter((s) => s !== publicId && s !== FULL_ACCESS_SCOPE)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialSelected));
+  const offeredScopeIds = [
+    ...scopeIds,
+    ...[...initialSelected].filter((scope) => !scopeIds.includes(scope)),
+  ];
+  // Whether the stored scopes may be other than those the dialog opened with.
+  const [storedScopesUnsure, setStoredScopesUnsure] = useState(false);
   const fullAccessOffered = fullAccessAvailable || storedFullAccess;
   const [policyFields, setPolicyFields] = useState<PolicyFields>({});
   const [conditionTestFailed, setConditionTestFailed] = useState(false);
@@ -72,7 +88,8 @@ export function EditKeyDialog({
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onClose();
     },
-    onError: (error) => {
+    onError: (error, body) => {
+      if (body.scopes !== undefined && mayHaveLanded(error)) setStoredScopesUnsure(true);
       onFailed({
         error,
         scope: 'save API key',
@@ -96,9 +113,11 @@ export function EditKeyDialog({
       setFormError(refusal);
       return;
     }
-    const scopesTouched =
-      fullAccess !== storedFullAccess || (!fullAccess && !sameScopes(selected, initialSelected));
-    mutation.mutate({ description, ...(scopesTouched ? { scopes } : {}), ...policyFields });
+    const sendsScopes =
+      storedScopesUnsure ||
+      fullAccess !== storedFullAccess ||
+      (!fullAccess && !sameScopes(selected, initialSelected));
+    mutation.mutate({ description, ...(sendsScopes ? { scopes } : {}), ...policyFields });
   };
 
   return (
@@ -114,7 +133,7 @@ export function EditKeyDialog({
           userId={payload.user_id}
           description={description}
           onDescriptionChange={setDescription}
-          scopeIds={scopeIds}
+          scopeIds={offeredScopeIds}
           selected={selected}
           onSelectedChange={setSelected}
           fullAccess={fullAccess}

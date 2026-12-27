@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { installServer, renderStudio, server } from './test-harness';
+import { FULL_PROJECTION, installServer, renderStudio, server } from './test-harness';
 import { capturingTools, methods, okPlugins, okToolTags, passwordForm } from './test-login-support';
 
 installServer();
@@ -239,6 +239,97 @@ describe('login renderer', () => {
       expect(studio.router.state.location.pathname).toBe('/observability');
     });
     expect(body).toEqual({ password: 'pw', invite_token: 'tok1' });
+  });
+
+  it('holds a remembered key on an invite link, then enters as the invited person', async () => {
+    const tools = capturingTools();
+    server.use(
+      methods({
+        needs_setup: false,
+        claim_fragment_key: 'claim',
+        methods: [
+          {
+            shape: 'form',
+            id: 'invite',
+            title: 'Accept invite',
+            purpose: 'invite',
+            fields: [{ name: 'password', label: 'New password', secret: true, autocomplete: '' }],
+            submit_path: '/api/login/accept-invite',
+          },
+        ],
+      }),
+      http.post('*/api/login/accept-invite', () =>
+        HttpResponse.json({ data: { token: 'tai-sess-inv', user_id: 'invitee' } }),
+      ),
+      okPlugins,
+      tools.handler,
+      okToolTags,
+    );
+    const user = userEvent.setup();
+    const { studio } = renderStudio({
+      initialPath: '/login?invite=tok1&redirect=%2Ftools',
+      sessionKey: 'remembered-key',
+    });
+
+    await user.type(await screen.findByLabelText('New password'), 'pw');
+    expect(studio.router.state.location.pathname).toBe('/login');
+    await user.click(screen.getByRole('button', { name: 'Accept invite' }));
+    await waitFor(() => {
+      expect(tools.header()).toBe('tai-sess-inv');
+    });
+    expect(studio.router.state.location.pathname).toBe('/tools');
+  });
+
+  it('enters with an accepted key though the invite was refused while the key was checked', async () => {
+    let answerKey = (): void => undefined;
+    const keyChecked = new Promise<void>((resolve) => {
+      answerKey = resolve;
+    });
+    const probed = vi.fn();
+    const tools = capturingTools();
+    server.use(
+      methods({
+        needs_setup: false,
+        claim_fragment_key: 'claim',
+        methods: [
+          {
+            shape: 'form',
+            id: 'invite',
+            title: 'Accept invite',
+            purpose: 'invite',
+            fields: [{ name: 'password', label: 'New password', secret: true, autocomplete: '' }],
+            submit_path: '/api/login/accept-invite',
+          },
+        ],
+      }),
+      http.post('*/api/login/accept-invite', () =>
+        HttpResponse.json({ error: 'refused' }, { status: 400 }),
+      ),
+      http.get('*/api/auth/me', async () => {
+        probed();
+        await keyChecked;
+        return HttpResponse.json({ data: FULL_PROJECTION });
+      }),
+      okPlugins,
+      tools.handler,
+      okToolTags,
+    );
+    const user = userEvent.setup();
+    const { studio } = renderStudio({ initialPath: '/login?invite=tok1&redirect=%2Ftools' });
+
+    await user.type(await screen.findByLabelText('New password'), 'pw');
+    await user.click(screen.getByRole('button', { name: 'Use an API key instead' }));
+    await user.type(screen.getByLabelText('API key'), 'good-key');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => {
+      expect(probed).toHaveBeenCalled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Accept invite' }));
+    await screen.findByRole('alert');
+    answerKey();
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/tools');
+    });
   });
 
   it('hides an invite form when the login URL carries no invite token', async () => {

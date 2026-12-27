@@ -27,7 +27,13 @@ export function CreateTriggerLinkDialog({ onClose }: { readonly onClose: () => v
       }}
     >
       {form.url !== null && form.link !== null && form.qr !== null ? (
-        <MintedLinkReveal url={form.url} link={form.link} qr={form.qr} onClose={onClose} />
+        <MintedLinkReveal
+          url={form.url}
+          link={form.link}
+          needsApiKey={form.linkNeedsApiKey}
+          qr={form.qr}
+          onClose={onClose}
+        />
       ) : (
         <TriggerLinkForm form={form} onClose={onClose} />
       )}

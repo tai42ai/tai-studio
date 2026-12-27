@@ -249,20 +249,25 @@ function selectView(state: PickerState, disabled: boolean | undefined): SelectVi
   return { drawn, disabled: locked, searchShown: drawn && !locked };
 }
 
-/** The tag filter's choices, and the available names the chosen tag keeps. */
+/** The tag filter's choices, the choice in force, and the available names it keeps. A
+ *  chosen tag no available tool carries any more filters nothing. */
 function tagView(
   available: readonly string[],
   listed: boolean,
   tagsByTool: Readonly<Record<string, readonly string[]>> | undefined,
-  tagFilter: string,
-): { readonly allTags: readonly string[]; readonly filtered: readonly string[] } {
-  if (tagsByTool === undefined) return { allTags: [], filtered: available };
+  chosenTag: string,
+): {
+  readonly allTags: readonly string[];
+  readonly tagFilter: string;
+  readonly filtered: readonly string[];
+} {
+  if (tagsByTool === undefined) return { allTags: [], tagFilter: ALL_TAGS, filtered: available };
+  const allTags = listed ? tagsAcross(available, tagsByTool) : [];
+  if (!allTags.includes(chosenTag)) return { allTags, tagFilter: ALL_TAGS, filtered: available };
   return {
-    allTags: listed ? tagsAcross(available, tagsByTool) : [],
-    filtered:
-      tagFilter === ALL_TAGS
-        ? available
-        : available.filter((name) => (tagsByTool[name] ?? []).includes(tagFilter)),
+    allTags,
+    tagFilter: chosenTag,
+    filtered: available.filter((name) => (tagsByTool[name] ?? []).includes(chosenTag)),
   };
 }
 
@@ -309,7 +314,7 @@ export function ToolPicker({
   toolDescriptions,
   badgesByTool,
 }: ToolPickerProps) {
-  const [tagFilter, setTagFilter] = useState<string>(ALL_TAGS);
+  const [chosenTag, setChosenTag] = useState<string>(ALL_TAGS);
   const unlistedId = useId();
   // Memoised so a host re-render hands the select the same options, and an open
   // list keeps its rows instead of re-indexing every tool.
@@ -328,9 +333,9 @@ export function ToolPicker({
   const view = selectView(state, disabled);
 
   const listed = !state.pending && phase !== 'error' && phase !== 'refused';
-  const { allTags, filtered } = useMemo(
-    () => tagView(available, listed, tagsByTool, tagFilter),
-    [available, listed, tagsByTool, tagFilter],
+  const { allTags, tagFilter, filtered } = useMemo(
+    () => tagView(available, listed, tagsByTool, chosenTag),
+    [available, listed, tagsByTool, chosenTag],
   );
 
   const leading = useMemo(
@@ -400,7 +405,7 @@ export function ToolPicker({
         <TagFilterField
           allTags={allTags}
           tagFilter={tagFilter}
-          onTagFilterChange={setTagFilter}
+          onTagFilterChange={setChosenTag}
           disabled={disabled}
         />
       ) : null}

@@ -1,6 +1,6 @@
 import type { MarketplaceRoutesDecl } from '@tai42/api-client';
 
-/** A route-carrying item as the install form drives it: its name, kind, and declaration. */
+/** A route-carrying item as a published version declares it: its name, kind, and declaration. */
 export interface RouteItem {
   readonly name: string;
   readonly kind: string;

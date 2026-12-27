@@ -9,11 +9,19 @@ export interface FormPageFields {
   readonly fields: readonly string[];
 }
 
-/** The top-level field an error path belongs to: the segment before its first `.` or `[`,
- * so a nested error (`address.street`, `tags[0]`) maps to its field. */
-export function errorPathField(path: string): string {
-  const cut = [path.indexOf('.'), path.indexOf('[')].filter((i) => i !== -1);
-  return cut.length > 0 ? path.slice(0, Math.min(...cut)) : path;
+/**
+ * The top-level field of `fields` (the form's own field names) an error path belongs to:
+ * the one it names, or the one a nested path (`address.street`, `tags[0]`) starts with. A
+ * field's name may itself hold a `.` or a `[`, so the longest such name is the field.
+ * `undefined` when the path belongs to none of them.
+ */
+export function errorPathField(path: string, fields: readonly string[]): string | undefined {
+  let owner: string | undefined;
+  for (const field of fields) {
+    const owns = path === field || path.startsWith(`${field}.`) || path.startsWith(`${field}[`);
+    if (owns && (owner === undefined || field.length > owner.length)) owner = field;
+  }
+  return owner;
 }
 
 /** The index of the first page whose fields carry an error, or `-1` when none does. */
@@ -21,6 +29,7 @@ export function firstPageWithError(
   pages: readonly FormPageFields[],
   errors: SchemaFormErrors,
 ): number {
-  const errored = new Set(Object.keys(errors).map(errorPathField));
+  const fields = pages.flatMap((page) => page.fields);
+  const errored = new Set(Object.keys(errors).map((path) => errorPathField(path, fields)));
   return pages.findIndex((page) => page.fields.some((field) => errored.has(field)));
 }

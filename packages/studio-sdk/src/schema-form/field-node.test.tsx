@@ -17,8 +17,10 @@ import { type ReactNode, StrictMode, useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ExpressionFieldProps } from './context';
-import { SchemaForm } from './SchemaForm';
+import { defaultValueForSchema } from './default-value';
+import { type CompletionProvider, SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
+import { validateAgainstSchema } from './validate';
 
 /** Every door render, in order, tagged by the field label it rendered for. */
 const renders: string[] = [];
@@ -122,4 +124,263 @@ describe('FieldNode — sibling render isolation', () => {
     );
     await assertOnlyEditedFieldRerenders(2);
   });
+});
+
+/** A controlled form that shows the value it holds. */
+function ValueHarness({
+  schema,
+  initial,
+  completionProvider,
+}: {
+  readonly schema: JsonSchema;
+  readonly initial: unknown;
+  readonly completionProvider?: CompletionProvider;
+}): ReactNode {
+  const [value, setValue] = useState<unknown>(initial);
+  return (
+    <>
+      <SchemaForm
+        schema={schema}
+        value={value}
+        onChange={setValue}
+        completionProvider={completionProvider}
+      />
+      <output>{JSON.stringify(value)}</output>
+    </>
+  );
+}
+
+const held = (): unknown => JSON.parse(screen.getByRole('status').textContent);
+
+describe('FieldNode — a text that holds line breaks', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { body: { type: 'string', title: 'Body', maxLength: 40 } },
+  };
+
+  it.each([
+    ['a plain form', undefined],
+    ['a form with suggestions', () => Promise.resolve([])],
+  ])('keeps them through an edit in %s', async (_, completionProvider) => {
+    const user = userEvent.setup();
+    render(
+      <ValueHarness
+        schema={schema}
+        initial={{ body: 'one\ntwo' }}
+        completionProvider={completionProvider}
+      />,
+    );
+    await user.type(screen.getByLabelText('Body'), '!');
+    expect(held()).toEqual({ body: 'one\ntwo!' });
+    expect(screen.getByText('8 / 40')).toBeInTheDocument();
+  });
+
+  it('stays in the same box when an edit joins the last two lines', async () => {
+    const user = userEvent.setup();
+    render(<ValueHarness schema={schema} initial={{ body: 'one\ntwo' }} />);
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Body' });
+    await user.click(box);
+    box.setSelectionRange(4, 4);
+    await user.keyboard('{Backspace}');
+    expect(held()).toEqual({ body: 'onetwo' });
+    expect(box).toBeInTheDocument();
+    expect(box).toHaveFocus();
+  });
+
+  it('draws a text with no line break in the one-line box', () => {
+    render(<ValueHarness schema={schema} initial={{ body: 'one' }} />);
+    expect(screen.getByRole('textbox', { name: 'Body' }).tagName).toBe('INPUT');
+  });
+});
+
+describe('FieldNode — a fixed value', () => {
+  const schema = (required: readonly string[]): JsonSchema => ({
+    type: 'object',
+    properties: { mode: { const: 'fast', title: 'Mode' } },
+    required,
+  });
+
+  it('is unset, set and cleared when it is optional', async () => {
+    const user = userEvent.setup();
+    render(<ValueHarness schema={schema([])} initial={{}} />);
+    const box = screen.getByRole('checkbox', { name: /Mode/ });
+    expect(screen.getByText('fast')).toBeInTheDocument();
+    expect(box).not.toBeChecked();
+
+    await user.click(box);
+    expect(held()).toEqual({ mode: 'fast' });
+    expect(box).toBeChecked();
+
+    await user.click(box);
+    expect(held()).toEqual({});
+    expect(box).not.toBeChecked();
+  });
+
+  it.each([
+    ['an object', { a: 1, b: [2] }, '{"b":[2],"a":1}'],
+    ['a list', [1, { a: 2 }], '[1,{"a":2}]'],
+  ])('is set while the form holds an equal copy of %s', (_kind, fixed, stored) => {
+    const objectValued: JsonSchema = {
+      type: 'object',
+      properties: { mode: { const: fixed, title: 'Mode' } },
+    };
+    render(
+      <ValueHarness schema={objectValued} initial={{ mode: JSON.parse(stored) as unknown }} />,
+    );
+    expect(screen.getByRole('checkbox', { name: /Mode/ })).toBeChecked();
+  });
+
+  it('shows the choice that equals the held object', () => {
+    const choice: JsonSchema = {
+      type: 'object',
+      properties: { size: { enum: [{ w: 1 }, { w: 2 }], title: 'Size' } },
+    };
+    render(<ValueHarness schema={choice} initial={{ size: { w: 2 } }} />);
+    expect(screen.getByRole('radio', { name: '{"w":2}' })).toBeChecked();
+  });
+
+  it('reads as unset while the form holds null', () => {
+    const nullable: JsonSchema = {
+      type: 'object',
+      properties: { mode: { anyOf: [{ const: 'fast' }, { type: 'null' }], title: 'Mode' } },
+    };
+    render(<ValueHarness schema={nullable} initial={{ mode: null }} />);
+    expect(screen.getByRole('checkbox', { name: /Mode/ })).not.toBeChecked();
+  });
+
+  it('shows what the form holds, read-only, when it is required', () => {
+    const view = render(
+      <SchemaForm schema={schema(['mode'])} value={{ mode: 'fast' }} onChange={() => undefined} />,
+    );
+    const box = screen.getByRole('textbox', { name: 'Mode' });
+    expect(box).toHaveValue('fast');
+    expect(box).toBeDisabled();
+    view.rerender(<SchemaForm schema={schema(['mode'])} value={{}} onChange={() => undefined} />);
+    expect(box).toHaveValue('');
+  });
+});
+
+describe('FieldNode — the first edit in an absent optional group', () => {
+  const group = (required: Readonly<Record<string, JsonSchema>>): JsonSchema => ({
+    type: 'object',
+    properties: {
+      target: {
+        type: 'object',
+        properties: { ...required, name: { type: 'string', title: 'Name' } },
+        required: Object.keys(required),
+      },
+    },
+  });
+
+  // What the form fills in there is what it fills in where the group is required.
+  it.each<[string, JsonSchema, Record<string, unknown>]>([
+    ['a fixed value', { const: 'queue' }, { key: 'queue' }],
+    ['a fixed value that may be null', { anyOf: [{ const: 'q' }, { type: 'null' }] }, { key: 'q' }],
+    ['a choice of one, which stays to be made', { enum: ['queue'] }, {}],
+  ])('fills in as a required group does: %s', async (_case, key, filled) => {
+    const user = userEvent.setup();
+    const optional = group({ key });
+    expect(defaultValueForSchema({ ...optional, required: ['target'] })).toEqual({
+      target: filled,
+    });
+    render(<ValueHarness schema={optional} initial={{}} />);
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'n');
+    expect(held()).toEqual({ target: { ...filled, name: 'n' } });
+  });
+});
+
+describe('FieldNode — a switch between kinds that share a limited field', () => {
+  const NULL: JsonSchema = { type: 'null' };
+  const kind = (title: string, own: string, level: JsonSchema): JsonSchema => ({
+    type: 'object',
+    title,
+    properties: { level, [own]: { type: 'string' } },
+    required: [own],
+  });
+
+  it.each<[string, JsonSchema, JsonSchema, unknown, unknown]>([
+    ['a choice', { enum: ['a'] }, { enum: ['b', 'c'] }, 'a', { y: '' }],
+    [
+      'an optional choice',
+      { anyOf: [{ enum: ['a', 'c'] }, NULL] },
+      { anyOf: [{ enum: ['b', 'c'] }, NULL] },
+      'a',
+      { y: '' },
+    ],
+    [
+      'an optional choice both allow',
+      { anyOf: [{ enum: ['a', 'c'] }, NULL] },
+      { anyOf: [{ enum: ['b', 'c'] }, NULL] },
+      'c',
+      { level: 'c', y: '' },
+    ],
+    ['a fixed value', { const: 'a' }, { const: 'b' }, 'a', { level: 'b', y: '' }],
+    [
+      'an optional fixed value',
+      { anyOf: [{ const: 'a' }, NULL] },
+      { anyOf: [{ const: 'b' }, NULL] },
+      'a',
+      { level: 'b', y: '' },
+    ],
+    [
+      'an optional fixed value left empty',
+      { anyOf: [{ const: 'a' }, NULL] },
+      { anyOf: [{ const: 'b' }, NULL] },
+      null,
+      { level: null, y: '' },
+    ],
+    [
+      'a choice with a default',
+      { enum: ['a'] },
+      { enum: ['b', 'c'], default: 'c' },
+      'a',
+      { level: 'c', y: '' },
+    ],
+  ])('holds a value the new kind allows: %s', async (_shape, first, second, held0, after) => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: { target: { anyOf: [kind('First', 'x', first), kind('Second', 'y', second)] } },
+    };
+    render(<ValueHarness schema={schema} initial={{ target: { level: held0, x: '1' } }} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Variant' }));
+    await user.click(await screen.findByRole('option', { name: 'Second' }));
+
+    expect(held()).toEqual({ target: after });
+  });
+
+  it.each<[string, JsonSchema]>([
+    ['declares the tag too', { kind: { type: 'string' }, name: { type: 'string', title: 'Name' } }],
+    ['knows no tag', { name: { type: 'string', title: 'Name' } }],
+  ])(
+    'gives the tag of a kind that extends another schema, which %s',
+    async (_words, properties) => {
+      const user = userEvent.setup();
+      const extending = (tag: string): JsonSchema => ({
+        type: 'object',
+        allOf: [{ $ref: '#/$defs/Pet' }],
+        properties: { kind: { const: tag } },
+        required: ['kind'],
+      });
+      const schema: JsonSchema = {
+        $defs: { Pet: { type: 'object', properties: properties as Record<string, JsonSchema> } },
+        type: 'object',
+        properties: {
+          target: {
+            oneOf: [extending('cat'), extending('dog')],
+            discriminator: { propertyName: 'kind' },
+          },
+        },
+      };
+      render(<ValueHarness schema={schema} initial={{ target: { kind: 'cat', name: 'n' } }} />);
+
+      await user.click(screen.getByRole('combobox', { name: 'Kind' }));
+      await user.click(await screen.findByRole('option', { name: 'dog' }));
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
+
+      expect(held()).toEqual({ target: { kind: 'dog', name: 'nx' } });
+      expect(validateAgainstSchema(schema, held() as Record<string, unknown>)).toEqual({});
+    },
+  );
 });

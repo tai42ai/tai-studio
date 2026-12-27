@@ -9,7 +9,8 @@
  * that read is in flight or paused offline, and walls a failed one with Retry. Once open,
  * the form stays up and follows the profile as it is read while unchanged, and holds a
  * changed draft; a failed re-read is said above the fields, and the save waits while the
- * re-read is in flight, paused offline or failed.
+ * re-read is in flight, paused offline or failed. A create refuses the name of an existing
+ * profile, which its save would replace, and waits the same way on the profile list.
  *
  * `useRegisterDirty` reports a diverging draft so a tab switch confirms before the
  * unsaved profile is dropped.
@@ -42,13 +43,20 @@ import {
   useState,
 } from 'react';
 
-import { EnvVarRows, type EnvVarRowsState, useEnvVarRows } from './env-var-rows';
+import {
+  EnvVarRows,
+  type EnvVarRowsState,
+  rowsSignature,
+  secretMarks,
+  seedSignature,
+  useEnvVarRows,
+} from './env-var-rows';
 import { settingsProfileKey, settingsProfilesKey, settingsProfileVersionsKey } from './keys';
-import { isSecretKey, type ProfileBody } from './profile-secrets';
-import { SECRET_MARKS_ENV_VAR } from './settings-secrets';
+import type { ProfileBody } from './profile-secrets';
+import type { OwnedSecrets } from './settings-secrets';
 
 // A profile is a document applied later: a key the deployment sets is not locked in
-// its editor, and the apply diff lists it among the refused keys.
+// its editor; the server refuses a save that gives it a new value.
 const notDeploymentSet = (): boolean => false;
 
 const fieldStyle: CSSProperties = {
@@ -81,23 +89,23 @@ const validationStyle: CSSProperties = {
 function ProfileFormFields({
   editing,
   draftName,
+  nameTaken,
   onDraftNameChange,
   description,
   descriptionRef,
   onDescriptionChange,
   editor,
-  isSecret,
-  isOwned,
+  ownedSecret,
 }: {
   readonly editing: boolean;
   readonly draftName: string;
+  readonly nameTaken: boolean;
   readonly onDraftNameChange: (value: string) => void;
   readonly description: string;
   readonly descriptionRef: RefObject<HTMLInputElement | null>;
   readonly onDescriptionChange: (value: string) => void;
   readonly editor: EnvVarRowsState;
-  readonly isSecret: (key: string) => boolean;
-  readonly isOwned: (key: string) => boolean;
+  readonly ownedSecret: OwnedSecrets;
 }): ReactNode {
   return (
     <div className="tai-stack">
@@ -118,6 +126,11 @@ function ProfileFormFields({
           !schemas.settingsProfileName.safeParse(draftName.trim()).success ? (
             <span style={validationStyle}>
               Names starting with “@” are reserved and cannot be used.
+            </span>
+          ) : null}
+          {nameTaken ? (
+            <span role="alert" style={validationStyle}>
+              A profile with that name already exists.
             </span>
           ) : null}
         </div>
@@ -154,13 +167,12 @@ function ProfileFormFields({
           rows={editor.rows}
           readOnly={false}
           secretIdPrefix="profile-secret"
-          isSecret={isSecret}
-          isOwned={isOwned}
+          ownedSecret={ownedSecret}
           isDeploymentSet={notDeploymentSet}
           onKeyChange={editor.setKey}
           onValueChange={editor.setValue}
           onRemove={editor.removeRow}
-          onToggleSecret={editor.toggleSecret}
+          onSecretChange={editor.setSecret}
         />
       )}
 
@@ -176,6 +188,7 @@ function ProfileFormFields({
 function ProfileFormBody({
   name,
   read,
+  profileNames,
   initial,
   ownedSecret,
   replacesPlaceholder,
@@ -184,10 +197,12 @@ function ProfileFormBody({
   onClose,
 }: {
   readonly name: string | null;
-  /** The read of the profile being edited; `null` for a create. */
-  readonly read: UseQueryResult<ProfileBody> | null;
+  /** The read the save waits on: of the profile being edited, or of the list for a create. */
+  readonly read: UseQueryResult;
+  /** The names a create may not take: those of the existing profiles; none for an edit. */
+  readonly profileNames: readonly string[];
   readonly initial: ProfileBody;
-  readonly ownedSecret: ReadonlyMap<string, boolean>;
+  readonly ownedSecret: OwnedSecrets;
   /** The form mounts in an already open modal, so it takes the focus the modal gave at open. */
   readonly replacesPlaceholder: boolean;
   readonly onSubmitted: (name: string) => void;
@@ -198,7 +213,7 @@ function ProfileFormBody({
   const editing = name !== null;
   const errorScope = editing ? 'edit profile' : 'create profile';
 
-  const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys });
+  const editor = useEnvVarRows({ env: initial.env, secretKeys: initial.secret_keys }, ownedSecret);
   const [draftName, setDraftName] = useState(name ?? '');
   const [description, setDescription] = useState(initial.description);
 
@@ -210,20 +225,19 @@ function ProfileFormBody({
 
   // The served profile-name document rules a user profile's name (a reserved `@` name fails it).
   const nameValid = editing || schemas.settingsProfileName.safeParse(draftName.trim()).success;
-  const isValid = nameValid && !editor.hasBlankKey && !editor.hasDuplicateKey;
+  const nameTaken = profileNames.includes(draftName.trim());
+  const isValid = nameValid && !nameTaken && !editor.hasBlankKey && !editor.hasDuplicateKey;
 
   const currentSignature = JSON.stringify({
     name: draftName,
     description,
-    rows: editor.rows.map((row) => [row.key, row.value]),
-    secrets: [...editor.secretKeys].sort(),
+    rows: rowsSignature(editor.rows, ownedSecret),
   });
   const signatureOf = (copy: ProfileBody): string =>
     JSON.stringify({
       name: name ?? '',
       description: copy.description,
-      rows: Object.entries(copy.env).filter(([key]) => key !== SECRET_MARKS_ENV_VAR),
-      secrets: [...copy.secret_keys].sort(),
+      rows: seedSignature({ env: copy.env, secretKeys: copy.secret_keys }, ownedSecret),
     });
   // While the form is unchanged, a newer copy of the profile becomes the form.
   const taken = useFollowCopy(
@@ -236,10 +250,9 @@ function ProfileFormBody({
   );
   useRegisterDirty(currentSignature !== signatureOf(taken));
 
-  const isOwned = (key: string): boolean => ownedSecret.has(key);
-  const isSecret = (key: string): boolean => isSecretKey(key, editor.secretKeys, ownedSecret);
-  // The PUT replaces the whole document, so it waits for a copy that is settled and read.
-  const copyUnsettled = read !== null && !isSettledRead(read);
+  // The PUT replaces the whole document, so it waits for a read that is settled: of the copy
+  // it replaces, or of the list that says there is none.
+  const readUnsettled = !isSettledRead(read);
 
   const saveMutation = useMutation({
     mutationFn: ({ target, body }: { target: string; body: ProfileBody }) =>
@@ -257,12 +270,7 @@ function ProfileFormBody({
     const target = editing ? name : draftName.trim();
     const env: Record<string, string> = {};
     for (const row of editor.rows) env[row.key] = row.value;
-    const presentKeys = new Set(editor.rows.map((row) => row.key));
-    // The stored secret_keys are the present, unowned marks (an owned key's secret
-    // state is class-derived, never mirrored into the profile band).
-    const marks = [...editor.secretKeys]
-      .filter((key) => presentKeys.has(key) && !isOwned(key))
-      .sort();
+    const marks = secretMarks(editor.rows, ownedSecret);
     await saveMutation.mutateAsync({ target, body: { description, env, secret_keys: marks } });
     onSubmitted(target);
   };
@@ -272,20 +280,20 @@ function ProfileFormBody({
       submitLabel={editing ? 'Save profile' : 'Create profile'}
       pendingLabel={editing ? 'Saving' : 'Creating'}
       errorScope={errorScope}
-      submitDisabled={!isValid || copyUnsettled}
+      submitDisabled={!isValid || readUnsettled}
       onSubmit={submit}
       onClose={onClose}
     >
       <ProfileFormFields
         editing={editing}
         draftName={draftName}
+        nameTaken={nameTaken}
         onDraftNameChange={setDraftName}
         description={description}
         descriptionRef={descriptionRef}
         onDescriptionChange={setDescription}
         editor={editor}
-        isSecret={isSecret}
-        isOwned={isOwned}
+        ownedSecret={ownedSecret}
       />
     </DialogForm>
   );
@@ -299,7 +307,7 @@ export function ProfileFormDialog({
 }: {
   /** The profile being edited, or `null` to create a new one. */
   readonly name: string | null;
-  readonly ownedSecret: ReadonlyMap<string, boolean>;
+  readonly ownedSecret: OwnedSecrets;
   /** Told every refusal of the write. */
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
@@ -312,6 +320,11 @@ export function ProfileFormDialog({
     queryKey: settingsProfileKey(name ?? ''),
     queryFn: ({ signal }) => api.getSettingsProfile(name ?? '', signal),
     enabled: editing,
+  });
+  const listQuery = useQuery({
+    queryKey: settingsProfilesKey,
+    queryFn: ({ signal }) => api.listSettingsProfiles(signal),
+    enabled: !editing,
   });
   const close = useCloseOnce(onClose);
   // A copy a closed dialog left in the cache may be behind the save that closed it: the
@@ -327,7 +340,8 @@ export function ProfileFormDialog({
     body = (
       <ProfileFormBody
         name={name}
-        read={editing ? bodyQuery : null}
+        read={editing ? bodyQuery : listQuery}
+        profileNames={editing ? [] : (listQuery.data ?? []).map((profile) => profile.name)}
         initial={bodyQuery.data ?? { description: '', env: {}, secret_keys: [] }}
         ownedSecret={ownedSecret}
         replacesPlaceholder={waitedAtOpen}
@@ -358,10 +372,11 @@ export function ProfileFormDialog({
     body = <Skeleton height={120} />;
   }
 
+  const editReads = opened ? [bodyQuery] : [];
   return (
     <Dialog
       title={editing ? `Edit profile — ${name}` : 'Create profile'}
-      refreshReads={editing && opened ? [bodyQuery] : []}
+      refreshReads={editing ? editReads : [listQuery]}
       open
       onOpenChange={(next) => {
         if (!next) close();

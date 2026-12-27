@@ -447,7 +447,9 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     // The conflict is specific, non-retryable copy — not a raw server line — and the
     // dialog stays open so there is no half-open, ambiguous state.
     expect(
-      await screen.findByText('This question was already answered and can no longer be cancelled.'),
+      await screen.findByText(
+        'This question was already answered or withdrawn and can no longer be cancelled.',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -486,7 +488,7 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
       interactionJson({ interaction_id: 'q1', format: 'text', prompt: 'Name?' }),
     );
     const line =
-      'Could not withdraw the question: This question was already answered and can no longer be cancelled.';
+      'Could not withdraw the question: This question was already answered or withdrawn and can no longer be cancelled.';
     const send = async () => {
       await user.click(screen.getByTestId('interaction-cancel'));
       await user.click(screen.getByRole('button', { name: 'Withdraw question' }));

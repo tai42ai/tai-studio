@@ -103,10 +103,13 @@ export { useDetailFocus } from './hooks/useDetailFocus';
 export type { FocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFollowCopy } from './hooks/useFollowCopy';
+export { useGone } from './hooks/useGone';
 export { useLandedOn } from './hooks/useLandedOn';
 export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
 export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
 export { useOpenDialog } from './hooks/useOpenDialog';
+export type { OwedEnd } from './hooks/useOwedCompletion';
+export { useOwedCompletion } from './hooks/useOwedCompletion';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,
@@ -142,6 +145,7 @@ export { downloadBlob } from './download';
 export type { EnvRef } from './env-markers';
 export { collectEnvRefs, ENV_MARKER_PREFIX, formatEnvMarker, parseEnvMarker } from './env-markers';
 export { errorMessage, isForbiddenError } from './errors';
+export { inexactNumberError } from './exact-json';
 export {
   EMPTY_PLACEHOLDER,
   formatBytes,

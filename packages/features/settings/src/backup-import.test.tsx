@@ -24,6 +24,7 @@ const reportOf = (...newApiKeys: { user_id: string; description: string; api_key
         updated: 0,
         skipped: 0,
         errors: [],
+        notes: [],
         details: { skipped_existing: 0, new_api_keys: newApiKeys },
         fanout: null,
         recycle: null,

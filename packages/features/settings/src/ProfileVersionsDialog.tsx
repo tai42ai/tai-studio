@@ -27,7 +27,8 @@ import {
   settingsProfileVersionKey,
   settingsProfileVersionsKey,
 } from './keys';
-import { maskBody, type ProfileVersion } from './profile-secrets';
+import { maskBodies, type ProfileVersion } from './profile-secrets';
+import type { OwnedSecrets } from './settings-secrets';
 import { useNestedWriteLine } from './use-nested-write-line';
 
 export function ProfileVersionsDialog({
@@ -38,7 +39,7 @@ export function ProfileVersionsDialog({
   onClose,
 }: {
   readonly name: string;
-  readonly ownedSecret: ReadonlyMap<string, boolean>;
+  readonly ownedSecret: OwnedSecrets;
   readonly readOnly: boolean;
   /** Told every refused rollback. */
   readonly onFailed: WriteLineEnds['failed'];
@@ -106,17 +107,23 @@ export function ProfileVersionsDialog({
       </Card>
     );
   } else {
-    const entries: VersionHistoryEntry[] = bodyQueries
+    const versions = bodyQueries
       .map((query) => query.data)
       .filter((data): data is ProfileVersion => data !== undefined)
-      .map((version) => ({
+      .sort((a, b) => a.version - b.version);
+    const maskedBodies = maskBodies(
+      versions.map((version) => version.body),
+      ownedSecret,
+    );
+    const entries: VersionHistoryEntry[] = versions
+      .map((version, index) => ({
         version: version.version,
         tags: version.tags,
         is_current: version.is_current,
         created_at: version.created_at,
-        body: maskBody(version.body, ownedSecret),
+        body: maskedBodies[index],
       }))
-      .sort((a, b) => b.version - a.version);
+      .reverse();
     body = (
       <VersionHistoryPanel
         versions={entries}

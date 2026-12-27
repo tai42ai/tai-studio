@@ -35,7 +35,7 @@ const galleryStyle: CSSProperties = {
   gap: 'var(--tai-space-3)',
 };
 
-const noticeTextStyle: CSSProperties = {
+const mutedTextStyle: CSSProperties = {
   color: 'var(--tai-color-text-muted)',
   fontSize: 'var(--tai-text-sm)',
 };
@@ -44,13 +44,6 @@ const itemStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 'var(--tai-space-2)',
-};
-
-/** The label a document, audio or video item falls back to without a filename or caption. */
-const DEFAULT_LABEL = {
-  document: 'Attached document',
-  audio: 'Attached audio',
-  video: 'Attached video',
 };
 
 // -- one item ----------------------------------------------------------------
@@ -86,12 +79,18 @@ function MediaItemView({
     const notice = (): ReactNode => (
       <div role="alert" data-testid="media-item-unplayable" style={malformedStyle}>
         <Badge variant="danger">Media</Badge>
-        <span style={noticeTextStyle}>{`Media item ${String(index + 1)} could not be shown.`}</span>
+        <span style={mutedTextStyle}>{`Media item ${String(index + 1)} could not be shown.`}</span>
       </div>
     );
-    const label = media.filename ?? caption ?? DEFAULT_LABEL[media.kind];
+    const label = media.filename ?? caption;
     return media.kind === 'document' ? (
-      <MediaDocument url={media.url} label={label} renderNotice={notice} />
+      <div style={itemStyle}>
+        <MediaDocument url={media.url} label={label} renderNotice={notice} />
+        {/* Without a file name the caption is the label itself. */}
+        {media.filename !== null && caption !== undefined ? (
+          <span style={mutedTextStyle}>{caption}</span>
+        ) : null}
+      </div>
     ) : (
       <MediaPlayer kind={media.kind} url={media.url} label={label} renderNotice={notice} />
     );

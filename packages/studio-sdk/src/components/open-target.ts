@@ -6,7 +6,7 @@
  * single natural destination: opening it. The industry-standard affordance is to
  * make the WHOLE entry the click target — not only the name link buried in its
  * first cell — while never HIJACKING the interactive elements nested inside it
- * (the name link itself, an actions kebab, a Run button, an expandable preview).
+ * (the name link itself, an actions kebab, a Run button, a field, an expandable preview).
  * This helper is that affordance, extracted once so every surface spreads the
  * same object rather than hand-rolling — and subtly diverging on — the yield
  * rules.
@@ -15,8 +15,10 @@
  *  - `cursor: pointer`, so the whole entry reads as activatable.
  *  - a click handler that opens the entry, EXCEPT when the click
  *      • landed on (or inside) a nested interactive element — a `button`, an
- *        `a`, or an inline `[role="menu"]`/`[role="menuitem"]` — which owns its
+ *        `a`, a field or its `label`, an inline menu or dialog — which owns its
  *        own activation, or
+ *      • landed outside the entry's own DOM, in a window, menu or list the entry
+ *        draws through a portal: React passes that click up to the entry, or
  *      • is the tail of a press-drag that SELECTED text (a non-collapsed
  *        selection), which is a read gesture, not an open intent.
  *
@@ -31,10 +33,12 @@ import type { MouseEvent } from 'react';
 
 /** The nested interactive elements a whole-target open always yields to: a click
  *  that originates on one of these (or a descendant, e.g. an icon `<svg>`
- *  inside a button) is that element's own activation, never an open of the entry.
- *  The menu roles cover an INLINE menu; a portalled menu (Radix) never bubbles to
- *  the entry, so it needs no selector here. */
-const NESTED_INTERACTIVE = 'button, a, [role="menu"], [role="menuitem"]';
+ *  inside a button) is that element's own activation, never an open of the entry. */
+const NESTED_INTERACTIVE = [
+  'button, a, [role="menu"], [role="menuitem"]',
+  'input, select, textarea, label, [contenteditable]',
+  'dialog, [role="dialog"], [role="alertdialog"]',
+].join(', ');
 
 export interface OpenTargetOptions {
   /** Open the entry. `undefined` disables the affordance entirely — the helper
@@ -56,10 +60,15 @@ export interface OpenTargetProps {
   readonly style?: { readonly cursor: 'pointer' };
 }
 
-/** True when the event originated on, or inside, an element the entry must yield
- *  to — a built-in nested-interactive element or a caller `ignoreWithin` match. */
-function landedOnNestedInteractive(target: EventTarget | null, selector: string): boolean {
-  return target instanceof Element && target.closest(selector) !== null;
+/** True when the click originated on, or inside, an element the entry must yield to — a
+ *  built-in nested-interactive element or a caller `ignoreWithin` match — or in what the
+ *  entry draws through a portal. */
+function belongsToNested(
+  { target, currentTarget }: MouseEvent<HTMLElement>,
+  selector: string,
+): boolean {
+  if (!(target instanceof Element)) return false;
+  return !currentTarget.contains(target) || target.closest(selector) !== null;
 }
 
 /**
@@ -78,7 +87,7 @@ export function openTargetProps({ onOpen, ignoreWithin }: OpenTargetOptions): Op
       // read gesture, not an open intent, so an active (non-collapsed) selection
       // suppresses the open.
       if (window.getSelection()?.isCollapsed === false) return;
-      if (landedOnNestedInteractive(event.target, selector)) return;
+      if (belongsToNested(event, selector)) return;
       onOpen();
     },
     style: { cursor: 'pointer' },

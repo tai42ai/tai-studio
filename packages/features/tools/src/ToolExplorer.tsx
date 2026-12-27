@@ -38,10 +38,11 @@ const TOOLS_VIEW_SURFACE = 'tools';
 /** The tools table's single column; folder rows span it. */
 const COLUMNS: ExplorerColumn[] = [{ key: 'name', header: 'Name' }];
 
-/** No tool is installed: point the reader at the marketplace. */
+/** The server lists no tool: none is installed, or none is within the reader's grant. */
 const NO_TOOLS: ExplorerEmptyStates['empty'] = {
   title: 'No tools available',
-  description: 'Tools arrive as marketplace plugins — install one to run it here.',
+  description:
+    'No tool is installed, or none is granted to you. Tools arrive as marketplace plugins; an administrator grants access to them.',
   action: (
     <AppLink to="marketplace" search={{ kind: 'tool' }} className="tai-btn tai-btn-secondary">
       Browse marketplace

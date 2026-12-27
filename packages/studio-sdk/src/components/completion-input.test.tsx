@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CompletionInput } from './completion-input';
+import { Dialog } from './dialog';
 
 function Harness({
   fetchCompletions,
@@ -159,5 +160,111 @@ describe('CompletionInput', () => {
     expect(screen.getByRole('combobox')).toHaveValue('alpha');
     expect(screen.queryByRole('option', { name: 'alpha' })).toBeNull();
     expect(document.body).not.toHaveFocus();
+  });
+
+  it('closes the list on Escape, keeps the focus, and opens it again on typing', async () => {
+    const user = userEvent.setup();
+    render(<Harness fetchCompletions={vi.fn().mockResolvedValue(['alpha'])} />);
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'a');
+    await screen.findByRole('listbox');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('a');
+
+    await user.keyboard('l');
+    (await screen.findByRole('option', { name: 'alpha' })).focus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveFocus();
+  });
+
+  it('closes the list alone on Escape in a dialog, and the dialog on the next one', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <Dialog title="Settings" open onOpenChange={onOpenChange}>
+        <Harness fetchCompletions={vi.fn().mockResolvedValue(['alpha'])} />
+      </Dialog>,
+    );
+    await user.type(screen.getByRole('combobox'), 'a');
+    await screen.findByRole('listbox');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('closes the list once the field and its list are left, not on the way into the list', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Harness fetchCompletions={vi.fn().mockResolvedValue(['alpha'])} />
+        <button type="button">Next</button>
+      </>,
+    );
+    await user.type(screen.getByRole('combobox'), 'a');
+    await screen.findByRole('listbox');
+
+    await user.tab();
+    expect(screen.getByRole('option', { name: 'alpha' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps the focus in the field while a suggestion is pressed', async () => {
+    const user = userEvent.setup();
+    render(<Harness fetchCompletions={vi.fn().mockResolvedValue(['alpha'])} />);
+    const input = screen.getByRole('combobox');
+    await user.type(input, 'a');
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: await screen.findByRole('option', { name: 'alpha' }),
+    });
+    expect(input).toHaveFocus();
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+  });
+
+  it('fetches once per edit, whatever a failure makes the parent draw', async () => {
+    const user = userEvent.setup();
+    const fetched = vi.fn();
+    function InlineHost() {
+      const [value, setValue] = useState('');
+      const [failures, setFailures] = useState<readonly string[]>([]);
+      return (
+        <>
+          <CompletionInput
+            value={value}
+            onChange={setValue}
+            fetchCompletions={(typed) => {
+              fetched(typed);
+              return Promise.reject(new Error('down'));
+            }}
+            onError={(error) => {
+              setFailures((before) => (before.length < 5 ? [...before, String(error)] : before));
+            }}
+          />
+          <output>{failures.length}</output>
+        </>
+      );
+    }
+    render(<InlineHost />);
+    expect(fetched).not.toHaveBeenCalled();
+
+    await user.type(screen.getByRole('combobox'), 'q');
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('1');
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fetched.mock.calls).toEqual([['q']]);
   });
 });

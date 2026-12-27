@@ -3,7 +3,7 @@
  * optionally one `.jq` file (a state template's jq file), told apart by extension. Any other
  * selection throws a loud, human message. Shared by the states and state-template upload doors.
  */
-import { errorMessage } from '@tai42/studio-sdk';
+import { errorMessage, inexactNumberError } from '@tai42/studio-sdk';
 
 /** A chosen `.jq` file: its name (for the confirm's copy) and its text. */
 export interface UploadJqFile {
@@ -22,8 +22,8 @@ function hasExtension(file: File, extension: string): boolean {
   return file.name.toLowerCase().endsWith(extension);
 }
 
-/** Parse `file`'s text as a JSON object; throws a human message on bad JSON or a
- * non-object value. */
+/** Parse `file`'s text as a JSON object; throws a human message on bad JSON, a
+ * non-object value or a number that cannot be held exactly. */
 async function readJsonObjectFile(file: File): Promise<Record<string, unknown>> {
   const text = await file.text();
   let parsed: unknown;
@@ -35,6 +35,8 @@ async function readJsonObjectFile(file: File): Promise<Record<string, unknown>> 
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('This file must be a JSON object.');
   }
+  const inexact = inexactNumberError(text);
+  if (inexact !== undefined) throw new Error(inexact);
   return parsed as Record<string, unknown>;
 }
 

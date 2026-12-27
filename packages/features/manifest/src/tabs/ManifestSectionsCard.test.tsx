@@ -138,6 +138,27 @@ describe('ManifestSectionsCard', () => {
     expect(addToolsEntries).not.toHaveBeenCalled();
   });
 
+  it('rejects a number that cannot be held exactly, naming it, without sending a request', async () => {
+    const user = userEvent.setup();
+    const addToolsEntries = vi.fn();
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { addToolsEntries },
+      projection: fullProjection(),
+    });
+
+    fireEvent.change(await screen.findByLabelText('Add tool entries'), {
+      target: { value: '{"title":"a","module":"m","limit":123456789012345678}' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Add tool entries' }));
+
+    expect(
+      screen.getByText(
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+      ),
+    ).toBeInTheDocument();
+    expect(addToolsEntries).not.toHaveBeenCalled();
+  });
+
   it('after a refused add, an add blocked by malformed JSON shows the parse error and no refusal', async () => {
     const user = userEvent.setup();
     const refusal = "tool entry 'echo' already exists";
@@ -193,6 +214,24 @@ describe('ManifestSectionsCard', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Remove tool entry' }));
     expect(removeToolsEntry).toHaveBeenCalledWith('echo');
+  });
+
+  it('removes a title that is stored with spaces around it', async () => {
+    const user = userEvent.setup();
+    const removeToolsEntry = vi.fn().mockResolvedValue(applyResult);
+    renderWithProviders(<ManifestSectionsCard />, {
+      client: { removeToolsEntry },
+      projection: fullProjection(),
+    });
+
+    const title = await screen.findByLabelText('Remove tool entry');
+    await user.type(title, ' ');
+    expect(screen.getByRole('button', { name: 'Remove tool entry' })).toBeDisabled();
+    await user.type(title, 'echo ');
+    await user.click(screen.getByRole('button', { name: 'Remove tool entry' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Remove tool entry' }));
+    expect(removeToolsEntry).toHaveBeenCalledWith(' echo ');
   });
 
   it('adds and removes an api_tools name on the chosen list', async () => {

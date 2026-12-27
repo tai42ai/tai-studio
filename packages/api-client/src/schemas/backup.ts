@@ -24,6 +24,11 @@ export const backupDocument = openapi.backupExportDocument.extend({
 });
 export type BackupDocument = z.infer<typeof backupDocument>;
 
+/** The import's request body. */
+export const backupImport = openapi.backupImport;
+/** What an import does with a record that is already on the server. */
+export type BackupImportMode = z.infer<typeof backupImport>['mode'];
+
 // Hand-written: the spec publishes a section's fan-out as one object with optional fields
 // and its `details` as an open map; the client discriminates the fan-out's modes and reads
 // the keys a restore minted.

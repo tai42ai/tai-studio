@@ -7,9 +7,9 @@
  *    required scalar with no default is left ABSENT so validation flags it
  *    rather than inventing a value;
  *  - an OPTIONAL property is included only when it carries an explicit
- *    `default` — an optional object/array is NOT auto-materialized, so its own
- *    required children can't raise spurious errors on a field the user never
- *    opted into.
+ *    `default` its field takes — an optional object/array is NOT
+ *    auto-materialized, so its own required children can't raise spurious errors
+ *    on a field the user never opted into.
  *
  * `skeletonValueForSchema` is the sibling entry for programmatic reseeds (a
  * union variant switch): same walk, but every required field with a known empty
@@ -17,19 +17,26 @@
  * empty value may still fail its own value check (see the sibling's docstring).
  */
 import { classifySchema } from './classify';
-import type { FieldModel } from './field-model';
+import type { ClassifiedField, FieldModel } from './field-model';
+import { schemaNode } from './resolve';
 import type { JsonSchema } from './types';
 
 type ModelOf<K extends FieldModel['kind']> = Extract<FieldModel, { kind: K }>;
 
-/** The explicit `default` (wrapper takes precedence over the resolved node), if any. */
+/**
+ * The explicit `default` of the schema `raw` classified as `classified` (the wrapper takes
+ * precedence over the resolved node), if any. A `null` default on a field that takes no
+ * `null` says that the field may be left out, so it is no value to seed.
+ */
 function explicitDefault(
   raw: JsonSchema,
-  resolved: JsonSchema,
+  { schema: resolved, nullable }: ClassifiedField,
 ): { present: boolean; value: unknown } {
-  if ('default' in raw) return { present: true, value: raw.default };
-  if ('default' in resolved) return { present: true, value: resolved.default };
-  return { present: false, value: undefined };
+  const holder = [schemaNode(raw), resolved].find((node) => 'default' in node);
+  if (holder === undefined || (holder.default === null && !nullable)) {
+    return { present: false, value: undefined };
+  }
+  return { present: true, value: holder.default };
 }
 
 /**
@@ -59,6 +66,25 @@ export function defaultValueForSchema(schema: JsonSchema, root: JsonSchema = sch
  */
 export function skeletonValueForSchema(schema: JsonSchema, root: JsonSchema = schema): unknown {
   return finiteSeed(seedValue(schema, root, true, new Set()));
+}
+
+/**
+ * What the first edit in an object no value holds yet brings beside itself: the seed of each
+ * required property whose value the schema fixes, which nobody can type.
+ */
+export function requiredFixedValues(
+  properties: Readonly<Record<string, JsonSchema>>,
+  required: ReadonlySet<string>,
+  root: JsonSchema,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(properties)
+      .filter(
+        ([name, property]) =>
+          required.has(name) && classifySchema(property, root).model.kind === 'const',
+      )
+      .map(([name, property]) => [name, defaultValueForSchema(property, root)]),
+  );
 }
 
 /**
@@ -136,8 +162,7 @@ function seedProperties(
       if (seeded !== undefined) entries.push([name, seeded]);
       continue;
     }
-    const propClassified = classifySchema(propSchema, root);
-    const propDefault = explicitDefault(propSchema, propClassified.schema);
+    const propDefault = explicitDefault(propSchema, classifySchema(propSchema, root));
     if (propDefault.present) entries.push([name, propDefault.value]);
   }
   // Built from entries so every property name, `__proto__` included, lands as an own key.
@@ -175,7 +200,7 @@ function seedValue(
   expanding: ReadonlySet<object>,
 ): unknown {
   const classified = classifySchema(schema, root);
-  const explicit = explicitDefault(schema, classified.schema);
+  const explicit = explicitDefault(schema, classified);
   if (explicit.present) return explicit.value;
 
   const { model } = classified;

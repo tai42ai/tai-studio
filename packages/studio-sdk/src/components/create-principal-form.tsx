@@ -5,14 +5,13 @@
  * (`rolesQuery`) on its query client and hands it in; the create is the form's own over the
  * API client. On success the new principal is handed back, for the opener to read again what the
  * create changes; of a create that landed and did not finish, the server's text is, which the
- * answer carries in the principal's place. Every refusal surfaces inline — a duplicate id (409)
- * gets its own line; anything else shows the server message — and is told to the opener in the
- * same words.
+ * answer carries in the principal's place. Every refusal surfaces inline in the server's words
+ * and is told to the opener in the same words.
  */
 import type { Principal } from '@tai42/api-client';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
-import { errorMessage, errorStatus } from '../errors';
+import { errorMessage } from '../errors';
 import { useApi } from '../hooks/useApi';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
@@ -41,13 +40,6 @@ const actionsStyle: CSSProperties = {
   justifyContent: 'flex-end',
   gap: 'var(--tai-space-2)',
 };
-
-/** The inline copy for a rejected create: a duplicate id gets its own line; every other
- *  failure shows the server message verbatim. */
-function createErrorMessage(error: unknown): string {
-  if (errorStatus(error) === 409) return 'A principal with that user ID already exists.';
-  return errorMessage(error);
-}
 
 export interface CreatePrincipalFormProps {
   readonly kind: CreatedPrincipalKind;
@@ -89,7 +81,7 @@ export function CreatePrincipalForm({
         onOwed(errorMessage(error));
         return;
       }
-      const message = createErrorMessage(error);
+      const message = errorMessage(error);
       setFailure(message);
       onFailed({
         error: message,

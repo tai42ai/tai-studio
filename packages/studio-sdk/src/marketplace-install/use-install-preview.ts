@@ -5,11 +5,11 @@
  * no cache.
  */
 import type { MarketplaceInstallPreview } from '@tai42/api-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
 
-/** What a preview is asked for; `null` keeps the hook idle. */
+/** What a preview is asked for. */
 export interface InstallPreviewRequest {
   readonly ref: string;
   readonly version: string | null;
@@ -21,29 +21,38 @@ export type InstallPreviewState =
   | { readonly status: 'ready'; readonly preview: MarketplaceInstallPreview }
   | { readonly status: 'failed'; readonly error: unknown };
 
+/** A state and the serialized request it stands for. */
+interface HeldPreview {
+  readonly requestKey: string | null;
+  readonly state: InstallPreviewState;
+}
+
+/** The loading state that follows `state`: it keeps the last ready preview, and a failure clears it. */
+function loadingAfter(state: InstallPreviewState): InstallPreviewState {
+  if (state.status === 'loading') return state;
+  return { status: 'loading', previous: state.status === 'ready' ? state.preview : null };
+}
+
 /**
  * Fire the preview whenever the serialized request changes. While a re-preview
  * loads, `previous` keeps the last ready preview so the form does not blank on every
- * edit; a failure clears it.
+ * edit; a failure clears it. `ready` and `failed` are always of the request as given:
+ * a changed one reads `loading` from its first render on.
  */
-export function useInstallPreview(request: InstallPreviewRequest | null): {
+export function useInstallPreview(request: InstallPreviewRequest): {
   readonly state: InstallPreviewState;
-  readonly refetch: () => void;
 } {
   const api = useApi();
-  const [state, setState] = useState<InstallPreviewState>({ status: 'loading', previous: null });
-  const [attempt, setAttempt] = useState(0);
-  const requestKey = request === null ? null : JSON.stringify(request);
+  const [held, setHeld] = useState<HeldPreview>({
+    requestKey: null,
+    state: { status: 'loading', previous: null },
+  });
+  const requestKey = JSON.stringify(request);
 
   useEffect(() => {
-    if (requestKey === null) return;
     const body = JSON.parse(requestKey) as InstallPreviewRequest;
     const controller = new AbortController();
-    setState((prev) => ({
-      status: 'loading',
-      previous:
-        prev.status === 'ready' ? prev.preview : prev.status === 'loading' ? prev.previous : null,
-    }));
+    setHeld((prev) => ({ requestKey, state: loadingAfter(prev.state) }));
     api
       .previewMarketplaceInstall(
         {
@@ -55,20 +64,21 @@ export function useInstallPreview(request: InstallPreviewRequest | null): {
       )
       .then(
         (preview) => {
-          if (!controller.signal.aborted) setState({ status: 'ready', preview });
+          if (!controller.signal.aborted) {
+            setHeld({ requestKey, state: { status: 'ready', preview } });
+          }
         },
         (error: unknown) => {
-          if (!controller.signal.aborted) setState({ status: 'failed', error });
+          if (!controller.signal.aborted) {
+            setHeld({ requestKey, state: { status: 'failed', error } });
+          }
         },
       );
     return () => {
       controller.abort();
     };
-  }, [api, requestKey, attempt]);
+  }, [api, requestKey]);
 
-  const refetch = useCallback(() => {
-    setAttempt((n) => n + 1);
-  }, []);
-
-  return { state, refetch };
+  const state = held.requestKey === requestKey ? held.state : loadingAfter(held.state);
+  return { state };
 }

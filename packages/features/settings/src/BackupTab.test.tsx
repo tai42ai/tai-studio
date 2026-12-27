@@ -203,6 +203,7 @@ describe('BackupTab', () => {
           updated: 0,
           skipped: 0,
           errors: [],
+          notes: [],
           details: {},
           fanout: null,
           recycle: null,
@@ -216,6 +217,7 @@ describe('BackupTab', () => {
           updated: 0,
           skipped: 1,
           errors: ['env var rejected'],
+          notes: [],
           details: {},
           fanout: null,
           recycle: null,
@@ -256,6 +258,7 @@ describe('BackupTab', () => {
           updated: 0,
           skipped: 0,
           errors: ['<img src=x onerror=alert(1)>'],
+          notes: [],
           details: {},
           fanout: null,
           recycle: null,
@@ -290,6 +293,7 @@ describe('BackupTab', () => {
           updated: 0,
           skipped: 0,
           errors: ['boom'],
+          notes: [],
           details: {},
           fanout: null,
           recycle: null,
@@ -323,6 +327,7 @@ describe('BackupTab', () => {
           updated: 1,
           skipped: 0,
           errors: [],
+          notes: [],
           details: {},
           fanout: {
             mode: 'fleet',
@@ -408,6 +413,7 @@ describe('BackupTab', () => {
           updated: 1,
           skipped: 0,
           errors: [],
+          notes: [],
           details: {},
           fanout: {
             mode: 'fleet',
@@ -476,6 +482,7 @@ describe('BackupTab', () => {
           updated: 1,
           skipped: 3,
           errors: [],
+          notes: [],
           details: {},
           fanout: {
             mode: 'fleet',
@@ -534,9 +541,13 @@ describe('BackupTab', () => {
       projection: fullProjection(),
     });
 
-    // A restore overwrites live config, so the import surface wears the danger ground:
-    // the note is up front, before any file is chosen.
-    expect(await screen.findByText(/overwrites this deployment/i)).toBeInTheDocument();
+    // A restore changes live config and cannot be undone, so the import surface wears the
+    // danger ground: the note is up front, before any file is chosen.
+    expect(
+      await screen.findByText(
+        'A restore changes this deployment\u2019s configuration and cannot be undone. The manifest and the environment values in a backup are applied whichever way you choose below.',
+      ),
+    ).toBeInTheDocument();
 
     await uploadBackup(user);
     // The restore action itself is a danger button, not the neutral primary it was.
@@ -552,7 +563,7 @@ describe('BackupTab', () => {
 
     // The read-only note replaces the import controls, so no destructive surface renders.
     expect(await screen.findByText(/read-only for this deployment/i)).toBeInTheDocument();
-    expect(screen.queryByText(/overwrites this deployment/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/A restore changes this deployment/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Import selected' })).not.toBeInTheDocument();
   });
 
@@ -598,7 +609,7 @@ describe('BackupTab', () => {
       expect(screen.queryByRole('button', { name: 'Choose backup file' })).not.toBeInTheDocument();
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
       expect(screen.queryByText(/read-only for this deployment/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/overwrites this deployment/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/A restore changes this deployment/i)).not.toBeInTheDocument();
     });
 
     it('keeps export and shows the mode sentence to an admin on a read-only deployment', async () => {

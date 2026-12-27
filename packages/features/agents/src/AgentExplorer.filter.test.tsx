@@ -231,4 +231,32 @@ describe('AgentsPage kind and visibility filters', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(navigate).toHaveBeenCalledWith('agents', {});
   });
+
+  it('a folder whose agents are all filtered out says so and offers the clear, never that it is empty', async () => {
+    const user = userEvent.setup();
+    const folders = [
+      { id: 'f-notes', name: 'notes', parent_id: null },
+      { id: 'f-spare', name: 'spare', parent_id: null },
+    ];
+    const { navigate } = renderWithProviders(
+      <AgentsPage search={{ kind: 'echo' }} />,
+      stubClient({
+        listAgents: listOf(
+          agent({ name: 'writer', kind: 'claude-code' }),
+          agent({ name: 'relay', kind: 'echo' }),
+        ),
+        listToolMeta: () =>
+          Promise.resolve({ folders, meta: [{ ...tagged('writer', []), folder_id: 'f-notes' }] }),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'notes' }));
+    expect(await screen.findByText('No agents match these filters.')).toBeInTheDocument();
+    expect(screen.queryByText('This folder is empty')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(navigate).toHaveBeenCalledWith('agents', {});
+
+    await user.click(screen.getByRole('button', { name: 'All agents' }));
+    await user.click(await screen.findByRole('button', { name: 'spare' }));
+    expect(await screen.findByText('This folder is empty')).toBeInTheDocument();
+  });
 });

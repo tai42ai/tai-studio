@@ -56,6 +56,20 @@ function flushMicrotasks(): Promise<void> {
   });
 }
 
+function nextPopState(): Promise<unknown> {
+  return new Promise((resolve) => {
+    window.addEventListener('popstate', resolve, { once: true });
+  });
+}
+
+/** Back over the real history, once the browser has moved. */
+async function goBack(): Promise<void> {
+  const moved = nextPopState();
+  window.history.back();
+  await moved;
+  await flushMicrotasks();
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   // Tests that drive popstate mutate the shared history entry; reset it so each test
@@ -76,7 +90,7 @@ describe('useNavigationGuard — browser back/forward (popstate)', () => {
     window.dispatchEvent(new Event('popstate'));
     // Cancel is synchronous: the committed entry is re-pushed to keep the user in place.
     expect(pushSpy).toHaveBeenCalledWith(null, '', window.location.href);
-    // Approved: the single stacked restore is unwound in one go().
+    // Approved: the restore is unwound.
     await waitFor(() => {
       expect(goSpy).toHaveBeenCalledWith(-1);
     });
@@ -178,12 +192,82 @@ describe('useNavigationGuard — browser back/forward (popstate)', () => {
     expect(pushSpy).toHaveBeenCalledTimes(2);
     expect(goSpy).not.toHaveBeenCalled();
 
-    // One resolution unwinds every stacked restore in a single go().
+    // Each restore replaced the one before it, so one step back is where the Back led.
     resolveDecision(true);
     await waitFor(() => {
-      expect(goSpy).toHaveBeenCalledWith(-2);
+      expect(goSpy).toHaveBeenCalledWith(-1);
     });
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('two Backs then an approval land where the first Back led, and the next Back asks again', async () => {
+    const decisions: ((allowed: boolean) => void)[] = [];
+    const handler = vi.fn<NavigationGuardHandler>(
+      () =>
+        new Promise<boolean>((resolve) => {
+          decisions.push(resolve);
+        }),
+    );
+    for (const entry of ['/first', '/second', '/edited']) window.history.pushState(null, '', entry);
+    render(
+      <NavigationProvider value={makeNav()}>
+        <GuardedPage when handler={handler} />
+      </NavigationProvider>,
+    );
+    await goBack();
+    await goBack();
+    expect(window.location.pathname).toBe('/edited');
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    const landed = nextPopState();
+    decisions[0]?.(true);
+    await landed;
+    expect(window.location.pathname).toBe('/second');
+
+    await goBack();
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe('/second');
+  });
+
+  it('lets a move to another fragment of the same page through without a question', async () => {
+    const handler = vi.fn<NavigationGuardHandler>().mockResolvedValue(false);
+    window.history.pushState(null, '', '/before');
+    window.history.pushState(null, '', '/edited?tab=a');
+    render(
+      <NavigationProvider value={makeNav()}>
+        <GuardedPage when handler={handler} />
+      </NavigationProvider>,
+    );
+    const moved = nextPopState();
+    window.location.hash = '#main';
+    await moved;
+    expect(handler).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('#main');
+
+    // Back to the page without the fragment leaves nothing either; the one after it does.
+    await goBack();
+    expect(handler).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('');
+    await goBack();
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe('/edited');
+  });
+
+  it('lets a second move to the fragment it stands on through without a question', () => {
+    const handler = vi.fn<NavigationGuardHandler>().mockResolvedValue(false);
+    window.history.pushState(null, '', '/edited#main');
+    render(
+      <NavigationProvider value={makeNav()}>
+        <GuardedPage when handler={handler} />
+      </NavigationProvider>,
+    );
+    const pushSpy = vi.spyOn(window.history, 'pushState');
+    // A browser's link to the standing fragment replaces the entry and tells of a move;
+    // jsdom does neither.
+    window.history.replaceState(null, '', '/edited#main');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(handler).not.toHaveBeenCalled();
+    expect(pushSpy).not.toHaveBeenCalled();
   });
 
   it('refreshes the committed entry after an allowed SDK navigation', async () => {

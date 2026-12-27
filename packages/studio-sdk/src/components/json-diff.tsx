@@ -54,8 +54,8 @@ function collect(path: string, before: unknown, after: unknown, rows: JsonDiffRo
     );
     for (const key of keys) {
       const next = childPath(path, key);
-      const inBefore = key in before;
-      const inAfter = key in after;
+      const inBefore = Object.hasOwn(before, key);
+      const inAfter = Object.hasOwn(after, key);
       if (inBefore && !inAfter) {
         rows.push({ path: next, kind: 'removed', before: before[key] });
       } else if (!inBefore && inAfter) {

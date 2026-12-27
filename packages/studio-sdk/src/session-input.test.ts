@@ -28,4 +28,12 @@ describe('parseSessionInput', () => {
       message: 'Enter a JSON object.',
     });
   });
+
+  it('refuses a number that cannot be held exactly, naming it', () => {
+    expect(parseSessionInput('{"text": 123456789012345678}', { required: true })).toEqual({
+      ok: false,
+      message:
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+    });
+  });
 });

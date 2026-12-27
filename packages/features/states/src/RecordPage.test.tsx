@@ -105,6 +105,25 @@ describe('RecordPage', () => {
     expect(await screen.findByText('This record link is incomplete')).toBeInTheDocument();
   });
 
+  it.each([
+    ['person:100%', 'agent:assistant'],
+    ['person:p-1', 'agent:%E0%A4%A'],
+  ])(
+    'a link that cannot be decoded prompts a repair: %s, %s',
+    async (subjectParam, targetParam) => {
+      renderWithFullAccess(
+        <RecordPage
+          stateName="profile"
+          subjectParam={subjectParam}
+          targetParam={targetParam}
+          writeEnds={unheldLineEnds}
+        />,
+        { client: client() },
+      );
+      expect(await screen.findByText('This record link is incomplete')).toBeInTheDocument();
+    },
+  );
+
   it('a missing document creates one through the form (no blind PUT {})', async () => {
     const user = userEvent.setup({ delay: null });
     const putStateRecord = vi.fn().mockResolvedValue(record({ tone: 'calm' }));
@@ -660,6 +679,34 @@ describe('RecordPage', () => {
       { client: client({ getStateRecord: vi.fn().mockResolvedValue(folded) }) },
     );
     expect(await screen.findByText(/Folded from 1 other/)).toBeInTheDocument();
+  });
+
+  it('names the subject whose document a folded subject shows', async () => {
+    const user = userEvent.setup({ delay: null });
+    const canonical = { ...subject, key: 'p-2' };
+    renderWithFullAccess(
+      <RecordPage
+        stateName="profile"
+        subjectParam="person:p-1"
+        targetParam="agent:assistant"
+        writeEnds={unheldLineEnds}
+      />,
+      {
+        client: client({
+          getStateRecord: vi.fn().mockResolvedValue({
+            ...record({ tone: 'warm' }),
+            canonical_subject: canonical,
+            folded_from: [subject],
+          }),
+        }),
+      },
+    );
+    const line = '‘person p-1’ is folded into ‘person p-2’: this is the document of ‘person p-2’.';
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/Folded from/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(await screen.findByLabelText('Document (JSON)')).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it('a writes read error surfaces loudly', async () => {

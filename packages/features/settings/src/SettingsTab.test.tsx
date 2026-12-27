@@ -129,6 +129,25 @@ describe('SettingsTab', () => {
     expect(screen.getByText('api_key *')).toBeInTheDocument();
   });
 
+  it.each([
+    ...['1', 't', 'true', 'y', 'yes', 'on', 'True', 'YES', 'On', 'T'].map((text) => [text, true]),
+    ...['0', 'f', 'false', 'n', 'no', 'off', 'False', 'OFF', ''].map((text) => [text, false]),
+  ] as [string, boolean][])(
+    'reads the stored text "%s" as the server does: %s',
+    async (text, on) => {
+      const schema = schemaFixture();
+      for (const field of schema.groups[0]?.fields ?? []) {
+        if (field.name === 'debug') field.value = text;
+      }
+      const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schema)) });
+      renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
+      expect(await screen.findByRole('checkbox', { name: 'debug' })).toHaveAttribute(
+        'aria-checked',
+        String(on),
+      );
+    },
+  );
+
   it('masks a secret field and reveals it on toggle', async () => {
     const user = userEvent.setup();
     const client = stubClient({ getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())) });

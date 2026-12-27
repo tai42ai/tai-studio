@@ -41,12 +41,13 @@ import {
   Stack,
   useApi,
   useCapabilities,
+  useOwedCompletion,
   useWriteLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
 import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 
 import { BackupImportDialog } from './BackupImportDialog';
 import { configModeKey } from './keys';
@@ -83,7 +84,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const { status, contributions } = usePluginContributions();
   const { state: capabilityState } = useCapabilities();
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
-  const [owed, setOwed] = useState<string | null>(null);
+  const { say: sayOwed, line: owedLine } = useOwedCompletion();
   const backupImport = useBackupImport();
 
   // Tab VISIBILITY and the mode read share one gate: the Settings/Environment tabs
@@ -133,7 +134,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       contributions,
       projection: capabilityState.projection,
       lineEnds,
-      onOwed: setOwed,
+      onOwed: sayOwed,
       backupImport,
     });
     body = (
@@ -164,12 +165,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      <OwedCompletionLine
-        text={owed}
-        onDismiss={() => {
-          setOwed(null);
-        }}
-      />
+      <OwedCompletionLine {...owedLine} />
       <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
         {body}
       </FailedRefreshBoundary>

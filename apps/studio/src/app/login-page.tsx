@@ -15,7 +15,8 @@
  * capability-gated landing route resolves the actual destination. The navigate
  * runs from an effect keyed on `isAuthenticated`, so the router's injected auth
  * context has already flipped before the guarded destination re-evaluates, and it
- * replaces `/login` in history so Back never returns to the credential screen.
+ * replaces `/login` in history so Back never returns to the credential screen. A page
+ * opened by a sign-in link, an invite link or an SSO return holds a remembered key back.
  *
  * Method discovery, the SSO hand-back, the claim hand-off, and the key-paste
  * verification each run in a dedicated hook; the method/notice/key-paste views are
@@ -32,6 +33,7 @@ import { KeyPasteForm, LoginNotices, MethodView } from './login-method-view';
 import { SIGN_OUT_NOTICE, visibleMethods } from './login-methods';
 import { SetupEntry } from './setup-entry';
 import { SIGN_OUT_NOTICE_KEY } from './sign-out-notice';
+import { useAwaitedSignIn } from './use-awaited-sign-in';
 import { useClaimLogin } from './use-claim-login';
 import { useKeyLogin } from './use-key-login';
 import { useLoginForm } from './use-login-form';
@@ -62,6 +64,7 @@ export function LoginPage({
   rememberRef.current = remember;
   const [loginError, setLoginError] = useState<string | null>(null);
   const [keyPasteOpen, setKeyPasteOpen] = useState(false);
+  const { awaitsSignIn, onSignedIn } = useAwaitedSignIn({ ssoCode, inviteToken });
   // A non-blocking notice threaded from a failed sign-out revoke: read the one-shot
   // flag once and clear it so the notice shows exactly once, never on a later visit.
   const [signOutNotice, setSignOutNotice] = useState<string | null>(null);
@@ -71,10 +74,12 @@ export function LoginPage({
     inviteToken,
     remember,
     onError: setLoginError,
+    onSignedIn,
   });
-  useSsoExchange({ ssoCode, rememberRef, onError: setLoginError });
+  useSsoExchange({ ssoCode, rememberRef, onError: setLoginError, onSignedIn });
   const claiming = useClaimLogin({
     onError: setLoginError,
+    onSignedIn,
     onFailure: () => {
       setKeyPasteOpen(true);
     },
@@ -82,6 +87,7 @@ export function LoginPage({
   const { submitting: keySubmitting, submitKey } = useKeyLogin({
     remember,
     onError: setLoginError,
+    onSignedIn,
   });
 
   useEffect(() => {
@@ -101,8 +107,8 @@ export function LoginPage({
     // the query. It is origin-checked upstream. The navigation REPLACES `/login`:
     // a push would leave it one step back, and Back would land on it only for this
     // effect to send the operator forward again.
-    if (isAuthenticated) void navigate({ href: returnTo, replace: true });
-  }, [isAuthenticated, navigate, returnTo]);
+    if (isAuthenticated && !awaitsSignIn) void navigate({ href: returnTo, replace: true });
+  }, [isAuthenticated, awaitsSignIn, navigate, returnTo]);
 
   const shown = methods.status === 'ready' ? visibleMethods(methods.data, inviteToken) : [];
   const hasMethods = shown.length > 0;
@@ -142,6 +148,7 @@ export function LoginPage({
             onKeySubmit={() => {
               void submitKey(key);
             }}
+            onSignedIn={onSignedIn}
           />
         ) : (
           <>

@@ -14,7 +14,8 @@
  *
  * The filter is the URL-backed one `useAgentsFilter` builds: the kind and visibility
  * selects narrow the entries the explorer receives, and the explorer's own search and tag
- * chips narrow them further. Filtering is one linear pass over the entries. With no
+ * chips narrow them further. A folder the selects emptied says that nothing matches, as one
+ * the search emptied does. Filtering is one linear pass over the entries. With no
  * template at all the explorer draws its empty state above the folders, which keep their
  * actions; it invites to create one only where the caller may.
  */
@@ -119,11 +120,16 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
   const filter = useAgentsFilter(search, tagsByName, overlayLoaded);
   const { matchesSelects } = filter;
   const shown = useMemo(() => entries.filter(matchesSelects), [entries, matchesSelects]);
+  const holdsAgents = useMemo(
+    () => entries.some((entry) => (folderIdByName.get(entry.name) ?? null) === currentFolderId),
+    [entries, folderIdByName, currentFolderId],
+  );
   const clearFilters = (
     <Button type="button" onClick={filter.clear}>
       Clear filters
     </Button>
   );
+  const noMatch = { title: NO_MATCH_TITLE, action: clearFilters };
 
   return (
     <div className="tai-stack" ref={filter.containerRef}>
@@ -144,7 +150,7 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
       )}
       {entries.length > 0 && shown.length === 0 ? (
         <Card>
-          <EmptyState title={NO_MATCH_TITLE} action={clearFilters} />
+          <EmptyState {...noMatch} />
         </Card>
       ) : (
         <ExplorerView<AgentEntry>
@@ -181,8 +187,8 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
             empty: canCreate
               ? { title: `${EMPTY_TITLE} ${EMPTY_INVITE}`, action: <NewAgentButton /> }
               : { title: EMPTY_TITLE },
-            emptyFolder: { title: 'This folder is empty' },
-            noMatch: { title: NO_MATCH_TITLE, action: clearFilters },
+            emptyFolder: holdsAgents ? noMatch : { title: 'This folder is empty' },
+            noMatch,
           }}
         />
       )}

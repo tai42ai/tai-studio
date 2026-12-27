@@ -119,7 +119,7 @@ describe('settings-profiles client transport', () => {
     expect(out).toEqual({ ok: true });
   });
 
-  it('diffSettingsProfile POSTs (no body) and parses added/removed/changed + recycle/refused keys', async () => {
+  it('diffSettingsProfile POSTs (no body) and parses added/removed/changed + recycle keys', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
         data: {
@@ -127,7 +127,6 @@ describe('settings-profiles client transport', () => {
           removed: ['STALE_KEY'],
           changed: [{ key: 'API_TOKEN', old: 'old-secret', new: 'new-secret' }],
           recycle_keys: ['TAI_DEFAULT_REDIS_URL'],
-          refused_keys: ['TAI_APP_PROVIDERS'],
         },
       }),
     );
@@ -139,7 +138,6 @@ describe('settings-profiles client transport', () => {
     // `changed` carries REAL old/new values for the UI to mask via JsonDiff.
     expect(out.changed).toEqual([{ key: 'API_TOKEN', old: 'old-secret', new: 'new-secret' }]);
     expect(out.recycle_keys).toEqual(['TAI_DEFAULT_REDIS_URL']);
-    expect(out.refused_keys).toEqual(['TAI_APP_PROVIDERS']);
   });
 
   it('applySettingsProfile POSTs and parses the report — recycle lives, fresh lives, empty refused, fanout', async () => {

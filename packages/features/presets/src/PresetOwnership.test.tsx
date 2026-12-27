@@ -22,15 +22,18 @@ import {
 } from './test-utils';
 
 function renderDetail(over: Partial<PresetDetailView>, client: StubApiClient = {}) {
-  return renderWithProviders(<PresetDetail lineEnds={unheldLineEnds} name={detail.name} />, {
-    client: {
-      getPreset: vi.fn().mockResolvedValue({ ...detail, ...over }),
-      listPresetVersions: vi.fn().mockResolvedValue(versions),
-      listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
-      ...client,
+  return renderWithProviders(
+    <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name={detail.name} />,
+    {
+      client: {
+        getPreset: vi.fn().mockResolvedValue({ ...detail, ...over }),
+        listPresetVersions: vi.fn().mockResolvedValue(versions),
+        listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+        ...client,
+      },
+      projection: fullProjection(),
     },
-    projection: fullProjection(),
-  });
+  );
 }
 
 describe('Presets — ownership', () => {

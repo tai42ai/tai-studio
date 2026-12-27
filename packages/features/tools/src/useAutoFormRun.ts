@@ -2,7 +2,8 @@
  * The schema-driven run form's state and both run doors. The synchronous Run POSTs the
  * admin-only `/api/run-tool` under a client timeout; Run in background POSTs
  * `/api/tool-runs`. Each door gates on its OWN concrete route (projection ⊆ gate),
- * independent of tool visibility, and fails closed while the projection is not ready.
+ * independent of tool visibility, and fails closed while the projection is not ready. A
+ * changed schema starts the form again; the runs, their results and the subject stay.
  */
 import { apiRoutes, type RunAnswer, type StateSubject } from '@tai42/api-client';
 import {
@@ -67,7 +68,24 @@ function stampRunSubject(
   return true;
 }
 
+/** The form's value and errors, seeded from the schema and started again when it changes.
+ *  `key` names the start, so the drawn form drops what its fields hold with it. */
+function useSeededForm(schema: JsonSchema) {
+  const [form, setForm] = useState({ schema, key: 0 });
+  const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
+  const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  // The schema read keeps its identity where a re-read answers the same one.
+  if (form.schema !== schema) {
+    setForm({ schema, key: form.key + 1 });
+    setValue(defaultValueForSchema(schema));
+    setErrors(undefined);
+  }
+  return { formKey: form.key, value, setValue, errors, setErrors };
+}
+
 export interface AutoFormRun {
+  /** The drawn form's React key: another one is another form. */
+  readonly formKey: number;
   readonly value: unknown;
   readonly setValue: (value: unknown) => void;
   readonly errors: SchemaFormErrors | undefined;
@@ -107,8 +125,7 @@ export function useAutoFormRun({
   const api = useApi();
   const queryClient = useQueryClient();
   const { state } = useCapabilities();
-  const [value, setValue] = useState<unknown>(() => defaultValueForSchema(schema));
-  const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  const { formKey, value, setValue, errors, setErrors } = useSeededForm(schema);
   const readiness = useFormReadiness();
   const [activeRunId, setActiveRunId] = useState<string | undefined>(undefined);
 
@@ -171,6 +188,7 @@ export function useAutoFormRun({
   const backgroundDisabled = isFeatureDisabled(background.error);
 
   return {
+    formKey,
     value,
     setValue,
     errors,

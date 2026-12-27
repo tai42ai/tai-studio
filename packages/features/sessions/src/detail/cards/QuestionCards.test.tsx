@@ -354,18 +354,49 @@ describe('the focus', () => {
     expect(submit).toHaveFocus();
   });
 
-  it('goes to a card whose question came after the first read, wherever it was', async () => {
+  it('goes to a card whose question came after the first read, where the person moved it nowhere', async () => {
     const inbox = scriptedInbox();
     await open(inbox, log(asked('a'), asked('b')));
+    screen.getByRole('heading').focus();
     await settle();
-    await userEvent.click(screen.getByLabelText('Message'));
     await inbox.emit('interaction.add', question('a'));
     expect(answerOf('a')).toHaveFocus();
-    await userEvent.click(screen.getByLabelText('Message'));
     inbox.hold(question('a'), question('b'));
     await inbox.drop();
     await settle();
     expect(answerOf('b')).toHaveFocus();
+  });
+
+  it('stays in the message the person types, whichever read brings a question', async () => {
+    const inbox = scriptedInbox();
+    const answerInteraction = vi.fn();
+    await open(inbox, log(asked('a'), asked('b')), { answerInteraction });
+    await settle();
+    const message = screen.getByLabelText('Message');
+    await userEvent.type(message, 'Go');
+    await inbox.emit('interaction.add', question('a', { answer_format: 'confirm' }));
+    expect(cardIds()).toEqual(['a']);
+    expect(message).toHaveFocus();
+    inbox.hold(question('a', { answer_format: 'confirm' }), question('b'));
+    await inbox.drop();
+    await settle();
+    expect(cardIds()).toEqual(['a', 'b']);
+    expect(message).toHaveFocus();
+    await userEvent.keyboard(' on');
+    expect(message).toHaveValue('Go on');
+    expect(answerInteraction).not.toHaveBeenCalled();
+  });
+
+  it('stays in the answer the person types on the card that was given it', async () => {
+    const inbox = scriptedInbox(question('a'));
+    await open(inbox, log(asked('a'), asked('b')));
+    await settle();
+    expect(answerOf('a')).toHaveFocus();
+    await userEvent.keyboard('Blu');
+    await inbox.emit('interaction.add', question('b', { answer_format: 'confirm' }));
+    expect(cardIds()).toEqual(['a', 'b']);
+    expect(answerOf('a')).toHaveFocus();
+    expect(answerOf('a')).toHaveValue('Blu');
   });
 
   it('takes the first read of each visit for itself', async () => {

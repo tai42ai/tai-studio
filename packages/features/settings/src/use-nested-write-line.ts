@@ -8,15 +8,15 @@ import { useWriteLine, type WriteLineEnds } from '@tai42/studio-sdk';
 export function useNestedWriteLine(
   onFailed: WriteLineEnds['failed'],
 ): ReturnType<typeof useWriteLine> {
-  const { ends, line } = useWriteLine(null);
+  const { ends, ...standing } = useWriteLine(null);
   return {
     ends: {
-      opened: ends.opened,
+      ...ends,
       failed: (refusal) => {
         ends.failed(refusal);
         onFailed(refusal);
       },
     },
-    line,
+    ...standing,
   };
 }

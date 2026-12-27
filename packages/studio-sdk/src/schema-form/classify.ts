@@ -7,22 +7,25 @@
  * kind (a free-form JSON textarea) — a field is never silently dropped, and a
  * shapeless one is edited as the JSON it is rather than dead-ending on a badge.
  */
+import { isRecord } from '../guards';
 import type { ClassifiedField, DateConstraints, UnionVariant } from './field-model';
 import {
   type EnumOption,
   isNullSchema,
   resolveRef,
   scalarLabel,
+  schemaNode,
   typeList,
   unionMembers,
   variantTag,
+  wrappedSchema,
 } from './resolve';
 import {
   expressionAnnotation,
   isAttachment,
   isTemplatedText,
   mediaUpload,
-  withSiteExpression,
+  withSiteDrawing,
 } from './string-annotations';
 import type { FormControl, FormInputMode, JsonSchema } from './types';
 import { variantLabels } from './variant-label';
@@ -110,7 +113,7 @@ function classifyEnum(
 }
 
 // anyOf/oneOf union normalization. The wrapper is the property site, so its
-// expression annotation is carried onto every member before the members classify.
+// drawing keywords are carried onto every member before the members classify.
 function classifyUnion(
   resolved: JsonSchema,
   members: readonly JsonSchema[],
@@ -120,10 +123,9 @@ function classifyUnion(
 ): ClassifiedField {
   const nonNull = members
     .filter((member) => !isNullSchema(resolveRef(member, root)))
-    .map((member) => withSiteExpression(member, resolved));
+    .map((member) => withSiteDrawing(schemaNode(member), resolved));
   const nullable = nonNull.length !== members.length;
-  const soleNonNull = nonNull[0];
-  if (soleNonNull === undefined) {
+  if (nonNull.length === 0) {
     // Every member is `null` — degenerate, but `null` is still valid, so edit
     // it as JSON (nullable) rather than dead-ending on a badge.
     return jsonFallback(
@@ -134,9 +136,6 @@ function classifyUnion(
       description,
       true,
     );
-  }
-  if (nonNull.length === 1) {
-    return classifySoleUnionMember(soleNonNull, resolved, root, nullable, title, description);
   }
   const discriminator = resolved.discriminator?.propertyName;
   const tags = nonNull.map((member) =>
@@ -157,54 +156,33 @@ function classifyUnion(
   };
 }
 
-// A null-union of exactly one non-null member: delegate to that member.
-function classifySoleUnionMember(
-  soleNonNull: JsonSchema,
+// A node that only wraps another schema: delegate to that schema. The wrapper is the
+// property site, so its words win, and its drawing keywords hold where that schema has none;
+// a union wraps one beside `null`.
+function classifyWrapper(
   resolved: JsonSchema,
+  wrapped: JsonSchema,
   root: JsonSchema,
-  nullable: boolean,
   title: string | undefined,
   description: string | undefined,
 ): ClassifiedField {
-  const inner = classifySchema(soleNonNull, root);
-  // Media annotations (`contentEncoding`/`contentMediaType`/`format: data-url`)
-  // that land on the OUTER null-union wrapper of an OPTIONAL field would
-  // otherwise be lost when delegating to the inner string member, silently
-  // degrading an optional upload field to a plain text box. Re-detect them on
-  // the wrapper and attach to the inner string model.
-  const model =
-    inner.model.kind === 'string'
-      ? { ...inner.model, media: inner.model.media ?? mediaUpload(resolved) }
-      : inner.model;
+  const inner = classifySchema(withSiteDrawing(schemaNode(wrapped), resolved), root);
+  const besideNull = (unionMembers(resolved) ?? []).length > 1;
   return {
-    model,
-    nullable: nullable || inner.nullable,
+    model: inner.model,
+    nullable: besideNull || inner.nullable,
     schema: inner.schema,
     title: title ?? inner.title,
     description: description ?? inner.description,
   };
 }
 
-// allOf: Pydantic wraps a single $ref this way; a multi-member intersection is
-// not a form-renderable construct.
+// An intersection of several schemas is not a form-renderable construct.
 function classifyAllOf(
   resolved: JsonSchema,
-  root: JsonSchema,
   title: string | undefined,
   description: string | undefined,
 ): ClassifiedField {
-  const allOf = resolved.allOf ?? [];
-  const soleAllOf = allOf[0];
-  if (allOf.length === 1 && soleAllOf !== undefined) {
-    const inner = classifySchema(soleAllOf, root);
-    return {
-      model: inner.model,
-      nullable: inner.nullable,
-      schema: inner.schema,
-      title: title ?? inner.title,
-      description: description ?? inner.description,
-    };
-  }
   // Whether the intersection accepts `null` is not statically decidable here
   // (it does iff EVERY member does), and the json escape hatch only enforces
   // what it KNOWS — so stay permissive like `jsonType: 'any'` itself and let
@@ -345,6 +323,14 @@ function classifyArray(
   };
 }
 
+/** The first example of a map's key schema, or `undefined` when it gives no string. */
+function keyExampleOf(resolved: JsonSchema): string | undefined {
+  const keys: unknown = resolved.propertyNames;
+  if (!isRecord(keys) || !Array.isArray(keys.examples)) return undefined;
+  const example: unknown = keys.examples[0];
+  return typeof example === 'string' ? example : undefined;
+}
+
 function classifyObject(
   resolved: JsonSchema,
   title: string | undefined,
@@ -363,7 +349,11 @@ function classifyObject(
     const additional: unknown = resolved.additionalProperties;
     if (typeof additional === 'object' && additional !== null) {
       return {
-        model: { kind: 'record', values: additional as JsonSchema },
+        model: {
+          kind: 'record',
+          values: additional as JsonSchema,
+          keyExample: keyExampleOf(resolved),
+        },
         nullable,
         schema: resolved,
         title,
@@ -494,21 +484,23 @@ function classifyTemplatedText(raw: JsonSchema, resolved: JsonSchema): Classifie
 /**
  * Classify a schema node (resolving `$ref` first). `wrapper` metadata (a
  * ref-site title/description) is threaded down so a `{ $ref, title }` or a
- * null-union wrapper keeps its property-level label. The `x-tai42-expression`
- * annotation beside a `$ref` is a property-site key that `$ref` resolution would
- * drop, so it is carried onto the resolved node; a referenced definition that
- * carries its own annotation keeps it.
+ * null-union wrapper keeps its property-level label. A drawing keyword beside a
+ * `$ref` is a property-site key that `$ref` resolution would drop, so it is carried
+ * onto the resolved node; a referenced definition that carries its own keeps it
+ * (see {@link withSiteDrawing}).
  */
 export function classifySchema(raw: JsonSchema, root: JsonSchema): ClassifiedField {
-  const resolved = withSiteExpression(resolveRef(raw, root), raw);
+  const resolved = withSiteDrawing(resolveRef(raw, root), raw);
   if (isTemplatedText(resolved)) return classifyTemplatedText(raw, resolved);
   const title = firstString(raw.title, resolved.title);
   const description = firstString(raw.description, resolved.description);
 
   if ('const' in resolved) return classifyConst(resolved, title, description);
   if (resolved.enum !== undefined) return classifyEnum(resolved, title, description);
+  const wrapped = wrappedSchema(resolved, root);
+  if (wrapped !== undefined) return classifyWrapper(resolved, wrapped, root, title, description);
   const members = unionMembers(resolved);
   if (members !== undefined) return classifyUnion(resolved, members, root, title, description);
-  if (resolved.allOf !== undefined) return classifyAllOf(resolved, root, title, description);
+  if (resolved.allOf !== undefined) return classifyAllOf(resolved, title, description);
   return classifyByType(resolved, root, title, description);
 }

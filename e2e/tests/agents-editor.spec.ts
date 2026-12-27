@@ -301,28 +301,31 @@ test.describe('', { tag: needs() }, () => {
       page.getByRole('group', { name: 'Installed skills' }).getByRole('option'),
     ).toHaveText(['notes-helper — Drafts notes from the open alerts.']);
     await expect(page.getByRole('group', { name: 'Your folders' }).getByRole('option')).toHaveText([
+      'guides',
       'guides/writing',
     ]);
     await page
       .getByRole('option', { name: 'notes-helper — Drafts notes from the open alerts.' })
       .click();
     await addSkill.click();
-    await page.getByRole('option', { name: 'guides/writing' }).click();
+    await page.getByRole('option', { name: 'guides/writing', exact: true }).click();
     await expect(skills.getByRole('list', { name: 'Skills' }).getByRole('listitem')).toHaveText([
       /^notes-helper\s*installed · v1\.2\.0/,
       /^writing\s*guides\/writing/,
     ]);
-    await expect(addSkill).toHaveText('Every skill and folder is added');
+    // The folder above the added one is still left to add.
+    await expect(addSkill).toHaveText('Add an installed skill or a folder from your storage…');
 
     const kindFolders = page.getByRole('region', { name: 'Kind folders' });
     const addFolder = kindFolders.getByRole('combobox', { name: 'Add a folder' });
     await expect(addFolder).toHaveText('Add a folder from your storage…');
     await addFolder.click();
     await expect(page.getByRole('group', { name: 'Your folders' }).getByRole('option')).toHaveText([
+      'guides',
       'guides/writing',
     ]);
     await expect(page.getByRole('group', { name: 'Installed skills' })).toHaveCount(0);
-    await page.getByRole('option', { name: 'guides/writing' }).click();
+    await page.getByRole('option', { name: 'guides/writing', exact: true }).click();
     await expect(
       kindFolders.getByRole('list', { name: 'Kind folders' }).getByRole('listitem'),
     ).toHaveText([/^writing\s*guides\/writing/]);

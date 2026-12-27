@@ -1,10 +1,10 @@
 /**
  * The shared env key/value row editor for the Environment tab and the profile
- * form: a headless {@link useEnvVarRows} hook owning the row + secret-mark state, and a
- * presentational {@link EnvVarRows} list. The caller divergences — read-only,
- * merge-vs-replace save, dirty signature, the secret predicate, and the
- * deployment-lock predicate — are injected
- * as props/callbacks; none is branched inside this module.
+ * form: a headless {@link useEnvVarRows} hook owning the rows, and a presentational
+ * {@link EnvVarRows} list. Being secret belongs to the row, so it follows the row through
+ * a rename. The caller divergences — read-only, merge-vs-replace save, and the
+ * deployment-lock predicate — are injected as props/callbacks; none is branched inside
+ * this module.
  */
 import {
   Badge,
@@ -17,7 +17,7 @@ import {
 import { type CSSProperties, type ReactNode, type Ref, useId, useRef, useState } from 'react';
 
 import { DeploymentRowNote, DeploymentSetBadge } from './deployment-lock';
-import { SECRET_MARKS_ENV_VAR } from './settings-secrets';
+import { type OwnedSecrets, SECRET_MARKS_ENV_VAR } from './settings-secrets';
 
 /** One editable environment variable, with a stable id so React keys survive edits. */
 export interface EnvVarRow {
@@ -29,6 +29,8 @@ export interface EnvVarRow {
    * for a row added in the editor.
    */
   readonly seededKey: string | null;
+  /** The row is secret by the operator's mark, or came from a key whose setting is secret. */
+  readonly secret: boolean;
 }
 
 /** The seed a row set is built from: an env map and the current user-marked keys. */
@@ -37,39 +39,64 @@ export interface EnvVarSeed {
   readonly secretKeys: readonly string[];
 }
 
-/** The row + secret-mark state and its mutators — the headless half of the editor. */
+/** The rows and their mutators — the headless half of the editor. */
 export interface EnvVarRowsState {
   readonly rows: EnvVarRow[];
-  readonly secretKeys: Set<string>;
-  readonly keys: string[];
   readonly hasBlankKey: boolean;
   readonly hasDuplicateKey: boolean;
   readonly addRow: () => void;
   readonly setKey: (id: string, key: string) => void;
   readonly setValue: (id: string, value: string) => void;
   readonly removeRow: (id: string) => void;
-  readonly toggleSecret: (key: string, next: boolean) => void;
+  readonly setSecret: (id: string, secret: boolean) => void;
   /** Re-seed the rows and marks from fresh server state (adjust-state-on-prop-change). */
   readonly reseed: (seed: EnvVarSeed) => void;
 }
 
-function rowsFromEnv(env: Record<string, string>, nextId: () => string): EnvVarRow[] {
+/** What a row says of its variable, whatever its identity in the editor. */
+type EnvVar = Pick<EnvVarRow, 'key' | 'value' | 'secret'>;
+
+function varsFromSeed({ env, secretKeys }: EnvVarSeed): EnvVar[] {
+  const marked = new Set(secretKeys);
   return Object.entries(env)
     .filter(([key]) => key !== SECRET_MARKS_ENV_VAR)
-    .map(([key, value]) => ({ id: nextId(), key, value, seededKey: key }));
+    .map(([key, value]) => ({ key, value, secret: marked.has(key) }));
+}
+
+function rowsFromSeed(seed: EnvVarSeed, nextId: () => string): EnvVarRow[] {
+  return varsFromSeed(seed).map((row) => ({ ...row, id: nextId(), seededKey: row.key }));
+}
+
+/** The secret marks a save stores: a key a settings class owns takes none, its class decides. */
+export function secretMarks(rows: readonly EnvVar[], ownedSecret: OwnedSecrets): string[] {
+  return rows
+    .filter((row) => row.secret && !ownedSecret.has(row.key))
+    .map((row) => row.key)
+    .sort();
+}
+
+/** What a save would store of the rows, as text: a draft is changed where it differs from its seed's. */
+export function rowsSignature(rows: readonly EnvVar[], ownedSecret: OwnedSecrets): string {
+  return JSON.stringify({
+    rows: rows.map((row) => [row.key, row.value]),
+    secrets: secretMarks(rows, ownedSecret),
+  });
+}
+
+/** The {@link rowsSignature} of the rows a seed gives. */
+export function seedSignature(seed: EnvVarSeed, ownedSecret: OwnedSecrets): string {
+  return rowsSignature(varsFromSeed(seed), ownedSecret);
 }
 
 /**
- * Own the env row + secret-mark state. Each added row takes a monotonic id from a
- * ref-backed counter (persisted across renders) so renaming a variable never
- * re-identifies its inputs; the marks var is managed through the toggles and is
- * never surfaced as a raw row.
+ * Own the env rows. Each added row takes a monotonic id from a ref-backed counter
+ * (persisted across renders) so renaming a variable never re-identifies its inputs; the
+ * marks var is managed through the toggles and is never surfaced as a raw row.
  */
-export function useEnvVarRows(seed: EnvVarSeed): EnvVarRowsState {
+export function useEnvVarRows(seed: EnvVarSeed, ownedSecret: OwnedSecrets): EnvVarRowsState {
   const idRef = useRef(0);
   const nextId = (): string => `env-var-row-${String(idRef.current++)}`;
-  const [rows, setRows] = useState<EnvVarRow[]>(() => rowsFromEnv(seed.env, nextId));
-  const [secretKeys, setSecretKeys] = useState<Set<string>>(() => new Set(seed.secretKeys));
+  const [rows, setRows] = useState<EnvVarRow[]>(() => rowsFromSeed(seed, nextId));
 
   const keys = rows.map((row) => row.key);
   const hasBlankKey = keys.some((key) => key.trim().length === 0);
@@ -77,15 +104,24 @@ export function useEnvVarRows(seed: EnvVarSeed): EnvVarRowsState {
 
   return {
     rows,
-    secretKeys,
-    keys,
     hasBlankKey,
     hasDuplicateKey,
     addRow: () => {
-      setRows((current) => [...current, { id: nextId(), key: '', value: '', seededKey: null }]);
+      setRows((current) => [
+        ...current,
+        { id: nextId(), key: '', value: '', seededKey: null, secret: false },
+      ]);
     },
     setKey: (id, key) => {
-      setRows((current) => current.map((row) => (row.id === id ? { ...row, key } : row)));
+      setRows((current) =>
+        current.map((row) => {
+          if (row.id !== id) return row;
+          // Only the key a row was seeded with hands it its setting's secrecy: a name typed
+          // through a secret setting's does not.
+          const secretBySetting = row.key === row.seededKey && ownedSecret.get(row.key) === true;
+          return { ...row, key, secret: row.secret || secretBySetting };
+        }),
+      );
     },
     setValue: (id, value) => {
       setRows((current) => current.map((row) => (row.id === id ? { ...row, value } : row)));
@@ -93,17 +129,11 @@ export function useEnvVarRows(seed: EnvVarSeed): EnvVarRowsState {
     removeRow: (id) => {
       setRows((current) => current.filter((row) => row.id !== id));
     },
-    toggleSecret: (key, next) => {
-      setSecretKeys((current) => {
-        const updated = new Set(current);
-        if (next) updated.add(key);
-        else updated.delete(key);
-        return updated;
-      });
+    setSecret: (id, secret) => {
+      setRows((current) => current.map((row) => (row.id === id ? { ...row, secret } : row)));
     },
     reseed: (next) => {
-      setRows(rowsFromEnv(next.env, nextId));
-      setSecretKeys(new Set(next.secretKeys));
+      setRows(rowsFromSeed(next, nextId));
     },
   };
 }
@@ -143,10 +173,8 @@ export interface EnvVarRowsProps {
   readonly readOnly: boolean;
   /** DOM-id prefix for a secret cell's reveal control. */
   readonly secretIdPrefix: string;
-  /** Whether a key is effectively secret — the caller's own predicate. */
-  readonly isSecret: (key: string) => boolean;
-  /** Whether a key is owned by a settings class (class-derived secret state). */
-  readonly isOwned: (key: string) => boolean;
+  /** The owned keys: one shows its class-derived secret state in place of the toggle. */
+  readonly ownedSecret: OwnedSecrets;
   /**
    * Whether the deployment's own environment sets a key. A row seeded with such a key is
    * locked (name and value not editable, a "Set by the deployment" badge with a note that
@@ -158,7 +186,7 @@ export interface EnvVarRowsProps {
   readonly onKeyChange: (id: string, key: string) => void;
   readonly onValueChange: (id: string, value: string) => void;
   readonly onRemove: (id: string) => void;
-  readonly onToggleSecret: (key: string, next: boolean) => void;
+  readonly onSecretChange: (id: string, secret: boolean) => void;
 }
 
 /**
@@ -172,23 +200,24 @@ function EnvVarRowItem({
   readOnly,
   secretIdPrefix,
   secret,
-  owned,
+  ownedAs,
   deploymentSet,
   onKeyChange,
   onValueChange,
   onRemove,
-  onToggleSecret,
+  onSecretChange,
   removeRef,
 }: {
   readonly row: EnvVarRow;
   readonly index: number;
   readonly secret: boolean;
-  readonly owned: boolean;
+  /** The secrecy of the setting that owns the key; `undefined` where none does. */
+  readonly ownedAs: boolean | undefined;
   readonly deploymentSet: boolean;
   readonly removeRef: Ref<HTMLButtonElement>;
 } & Pick<
   EnvVarRowsProps,
-  'readOnly' | 'secretIdPrefix' | 'onKeyChange' | 'onValueChange' | 'onRemove' | 'onToggleSecret'
+  'readOnly' | 'secretIdPrefix' | 'onKeyChange' | 'onValueChange' | 'onRemove' | 'onSecretChange'
 >): ReactNode {
   const locked = readOnly || deploymentSet;
   const lockId = useId();
@@ -238,9 +267,9 @@ function EnvVarRowItem({
           />
         )}
       </div>
-      {owned ? (
-        <Badge variant={secret ? 'warning' : 'neutral'}>
-          {secret ? 'secret (owned)' : 'owned'}
+      {ownedAs !== undefined ? (
+        <Badge variant={ownedAs ? 'warning' : 'neutral'}>
+          {ownedAs ? 'secret (owned)' : 'owned'}
         </Badge>
       ) : (
         <Checkbox
@@ -248,7 +277,7 @@ function EnvVarRowItem({
           checked={secret}
           disabled={readOnly || row.key.trim().length === 0}
           onCheckedChange={(next) => {
-            onToggleSecret(row.key, next);
+            onSecretChange(row.id, next);
           }}
         />
       )}
@@ -280,13 +309,12 @@ export function EnvVarRows({
   rows,
   readOnly,
   secretIdPrefix,
-  isSecret,
-  isOwned,
+  ownedSecret,
   isDeploymentSet,
   onKeyChange,
   onValueChange,
   onRemove,
-  onToggleSecret,
+  onSecretChange,
 }: EnvVarRowsProps): ReactNode {
   const focus = useFocusAfterRemove(rows.map((_, position) => position));
   return (
@@ -298,8 +326,8 @@ export function EnvVarRows({
           index={index}
           readOnly={readOnly}
           secretIdPrefix={secretIdPrefix}
-          secret={isSecret(row.key)}
-          owned={isOwned(row.key)}
+          secret={row.secret || ownedSecret.get(row.key) === true}
+          ownedAs={ownedSecret.get(row.key)}
           deploymentSet={row.seededKey !== null && isDeploymentSet(row.seededKey)}
           onKeyChange={onKeyChange}
           onValueChange={onValueChange}
@@ -307,7 +335,7 @@ export function EnvVarRows({
             focus.removed(index);
             onRemove(id);
           }}
-          onToggleSecret={onToggleSecret}
+          onSecretChange={onSecretChange}
           removeRef={focus.removeRef(index)}
         />
       ))}

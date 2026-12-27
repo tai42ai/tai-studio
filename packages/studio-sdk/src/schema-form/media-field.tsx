@@ -235,6 +235,7 @@ export function MediaField({
       <MediaPasteInput
         pasteId={pasteId}
         value={value}
+        mediaType={media.mediaType}
         maxBytes={maxBytes}
         uploadErrorId={uploadError === undefined ? undefined : uploadErrorId}
         onReject={setUploadError}
@@ -329,14 +330,16 @@ function AttachedPreview({
 }
 
 /**
- * The paste fallback: a text input that enforces the SAME effective byte cap the
- * picker does, measured on the pasted string's DECODED size. An over-cap paste is
+ * The paste fallback: a text input that enforces the SAME effective byte cap and
+ * declared type the picker does, the cap measured on the pasted string's DECODED size,
+ * the type read from a data URL that names one. An over-cap or mismatched paste is
  * rejected LOUDLY (`onReject`) and the field keeps its prior value; an accepted paste
  * clears any attachment and emits the new value (`onAccept`).
  */
 function MediaPasteInput({
   pasteId,
   value,
+  mediaType,
   maxBytes,
   uploadErrorId,
   onReject,
@@ -344,6 +347,7 @@ function MediaPasteInput({
 }: {
   pasteId: string;
   value: string;
+  mediaType: string | undefined;
   maxBytes: number;
   /** Set while an upload error stands, so the input points at it and reads invalid. */
   uploadErrorId: string | undefined;
@@ -368,6 +372,11 @@ function MediaPasteInput({
             onReject(overCapMessage('The pasted value', size, maxBytes));
             return;
           }
+          const mismatch = typeMismatch('The pasted value', namedDataUrlType(next), mediaType);
+          if (mismatch !== undefined) {
+            onReject(mismatch);
+            return;
+          }
           onAccept(next);
         }}
       />
@@ -375,7 +384,25 @@ function MediaPasteInput({
   );
 }
 
-/** Compare a file's MIME against a `contentMediaType` pattern (`image/*` etc.). */
+/**
+ * The MIME type a data URL names, or `''` for one that names none and for any other text.
+ * The type counts once its `;` or `,` closes it, so a URL can be typed by hand.
+ */
+function namedDataUrlType(value: string): string {
+  return /^data:([^;,]+)[;,]/i.exec(value)?.[1] ?? '';
+}
+
+/** The refusal of a value whose type `declared` does not take, or `undefined` when it does. */
+function typeMismatch(
+  subject: string,
+  type: string,
+  declared: string | undefined,
+): string | undefined {
+  if (declared === undefined || matchesMediaType(type, declared)) return undefined;
+  return `${subject} is ${type}, which does not match the required ${declared}.`;
+}
+
+/** Compare a MIME type against a `contentMediaType` pattern (`image/*` etc.), either part of it a wildcard. */
 function matchesMediaType(fileType: string, pattern: string): boolean {
   // An empty file type is genuinely unknown (jsdom / OS gaps) — the server still
   // validates, so we do not fabricate a mismatch here; only a KNOWN wrong type
@@ -383,7 +410,7 @@ function matchesMediaType(fileType: string, pattern: string): boolean {
   if (fileType === '') return true;
   const [patType, patSub] = pattern.toLowerCase().split('/');
   const [fileMain, fileSub] = fileType.toLowerCase().split('/');
-  if (patType !== fileMain) return false;
+  if (patType !== '*' && patType !== fileMain) return false;
   return patSub === '*' || patSub === fileSub;
 }
 
@@ -400,11 +427,8 @@ async function readMediaFile(
   if (file.size > maxBytes) {
     throw new Error(overCapMessage(`"${file.name}"`, file.size, maxBytes));
   }
-  if (media.mediaType !== undefined && !matchesMediaType(file.type, media.mediaType)) {
-    throw new Error(
-      `"${file.name}" is ${file.type === '' ? 'an unknown type' : file.type}, which does not match the required ${media.mediaType}.`,
-    );
-  }
+  const mismatch = typeMismatch(`"${file.name}"`, file.type, media.mediaType);
+  if (mismatch !== undefined) throw new Error(mismatch);
   const dataUrl = await readAsDataUrl(file);
   const comma = dataUrl.indexOf(',');
   if (comma < 0) {

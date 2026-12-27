@@ -20,9 +20,10 @@ export interface StorageUploadBody {
 /**
  * A possibly-nested storage id for a `{resource_id:path}` route parameter. Only a `.`
  * or `..` segment is refused here: the browser's URL parser removes those before the
- * request is sent, so `./x` would silently reach `x`. Every other spelling (`a//b`,
- * `x/`) is sent as typed, and the server refuses every non-canonical key, these
- * included, with the same words.
+ * request is sent, so `./x` would silently reach `x`. Every other spelling is sent as
+ * typed. An id with an empty segment (`a//b`) is refused by the access-control guard
+ * with its 403 for a signed-in caller, by the store with its 400 where access control
+ * is off; one with a slash at its end (`x/`) by the store with its 400.
  */
 function storagePath(id: string): string {
   if (id.split('/').some((segment) => segment === '.' || segment === '..')) {
@@ -41,7 +42,7 @@ export function storageClient(t: Transport) {
     // door answers a loud 501 when no provider is installed. Ids may be nested
     // paths: `storagePath` refuses a dot segment the browser would remove, and
     // `buildPath` encodes each part of the route's `{…:path}` parameter with the `/`
-    // separators preserved; the server refuses every other non-canonical key.
+    // separators preserved; the server refuses every other non-canonical id.
     getStorageInfo: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_storage.path, s.storageInfo, { signal }),
     listStorageResources: (signal?: AbortSignal) =>

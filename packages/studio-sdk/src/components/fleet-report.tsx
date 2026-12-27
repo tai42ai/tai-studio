@@ -30,6 +30,8 @@
  * A degraded panel lists a worker whose reload was refused at its epoch build apart from
  * the others: trying again may be refused the same way, so it is told to have the stored
  * config fixed first.
+ * A worker that left is listed apart too, outside the count of those that did not converge:
+ * it is gone, so there is nothing to do for it.
  *
  * Whatever the status, a `spanReleaseError` (the config store did not release its exclusive
  * write span after the persist) renders its own `role="alert"` panel with the store's
@@ -191,12 +193,40 @@ function FailureRow({ failure }: { readonly failure: FleetWorkerFailure }): Reac
   );
 }
 
+/** Failures that share one next step: what to do about them, then their rows. */
+function FailureGroup({
+  failures,
+  children,
+}: {
+  readonly failures: readonly FleetWorkerFailure[];
+  readonly children: ReactNode;
+}): ReactNode {
+  if (failures.length === 0) return null;
+  return (
+    <>
+      <p>{children}</p>
+      <ul className="tai-stack tai-stack-2">
+        {failures.map((failure) => (
+          <FailureRow key={failure.name} failure={failure} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** A count and its noun, agreeing: `worker(s)` is machine output. */
+function workerCount(count: number): string {
+  return `${String(count)} worker${count === 1 ? '' : 's'}`;
+}
+
 /**
  * The loud panel for a reachable bus whose named workers did not converge. A
  * warning, not a failure, so it takes the warning surface: a warn-toned headline
  * inside an error-toned panel would state two different severities. A worker whose
  * reload was refused at its epoch build is listed apart: the action that would converge
  * the others may be refused the same way on it, so its next step is fixing the config.
+ * A worker that left is listed apart too, outside the count of those to converge: it is
+ * gone, so it has no next step.
  */
 function DegradedReport({
   failures,
@@ -211,52 +241,38 @@ function DegradedReport({
   readonly remediation: string;
   readonly scope: string;
 }): ReactNode {
-  // A count and its noun agree. `worker(s)` is machine output at the one moment an
-  // operator is being told something went wrong, and a single unconverged worker
-  // is the commonest degraded fleet there is.
-  const count = failures.length;
-  const workers = `${String(count)} worker${count === 1 ? '' : 's'}`;
-  const retryable = failures.filter((failure) => !failure.withheld);
-  const withheld = failures.filter((failure) => failure.withheld);
+  const departed = failures.filter((failure) => failure.outcome === 'departed');
+  const present = failures.filter((failure) => failure.outcome !== 'departed');
+  const retryable = present.filter((failure) => !failure.withheld);
+  const withheld = present.filter((failure) => failure.withheld);
+  const headline =
+    present.length > 0
+      ? `${workerCount(present.length)} did not converge`
+      : `${workerCount(departed.length)} ${OUTCOME_LABEL.departed}`;
   return (
     <div role="alert" className="tai-warn-state tai-stack tai-stack-2">
       <strong className="tai-status tai-status-warn">
         <AlertTriangleIcon />
-        {savedFraming
-          ? `Change saved, but ${workers} did not converge`
-          : `${workers} did not converge`}
+        {savedFraming ? `Change saved, but ${headline}` : headline}
         <ReportScope scope={scope} />
       </strong>
-      {retryable.length > 0 ? (
-        <>
-          <p>
-            {`${retryable.length === 1 ? 'This worker' : 'These workers'} ${staleness} — ` +
-              remediation +
-              ` to converge ${retryable.length === 1 ? 'it' : 'them'}.`}
-          </p>
-          <ul className="tai-stack tai-stack-2">
-            {retryable.map((failure) => (
-              <FailureRow key={failure.name} failure={failure} />
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {withheld.length > 0 ? (
-        <>
-          <p>
-            {withheld.length === 1
-              ? 'The stored configuration did not build on this worker, so it keeps running its current configuration.'
-              : 'The stored configuration did not build on these workers, so they keep running their current configuration.'}{' '}
-            Trying again may be refused the same way: first fix the stored configuration, or the
-            cause the build error names.
-          </p>
-          <ul className="tai-stack tai-stack-2">
-            {withheld.map((failure) => (
-              <FailureRow key={failure.name} failure={failure} />
-            ))}
-          </ul>
-        </>
-      ) : null}
+      <FailureGroup failures={retryable}>
+        {`${retryable.length === 1 ? 'This worker' : 'These workers'} ${staleness} — ` +
+          remediation +
+          ` to converge ${retryable.length === 1 ? 'it' : 'them'}.`}
+      </FailureGroup>
+      <FailureGroup failures={withheld}>
+        {withheld.length === 1
+          ? 'The stored configuration did not build on this worker, so it keeps running its current configuration.'
+          : 'The stored configuration did not build on these workers, so they keep running their current configuration.'}{' '}
+        Trying again may be refused the same way: first fix the stored configuration, or the cause
+        the build error names.
+      </FailureGroup>
+      <FailureGroup failures={departed}>
+        {departed.length === 1
+          ? 'This worker is gone, so there is nothing to do for it.'
+          : 'These workers are gone, so there is nothing to do for them.'}
+      </FailureGroup>
     </div>
   );
 }

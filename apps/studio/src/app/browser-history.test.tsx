@@ -2,13 +2,22 @@
  * The shell over a real browser history, which joins the updates of one tick into one entry:
  * each navigation a page makes is still its own step of Back.
  */
+import {
+  DirtyGuardBoundary,
+  type PluginContext,
+  STUDIO_PLUGIN_API_VERSION,
+  useRegisterDirty,
+} from '@tai42/studio-sdk';
+import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
 import { goBack } from '@tai42/test-support';
+import { createBrowserHistory } from '@tanstack/react-router';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { address, installServer, renderInBrowser, server } from './test-harness';
+import { address, installServer, renderInBrowser, renderStudio, server } from './test-harness';
 
 installServer();
 
@@ -115,5 +124,105 @@ describe('two navigations of one tick', () => {
     await goBack();
     expect(address()).toBe('/plugins/acme/reports');
     expect(window.history.state).toMatchObject({ studioPluginEntryState: { acme: { row: 4 } } });
+  });
+});
+
+describe('Back on an edited form', () => {
+  function NoteForm() {
+    const [note, setNote] = useState('');
+    useRegisterDirty(note !== '');
+    return (
+      <input
+        aria-label="Note"
+        value={note}
+        onChange={(event) => {
+          setNote(event.target.value);
+        }}
+      />
+    );
+  }
+
+  /**
+   * The form over a real browser history, one page behind it, with "draft" typed into it, and
+   * every path the router is told of from then on.
+   */
+  async function editTheForm(): Promise<{ field: HTMLElement; told: string[] }> {
+    __resetContributions();
+    __resetPluginHostState();
+    server.use(
+      http.get('*/api/plugins', () =>
+        HttpResponse.json({
+          data: [
+            {
+              name: 'acme',
+              version: '1.0.0',
+              api_version: STUDIO_PLUGIN_API_VERSION,
+              mounts: {},
+              entry: 'index.js',
+              integrity: { 'index.js': 'sha384-abc' },
+              contributions: { tool_panels: {}, pages: ['note'], settings_tabs: [] },
+            },
+          ],
+        }),
+      ),
+    );
+    const register = (ctx: PluginContext): void => {
+      ctx.registerPage({
+        path: 'note',
+        title: 'Note',
+        component: () => (
+          <DirtyGuardBoundary>
+            <NoteForm />
+          </DirtyGuardBoundary>
+        ),
+      });
+    };
+    for (const entry of ['/interactions', '/plugins/acme/note']) {
+      window.history.pushState({}, '', entry);
+    }
+    const history = createBrowserHistory();
+    onTestFinished(() => {
+      history.destroy();
+    });
+    renderStudio({
+      history,
+      sessionKey: 'k-browser',
+      importModule: () => Promise.resolve({ register }),
+    });
+    const field = await screen.findByLabelText('Note');
+    await userEvent.type(field, 'draft');
+    const told: string[] = [];
+    history.subscribe(({ location }) => told.push(location.pathname));
+    return { field, told };
+  }
+
+  it('asks first, and keeps the form with its edits through the question and a Cancel', async () => {
+    const { field, told } = await editTheForm();
+    await goBack();
+    // A browser lets the router act on a move before the next listener runs, which jsdom does
+    // not: the form stays there only if the router is never told of the other page.
+    expect(told).not.toContain('/interactions');
+    expect(await screen.findByText('Discard unsaved changes?')).toBeVisible();
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveValue('draft');
+    expect(address()).toBe('/plugins/acme/note');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Discard unsaved changes?')).toBeNull();
+    expect(field).toBeInTheDocument();
+    expect(field).toHaveValue('draft');
+    expect(told).not.toContain('/interactions');
+  });
+
+  it('leaves for the page the Back led to once the edits are discarded', async () => {
+    const { field } = await editTheForm();
+    await goBack();
+    await goBack();
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => {
+      expect(address()).toBe('/interactions');
+    });
+    expect(await screen.findByText('No pending questions')).toBeVisible();
+    expect(field).not.toBeInTheDocument();
   });
 });

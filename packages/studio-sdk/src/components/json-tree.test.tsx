@@ -235,7 +235,7 @@ describe('JsonTree', () => {
         for (let i = 0; i < 14; i += 1) data[`f${String(i)}`] = filler();
         data.big = Array.from({ length: 100 }, (_, index) => `big-${String(index)}`);
         data.small = { small_marker: 'small-here' };
-        render(<JsonTree data={data} label="Body" />);
+        render(<JsonTree data={data} defaultExpanded={false} label="Body" />);
 
         await user.click(screen.getByRole('button', { name: 'Expand all' }));
 
@@ -258,7 +258,7 @@ describe('JsonTree', () => {
         const rows: Record<string, unknown> = {};
         for (let i = 0; i < 40; i += 1)
           rows[`row${String(i)}`] = Array.from({ length: 100 }, (_, index) => index);
-        const { container } = render(<JsonTree data={rows} label="Body" />);
+        const { container } = render(<JsonTree data={rows} defaultExpanded={false} label="Body" />);
 
         await user.click(screen.getByRole('button', { name: 'Expand all' }));
 
@@ -289,6 +289,67 @@ describe('JsonTree', () => {
       },
       HEAVY_EXPAND_TIMEOUT_MS,
     );
+
+    describe('a node that stood open before expand-all', () => {
+      const records = (count: number): unknown[] =>
+        Array.from({ length: count }, (_, index) => ({
+          name: `r${String(index)}`,
+          ...Object.fromEntries(
+            Array.from({ length: 19 }, (__, field) => [`f${String(field)}`, index]),
+          ),
+        }));
+      const openCount = (container: HTMLElement): number =>
+        container.querySelectorAll('details[open]').length;
+
+      it(
+        'stays open past the node limit when the default opened it',
+        async () => {
+          const user = userEvent.setup();
+          const { container } = render(<JsonTree data={records(100)} label="Body" />);
+          expect(openCount(container)).toBe(101);
+          await user.click(screen.getByRole('button', { name: 'Expand all' }));
+          expect(openCount(container)).toBeGreaterThanOrEqual(101);
+          expect(screen.getByText('"r99"')).toBeInTheDocument();
+        },
+        HEAVY_EXPAND_TIMEOUT_MS,
+      );
+
+      it('stays open past the depth limit when the reader opened it, and closes under collapse-all', async () => {
+        const user = userEvent.setup();
+        render(<JsonTree data={nest(0, 6)} label="Body" />);
+        for (const key of ['k1', 'k2', 'k3', 'k4', 'k5']) {
+          await user.click(screen.getByText(`${key}:`));
+        }
+        expect(screen.getByText('"deep"')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Expand all' }));
+        expect(screen.getByText('"deep"')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Collapse all' }));
+        await user.click(screen.getByRole('button', { name: 'Expand all' }));
+        expect(screen.getByText('k5:')).toBeInTheDocument();
+        expect(screen.queryByText('"deep"')).not.toBeInTheDocument();
+      });
+    });
+
+    describe('unusual keys', () => {
+      it.each([
+        ['empty', ''],
+        ['half a surrogate pair', '\ud83d'],
+      ])('draws, closes and opens a node whose key is %s', async (_kind, key) => {
+        const user = userEvent.setup();
+        const { container } = render(
+          <JsonTree data={{ [key]: { x: 'in' }, other: { y: 'out' } }} label="Body" />,
+        );
+        const node = container.querySelectorAll('details')[1];
+        const summary = node?.querySelector('summary');
+        if (node === undefined || !summary) throw new Error('expected a nested disclosure');
+        expect(screen.getByText('"in"')).toBeInTheDocument();
+        await user.click(summary);
+        expect(screen.queryByText('"in"')).not.toBeInTheDocument();
+        expect(screen.getByText('"out"')).toBeInTheDocument();
+        await user.click(summary);
+        expect(screen.getByText('"in"')).toBeInTheDocument();
+      });
+    });
 
     it('materializes only the visible window of a large object, never every value', () => {
       const width = 150;

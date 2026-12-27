@@ -13,7 +13,12 @@
 import { type ReactNode, useMemo } from 'react';
 
 import { CodeBlock } from './code-block';
-import { type HeadingLevel, type MarkdownBlock, parseMarkdown } from './markdown-blocks';
+import {
+  type HeadingLevel,
+  type MarkdownBlock,
+  parseMarkdown,
+  readItemCode,
+} from './markdown-blocks';
 import { renderInline } from './markdown-inline';
 
 export type { HeadingLevel, MarkdownBlock } from './markdown-blocks';
@@ -50,7 +55,12 @@ function renderBlock(block: MarkdownBlock, key: string): ReactNode {
     case 'list': {
       const items = block.items.map((item, index) => {
         const itemKey = `${key}-${String(index)}`;
-        return <li key={itemKey}>{renderInline(item, itemKey)}</li>;
+        const code = readItemCode(item);
+        return (
+          <li key={itemKey}>
+            {code === null ? renderInline(item, itemKey) : renderBlock(code, itemKey)}
+          </li>
+        );
       });
       if (block.ordered) {
         // A list that starts at 1 needs no `start`; any other first number is carried

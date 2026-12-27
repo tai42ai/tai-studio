@@ -8,6 +8,8 @@
  * with the tool-extensions editor.)
  */
 
+import { inexactNumberError } from '@tai42/studio-sdk';
+
 /** The parsed JSON object, or a loud error message. An empty textarea is `{}`. */
 export function parseJsonObject(
   text: string,
@@ -23,6 +25,8 @@ export function parseJsonObject(
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { error: 'Fixed kwargs must be a JSON object.' };
   }
+  const inexact = inexactNumberError(trimmed);
+  if (inexact !== undefined) return { error: inexact };
   return { value: parsed as Record<string, unknown> };
 }
 

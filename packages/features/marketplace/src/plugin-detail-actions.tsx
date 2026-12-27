@@ -17,6 +17,7 @@ import {
 import type { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { MisfitReason, versionNotes } from './installed-views';
 import type { ActiveAction } from './plugin-detail-data';
 
 export const UPDATE_NO_GRANT =
@@ -88,7 +89,7 @@ function InstallActions({
   );
 }
 
-/** An installed plugin: its version and update badges, Update and Uninstall. */
+/** An installed plugin: its version and what is to be said of it, Update and Uninstall. */
 function InstalledActions({
   installed,
   storeRefusalMessage,
@@ -100,8 +101,7 @@ function InstalledActions({
 }): ReactNode {
   const canUpdate = useCanWrite(apiRoutes.post_api_marketplace_update.path);
   const canUninstall = useCanWrite(apiRoutes.post_api_marketplace_uninstall.path);
-  const updateOffered =
-    !installed.missing_upstream && installed.update_available && installed.latest !== null;
+  const updateOffered = !installed.missing_upstream && installed.update_available;
   const noGrant: string[] = [];
   if (updateOffered && !canUpdate) noGrant.push(UPDATE_NO_GRANT);
   if (!canUninstall) noGrant.push(UNINSTALL_NO_GRANT);
@@ -110,23 +110,17 @@ function InstalledActions({
     <Card>
       <div className="tai-row">
         <Badge variant="success">Installed v{installed.version}</Badge>
-        {installed.missing_upstream ? (
-          <Badge>Not in the registry</Badge>
-        ) : updateOffered ? (
-          <>
-            <Badge variant="warning">Update available: v{installed.latest}</Badge>
-            {canUpdate ? (
-              <Button
-                variant="primary"
-                disabled={storeRefusalMessage !== null}
-                onClick={() => {
-                  onOpen('update');
-                }}
-              >
-                Update
-              </Button>
-            ) : null}
-          </>
+        {versionNotes(installed)}
+        {updateOffered && canUpdate ? (
+          <Button
+            variant="primary"
+            disabled={storeRefusalMessage !== null}
+            onClick={() => {
+              onOpen('update');
+            }}
+          >
+            Update
+          </Button>
         ) : null}
         {canUninstall ? (
           <Button
@@ -139,6 +133,7 @@ function InstalledActions({
           </Button>
         ) : null}
       </div>
+      <MisfitReason row={installed} />
       <ActionNotes
         noGrant={noGrant}
         anyButton={(updateOffered && canUpdate) || canUninstall}

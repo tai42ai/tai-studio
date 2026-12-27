@@ -124,7 +124,7 @@ export function AddScheduleDialog({
   return (
     <Dialog
       title="Add schedule"
-      description="Create a new scheduled task."
+      description="Create a scheduled task. A name already in use replaces that schedule."
       refreshNoun="this form"
       refreshReads={[...tools.reads, ...bindingReads, subject.targets]}
       open

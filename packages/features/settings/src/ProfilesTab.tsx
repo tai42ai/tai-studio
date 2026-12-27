@@ -36,7 +36,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { settingsProfilesKey, settingsSchemaKey } from './keys';
 import { type OpenDialog, ProfileDialogHost } from './ProfileDialogHost';
 import { ProfilesTable } from './ProfilesTable';
-import { ownedSecretMap } from './settings-secrets';
+import { ownedSecretMap, type OwnedSecrets } from './settings-secrets';
 
 const stackStyle: CSSProperties = {
   display: 'flex',
@@ -105,7 +105,7 @@ export function ProfilesTab({ readOnly, lineEnds }: ProfilesTabProps): ReactNode
     return <Spinner label="Loading profiles" />;
   }
 
-  const ownedSecret: ReadonlyMap<string, boolean> =
+  const ownedSecret: OwnedSecrets =
     schemaQuery.data !== undefined ? ownedSecretMap(schemaQuery.data) : new Map();
   // The server lists only user profiles; a reserved one (`@previous`) is driven by the
   // dedicated Revert button.

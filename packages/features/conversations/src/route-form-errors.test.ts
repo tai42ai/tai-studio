@@ -1,8 +1,9 @@
 /**
  * Pure-unit coverage of the route form's in-form errors: the required-field blank checks
  * scoped to the selected variants, and the document-constraint errors with their field
- * display text (an optional text field left blank carrying none).
+ * display text (a blank callback URL carrying none).
  */
+import type { SchemaFormErrors } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { requiredFieldErrors, routeFormErrors } from './route-form-errors';
@@ -112,21 +113,23 @@ describe('routeFormErrors', () => {
     expect(withChannel('whatsapp')).toBeUndefined();
   });
 
-  it('shows a reply text bound as its field text and accepts a blank reply', () => {
-    const withReply = (member: string, text: string): string | undefined =>
+  it('shows a reply text out of its bounds, a blank one included, as its field text', () => {
+    const replyErrors = (texts: Record<string, string>): SchemaFormErrors =>
       routeFormErrors(
         routeFormSchema(),
-        { ...apiRoute('https://sink.example/cb'), reply_texts: { [member]: text } },
+        { ...apiRoute('https://sink.example/cb'), reply_texts: { error: texts } },
         false,
-      )[`reply_texts.${member}`];
-    expect(withReply('error', 'x'.repeat(2001))).toBe(
-      'Enter the reply text (up to 2,000 characters).',
-    );
-    expect(withReply('pairing_code', 'x'.repeat(2001))).toBe(
-      'Enter the reply text (up to 2,000 characters).',
-    );
-    expect(withReply('error', '   ')).toBeUndefined();
-    expect(withReply('slow_down', 'One moment.')).toBeUndefined();
+      );
+    const refused = 'Enter the reply text (up to 2,000 characters).';
+    expect(replyErrors({ en: 'x'.repeat(2001), de: 'Moment.' })).toEqual({
+      'reply_texts.error.en': refused,
+    });
+    expect(replyErrors({ en: 'One moment.', de: '   ', fr: '' })).toEqual({
+      'reply_texts.error.de': refused,
+      'reply_texts.error.fr': refused,
+    });
+    expect(replyErrors({ en: 'One moment.', de: 'Moment.' })).toEqual({});
+    expect(replyErrors({})).toEqual({});
   });
 
   it('reads the route-name slug and the door rules from the contract document', () => {

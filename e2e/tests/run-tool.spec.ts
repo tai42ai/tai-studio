@@ -224,8 +224,8 @@ test.describe('', { tag: needs() }, () => {
    * A `to="caller"` async ask needs a resuming driver bound, so these drive the reference
    * plugin's `parking_ask` — it binds its resume continuation and asks the caller — and read
    * back the REAL caller-asks envelope the run-tool door returns: the asks list (its prompt +
-   * copyable id), the bounded truncated many-ask layout with keyboard reach, and a user-only
-   * park's "no open asks" note.
+   * copyable id), the bounded truncated many-ask layout with keyboard reach, and the note
+   * of a park with no question for the caller.
    */
 
   /** Seed a tool conversation route so the run panel's Subject target select offers a target. */
@@ -283,7 +283,7 @@ test.describe('', { tag: needs() }, () => {
     '',
     { tag: needs('kind:interactions', 'kind:studio_plugins:reference_plugin', 'mutable') },
     () => {
-      test('a run that parks only a user ask shows the read-only "no open asks" note', async ({
+      test('a run that parks only a user ask shows the note that names Interactions', async ({
         page,
       }) => {
         await seedCredential(page);
@@ -292,14 +292,14 @@ test.describe('', { tag: needs() }, () => {
         await page.goto('/tools?tool=parking_ask');
         await page.getByLabel(/^prompt$/i).fill(prompt);
         // Addressed to the user, not the caller: the run parks with no caller ask for the
-        // panel to list, so it shows the empty note rather than an asks list.
+        // panel to list, so it shows the note rather than an asks list.
         await page.getByLabel(/^to$/i).fill('user');
         await page.getByRole('button', { name: 'Run', exact: true }).click();
 
         const interactionId = await findInteractionId(page, prompt);
         try {
           await expect(page.getByTestId('run-parked-note')).toHaveText(
-            'This run parked with no open asks.',
+            'This run is waiting. It has no question for its caller to answer here. If it asked a person a question, that question is answered in Interactions.',
             { timeout: 15_000 },
           );
           await expect(page.getByTestId('asks-list')).toHaveCount(0);

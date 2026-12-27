@@ -10,8 +10,9 @@
  * its message, in a warning under the export controls.
  *
  * Import: pick a file, parse it (loud on malformed JSON / wrong shape), choose
- * which of its sections to restore, then import. The per-section report
- * (created / updated / skipped / errors) renders in a table with error rows
+ * which of its sections to restore and whether a record already here is kept (chosen
+ * at first) or overwritten, then import. The per-section report
+ * (created / updated / skipped / errors / notes) renders in a table with error rows
  * highlighted; `ok: false` raises a loud failure banner. The import is the page's
  * (`useBackupImport`): its dialog holds the page while it runs and shows the API keys an
  * `access_control` restore minted, and its report outlives a tab switch.
@@ -31,7 +32,6 @@ import {
   AlertTriangleIcon,
   Button,
   Card,
-  Checkbox,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -51,9 +51,11 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 
-import { checklistStyle, headingStyle, noteStyle } from './backup-styles';
+import { headingStyle, noteStyle } from './backup-styles';
 import { ExportCard, ExportSectionList } from './BackupExportCard';
+import { BackupRestoreForm, type PickedBackup } from './BackupRestoreForm';
 import { backupSectionsKey } from './keys';
+import { skippedCount } from './skipped-count';
 import type { BackupImport } from './use-backup-import';
 
 const stackStyle: CSSProperties = {
@@ -62,8 +64,8 @@ const stackStyle: CSSProperties = {
   gap: 'var(--tai-space-4)',
 };
 
-// A destructive-action surface: a restore overwrites live config, so it wears the
-// design system's error ground — err-tint, err-text ink, and the
+// A destructive-action surface: a restore changes live config and cannot be undone, so it
+// wears the design system's error ground — err-tint, err-text ink, and the
 // alert-triangle mark carrying the severity alongside the colour (never colour
 // alone). Shared by the top-of-import danger-zone note and the failure banner.
 const dangerPanelStyle: CSSProperties = {
@@ -84,14 +86,31 @@ const failureBannerStyle: CSSProperties = {
   fontWeight: 600,
 };
 
-const errorListStyle: CSSProperties = {
+const reportListStyle: CSSProperties = {
   margin: 0,
   paddingLeft: 'var(--tai-space-4)',
-  color: 'var(--tai-color-err-text)',
   fontSize: 'var(--tai-text-sm)',
 };
 
 // -- import ------------------------------------------------------------------
+
+/** One cell of a section's lines, a line per item, or a dash where it has none. */
+function ReportLines({
+  lines,
+  color,
+}: {
+  readonly lines: readonly string[];
+  readonly color?: string;
+}): ReactNode {
+  if (lines.length === 0) return <span style={{ color: 'var(--tai-color-text-muted)' }}>—</span>;
+  return (
+    <ul style={{ ...reportListStyle, color }}>
+      {lines.map((line, index) => (
+        <li key={index}>{line}</li>
+      ))}
+    </ul>
+  );
+}
 
 function ImportReportTable({ report }: { readonly report: BackupImportReport }): ReactNode {
   const entries = Object.entries(report.sections);
@@ -123,6 +142,7 @@ function ImportReportTable({ report }: { readonly report: BackupImportReport }):
               <TH numeric>Updated</TH>
               <TH numeric>Skipped</TH>
               <TH>Errors</TH>
+              <TH>Notes</TH>
             </TR>
           </THead>
           <TBody>
@@ -137,17 +157,12 @@ function ImportReportTable({ report }: { readonly report: BackupImportReport }):
                   <TD className="tai-mono">{name}</TD>
                   <TD numeric>{section.created}</TD>
                   <TD numeric>{section.updated}</TD>
-                  <TD numeric>{section.skipped}</TD>
+                  <TD numeric>{skippedCount(section)}</TD>
                   <TD>
-                    {hasErrors ? (
-                      <ul style={errorListStyle}>
-                        {section.errors.map((error, index) => (
-                          <li key={index}>{error}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span style={{ color: 'var(--tai-color-text-muted)' }}>—</span>
-                    )}
+                    <ReportLines lines={section.errors} color="var(--tai-color-err-text)" />
+                  </TD>
+                  <TD>
+                    <ReportLines lines={section.notes} />
                   </TD>
                 </TR>
               );
@@ -179,9 +194,8 @@ function ImportCard({
   readonly backupImport: BackupImport;
 }): ReactNode {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [document_, setDocument_] = useState<unknown>(null);
-  const [docSections, setDocSections] = useState<string[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // `pick` counts the picked files: each starts its own form.
+  const [picked, setPicked] = useState<(PickedBackup & { readonly pick: number }) | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
 
   const onFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -197,34 +211,23 @@ function ImportCard({
           raw = JSON.parse(text);
         } catch {
           setParseError('The selected file is not valid JSON.');
-          setDocument_(null);
+          setPicked(null);
           return;
         }
         const parsed = schemas.backupDocument.safeParse(raw);
         if (!parsed.success) {
           setParseError('The selected file is not a valid backup document.');
-          setDocument_(null);
+          setPicked(null);
           return;
         }
-        const names = Object.keys(parsed.data.sections);
-        setDocument_(raw);
-        setDocSections(names);
-        setSelected(new Set(names));
+        const sections = Object.keys(parsed.data.sections);
+        setPicked((last) => ({ document: raw, sections, pick: (last?.pick ?? 0) + 1 }));
       },
       (error: unknown) => {
         setParseError(errorMessage(error));
-        setDocument_(null);
+        setPicked(null);
       },
     );
-  };
-
-  const toggle = (name: string, next: boolean): void => {
-    setSelected((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(name);
-      else updated.delete(name);
-      return updated;
-    });
   };
 
   return (
@@ -241,14 +244,15 @@ function ImportCard({
         </p>
       ) : (
         <>
-          {/* A restore is destructive — it overwrites live deployment config — so the
+          {/* A restore changes live deployment config and cannot be undone, so the
               whole import surface is fronted by the danger ground: the alert mark plus
               err-text on the err-tint, and the restore action itself is a danger button. */}
           <p style={dangerPanelStyle}>
             <AlertTriangleIcon />
             <span>
-              Restoring a backup overwrites this deployment&rsquo;s configuration for the selected
-              sections and cannot be undone.
+              A restore changes this deployment&rsquo;s configuration and cannot be undone. The
+              manifest and the environment values in a backup are applied whichever way you choose
+              below.
             </span>
           </p>
           <input
@@ -274,32 +278,8 @@ function ImportCard({
             </div>
           ) : null}
 
-          {document_ !== null ? (
-            <div style={{ marginTop: 'var(--tai-space-4)' }}>
-              <h4 style={headingStyle}>Sections to restore</h4>
-              <div style={checklistStyle}>
-                {docSections.map((name) => (
-                  <Checkbox
-                    key={name}
-                    label={name}
-                    checked={selected.has(name)}
-                    onCheckedChange={(next) => {
-                      toggle(name, next);
-                    }}
-                  />
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant="danger"
-                disabled={selected.size === 0}
-                onClick={() => {
-                  backupImport.mutate({ document: document_, sections: [...selected] });
-                }}
-              >
-                Import selected
-              </Button>
-            </div>
+          {picked !== null ? (
+            <BackupRestoreForm key={picked.pick} backup={picked} backupImport={backupImport} />
           ) : null}
           {backupImport.isError ? (
             <div style={{ marginTop: 'var(--tai-space-3)' }}>

@@ -1,24 +1,28 @@
 /**
  * The union field renderer: a variant picker plus the active variant's fields.
- * An object variant renders its properties inline (skipping the discriminator
- * tag, which the picker owns), with the variant's required fields carrying the
+ * An object variant renders its properties inline (skipping a discriminator tag
+ * the variant fixes to one value, which the picker sets), with the variant's required fields carrying the
  * design system's required marker; a scalar/enum variant renders as a single
  * nested {@link FieldNode}. Selecting a variant seeds a concrete value for it,
  * preserving the fields the outgoing value shares with the new variant (see
  * {@link switchVariantValue}).
+ *
+ * The variant picked or edited stays shown until another owner sets the value: the
+ * value alone may not tell it, as while it is cleared or holds no tag yet.
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Field } from '../components/field';
 import { Select } from '../components/select';
-import { isRecord } from '../guards';
+import { isRecord, ownValue } from '../guards';
 import { classifySchema } from './classify';
 import { skeletonValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import type { FieldModel, UnionVariant } from './field-model';
 import { FieldNode } from './field-node';
+import { useNewestValue } from './newest-value';
 import { ObjectFields } from './object-fields';
-import { resolveRef } from './resolve';
+import { allowedValues, fixedValue, isAllowed, propertyValues, resolveRef } from './resolve';
 import { useSeedingAction } from './seeding-action';
 import { groupClass } from './styles';
 import type { JsonSchema, SchemaFormErrors } from './types';
@@ -34,10 +38,7 @@ import { activeVariantIndex } from './union';
 function seedVariantValue(schema: JsonSchema, root: JsonSchema): unknown {
   const seeded = skeletonValueForSchema(schema, root);
   if (seeded !== undefined) return seeded;
-  const resolved = resolveRef(schema, root);
-  if (resolved.const !== undefined) return resolved.const;
-  if (resolved.enum !== undefined && resolved.enum.length > 0) return resolved.enum[0];
-  return undefined;
+  return allowedValues(schema, root)?.[0];
 }
 
 /**
@@ -46,11 +47,11 @@ function seedVariantValue(schema: JsonSchema, root: JsonSchema): unknown {
  * of the current value whose NAME exists in the target variant's properties is
  * carried over wholesale — the merge happens at the top level only, each carried
  * field keeping its nested contents as-is — so fields both variants share are
- * never silently discarded. Only fields absent from the current value keep
- * their freshly minted seed. The discriminator tag is never carried: it always
- * comes from the target's seed (the old tag would re-select the old variant).
- * A non-object side (scalar variant, or a non-object current value) has no
- * fields to carry, so it reseeds wholesale.
+ * never silently discarded. A field absent from the current value keeps its freshly minted
+ * seed. So does the tag, and a field whose held value the target does not allow (carried
+ * over, the old variant's tag would re-select the old variant), unless the target fixes
+ * the field to one value: then it takes that value. A target that is no object has no
+ * fields to carry, so it is seeded wholesale.
  */
 function switchVariantValue(
   current: unknown,
@@ -59,15 +60,25 @@ function switchVariantValue(
   root: JsonSchema,
 ): unknown {
   const seeded = seedVariantValue(target.schema, root);
-  if (!isRecord(current) || !isRecord(seeded)) return seeded;
   const { model } = classifySchema(target.schema, root);
-  if (model.kind !== 'object') return seeded;
-  const targetNames = new Set(model.properties.map(([name]) => name));
-  const carried = Object.entries(current).filter(
-    ([name]) => name !== discriminator && targetNames.has(name),
-  );
+  if (model.kind !== 'object' || !isRecord(seeded)) return seeded;
+  const held = isRecord(current) ? current : {};
+  const entries = Object.entries(seeded);
+  const names = new Set(model.properties.map(([name]) => name));
+  if (discriminator !== undefined) names.add(discriminator);
+  for (const name of names) {
+    const isTag = name === discriminator;
+    if (!isTag && !Object.hasOwn(held, name)) continue;
+    const allowed = propertyValues(target.schema, name, root);
+    if (!isTag && (allowed === undefined || isAllowed(allowed, held[name]))) {
+      entries.push([name, held[name]]);
+      continue;
+    }
+    const fixed = fixedValue(allowed ?? []);
+    if (fixed !== undefined) entries.push([name, fixed]);
+  }
   // Built from entries so every property name, `__proto__` included, lands as an own key.
-  return Object.fromEntries([...Object.entries(seeded), ...carried]);
+  return Object.fromEntries(entries);
 }
 
 /** Title-case a property name: `kind` → "Kind", `content_type` → "Content Type". */
@@ -93,13 +104,45 @@ function pickerLabel(
 ): string {
   if (discriminator === undefined) return 'Variant';
   for (const variant of variants) {
-    const property = resolveRef(variant.schema, root).properties?.[discriminator];
+    const { model } = classifySchema(variant.schema, root);
+    const property = model.kind === 'object' ? ownValue(model.shape, discriminator) : undefined;
     if (property === undefined) continue;
     const title = property.title ?? resolveRef(property, root).title;
     if (typeof title === 'string' && title.length > 0) return title;
   }
   const cased = titleCaseName(discriminator);
   return cased.length > 0 ? cased : 'Variant';
+}
+
+interface ShownVariant {
+  /** The index of the variant to show, or `-1` for none. */
+  readonly index: number;
+  /** Hand up a value of the variant at `index`, which stays shown. */
+  readonly emit: (index: number, next: unknown) => void;
+}
+
+/** The variant on the screen: the one last picked or edited here, else the one `value` is in. */
+function useShownVariant(
+  model: Extract<FieldModel, { kind: 'union' }>,
+  root: JsonSchema,
+  value: unknown,
+  onChange: (value: unknown) => void,
+): ShownVariant {
+  const { members, variants, discriminator } = model;
+  const newest = useNewestValue(value, onChange);
+  const [kept, setKept] = useState<{ members: object; index: number } | undefined>(undefined);
+  if (newest.foreign && kept !== undefined) setKept(undefined);
+  const index =
+    kept?.members === members && !newest.foreign
+      ? kept.index
+      : activeVariantIndex(value, variants, discriminator, root);
+  return {
+    index,
+    emit: (at, next) => {
+      setKept({ members, index: at });
+      newest.emit(next);
+    },
+  };
 }
 
 export function UnionField({
@@ -111,6 +154,7 @@ export function UnionField({
   value,
   onChange,
   path,
+  required,
   errors,
   idPrefix,
 }: {
@@ -122,10 +166,14 @@ export function UnionField({
   value: unknown;
   onChange: (value: unknown) => void;
   path: string;
+  required: boolean;
   errors: SchemaFormErrors | undefined;
   idPrefix: string;
 }): ReactNode {
-  const index = activeVariantIndex(value, model.variants, model.discriminator, root);
+  const { index, emit } = useShownVariant(model, root, value, onChange);
+  const editVariant = (next: unknown): void => {
+    emit(index, next);
+  };
   const options = model.variants.map((variant, position) => ({
     value: String(position),
     label: variant.label,
@@ -138,7 +186,7 @@ export function UnionField({
     const switched = switching.seed(() =>
       switchVariantValue(value, variant, model.discriminator, root),
     );
-    if (switched.ok) onChange(switched.value);
+    if (switched.ok) emit(position, switched.value);
   };
 
   const active = index === -1 ? undefined : model.variants[index];
@@ -168,23 +216,26 @@ export function UnionField({
             requiredKeys={activeClassified.model.required}
             root={root}
             value={value}
-            onChange={onChange}
+            onChange={editVariant}
             path={path}
             errors={errors}
             idPrefix={idPrefix}
-            skip={model.discriminator}
+            skip={active?.tag === undefined ? undefined : model.discriminator}
             markRequired
           />
         </div>
       ) : active !== undefined ? (
         <FieldNode
+          // A fresh field per variant: a text the last one refused is no work of this one.
+          key={index}
           schema={active.schema}
           root={root}
           value={value}
-          onChange={onChange}
+          onChange={editVariant}
           path={path}
           label={active.label}
-          required
+          // A templated text keeps its empty source, so the form can name the missing one.
+          required={required || activeClassified?.model.kind === 'templated-text'}
           errors={errors}
           idPrefix={idPrefix}
         />

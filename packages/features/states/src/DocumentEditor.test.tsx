@@ -1,5 +1,5 @@
 import type { JsonSchema } from '@tai42/studio-sdk';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -40,5 +40,35 @@ describe('DocumentEditor', () => {
     await user.clear(entry);
     await user.click(save);
     expect(onSave).toHaveBeenCalledWith({});
+  });
+
+  it('saves no document typed as JSON with a number that cannot be held exactly, naming it', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    renderWithProviders(
+      <DocumentEditor
+        schema={null}
+        initial={undefined}
+        pending={false}
+        error={null}
+        onCancel={vi.fn()}
+        onSubmitStart={vi.fn()}
+        onSave={onSave}
+      />,
+      { client: {} },
+    );
+    const text = screen.getByRole('textbox', { name: 'Document (JSON)' });
+    fireEvent.change(text, { target: { value: '{"id": 123456789012345678}' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      screen.getByText(
+        'The number 123456789012345678 cannot be kept exactly, so another one would be sent.',
+      ),
+    ).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.change(text, { target: { value: '{"id": "123456789012345678"}' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({ id: '123456789012345678' });
   });
 });

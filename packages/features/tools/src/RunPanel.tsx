@@ -7,12 +7,12 @@
  * panel targets this tool it is rendered with `ToolPanelProps`; OTHERWISE — the common
  * case — the schema-driven AUTO-FORM path runs. Until then it draws the skeleton.
  *
- * The auto-form seeds its value from the schema, renders the `SchemaForm`, and on Run
- * validates BEFORE calling `runTool`. The run is a synchronous POST under a client
- * timeout (see {@link useAutoFormRun}): pending → a loud running state; success → the
- * typed `ResultViewer`; a timeout → a DISTINCT "still executing server-side" notice;
- * any other failure → the generic loud `ErrorState`. A caller who reaches no run door reads
- * the input schema as content in the form's place.
+ * The auto-form seeds its value from the schema, again whenever a re-read changes it,
+ * renders the `SchemaForm`, and on Run validates BEFORE calling `runTool`. The run is a
+ * synchronous POST under a client timeout (see {@link useAutoFormRun}): pending → a loud
+ * running state; success → the typed `ResultViewer`; a timeout → a DISTINCT "still
+ * executing server-side" notice; any other failure → the generic loud `ErrorState`. A
+ * caller who reaches no run door reads the input schema as content in the form's place.
  */
 import { ApiSchemaError } from '@tai42/api-client';
 import {
@@ -176,7 +176,13 @@ function RunForm({
   return (
     <form onSubmit={run.onSubmit} className="tai-stack">
       <FormReadyScope value={run.readyHold}>
-        <SchemaForm schema={schema} value={run.value} onChange={run.setValue} errors={run.errors} />
+        <SchemaForm
+          key={run.formKey}
+          schema={schema}
+          value={run.value}
+          onChange={run.setValue}
+          errors={run.errors}
+        />
       </FormReadyScope>
       <SubjectSection
         open={run.subject.open}

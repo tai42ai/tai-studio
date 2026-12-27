@@ -550,9 +550,12 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
     expect(screen.queryByRole('link', { name: 'Repository' })).toBeNull();
   });
 
-  it('omits the version from the install prompt when there is no published latest', async () => {
+  it('omits the version from the install prompt until the preview names one', async () => {
     const user = userEvent.setup();
-    const client = reads(detailFixture({ latest: null, versions: [] }), []);
+    const client = {
+      ...reads(detailFixture({ latest: null, versions: [] }), []),
+      previewMarketplaceInstall: vi.fn(() => new Promise<never>(() => undefined)),
+    };
     renderWithProviders(
       <PluginDetail
         lineEnds={unheldLineEnds}
@@ -565,10 +568,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
-    // With no latest version the ` v…` suffix is dropped from the confirm body.
-    expect(dialog).toHaveTextContent(
-      'Install tai42/toolbox? The app will pip-install the package and reload.',
-    );
+    expect(within(dialog).getByText('Install tai42/toolbox?')).toBeInTheDocument();
   });
 
   it('the plain confirm names registration, not pip, for a descriptor plugin', async () => {
@@ -611,7 +611,9 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
     // A descriptor installs no package, so the copy must not promise a pip install.
-    expect(dialog).toHaveTextContent('The app will register this plugin and reload.');
+    expect(
+      await within(dialog).findByText(/The app will register this plugin and reload\./),
+    ).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent('pip-install');
   });
 });

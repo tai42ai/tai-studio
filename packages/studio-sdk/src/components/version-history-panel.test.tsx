@@ -28,7 +28,7 @@ const THREE: VersionHistoryEntry[] = [
 ];
 
 /** The page's line of a panel whose test reads none. */
-const unheld = { opened: () => undefined, failed: () => undefined };
+const unheld = { opened: () => undefined, failed: () => undefined, noted: () => undefined };
 
 /** Version 1 carrying the given tags, paired with the (tag-less) current version 2. */
 function taggedPair(tags: string[]): VersionHistoryEntry[] {
@@ -175,7 +175,7 @@ describe('VersionHistoryPanel', () => {
 
   it("holds a refused rollback in its confirm, never on the page's line", async () => {
     const user = userEvent.setup();
-    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
     renderWithRefusalReaders(
       <VersionHistoryPanel
         versions={VERSIONS}
@@ -199,7 +199,7 @@ describe('VersionHistoryPanel', () => {
 
   it("tells a cancelled rollback's refusal to the page's line, not to the confirm opened since", async () => {
     const user = userEvent.setup();
-    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
     const rollback = deferred<undefined>();
     const refused = new Error('version 1 is refused');
     renderWithRefusalReaders(
@@ -234,7 +234,7 @@ describe('VersionHistoryPanel', () => {
 
   describe('a refused tags edit', () => {
     async function saveTags() {
-      const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+      const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
       const edit = deferred<undefined>();
       const { unmount } = renderWithRefusalReaders(
         <VersionHistoryPanel
@@ -288,7 +288,7 @@ describe('VersionHistoryPanel', () => {
 
   it("ends the page's line where any of its dialogs opens", async () => {
     const user = userEvent.setup();
-    const lineEnds = { opened: vi.fn(), failed: vi.fn() };
+    const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
     render(
       <VersionHistoryPanel
         versions={taggedPair(['stable'])}

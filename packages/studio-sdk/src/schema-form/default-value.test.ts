@@ -33,6 +33,15 @@ describe('defaultValueForSchema', () => {
     expect(defaultValueForSchema(schema)).toEqual({ kind: 'widget' });
   });
 
+  it('leaves a required choice of one to be made', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: { terms: { enum: ['agreed'] } },
+      required: ['terms'],
+    };
+    expect(defaultValueForSchema(schema)).toEqual({});
+  });
+
   it('seeds a required nested object structure', () => {
     const schema: JsonSchema = {
       type: 'object',
@@ -152,5 +161,45 @@ describe('a property named __proto__', () => {
     const seeded = skeletonValueForSchema(required);
     expect(Object.getPrototypeOf(seeded)).toBe(Object.prototype);
     expect(Object.getOwnPropertyDescriptor(seeded, '__proto__')?.value).toBe('');
+  });
+});
+
+describe('a null default', () => {
+  const schema = (required: readonly string[]): JsonSchema => ({
+    type: 'object',
+    properties: {
+      note: { type: 'string', default: null },
+      shared: { $ref: '#/$defs/Text' },
+      maybe: { type: ['string', 'null'], default: null },
+      open: { default: null },
+    },
+    required,
+    $defs: { Text: { type: 'string', default: null } },
+  });
+
+  it('is left out where the field takes no null, and kept where it does', () => {
+    expect(defaultValueForSchema(schema([]))).toEqual({ maybe: null, open: null });
+    expect(defaultValueForSchema(schema(['note', 'shared', 'maybe', 'open']))).toEqual({
+      maybe: null,
+      open: null,
+    });
+  });
+
+  it("gives way to the type's empty value in a skeleton", () => {
+    expect(skeletonValueForSchema(schema(['note']))).toEqual({ note: '', maybe: null, open: null });
+  });
+});
+
+describe('a `true` and a `false` schema', () => {
+  it('seeds neither, as a property or behind a reference', () => {
+    const properties =
+      '{"any":true,"none":false,"anyRef":{"$ref":"#/$defs/Any"},"noneRef":{"$ref":"#/$defs/None"}}';
+    for (const required of ['[]', '["any","none","anyRef","noneRef"]']) {
+      const schema = JSON.parse(
+        `{"type":"object","$defs":{"Any":true,"None":false},"properties":${properties},"required":${required}}`,
+      ) as JsonSchema;
+      expect(defaultValueForSchema(schema)).toEqual({});
+      expect(skeletonValueForSchema(schema)).toEqual({});
+    }
   });
 });

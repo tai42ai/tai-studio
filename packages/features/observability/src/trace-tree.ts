@@ -250,8 +250,11 @@ export interface TraceTotals {
 }
 
 /**
- * Roll up the trace: overall status, wall-clock duration, cost (straight from the
- * wire's `trace.totalCost`), token total, and span count.
+ * Roll up the trace: whether a recorded step failed, wall-clock duration, cost (straight
+ * from the wire's `trace.totalCost`), token total, and span count.
+ *
+ * `status` is `error` where a recorded span failed and `success` where none did. It says
+ * nothing of whether the run ended: a trace is read while its run goes on.
  *
  * Tokens are summed over LEAF spans only. A wrapper span typically re-reports the
  * aggregate usage of the generations beneath it, so summing every span

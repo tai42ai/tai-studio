@@ -25,6 +25,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { formatAbsoluteInstant } from './relativeTime';
 import { SystemPage } from './SystemPage';
 
 /** The session key `AuthProvider` seeds from, set so `CapabilityProvider` fetches. */
@@ -415,6 +416,32 @@ describe('SystemPage', () => {
     expect(within(row).getByText('reload_config · applied')).toBeInTheDocument();
   });
 
+  it("opens each of a worker's times by keyboard", async () => {
+    renderWithProviders(<SystemPage search={{}} />, {
+      client: stubClient({
+        listFleetWorkers: vi.fn().mockResolvedValue({
+          workers: [
+            worker('serve-1', {
+              last_op: { op: 'reload_config', outcome: 'applied', at: '2026-08-08T00:00:07Z' },
+            }),
+          ],
+        }),
+      }),
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Select serve-1' }));
+
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Last beat .+ · joined .+/);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'reload_config · applied' })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        formatAbsoluteInstant('2026-08-08T00:00:07Z'),
+      );
+    });
+  });
+
   it('reads the state badge tone from the server flags — transient states warn, a stale row reads stale', async () => {
     const client = stubClient({
       getBackendInfo: vi.fn().mockResolvedValue(PRESENT_BACKEND),
@@ -631,6 +658,36 @@ describe('SystemPage', () => {
     // The success handler invalidates the census, forcing a re-read.
     await waitFor(() => {
       expect(listFleetWorkers).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('reads the plugin kinds and the backend again after a reload', async () => {
+    const getSystemKinds = vi
+      .fn()
+      .mockResolvedValueOnce(DEFAULT_KINDS)
+      .mockResolvedValue([
+        { kind: 'monitoring', state: 'active', plugin: 'acme-monitoring', detail: null },
+      ]);
+    const getBackendInfo = vi
+      .fn()
+      .mockResolvedValueOnce({ present: false, backend: null, module: null })
+      .mockResolvedValue(PRESENT_BACKEND);
+    renderWithProviders(<SystemPage search={{}} />, {
+      client: stubClient({
+        getSystemKinds,
+        getBackendInfo,
+        listFleetWorkers: vi.fn().mockResolvedValue(fleet('w1')),
+        reloadFleetConfig: vi.fn().mockResolvedValue(converged('w1')),
+      }),
+    });
+    await screen.findByText('built-in fallback');
+
+    await userEvent.click(await findEnabledReload('Reload config (all)'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reload config' }));
+
+    expect(await screen.findByText('acme-monitoring')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(getBackendInfo).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -935,6 +992,32 @@ describe('SystemPage', () => {
 
     await waitFor(() => {
       expect(reloadFleetConfig).toHaveBeenCalledWith(['w1']);
+    });
+  });
+
+  it('sends a confirmed reload to the workers it was opened for, though they left meanwhile', async () => {
+    const reloadFleetConfig = vi.fn().mockResolvedValue(converged());
+    let served = fleet('w1', 'w2');
+    renderWithProviders(<SystemPage search={{}} />, {
+      client: stubClient({
+        listFleetWorkers: vi.fn(() => Promise.resolve(served)),
+        reloadFleetConfig,
+      }),
+    });
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select w2' }));
+    await userEvent.click(await findEnabledReload('Reload config (1 selected)'));
+    const dialog = screen.getByRole('dialog');
+
+    served = fleet('w1');
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.queryByText('w2')).not.toBeInTheDocument();
+    });
+    expect(dialog).toHaveTextContent('Soft-restart 1 selected worker?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reload config' }));
+
+    await waitFor(() => {
+      expect(reloadFleetConfig).toHaveBeenCalledWith(['w2']);
     });
   });
 

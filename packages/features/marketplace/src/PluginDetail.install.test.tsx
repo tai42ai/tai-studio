@@ -29,7 +29,9 @@ describe('PluginDetail — install env dialog', () => {
       .mockResolvedValue(installReceipt('tai42/postgres-mcp'));
     const client: StubApiClient = {
       ...reads(mcpServerDetail(), []),
-      previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['DATABASE_URL'])),
+      previewMarketplaceInstall: vi
+        .fn()
+        .mockResolvedValue(envPreview([{ name: 'DATABASE_URL', secret: false }])),
       installMarketplacePlugin,
     };
     renderWithProviders(
@@ -54,6 +56,7 @@ describe('PluginDetail — install env dialog', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/postgres-mcp',
+        version: '1.0.0',
         env: { DATABASE_URL: 'postgres://db' },
         secret_keys: [],
       });
@@ -67,7 +70,9 @@ describe('PluginDetail — install env dialog', () => {
       .mockResolvedValue(installReceipt('tai42/postgres-mcp'));
     const client: StubApiClient = {
       ...reads(mcpServerDetail(), []),
-      previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['DATABASE_URL'])),
+      previewMarketplaceInstall: vi
+        .fn()
+        .mockResolvedValue(envPreview([{ name: 'DATABASE_URL', secret: false }])),
       installMarketplacePlugin,
     };
     renderWithProviders(
@@ -92,6 +97,7 @@ describe('PluginDetail — install env dialog', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/postgres-mcp',
+        version: '1.0.0',
         env: { DATABASE_URL: 'postgres://db' },
         secret_keys: ['DATABASE_URL'],
       });
@@ -103,9 +109,12 @@ describe('PluginDetail — install env dialog', () => {
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt('iota/relay'));
     const client: StubApiClient = {
       ...reads(connectorDetail(), []),
-      previewMarketplaceInstall: vi
-        .fn()
-        .mockResolvedValue(envPreview(['IOTA_CLIENT_ID', 'IOTA_CLIENT_SECRET'])),
+      previewMarketplaceInstall: vi.fn().mockResolvedValue(
+        envPreview([
+          { name: 'IOTA_CLIENT_ID', secret: false },
+          { name: 'IOTA_CLIENT_SECRET', secret: true },
+        ]),
+      ),
       installMarketplacePlugin,
     };
     renderWithProviders(
@@ -138,6 +147,7 @@ describe('PluginDetail — install env dialog', () => {
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'iota/relay',
+        version: '1.0.0',
         env: { IOTA_CLIENT_ID: 'client-id', IOTA_CLIENT_SECRET: 'shh' },
         // The client id is NOT force-masked; only the derived-secret client secret is.
         secret_keys: ['IOTA_CLIENT_SECRET'],
@@ -149,7 +159,9 @@ describe('PluginDetail — install env dialog', () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       ...reads(connectorDetail(), []),
-      previewMarketplaceInstall: vi.fn().mockResolvedValue(envPreview(['IOTA_CLIENT_ID'])),
+      previewMarketplaceInstall: vi
+        .fn()
+        .mockResolvedValue(envPreview([{ name: 'IOTA_CLIENT_ID', secret: false }])),
       installMarketplacePlugin: vi.fn(),
     };
     renderWithProviders(
@@ -193,7 +205,10 @@ describe('PluginDetail — install env dialog', () => {
     });
     await user.click(within(dialog).getByRole('button', { name: 'Install' }));
     await waitFor(() => {
-      expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'iota/relay' });
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'iota/relay',
+        version: '1.0.0',
+      });
     });
   });
 });
@@ -292,6 +307,7 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/llm-mcp',
+        version: '1.0.0',
         env: { OPENAI_API_KEY: 'sk-live' },
         secret_keys: ['OPENAI_API_KEY'],
       });
@@ -334,6 +350,7 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'tai42/llm-mcp',
+        version: '1.0.0',
         env: { LLM_ENDPOINT: 'https://llm.local' },
         secret_keys: [],
       });
@@ -370,7 +387,10 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
 
     await user.click(within(dialog).getByRole('button', { name: 'Install' }));
     await waitFor(() => {
-      expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'tai42/llm-mcp' });
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'tai42/llm-mcp',
+        version: '1.0.0',
+      });
     });
   });
 
@@ -416,7 +436,10 @@ describe('PluginDetail — non-route env driven by the preview, not the detail',
 
     await user.click(within(dialog).getByRole('button', { name: 'Install' }));
     await waitFor(() => {
-      expect(installMarketplacePlugin).toHaveBeenCalledWith({ ref: 'tai42/llm-mcp' });
+      expect(installMarketplacePlugin).toHaveBeenCalledWith({
+        ref: 'tai42/llm-mcp',
+        version: '1.0.0',
+      });
     });
   });
 });
@@ -427,9 +450,12 @@ describe('PluginDetail — env dialog var selection and store-off state', () => 
     const installMarketplacePlugin = vi.fn().mockResolvedValue(installReceipt('iota/relay'));
     const client: StubApiClient = {
       ...reads(connectorDetail(), []),
-      previewMarketplaceInstall: vi
-        .fn()
-        .mockResolvedValue(envPreview(['IOTA_CLIENT_ID', 'IOTA_CLIENT_SECRET'])),
+      previewMarketplaceInstall: vi.fn().mockResolvedValue(
+        envPreview([
+          { name: 'IOTA_CLIENT_ID', secret: false },
+          { name: 'IOTA_CLIENT_SECRET', secret: true },
+        ]),
+      ),
       installMarketplacePlugin,
     };
     renderWithProviders(
@@ -453,6 +479,7 @@ describe('PluginDetail — env dialog var selection and store-off state', () => 
     await waitFor(() => {
       expect(installMarketplacePlugin).toHaveBeenCalledWith({
         ref: 'iota/relay',
+        version: '1.0.0',
         env: { IOTA_CLIENT_ID: 'client-id' },
         secret_keys: [],
       });

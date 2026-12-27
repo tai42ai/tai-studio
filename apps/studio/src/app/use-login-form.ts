@@ -13,12 +13,15 @@ export function useLoginForm({
   inviteToken,
   remember,
   onError,
+  onSignedIn,
 }: {
   inviteToken?: string;
   /** The live "remember on this device" opt-in, passed to `login` on a successful submit. */
   remember: boolean;
   /** Set the screen's login error, or clear it with `null` on a fresh submit. */
   onError: (message: string | null) => void;
+  /** Called once the sign-in went through. */
+  onSignedIn: () => void;
 }): {
   formValues: Record<string, Record<string, string>>;
   setFieldValue: (methodId: string, name: string, value: string) => void;
@@ -48,6 +51,7 @@ export function useLoginForm({
     try {
       const result = await api.submitLoginForm(method.submit_path, values);
       login(result.token, remember);
+      onSignedIn();
     } catch (error) {
       if (error instanceof ApiLoginFailedError) onError(error.message);
       else {

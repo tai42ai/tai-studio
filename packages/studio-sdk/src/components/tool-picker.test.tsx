@@ -1,9 +1,10 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { pendingRead, renderInRefreshBoundary, stubQuery } from './test-picker-reads';
-import { type ToolListQuery, ToolPicker, toolSearchShown } from './tool-picker';
+import { BADGES_NOTE, type ToolListQuery, ToolPicker, toolSearchShown } from './tool-picker';
 
 const TOOLS = ['alpha', 'beta', 'gamma'];
 const EMPTY = 'No tools are registered on this deployment.';
@@ -441,6 +442,35 @@ describe('ToolPicker', () => {
     expect(screen.queryByRole('option', { name: 'beta' })).toBeNull();
   });
 
+  it('offers the tools left, and all tags, once the last tool of the chosen tag is taken', async () => {
+    const user = userEvent.setup();
+    function AddOneByOne() {
+      const [taken, setTaken] = useState<string[]>([]);
+      return (
+        <ToolPicker
+          query={stubQuery({ data: TOOLS })}
+          emptyNote={EMPTY}
+          value={null}
+          onChange={(name) => {
+            setTaken((before) => [...before, name]);
+          }}
+          excludeNames={taken}
+          tagsByTool={{ alpha: ['geo'], beta: ['geo'], gamma: ['scratch'] }}
+        />
+      );
+    }
+    renderInRefreshBoundary(<AddOneByOne />);
+    await user.click(screen.getByRole('combobox', { name: FILTER_NAME }));
+    await user.click(await screen.findByRole('option', { name: 'scratch' }));
+    await user.click(toolCombobox());
+    await user.click(await screen.findByRole('option', { name: 'gamma' }));
+
+    expect(screen.getByRole('combobox', { name: FILTER_NAME })).toHaveTextContent('All tags');
+    await user.click(toolCombobox());
+    expect(await screen.findByRole('option', { name: 'alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'beta' })).toBeInTheDocument();
+  });
+
   it('with tagsByTool, groups options under their tag labels', async () => {
     const user = userEvent.setup();
     renderInRefreshBoundary(
@@ -754,6 +784,25 @@ describe('ToolPicker', () => {
     const badges = screen.getByTestId('tool-picker-badges');
     expect(badges).toHaveTextContent('network');
     expect(badges).toHaveTextContent('audited');
+  });
+
+  it('opens the note on the badges at keyboard focus', async () => {
+    const user = userEvent.setup();
+    renderInRefreshBoundary(
+      <ToolPicker
+        query={stubQuery({ data: TOOLS })}
+        emptyNote={EMPTY}
+        value="beta"
+        onChange={vi.fn()}
+        badgesByTool={{ beta: ['network', 'audited'] }}
+      />,
+    );
+    await user.tab();
+    await user.tab();
+    const badges = screen.getByRole('group', { name: 'Capability labels: network, audited' });
+    expect(badges).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(BADGES_NOTE);
+    expect(badges).toHaveAccessibleDescription(BADGES_NOTE);
   });
 
   it('shows no badge chips when nothing is selected or the tool declares none', () => {

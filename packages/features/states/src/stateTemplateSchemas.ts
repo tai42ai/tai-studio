@@ -7,10 +7,66 @@
 import type { StateTemplateListItem } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
 
-/** A template's parameter descriptor read as a JSON Schema for the attach form. */
+/** The keywords whose value maps names to schemas. */
+const SCHEMA_MAPS: ReadonlySet<string> = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+]);
+/** The keywords whose value is data, not a schema. */
+const DATA_KEYWORDS: ReadonlySet<string> = new Set(['default', 'const', 'enum', 'examples']);
+
+/**
+ * `node`, whose pointers start at its document's root, once that document stands at `base`. A
+ * named anchor stays as written.
+ */
+function referencesFrom(base: string, node: unknown): unknown {
+  if (Array.isArray(node)) return node.map((item: unknown) => referencesFrom(base, item));
+  if (typeof node !== 'object' || node === null) return node;
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]: [string, unknown]) => {
+      if (key === '$ref' && typeof value === 'string' && /^#(\/|$)/.test(value)) {
+        return [key, `${base}${value.slice(1)}`];
+      }
+      if (DATA_KEYWORDS.has(key)) return [key, value];
+      if (SCHEMA_MAPS.has(key) && typeof value === 'object' && value !== null) {
+        return [
+          key,
+          Object.fromEntries(
+            Object.entries(value).map(([name, schema]: [string, unknown]) => [
+              name,
+              referencesFrom(base, schema),
+            ]),
+          ),
+        ];
+      }
+      return [key, referencesFrom(base, value)];
+    }),
+  );
+}
+
+/**
+ * A template's parameters as the object schema the attach form draws: each parameter under its
+ * name with its default, and required where it has none (an explicit empty or `null` default is
+ * one). A parameter's schema is a document of its own, so its pointers are read from where it
+ * stands. `{}` when the template takes no parameter.
+ */
 export function paramsSchema(template: StateTemplateListItem | undefined): JsonSchema {
-  if (template === undefined) return {};
-  return template.parameters;
+  const parameters = Object.entries(template?.parameters ?? {});
+  if (parameters.length === 0) return {};
+  return {
+    type: 'object',
+    properties: Object.fromEntries(
+      parameters.map(([name, parameter]) => {
+        const token = name.replace(/~/g, '~0').replace(/\//g, '~1');
+        const schema = referencesFrom(`#/properties/${token}`, parameter.schema) as JsonSchema;
+        return [name, 'default' in parameter ? { ...schema, default: parameter.default } : schema];
+      }),
+    ),
+    required: parameters.filter(([, parameter]) => !('default' in parameter)).map(([name]) => name),
+  };
 }
 
 /**
@@ -25,7 +81,7 @@ export function declarationsSchema(template: StateTemplateListItem | undefined):
   return schema as JsonSchema;
 }
 
-/** Whether a declaration schema carries at least one field to fill. */
+/** Whether a schema of the form carries at least one field to fill. */
 export function declaresAnything(schema: JsonSchema | null): schema is JsonSchema {
   return schema !== null && Object.keys(schema).length > 0;
 }

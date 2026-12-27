@@ -163,6 +163,73 @@ describe('ApiKeysTab — edit key', () => {
     });
   });
 
+  /** Tick `read` and save, against a write that fails with `failure`; then untick it and save again. */
+  async function saveThenTakeBack(failure: Error): Promise<ReturnType<typeof vi.fn>> {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi
+      .fn()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValue({ user_id: 'alice', updated: true });
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey }),
+    });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+    await user.click(screen.getByRole('checkbox', { name: 'read' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(failure.message)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'read' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(editApiKey).toHaveBeenCalledTimes(2);
+    });
+    return editApiKey;
+  }
+
+  it.each([
+    ['the reply lost', new TypeError('Failed to fetch')],
+    ['a gateway error', new ApiError('Bad Gateway', 502)],
+    ['a conflict met once the scopes were saved', new ApiError('the rest of the edit was', 409)],
+  ])(
+    'sends the scopes shown after a save that may have landed (%s), back as they were',
+    async (_name, failure) => {
+      const editApiKey = await saveThenTakeBack(failure);
+      expect(editApiKey).toHaveBeenLastCalledWith('alice', {
+        description: 'Alice key',
+        scopes: ['admin'],
+      });
+    },
+  );
+
+  it('omits scopes back as they were after a save the server refused', async () => {
+    const editApiKey = await saveThenTakeBack(new ApiError('scope read is not served', 400));
+    expect(editApiKey).toHaveBeenLastCalledWith('alice', { description: 'Alice key' });
+  });
+
+  it('shows a scope the key holds that no route gives any more, and saves the key without it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const editApiKey = vi.fn().mockResolvedValue({ user_id: 'alice', updated: true });
+    const held = tokens().map((key) => ({ ...key, scopes: ['admin', 'retired'] }));
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ editApiKey, listTokensPayload: vi.fn(() => Promise.resolve(held)) }),
+    });
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Edit key alice' }));
+
+    const retired = screen.getByRole('checkbox', { name: 'retired' });
+    expect(retired).toBeChecked();
+    await user.click(retired);
+    expect(screen.getByRole('checkbox', { name: 'retired' })).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(editApiKey).toHaveBeenCalledWith('alice', {
+        description: 'Alice key',
+        scopes: ['admin'],
+      });
+    });
+  });
+
   it('after a refused edit, an edit blocked by a blank description shows that error and no refusal', async () => {
     const user = userEvent.setup({ delay: null });
     const refusal = 'scope ghost is not served';

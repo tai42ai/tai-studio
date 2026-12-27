@@ -44,7 +44,12 @@ export interface ToolPanelProps {
   readonly toolName: string;
   /** The tool's JSON schema (Pydantic-emitted), for panels that introspect it. */
   readonly schema: Record<string, unknown>;
-  /** Run the tool with arguments; resolves with the typed result or throws. */
+  /**
+   * Run the tool with arguments. Resolves with the run's answer, a `RunAnswer` whose `kind`
+   * says what it is: `result` (the tool's value, in `result`), `asks` (it waits on questions
+   * to its caller), `parked` (it waits, with no question for its caller) or `none` (nothing
+   * ran). Throws when the run fails.
+   */
   readonly run: (args: Record<string, unknown>) => Promise<unknown>;
 }
 

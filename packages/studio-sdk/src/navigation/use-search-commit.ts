@@ -25,8 +25,8 @@ export interface SearchCommitParams<T extends RouteToken> {
  * The shared commit behavior for a filter box that writes its text into a route-token
  * search param. The SDK search input is controlled (value/onChange only), so the URL
  * commit is delegated on the CONTAINER: Enter or an edited blur of the search box
- * writes the URL. The listeners bind once — the latest draft and committed value are
- * read from a ref, never re-bound per keystroke.
+ * writes the URL; a box that leaves the page writes nothing. The listeners bind once —
+ * the latest draft and committed value are read from a ref, never re-bound per keystroke.
  *
  * A commit REPLACES the current history entry rather than pushing: a filter change
  * refines the current view, not a place Back should step back through one
@@ -71,8 +71,14 @@ export function useSearchCommit<T extends RouteToken>({
       if (event.key !== 'Enter' || !isSearchInput(event.target)) return;
       commit(commitState.current.draft);
     };
-    const onFocusOut = (event: FocusEvent): void => {
-      if (isSearchInput(event.target)) commit(commitState.current.draft);
+    const onFocusOut = ({ target }: FocusEvent): void => {
+      if (!(target instanceof HTMLElement) || !isSearchInput(target)) return;
+      const { draft: left } = commitState.current;
+      // Removing a focused box fires this too, while the box is still attached: once the
+      // removal is done, only a box a person left still stands in the document.
+      queueMicrotask(() => {
+        if (target.isConnected) commit(left);
+      });
     };
     el.addEventListener('keydown', onKeyDown);
     el.addEventListener('focusout', onFocusOut);

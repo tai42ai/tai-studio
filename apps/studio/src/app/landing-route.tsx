@@ -13,20 +13,18 @@
  *
  *   loading → a skeleton placeholder;
  *   ready   → replace-navigate to the first covered entry;
- *   failed  → the shell's own retry treatment, plus a sign-out escape that
- *             revokes the server session like the shell's own sign-out.
+ *   failed  → the shell's access error: retry, or sign out.
  */
-import { Button, ErrorState, Skeleton, useCapabilities } from '@tai42/studio-sdk';
+import { Skeleton, useCapabilities } from '@tai42/studio-sdk';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect } from 'react';
 
+import { AccessError } from './route-capability-boundary';
 import { FEATURE_TOKENS, PATH } from './routes';
 import { tokenCovered } from './token-requirements';
-import { useSignOut } from './use-sign-out';
 
 export function LandingRoute(): ReactNode {
-  const { state, retry } = useCapabilities();
-  const signOut = useSignOut();
+  const { state } = useCapabilities();
   const navigate = useNavigate();
 
   // The first covered entry under a ready projection; Dashboard leads the list,
@@ -40,21 +38,7 @@ export function LandingRoute(): ReactNode {
     if (target !== undefined) void navigate({ href: PATH[target], replace: true });
   }, [target, navigate]);
 
-  if (state.status === 'failed') {
-    return (
-      <div className="tai-stack">
-        <ErrorState
-          message="Your access could not be loaded. Retry to reload, or sign out."
-          onRetry={retry}
-        />
-        <div>
-          <Button variant="secondary" onClick={signOut}>
-            Sign out
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (state.status === 'failed') return <AccessError />;
 
   // Loading, or ready and navigating away: a skeleton stands in until the
   // destination route takes over. It carries no accessible content of its own —

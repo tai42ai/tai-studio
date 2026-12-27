@@ -221,6 +221,35 @@ describe('MediaGallery — display-only question media (gated render + loud fall
     expect(container.querySelector('[data-testid="media-item-malformed"]')).toBeNull();
   });
 
+  it('shows the caption of a document that also has a file name', () => {
+    const { container } = renderCard(
+      question({
+        media: [
+          {
+            kind: 'document',
+            url: 'https://docs.example/report.pdf',
+            filename: 'report.pdf',
+            caption: 'See page 3',
+          },
+        ],
+      }),
+    );
+
+    expect(container.querySelector('a')).toHaveTextContent(/^report\.pdf$/);
+    expect(screen.getByText('See page 3')).toBeInTheDocument();
+  });
+
+  it('shows the caption of a document without a file name once, as its label', () => {
+    renderCard(
+      question({
+        media: [
+          { kind: 'document', url: 'https://docs.example/report.pdf', caption: 'The report' },
+        ],
+      }),
+    );
+    expect(screen.getAllByText('The report')).toHaveLength(1);
+  });
+
   it('renders a served video item as a native player joined to the API base', async () => {
     const { container } = renderCard(
       question({ interaction_id: 'q-video', media: [{ kind: 'video', url: SERVED_MEDIA_URL }] }),

@@ -15,7 +15,10 @@ export type AccessPolicy = z.infer<typeof accessPolicy>;
 export const overlapPolicy = z.object({ "deliver": z.enum(["one","all"]).default("one"), "running": z.enum(["continue","cancel"]).default("continue"), "settle_seconds": z.number().int().gte(0).lte(30).default(0) });
 export type OverlapPolicy = z.infer<typeof overlapPolicy>;
 
-export const replyTexts = z.object({ "error": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_code_invalid": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_link_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_not_linked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlink_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "pairing_unlinked": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_choice_unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_could_not_receive": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_too_large": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unreadable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "rejected_unsupported_type": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "slow_down": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null), "unavailable": z.string().regex(new RegExp("\\S")).min(1).max(2000).nullable().default(null) }).strict();
+export const localizedReplyText = z.record(z.string(), z.string().regex(new RegExp("\\S")).min(1).max(2000));
+export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
+
+export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
 export const apiConversationRoute = z.object({ "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
@@ -1566,6 +1569,18 @@ export const servedDocumentsJson = {
         "title": "ChannelConversationRoute",
         "type": "object"
       },
+      "LocalizedReplyText": {
+        "additionalProperties": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "description": "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
+        "minProperties": 1,
+        "title": "LocalizedReplyText",
+        "type": "object"
+      },
       "OverlapPolicy": {
         "description": "How a route treats a running turn and the newer participant messages that overlap it.\n\nGoverns participant MESSAGE turns on one thread only (``origin=\"client\"``,\n``inbound_kind=\"message\"``); an event turn always runs as its own turn. Two knobs and a\nwindow:\n\n* ``running`` — what happens to the turn in flight when a newer message is accepted:\n  ``continue`` leaves it running (one turn per message), ``cancel`` cancels it cooperatively\n  in favour of the newer message.\n* ``deliver`` — what a turn carries: ``one`` exactly one message per turn, ``all`` every\n  message accepted since the last turn started, in order, as one turn.\n* ``settle_seconds`` — a turn starts no earlier than this many seconds after its lead\n  message was accepted, so a burst inside the window rides in one turn. ``0`` disables it.\n\nThe default policy (``continue``/``one``/``0``) runs one turn per message and leaves the\npayload unchanged. Frozen.",
         "properties": {
@@ -1601,232 +1616,172 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
         "properties": {
           "error": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Error"
+            "default": null
           },
           "pairing_code": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Code"
+            "default": null
           },
           "pairing_code_invalid": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Code Invalid"
+            "default": null
           },
           "pairing_link_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Link Unavailable"
+            "default": null
           },
           "pairing_linked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Linked"
+            "default": null
           },
           "pairing_not_linked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Not Linked"
+            "default": null
           },
           "pairing_unlink_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Unlink Unavailable"
+            "default": null
           },
           "pairing_unlinked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Unlinked"
+            "default": null
           },
           "rejected_choice_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Choice Unavailable"
+            "default": null
           },
           "rejected_could_not_receive": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Could Not Receive"
+            "default": null
           },
           "rejected_too_large": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Too Large"
+            "default": null
           },
           "rejected_unreadable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Unreadable"
+            "default": null
           },
           "rejected_unsupported_type": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Unsupported Type"
+            "default": null
           },
           "slow_down": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Slow Down"
+            "default": null
           },
           "unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Unavailable"
+            "default": null
           }
         },
         "title": "ReplyTexts",
@@ -2771,6 +2726,18 @@ export const servedDocumentsJson = {
         "title": "ChannelConversationRouteCreate",
         "type": "object"
       },
+      "LocalizedReplyText": {
+        "additionalProperties": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "description": "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
+        "minProperties": 1,
+        "title": "LocalizedReplyText",
+        "type": "object"
+      },
       "OverlapPolicy": {
         "description": "How a route treats a running turn and the newer participant messages that overlap it.\n\nGoverns participant MESSAGE turns on one thread only (``origin=\"client\"``,\n``inbound_kind=\"message\"``); an event turn always runs as its own turn. Two knobs and a\nwindow:\n\n* ``running`` — what happens to the turn in flight when a newer message is accepted:\n  ``continue`` leaves it running (one turn per message), ``cancel`` cancels it cooperatively\n  in favour of the newer message.\n* ``deliver`` — what a turn carries: ``one`` exactly one message per turn, ``all`` every\n  message accepted since the last turn started, in order, as one turn.\n* ``settle_seconds`` — a turn starts no earlier than this many seconds after its lead\n  message was accepted, so a burst inside the window rides in one turn. ``0`` disables it.\n\nThe default policy (``continue``/``one``/``0``) runs one turn per message and leaves the\npayload unchanged. Frozen.",
         "properties": {
@@ -2806,232 +2773,172 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:data:`~tai42_contract.interactions.ReplyText` in the line's language; absent, the built-in\nEnglish reply is sent. An empty catalogue names nothing and is refused; an unknown key is\nrefused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
         "properties": {
           "error": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Error"
+            "default": null
           },
           "pairing_code": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Code"
+            "default": null
           },
           "pairing_code_invalid": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Code Invalid"
+            "default": null
           },
           "pairing_link_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Link Unavailable"
+            "default": null
           },
           "pairing_linked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Linked"
+            "default": null
           },
           "pairing_not_linked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Not Linked"
+            "default": null
           },
           "pairing_unlink_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Unlink Unavailable"
+            "default": null
           },
           "pairing_unlinked": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Pairing Unlinked"
+            "default": null
           },
           "rejected_choice_unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Choice Unavailable"
+            "default": null
           },
           "rejected_could_not_receive": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Could Not Receive"
+            "default": null
           },
           "rejected_too_large": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Too Large"
+            "default": null
           },
           "rejected_unreadable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Unreadable"
+            "default": null
           },
           "rejected_unsupported_type": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Rejected Unsupported Type"
+            "default": null
           },
           "slow_down": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Slow Down"
+            "default": null
           },
           "unavailable": {
             "anyOf": [
               {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
+                "$ref": "#/$defs/LocalizedReplyText"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
-            "title": "Unavailable"
+            "default": null
           }
         },
         "title": "ReplyTexts",
@@ -8446,7 +8353,7 @@ export const servedDocumentsJson = {
       },
       "StateTemplateTrace": {
         "additionalProperties": false,
-        "description": "The trace switch: when ``enabled``, every write under an attachment of the template stamps ``_trace``.",
+        "description": "The trace switch: when ``enabled``, an operation under an attachment of the template stamps ``_trace``.\n\nThe stamp lands in the object the operation writes, or in each object of the list it writes.",
         "properties": {
           "enabled": {
             "default": false,

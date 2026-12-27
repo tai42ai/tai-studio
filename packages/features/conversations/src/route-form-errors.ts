@@ -11,8 +11,10 @@ import {
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 
-import { REPLY_TEXT_MEMBERS, replyTextPath } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
+
+/** The form path of the API door's callback URL. */
+const CALLBACK_URL_PATH = 'delivery.callback_url';
 
 /**
  * The display text a field shows when its value breaks the document's constraint, in
@@ -20,50 +22,30 @@ import { isBlank, type RouteFormValue } from './route-schema';
  */
 const FIELD_TEXT: Readonly<Record<string, string>> = {
   route_name: 'Use lowercase letters, digits and hyphens.',
-  'delivery.callback_url': 'Must be an absolute https URL with no user name or password.',
+  [CALLBACK_URL_PATH]: 'Must be an absolute https URL with no user name or password.',
   'delivery.channel': 'Use a ":"-free channel name.',
   'delivery.our_identity': 'An identity is required.',
-  ...Object.fromEntries(
-    REPLY_TEXT_MEMBERS.map(({ name }) => [
-      replyTextPath(name),
-      'Enter the reply text (up to 2,000 characters).',
-    ]),
-  ),
 };
 
-/** The optional text fields, where a blank value is no value (a poll-only route, a built-in reply). */
-const OPTIONAL_TEXT_FIELDS: readonly string[] = [
-  'delivery.callback_url',
-  ...REPLY_TEXT_MEMBERS.map(({ name }) => replyTextPath(name)),
-];
+/** The path prefix of every reply text: `reply_texts.<member>.<language tag>`. */
+const REPLY_TEXT_PATHS = 'reply_texts.';
 
-/** The form value at a dotted field path. */
-function valueAt(value: RouteFormValue, path: string): unknown {
-  let node: unknown = value;
-  for (const key of path.split('.')) {
-    node =
-      typeof node === 'object' && node !== null
-        ? (node as Record<string, unknown>)[key]
-        : undefined;
-  }
-  return node;
+/** The display text of the field at `path`, or `undefined` for the validator's own message. */
+function fieldText(path: string): string | undefined {
+  return path.startsWith(REPLY_TEXT_PATHS)
+    ? 'Enter the reply text (up to 2,000 characters).'
+    : FIELD_TEXT[path];
 }
 
 /**
  * The SDK validator's errors over the document-derived schema, each shown with its field's
- * display text; an optional text field left blank carries no error.
+ * display text; a blank callback URL is a poll-only route and carries no error.
  */
 function constraintErrors(schema: JsonSchema, value: RouteFormValue): SchemaFormErrors {
   const errors: Record<string, string> = {};
   for (const [path, message] of Object.entries(validateAgainstSchema(schema, value))) {
-    const fieldValue = valueAt(value, path);
-    if (
-      OPTIONAL_TEXT_FIELDS.includes(path) &&
-      (typeof fieldValue !== 'string' || isBlank(fieldValue))
-    ) {
-      continue;
-    }
-    errors[path] = FIELD_TEXT[path] ?? message;
+    if (path === CALLBACK_URL_PATH && isBlank(value.delivery?.callback_url)) continue;
+    errors[path] = fieldText(path) ?? message;
   }
   return errors;
 }

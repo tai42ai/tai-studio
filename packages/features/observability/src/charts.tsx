@@ -27,8 +27,9 @@ const PAD = 4;
 /**
  * A filled area line over the series. The SVG uses a `viewBox` with
  * `preserveAspectRatio="none"` so it scales fluidly to its container width while
- * the caller-fixed height keeps the line readable. A single point degrades to a
- * flat baseline; an empty series renders nothing (the caller shows an empty note).
+ * the caller-fixed height keeps the line readable. A single point is its dot
+ * alone, since it has no slope; an empty series renders nothing (the caller shows an
+ * empty note).
  */
 export function AreaChart({ points, ariaLabel, formatValue }: AreaChartProps): ReactNode {
   if (points.length === 0) return null;
@@ -75,16 +76,20 @@ export function AreaChart({ points, ariaLabel, formatValue }: AreaChartProps): R
             vectorEffect="non-scaling-stroke"
           />
         ))}
-        <polygon points={area} fill="var(--tai-color-accent)" fillOpacity={0.14} />
-        <polyline
-          points={line}
-          fill="none"
-          stroke="var(--tai-color-accent)"
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-        />
+        {points.length > 1 ? (
+          <>
+            <polygon points={area} fill="var(--tai-color-accent)" fillOpacity={0.14} />
+            <polyline
+              points={line}
+              fill="none"
+              stroke="var(--tai-color-accent)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        ) : null}
         {points.map((p, i) => (
           <circle
             key={`${p.label}-${String(i)}`}

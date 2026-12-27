@@ -1,18 +1,20 @@
 /**
- * The inbox's read on every (re)connect. The tail carries no backlog, so the connect's own
- * read is what brings a question raised before the tail opened; a list read that reached
- * the server earlier is never taken for it. Every list read and every connection is held
+ * The inbox's reads: on every (re)connect, and for a question no loaded page holds. The tail
+ * carries no backlog, so the connect's own read is what brings a question raised before the
+ * tail opened; a list read that reached the server earlier is never taken for it. Every list read and every connection is held
  * until the test lets it go, and a read's answer is fixed when it reaches the server.
  */
 import type { ApiClient, Interaction, InteractionsPage as InboxPage } from '@tai42/api-client';
 import { refocusWindow } from '@tai42/test-support';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { InteractionsPage } from './interactions';
 import { InteractionsBadge } from './InteractionsBadge';
 import {
   emitFrame,
+  fullProjection,
   idJson,
   interactionsPage,
   makeChannel,
@@ -84,6 +86,7 @@ function heldServer(pageOf: (pending: readonly Interaction[], cursor?: string) =
         });
       }),
     answerInteraction: vi.fn(),
+    cancelInteraction: vi.fn().mockResolvedValue(undefined),
     listChannels: vi.fn().mockResolvedValue({ channels: [] }),
   } as unknown as ApiClient;
   const newestRead = (): HeldRead => nth(reads, reads.length - 1);
@@ -205,7 +208,9 @@ it('a reconnect with a read in flight keeps the cards and reads every held page 
 
 it("the badge's count waits on the page's read where that read replaced its own", async () => {
   // One more pending than the one card shown, so a removal moves the count on its own.
-  const server = heldServer((pending) => interactionsPage(pending, { total: pending.length + 1 }));
+  const server = heldServer((pending) =>
+    interactionsPage(pending, { total: pending.length + 1, next_cursor: 'c1' }),
+  );
   server.pending.push(pendingItem('a', { question: 'Removed on the tail?' }));
   renderWithProviders(
     <>
@@ -240,4 +245,116 @@ it("the badge's count waits on the page's read where that read replaced its own"
   expect(badge).toHaveTextContent('1');
   // The page keeps its cards and says the failed read on its one line.
   expect(await screen.findByText(/^Could not refresh interactions: /)).toBeInTheDocument();
+});
+
+it('counts a question that came while a page was left to load once the list is read again', async () => {
+  const server = heldServer((pending) =>
+    interactionsPage(pending.slice(0, 1), { total: pending.length, next_cursor: 'c1' }),
+  );
+  server.pending.push(pendingItem('a', { question: 'On page one?' }), pendingItem('b'));
+  renderWithProviders(
+    <>
+      <InteractionsBadge />
+      <InteractionsPage search={{}} />
+    </>,
+    { client: server.client },
+  );
+  await settle();
+  for (const connection of [...server.connections]) await connection.open();
+  for (const read of [...server.reads]) await read.answer();
+  const badge = screen.getByTestId('interactions-badge');
+  expect(badge).toHaveTextContent('2');
+
+  const standing = () => server.reads.filter((read) => read.signal?.aborted !== true).length;
+  const before = standing();
+  server.pending.push(pendingItem('c', { question: QUESTION }));
+  for (const { channel } of server.connections) {
+    await emitFrame(channel, 'interaction.add', JSON.stringify(pendingItem('c')));
+  }
+  await waitFor(
+    () => {
+      expect(standing()).toBe(before + 1);
+    },
+    { timeout: 5000 },
+  );
+  // A next page asked for now would replace the read the count waits on.
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeDisabled();
+  await server.newestRead().answer();
+  expect(badge).toHaveTextContent('3');
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
+});
+
+it('loads a next page asked for before the list is read again for an event', async () => {
+  const pages = ['On page one?', 'On page two?', 'On page three?'];
+  const server = heldServer((pending, cursor) => {
+    const index = cursor === undefined ? 0 : Number(cursor);
+    const next = index + 1 < pages.length ? { next_cursor: String(index + 1) } : {};
+    return interactionsPage(pending.slice(index, index + 1), { total: pending.length, ...next });
+  });
+  server.pending.push(...pages.map((question, i) => pendingItem(`p${String(i)}`, { question })));
+  renderWithProviders(
+    <>
+      <InteractionsBadge />
+      <InteractionsPage search={{}} />
+    </>,
+    { client: server.client },
+  );
+  await settle();
+  for (const connection of [...server.connections]) await connection.open();
+  for (const read of [...server.reads]) await read.answer();
+
+  for (const { channel } of server.connections) {
+    await emitFrame(channel, 'interaction.add', JSON.stringify(pendingItem('late')));
+  }
+  await flush(() => {
+    screen.getByRole('button', { name: 'Load more' }).click();
+  });
+  const nextPage = server.newestRead();
+  expect(nextPage.cursor).toBe('1');
+  // The event's own read is due half a second after it.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  });
+  expect(nextPage.signal?.aborted).toBe(false);
+  await nextPage.answer();
+  expect(screen.getByText('On page two?')).toBeInTheDocument();
+
+  // Then the list is read again, both pages of it.
+  await waitFor(() => {
+    expect(server.newestRead()).not.toBe(nextPage);
+  });
+  await server.newestRead().answer();
+  await server.newestRead().answer();
+  expect(server.reads.slice(-2).map((read) => read.cursor)).toEqual([undefined, '1']);
+  expect(screen.getByText('On page two?')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
+});
+
+it('loads a next page asked for before a question is withdrawn', async () => {
+  const user = userEvent.setup();
+  const server = heldServer((pending, cursor) =>
+    cursor === undefined
+      ? interactionsPage(pending.slice(0, 1), { total: pending.length, next_cursor: 'c1' })
+      : interactionsPage(pending.slice(1), { total: pending.length }),
+  );
+  server.pending.push(
+    pendingItem('a', { question: 'On page one?' }),
+    pendingItem('b', { question: 'On page two?' }),
+  );
+  renderWithProviders(<InteractionsPage search={{}} />, {
+    client: server.client,
+    projection: fullProjection(),
+  });
+  await settle();
+  await nth(server.connections, 0).open();
+  await server.newestRead().answer();
+
+  await user.click(screen.getByRole('button', { name: 'Load more' }));
+  const nextPage = server.newestRead();
+  await user.click(await screen.findByRole('button', { name: 'Cancel question' }));
+  await user.click(await screen.findByRole('button', { name: 'Withdraw question' }));
+  await settle();
+  expect(nextPage.signal?.aborted).toBe(false);
+  await nextPage.answer();
+  expect(screen.getByText('On page two?')).toBeInTheDocument();
 });
