@@ -37,6 +37,7 @@ export function seedItem(id: string, extra: Partial<Interaction> = {}): Interact
     timeout_at: '2026-07-04T00:05:00Z',
     sensitive: false,
     server_verified: null,
+    time_zone: null,
     channel: null,
     recipient: null,
     origin: null,

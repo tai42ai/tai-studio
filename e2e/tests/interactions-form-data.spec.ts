@@ -12,11 +12,11 @@
  * field per kind, each drawing its native control or keyboard hint (`email`/`url`/`tel`
  * as the matching `<input type>`, `numeric`/`decimal` as a text box with the `inputmode`
  * keyboard hint, `text` plain) with the value kept as the typed string; a re-optioned field
- * (`choice`) as a CHOICE of the send's values rather than a free control; the "Options
- * for this send" value→label mapping, with an option's second line (`description`) after
- * its label and none for a null one; a `control: chips` choice as a ChipGroup (single
+ * (`choice`) as a CHOICE of the send's values rather than a free control, each drawn by its
+ * label, with its second line (`description`) after it and none for a null one; a `control: chips` choice as a ChipGroup (single
  * for a string enum, multi for an array of enum strings); a `control: textarea` string as
- * a `<textarea>` with a live length counter; a drawable `rangeStart` date pair as ONE
+ * a `<textarea>` with a live length counter; a short `control: dropdown` choice as a
+ * select, captured open in both themes; a drawable `rangeStart` date pair as ONE
  * range control (and the two-field degrade when a sibling's `visibleWhen` names an end);
  * the two pages as REAL navigable steps (a "Step N of M" status with the caller's
  * `button_label` / `wording.form.back` words, only the current step's fields shown).
@@ -220,7 +220,7 @@ const SECOND_LINE_PAGE = {
 };
 
 /** Five pending questions, each drawing a caller-labelled control from the one `wording`
- * catalogue: a 4-option `select` (a Select past three options, prompt from
+ * catalogue: a 4-option `select` (a Select past five options, prompt from
  * `wording.choice.label`, submit from `wording.answer.submit`), a `confirm` (affirmative
  * from `wording.answer.confirm`, negative from `wording.answer.decline`), a `text` (reply
  * placeholder from `wording.answer.reply_hint`, submit from `wording.answer.submit`), an
@@ -239,7 +239,7 @@ const LABELS_PAGE = {
         created_at: '2026-08-01T00:00:00.000Z',
         timeout_at: '2026-08-09T00:00:00.000Z',
         format_payload: {
-          options: ['north', 'south', 'east', 'west'],
+          options: ['north', 'south', 'east', 'west', 'center', 'any'],
           wording: { choice: { label: 'Pick a lane' }, answer: { submit: 'Send pick' } },
         },
       },
@@ -340,6 +340,86 @@ const INVALID_WORDING_ITEM = {
 const INVALID_WORDING_PAGE = {
   data: {
     items: [INVALID_WORDING_ITEM],
+    total: 1,
+    page_size: 50,
+    next_cursor: null,
+    truncated: false,
+  },
+};
+
+/** One pending `form` whose required three-option choice names `control: dropdown`. */
+const DROPDOWN_PAGE = {
+  data: {
+    items: [
+      {
+        interaction_id: 'dd-1',
+        group_id: 'dd-1',
+        sensitive: false,
+        answer_format: 'form',
+        question: 'Set the alert level',
+        created_at: '2026-08-01T00:00:00.000Z',
+        timeout_at: '2026-08-09T00:00:00.000Z',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              level: {
+                type: 'string',
+                enum: ['low', 'medium', 'high'],
+                title: 'Level',
+                control: 'dropdown',
+              },
+            },
+            required: ['level'],
+          },
+        },
+      },
+    ],
+    total: 1,
+    page_size: 50,
+    next_cursor: null,
+    truncated: false,
+  },
+};
+
+/** One pending `form` in a right-to-left language: a named choice drawn as radios, a yes/no
+ * drawn as radios with the caller's words, a date and time, and a text field. */
+const RIGHT_TO_LEFT_PAGE = {
+  data: {
+    items: [
+      {
+        interaction_id: 'rtl-1',
+        group_id: 'rtl-1',
+        sensitive: false,
+        answer_format: 'form',
+        question: 'מתי ואיך להתחיל?',
+        created_at: '2026-08-01T00:00:00.000Z',
+        timeout_at: '2026-08-09T00:00:00.000Z',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              size: {
+                type: 'string',
+                title: 'גודל',
+                control: 'radio',
+                oneOf: [
+                  { const: 's', title: 'קטן' },
+                  { const: 'l', title: 'גדול', description: 'עד 20 פריטים' },
+                ],
+              },
+              agree: { type: 'boolean', title: 'להתחיל מיד', control: 'radio' },
+              at: { type: 'string', format: 'date-time', title: 'מועד' },
+              note: { type: 'string', title: 'הערה' },
+            },
+            required: ['size', 'agree', 'at'],
+          },
+          wording: {
+            form: { submit: 'שליחה', fields: { agree: { true_label: 'כן', false_label: 'לא' } } },
+          },
+        },
+      },
+    ],
     total: 1,
     page_size: 50,
     next_cursor: null,
@@ -449,16 +529,9 @@ test.describe('', { tag: needs() }, () => {
     // Block 2 — the re-optioned `choice`: a choice of the send's values (two options render
     // as radios; SchemaForm falls back to a select above three), never a free text input
     // an operator could type an out-of-list value into.
-    await expect(card.getByRole('radio', { name: 'a' })).toBeVisible();
-    await expect(card.getByRole('radio', { name: 'b' })).toBeVisible();
+    await expect(card.getByRole('radio', { name: 'Option A' })).toBeVisible();
+    await expect(card.getByRole('radio', { name: 'Option B' })).toBeVisible();
     await expect(card.getByRole('textbox', { name: 'choice' })).toHaveCount(0);
-
-    // Block 3 — "Options for this send": the per-send value→label mapping, read-only, so
-    // the control's raw values are legible.
-    const options = card.getByTestId('form-send-options');
-    await expect(options).toContainText('Options for this send');
-    await expect(options).toContainText('choice');
-    await expect(options).toContainText('Option A (a), Option B (b)');
 
     // Block 3b — the `inputMode` string fields on the Basics step each draw their kind's
     // native control or keyboard hint. `email`/`url`/`tel` select the matching native
@@ -584,20 +657,107 @@ test.describe('', { tag: needs() }, () => {
     await page.screenshot({ path: `${OUT_DIR}/form-preview-dark.png` });
   });
 
-  test("the per-send options legend shows an option's second line, and none for a null description", async ({
+  test('a short list with `control: dropdown` draws as a select, required and chosen by keyboard', async ({
+    page,
+  }) => {
+    await stubInbox(page, DROPDOWN_PAGE);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/interactions');
+
+    const card = page.getByTestId('interaction-card').filter({ hasText: 'Set the alert level' });
+    const level = card.getByRole('combobox', { name: 'Level' });
+    await expect(level).toHaveText('Select…');
+    await expect(card.getByRole('radio')).toHaveCount(0);
+
+    await card.getByRole('button', { name: 'Submit' }).click();
+    await expect(level).toHaveAttribute('aria-invalid', 'true');
+
+    await level.press('Enter');
+    await expect(page.getByRole('option')).toHaveText(['low', 'medium', 'high']);
+    await expect(page.getByRole('option', { name: 'low' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('option', { name: 'medium' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(level).toHaveText('medium');
+
+    // Both themes, each a genuine first paint (see the form preview test for why a reload).
+    await mkdir(OUT_DIR, { recursive: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await level.press('Enter');
+      await expect(page.getByRole('option')).toHaveCount(3);
+      await page.screenshot({ path: `${OUT_DIR}/form-dropdown-${theme}.png` });
+    }
+  });
+
+  test('a sent choice is drawn by its name and its second line, and by its name alone for a null description', async ({
     page,
   }) => {
     await stubInbox(page, SECOND_LINE_PAGE);
     await page.goto('/interactions');
 
     const card = page.getByTestId('interaction-card').filter({ hasText: 'Pick a slot' });
-    await expect(card).toBeVisible();
+    await expect(card.getByRole('radio', { name: 'Early — Opens at 9:00' })).toBeVisible();
+    await expect(card.getByRole('radio', { name: 'Late', exact: true })).toBeVisible();
+  });
 
-    // A non-blank `description` reads ` — <description>` after `label (value)`; a null one
-    // adds nothing, so that option reads `label (value)` alone.
-    const options = card.getByTestId('form-send-options');
-    await expect(options).toContainText('slot');
-    await expect(options).toContainText('Early (early) — Opens at 9:00, Late (late)');
+  test.describe('in a browser of another time zone', () => {
+    test.use({ timezoneId: 'Asia/Jerusalem' });
+
+    test("a right-to-left form reads from the right and answers with the browser's offset", async ({
+      page,
+    }) => {
+      await stubInbox(page, RIGHT_TO_LEFT_PAGE);
+      const answers: unknown[] = [];
+      await page.route('**/api/interactions/rtl-1/answer', async (route) => {
+        answers.push(route.request().postDataJSON());
+        await route.fulfill({ json: { data: { status: 'answered' } } });
+      });
+      await page.goto('/interactions');
+
+      const card = page.getByTestId('interaction-card').filter({ hasText: 'מתי ואיך להתחיל?' });
+      const small = card.getByRole('radio', { name: 'קטן' });
+      const directions = await Promise.all(
+        [card.getByText('מתי ואיך להתחיל?'), small, card.getByText('מועד')].map((drawn) =>
+          drawn.evaluate((node) => getComputedStyle(node).direction),
+        ),
+      );
+      expect(directions).toEqual(['rtl', 'rtl', 'rtl']);
+      const [dot, name] = await Promise.all(
+        [small, card.getByText('קטן')].map((drawn) =>
+          drawn.evaluate((node) => node.getBoundingClientRect().x),
+        ),
+      );
+      expect(dot).toBeGreaterThan(name ?? Infinity);
+
+      await mkdir(OUT_DIR, { recursive: true });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await card.getByLabel('מועד').fill('2026-08-05T09:30');
+        await card.getByLabel('הערה').fill('בשעה 09:30, פריט 4');
+        await card.getByRole('radio', { name: 'גדול — עד 20 פריטים' }).check();
+        await card.getByRole('radio', { name: 'כן' }).check();
+        await card.screenshot({ path: `${OUT_DIR}/form-right-to-left-${theme}.png` });
+      }
+
+      await card.getByRole('button', { name: 'שליחה' }).click();
+      await expect
+        .poll(() => answers)
+        .toEqual([
+          {
+            answer: {
+              size: 'l',
+              agree: true,
+              at: '2026-08-05T09:30:00+03:00',
+              note: 'בשעה 09:30, פריט 4',
+            },
+          },
+        ]);
+    });
   });
 
   test("a non-form question draws its answer control with the caller's platform-drawn text", async ({
@@ -607,7 +767,7 @@ test.describe('', { tag: needs() }, () => {
     await page.goto('/interactions');
     await expect(page.getByRole('heading', { name: 'Interactions' })).toBeVisible();
 
-    // A `select` past three options draws a Select, and the caller's `wording.choice.label`
+    // A `select` past five options draws a Select, and the caller's `wording.choice.label`
     // is both the field's label (the trigger's accessible name) and the placeholder it echoes
     // with a trailing ellipsis — in place of the surface's own "Choose an option"; its submit
     // button reads `wording.answer.submit`.

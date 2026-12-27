@@ -93,6 +93,26 @@ describe('classifySchema — const', () => {
   });
 });
 
+describe('classifySchema — a title or a hint of blanks', () => {
+  it('is none, so the one behind a reference stands', () => {
+    const root: JsonSchema = {
+      $defs: { Size: { type: 'string', title: 'Size', description: 'Pick one' } },
+    };
+    const drawn = (schema: JsonSchema) => {
+      const { title, description } = classifySchema(schema, root);
+      return { title, description };
+    };
+    expect(drawn({ type: 'string', title: ' ', description: '  ' })).toEqual({
+      title: undefined,
+      description: undefined,
+    });
+    expect(drawn({ $ref: '#/$defs/Size', title: ' ', description: '  ' })).toEqual({
+      title: 'Size',
+      description: 'Pick one',
+    });
+  });
+});
+
 describe('classifySchema — record (additionalProperties map)', () => {
   it('classifies a string→X map as a record and surfaces the value schema', () => {
     const model = classify({
@@ -379,6 +399,10 @@ describe('classifySchema — drawing keywords beside a reference and on an optio
       expect(modelOf('Levels', { control: 'chips' })).toMatchObject({
         kind: 'multiselect',
         control: 'chips',
+      });
+      expect(modelOf('Level', { control: 'dropdown' })).toMatchObject({
+        kind: 'enum',
+        control: 'dropdown',
       });
     });
 

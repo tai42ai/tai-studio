@@ -93,8 +93,8 @@ export interface StateAttachRowProps {
    */
   readonly outcomeOnlyOnTurn: boolean;
   /**
-   * The call name the host gives each attached `input` jq's `tjq_…` insert; absent, an
-   * insert is named by the platform naming of its ref.
+   * The call name the host gives each attached `input` jq's `tjq_…` insert; absent, no
+   * field offers an insert.
    */
   readonly templateCallName?: (target: TemplateJqTarget) => string;
 }
@@ -132,23 +132,23 @@ export function StateAttachRow({
   );
   // An `update` jq returns an op batch and is never callable from an expression (it is
   // picked only by an update's own select), so the `tjq_…` insert suggestions offered to
-  // EVERY jq field are the attached templates' `input`-purpose jq only.
+  // every jq field of an UPDATE are the attached templates' `input`-purpose jq only. Such a
+  // call reads the states' records, which a subject, a scope and an input's jq do not hold.
+  // Only the host knows the name a call runs under: with no naming there is no insert.
   const suggestions: TemplateJqSuggestion[] = useMemo(
     () =>
-      inputJq.map((entry) => ({
-        ref: entry.ref,
-        purpose: entry.purpose,
-        description: entry.description,
-        ...(templateCallName === undefined
-          ? {}
-          : {
-              callName: templateCallName({
-                state: attach.state,
-                template: entry.template,
-                name: entry.name,
-              }),
+      templateCallName === undefined
+        ? []
+        : inputJq.map((entry) => ({
+            ref: entry.ref,
+            purpose: entry.purpose,
+            description: entry.description,
+            callName: templateCallName({
+              state: attach.state,
+              template: entry.template,
+              name: entry.name,
             }),
-      })),
+          })),
     [inputJq, templateCallName, attach.state],
   );
 
@@ -411,7 +411,6 @@ function ResolvedAttachBody({
       <SubjectScopeFields
         subjectExpr={attach.subject_expr}
         scopeExpr={attach.scope_expr}
-        suggestions={suggestions}
         templates={templates}
         onSubjectChange={(next) => {
           onChange({ ...attach, subject_expr: next });
@@ -426,7 +425,6 @@ function ResolvedAttachBody({
           <InjectionList
             injections={injections.value}
             inputJq={inputJq}
-            suggestions={suggestions}
             templates={templates}
             onChange={injections.onChange}
           />

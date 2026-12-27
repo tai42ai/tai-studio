@@ -247,56 +247,22 @@ export function parseAdapter(jq: string): MappingRow[] | null {
 //
 // When a template update rides inside ONE jq field (rather than the structured
 // `template_jq` + `adapter` pair), it is written as the call `tjq_<callName>({ … })`.
-// A jq name is `[a-z][a-z0-9_]*` (double underscores legal); a tai42 template name is a
-// SLUG (`[a-z][a-z0-9-]*` with no leading, trailing, or consecutive hyphens). So the
-// qualified call name is `enc(template) + "__" + name`, where `enc` maps each `-` to
-// `_`. BECAUSE the slug has no consecutive or trailing hyphens, `enc(template)` never
-// contains `__` and never ends in `_` — so the FIRST `__` in the call name is the
-// unambiguous template/name boundary. Resolution back to a catalog ref is therefore
-// injective, but done catalog-driven (`resolveCallName`, `catalog.ts`) rather than by
-// string splitting, since a jq name may itself contain `__` after that boundary. That
-// naming is the default: a host may name the call itself (`TemplateCallNaming`,
-// `catalog.ts`), and its names read back through `resolveNamedCall`. A call name, the
-// platform's or a host's, is one or more of `a-z`, `0-9` and `_` (`CALL_NAME`): every
-// name `generateTemplateCall` writes parses back, and it refuses any other. A jq field
-// whose expression is EXACTLY this generated call reopens as the mapping form; any other
-// expression reopens as raw jq.
+// The host names the call (`TemplateCallNaming`, `catalog.ts`), and its names read back
+// through `resolveNamedCall`. A call name is one or more of `a-z`, `0-9` and `_`
+// (`CALL_NAME`): every name `generateTemplateCall` writes parses back, and it refuses any
+// other. A jq field whose expression is EXACTLY this generated call reopens as the mapping
+// form; any other expression reopens as raw jq.
 
 const CALL_NAME = '[a-z0-9_]+';
 const CALL_NAME_RE = new RegExp(`^${CALL_NAME}$`);
 const TEMPLATE_CALL = new RegExp(`^tjq_(${CALL_NAME})\\(([\\s\\S]*)\\)$`);
 
 /**
- * Encode a template-name slug for a jq identifier: each `-` becomes `_`. Under the slug
- * invariant (no consecutive or trailing hyphens) the result carries no `__` and no
- * trailing `_`, which is what makes the first `__` in a call name the template boundary.
- */
-export function encodeTemplateSegment(template: string): string {
-  return template.replace(/-/g, '_');
-}
-
-/**
- * The platform naming of a catalog ref's call: `template.name` → `enc(template)__name`; a
- * bare `name` unchanged.
- */
-function refToCallName(ref: string): string {
-  const dot = ref.indexOf('.');
-  if (dot === -1) return ref;
-  return `${encodeTemplateSegment(ref.slice(0, dot))}__${ref.slice(dot + 1)}`;
-}
-
-/**
  * The single-expression form of a named template update built from a mapping form:
- * `tjq_<callName>({…})`. `callName` is the name a host's naming gives the jq of `ref`;
- * without one it is the platform naming of the ref, `<enc(template)>__<name>` for a
- * qualified ref and `<name>` for a bare one (see the module note on the `__` boundary
- * invariant). A `callName` outside the call-name alphabet (`a-z`, `0-9`, `_`) throws.
+ * `tjq_<callName>({…})`. `callName` is the name the host's naming gives the jq; one outside
+ * the call-name alphabet (`a-z`, `0-9`, `_`) throws.
  */
-export function generateTemplateCall(
-  ref: string,
-  rows: readonly MappingRow[],
-  callName: string = refToCallName(ref),
-): string {
+export function generateTemplateCall(callName: string, rows: readonly MappingRow[]): string {
   if (!CALL_NAME_RE.test(callName)) {
     throw new Error(
       `Invalid template call name "${callName}": a call name is made of a-z, 0-9 and _.`,
@@ -308,9 +274,8 @@ export function generateTemplateCall(
 
 /**
  * Recover `{ callName, adapter }` from a `tjq_<callName>(<adapter>)` call, or `null`
- * otherwise. `callName` is the RAW jq identifier — NEVER split here (a jq name may carry
- * its own `__` past the template boundary); resolve it to a catalog ref with
- * `resolveCallName`, or with `resolveNamedCall` for a name a host's naming gave.
+ * otherwise. `callName` is the name as written, never split here; `resolveNamedCall` reads
+ * it back to the attached state and the ref.
  */
 export function parseTemplateCall(expr: string): { callName: string; adapter: string } | null {
   const match = TEMPLATE_CALL.exec(expr.trim());

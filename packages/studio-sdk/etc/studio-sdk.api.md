@@ -285,7 +285,7 @@ export { ApiClient }
 export const ApiProvider: Provider<ApiClient | null>;
 
 // @public
-export function appendTjq(current: string, ref: string, callName?: string): string;
+export function appendTjq(current: string, callName: string): string;
 
 // @public
 export function AppLink<T extends RouteToken>(input: AppLinkProps<T>): ReactNode;
@@ -755,6 +755,9 @@ export interface CheckboxProps {
 export const CheckCircleIcon: IconComponent;
 
 // @public
+export function checkFormAnswer(schema: JsonSchema, value: unknown, options?: ValidateOptions): FormAnswerCheck;
+
+// @public
 export const CheckIcon: IconComponent;
 
 // @public
@@ -1194,9 +1197,6 @@ export const enableLine: (name: string) => string;
 // @public (undocumented)
 export const enablePrincipalLine: (name: string) => string;
 
-// @public
-export function encodeTemplateSegment(template: string): string;
-
 // @public (undocumented)
 export function EntityCardGrid(input: EntityCardGridProps): ReactNode;
 
@@ -1616,6 +1616,8 @@ export interface FieldWords {
     // (undocumented)
     readonly choiceLabel?: string;
     // (undocumented)
+    readonly falseLabel?: string;
+    // (undocumented)
     readonly invalid?: string;
     // (undocumented)
     readonly itemLabel?: string;
@@ -1625,6 +1627,8 @@ export interface FieldWords {
     readonly removeItem?: string;
     // (undocumented)
     readonly required?: string;
+    // (undocumented)
+    readonly trueLabel?: string;
 }
 
 // @public
@@ -1757,6 +1761,14 @@ export type FoldersChanged = () => Promise<void>;
 export function foldersForView(folders: readonly Folder[], rows: readonly Pick<ToolMetaRecord, 'tool_name' | 'folder_id'>[], population: ReadonlySet<string>): Folder[];
 
 // @public
+export interface FormAnswerCheck {
+    // (undocumented)
+    readonly answer: unknown;
+    // (undocumented)
+    readonly errors: SchemaFormErrors;
+}
+
+// @public
 export function formatBytes(bytes: number): string;
 
 // @public
@@ -1775,7 +1787,7 @@ export function formatLatencyMs(value: number | null | undefined): string;
 export function formatRangeLabel(value: DateRangeValue, presets?: readonly DateRangePreset[]): string;
 
 // @public
-export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined): string;
+export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined, field?: JsonSchema): string;
 
 // @public
 export function formatTimestamp(value: string | null | undefined): string;
@@ -1786,6 +1798,10 @@ export function formatTokenCount(value: number | null | undefined): string;
 // @public
 export interface FormChoice {
     // (undocumented)
+    readonly description?: string | null;
+    // (undocumented)
+    readonly label?: string | null;
+    // (undocumented)
     readonly value: unknown;
 }
 
@@ -1793,7 +1809,7 @@ export interface FormChoice {
 export type FormChoiceLists = Readonly<Record<string, readonly FormChoice[]>>;
 
 // @public
-export type FormControl = 'chips' | 'textarea';
+export type FormControl = 'chips' | 'textarea' | 'dropdown' | 'radio';
 
 // @public
 export function FormDialog(input: FormDialogProps): ReactNode;
@@ -1849,7 +1865,7 @@ export interface FormValueUpdate {
 }
 
 // @public
-export function generateTemplateCall(ref: string, rows: readonly MappingRow[], callName?: string): string;
+export function generateTemplateCall(callName: string, rows: readonly MappingRow[]): string;
 
 // @public
 export const GridIcon: IconComponent;
@@ -1988,8 +2004,6 @@ export interface InjectionListProps {
     readonly inputJq: readonly ResolvedTemplateJq[];
     // (undocumented)
     readonly onChange: (injections: readonly StateInjection[]) => void;
-    // (undocumented)
-    readonly suggestions?: readonly TemplateJqSuggestion[];
     // (undocumented)
     readonly templates?: TemplatedTextCatalog;
 }
@@ -2215,7 +2229,10 @@ export interface JsonSchema {
     // (undocumented)
     readonly type?: JsonSchemaType | readonly JsonSchemaType[];
     // (undocumented)
-    readonly unavailableDates?: readonly string[];
+    readonly unavailableDates?: readonly (string | {
+        readonly from: string;
+        readonly to: string;
+    })[];
     readonly visibleWhen?: VisibleWhen;
 }
 
@@ -3372,9 +3389,6 @@ export interface RequiredCapabilities {
 }
 
 // @public
-export function resolveCallName(callName: string, catalog: readonly BindingTemplateOption[]): string | null;
-
-// @public
 export interface ResolvedTemplateJq extends BindingTemplateJqOption {
     readonly ref: string;
     readonly template: string;
@@ -4467,8 +4481,6 @@ export interface SubjectScopeFieldsProps {
     // (undocumented)
     readonly subjectExpr: TemplatedText | null;
     // (undocumented)
-    readonly suggestions?: readonly TemplateJqSuggestion[];
-    // (undocumented)
     readonly templates?: TemplatedTextCatalog;
 }
 
@@ -4913,7 +4925,7 @@ export interface TemplatedTextTemplateOption {
 
 // @public
 export interface TemplateJqSuggestion {
-    readonly callName?: string;
+    readonly callName: string;
     // (undocumented)
     readonly description?: string;
     // (undocumented)
@@ -5418,6 +5430,7 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown, option
 
 // @public
 export interface ValidateOptions {
+    readonly emptyIsMissing?: boolean;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     readonly maxUploadBytes?: number;
 }

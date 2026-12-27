@@ -33,6 +33,7 @@ export function question(id: string, members: Partial<Interaction> = {}): Intera
     data: null,
     pages: null,
     reactions: null,
+    time_zone: null,
     ...members,
   };
 }

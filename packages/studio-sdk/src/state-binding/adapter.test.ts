@@ -253,35 +253,16 @@ describe('template call — tjq_<callName>({…})', () => {
     if (parsed !== null) expect(parseAdapter(parsed.adapter)).toEqual(rows);
   });
 
-  it('encodes the template segment (- → _), and parse returns the RAW call name (never split)', () => {
-    expect(generateTemplateCall('tally.bump', [])).toBe('tjq_tally__bump({})');
-    // A hyphen in the template name is not a legal jq identifier → encoded to `_`.
-    expect(generateTemplateCall('my-tally.bump', [])).toBe('tjq_my_tally__bump({})');
-    // A jq name may itself carry `__`; the encoding stays unambiguous only via the catalog.
-    expect(generateTemplateCall('tally.bump__count', [])).toBe('tjq_tally__bump__count({})');
-    // A hyphenated template AND a `__` jq name together — the first `__` is the boundary.
-    expect(generateTemplateCall('my-tally.bump__count', [])).toBe('tjq_my_tally__bump__count({})');
+  it('parses the call name as written, and nothing that is not a call', () => {
     expect(parseTemplateCall('tjq_my_tally__bump__count({})')?.callName).toBe(
       'my_tally__bump__count',
     );
-    expect(parseTemplateCall('tjq_my_tally__bump({})')?.callName).toBe('my_tally__bump');
     expect(parseTemplateCall('.total')).toBeNull();
     expect(parseTemplateCall('other(.x)')).toBeNull();
   });
-});
-
-describe('template call — a host-named call', () => {
-  it('writes the call under the name the host gives, and parses it back raw', () => {
-    const rows: MappingRow[] = [
-      { target: 'total', source: { kind: 'field', root: 'output', path: ['total'] } },
-    ];
-    const call = generateTemplateCall('current', rows, 'counters__tally__current');
-    expect(call).toBe('tjq_counters__tally__current({ total: (.total) })');
-    expect(parseTemplateCall(call)?.callName).toBe('counters__tally__current');
-  });
 
   it('parses back a host name that starts with a digit', () => {
-    const call = generateTemplateCall('current', [], '9lives__tally__current');
+    const call = generateTemplateCall('9lives__tally__current', []);
     expect(call).toBe('tjq_9lives__tally__current({})');
     expect(parseTemplateCall(call)).toEqual({
       callName: '9lives__tally__current',
@@ -290,12 +271,8 @@ describe('template call — a host-named call', () => {
   });
 
   it('refuses a host name outside the call-name alphabet, which would not parse back', () => {
-    expect(() => generateTemplateCall('current', [], 'Tally-current')).toThrow(/Tally-current/);
-    expect(() => generateTemplateCall('current', [], '')).toThrow(/call name/);
-  });
-
-  it('keeps the default naming of the ref when no name is given', () => {
-    expect(generateTemplateCall('tally.current', [], undefined)).toBe('tjq_tally__current({})');
+    expect(() => generateTemplateCall('Tally-current', [])).toThrow(/Tally-current/);
+    expect(() => generateTemplateCall('', [])).toThrow(/call name/);
   });
 });
 

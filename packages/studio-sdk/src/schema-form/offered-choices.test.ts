@@ -23,20 +23,26 @@ describe('schemaWithSendOptions', () => {
     properties: {
       colour: { type: 'string', enum: ['r'] },
       tags: { type: 'array', items: { type: 'string' } },
+      size: { type: 'string', oneOf: [{ const: 's', title: 'Small' }] },
       note: { type: 'string' },
     },
   };
 
-  it("stamps a choice list's values as the enum of a string field and of an array's items", () => {
+  it("offers a choice list by name on a string field and on an array's items, in place of a declared one", () => {
     const result = schemaWithSendOptions(schema, {
-      colour: [{ value: 'g' }],
+      colour: [{ value: 'g', label: 'Green', description: 'As grass' }],
+      size: [{ value: 'xl', label: null, description: null }],
       tags: [{ value: 'a' }],
     });
 
-    expect(result.properties?.colour).toEqual({ type: 'string', enum: ['g'] });
+    expect(result.properties?.colour).toEqual({
+      type: 'string',
+      oneOf: [{ const: 'g', title: 'Green', description: 'As grass' }],
+    });
+    expect(result.properties?.size).toEqual({ type: 'string', oneOf: [{ const: 'xl' }] });
     expect(result.properties?.tags).toEqual({
       type: 'array',
-      items: { type: 'string', enum: ['a'] },
+      items: { type: 'string', oneOf: [{ const: 'a' }] },
     });
     expect(result.properties?.note).toBe(schema.properties?.note);
     expect(schema.properties?.colour).toEqual({ type: 'string', enum: ['r'] });
@@ -52,7 +58,7 @@ describe('schemaWithSendOptions', () => {
       other: [{ value: 'y' }],
     });
 
-    expect(Object.keys(result.properties ?? {})).toEqual(['colour', 'tags', 'note']);
+    expect(Object.keys(result.properties ?? {})).toEqual(['colour', 'tags', 'size', 'note']);
   });
 });
 

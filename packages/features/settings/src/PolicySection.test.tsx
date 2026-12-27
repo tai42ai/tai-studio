@@ -16,7 +16,12 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CONDITION_SHAPE, liveSampleInput, makeConditionServerValidate } from './policy-condition';
+import {
+  CONDITION_SHAPE,
+  JQ_CONTEXT_HINTS,
+  liveSampleInput,
+  makeConditionServerValidate,
+} from './policy-condition';
 import type { PolicySeed } from './policy-data';
 import { CONDITION_KEPT, POLICY_DATA_KEPT, PolicySection } from './PolicySection';
 import { renderWithProviders } from './test-utils';
@@ -72,6 +77,13 @@ describe('PolicySection — jq condition field', () => {
     ]);
     // The static skeleton the visual editor's Test panel seeds from.
     expect(CONDITION_SHAPE.sample).toMatchObject({ sub: 'anon', scopes: [] });
+  });
+
+  it('offers the self-service declaration of the request to the author, in the hints and the sample', () => {
+    expect(JQ_CONTEXT_HINTS).toContain('.request.self_service');
+    const request = CONDITION_SHAPE.keys.find((key) => key.name === 'request');
+    expect(request?.gloss).toContain('.request.self_service');
+    expect(CONDITION_SHAPE.sample).toMatchObject({ request: { self_service: false } });
   });
 
   it('seeds the visual editor from the LIVE sample-context editor, degrading to the skeleton', () => {

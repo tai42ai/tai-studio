@@ -7,11 +7,9 @@
  * `@tai42/jq-studio`), that door renders here; with no door it falls back to a
  * plain multiline textarea, so this package keeps NO edge to the jq subgraph.
  *
- * The attached templates' template jq are offered as an autocomplete source: an
+ * The template jq a field is given are offered as an autocomplete source: an
  * `Insert` control per jq name appends the call `tjq_<callName>({…})` to the
- * expression, under the name the suggestion carries — by default `tjq_<name>`, or the
- * attachment-qualified `tjq_<attachment>__<name>` when a name is ambiguous across
- * attachments.
+ * expression, under the call name the suggestion carries.
  */
 import { type ReactNode, useContext } from 'react';
 
@@ -28,8 +26,8 @@ export interface TemplateJqSuggestion {
   readonly ref: string;
   readonly purpose: 'input' | 'update';
   readonly description?: string;
-  /** The call name the host's naming gives this jq; absent ⇒ the platform naming of `ref`. */
-  readonly callName?: string;
+  /** The call name the host's naming gives this jq. */
+  readonly callName: string;
 }
 
 export interface BindingJqFieldProps {
@@ -54,10 +52,10 @@ export interface BindingJqFieldProps {
 
 /**
  * Append a `tjq_<callName>({…})` template call to the current expression (space-separated
- * when non-empty); `callName` defaults to the platform naming of `ref`.
+ * when non-empty).
  */
-export function appendTjq(current: string, ref: string, callName?: string): string {
-  const call = generateTemplateCall(ref, [], callName);
+export function appendTjq(current: string, callName: string): string {
+  const call = generateTemplateCall(callName, []);
   const trimmed = current.trim();
   return trimmed === '' ? call : `${trimmed} ${call}`;
 }
@@ -137,11 +135,11 @@ export function BindingJqField({
                   : suggestion.purpose
               }
               onClick={() => {
-                onChange(appendTjq(value, suggestion.ref, suggestion.callName));
+                onChange(appendTjq(value, suggestion.callName));
               }}
             >
               <PlusIcon />
-              {generateTemplateCall(suggestion.ref, [], suggestion.callName)}
+              {generateTemplateCall(suggestion.callName, [])}
             </Button>
           ))}
         </div>

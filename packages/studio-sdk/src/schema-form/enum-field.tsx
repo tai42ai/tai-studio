@@ -1,8 +1,8 @@
 /**
- * The enum field renderer. A short enum (up to {@link RADIO_MAX_OPTIONS}
- * options) renders as a radio group; a longer one renders as a select. Options
- * are keyed by index so a non-string enum value round-trips through the string
- * control.
+ * The enum field renderer. A short enum (up to {@link RADIO_OPTION_THRESHOLD}
+ * options) renders as a radio group and a longer one as a select, unless
+ * `control` names one of the two. Options are keyed by index so a
+ * non-string enum value round-trips through the string control.
  */
 import type { ReactNode } from 'react';
 
@@ -11,11 +11,9 @@ import { Field } from '../components/field';
 import { RadioGroup } from '../components/radio-group';
 import { Select } from '../components/select';
 import { jsonEqual } from '../json-equal';
+import { RADIO_OPTION_THRESHOLD } from '../radio-option-threshold';
 import type { FieldModel } from './field-model';
-
-// The documented radio-vs-select threshold, shared across channels: a choice of this many
-// options or fewer draws as a radio group, a longer one as a select.
-const RADIO_MAX_OPTIONS = 5;
+import { choiceText } from './resolve';
 
 export function EnumField({
   heading,
@@ -37,7 +35,7 @@ export function EnumField({
 }): ReactNode {
   const options = model.options.map((option, index) => ({
     key: String(index),
-    label: option.label,
+    label: choiceText(option),
     value: option.value,
   }));
   const selected = options.find((option) => jsonEqual(option.value, value));
@@ -64,7 +62,8 @@ export function EnumField({
     );
   }
 
-  if (options.length <= RADIO_MAX_OPTIONS) {
+  const short = options.length <= RADIO_OPTION_THRESHOLD;
+  if (model.control === 'radio' || (short && model.control !== 'dropdown')) {
     return (
       <Field label={heading} description={description} error={error} group>
         <RadioGroup

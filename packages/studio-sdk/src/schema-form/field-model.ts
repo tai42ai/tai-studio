@@ -120,7 +120,8 @@ export type FieldModel =
       readonly kind: 'enum';
       readonly options: readonly EnumOption[];
       /** The `control` keyword off the property: `'chips'` draws the choice as a
-       *  chip grid in place of the radio/select; `undefined` keeps the default. */
+       *  chip grid in place of the radio/select, `'dropdown'` as a select and
+       *  `'radio'` as a radio group at any list length; `undefined` keeps the default. */
       readonly control: FormControl | undefined;
     }
   | {
@@ -148,7 +149,11 @@ export type FieldModel =
       readonly date: DateConstraints | undefined;
     }
   | { readonly kind: 'number'; readonly integer: boolean }
-  | { readonly kind: 'boolean' }
+  | {
+      readonly kind: 'boolean';
+      /** `'radio'` draws the two values as a radio group in place of the checkbox. */
+      readonly control: FormControl | undefined;
+    }
   | {
       readonly kind: 'array';
       readonly items: JsonSchema;
@@ -165,8 +170,8 @@ export type FieldModel =
       readonly kind: 'multiselect';
       readonly options: readonly EnumOption[];
       /** The `control` keyword off the property: `'chips'` draws the multi-select
-       *  as a toggle-chip grid in place of the checkbox group; `undefined` keeps
-       *  the default. */
+       *  as a toggle-chip grid in place of the checkbox group; any other value keeps
+       *  the checkbox group (`'dropdown'` has no control that takes several). */
       readonly control: FormControl | undefined;
     }
   | {

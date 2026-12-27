@@ -436,6 +436,7 @@ export function SearchableSelect(props: SearchableSelectArgs): ReactNode {
             <input
               ref={inputRef}
               type="text"
+              dir="auto"
               role="combobox"
               className="tai-input"
               aria-label={searchLabel}
@@ -460,6 +461,7 @@ export function SearchableSelect(props: SearchableSelectArgs): ReactNode {
             ref={listRef}
             id={listboxId}
             role="listbox"
+            dir="auto"
             {...popupName}
             tabIndex={-1}
             className="tai-select-viewport tai-search-select-list"

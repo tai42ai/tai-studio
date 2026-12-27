@@ -19,10 +19,10 @@ import { useState } from 'react';
 
 import { Button } from '../components/primitives';
 import { defaultValueForSchema } from '../schema-form/default-value';
+import { checkFormAnswer } from '../schema-form/form-answer-check';
 import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
 import { SchemaForm } from '../schema-form/SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from '../schema-form/types';
-import { validateAgainstSchema } from '../schema-form/validate';
 
 export interface ElicitationFormProps {
   /** The elicit request's human-readable message. */
@@ -56,10 +56,10 @@ export function ElicitationForm({
   const readiness = useFormReadiness();
 
   const submit = () => {
-    const found = validateAgainstSchema(schema, value);
-    setErrors(found);
-    if (Object.keys(found).length === 0) {
-      onSubmit(value);
+    const checked = checkFormAnswer(schema, value);
+    setErrors(checked.errors);
+    if (Object.keys(checked.errors).length === 0) {
+      onSubmit(checked.answer);
     }
   };
 

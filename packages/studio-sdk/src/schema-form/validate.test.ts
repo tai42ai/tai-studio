@@ -269,6 +269,13 @@ describe('validateAgainstSchema — date constraints', () => {
     expect(validateAgainstSchema(schema, { day: '2026-01-16' })).toEqual({});
   });
 
+  it('rejects every date of an unavailable weekday, in any letter case', () => {
+    const schema = dateSchema({ unavailableDates: ['saturday', 'Sunday'] });
+    expect(validateAgainstSchema(schema, { day: '2026-01-17' }).day).toMatch(/not an available/);
+    expect(validateAgainstSchema(schema, { day: '2026-01-18' }).day).toMatch(/not an available/);
+    expect(validateAgainstSchema(schema, { day: '2026-01-19' })).toEqual({});
+  });
+
   it('enforces a range as two date fields: ordering and inclusive span on the end field', () => {
     // The range is two ordinary date strings; the end field names its start field and
     // carries the span. Nothing is recombined — the facet reads the two plain values.

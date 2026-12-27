@@ -14,6 +14,7 @@ import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
 import { rangeStartOf, writtenDate } from './range-ends';
 import { resolveRef, scalarLabel } from './resolve';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
+import { isUnfilled } from './unfilled';
 import { activeVariantIndex } from './union';
 import { isFieldVisible } from './visibility';
 
@@ -36,6 +37,11 @@ export interface ValidateOptions {
    * for the failing shape.
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
+  /**
+   * A value nothing is filled in counts as not given: a required one is missing, an
+   * optional one is judged as it stands.
+   */
+  readonly emptyIsMissing?: boolean;
 }
 
 /** The invariants every per-node validator shares while walking one value tree. */
@@ -49,6 +55,8 @@ interface ValidateCtx {
   readonly errors: Record<string, string>;
   /** The host's default media byte cap (a field's own cap still overrides it). */
   readonly maxUploadBytes: number | undefined;
+  /** Whether a value nothing is filled in counts as not given (see {@link ValidateOptions}). */
+  readonly emptyIsMissing: boolean;
   /**
    * The root object's property the walk is inside, or `undefined` at the root itself
    * and inside a root that is not an object or record.
@@ -92,7 +100,8 @@ function childCtx(ctx: ValidateCtx, path: string, name: string): ValidateCtx {
   return path === '' ? { ...ctx, field: name } : ctx;
 }
 
-function joinPath(path: string, key: string): string {
+/** The error path of the field `key` of the object at `path`, `''` the root. */
+export function joinPath(path: string, key: string): string {
   return path === '' ? key : `${path}.${key}`;
 }
 
@@ -170,6 +179,15 @@ function validateString(
   }
 }
 
+// The weekday names an `unavailableDates` entry may give, indexed by `Date.getUTCDay()`.
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/** Whether `unavailable` excludes the date: by its own `YYYY-MM-DD` or by its weekday's name. */
+function isUnavailableDay(unavailable: readonly string[], value: string): boolean {
+  const weekday = WEEKDAYS[new Date(value).getUTCDay()];
+  return unavailable.some((entry) => entry === value || entry.toLowerCase() === weekday);
+}
+
 /** The inclusive bound/unavailable-day violation on a date value, or `undefined`. */
 function dateConstraintError(date: DateConstraints, value: string): string | undefined {
   // `YYYY-MM-DD` strings compare lexicographically in chronological order, so the bounds
@@ -178,7 +196,7 @@ function dateConstraintError(date: DateConstraints, value: string): string | und
   if (!DATE_RE.test(value)) return undefined;
   if (date.min !== undefined && value < date.min) return `must be on or after ${date.min}`;
   if (date.max !== undefined && value > date.max) return `must be on or before ${date.max}`;
-  if (date.unavailable.includes(value)) return 'is not an available date';
+  if (isUnavailableDay(date.unavailable, value)) return 'is not an available date';
   return undefined;
 }
 
@@ -223,6 +241,21 @@ function validateArray(
   });
 }
 
+/** Whether the `value` of a field is not given. */
+function isMissing(value: unknown, schema: JsonSchema | undefined, ctx: ValidateCtx): boolean {
+  return value === undefined || (ctx.emptyIsMissing && isUnfilled(value, schema, ctx.root));
+}
+
+/** Walk a value that is not demanded: one nothing is filled in is judged as it stands. */
+function walkOptional(schema: JsonSchema, value: unknown, path: string, ctx: ValidateCtx): void {
+  walk(
+    schema,
+    value,
+    path,
+    isMissing(value, schema, ctx) ? { ...ctx, emptyIsMissing: false } : ctx,
+  );
+}
+
 function validateObject(
   model: ModelOf<'object'>,
   value: unknown,
@@ -236,21 +269,25 @@ function validateObject(
   const propMap = new Map(model.properties);
   for (const [name, propSchema] of model.properties) {
     // A field hidden by its `visibleWhen` predicate is not part of the answer:
-    // it is not required and not validated, and a value left on it is dropped by the
-    // server, not an error here. Evaluated on the current values, so a field that was
-    // hidden by the predicate is skipped even if it still carries a stale value.
+    // it is not required and not validated, whatever value is left on it. Evaluated on
+    // the current values, so a field that was hidden by the predicate is skipped even if
+    // it still carries a stale value.
     if (!isFieldVisible(propSchema, value)) continue;
     const childPath = joinPath(path, name);
     const childValue = ownValue(value, name);
-    if (childValue === undefined) {
-      if (model.required.has(name)) markRequired(childPath, name, childCtx(ctx, path, name));
-      continue;
+    const inside = childCtx(ctx, path, name);
+    if (model.required.has(name) && isMissing(childValue, propSchema, ctx)) {
+      // An object says itself which of its fields are missing, where it demands any.
+      const known = Object.keys(ctx.errors).length;
+      if (isRecord(childValue)) walk(propSchema, childValue, childPath, inside);
+      if (Object.keys(ctx.errors).length === known) markRequired(childPath, name, inside);
+    } else if (childValue !== undefined) {
+      walkOptional(propSchema, childValue, childPath, inside);
     }
-    walk(propSchema, childValue, childPath, childCtx(ctx, path, name));
   }
   // Required keys naming a property that somehow isn't declared still count.
   for (const name of model.required) {
-    if (!propMap.has(name) && ownValue(value, name) === undefined) {
+    if (!propMap.has(name) && isMissing(ownValue(value, name), undefined, ctx)) {
       markRequired(joinPath(path, name), name, childCtx(ctx, path, name));
     }
   }
@@ -487,7 +524,7 @@ function validateRecord(
     return;
   }
   for (const [key, entryValue] of Object.entries(value)) {
-    walk(model.values, entryValue, joinPath(path, key), childCtx(ctx, path, key));
+    walkOptional(model.values, entryValue, joinPath(path, key), childCtx(ctx, path, key));
   }
 }
 
@@ -616,6 +653,8 @@ function applyFieldWording(
  * `options.fieldWording` puts a field's own `invalid` sentence in place of the
  * SDK's word for any shape error on that field, and its own `required` sentence in
  * place of the SDK's message for a missing required value at or inside that field.
+ * `options.emptyIsMissing` reads the value as a form's answer: a required field nothing is
+ * filled in is missing.
  */
 export function validateAgainstSchema(
   schema: JsonSchema,
@@ -629,6 +668,7 @@ export function validateAgainstSchema(
     root: schema,
     errors,
     maxUploadBytes: options?.maxUploadBytes,
+    emptyIsMissing: options?.emptyIsMissing === true,
     field: undefined,
     shapeErrorFields,
     requiredFields,

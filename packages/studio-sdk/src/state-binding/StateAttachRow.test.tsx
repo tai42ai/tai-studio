@@ -1,9 +1,11 @@
-import type { StateAttach } from '@tai42/api-client';
+import type { StateAttach, StateInjection, StateUpdate } from '@tai42/api-client';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { StateAttachBase } from './binding-value';
+import type { TemplateJqTarget } from './catalog';
 import { StateAttachRow } from './StateAttachRow';
 import type { BindingStateOption, BindingTemplateOption } from './types';
 
@@ -19,7 +21,8 @@ const TEMPLATES: BindingTemplateOption[] = [
   {
     name: 'tally',
     templateJq: [
-      { name: 'current', purpose: 'input', description: 'the head' },
+      { name: 'current', purpose: 'input', description: 'the head', params: [] },
+      { name: 'since', purpose: 'input', params: ['day'] },
       { name: 'bump', purpose: 'update', params: ['total'], writes: [['tally']] },
     ],
   },
@@ -63,6 +66,55 @@ function Harness({
       onRemove={onRemove}
     />
   );
+}
+
+const doorNaming = (target: TemplateJqTarget): string =>
+  `${target.state}__${target.template}__${target.name}`;
+
+const INJECTIONS: StateInjection[] = [
+  { template_jq: null, jq: { content: '.count' }, params: null, into: 'a' },
+  { template_jq: 'since', jq: null, params: { content: '{day: .day}' }, into: 'b' },
+  // `current` declares no params, so its stored params show with the error the save would meet.
+  { template_jq: 'current', jq: null, params: { content: '{day: .day}' }, into: 'c' },
+];
+
+const UPDATES: StateUpdate[] = [
+  { template_jq: null, jq: { content: '.ops' }, adapter: null, op_id: null, on: 'result' },
+  { template_jq: 'bump', jq: null, adapter: { content: '.raw' }, op_id: null, on: 'result' },
+];
+
+/** Each jq field of an update: its test id, its row, its key, and its text after one insert. */
+const UPDATE_FIELDS: [string, number, 'jq' | 'adapter' | 'op_id', string][] = [
+  ['binding-jq-custom-update-jq-1', 0, 'jq', '.ops tjq_counters__tally__current({})'],
+  ['binding-jq-adapter', 1, 'adapter', '.raw tjq_counters__tally__current({})'],
+  ['binding-jq-op-id', 1, 'op_id', 'tjq_counters__tally__current({})'],
+];
+
+/** Every other jq field of the card. */
+const OTHER_FIELDS = [
+  'binding-jq-subject',
+  'binding-jq-scope',
+  'binding-jq-custom-injection-jq-1',
+  'binding-jq-injection-params-2',
+  'binding-jq-injection-params-3',
+];
+
+/** Renders a card that shows every jq field a card can hold. */
+function renderEveryField(templateCallName?: (target: TemplateJqTarget) => string) {
+  const onChange = vi.fn<(attach: StateAttachBase) => void>();
+  render(
+    <StateAttachRow
+      outcomeOnlyOnTurn={false}
+      attach={{ ...blank(), state: 'counters', templates: ['tally'], updates: UPDATES }}
+      statesCatalog={STATES}
+      templatesCatalog={TEMPLATES}
+      onChange={onChange}
+      injections={{ value: INJECTIONS, onChange: vi.fn() }}
+      onRemove={vi.fn()}
+      templateCallName={templateCallName}
+    />,
+  );
+  return onChange;
 }
 
 describe('StateAttachRow', () => {
@@ -341,16 +393,34 @@ describe('StateAttachRow', () => {
     expect(screen.getByText('Template not attached.')).toBeInTheDocument();
   });
 
-  it('offers only the attached templates input jq as expression inserts (never update jq)', async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-    await user.click(screen.getByRole('combobox', { name: 'State' }));
-    await user.click(await screen.findByRole('option', { name: 'counters' }));
-    await user.click(screen.getByRole('checkbox', { name: 'tally' }));
-    // The Subject field's inserts are the input jq only; the update `bump` is not offered.
-    const subject = screen.getByTestId('binding-jq-subject');
-    expect(within(subject).getByRole('button', { name: 'tjq_current({})' })).toBeInTheDocument();
-    expect(within(subject).queryByRole('button', { name: 'tjq_bump({})' })).not.toBeInTheDocument();
+  it('shows no template jq insert in any field when the door names no call', () => {
+    renderEveryField();
+    for (const testId of [...UPDATE_FIELDS.map(([id]) => id), ...OTHER_FIELDS]) {
+      expect(screen.getAllByTestId(testId).length).toBeGreaterThan(0);
+    }
+    expect(screen.queryByRole('button', { name: /tjq_/ })).not.toBeInTheDocument();
+  });
+
+  it.each(UPDATE_FIELDS)(
+    "writes the door's name of an input jq from the insert in %s",
+    async (testId, index, key, content) => {
+      const user = userEvent.setup();
+      const onChange = renderEveryField(doorNaming);
+      const jqField = within(screen.getByTestId(`update-row-${String(index)}`)).getByTestId(testId);
+      expect(within(jqField).queryByRole('button', { name: /bump/ })).not.toBeInTheDocument();
+      await user.click(
+        within(jqField).getByRole('button', { name: 'tjq_counters__tally__current({})' }),
+      );
+      const written = onChange.mock.lastCall?.[0].updates[index]?.[key];
+      expect(written).toEqual({ content });
+    },
+  );
+
+  it.each(OTHER_FIELDS)('shows no template jq insert in %s, the door naming calls', (testId) => {
+    renderEveryField(doorNaming);
+    for (const jqField of screen.getAllByTestId(testId)) {
+      expect(within(jqField).queryByRole('button', { name: /tjq_/ })).not.toBeInTheDocument();
+    }
   });
 
   it('keeps within-card structure reachable', async () => {
