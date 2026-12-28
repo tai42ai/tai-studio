@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UnionVariant } from './field-model';
+import { checkFormAnswer } from './form-answer-check';
 import type { JsonSchema } from './types';
 import { activeVariantIndex } from './union';
 
@@ -379,6 +380,108 @@ describe('activeVariantIndex', () => {
       for (let depth = 0; depth < 30; depth += 1) value = { in: [value] };
 
       expect(activeVariantIndex(value, variants(group(), group()), undefined, root)).toBe(0);
+    });
+  });
+
+  describe('with a required field that is hidden', () => {
+    const TEXT: JsonSchema = { type: 'string' };
+    const object = (
+      properties: Record<string, JsonSchema>,
+      required: string[],
+      visibleWhen?: JsonSchema['visibleWhen'],
+    ): JsonSchema => ({
+      type: 'object',
+      properties,
+      required,
+      ...(visibleWhen === undefined ? {} : { visibleWhen }),
+    });
+    const shownFor = (how: string): JsonSchema => ({
+      ...TEXT,
+      visibleWhen: { field: 'how', equals: how },
+    });
+    const call = object({ how: TEXT, number: TEXT }, ['number']);
+    const mail = object({ how: TEXT, address: shownFor('mail') }, ['address']);
+    const other = object({ how: TEXT, size: TEXT }, ['size']);
+
+    /** The variant of `schemas` a value is in, as the schema itself. */
+    const picked = (value: unknown, schemas: readonly JsonSchema[]): JsonSchema | undefined =>
+      schemas[activeVariantIndex(value, variants(...schemas), undefined, ROOT)];
+
+    describe.each(['anyOf', 'oneOf'] as const)('in %s', (union) => {
+      describe.each<[string, readonly JsonSchema[]]>([
+        ['last', [call, mail]],
+        ['first', [mail, call]],
+      ])('of the variant listed %s', (_order, shapes) => {
+        it('does not count it as missing', () => {
+          expect(picked({ how: 'visit' }, shapes)).toBe(mail);
+          expect(picked({ how: 'mail', address: 'a' }, shapes)).toBe(mail);
+          expect(picked({ how: 'call', number: '1' }, shapes)).toBe(call);
+        });
+
+        it('does not count it as missing in a union inside a variant', () => {
+          const inner: JsonSchema = { [union]: shapes };
+
+          expect(picked({ how: 'visit' }, [inner, other])).toBe(inner);
+          expect(picked({ how: 'visit' }, [other, inner])).toBe(inner);
+        });
+
+        it.each<[string, (way: JsonSchema) => JsonSchema, (values: unknown) => unknown, string]>([
+          ['the form', (way) => way, (values) => values, 'address'],
+          [
+            'a group',
+            (way) => object({ home: way }, []),
+            (values) => ({ home: values }),
+            'home.address',
+          ],
+          [
+            'a row',
+            (way) => object({ home: { type: 'array', items: way } }, []),
+            (values) => ({ home: [values] }),
+            'home[0].address',
+          ],
+          [
+            'a shape inside a shape',
+            (way) => object({ home: { [union]: [other, way] } }, []),
+            (values) => ({ home: values }),
+            'home.address',
+          ],
+        ])('asks for it only where it is shown: %s', (_place, form, answer, path) => {
+          const schema = form({ [union]: shapes });
+          const errorsOf = (values: unknown): unknown =>
+            checkFormAnswer(schema, answer(values)).errors;
+
+          expect(errorsOf({ how: 'visit' })).toEqual({});
+          expect(errorsOf({ how: 'mail', address: 'a' })).toEqual({});
+          expect(errorsOf({ how: 'mail', address: '' })).toEqual({
+            [path]: '"address" is required',
+          });
+          expect(errorsOf({ how: 'mail' })).not.toEqual({});
+        });
+      });
+    });
+
+    it('keeps a value in the variant that names its fields', () => {
+      const phone = object({ how: TEXT, number: shownFor('phone'), note: TEXT }, ['number']);
+
+      expect(picked({ how: 'phone', note: 'x' }, [phone, mail])).toBe(phone);
+      expect(picked({ how: 'phone', note: 'x' }, [mail, phone])).toBe(phone);
+    });
+
+    it('does not count what is missing in a hidden group', () => {
+      const box = object({ address: TEXT }, ['address'], { field: 'how', equals: 'mail' });
+      const boxed = object({ how: TEXT, box }, []);
+      const plain = object({ how: TEXT, box: { type: 'object' }, number: TEXT }, ['number']);
+
+      expect(picked({ how: 'visit', box: {} }, [boxed, plain])).toBe(boxed);
+      expect(picked({ how: 'visit', box: {} }, [plain, boxed])).toBe(boxed);
+      expect(picked({ how: 'mail', box: {} }, [plain, boxed])).toBe(plain);
+    });
+
+    it('counts a required field no property declares', () => {
+      const undeclared = object({ how: TEXT }, ['number']);
+      const complete = object({ how: TEXT }, []);
+
+      expect(picked({ how: 'visit' }, [undeclared, complete])).toBe(complete);
     });
   });
 

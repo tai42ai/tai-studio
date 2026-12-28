@@ -8,8 +8,8 @@
  *
  * Of the variants that take the value, else of them all by the least they refuse, the active
  * one names the most of its fields; of equals, the one whose fixed value or closest choice it
- * holds, then the one that misses the fewest required fields, then the first. A discriminated
- * union reads the tag property first.
+ * holds, then the one that misses the fewest shown required fields, then the first. A
+ * discriminated union reads the tag property first.
  */
 import { isRecord, ownValue } from '../guards';
 import type { UnionVariant } from './field-model';
@@ -23,6 +23,7 @@ import {
   wholeNode,
 } from './resolve';
 import type { JsonSchema, JsonSchemaType } from './types';
+import { isFieldVisible } from './visibility';
 
 function isOfType(value: unknown, type: JsonSchemaType): boolean {
   switch (type) {
@@ -124,7 +125,7 @@ interface Fit {
   readonly named: number;
   /** How many values it allows each field it limits, at any depth, the fewest first. */
   readonly choices: readonly number[];
-  /** How many required fields the value does not hold, at any depth. */
+  /** How many required fields that are shown the value does not hold, at any depth. */
   readonly missing: number;
 }
 
@@ -152,10 +153,15 @@ function readFit(value: unknown, schema: JsonSchema, choice: Choice): Fit {
   if (Array.isArray(value)) {
     value.forEach((entry, at) => fits.push(childFit(entrySchema(node, at), entry, choice)));
   } else if (isRecord(value)) {
-    const missing = (node.required ?? []).filter((name) => !Object.hasOwn(value, name)).length;
+    const isShown = (name: string): boolean =>
+      isFieldVisible(ownValue(node.properties, name) ?? {}, value);
+    const missing = (node.required ?? []).filter(
+      (name) => !Object.hasOwn(value, name) && isShown(name),
+    ).length;
     fits.push({ ...NOTHING_SAID, missing });
     for (const name of Object.keys(value)) {
-      fits.push(childFit(fieldSchema(node, name), value[name], choice));
+      const fit = childFit(fieldSchema(node, name), value[name], choice);
+      fits.push(isShown(name) ? fit : { ...fit, missing: 0 });
     }
   }
   for (const part of node.allOf ?? []) fits.push(fitOf(value, part, choice));
