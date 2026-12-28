@@ -11,8 +11,9 @@
  * one, else the first enabled one.
  *
  * Roving tabindex and arrow-key movement are owned here — there is no multi-select
- * primitive to borrow — so both modes share one keyboard model: ←/↑ to the previous
- * chip, →/↓ to the next (wrapping), Home/End to the ends, skipping disabled chips.
+ * primitive to borrow — so both modes share one keyboard model: ↑ to the previous
+ * chip, ↓ to the next, ←/→ to the one drawn on that side (wrapping), Home/End to the
+ * ends, skipping disabled chips.
  * The handler rides each chip (a button, an interactive element) rather than the
  * container, so no static element carries an interaction. Like `RadioGroup`, the
  * group takes its accessible name from an enclosing group `Field`, not a label of
@@ -21,6 +22,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
+import { drawnDirection } from './drawn-direction';
 import { useFieldControl } from './field';
 
 /** One selectable chip: its answer `value` and the visible `label`. */
@@ -88,13 +90,14 @@ export function ChipGroup(props: ChipGroupProps): ReactNode {
   const onChipKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     if (disabled || enabledIndices.length === 0) return;
     const position = enabledIndices.indexOf(index);
+    const nextIsLeft = drawnDirection(event.currentTarget) === 'rtl';
     let nextPosition: number;
     switch (event.key) {
-      case 'ArrowRight':
+      case nextIsLeft ? 'ArrowLeft' : 'ArrowRight':
       case 'ArrowDown':
         nextPosition = (position + 1) % enabledIndices.length;
         break;
-      case 'ArrowLeft':
+      case nextIsLeft ? 'ArrowRight' : 'ArrowLeft':
       case 'ArrowUp':
         nextPosition = (position - 1 + enabledIndices.length) % enabledIndices.length;
         break;

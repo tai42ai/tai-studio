@@ -17,14 +17,16 @@
  * named — and `field-group.test.ts` fails the build on it.
  *
  * Roving tabindex and arrow-key movement belong to Radix; this component only
- * chooses the layout that matches `orientation` and passes the prop straight
- * through, so a caller that names no orientation keeps Radix's both-axes default
- * rather than being pinned to one.
+ * tells it the direction the group is drawn in, chooses the layout that matches
+ * `orientation` and passes the prop straight through, so a caller that names no
+ * orientation keeps Radix's both-axes default rather than being pinned to one.
  */
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import type { ReactNode } from 'react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { flushSync } from 'react-dom';
 
+import { drawnDirection } from './drawn-direction';
 import { useFieldControl } from './field';
 
 export interface RadioOption {
@@ -87,6 +89,8 @@ export function RadioGroup({
   const field = useFieldControl();
   const baseId = useId();
   const ownLabelId = `${baseId}-label`;
+  // Read at each key press, before Radix moves by it: the words shown may decide it, and they change.
+  const [direction, setDirection] = useState<'ltr' | 'rtl'>('ltr');
   // `label` is the STANDALONE fallback name. Inside a group `Field`, the Field
   // renders the named `role="group"` container itself, so this component neither
   // knows nor needs the field's label id — the group is named by construction.
@@ -114,9 +118,16 @@ export function RadioGroup({
       disabled={disabled}
       name={name}
       orientation={orientation}
+      dir={direction}
+      onKeyDownCapture={(event) => {
+        const drawn = drawnDirection(event.currentTarget);
+        flushSync(() => {
+          setDirection(drawn);
+        });
+      }}
       asChild
     >
-      {/* Radix writes `ltr` where no direction is given; unset, it is inherited. */}
+      {/* Radix writes its direction on the element; unset, it is inherited. */}
       <div dir={undefined}>
         {options.map((option) => {
           if (variant === 'segmented') {

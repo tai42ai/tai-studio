@@ -1,11 +1,19 @@
 /**
  * What a filled form answers, and whether it may be sent. A field nothing is filled in counts as
- * not given, at any depth: a required one is missing, an optional one is judged and sent as it
- * stands. So is the answer whole: nothing is taken out of it.
+ * not given, at any depth: a required one is missing, an optional one is left out of the answer,
+ * unless a key was typed into a map in it. One whose absence would change what the form shows
+ * (another field's `visibleWhen`, the member of a union) stays, and is judged and sent as it is;
+ * so does a field that is not shown.
  */
+import { isRecord, ownValue } from '../guards';
+import { classifySchema } from './classify';
+import type { FieldModel } from './field-model';
 import type { JsonSchema, SchemaFormErrors } from './types';
+import { isLeftEmpty } from './unfilled';
+import { activeVariantIndex } from './union';
 import type { ValidateOptions } from './validate';
 import { validateAgainstSchema } from './validate';
+import { isFieldVisible } from './visibility';
 
 /** A form's answer as it is sent, and what is wrong with it (empty when it may be sent). */
 export interface FormAnswerCheck {
@@ -13,17 +21,74 @@ export interface FormAnswerCheck {
   readonly errors: SchemaFormErrors;
 }
 
+type ModelOf<K extends FieldModel['kind']> = Extract<FieldModel, { kind: K }>;
+
+/** Whether the object `value` shows the same fields when its field `name` is not given. */
+function showsAlikeWithout(
+  name: string,
+  value: Record<string, unknown>,
+  model: ModelOf<'object'>,
+): boolean {
+  return model.properties.every(
+    ([, schema]) =>
+      schema.visibleWhen?.field !== name ||
+      isFieldVisible(schema, value) === isFieldVisible(schema, {}),
+  );
+}
+
+function givenFields(
+  value: Record<string, unknown>,
+  model: ModelOf<'object'>,
+  root: JsonSchema,
+): Record<string, unknown> {
+  const given = Object.entries(value).flatMap(([name, held]): [string, unknown][] => {
+    const field = ownValue(model.shape, name);
+    if (field === undefined || !isFieldVisible(field, value)) return [[name, held]];
+    if (!model.required.has(name) && isLeftEmpty(held, field, root)) {
+      return showsAlikeWithout(name, value, model) ? [] : [[name, held]];
+    }
+    return [[name, givenIn(held, field, root)]];
+  });
+  return Object.fromEntries(given);
+}
+
+/** The `value` of `schema` without the optional fields nothing is filled in. */
+function givenIn(value: unknown, schema: JsonSchema, root: JsonSchema): unknown {
+  const { model } = classifySchema(schema, root);
+  if (model.kind === 'union') {
+    const { variants, discriminator } = model;
+    const active = activeVariantIndex(value, variants, discriminator, root);
+    const variant = variants[active];
+    if (variant === undefined) return value;
+    const given = givenIn(value, variant.schema, root);
+    return activeVariantIndex(given, variants, discriminator, root) === active ? given : value;
+  }
+  if (model.kind === 'array' && Array.isArray(value)) {
+    return value.map((item: unknown) => givenIn(item, model.items, root));
+  }
+  if (!isRecord(value)) return value;
+  if (model.kind === 'record') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, givenIn(entry, model.values, root)]),
+    );
+  }
+  return model.kind === 'object' ? givenFields(value, model, root) : value;
+}
+
 /**
  * Check the `value` a person filled `schema`'s form with, and give the answer to send: the value
- * as it stands. `errors` is what `validateAgainstSchema` finds in it under `options`, a required
- * field nothing is filled in missing. A tool's arguments are no answer: an empty text is a value
- * there, and `validateAgainstSchema` judges them without `emptyIsMissing`.
+ * without its optional fields nothing is filled in, and what `validateAgainstSchema` finds in
+ * that under `options`. A tool's arguments are no answer: an empty text is a value there, and
+ * `validateAgainstSchema` alone judges them.
  */
 export function checkFormAnswer(
   schema: JsonSchema,
   value: unknown,
   options?: ValidateOptions,
 ): FormAnswerCheck {
-  const errors = validateAgainstSchema(schema, value, { ...options, emptyIsMissing: true });
-  return { answer: value, errors };
+  const answer = givenIn(value, schema, schema);
+  return {
+    answer,
+    errors: validateAgainstSchema(schema, answer, { ...options, emptyIsMissing: true }),
+  };
 }

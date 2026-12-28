@@ -149,6 +149,45 @@ describe('RadioGroup', () => {
     expect(banana).toHaveFocus();
   });
 
+  it('moves Left to the next option and Right to the previous one where it is drawn right-to-left', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <style>{'[role="radiogroup"] { direction: rtl; }'}</style>
+        <RadioGroup options={THEME_OPTIONS} aria-label="Theme" orientation="horizontal" />
+      </>,
+    );
+    await user.tab();
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('radio', { name: 'Dark' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveFocus();
+    // The direction is read, never written: the group goes on inheriting it.
+    expect(screen.getByRole('radiogroup')).not.toHaveAttribute('dir');
+  });
+
+  it('moves Left to the next of stacked options and Right to the previous one, right-to-left', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <div style={{ direction: 'rtl' }}>
+        <style>{'[role="radiogroup"] { direction: inherit; }'}</style>
+        <RadioGroup options={THEME_OPTIONS} aria-label="Theme" />
+      </div>,
+    );
+    const [light, dark] = THEME_OPTIONS.map(({ label }) =>
+      screen.getByRole('radio', { name: label }),
+    );
+    await user.tab();
+    await user.keyboard('{ArrowLeft}');
+    expect(dark).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(light).toHaveFocus();
+    // The page turns around while an option holds the focus.
+    container.querySelector('div')?.style.setProperty('direction', 'ltr');
+    await user.keyboard('{ArrowRight}');
+    expect(dark).toHaveFocus();
+  });
+
   it('names a standalone group from its own label', () => {
     render(<RadioGroup options={OPTIONS} label="Fruit" />);
     expect(screen.getByRole('radiogroup', { name: 'Fruit' })).toBeInTheDocument();

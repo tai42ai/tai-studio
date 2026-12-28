@@ -131,6 +131,8 @@ export function ObjectFields({
               markRequired={markRequired}
               startError={ownValue(errors, childPathOf(pair.startName))}
               endError={ownValue(errors, childPathOf(pair.endName))}
+              startWords={ownValue(fieldWording, pair.startName)}
+              endWords={ownValue(fieldWording, pair.endName)}
               onChangeStart={changeFor(pair.startName)}
               onChangeEnd={changeFor(pair.endName)}
               startTime={timeOf(pair.startTimeName, pair.startTimeSchema)}
