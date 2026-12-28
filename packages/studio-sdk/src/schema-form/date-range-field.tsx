@@ -16,7 +16,8 @@ import type { ReactNode } from 'react';
 import { Field } from '../components/field';
 import { TextInput } from '../components/inputs';
 import { filledText } from './resolve';
-import type { JsonSchema } from './types';
+import type { FieldWords, JsonSchema } from './types';
+import { useUnfinishedInput } from './unfinished-input';
 
 /** A START/END pair drawable as one range control, resolved off a page's properties. */
 export interface DateRangePair {
@@ -115,6 +116,7 @@ function RangeEnd({
   value,
   required,
   error,
+  words,
   onChange,
   time,
 }: {
@@ -123,13 +125,15 @@ function RangeEnd({
   value: unknown;
   required: boolean;
   error: string | undefined;
+  words: FieldWords | undefined;
   onChange: (value: unknown) => void;
   time: ReactNode;
 }): ReactNode {
   const current = typeof value === 'string' ? value : '';
+  const unfinished = useUnfinishedInput('date', current !== '', words, error);
   return (
     <div className="tai-stack tai-stack-3">
-      <Field label={heading} description={filledText(schema.description)} error={error}>
+      <Field label={heading} description={filledText(schema.description)} error={unfinished.error}>
         <TextInput
           type="date"
           // The native control enforces its inclusive bounds; the validator enforces
@@ -144,6 +148,7 @@ function RangeEnd({
             // string so the validator can flag it.
             onChange(next === '' && !required ? undefined : next);
           }}
+          {...unfinished.watch}
         />
       </Field>
       {time}
@@ -160,6 +165,8 @@ export function DateRangeField({
   markRequired,
   startError,
   endError,
+  startWords,
+  endWords,
   onChangeStart,
   onChangeEnd,
   startTime,
@@ -173,6 +180,8 @@ export function DateRangeField({
   readonly markRequired: boolean;
   readonly startError: string | undefined;
   readonly endError: string | undefined;
+  readonly startWords: FieldWords | undefined;
+  readonly endWords: FieldWords | undefined;
   readonly onChangeStart: (value: unknown) => void;
   readonly onChangeEnd: (value: unknown) => void;
   /** The START's time control, drawn under its date; `null` when the end has no time. */
@@ -193,6 +202,7 @@ export function DateRangeField({
           value={startValue}
           required={startRequired}
           error={startError}
+          words={startWords}
           onChange={onChangeStart}
           time={startTime}
         />
@@ -202,6 +212,7 @@ export function DateRangeField({
           value={endValue}
           required={endRequired}
           error={endError}
+          words={endWords}
           onChange={onChangeEnd}
           time={endTime}
         />

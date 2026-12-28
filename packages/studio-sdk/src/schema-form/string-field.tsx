@@ -33,10 +33,11 @@ import { clockOfInstant, instantOfClock } from '../local-date-time';
 import { CompletionProviderContext, ExpressionFieldContext } from './context';
 import { ExpressionField } from './expression-field';
 import type { DateConstraints, ExpressionAnnotation, MediaUpload } from './field-model';
-import { useFormReadyHold } from './form-readiness';
 import { MediaField } from './media-field';
 import type { CompletionProvider } from './SchemaForm';
 import type { FieldWords, FormInputMode } from './types';
+import type { UnfinishedInput } from './unfinished-input';
+import { useUnfinishedInput } from './unfinished-input';
 
 export function StringField({
   heading,
@@ -78,7 +79,7 @@ export function StringField({
   const expressionField = useContext(ExpressionFieldContext);
   const current = typeof value === 'string' ? value : '';
   const manyLine = useHeldLineBreaks(control.type === 'text' ? current : '');
-  const clock = useUnfinishedClock(current, words, error);
+  const unfinished = useUnfinishedInput(control.type, current !== '', words, error);
   const completes = completionProvider !== undefined && !manyLine;
   // An empty optional field emits `undefined` (drops the key); a required one
   // keeps the empty string so validation can flag it.
@@ -126,7 +127,7 @@ export function StringField({
   }
 
   return (
-    <Field label={heading} description={description} error={clock.error}>
+    <Field label={heading} description={description} error={unfinished.error}>
       {completes ? (
         <CompletionField
           argName={argName}
@@ -147,13 +148,7 @@ export function StringField({
           }}
         />
       ) : control.type === DATE_TIME_TYPE ? (
-        <DateTimeInput
-          value={current}
-          date={date}
-          unfinished={clock.unfinished}
-          onUnfinished={clock.setUnfinished}
-          onChange={emit}
-        />
+        <DateTimeInput value={current} date={date} watch={unfinished.watch} onChange={emit} />
       ) : (
         <TextInput
           type={control.type}
@@ -174,6 +169,7 @@ export function StringField({
           onChange={(event) => {
             emit(event.target.value);
           }}
+          {...unfinished.watch}
         />
       )}
       {/* The live length counter, shown whenever a maximum is declared — on both the
@@ -196,51 +192,21 @@ function drawnClock(clock: string): DrawnClock {
   return { clock, step: clock.split(':').length > 2 ? 1 : undefined };
 }
 
-/** What a date without its time, or a time without its date, is told. */
-const UNFINISHED_CLOCK = 'Enter a date and a time';
-
-/**
- * Whether the date and time control holds only a part of its clock, which its value reads as
- * empty. The form is held not ready meanwhile, so it is not sent without what is shown.
- */
-function useUnfinishedClock(
-  value: string,
-  words: FieldWords | undefined,
-  error: string | undefined,
-): {
-  /** The field's own error, else the one it was given. */
-  readonly error: string | undefined;
-  readonly unfinished: boolean;
-  readonly setUnfinished: (unfinished: boolean) => void;
-} {
-  const [unfinished, setUnfinished] = useState(false);
-  if (unfinished && value !== '') setUnfinished(false);
-  useFormReadyHold(!unfinished);
-  return {
-    error: unfinished ? (words?.invalid ?? UNFINISHED_CLOCK) : error,
-    unfinished,
-    setUnfinished,
-  };
-}
-
 /**
  * The native date and time control over a `date-time` value: the instant as the browser's clock.
  * A typed part passes through other clocks on its way (year 0002 to 2027, second 00 to 05), and one
  * need not read back from its instant as it was typed, so the control keeps what is typed in it
- * until it is left or its value changes from outside. A part of a clock is judged once the control
- * is left; its keys then say when it is emptied again, which changes no value.
+ * until it is left or its value changes from outside.
  */
 function DateTimeInput({
   value,
   date,
-  unfinished,
-  onUnfinished,
+  watch,
   onChange,
 }: {
   value: string;
   date: DateConstraints | undefined;
-  unfinished: boolean;
-  onUnfinished: (unfinished: boolean) => void;
+  watch: UnfinishedInput['watch'];
   onChange: (value: string) => void;
 }): ReactNode {
   const [typed, setTyped] = useState<DrawnClock & { readonly value: string }>();
@@ -259,11 +225,9 @@ function DateTimeInput({
       }}
       onBlur={(event) => {
         setTyped(undefined);
-        onUnfinished(event.currentTarget.validity.badInput);
+        watch.onBlur(event);
       }}
-      onKeyUp={(event) => {
-        if (unfinished) onUnfinished(event.currentTarget.validity.badInput);
-      }}
+      onKeyUp={watch.onKeyUp}
     />
   );
 }

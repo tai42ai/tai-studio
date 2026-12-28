@@ -65,4 +65,29 @@ describe('ChipGroup', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'a' })).toHaveFocus();
   });
+
+  it('moves Left to the next chip and Right to the previous one where it is drawn right-to-left', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <>
+        <style>{'button { direction: rtl; }'}</style>
+        {single(chips('a', 'b', 'c'), 'b', onValueChange)}
+        {multi(chips('d', 'e', 'f'), ['e'])}
+      </>,
+    );
+    await user.tab();
+    await user.keyboard('{ArrowLeft}');
+    expect(onValueChange).toHaveBeenLastCalledWith('c');
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(onValueChange).toHaveBeenLastCalledWith('a');
+    await user.keyboard('{ArrowDown}');
+    expect(onValueChange).toHaveBeenLastCalledWith('b');
+
+    await user.tab();
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('button', { name: 'f' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    expect(screen.getByRole('button', { name: 'd' })).toHaveFocus();
+  });
 });

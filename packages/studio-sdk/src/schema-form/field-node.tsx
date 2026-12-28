@@ -29,6 +29,7 @@ import { scalarLabel } from './resolve';
 import { StringField } from './string-field';
 import { TemplatedField } from './templated-field';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
+import { useUnfinishedInput } from './unfinished-input';
 import { UnionField } from './union-field';
 import { BOOLEAN_WORDS } from './value-text';
 
@@ -199,6 +200,7 @@ function renderField(args: RenderFieldArgs): ReactNode {
           description={description}
           error={error}
           integer={model.integer}
+          words={args.words}
           value={value}
           onChange={onChange}
         />
@@ -400,15 +402,18 @@ function NumberField({
   description,
   error,
   integer,
+  words,
   value,
   onChange,
 }: ScalarFieldChrome & {
   integer: boolean;
+  words: FieldWords | undefined;
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
+  const unfinished = useUnfinishedInput('number', typeof value === 'number', words, error);
   return (
-    <Field label={heading} description={description} error={error}>
+    <Field label={heading} description={description} error={unfinished.error}>
       <NumberInput
         step={integer ? '1' : 'any'}
         value={typeof value === 'number' ? value : ''}
@@ -416,6 +421,7 @@ function NumberField({
           const raw = event.target.value;
           onChange(raw === '' ? undefined : Number(raw));
         }}
+        {...unfinished.watch}
       />
     </Field>
   );

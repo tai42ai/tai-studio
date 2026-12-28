@@ -40,7 +40,7 @@
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { placeholderPng } from '../scripts/placeholder-png.mjs';
@@ -427,6 +427,38 @@ const RIGHT_TO_LEFT_PAGE = {
   },
 };
 
+/** A form ask of two chip fields, one choice and several, over the same three words. */
+const chipsPage = (question: string, words: readonly string[]) => ({
+  data: {
+    items: [
+      {
+        ...RIGHT_TO_LEFT_PAGE.data.items[0],
+        interaction_id: 'chips-1',
+        group_id: 'chips-1',
+        question,
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              one: { type: 'string', title: question, enum: words, control: 'chips' },
+              many: {
+                type: 'array',
+                title: question,
+                items: { type: 'string', enum: words },
+                control: 'chips',
+              },
+            },
+          },
+        },
+      },
+    ],
+    total: 1,
+    page_size: 50,
+    next_cursor: null,
+    truncated: false,
+  },
+});
+
 /** The same form ask with a caller `required` sentence on its required field. */
 const REQUIRED_WORDING_PAGE = {
   data: {
@@ -493,6 +525,32 @@ async function stubInbox(page: Page, pending: unknown = PENDING_PAGE): Promise<v
       });
     },
   );
+}
+
+/** From the middle one of three `items` drawn side by side, Left goes to the one at its left and
+ * Right to the one at its right. */
+async function expectArrowsFollowTheEye(
+  page: Page,
+  items: Locator,
+  rightToLeft: boolean,
+): Promise<void> {
+  await expect(items).toHaveCount(3);
+  const xs = await items.evaluateAll((drawn) => drawn.map((el) => el.getBoundingClientRect().x));
+  const [first = 0, middle = 0, last = 0] = xs;
+  expect(rightToLeft ? first > middle && middle > last : first < middle && middle < last).toBe(
+    true,
+  );
+  const [left, right] = rightToLeft ? [2, 0] : [0, 2];
+  for (const [key, neighbour] of [
+    ['ArrowLeft', left],
+    ['ArrowRight', right],
+  ] as const) {
+    await items.nth(1).click();
+    await expect(items.nth(1)).toBeFocused();
+    // Held as a finger holds it: a radio group chooses only while the key is down.
+    await page.keyboard.press(key, { delay: 80 });
+    await expect(items.nth(neighbour)).toBeFocused();
+  }
 }
 
 test.describe('', { tag: needs() }, () => {
@@ -759,6 +817,53 @@ test.describe('', { tag: needs() }, () => {
         ]);
     });
   });
+
+  for (const { drawn, words, dir, rightToLeft } of [
+    { drawn: 'left to right', words: ['one', 'two', 'three'], dir: '', rightToLeft: false },
+    {
+      drawn: 'right to left by its own text',
+      words: ['אחת', 'שתיים', 'שלוש'],
+      dir: '',
+      rightToLeft: true,
+    },
+    {
+      drawn: 'right to left on a right-to-left page',
+      words: ['אחת', 'שתיים', 'שלוש'],
+      dir: 'rtl',
+      rightToLeft: true,
+    },
+  ]) {
+    test(`the arrow keys move the way the eye reads chips drawn ${drawn}`, async ({ page }) => {
+      const question = rightToLeft ? 'מה לבחור?' : 'What to pick?';
+      await stubInbox(page, chipsPage(question, words));
+      await page.goto('/interactions');
+      await page.evaluate((value) => {
+        document.documentElement.dir = value;
+      }, dir);
+
+      const card = page.getByTestId('interaction-card').filter({ hasText: question });
+      const single = card.getByRole('radio');
+      await expectArrowsFollowTheEye(page, single, rightToLeft);
+      await expect(single.nth(rightToLeft ? 0 : 2)).toBeChecked();
+      await expectArrowsFollowTheEye(page, card.locator('[aria-pressed]'), rightToLeft);
+    });
+  }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`the arrow keys move the way the eye reads a side-by-side radio group on a ${dir} page`, async ({
+      page,
+    }) => {
+      await stubInbox(page);
+      await page.goto('/interactions');
+      await page.evaluate((value) => {
+        document.documentElement.dir = value;
+      }, dir);
+
+      const themes = page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio');
+      await expectArrowsFollowTheEye(page, themes, dir === 'rtl');
+      await expect(themes.nth(dir === 'rtl' ? 0 : 2)).toBeChecked();
+    });
+  }
 
   test("a non-form question draws its answer control with the caller's platform-drawn text", async ({
     page,

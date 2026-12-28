@@ -31,11 +31,23 @@ describe('checkFormAnswer', () => {
     count: 0,
   };
 
-  it('judges and answers an optional field left empty as it stands', () => {
-    const { answer, errors } = checkFormAnswer(fields, emptied);
-    expect(answer).toEqual(emptied);
-    expect(errors).toEqual({ ...validateAgainstSchema(fields, emptied) });
-    expect(Object.keys(errors)).toEqual(['mail', 'day', 'size', 'tags', 'names[0]']);
+  it('leaves an optional field nothing is filled in out of the answer, a no and a zero in it', () => {
+    expect(checkFormAnswer(fields, emptied)).toEqual({
+      answer: { agree: false, count: 0 },
+      errors: {},
+    });
+  });
+
+  it('leaves it out of an object, of the rows of a list and of the entries of a map', () => {
+    const rows: JsonSchema = { type: 'array', items: fields };
+    const map: JsonSchema = { type: 'object', additionalProperties: fields };
+    const schema = form({ home: fields, rows, map });
+    const filled = { home: emptied, rows: [emptied, { mail: '' }], map: { x: emptied } };
+    const left = { agree: false, count: 0 };
+    expect(checkFormAnswer(schema, filled)).toEqual({
+      answer: { home: left, rows: [left, {}], map: { x: left } },
+      errors: {},
+    });
   });
 
   it('reads a required field left empty as missing, a no and a zero as answers', () => {
@@ -67,7 +79,7 @@ describe('checkFormAnswer', () => {
     ]);
     const filled = { names: ['', 'Ann ', ' '], mails: ['a@b.co', 'bad'] };
     const { answer, errors } = checkFormAnswer(typed, filled);
-    expect(answer).toBe(filled);
+    expect(answer).toEqual(filled);
     expect(Object.keys(errors)).toEqual(['mails[1]']);
   });
 
@@ -76,14 +88,11 @@ describe('checkFormAnswer', () => {
     ['an object', form({ n: line }), { n: ' ' }],
     ['a list of blank rows', { type: 'array', items: form({ n: line }) }, [{ n: '' }]],
     ['a map', { type: 'object', additionalProperties: line }, { a: '' }],
-  ])('reads %s nothing is filled in as missing where it is required', (_, v, value) => {
+  ])('reads %s nothing is filled in as not given', (_, v, value) => {
     expect(checkFormAnswer(form({ v }, ['v']), { v: value }).errors).toEqual({
       v: '"v" is required',
     });
-    expect(checkFormAnswer(form({ v }), { v: value })).toEqual({
-      answer: { v: value },
-      errors: {},
-    });
+    expect(checkFormAnswer(form({ v }), { v: value })).toEqual({ answer: {}, errors: {} });
     expect(validateAgainstSchema(form({ v }, ['v']), { v: value })).toEqual({});
   });
 
@@ -120,7 +129,23 @@ describe('checkFormAnswer', () => {
     expect(checkFormAnswer(schema, { p: { kind: 'a', x: '' } }).errors).toEqual({
       'p.x': '"x" is required',
     });
-    expect(checkFormAnswer(schema, { p: { kind: 'b', x: '' } }).errors).toEqual({});
+    expect(checkFormAnswer(schema, { p: { kind: 'b', x: '' } })).toEqual({
+      answer: { p: { kind: 'b' } },
+      errors: {},
+    });
+  });
+
+  it('keeps an empty field that says which member of a union the answer is', () => {
+    const names = {
+      ...form({ n: { ...line, minLength: 3 }, a: line }),
+      additionalProperties: false,
+    };
+    const codes = { ...form({ n: line, b: line }), additionalProperties: false };
+    const filled = { p: { n: 'x', b: '' } };
+    expect(checkFormAnswer(form({ p: { anyOf: [names, codes] } }), filled)).toEqual({
+      answer: filled,
+      errors: {},
+    });
   });
 
   it('demands a required field nothing is filled in that the form does not declare', () => {
@@ -182,7 +207,7 @@ describe('checkFormAnswer', () => {
       'home.street': '"street" is required',
     });
     const left = { home: { street: '', mails: [] } };
-    expect(checkFormAnswer(schema, left)).toEqual({ answer: left, errors: {} });
+    expect(checkFormAnswer(schema, left)).toEqual({ answer: {}, errors: {} });
   });
 
   it('demands a required field left empty in the rows of a list something is filled in', () => {
@@ -195,7 +220,7 @@ describe('checkFormAnswer', () => {
       'homes[2].street': '"street" is required',
     });
     const blank = { homes: [{ street: '' }, { street: '', mails: [''] }] };
-    expect(Object.keys(checkFormAnswer(homes, blank).errors)).toEqual(['homes[1].mails[0]']);
+    expect(checkFormAnswer(homes, blank)).toEqual({ answer: {}, errors: {} });
   });
 
   it('demands a required field left empty in the entries of a map, never a blank pick', () => {
@@ -212,12 +237,12 @@ describe('checkFormAnswer', () => {
     });
   });
 
-  it('leaves an object of no declared fields as written', () => {
+  it('leaves the entries of an object of no declared fields as written', () => {
     const open = form({
       any: { type: 'object' },
       map: { type: 'object', additionalProperties: line },
     });
-    const filled = { any: { a: '' }, map: { b: '' } };
+    const filled = { any: { a: '', b: 'x' }, map: { a: '', b: 'x' } };
     expect(checkFormAnswer(open, filled)).toEqual({ answer: filled, errors: {} });
   });
 
@@ -264,6 +289,20 @@ describe('checkFormAnswer', () => {
     expect(checkFormAnswer(schema, filled)).toEqual({ answer: filled, errors: {} });
   });
 
+  it('keeps an empty field whose being there shows another, judged as it stands', () => {
+    const after = (rule: Record<string, unknown>): JsonSchema => ({
+      ...line,
+      visibleWhen: { field: 'by', ...rule },
+    });
+    const mail: JsonSchema = { type: 'string', format: 'email' };
+    const lead = form({ by: { type: 'array', items: line }, more: after({ notEmpty: true }) });
+    const filled = { by: [''], more: 'x' };
+    expect(checkFormAnswer(lead, filled)).toEqual({ answer: filled, errors: {} });
+    expect(checkFormAnswer(lead, { by: [] })).toEqual({ answer: {}, errors: {} });
+    const why = form({ by: mail, why: after({ equals: '' }) });
+    expect(Object.keys(checkFormAnswer(why, { by: '', why: 'x' }).errors)).toEqual(['by']);
+  });
+
   it('neither demands a field its object hides nor takes it for one filled in', () => {
     const why: JsonSchema = { type: 'string', visibleWhen: { field: 'by', equals: 'o' } };
     const home = form({ by: line, why }, ['by', 'why']);
@@ -292,6 +331,30 @@ describe('checkFormAnswer', () => {
     expect(checkFormAnswer(range, filled).errors).toEqual({
       end: 'must be on or after the start date',
     });
+  });
+
+  it.each<[string, (row: JsonSchema) => JsonSchema]>([
+    ['rows', (items) => ({ type: 'array', items })],
+    ['rows or null', (items) => ({ anyOf: [{ type: 'array', items }, { type: 'null' }] })],
+    ['rows of a union', (row) => ({ type: 'array', items: { anyOf: [row, form({ z: line })] } })],
+  ])('reads each of the %s a fixed number of times, however long the list', (_, listOf) => {
+    const reads = (count: number): number => {
+      let read = 0;
+      const row = (): object =>
+        Object.defineProperty({ mail: '', tags: [] }, 'names', {
+          enumerable: true,
+          get: () => {
+            read += 1;
+            return ['a', ''];
+          },
+        });
+      const v = Array.from({ length: count }, row);
+      checkFormAnswer(form({ v: listOf({ ...fields, required: ['names'] }) }), { v });
+      return read;
+    };
+    const perHundred = reads(200) - reads(100);
+    expect(perHundred % 100).toBe(0);
+    expect(reads(400) - reads(300)).toBe(perHundred);
   });
 
   it('judges a value that is no object as it is', () => {
