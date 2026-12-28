@@ -48,6 +48,8 @@ export { dateRangePairs } from './date-range-field';
 export { defaultValueForSchema, NoFiniteValueError } from './default-value';
 export type { FormPageFields } from './error-pages';
 export { errorPathField, firstPageWithError } from './error-pages';
+export type { FormAnswerCheck } from './form-answer-check';
+export { checkFormAnswer } from './form-answer-check';
 export type { FormReadiness, HoldFormReady } from './form-readiness';
 export { FormReadyScope, useFormReadiness } from './form-readiness';
 export type { FormChoice, FormChoiceLists, FormValueUpdate } from './offered-choices';

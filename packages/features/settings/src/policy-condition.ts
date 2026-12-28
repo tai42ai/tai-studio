@@ -19,7 +19,7 @@ export const SAMPLE_CONTEXT_OBJECT: Record<string, unknown> = {
   identity: {},
   policy: {},
   context: {},
-  request: {},
+  request: { self_service: false },
   system: {},
 };
 export const SAMPLE_CONTEXT_SKELETON = JSON.stringify(SAMPLE_CONTEXT_OBJECT, null, 2);
@@ -71,6 +71,7 @@ export const JQ_CONTEXT_HINTS: readonly string[] = [
   '.context.*',
   '.request.path',
   '.request.method',
+  '.request.self_service',
   '.system.time',
 ];
 
@@ -91,7 +92,11 @@ export const CONDITION_SHAPE: JqInputShapeDescriptor = {
     { name: 'identity', gloss: 'identity claims, read as .identity.*' },
     { name: 'policy', gloss: 'the key policy_data, read as .policy.*' },
     { name: 'context', gloss: 'request-time context, read as .context.*' },
-    { name: 'request', gloss: 'the request — .request.path, .request.method' },
+    {
+      name: 'request',
+      gloss:
+        'the request — .request.path, .request.method, .request.self_service (whether its route declares itself self-service)',
+    },
     { name: 'system', gloss: 'system values — .system.time' },
   ],
   returns: 'true or false — the request is allowed when the condition returns true',

@@ -68,8 +68,6 @@ describe('Form answer — per-send values, options and pages', () => {
             properties: {
               day: { type: 'string', format: 'date' },
               at: { type: 'string', format: 'time' },
-              // `date-time` posts through a text box: the browser's native
-              // datetime-local control cannot emit an RFC 3339 offset.
               ts: { type: 'string', format: 'date-time' },
             },
           },
@@ -83,7 +81,7 @@ describe('Form answer — per-send values, options and pages', () => {
     expect(day).toHaveAttribute('type', 'date');
     expect(day).toHaveValue('2024-05-01');
     expect(screen.getByLabelText('at')).toHaveAttribute('type', 'time');
-    expect(screen.getByLabelText('ts')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('ts')).toHaveAttribute('type', 'datetime-local');
 
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
@@ -91,32 +89,10 @@ describe('Form answer — per-send values, options and pages', () => {
     });
   });
 
-  it('shows the per-send value→label mapping as read-only context (label with its value; value alone when unlabelled)', async () => {
+  it('draws each per-send choice by its name and its second line, a value with no name as itself', async () => {
     renderCard(
       question({
-        interaction_id: 'q-form-opts',
-        answer_format: 'form',
-        question: 'Fill in the details',
-        format_payload: { schema: { type: 'object', properties: { date: { type: 'string' } } } },
-        data: {
-          options: {
-            date: [{ value: 'a', label: 'Option A' }, { value: 'b' }],
-          },
-        },
-      }),
-    );
-
-    // The control renders the raw values, so the block names what each value means:
-    // `label (value)` for a labelled option, the bare value for an unlabelled one.
-    const opts = await screen.findByTestId('form-send-options');
-    expect(within(opts).getByText('date')).toBeInTheDocument();
-    expect(within(opts).getByText('Option A (a), b')).toBeInTheDocument();
-  });
-
-  it("appends an option's description as a second line, and omits it when blank, null or absent", async () => {
-    renderCard(
-      question({
-        interaction_id: 'q-form-opts-desc',
+        interaction_id: 'q-form-opts-names',
         answer_format: 'form',
         question: 'Fill in the details',
         format_payload: { schema: { type: 'object', properties: { date: { type: 'string' } } } },
@@ -133,12 +109,38 @@ describe('Form answer — per-send values, options and pages', () => {
       }),
     );
 
-    // A non-blank description reads ` — <description>` after `label (value)`; a blank, null
-    // or absent one adds nothing.
-    const opts = await screen.findByTestId('form-send-options');
-    expect(
-      within(opts).getByText('Option A (a) — The first choice, b, Option C (c), Option D (d)'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Option A — The first choice' })).toBeVisible();
+    for (const name of ['b', 'Option C', 'Option D']) {
+      expect(screen.getByRole('radio', { name })).toBeVisible();
+    }
+  });
+
+  it('draws a per-send list by the control its field asks for', async () => {
+    const list = (count: number): { value: string; label: string }[] =>
+      Array.from({ length: count }, (_, i) => ({
+        value: `v${String(i)}`,
+        label: `Choice ${String(i)}`,
+      }));
+    renderCard(
+      question({
+        interaction_id: 'q-form-opts-asked',
+        answer_format: 'form',
+        question: 'Fill in the details',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              few: { type: 'string', control: 'dropdown' },
+              many: { type: 'string', control: 'radio' },
+            },
+          },
+        },
+        data: { options: { few: list(2), many: list(8) }, values: { few: 'v1' } },
+      }),
+    );
+
+    expect(await screen.findByRole('combobox', { name: 'few' })).toHaveTextContent('Choice 1');
+    expect(screen.getAllByRole('radio')).toHaveLength(8);
   });
 
   it('renders a re-optioned field as a choice of the per-send values, not a free control', async () => {
@@ -167,11 +169,11 @@ describe('Form answer — per-send values, options and pages', () => {
     // choice control offering exactly the send's values — no free text input to type an
     // out-of-list value into. (A short enum renders as radios; SchemaForm falls back to a
     // select above the radio threshold of five options.)
-    expect(await screen.findByRole('radio', { name: 'a' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'b' })).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: 'Option A' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Option B' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'date' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('radio', { name: 'a' }));
+    await user.click(screen.getByRole('radio', { name: 'Option A' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
       expect(answer).toHaveBeenCalledWith('q-form-opts-control', { answer: { date: 'a' } });
@@ -227,9 +229,9 @@ describe('Form answer — per-send values, options and pages', () => {
     // A prefill inside the per-send set selects that choice. The ask door validates
     // every prefill against the effective (re-optioned) schema before delivery, so a
     // prefill OUTSIDE the set can never reach the preview — no in-preview case for it.
-    const selected = await screen.findByRole('radio', { name: 'b' });
+    const selected = await screen.findByRole('radio', { name: 'Option B' });
     expect(selected).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'a' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Option A' })).not.toBeChecked();
   });
 
   it('leaves a field with no per-send options as its unchanged control', async () => {
@@ -284,32 +286,17 @@ describe('Form answer — per-send values, options and pages', () => {
     );
 
     // The per-send list lands on the array's ITEMS, giving a fixed option set, so the
-    // array draws as a multi-select (a checkbox per value) rather than the add/remove
+    // array draws as a multi-select (a checkbox per choice, by its name) rather than the add/remove
     // control — one consistent field definition across channels.
-    expect(await screen.findByRole('checkbox', { name: 'x' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'y' })).toBeInTheDocument();
+    expect(await screen.findByRole('checkbox', { name: 'Ex' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Why' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('checkbox', { name: 'y' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Why' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => {
       expect(answer).toHaveBeenCalledWith('q-form-opts-array', { answer: { tags: ['y'] } });
     });
-  });
-
-  it('omits the options block when every field per-send list is empty', async () => {
-    renderCard(
-      question({
-        interaction_id: 'q-form-opts-empty',
-        answer_format: 'form',
-        question: 'Fill in the details',
-        format_payload: { schema: { type: 'object', properties: { date: { type: 'string' } } } },
-        data: { options: { date: [] } },
-      }),
-    );
-
-    expect(await screen.findByRole('button', { name: 'Submit' })).toBeInTheDocument();
-    expect(screen.queryByTestId('form-send-options')).not.toBeInTheDocument();
   });
 
   it('renders stepped pages with a display block, navigable steps, and a review readback', async () => {
@@ -377,9 +364,8 @@ describe('Form answer — per-send values, options and pages', () => {
     );
 
     expect(await screen.findByLabelText('name')).toBeInTheDocument();
-    // No pages declared → the single-form path, with no stepper chrome or options legend.
+    // No pages declared → the single-form path, with no stepper chrome.
     expect(screen.queryByTestId('form-step-status')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('form-send-options')).not.toBeInTheDocument();
   });
 
   it('a malformed per-send data block is a loud inline error, never a silent form', async () => {
@@ -2813,6 +2799,102 @@ describe('Form answer — the page and the message of a refused answer', () => {
       expect(await screen.findByText('still too short')).toBeInTheDocument();
     },
   );
+
+  it.each([
+    ['one surface', undefined, 'Submit'],
+    ['a page', pages, 'Next'],
+  ])(
+    'on %s, a required text emptied again and an empty list read as required',
+    async (_, sentPages, button) => {
+      const user = userEvent.setup();
+      const answer = vi.fn().mockResolvedValue(undefined);
+      renderCard(
+        question({
+          answer_format: 'form',
+          format_payload: {
+            schema: {
+              type: 'object',
+              properties: {
+                ...properties,
+                a: { type: 'string' },
+                b: { type: 'array', items: { type: 'string', enum: ['x', 'y'] } },
+              },
+              required: ['a', 'b'],
+            },
+          },
+          pages: sentPages?.map((page, index) =>
+            index === 0
+              ? { ...page, elements: ['a', 'b'].map((name) => ({ kind: 'field' as const, name })) }
+              : { ...page, elements: [] },
+          ),
+          wording: { form: { fields: { a: { required: 'Enter a name first' } } } },
+        }),
+        { answer },
+      );
+      await user.type(screen.getByLabelText(/^a/), 'x');
+      await user.clear(screen.getByLabelText(/^a/));
+      await press(button);
+      expect(await screen.findByText('Enter a name first')).toBeInTheDocument();
+      expect(screen.getByText('"b" is required')).toBeInTheDocument();
+      expect(answer).not.toHaveBeenCalled();
+    },
+  );
+
+  it('demands and sends a field shown while another is empty, and sends a blank choice picked', async () => {
+    const user = userEvent.setup();
+    const answer = vi.fn().mockResolvedValue(undefined);
+    renderCard(
+      question({
+        interaction_id: 'q-blank',
+        answer_format: 'form',
+        format_payload: {
+          schema: {
+            type: 'object',
+            properties: {
+              phone: { type: 'string' },
+              why: { type: 'string', visibleWhen: { field: 'phone', equals: '' } },
+              color: {
+                oneOf: [
+                  { const: '', title: 'No preference' },
+                  { const: 'red', title: 'Red' },
+                ],
+              },
+            },
+            required: ['why', 'color'],
+          },
+        },
+        data: { values: { phone: '' } },
+      }),
+      { answer },
+    );
+    await user.click(screen.getByRole('radio', { name: 'No preference' }));
+    await press('Submit');
+    expect(await screen.findByText('"why" is required')).toBeInTheDocument();
+    expect(answer).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText(/^why/), 'x');
+    await press('Submit');
+    await waitFor(() => {
+      expect(answer).toHaveBeenCalledWith('q-blank', {
+        answer: { phone: '', why: 'x', color: '' },
+      });
+    });
+  });
+
+  it('holds a required list of blank lines as not answered', async () => {
+    const answer = vi.fn();
+    const names = { type: 'array', items: { type: 'string' } };
+    renderCard(
+      question({
+        answer_format: 'form',
+        format_payload: { schema: { type: 'object', properties: { names }, required: ['names'] } },
+      }),
+      { answer },
+    );
+    await press('Add item');
+    await press('Submit');
+    expect(await screen.findByText('"names" is required')).toBeInTheDocument();
+    expect(answer).not.toHaveBeenCalled();
+  });
 
   it.each(['a.b', 'a[0]'])('holds the page of the empty required field %s', async (name) => {
     renderCard(

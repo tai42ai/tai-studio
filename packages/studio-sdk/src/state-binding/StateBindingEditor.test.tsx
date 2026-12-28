@@ -245,22 +245,24 @@ const TWO_STATES: StateBindingBase = {
     templates: ['tally'],
     subject_expr: null,
     scope_expr: null,
-    updates: [],
+    updates: [
+      { template_jq: null, jq: { content: '[]' }, adapter: null, op_id: null, on: 'result' },
+    ],
   })),
 };
 
-function subjectField(state: string): HTMLElement {
-  return within(screen.getByTestId(`state-attach-${state}`)).getByTestId('binding-jq-subject');
+function opIdField(state: string): HTMLElement {
+  return within(screen.getByTestId(`state-attach-${state}`)).getByTestId('binding-jq-op-id');
 }
 
-function subjectInserts(state: string): string[] {
-  return within(subjectField(state))
+function opIdInserts(state: string): string[] {
+  return within(opIdField(state))
     .queryAllByRole('button')
     .map((button) => button.textContent);
 }
 
 describe('StateBindingEditor template call naming', () => {
-  it('names each insert by the platform naming of its attach row when the host gives none', () => {
+  it('shows no insert in any field when the host names no call', () => {
     render(
       <StateBindingEditor
         inputInjections={false}
@@ -271,8 +273,8 @@ describe('StateBindingEditor template call naming', () => {
         onChange={vi.fn()}
       />,
     );
-    expect(subjectInserts('counters')).toEqual(['tjq_current({})']);
-    expect(subjectInserts('notes')).toEqual(['tjq_current({})']);
+    expect(opIdField('counters')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /tjq_/ })).not.toBeInTheDocument();
   });
 
   it('names each insert by the host naming, given the state, template, jq name and whole binding', async () => {
@@ -294,19 +296,21 @@ describe('StateBindingEditor template call naming', () => {
         templateCallName={naming}
       />,
     );
-    expect(subjectInserts('counters')).toEqual(['tjq_counters__tally__current({})']);
-    expect(subjectInserts('notes')).toEqual(['tjq_notes__tally__current({})']);
+    expect(opIdInserts('counters')).toEqual(['tjq_counters__tally__current({})']);
+    expect(opIdInserts('notes')).toEqual(['tjq_notes__tally__current({})']);
     expect(naming).toHaveBeenCalledWith(
       { state: 'counters', template: 'tally', name: 'current' },
       TWO_STATES,
     );
     await user.click(
-      within(subjectField('notes')).getByRole('button', {
+      within(opIdField('notes')).getByRole('button', {
         name: 'tjq_notes__tally__current({})',
       }),
     );
     const value = onChange.mock.calls.at(-1)?.[0] as StateBindingBase | null;
-    expect(value?.states[1]?.subject_expr).toEqual({ content: 'tjq_notes__tally__current({})' });
+    expect(value?.states[1]?.updates[0]?.op_id).toEqual({
+      content: 'tjq_notes__tally__current({})',
+    });
   });
 });
 

@@ -2,7 +2,8 @@
  * The form answer's two caller-worded lines: the stepped form's progress line
  * (`wording.form.step_progress`) and the could-not-update banner for a failed reaction
  * round-trip (`wording.form.update_failed`), each with the surface's own English when the
- * caller set none.
+ * caller set none. That English stands in a `bdi`: `dir="auto"` passes over one, so the card's
+ * direction is taken from the caller's words.
  */
 import type { FormPage } from '@tai42/api-client';
 import type { ReactNode } from 'react';
@@ -36,9 +37,11 @@ export function FormStepStatus({
   const stepText = String(step + 1);
   const stepsText = String(pages.length);
   const progress =
-    label === undefined
-      ? `Step ${stepText} of ${stepsText}`
-      : fillToken(fillToken(label, 'step', stepText), 'steps', stepsText);
+    label === undefined ? (
+      <bdi>{`Step ${stepText} of ${stepsText}`}</bdi>
+    ) : (
+      fillToken(fillToken(label, 'step', stepText), 'steps', stepsText)
+    );
   return (
     <section style={formContextStyle} data-testid="form-step-status" aria-labelledby={lineId}>
       <p id={lineId} style={contextHeadingStyle}>
@@ -95,9 +98,11 @@ export function ReactionErrorNotice({
       className="tai-field-error"
       style={malformedStyle}
     >
-      {label === undefined
-        ? `The form could not update: ${failure.message}`
-        : fillToken(label, 'reason', failure.reason ?? '')}
+      {label === undefined ? (
+        <bdi>{`The form could not update: ${failure.message}`}</bdi>
+      ) : (
+        fillToken(label, 'reason', failure.reason ?? '')
+      )}
     </p>
   );
 }

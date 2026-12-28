@@ -1,7 +1,7 @@
 /**
  * One state-binding jq slot authored as a {@link TemplatedText}: a
  * `TemplatedTextField` whose INLINE editor is the jq field (the host's visual jq
- * door, else a textarea) carrying the attached templates' template-jq inserts, and
+ * door, else a textarea) carrying the template-jq inserts it is given, and
  * whose STORED mode picks a stored template that renders to the jq at run time.
  */
 import type { TemplatedText } from '@tai42/api-client';

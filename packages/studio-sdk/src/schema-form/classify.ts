@@ -10,10 +10,11 @@
 import { isRecord } from '../guards';
 import type { ClassifiedField, DateConstraints, UnionVariant } from './field-model';
 import {
+  choicesOf,
   type EnumOption,
+  filledText,
   isNullSchema,
   resolveRef,
-  scalarLabel,
   schemaNode,
   typeList,
   unionMembers,
@@ -29,13 +30,6 @@ import {
 } from './string-annotations';
 import type { FormControl, FormInputMode, JsonSchema } from './types';
 import { variantLabels } from './variant-label';
-
-function firstString(...values: readonly unknown[]): string | undefined {
-  for (const value of values) {
-    if (typeof value === 'string' && value.length > 0) return value;
-  }
-  return undefined;
-}
 
 /**
  * Land a shape the form has no structured editor for on the free-form JSON
@@ -79,6 +73,8 @@ function classifyConst(
 const FORM_CONTROLS: Record<FormControl, true> = {
   chips: true,
   textarea: true,
+  dropdown: true,
+  radio: true,
 };
 
 /**
@@ -94,15 +90,13 @@ function controlOf(resolved: JsonSchema): FormControl | undefined {
     : undefined;
 }
 
-// enum → a fixed choice list.
-function classifyEnum(
+function classifyChoice(
   resolved: JsonSchema,
+  options: readonly EnumOption[],
   title: string | undefined,
   description: string | undefined,
 ): ClassifiedField {
-  const enumValues = resolved.enum ?? [];
-  const options: EnumOption[] = enumValues.map((value) => ({ value, label: scalarLabel(value) }));
-  const nullable = enumValues.some((value) => value === null);
+  const nullable = options.some((option) => option.value === null);
   return {
     model: { kind: 'enum', options, control: controlOf(resolved) },
     nullable,
@@ -296,15 +290,14 @@ function classifyArray(
       nullable,
     );
   }
-  // An array whose items are a FIXED set of strings (an `enum` on the items, or a
-  // per-send option list that set one) is a multi-select: a checkbox group over a known
+  // An array whose items are a FIXED set of strings (a choice list on the
+  // items) is a multi-select: a checkbox group over a known
   // option set. An array of free strings keeps the add/remove `array` field.
   const items = resolveRef(resolved.items, root);
   const itemTypes = typeList(items);
   const isStringItems = itemTypes.length === 1 && itemTypes[0] === 'string';
-  const enumValues = items.enum;
-  if (isStringItems && enumValues !== undefined && enumValues.length > 0) {
-    const options = enumValues.map((value) => ({ value, label: scalarLabel(value) }));
+  const options = choicesOf(items) ?? [];
+  if (isStringItems && options.length > 0) {
     return {
       model: { kind: 'multiselect', options, control: controlOf(resolved) },
       nullable,
@@ -439,7 +432,7 @@ function classifyByType(
       };
     case 'boolean':
       return {
-        model: { kind: 'boolean' },
+        model: { kind: 'boolean', control: controlOf(resolved) },
         nullable: nullableByType,
         schema: resolved,
         title,
@@ -476,8 +469,8 @@ function classifyTemplatedText(raw: JsonSchema, resolved: JsonSchema): Classifie
     model: { kind: 'templated-text', expression: expressionAnnotation(resolved) },
     nullable: false,
     schema: resolved,
-    title: firstString(site?.title),
-    description: firstString(site?.description),
+    title: filledText(site?.title),
+    description: filledText(site?.description),
   };
 }
 
@@ -492,11 +485,12 @@ function classifyTemplatedText(raw: JsonSchema, resolved: JsonSchema): Classifie
 export function classifySchema(raw: JsonSchema, root: JsonSchema): ClassifiedField {
   const resolved = withSiteDrawing(resolveRef(raw, root), raw);
   if (isTemplatedText(resolved)) return classifyTemplatedText(raw, resolved);
-  const title = firstString(raw.title, resolved.title);
-  const description = firstString(raw.description, resolved.description);
+  const title = filledText(raw.title) ?? filledText(resolved.title);
+  const description = filledText(raw.description) ?? filledText(resolved.description);
 
   if ('const' in resolved) return classifyConst(resolved, title, description);
-  if (resolved.enum !== undefined) return classifyEnum(resolved, title, description);
+  const choices = choicesOf(resolved);
+  if (choices !== undefined) return classifyChoice(resolved, choices, title, description);
   const wrapped = wrappedSchema(resolved, root);
   if (wrapped !== undefined) return classifyWrapper(resolved, wrapped, root, title, description);
   const members = unionMembers(resolved);

@@ -2955,6 +2955,7 @@ const conversationFailedMessages: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -3286,6 +3287,7 @@ const conversationMessage: z.ZodObject<{
             name: z.ZodString;
             parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         }, z.core.$strict>>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -3615,6 +3617,7 @@ const conversationMessageSearchPage: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4960,6 +4963,7 @@ const conversationTranscriptPage: z.ZodObject<{
                 name: z.ZodString;
                 parameters: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
             }, z.core.$strict>>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             wording: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -7983,6 +7987,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8231,6 +8236,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8668,6 +8674,7 @@ export function createApiClient(config: ApiConfig): {
                     name: string;
                     parameters: Record<string, unknown> | null;
                 } | null;
+                time_zone: string | null;
                 wording: {
                     answer: {
                         confirm: string | null;
@@ -8998,6 +9005,7 @@ export function createApiClient(config: ApiConfig): {
             recipient: string | null;
             sensitive: boolean;
             server_verified: boolean | null;
+            time_zone: string | null;
             timeout_at: string;
             media: ({
                 readonly malformed: true;
@@ -11576,6 +11584,7 @@ export function createApiClient(config: ApiConfig): {
             result: unknown;
             status: "running" | "asking" | "failed" | "finished";
             thread_id: string | null;
+            time_zone: string | null;
             to: "caller" | "user" | null;
         }[];
         kind: "asks";
@@ -11705,6 +11714,7 @@ export function createApiClient(config: ApiConfig): {
                 result: unknown;
                 status: "running" | "asking" | "failed" | "finished";
                 thread_id: string | null;
+                time_zone: string | null;
                 to: "caller" | "user" | null;
             }[];
             kind: "asks";
@@ -11747,9 +11757,11 @@ export function createApiClient(config: ApiConfig): {
     }[]>;
     readonly baseUrl: string;
     readonly constants: {
+        readonly BOOLEAN_WORDS: readonly ["Yes", "No"];
         readonly MEDIA_ID_PATTERN: "[A-Za-z0-9_-]{43}";
         readonly MEDIA_ROUTE_PREFIX: "/api/interactions/media/";
         readonly PERSON_KIND: "person";
+        readonly RADIO_OPTION_THRESHOLD: 5;
         readonly THREAD_KIND: "thread";
     };
     readonly request: <S extends Parameters<apiRequest>[2]>(path: string, schema: S, options?: Parameters<apiRequest>[3]) => Promise<output<S>>;
@@ -13028,6 +13040,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     sensitive: z.ZodBoolean;
     server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+    time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     timeout_at: z.ZodString;
     format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
     media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13171,6 +13184,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: string | null;
     sensitive: boolean;
     server_verified: boolean | null;
+    time_zone: string | null;
     timeout_at: string;
     media: ({
         readonly malformed: true;
@@ -13197,6 +13211,7 @@ const interaction: z.ZodPipe<z.ZodObject<{
     recipient: string | null;
     sensitive: boolean;
     server_verified: boolean | null;
+    time_zone: string | null;
     timeout_at: string;
     media: ({
         readonly malformed: true;
@@ -13266,6 +13281,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         sensitive: z.ZodBoolean;
         server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         timeout_at: z.ZodString;
         format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13409,6 +13425,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13435,6 +13452,7 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13534,6 +13552,7 @@ const interactionsPage: z.ZodObject<{
         recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         sensitive: z.ZodBoolean;
         server_verified: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         timeout_at: z.ZodString;
         format_payload: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodPipe<z.ZodUnknown, z.ZodTransform<{
@@ -13677,6 +13696,7 @@ const interactionsPage: z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -13703,6 +13723,7 @@ const interactionsPage: z.ZodObject<{
         recipient: string | null;
         sensitive: boolean;
         server_verified: boolean | null;
+        time_zone: string | null;
         timeout_at: string;
         media: ({
             readonly malformed: true;
@@ -15739,6 +15760,7 @@ const parkedCallerAsk: z.ZodObject<{
         finished: "finished";
     }>;
     thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         caller: "caller";
         user: "user";
@@ -17582,6 +17604,7 @@ export const runAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -17978,6 +18001,7 @@ const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -19129,9 +19153,11 @@ export type ServedConstants = typeof servedConstants;
 
 // @public
 export const servedConstants: {
+    readonly BOOLEAN_WORDS: readonly ["Yes", "No"];
     readonly MEDIA_ID_PATTERN: "[A-Za-z0-9_-]{43}";
     readonly MEDIA_ROUTE_PREFIX: "/api/interactions/media/";
     readonly PERSON_KIND: "person";
+    readonly RADIO_OPTION_THRESHOLD: 5;
     readonly THREAD_KIND: "thread";
 };
 
@@ -19479,9 +19505,10 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, address, subject, reply_window, unseen, lines}); address is the participant's address this reply goes to; reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
+                                    readonly address: "alice";
                                     readonly id: "m-1";
                                     readonly inbound: {
                                         readonly id: "i-1";
@@ -19690,7 +19717,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, address, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; address is the participant's address the reply goes to, on a message and an event turn alike; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -19889,9 +19916,10 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, address, subject, reply_window, unseen, lines}); address is the participant's address this reply goes to; reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
+                                    readonly address: "alice";
                                     readonly id: "m-1";
                                     readonly inbound: {
                                         readonly id: "i-1";
@@ -20100,7 +20128,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, address, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; address is the participant's address the reply goes to, on a message and an event turn alike; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -20501,9 +20529,10 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, address, subject, reply_window, unseen, lines}); address is the participant's address this reply goes to; reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
+                                    readonly address: "alice";
                                     readonly id: "m-1";
                                     readonly inbound: {
                                         readonly id: "i-1";
@@ -20684,7 +20713,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, address, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; address is the participant's address the reply goes to, on a message and an event turn alike; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -20842,9 +20871,10 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the reply: null (silent), a string, or a list of answer parts";
                             readonly variables: readonly [{
-                                readonly blurb: "the turn this reply answers ({id, inbound, subject, reply_window, unseen, lines}); reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
+                                readonly blurb: "the turn this reply answers ({id, inbound, address, subject, reply_window, unseen, lines}); address is the participant's address this reply goes to; reply_window {state, closes_at} is read when the turn starts, or at delivery for a late reply: open until closes_at, closed, or none; unseen {truncated, entries} is the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now (a failed turn's line, a manual-mode message, an operator's message, a send, another target's turn), oldest first, each entry {id, origin, target_action, target_kind, target_name, inbound, outcome}; lines are the lines of those exchanges the target neither said nor was handed, each {role, content, attachments}; null when an out-of-band delivery's originating record has aged out";
                                 readonly name: "turn";
                                 readonly sample: {
+                                    readonly address: "alice";
                                     readonly id: "m-1";
                                     readonly inbound: {
                                         readonly id: "i-1";
@@ -21025,7 +21055,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "overlap deliver=all: messages dropped in favour of this turn, in the same shape; present only when non-empty";
                                 readonly name: "superseded";
                             }, {
-                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
+                                readonly gloss: "the turn: {id, inbound: {id, kind, source}, address, subject: {target_kind, target_name, person, thread, locale}, reply_window: {state, closes_at}, unseen: {truncated, entries}, lines}; address is the participant's address the reply goes to, on a message and an event turn alike; reply_window.state is open (a free-form reply is allowed until closes_at), closed, or none (no window on this channel or address); unseen.entries are the thread's exchanges the target has not seen since its own last completed turn, with those that turn left pending as they stand now, oldest first, each {id, origin, target_action, target_kind, target_name, inbound, outcome: {status, answer, parts}}; lines are the lines of those exchanges the target neither said nor was handed, oldest first, each {role, content, attachments}, its files by media id";
                                 readonly name: "turn";
                             }, {
                                 readonly gloss: "an event turn's structured payload {id, kind, payload}; absent on a message turn";
@@ -29593,6 +29623,7 @@ export const toolRunParkAnswer: z.ZodDiscriminatedUnion<[z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";
@@ -29702,6 +29733,7 @@ export const toolRunRecord: z.ZodDiscriminatedUnion<[z.ZodObject<{
                 finished: "finished";
             }>;
             thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
                 caller: "caller";
                 user: "user";
@@ -30082,6 +30114,7 @@ const visitOutcome: z.ZodObject<{
             finished: "finished";
         }>;
         thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             caller: "caller";
             user: "user";

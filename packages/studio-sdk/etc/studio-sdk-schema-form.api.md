@@ -13,6 +13,9 @@ import type { ReactNode } from 'react';
 export function changedTopLevelKeys(previous: unknown, next: unknown): string[];
 
 // @public
+export function checkFormAnswer(schema: JsonSchema, value: unknown, options?: ValidateOptions): FormAnswerCheck;
+
+// @public
 export type CompletionProvider = (argName: string, partial: string) => Promise<string[]>;
 
 // @public
@@ -128,6 +131,8 @@ export interface FieldWords {
     // (undocumented)
     readonly choiceLabel?: string;
     // (undocumented)
+    readonly falseLabel?: string;
+    // (undocumented)
     readonly invalid?: string;
     // (undocumented)
     readonly itemLabel?: string;
@@ -137,16 +142,30 @@ export interface FieldWords {
     readonly removeItem?: string;
     // (undocumented)
     readonly required?: string;
+    // (undocumented)
+    readonly trueLabel?: string;
 }
 
 // @public
 export function firstPageWithError(pages: readonly FormPageFields[], errors: SchemaFormErrors): number;
 
 // @public
-export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined): string;
+export interface FormAnswerCheck {
+    // (undocumented)
+    readonly answer: unknown;
+    // (undocumented)
+    readonly errors: SchemaFormErrors;
+}
+
+// @public
+export function formatReadbackValue(value: unknown, words: ReadbackWords | undefined, field?: JsonSchema): string;
 
 // @public
 export interface FormChoice {
+    // (undocumented)
+    readonly description?: string | null;
+    // (undocumented)
+    readonly label?: string | null;
     // (undocumented)
     readonly value: unknown;
 }
@@ -155,7 +174,7 @@ export interface FormChoice {
 export type FormChoiceLists = Readonly<Record<string, readonly FormChoice[]>>;
 
 // @public
-export type FormControl = 'chips' | 'textarea';
+export type FormControl = 'chips' | 'textarea' | 'dropdown' | 'radio';
 
 // @public
 export type FormInputMode = 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url';
@@ -270,7 +289,10 @@ export interface JsonSchema {
     // (undocumented)
     readonly type?: JsonSchemaType | readonly JsonSchemaType[];
     // (undocumented)
-    readonly unavailableDates?: readonly string[];
+    readonly unavailableDates?: readonly (string | {
+        readonly from: string;
+        readonly to: string;
+    })[];
     readonly visibleWhen?: VisibleWhen;
 }
 
@@ -432,6 +454,7 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown, option
 
 // @public
 export interface ValidateOptions {
+    readonly emptyIsMissing?: boolean;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     readonly maxUploadBytes?: number;
 }

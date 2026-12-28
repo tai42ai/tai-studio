@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StateBindingBase } from './binding-value';
-import {
-  findByRef,
-  resolveCallName,
-  resolveNamedCall,
-  resolveTemplateJq,
-  type TemplateCallNaming,
-} from './catalog';
+import { findByRef, resolveNamedCall, resolveTemplateJq, type TemplateCallNaming } from './catalog';
 import type { BindingTemplateOption } from './types';
 
 const CATALOG: BindingTemplateOption[] = [
@@ -65,44 +59,6 @@ describe('findByRef', () => {
     const resolved = resolveTemplateJq(['tally'], CATALOG, 'update');
     expect(findByRef('bump', resolved)?.template).toBe('tally');
     expect(findByRef('missing', resolved)).toBeUndefined();
-  });
-});
-
-describe('resolveCallName — catalog-driven, never split by string', () => {
-  const catalog: BindingTemplateOption[] = [
-    { name: 'my-tally', templateJq: [{ name: 'bump', purpose: 'update' }] },
-    {
-      name: 'tally',
-      templateJq: [
-        { name: 'bump__count', purpose: 'update' },
-        { name: 'current', purpose: 'input' },
-      ],
-    },
-    { name: 'log', templateJq: [{ name: 'append', purpose: 'update' }] },
-  ];
-
-  it('resolves a hyphenated qualified call name back to the catalog ref', () => {
-    expect(resolveCallName('my_tally__bump', catalog)).toBe('my-tally.bump');
-  });
-
-  it('round-trips a jq name that itself contains `__`', () => {
-    expect(resolveCallName('tally__bump__count', catalog)).toBe('tally.bump__count');
-  });
-
-  it('resolves a hyphenated template AND a `__` jq name together (first `__` is the boundary)', () => {
-    const withPair: BindingTemplateOption[] = [
-      { name: 'my-tally', templateJq: [{ name: 'bump__count', purpose: 'update' }] },
-    ];
-    expect(resolveCallName('my_tally__bump__count', withPair)).toBe('my-tally.bump__count');
-  });
-
-  it('resolves an unqualified name a single template declares', () => {
-    expect(resolveCallName('append', catalog)).toBe('append');
-  });
-
-  it('returns null for an unknown handle', () => {
-    expect(resolveCallName('ghost__x', catalog)).toBeNull();
-    expect(resolveCallName('nope', catalog)).toBeNull();
   });
 });
 

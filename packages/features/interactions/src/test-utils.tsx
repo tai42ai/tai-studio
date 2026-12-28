@@ -310,6 +310,7 @@ export function pendingItem(id: string, extra: Partial<Interaction> = {}): Inter
     data: null,
     pages: null,
     reactions: null,
+    time_zone: null,
     ...extra,
   };
 }

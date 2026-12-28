@@ -16,7 +16,6 @@ export type {
 export {
   compileAdapter,
   defaultRowsForInput,
-  encodeTemplateSegment,
   fieldPathToJq,
   generateTemplateCall,
   jqKey,
@@ -42,7 +41,7 @@ export {
   templatesCatalogFromList,
 } from './build-catalog';
 export type { ResolvedTemplateJq, TemplateCallNaming, TemplateJqTarget } from './catalog';
-export { findByRef, resolveCallName, resolveNamedCall, resolveTemplateJq } from './catalog';
+export { findByRef, resolveNamedCall, resolveTemplateJq } from './catalog';
 export type {
   ListQueryLike,
   PresetVersionsQueryLike,

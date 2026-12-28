@@ -1,9 +1,9 @@
 /**
  * The multi-select field renderer: an array of a fixed set of strings drawn
  * as a checkbox group, one checkbox per option, emitting a `string[]`. Classification
- * lands an array here only when its items carry a known option set (an `enum`, or a
- * per-send option list), so there is always a definite set of boxes to draw; an array of
- * free strings stays the add/remove `array` field.
+ * lands an array here only when its items carry a choice list, so there is always a definite set of boxes to draw; an array of
+ * free strings stays the add/remove `array` field. The design system has no dropdown that
+ * takes several choices, so `control: dropdown` keeps the checkbox group.
  */
 import type { ReactNode } from 'react';
 
@@ -11,6 +11,7 @@ import { Checkbox } from '../components/checkbox';
 import { ChipGroup } from '../components/chip-group';
 import { Field } from '../components/field';
 import type { FieldModel } from './field-model';
+import { choiceText } from './resolve';
 
 export function MultiSelectField({
   heading,
@@ -49,7 +50,7 @@ export function MultiSelectField({
           mode="multi"
           options={model.options.map((option) => ({
             value: String(option.value),
-            label: option.label,
+            label: choiceText(option),
           }))}
           value={selected}
           onValueChange={(next) => {
@@ -66,7 +67,7 @@ export function MultiSelectField({
         return (
           <Checkbox
             key={index}
-            label={option.label}
+            label={choiceText(option)}
             checked={selected.includes(optionValue)}
             onCheckedChange={(checked) => {
               toggle(optionValue, checked);

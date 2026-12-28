@@ -9,6 +9,7 @@ import { memo, type ReactNode, useContext } from 'react';
 import { Checkbox } from '../components/checkbox';
 import { Field } from '../components/field';
 import { NumberInput, TextInput } from '../components/inputs';
+import { RadioGroup } from '../components/radio-group';
 import { isRecord, ownValue } from '../guards';
 import { useApiIfProvided } from '../hooks/useApi';
 import { jsonEqual } from '../json-equal';
@@ -29,6 +30,7 @@ import { StringField } from './string-field';
 import { TemplatedField } from './templated-field';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { UnionField } from './union-field';
+import { BOOLEAN_WORDS } from './value-text';
 
 interface FieldNodeProps {
   readonly schema: JsonSchema;
@@ -52,14 +54,14 @@ interface FieldNodeProps {
   readonly idPrefix: string;
   /**
    * Per-field words keyed by property name, handed to an OBJECT node so its direct
-   * children draw them (an `enum` select's placeholder, a list's words). Carried by the
+   * children draw them (a select's placeholder, a list's words, a yes/no field's). Carried by the
    * root form only; nested objects receive none.
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
-  /** This field's own picker placeholder, when it draws as an `enum` select. */
+  /** This field's own picker placeholder, when it draws as a select. */
   readonly choiceLabel?: string;
-  /** This field's own list words, when it draws as a list. */
-  readonly listWords?: FieldWords;
+  /** This field's own words, which a list and the two radios of a yes/no field draw. */
+  readonly words?: FieldWords;
 }
 
 function labelText(title: string | undefined, props: FieldNodeProps): string {
@@ -100,7 +102,7 @@ function FieldNodeImpl(props: FieldNodeProps): ReactNode {
     idPrefix,
     fieldWording: props.fieldWording,
     choiceLabel: props.choiceLabel,
-    listWords: props.listWords,
+    words: props.words,
   });
 }
 
@@ -126,7 +128,7 @@ interface RenderFieldArgs {
   readonly idPrefix: string;
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
   readonly choiceLabel?: string;
-  readonly listWords?: FieldWords;
+  readonly words?: FieldWords;
 }
 
 /** Render the field component matching the classified model kind. */
@@ -183,6 +185,7 @@ function renderField(args: RenderFieldArgs): ReactNode {
           media={model.media}
           expression={model.expression}
           date={model.date}
+          words={args.words}
           argName={path}
           value={value}
           required={required}
@@ -206,6 +209,8 @@ function renderField(args: RenderFieldArgs): ReactNode {
           heading={heading}
           description={description}
           error={error}
+          radio={model.control === 'radio'}
+          words={args.words}
           value={value}
           onChange={onChange}
         />
@@ -271,7 +276,7 @@ function renderCompositeField(
           path={path}
           errors={errors}
           idPrefix={idPrefix}
-          words={args.listWords}
+          words={args.words}
         />
       );
     case 'object':
@@ -416,14 +421,37 @@ function NumberField({
   );
 }
 
-/** A boolean field rendered as a checkbox. */
+/** A boolean field: a checkbox, or with `radio` its two words as a radio group. */
 function BooleanField({
   heading,
   description,
   error,
+  radio,
+  words,
   value,
   onChange,
-}: ScalarFieldChrome & { value: unknown; onChange: (value: unknown) => void }): ReactNode {
+}: ScalarFieldChrome & {
+  radio: boolean;
+  words: FieldWords | undefined;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}): ReactNode {
+  if (radio) {
+    return (
+      <Field label={heading} description={description} error={error} group>
+        <RadioGroup
+          options={[
+            { value: 'true', label: words?.trueLabel ?? BOOLEAN_WORDS[0] },
+            { value: 'false', label: words?.falseLabel ?? BOOLEAN_WORDS[1] },
+          ]}
+          value={typeof value === 'boolean' ? String(value) : ''}
+          onValueChange={(next) => {
+            onChange(next === 'true');
+          }}
+        />
+      </Field>
+    );
+  }
   return (
     <Field label={heading} description={description} error={error}>
       <Checkbox

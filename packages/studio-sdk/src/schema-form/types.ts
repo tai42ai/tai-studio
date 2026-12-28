@@ -21,13 +21,17 @@ export type FormInputMode = 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | '
 
 /**
  * The CONTROL a surface draws for a property in place of the default for the
- * property's shape. `chips` draws a choice (a `string` with an `enum`, or an
+ * property's shape. `chips` draws a choice (a `string` with a choice list, or an
  * `array` of such strings) as a tap-to-select chip grid instead of the
- * radio/select or checkbox group. `textarea` draws a `string` as a multi-line
+ * radio/select or checkbox group. `dropdown` draws a choice as a dropdown however
+ * short its list; where a surface has no dropdown that takes several choices, an
+ * `array` stays a checkbox group. `radio` draws the one choice of a `string` as a radio
+ * group however long its list, and a `boolean` as a radio group of its two words in
+ * place of a checkbox. `textarea` draws a `string` as a multi-line
  * text control instead of a single-line box. It changes what is DRAWN, never what
  * is accepted — the value and its validation stay the property's own.
  */
-export type FormControl = 'chips' | 'textarea';
+export type FormControl = 'chips' | 'textarea' | 'dropdown' | 'radio';
 
 /** A Pydantic-style discriminated-union tag: which property selects the variant. */
 export interface Discriminator {
@@ -92,26 +96,31 @@ export interface JsonSchema {
   readonly inputMode?: FormInputMode;
   /**
    * The CONTROL to draw for this property in place of its shape's default — a
-   * platform keyword (see {@link FormControl}). `chips` draws a `string`-with-`enum`
-   * or an `array` of such strings as a chip grid; `textarea` draws a `string` as a
-   * multi-line text control. It DRAWS, it does not validate — the answer door still
-   * enforces the property's `type`, `enum`, `maxLength` and the rest. A value outside
-   * the set is read as absent (the server ask door is the authority that refuses it).
+   * platform keyword (see {@link FormControl}). `chips` draws a `string` with a
+   * choice list or an `array` of such strings as a chip grid; `dropdown` draws the
+   * `string` as a select at any list length and leaves the `array` its checkbox group;
+   * `radio` draws the `string` as a radio group at any list length and a `boolean` as
+   * two radios; `textarea`
+   * draws a `string` as a multi-line text control. It DRAWS, it does not validate — the
+   * answer door still enforces the property's `type`, `enum`, `maxLength` and the rest.
+   * A value outside the set is read as absent (the server ask door is the authority that
+   * refuses it).
    */
   readonly control?: FormControl;
   /**
    * Platform date-constraint keys on a `string`/`date` (or `date-time`) property. They
    * are NOT the JSON-Schema numeric keywords (which are inert on a string): `minDate`/
    * `maxDate` are inclusive `YYYY-MM-DD` bounds, `unavailableDates` is a list of
-   * `YYYY-MM-DD` days to exclude. A date RANGE is TWO ordinary date fields: the END field
-   * names its start field with `rangeStart` and carries the inclusive span in
-   * `minDays`/`maxDays`; nothing is recombined. All optional; absent = an unconstrained
-   * date. The native control enforces what it can (min/max) and the validator enforces the
-   * rest, mirroring the server.
+   * `YYYY-MM-DD` days and weekday names (`saturday`) to exclude; a `from`/`to` entry in it
+   * closes the days from the one to the other, and the server writes it out into those days
+   * when the form is sent. A date RANGE is TWO ordinary date fields: the END field names its
+   * start field with `rangeStart` and carries the inclusive span in `minDays`/`maxDays`;
+   * nothing is recombined. All optional; absent = an unconstrained date. The native control
+   * enforces what it can (min/max) and the validator enforces the rest, mirroring the server.
    */
   readonly minDate?: string;
   readonly maxDate?: string;
-  readonly unavailableDates?: readonly string[];
+  readonly unavailableDates?: readonly (string | { readonly from: string; readonly to: string })[];
   readonly rangeStart?: string;
   readonly minDays?: number;
   readonly maxDays?: number;
@@ -158,11 +167,13 @@ export type SchemaFormErrors = Readonly<Record<string, string>>;
  * A form field's own words, keyed by the root object's property name in a form's
  * `fieldWording`. Every member is optional; an unset one draws the SDK's own word.
  *
- * - `choiceLabel`: the placeholder of the field's `enum` select (in place of `Select…`).
+ * - `choiceLabel`: the placeholder of the field's select (in place of `Select…`).
  * - `invalid`: the sentence that replaces every shape error on the field and anything
  *   inside it (a format, pattern, length, bound, type or item error).
  * - `required`: the sentence shown when the field's required value is missing, at the
  *   field or anywhere inside it (in place of `"<name>" is required`).
+ * - `trueLabel` / `falseLabel`: a yes/no field's two words, on its radios and in the
+ *   readback of its value (in place of `Yes` / `No`).
  * - `addItem` / `removeItem` / `itemLabel` / `noItems`: a list field's add button, each
  *   item's remove button, each item's heading (its `{n}` token takes the item's number),
  *   and the line shown while the list is empty.
@@ -171,6 +182,8 @@ export interface FieldWords {
   readonly choiceLabel?: string;
   readonly invalid?: string;
   readonly required?: string;
+  readonly trueLabel?: string;
+  readonly falseLabel?: string;
   readonly addItem?: string;
   readonly removeItem?: string;
   readonly itemLabel?: string;

@@ -135,10 +135,16 @@ export function unionMembers(schema: JsonSchema): readonly JsonSchema[] | undefi
   return undefined;
 }
 
-/** An option row derived from an `enum` or a discriminated variant tag. */
+/** One choice of a fixed list: the value picked, its name, and the line that explains it. */
 export interface EnumOption {
   readonly value: unknown;
   readonly label: string;
+  readonly description?: string;
+}
+
+/** A choice as one line of text: its name, then its explaining line after an em dash. */
+export function choiceText({ label, description }: EnumOption): string {
+  return description === undefined ? label : `${label} — ${description}`;
 }
 
 /** Render-facing label for an arbitrary JSON scalar used as an enum/const value. */
@@ -147,6 +153,41 @@ export function scalarLabel(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (value === null) return 'null';
   return JSON.stringify(value);
+}
+
+const NAMED_CHOICE_KEYS: ReadonlySet<string> = new Set(['const', 'title', 'description']);
+
+/** The string when it holds more than blanks, else `undefined`. */
+export function filledText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+/**
+ * The choices a schema names, or `undefined` when it names none: a `oneOf` whose every member
+ * only pins a value (`const`) and says how it reads (`title`, `description`). An unnamed value
+ * reads as itself.
+ */
+export function namedChoices(schema: JsonSchema): readonly EnumOption[] | undefined {
+  const members = schema.oneOf?.map(schemaNode) ?? [];
+  const named = members.every(
+    (member) => 'const' in member && Object.keys(member).every((key) => NAMED_CHOICE_KEYS.has(key)),
+  );
+  if (members.length === 0 || !named) return undefined;
+  return members.map((member) => {
+    const description = filledText(member.description);
+    return {
+      value: member.const,
+      label: filledText(member.title) ?? scalarLabel(member.const),
+      ...(description === undefined ? {} : { description }),
+    };
+  });
+}
+
+/** The fixed list of choices a schema offers, by its `enum` or by name, or `undefined` for none. */
+export function choicesOf(schema: JsonSchema): readonly EnumOption[] | undefined {
+  return (
+    schema.enum?.map((value) => ({ value, label: scalarLabel(value) })) ?? namedChoices(schema)
+  );
 }
 
 /** The values a schema node states itself, by `const` or `enum`, or `undefined` for neither. */
