@@ -8,11 +8,11 @@
  *
  * Of the variants that take the value, else of them all by the least they refuse, the active
  * one names the most of its fields; of equals, the one whose fixed value or closest choice it
- * holds, then the one that misses the fewest required fields, then the first. A discriminated
- * union reads the tag property first.
+ * holds, then the one that misses the fewest shown required fields, then the first. A
+ * discriminated union reads the tag property first.
  */
 import { isRecord, ownValue } from '../guards';
-import type { UnionVariant } from './field-model';
+import type { FieldModel, UnionVariant } from './field-model';
 import {
   allowedValues,
   isAllowed,
@@ -23,6 +23,7 @@ import {
   wholeNode,
 } from './resolve';
 import type { JsonSchema, JsonSchemaType } from './types';
+import { isFieldVisible } from './visibility';
 
 function isOfType(value: unknown, type: JsonSchemaType): boolean {
   switch (type) {
@@ -124,7 +125,7 @@ interface Fit {
   readonly named: number;
   /** How many values it allows each field it limits, at any depth, the fewest first. */
   readonly choices: readonly number[];
-  /** How many required fields the value does not hold, at any depth. */
+  /** How many required fields that are shown the value does not hold, at any depth. */
   readonly missing: number;
 }
 
@@ -152,10 +153,15 @@ function readFit(value: unknown, schema: JsonSchema, choice: Choice): Fit {
   if (Array.isArray(value)) {
     value.forEach((entry, at) => fits.push(childFit(entrySchema(node, at), entry, choice)));
   } else if (isRecord(value)) {
-    const missing = (node.required ?? []).filter((name) => !Object.hasOwn(value, name)).length;
+    const isShown = (name: string): boolean =>
+      isFieldVisible(ownValue(node.properties, name) ?? {}, value);
+    const missing = (node.required ?? []).filter(
+      (name) => !Object.hasOwn(value, name) && isShown(name),
+    ).length;
     fits.push({ ...NOTHING_SAID, missing });
     for (const name of Object.keys(value)) {
-      fits.push(childFit(fieldSchema(node, name), value[name], choice));
+      const fit = childFit(fieldSchema(node, name), value[name], choice);
+      fits.push(isShown(name) ? fit : { ...fit, missing: 0 });
     }
   }
   for (const part of node.allOf ?? []) fits.push(fitOf(value, part, choice));
@@ -236,4 +242,34 @@ export function activeVariantIndex(
       return tags === undefined || isAllowed(tags, tag);
     }),
   );
+}
+
+/**
+ * The variant a value was drawn in, kept with the value itself and by its union's own
+ * `members`: a value another owner sets is another object, so none is kept for it.
+ */
+const drawnVariants = new WeakMap<object, WeakMap<object, number>>();
+
+/** Keep that `value` is drawn in the variant at `index`; only an object or a list can be kept. */
+export function keepDrawnVariant(
+  value: unknown,
+  members: readonly JsonSchema[],
+  index: number,
+): void {
+  if (typeof value !== 'object' || value === null) return;
+  const kept = drawnVariants.get(value) ?? new WeakMap<object, number>();
+  drawnVariants.set(value, kept.set(members, index));
+}
+
+/** The variant to draw and to check `value` by: the one it was drawn in, else the one it is in. */
+export function shownVariantIndex(
+  value: unknown,
+  { variants, discriminator, members }: Extract<FieldModel, { kind: 'union' }>,
+  root: JsonSchema,
+): number {
+  const drawn =
+    typeof value === 'object' && value !== null
+      ? drawnVariants.get(value)?.get(members)
+      : undefined;
+  return drawn ?? activeVariantIndex(value, variants, discriminator, root);
 }

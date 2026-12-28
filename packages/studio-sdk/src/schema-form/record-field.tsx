@@ -18,7 +18,7 @@ import { Field } from '../components/field';
 import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
-import { isRecord } from '../guards';
+import { isRecord, ownValue } from '../guards';
 import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
 import { classifySchema } from './classify';
 import { RecordEntryRendererContext } from './context';
@@ -133,6 +133,13 @@ export function RecordField({
   };
 
   const { blankRowIds, duplicateRowIds } = analyzeRows(rows);
+  // A row the map holds draws the map's own entry; one it cannot hold has only the row's.
+  const held = isRecord(value) ? value : undefined;
+  const drawnRows = rows.map((row) =>
+    blankRowIds.has(row.id) || duplicateRowIds.has(row.id)
+      ? row
+      : { ...row, value: ownValue(held, row.key) },
+  );
   const summary = keyFaultSummary(blankRowIds.size, duplicateRowIds.size);
 
   return (
@@ -148,7 +155,7 @@ export function RecordField({
           {summary}
         </span>
       ) : null}
-      {rows.map((row, index) => {
+      {drawnRows.map((row, index) => {
         const position = index + 1;
         const keyFault = rowKeyFault(row.id, blankRowIds, duplicateRowIds);
         const entryPath = path === '' ? row.key : `${path}.${row.key}`;

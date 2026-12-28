@@ -15,7 +15,7 @@ import { rangeStartOf, writtenDate } from './range-ends';
 import { resolveRef, scalarLabel } from './resolve';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { isUnfilled } from './unfilled';
-import { activeVariantIndex } from './union';
+import { shownVariantIndex } from './union';
 import { isFieldVisible } from './visibility';
 
 /** Options for {@link validateAgainstSchema}. */
@@ -559,7 +559,7 @@ function validateUnion(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  const index = activeVariantIndex(value, model.variants, model.discriminator, ctx.root);
+  const index = shownVariantIndex(value, model, ctx.root);
   const variant = index === -1 ? undefined : model.variants[index];
   if (variant === undefined) {
     shapeError(ctx, path, 'does not match any allowed variant');

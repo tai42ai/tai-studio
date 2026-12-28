@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UnionVariant } from './field-model';
+import { checkFormAnswer } from './form-answer-check';
 import type { JsonSchema } from './types';
-import { activeVariantIndex } from './union';
+import { activeVariantIndex, keepDrawnVariant, shownVariantIndex } from './union';
 
 const ROOT: JsonSchema = {
   $defs: {
@@ -382,6 +383,108 @@ describe('activeVariantIndex', () => {
     });
   });
 
+  describe('with a required field that is hidden', () => {
+    const TEXT: JsonSchema = { type: 'string' };
+    const object = (
+      properties: Record<string, JsonSchema>,
+      required: string[],
+      visibleWhen?: JsonSchema['visibleWhen'],
+    ): JsonSchema => ({
+      type: 'object',
+      properties,
+      required,
+      ...(visibleWhen === undefined ? {} : { visibleWhen }),
+    });
+    const shownFor = (how: string): JsonSchema => ({
+      ...TEXT,
+      visibleWhen: { field: 'how', equals: how },
+    });
+    const call = object({ how: TEXT, number: TEXT }, ['number']);
+    const mail = object({ how: TEXT, address: shownFor('mail') }, ['address']);
+    const other = object({ how: TEXT, size: TEXT }, ['size']);
+
+    /** The variant of `schemas` a value is in, as the schema itself. */
+    const picked = (value: unknown, schemas: readonly JsonSchema[]): JsonSchema | undefined =>
+      schemas[activeVariantIndex(value, variants(...schemas), undefined, ROOT)];
+
+    describe.each(['anyOf', 'oneOf'] as const)('in %s', (union) => {
+      describe.each<[string, readonly JsonSchema[]]>([
+        ['last', [call, mail]],
+        ['first', [mail, call]],
+      ])('of the variant listed %s', (_order, shapes) => {
+        it('does not count it as missing', () => {
+          expect(picked({ how: 'visit' }, shapes)).toBe(mail);
+          expect(picked({ how: 'mail', address: 'a' }, shapes)).toBe(mail);
+          expect(picked({ how: 'call', number: '1' }, shapes)).toBe(call);
+        });
+
+        it('does not count it as missing in a union inside a variant', () => {
+          const inner: JsonSchema = { [union]: shapes };
+
+          expect(picked({ how: 'visit' }, [inner, other])).toBe(inner);
+          expect(picked({ how: 'visit' }, [other, inner])).toBe(inner);
+        });
+
+        it.each<[string, (way: JsonSchema) => JsonSchema, (values: unknown) => unknown, string]>([
+          ['the form', (way) => way, (values) => values, 'address'],
+          [
+            'a group',
+            (way) => object({ home: way }, []),
+            (values) => ({ home: values }),
+            'home.address',
+          ],
+          [
+            'a row',
+            (way) => object({ home: { type: 'array', items: way } }, []),
+            (values) => ({ home: [values] }),
+            'home[0].address',
+          ],
+          [
+            'a shape inside a shape',
+            (way) => object({ home: { [union]: [other, way] } }, []),
+            (values) => ({ home: values }),
+            'home.address',
+          ],
+        ])('asks for it only where it is shown: %s', (_place, form, answer, path) => {
+          const schema = form({ [union]: shapes });
+          const errorsOf = (values: unknown): unknown =>
+            checkFormAnswer(schema, answer(values)).errors;
+
+          expect(errorsOf({ how: 'visit' })).toEqual({});
+          expect(errorsOf({ how: 'mail', address: 'a' })).toEqual({});
+          expect(errorsOf({ how: 'mail', address: '' })).toEqual({
+            [path]: '"address" is required',
+          });
+          expect(errorsOf({ how: 'mail' })).not.toEqual({});
+        });
+      });
+    });
+
+    it('keeps a value in the variant that names its fields', () => {
+      const phone = object({ how: TEXT, number: shownFor('phone'), note: TEXT }, ['number']);
+
+      expect(picked({ how: 'phone', note: 'x' }, [phone, mail])).toBe(phone);
+      expect(picked({ how: 'phone', note: 'x' }, [mail, phone])).toBe(phone);
+    });
+
+    it('does not count what is missing in a hidden group', () => {
+      const box = object({ address: TEXT }, ['address'], { field: 'how', equals: 'mail' });
+      const boxed = object({ how: TEXT, box }, []);
+      const plain = object({ how: TEXT, box: { type: 'object' }, number: TEXT }, ['number']);
+
+      expect(picked({ how: 'visit', box: {} }, [boxed, plain])).toBe(boxed);
+      expect(picked({ how: 'visit', box: {} }, [plain, boxed])).toBe(boxed);
+      expect(picked({ how: 'mail', box: {} }, [plain, boxed])).toBe(plain);
+    });
+
+    it('counts a required field no property declares', () => {
+      const undeclared = object({ how: TEXT }, ['number']);
+      const complete = object({ how: TEXT }, []);
+
+      expect(picked({ how: 'visit' }, [undeclared, complete])).toBe(complete);
+    });
+  });
+
   it('prefers the variant that knows a tag to one that does not', () => {
     const name: JsonSchema = { type: 'string' };
     const union = variants(
@@ -427,5 +530,46 @@ describe('activeVariantIndex', () => {
     it('reads a value with no tag yet as the variant whose fields it holds', () => {
       expect(activeVariantIndex({ indent: '2' }, union, 'format', ROOT)).toBe(2);
     });
+  });
+});
+
+describe('shownVariantIndex', () => {
+  const text = { type: 'object', properties: { text: { type: 'string' } } } as const;
+  const note = { ...text, title: 'Note' };
+  const unionOf = (...members: JsonSchema[]): Parameters<typeof shownVariantIndex>[1] => ({
+    kind: 'union',
+    variants: variants(...members),
+    discriminator: undefined,
+    members,
+  });
+
+  it('is the variant an object was drawn in, else the one it is in', () => {
+    const union = unionOf(text, note);
+    const value = { text: 'x' };
+    expect(shownVariantIndex(value, union, ROOT)).toBe(0);
+
+    keepDrawnVariant(value, union.members, 1);
+
+    expect(shownVariantIndex(value, union, ROOT)).toBe(1);
+    expect(shownVariantIndex({ ...value }, union, ROOT)).toBe(0);
+  });
+
+  it('is told apart by union where one value is in two', () => {
+    const outer = unionOf(text, note);
+    const inner = unionOf(note, text);
+    const value = { text: 'x' };
+
+    keepDrawnVariant(value, outer.members, 1);
+
+    expect(shownVariantIndex(value, inner, ROOT)).toBe(0);
+  });
+
+  it.each(['x', 1, null, undefined])('is the one a value that is no object is in: %j', (value) => {
+    const union = unionOf({ type: 'string' }, { type: 'integer' });
+    const before = shownVariantIndex(value, union, ROOT);
+
+    keepDrawnVariant(value, union.members, 1 - before);
+
+    expect(shownVariantIndex(value, union, ROOT)).toBe(before);
   });
 });
