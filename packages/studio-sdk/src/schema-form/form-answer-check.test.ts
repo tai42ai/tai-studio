@@ -87,7 +87,9 @@ describe('checkFormAnswer', () => {
     ['a text of spaces', line, '  '],
     ['an object', form({ n: line }), { n: ' ' }],
     ['a list of blank rows', { type: 'array', items: form({ n: line }) }, [{ n: '' }]],
-    ['a map', { type: 'object', additionalProperties: line }, { a: '' }],
+    ['a map without entries', { type: 'object', additionalProperties: line }, {}],
+    ['an object of no declared fields and no entries', { type: 'object' }, {}],
+    ['a list of any items without one', { type: 'array' }, []],
   ])('reads %s nothing is filled in as not given', (_, v, value) => {
     expect(checkFormAnswer(form({ v }, ['v']), { v: value }).errors).toEqual({
       v: '"v" is required',
@@ -148,8 +150,9 @@ describe('checkFormAnswer', () => {
     });
   });
 
-  it('demands a required field nothing is filled in that the form does not declare', () => {
-    expect(checkFormAnswer(form({}, ['v']), { v: '' }).errors).toEqual({ v: '"v" is required' });
+  it('demands a required field that the form does not declare, and takes a blank one', () => {
+    expect(checkFormAnswer(form({}, ['v']), {}).errors).toEqual({ v: '"v" is required' });
+    expect(checkFormAnswer(form({}, ['v']), { v: '' })).toEqual({ answer: { v: '' }, errors: {} });
   });
 
   it('keeps a blank pick of a choice list and a list that is not of texts', () => {
@@ -237,13 +240,55 @@ describe('checkFormAnswer', () => {
     });
   });
 
-  it('leaves the entries of an object of no declared fields as written', () => {
-    const open = form({
-      any: { type: 'object' },
-      map: { type: 'object', additionalProperties: line },
-    });
-    const filled = { any: { a: '', b: 'x' }, map: { a: '', b: 'x' } };
+  const map: JsonSchema = { type: 'object', additionalProperties: line };
+
+  it('leaves an object of no declared fields as written', () => {
+    const open = form({ any: { type: 'object' }, map });
+    const filled = { any: { a: '' }, map: { b: '' } };
     expect(checkFormAnswer(open, filled)).toEqual({ answer: filled, errors: {} });
+  });
+
+  it.each<[string, JsonSchema, unknown]>([
+    ['a free object', { type: 'object' }, { note: '', tags: [] }],
+    ['a field that takes anything', true as unknown as JsonSchema, { note: '' }],
+    ['a list without items', { type: 'array' }, ['', []]],
+    ['a list of fixed positions', { type: 'array', prefixItems: [line], items: line }, ['', '']],
+    ['keys by pattern', { type: 'object', patternProperties: { '^x': line } }, { x: '' }],
+    ['an undeclared field', form({ n: line }), { zz: '' }],
+  ])('takes a blank in %s, which no schema describes, for something filled in', (_, v, value) => {
+    for (const required of [[], ['v']]) {
+      const filled = { v: value };
+      expect(checkFormAnswer(form({ v }, required), filled)).toEqual({
+        answer: filled,
+        errors: {},
+      });
+      const inside = form({ home: form({ v }, required) });
+      expect(checkFormAnswer(inside, { home: filled })).toEqual({
+        answer: { home: filled },
+        errors: {},
+      });
+    }
+  });
+
+  it('keeps an optional map with a key, at any depth, and reads a required one of blanks as missing', () => {
+    const v = { DEBUG: '' };
+    const deep = form({ home: form({ v: map }), rows: { type: 'array', items: map } });
+    const filled = { home: { v }, rows: [v] };
+    expect(checkFormAnswer(deep, filled)).toEqual({ answer: filled, errors: {} });
+    expect(checkFormAnswer(form({ v: map }, ['v']), { v }).errors).toEqual({
+      v: '"v" is required',
+    });
+  });
+
+  it('reads the parts of an object joined of several', () => {
+    const v: JsonSchema = { allOf: [form({ a: line }), form({ b: line })] };
+    expect(checkFormAnswer(form({ v }), { v: { a: '', b: '' } })).toEqual({
+      answer: {},
+      errors: {},
+    });
+    expect(checkFormAnswer(form({ v }, ['v']), { v: { a: '', b: '' } }).errors).toEqual({
+      v: '"v" is required',
+    });
   });
 
   const named: JsonSchema = {

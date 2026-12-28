@@ -1,14 +1,15 @@
 /**
  * What a filled form answers, and whether it may be sent. A field nothing is filled in counts as
- * not given, at any depth: a required one is missing, an optional one is left out of the answer.
- * One whose absence would change what the form shows (another field's `visibleWhen`, the member of
- * a union) stays, and is judged and sent as it is; so does a field that is not shown.
+ * not given, at any depth: a required one is missing, an optional one is left out of the answer,
+ * unless a key was typed into a map in it. One whose absence would change what the form shows
+ * (another field's `visibleWhen`, the member of a union) stays, and is judged and sent as it is;
+ * so does a field that is not shown.
  */
 import { isRecord, ownValue } from '../guards';
 import { classifySchema } from './classify';
 import type { FieldModel } from './field-model';
 import type { JsonSchema, SchemaFormErrors } from './types';
-import { isUnfilled } from './unfilled';
+import { isLeftEmpty } from './unfilled';
 import { activeVariantIndex } from './union';
 import type { ValidateOptions } from './validate';
 import { validateAgainstSchema } from './validate';
@@ -43,7 +44,7 @@ function givenFields(
   const given = Object.entries(value).flatMap(([name, held]): [string, unknown][] => {
     const field = ownValue(model.shape, name);
     if (field === undefined || !isFieldVisible(field, value)) return [[name, held]];
-    if (!model.required.has(name) && isUnfilled(held, field, root)) {
+    if (!model.required.has(name) && isLeftEmpty(held, field, root)) {
       return showsAlikeWithout(name, value, model) ? [] : [[name, held]];
     }
     return [[name, givenIn(held, field, root)]];
