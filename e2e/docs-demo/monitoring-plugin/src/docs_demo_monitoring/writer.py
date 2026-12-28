@@ -24,7 +24,7 @@ from contextvars import ContextVar, Token
 from datetime import UTC, datetime
 from typing import Any
 
-import orjson
+import meteorjson
 from tai42_contract.monitoring import (
     DEFAULT_LEVEL,
     MonitoringExportHealth,
@@ -59,7 +59,7 @@ def _recorded(value: Any) -> Any:
     if value is None:
         return None
     try:
-        return orjson.loads(encode_payload(value))
+        return meteorjson.loads(encode_payload(value))
     except Exception:
         logger.exception("docs-demo writer could not encode a %s value", type(value).__qualname__)
         return {"$tai42_unencodable": type(value).__qualname__}

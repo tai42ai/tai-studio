@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 authors = [{ name = "tai42", email = "oss@tai42.ai" }]
-dependencies = ["tai42-contract", "tai42-kit[monitoring]"]
+dependencies = ["tai42-contract", "tai42-kit[monitoring]", "meteorjson>=3.13.0,<4"]
 
 [build-system]
 requires = ["hatchling"]
