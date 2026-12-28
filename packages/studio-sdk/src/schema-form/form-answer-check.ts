@@ -10,7 +10,7 @@ import { classifySchema } from './classify';
 import type { FieldModel } from './field-model';
 import type { JsonSchema, SchemaFormErrors } from './types';
 import { isLeftEmpty } from './unfilled';
-import { activeVariantIndex } from './union';
+import { activeVariantIndex, keepDrawnVariant, shownVariantIndex } from './union';
 import type { ValidateOptions } from './validate';
 import { validateAgainstSchema } from './validate';
 import { isFieldVisible } from './visibility';
@@ -56,12 +56,16 @@ function givenFields(
 function givenIn(value: unknown, schema: JsonSchema, root: JsonSchema): unknown {
   const { model } = classifySchema(schema, root);
   if (model.kind === 'union') {
-    const { variants, discriminator } = model;
-    const active = activeVariantIndex(value, variants, discriminator, root);
-    const variant = variants[active];
+    const { variants, discriminator, members } = model;
+    const shown = shownVariantIndex(value, model, root);
+    const variant = variants[shown];
     if (variant === undefined) return value;
     const given = givenIn(value, variant.schema, root);
-    return activeVariantIndex(given, variants, discriminator, root) === active ? given : value;
+    const readsAs = (held: unknown): number =>
+      activeVariantIndex(held, variants, discriminator, root);
+    if (readsAs(given) !== readsAs(value)) return value;
+    keepDrawnVariant(given, members, shown);
+    return given;
   }
   if (model.kind === 'array' && Array.isArray(value)) {
     return value.map((item: unknown) => givenIn(item, model.items, root));

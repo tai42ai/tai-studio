@@ -12,7 +12,7 @@
  * discriminated union reads the tag property first.
  */
 import { isRecord, ownValue } from '../guards';
-import type { UnionVariant } from './field-model';
+import type { FieldModel, UnionVariant } from './field-model';
 import {
   allowedValues,
   isAllowed,
@@ -242,4 +242,34 @@ export function activeVariantIndex(
       return tags === undefined || isAllowed(tags, tag);
     }),
   );
+}
+
+/**
+ * The variant a value was drawn in, kept with the value itself and by its union's own
+ * `members`: a value another owner sets is another object, so none is kept for it.
+ */
+const drawnVariants = new WeakMap<object, WeakMap<object, number>>();
+
+/** Keep that `value` is drawn in the variant at `index`; only an object or a list can be kept. */
+export function keepDrawnVariant(
+  value: unknown,
+  members: readonly JsonSchema[],
+  index: number,
+): void {
+  if (typeof value !== 'object' || value === null) return;
+  const kept = drawnVariants.get(value) ?? new WeakMap<object, number>();
+  drawnVariants.set(value, kept.set(members, index));
+}
+
+/** The variant to draw and to check `value` by: the one it was drawn in, else the one it is in. */
+export function shownVariantIndex(
+  value: unknown,
+  { variants, discriminator, members }: Extract<FieldModel, { kind: 'union' }>,
+  root: JsonSchema,
+): number {
+  const drawn =
+    typeof value === 'object' && value !== null
+      ? drawnVariants.get(value)?.get(members)
+      : undefined;
+  return drawn ?? activeVariantIndex(value, variants, discriminator, root);
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { UnionVariant } from './field-model';
 import { checkFormAnswer } from './form-answer-check';
 import type { JsonSchema } from './types';
-import { activeVariantIndex } from './union';
+import { activeVariantIndex, keepDrawnVariant, shownVariantIndex } from './union';
 
 const ROOT: JsonSchema = {
   $defs: {
@@ -530,5 +530,46 @@ describe('activeVariantIndex', () => {
     it('reads a value with no tag yet as the variant whose fields it holds', () => {
       expect(activeVariantIndex({ indent: '2' }, union, 'format', ROOT)).toBe(2);
     });
+  });
+});
+
+describe('shownVariantIndex', () => {
+  const text = { type: 'object', properties: { text: { type: 'string' } } } as const;
+  const note = { ...text, title: 'Note' };
+  const unionOf = (...members: JsonSchema[]): Parameters<typeof shownVariantIndex>[1] => ({
+    kind: 'union',
+    variants: variants(...members),
+    discriminator: undefined,
+    members,
+  });
+
+  it('is the variant an object was drawn in, else the one it is in', () => {
+    const union = unionOf(text, note);
+    const value = { text: 'x' };
+    expect(shownVariantIndex(value, union, ROOT)).toBe(0);
+
+    keepDrawnVariant(value, union.members, 1);
+
+    expect(shownVariantIndex(value, union, ROOT)).toBe(1);
+    expect(shownVariantIndex({ ...value }, union, ROOT)).toBe(0);
+  });
+
+  it('is told apart by union where one value is in two', () => {
+    const outer = unionOf(text, note);
+    const inner = unionOf(note, text);
+    const value = { text: 'x' };
+
+    keepDrawnVariant(value, outer.members, 1);
+
+    expect(shownVariantIndex(value, inner, ROOT)).toBe(0);
+  });
+
+  it.each(['x', 1, null, undefined])('is the one a value that is no object is in: %j', (value) => {
+    const union = unionOf({ type: 'string' }, { type: 'integer' });
+    const before = shownVariantIndex(value, union, ROOT);
+
+    keepDrawnVariant(value, union.members, 1 - before);
+
+    expect(shownVariantIndex(value, union, ROOT)).toBe(before);
   });
 });

@@ -8,9 +8,10 @@
  * {@link switchVariantValue}).
  *
  * The variant picked or edited stays shown until another owner sets the value: the
- * value alone may not tell it, as while it is cleared or holds no tag yet.
+ * value alone may not tell it, as while it is cleared or holds no tag yet. The variant shown
+ * is kept with the value, so what checks the value reads it by the fields on the screen.
  */
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useState } from 'react';
 
 import { Field } from '../components/field';
 import { Select } from '../components/select';
@@ -26,14 +27,14 @@ import { allowedValues, fixedValue, isAllowed, propertyValues, resolveRef } from
 import { useSeedingAction } from './seeding-action';
 import { groupClass } from './styles';
 import type { JsonSchema, SchemaFormErrors } from './types';
-import { activeVariantIndex } from './union';
+import { keepDrawnVariant, shownVariantIndex } from './union';
 
 /**
  * A concrete seed for a chosen union variant. Object variants get their full
  * skeleton (every required field minted, so the seed validates against the
  * variant's own schema); a scalar/enum variant that has no explicit default
  * still needs a non-`undefined` value so the selection sticks (otherwise
- * `activeVariantIndex` reads it back as "no variant" and the picker snaps empty).
+ * `shownVariantIndex` reads it back as "no variant" and the picker snaps empty).
  */
 function seedVariantValue(schema: JsonSchema, root: JsonSchema): unknown {
   const seeded = skeletonValueForSchema(schema, root);
@@ -128,18 +129,22 @@ function useShownVariant(
   value: unknown,
   onChange: (value: unknown) => void,
 ): ShownVariant {
-  const { members, variants, discriminator } = model;
+  const { members } = model;
   const newest = useNewestValue(value, onChange);
   const [kept, setKept] = useState<{ members: object; index: number } | undefined>(undefined);
   if (newest.foreign && kept !== undefined) setKept(undefined);
   const index =
     kept?.members === members && !newest.foreign
       ? kept.index
-      : activeVariantIndex(value, variants, discriminator, root);
+      : shownVariantIndex(value, model, root);
+  useLayoutEffect(() => {
+    keepDrawnVariant(value, members, index);
+  }, [value, members, index]);
   return {
     index,
     emit: (at, next) => {
       setKept({ members, index: at });
+      keepDrawnVariant(next, members, at);
       newest.emit(next);
     },
   };
