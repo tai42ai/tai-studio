@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any
 
-import orjson
+import meteorjson
 from tai42_contract.monitoring import (
     GENERATION_MESSAGE_METADATA_KEY,
     MonitoringObservation,
@@ -193,7 +193,7 @@ def _with_references(trace: MonitoringTrace) -> MonitoringTrace:
                 }
             ]
         },
-        output=orjson.loads(
+        output=meteorjson.loads(
             encode_payload(
                 [
                     {
@@ -218,7 +218,9 @@ def _with_references(trace: MonitoringTrace) -> MonitoringTrace:
         kind=SpanKind.CHAIN,
         name="summarise",
         level="DEFAULT",
-        input=orjson.loads(encode_payload({"from_model": payload_ref(generation.id, "output", "/0/parts/0/content")})),
+        input=meteorjson.loads(
+            encode_payload({"from_model": payload_ref(generation.id, "output", "/0/parts/0/content")})
+        ),
         output={"summary_written": True},
         start=after,
         end=after,
@@ -230,7 +232,7 @@ def _with_references(trace: MonitoringTrace) -> MonitoringTrace:
         kind=SpanKind.CHAIN,
         name="follow_up",
         level="DEFAULT",
-        input=orjson.loads(encode_payload({"earlier": payload_ref(MISSING_OBSERVATION_ID, "output")})),
+        input=meteorjson.loads(encode_payload({"earlier": payload_ref(MISSING_OBSERVATION_ID, "output")})),
         start=after,
         end=after,
     )
