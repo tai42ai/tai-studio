@@ -20,10 +20,20 @@ const shape = (title: string, field: string, way: string): JsonSchema => ({
 const contact: JsonSchema = {
   anyOf: [shape('Call', 'number', 'call'), shape('Mail', 'address', 'mail')],
 };
-const schema: JsonSchema = { type: 'object', properties: { contact }, required: ['contact'] };
+const formOf = (field: JsonSchema): JsonSchema => ({
+  type: 'object',
+  properties: { contact: field },
+  required: ['contact'],
+});
 
 /** A host that holds the value as text, so every edit comes back as an equal copy. */
-function TextHost({ opened }: { readonly opened: unknown }): ReactNode {
+function TextHost({
+  opened,
+  schema = formOf(contact),
+}: {
+  readonly opened: unknown;
+  readonly schema?: JsonSchema;
+}): ReactNode {
   const [text, setText] = useState(() => JSON.stringify(opened));
   const [errors, setErrors] = useState<SchemaFormErrors>({});
   const value: unknown = JSON.parse(text);
@@ -72,6 +82,20 @@ describe('The variant of a union that is drawn', () => {
     expect(screen.getByLabelText(/address/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(screen.getByText('"address" is required')).toBeInTheDocument();
+  });
+
+  it.each<[string, JsonSchema, unknown]>([
+    ['a map', { type: 'object', additionalProperties: contact }, { home: { how: 'call' } }],
+    ['a list', { type: 'array', items: contact }, [{ how: 'call' }]],
+  ])('stays, and is what is checked, in %s of an equal copy', async (_place, field, entries) => {
+    const user = userEvent.setup();
+    render(<TextHost schema={formOf(field)} opened={{ contact: entries }} />);
+
+    await user.click(screen.getByRole('radio', { name: 'mail' }));
+    expect(variant()).toHaveTextContent('Mail');
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+
     expect(screen.getByText('"address" is required')).toBeInTheDocument();
   });
 
