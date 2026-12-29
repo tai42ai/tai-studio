@@ -65,6 +65,23 @@ describe('schemaWithRangeFloors', () => {
     );
   });
 
+  it('takes no bound from a START hidden with the field that shows it', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        kind: { type: 'string' },
+        by: { type: 'string', visibleWhen: { field: 'kind', equals: 'one' } },
+        start: { ...DATE, visibleWhen: { field: 'by', equals: 'x' } },
+        end: { ...DATE, rangeStart: 'start' },
+      },
+    };
+    const values = { by: 'x', start: '2026-01-10' };
+    const minDate = (kind: string): unknown =>
+      endOf(schemaWithRangeFloors(schema, { ...values, kind }))?.minDate;
+    expect(minDate('two')).toBe(undefined);
+    expect(minDate('one')).toBe('2026-01-10');
+  });
+
   it('bounds only a date END by a date START', () => {
     const schema: JsonSchema = {
       type: 'object',

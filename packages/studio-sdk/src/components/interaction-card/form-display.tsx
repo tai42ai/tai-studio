@@ -127,7 +127,7 @@ export function ReviewReadback({
   const rows = fieldDrawingOrder(Object.keys(properties), properties)
     .map((name) => [name, properties[name]] as const)
     .filter((row): row is readonly [string, JsonSchema] => row[1] !== undefined)
-    .filter(([, prop]) => isFieldVisible(prop, value));
+    .filter(([name]) => isFieldVisible(name, properties, value));
   if (rows.length === 0) return null;
   return (
     <dl style={reviewListStyle} data-testid="form-review">

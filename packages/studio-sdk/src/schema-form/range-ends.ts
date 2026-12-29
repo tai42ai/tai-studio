@@ -50,7 +50,9 @@ export function rangeStartOf(
   const name = end.rangeStart;
   if (typeof name !== 'string') return undefined;
   const declared = siblings.get(name);
-  if (declared === undefined || !isFieldVisible(declared, values)) return undefined;
+  if (declared === undefined || !isFieldVisible(name, Object.fromEntries(siblings), values)) {
+    return undefined;
+  }
   const schema = resolveRef(declared, root);
   const date = writtenDate(schema, ownValue(values, name));
   return date === undefined ? undefined : { name, schema, date };

@@ -35,7 +35,8 @@ export function ObjectFields({
   fieldWording,
 }: {
   properties: readonly (readonly [string, JsonSchema])[];
-  /** The object model's `shape`, recorded as expanded for the fields below. */
+  /** The object model's `shape`: the group a field's visibility is judged in, recorded as
+   *  expanded for the fields below. */
   shape: Readonly<Record<string, JsonSchema>>;
   requiredKeys: ReadonlySet<string>;
   root: JsonSchema;
@@ -117,7 +118,7 @@ export function ObjectFields({
         if (skipped.has(name)) return null;
         // A field hidden by its `visibleWhen` predicate is not rendered; the
         // validator skips it in step, so a hidden field is neither shown nor required.
-        if (!isFieldVisible(propSchema, obj)) return null;
+        if (!isFieldVisible(name, shape, obj)) return null;
         const pair = pairByStart.get(name);
         if (pair !== undefined) {
           return (

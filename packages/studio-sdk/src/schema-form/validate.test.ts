@@ -317,6 +317,22 @@ describe('validateAgainstSchema — date constraints', () => {
       /on or after the start date/,
     );
   });
+
+  it('judges no range whose start field is hidden with the field that shows it', () => {
+    const day: JsonSchema = { type: 'string', format: 'date' };
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        kind: { type: 'string' },
+        by: { type: 'string', visibleWhen: { field: 'kind', equals: 'one' } },
+        start: { ...day, visibleWhen: { field: 'by', equals: 'x' } },
+        end: { ...day, rangeStart: 'start' },
+      },
+    };
+    const values = { by: 'x', start: '2026-12-12', end: '2026-12-10' };
+    expect(validateAgainstSchema(schema, { ...values, kind: 'two' })).toEqual({});
+    expect(Object.keys(validateAgainstSchema(schema, { ...values, kind: 'one' }))).toEqual(['end']);
+  });
 });
 
 describe('validateAgainstSchema — multi-select', () => {
@@ -363,6 +379,22 @@ describe('validateAgainstSchema — conditional fields', () => {
       /at least 2/,
     );
     expect(validateAgainstSchema(schema, { hasPet: true, petName: 'Rex' })).toEqual({});
+  });
+
+  it('neither requires nor validates a field whose controlling field is hidden', () => {
+    const chain: JsonSchema = {
+      ...schema,
+      properties: {
+        ...schema.properties,
+        tag: { type: 'string', minLength: 2, visibleWhen: { field: 'petName', equals: 'Rex' } },
+      },
+      required: ['petName', 'tag'],
+    };
+    expect(validateAgainstSchema(chain, { hasPet: false, petName: 'Rex' })).toEqual({});
+    expect(validateAgainstSchema(chain, { hasPet: false, petName: 'Rex', tag: 'x' })).toEqual({});
+    expect(Object.keys(validateAgainstSchema(chain, { hasPet: true, petName: 'Rex' }))).toEqual([
+      'tag',
+    ]);
   });
 });
 

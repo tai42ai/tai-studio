@@ -1772,6 +1772,43 @@ describe('SchemaForm — conditional fields', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Has pet' }));
     expect(screen.queryByRole('textbox', { name: 'Pet name' })).not.toBeInTheDocument();
   });
+
+  it('hides a field with the field that shows it', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        hasPet: { type: 'boolean', title: 'Has pet' },
+        kind: { type: 'string', title: 'Kind', visibleWhen: { field: 'hasPet', equals: true } },
+        name: { type: 'string', title: 'Name', visibleWhen: { field: 'kind', equals: 'cat' } },
+      },
+    };
+    render(<Harness schema={schema} initial={{ hasPet: true, kind: 'cat' }} />);
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: 'Has pet' }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('draws a field shown while another is unanswered', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        first: { type: 'string', title: 'First' },
+        second: {
+          type: 'string',
+          title: 'Second',
+          visibleWhen: { field: 'first', equals: null },
+        },
+      },
+    };
+    render(<Harness schema={schema} initial={{}} />);
+    expect(screen.getByRole('textbox', { name: 'Second' })).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'First' }), 'a');
+    expect(screen.queryByRole('textbox', { name: 'Second' })).not.toBeInTheDocument();
+  });
 });
 
 describe('SchemaForm — chips control', () => {

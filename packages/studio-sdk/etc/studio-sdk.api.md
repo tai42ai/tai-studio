@@ -2103,7 +2103,7 @@ export function isFailedRead(read: ReadState): boolean;
 export function isFeatureDisabled(error: unknown): boolean;
 
 // @public
-export function isFieldVisible(schema: JsonSchema, values: Record<string, unknown>): boolean;
+export function isFieldVisible(name: string, properties: Readonly<Record<string, JsonSchema>>, values: Record<string, unknown>): boolean;
 
 // @public
 export function isForbiddenError(error: unknown): boolean;

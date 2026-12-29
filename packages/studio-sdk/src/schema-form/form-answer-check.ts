@@ -3,7 +3,7 @@
  * not given, at any depth: a required one is missing, an optional one is left out of the answer,
  * unless a key was typed into a map in it. One whose absence would change what the form shows
  * (another field's `visibleWhen`, the member of a union) stays, and is judged and sent as it is;
- * so does a field that is not shown.
+ * so does an object whose empty fields change that, and a field that is not shown.
  */
 import { isRecord, ownValue } from '../guards';
 import { classifySchema } from './classify';
@@ -23,16 +23,19 @@ export interface FormAnswerCheck {
 
 type ModelOf<K extends FieldModel['kind']> = Extract<FieldModel, { kind: K }>;
 
-/** Whether the object `value` shows the same fields when its field `name` is not given. */
-function showsAlikeWithout(
+/** Whether the object `value` shows the same fields when its field `name` holds `given`. */
+function showsAlikeWith(
   name: string,
+  given: unknown,
   value: Record<string, unknown>,
   model: ModelOf<'object'>,
 ): boolean {
+  const { shape } = model;
   return model.properties.every(
-    ([, schema]) =>
+    ([field, schema]) =>
       schema.visibleWhen?.field !== name ||
-      isFieldVisible(schema, value) === isFieldVisible(schema, {}),
+      isFieldVisible(field, shape, value) ===
+        isFieldVisible(field, shape, { ...value, [name]: given }),
   );
 }
 
@@ -43,11 +46,11 @@ function givenFields(
 ): Record<string, unknown> {
   const given = Object.entries(value).flatMap(([name, held]): [string, unknown][] => {
     const field = ownValue(model.shape, name);
-    if (field === undefined || !isFieldVisible(field, value)) return [[name, held]];
-    if (!model.required.has(name) && isLeftEmpty(held, field, root)) {
-      return showsAlikeWithout(name, value, model) ? [] : [[name, held]];
-    }
-    return [[name, givenIn(held, field, root)]];
+    if (field === undefined || !isFieldVisible(name, model.shape, value)) return [[name, held]];
+    const leftOut = !model.required.has(name) && isLeftEmpty(held, field, root);
+    const sent = leftOut ? undefined : givenIn(held, field, root);
+    if (!showsAlikeWith(name, sent, value, model)) return [[name, held]];
+    return leftOut ? [] : [[name, sent]];
   });
   return Object.fromEntries(given);
 }

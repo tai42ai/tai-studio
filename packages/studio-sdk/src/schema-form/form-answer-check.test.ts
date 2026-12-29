@@ -320,18 +320,23 @@ describe('checkFormAnswer', () => {
     }
   });
 
-  it('neither demands nor empties a hidden field, whose value may show another', () => {
-    const shown = (rule: Record<string, unknown>): JsonSchema => ({
+  it('neither demands nor empties a hidden field, nor one it would show', () => {
+    const shown = (field: string, equals: string): JsonSchema => ({
       type: 'string',
-      visibleWhen: { field: 'by', ...rule },
+      visibleWhen: { field, equals },
     });
-    const schema = form({ by: shown({ field: 'top', equals: 'x' }), why: shown({ equals: '' }) }, [
+    const schema = form({ by: shown('top', 'x'), why: shown('by', ''), end: shown('why', '') }, [
       'by',
       'why',
+      'end',
     ]);
-    expect(checkFormAnswer(schema, { by: '' }).errors).toEqual({ why: '"why" is required' });
-    const filled = { by: '', why: 'x' };
+    const filled = { by: '', why: '', end: '' };
     expect(checkFormAnswer(schema, filled)).toEqual({ answer: filled, errors: {} });
+    expect(Object.keys(checkFormAnswer(schema, { ...filled, top: 'x' }).errors)).toEqual([
+      'by',
+      'why',
+      'end',
+    ]);
   });
 
   it('keeps an empty field whose being there shows another, judged as it stands', () => {
@@ -363,6 +368,31 @@ describe('checkFormAnswer', () => {
     expect(checkFormAnswer(inside, { home: { by: '', end: 'x' } }).errors).toEqual({
       'home.why': '"why" is required',
     });
+  });
+
+  it('demands a required field that an unanswered one shows', () => {
+    const second: JsonSchema = { ...line, visibleWhen: { field: 'first', equals: null } };
+    const pair = form({ first: line, second }, ['second']);
+    expect(checkFormAnswer(pair, {}).errors).toEqual({ second: '"second" is required' });
+    expect(checkFormAnswer(pair, { first: 'a' }).errors).toEqual({});
+  });
+
+  it('demands a required field that the picks of a list show', () => {
+    const picks: JsonSchema = { type: 'array', items: { type: 'string', enum: ['a', 'b'] } };
+    const why: JsonSchema = { ...line, visibleWhen: { field: 'picks', equals: ['a'] } };
+    const listed = form({ picks, why }, ['why']);
+    expect(checkFormAnswer(listed, { picks: ['a'] }).errors).toEqual({ why: '"why" is required' });
+    expect(checkFormAnswer(listed, { picks: ['b'] }).errors).toEqual({});
+  });
+
+  it.each<[string, string[], object, object]>([
+    ['would show another', ['why'], { equals: { x: 'q' } }, { x: 'q', y: '' }],
+    ['would hide another', ['home'], { notEmpty: true }, { y: '' }],
+  ])('keeps an empty field inside an object where leaving it out %s', (_, required, rule, home) => {
+    const why: JsonSchema = { ...line, visibleWhen: { field: 'home', ...rule } };
+    const grouped = form({ home: form({ x: line, y: line }), why }, required);
+    expect(checkFormAnswer(grouped, { home }).answer).toEqual({ home });
+    expect(checkFormAnswer(grouped, { home }).errors).not.toHaveProperty('why');
   });
 
   it('reads a range from a start shown by an empty field', () => {

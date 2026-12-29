@@ -215,7 +215,7 @@ export type HoldFormReady = () => () => void;
 export function isArraySchema(schema: JsonSchema): boolean;
 
 // @public
-export function isFieldVisible(schema: JsonSchema, values: Record<string, unknown>): boolean;
+export function isFieldVisible(name: string, properties: Readonly<Record<string, JsonSchema>>, values: Record<string, unknown>): boolean;
 
 // @public
 export interface JsonSchema {
