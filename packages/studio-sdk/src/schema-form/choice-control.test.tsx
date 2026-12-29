@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { SchemaForm } from './SchemaForm';
 import type { FieldWords, JsonSchema } from './types';
 import { validateAgainstSchema } from './validate';
@@ -20,7 +21,9 @@ function Harness({
   const [value, setValue] = useState<unknown>(initial);
   return (
     <>
-      <SchemaForm schema={schema} value={value} onChange={setValue} fieldWording={fieldWording} />
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} fieldWording={fieldWording} />
+      </FormReadyHost>
       <output data-testid="value">{JSON.stringify(value)}</output>
     </>
   );

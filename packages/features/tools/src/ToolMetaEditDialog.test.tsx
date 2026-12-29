@@ -19,6 +19,7 @@ import type { ToolView } from './toolView';
 function toolView(overrides: Partial<ToolView> = {}): ToolView {
   return {
     name: 'paris_weather',
+    owner: null,
     displayName: 'paris_weather',
     overlayDisplayName: null,
     hasCustomName: false,

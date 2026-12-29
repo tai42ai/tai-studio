@@ -49,6 +49,7 @@ function descriptor(overrides: Partial<MemberActionDescriptor>): MemberActionDes
     provider_name: 'Alpha',
     scope: 'page',
     destructive: false,
+    ends_account: null,
     input_schema: emptySchema,
     result_schema: emptySchema,
     ...overrides,
@@ -69,6 +70,7 @@ function renderDialog(
     <ActionDialog
       descriptor={props.descriptor}
       targetHandle={props.targetHandle ?? null}
+      member={null}
       onClose={onClose}
       onCompleted={onCompleted}
       onOwed={onOwed}

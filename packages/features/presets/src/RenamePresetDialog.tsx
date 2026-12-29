@@ -15,16 +15,15 @@ import {
   HolderPreview,
   previewHolders,
   TextInput,
-  toolMetaKey,
-  toolsListKey,
   useApi,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { presetDetailKey, presetRefereesKey, presetsListKey, presetVersionsKey } from './keys';
+import { presetVersionsKey } from './keys';
 import { refusalHeadline, usePresetHolders } from './usePresetHolders';
+import { usePresetNameLeft } from './usePresetNameLeft';
 
 export function RenamePresetDialog({
   name,
@@ -40,6 +39,7 @@ export function RenamePresetDialog({
 }): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
+  const nameLeft = usePresetNameLeft(name);
   const [newName, setNewName] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const trimmed = newName.trim();
@@ -52,19 +52,9 @@ export function RenamePresetDialog({
       onFailed({ error, scope: 'rename preset', about: `rename preset ${name}` });
     },
     onSuccess: (result) => {
-      // A rename changes the tool listing (old gone, new present), so the master
-      // list and the tool universe both go stale.
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
-      // The overlay rows (folder, tags, display name) move to the new name.
-      void queryClient.invalidateQueries({ queryKey: toolMetaKey });
+      nameLeft();
       // The history now lives under the new key — refetch it there.
       void queryClient.invalidateQueries({ queryKey: presetVersionsKey(result.name) });
-      // Drop the OLD name's caches: they are stale (the record + history moved) and
-      // can carry credential-bearing kwargs, so they must not linger.
-      queryClient.removeQueries({ queryKey: presetDetailKey(name) });
-      queryClient.removeQueries({ queryKey: presetVersionsKey(name) });
-      queryClient.removeQueries({ queryKey: presetRefereesKey(name) });
       onRenamed(result.name);
     },
   });

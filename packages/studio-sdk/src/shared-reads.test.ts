@@ -9,6 +9,7 @@ import {
   myLimitsKey,
   principalsKey,
   storedFilesKey,
+  variablesKey,
 } from './query-keys';
 import type { TargetedRecord } from './session-target';
 import {
@@ -22,6 +23,7 @@ import {
   storedFileIds,
   storedFilesQuery,
   teamThingsQuery,
+  variablesQuery,
 } from './shared-reads';
 
 const signal = new AbortController().signal;
@@ -56,6 +58,16 @@ describe('myLimitsQuery', () => {
     expect(query.queryKey).toBe(myLimitsKey);
     await query.queryFn({ signal });
     expect(getMyLimits).toHaveBeenCalledWith(signal);
+  });
+});
+
+describe('variablesQuery', () => {
+  it("reads the variables in the caller's reach under the shared key, passing the signal on", async () => {
+    const listVariables = vi.fn(() => Promise.resolve({ items: [] }));
+    const query = variablesQuery({ listVariables } as unknown as ApiClient);
+    expect(query.queryKey).toBe(variablesKey);
+    await query.queryFn({ signal });
+    expect(listVariables).toHaveBeenCalledWith(signal);
   });
 });
 

@@ -4,13 +4,15 @@
  * makes those moves keyboard-usable.
  */
 import { ApiConflictError, ApiError } from '@tai42/api-client';
+import { useAppNavigate } from '@tai42/studio-sdk';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { cancelDialog, goBack, refocusWindow, standOn } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConversationsPage } from './ConversationsPage';
+import type { ConversationsSearch } from './search';
 import {
   fullProjection,
   installViewportBand,
@@ -33,7 +35,11 @@ function fullClient() {
     listConversationThreads: vi.fn().mockResolvedValue(page([makeThread()])),
     readConversationTranscript: vi.fn().mockResolvedValue(transcriptPage([makeMessage()])),
     // Read on every thread selection by the mode control the detail pane grafts on.
-    getConversationThreadMode: vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' }),
+    getConversationThreadMode: vi.fn().mockResolvedValue({
+      mode: 'agent',
+      source: 'route',
+      thread_id: 'svc-chat/+15551234567',
+    }),
   };
 }
 
@@ -240,6 +246,37 @@ describe('drill navigation', () => {
     );
 
     expect(await screen.findByTestId('conversation-transcript')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to the thread list' })).toBeNull();
+  });
+});
+
+describe("a route's message search", () => {
+  const searchClient = () => ({
+    ...fullClient(),
+    searchConversationMessages: vi.fn().mockResolvedValue(page([makeMessage()])),
+  });
+  const splitPane = (inside: HTMLElement) =>
+    inside.closest('.tai-split')?.getAttribute('data-pane');
+
+  it('is the pane on screen where one pane shows, with the way back to the list', async () => {
+    restoreViewport = installViewportBand('compact');
+    const user = userEvent.setup();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client: searchClient(),
+      initialSearch: { route: 'chat', q: 'request' },
+    });
+    expect(splitPane(await screen.findByTestId('conversation-message-search'))).toBe('detail');
+
+    await user.click(screen.getByRole('link', { name: 'Back to the thread list' }));
+    expect(splitPane(await screen.findByTestId('conversation-threads-table'))).toBe('list');
+    expect(screen.queryByTestId('conversation-message-search')).toBeNull();
+  });
+
+  it('stands beside the list with no Back link where both panes show', async () => {
+    renderWithProviders(<ConversationsPage search={{ route: 'chat', q: 'request' }} />, {
+      client: searchClient(),
+    });
+    expect(splitPane(await screen.findByTestId('conversation-message-search'))).toBe('detail');
     expect(screen.queryByRole('link', { name: 'Back to the thread list' })).toBeNull();
   });
 });
@@ -765,13 +802,32 @@ describe('a thread write that ends after the person left the thread', () => {
   });
 });
 
-/** Select every listed thread and start their reset, then Cancel its confirm while it runs. */
-async function resetAllThenCancel(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+/**
+ * The page, and `goTo` moving it as the browser's Back does: without a press on the page, which
+ * an open confirm covers.
+ */
+function movablePage() {
+  let navigate: ReturnType<typeof useAppNavigate> | undefined;
+  function Movable({ search }: { readonly search: ConversationsSearch }) {
+    navigate = useAppNavigate();
+    return <ConversationsPage search={search} />;
+  }
+  return {
+    render: (search: ConversationsSearch) => <Movable search={search} />,
+    goTo: (search: ConversationsSearch) => {
+      act(() => {
+        navigate?.('conversations', search);
+      });
+    },
+  };
+}
+
+/** Select every listed thread and start their reset, which holds its confirm open. */
+async function startResetOfAll(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
   await user.click(screen.getByRole('button', { name: 'Reset selected (3)' }));
   const dialog = await screen.findByRole('dialog');
   await user.click(within(dialog).getByRole('button', { name: 'Reset 3 threads' }));
-  await cancelDialog(dialog);
 }
 
 describe('a bulk reset that ends after the person left the route', () => {
@@ -782,13 +838,14 @@ describe('a bulk reset that ends after the person left the route', () => {
       threadId === THREAD_B ? second.promise : Promise.resolve({ deleted: true }),
     );
     const client = threeThreadClient({ deleteConversationThread });
-    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+    const moved = movablePage();
+    renderWithLiveUrl(moved.render, {
       client,
       initialSearch: { route: 'chat' },
       projection: fullProjection(),
     });
-    await resetAllThenCancel(user);
-    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    await startResetOfAll(user);
+    moved.goTo({});
     expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
     const listReads = client.listConversationThreads.mock.calls.length;
 
@@ -810,7 +867,8 @@ describe('a bulk reset that ends after the person left the route', () => {
   it("a run with two refusals that lands on the landing names both on the page's line", async () => {
     const user = userEvent.setup();
     const last = deferred<unknown>();
-    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+    const moved = movablePage();
+    renderWithLiveUrl(moved.render, {
       client: threeThreadClient({
         deleteConversationThread: vi.fn((_route: string, threadId: string) => {
           if (threadId === THREAD_A) return Promise.resolve({ deleted: true });
@@ -821,8 +879,8 @@ describe('a bulk reset that ends after the person left the route', () => {
       initialSearch: { route: 'chat' },
       projection: fullProjection(),
     });
-    await resetAllThenCancel(user);
-    await user.click(screen.getByRole('link', { name: 'Back to all routes' }));
+    await startResetOfAll(user);
+    moved.goTo({});
     expect(await screen.findByTestId('conversation-routes-table')).toBeInTheDocument();
 
     last.reject(new ApiError('store down', 503));
@@ -951,6 +1009,157 @@ describe('a bulk reset that ends after the person left the route', () => {
   });
 });
 
+describe('a forgotten thread leaves the reads the browser holds', () => {
+  const GONE = new ApiError('thread not found', 404);
+  const TEXT = 'where is my request';
+
+  /** Route `chat` with threads A and B, each read holding a message until `forget`. */
+  function forgettingClient() {
+    let forgotten = false;
+    const message = () => makeMessage({ inbound_text: TEXT });
+    return {
+      ...twoThreadClient({}),
+      readConversationTranscript: vi.fn(
+        ({ threadId, cursor }: { threadId: string; cursor?: string }) => {
+          if (threadId === THREAD_A) {
+            return forgotten
+              ? Promise.reject(GONE)
+              : Promise.resolve(transcriptPage([message()], { personId: 'p-123' }));
+          }
+          return Promise.resolve(
+            cursor === undefined
+              ? transcriptPage([makeMessage({ inbound_text: 'hello' })], { nextCursor: 'c1' })
+              : transcriptPage([makeMessage({ message_id: 'm0', inbound_text: 'an old hello' })]),
+          );
+        },
+      ),
+      searchConversationMessages: vi.fn(({ cursor }: { cursor?: string }) => {
+        if (forgotten) return Promise.resolve(page([]));
+        return Promise.resolve(
+          cursor === undefined
+            ? page([message()], 'c1')
+            : page([makeMessage({ message_id: 'm2', inbound_text: 'an older request' })]),
+        );
+      }),
+      listFailedConversationMessages: vi.fn(() =>
+        Promise.resolve(page(forgotten ? [] : [message()])),
+      ),
+      deleteConversationThread: vi.fn((route: string, threadId: string) => {
+        forgotten = true;
+        return Promise.resolve({
+          removed: 1,
+          route_name: route,
+          thread_id: threadId,
+          states_erased: 0,
+        });
+      }),
+      deleteConversationPerson: vi.fn((personId: string) => {
+        forgotten = true;
+        return Promise.resolve({
+          erased: true,
+          removed: 1,
+          person_id: personId,
+          absorbed_person_ids: [],
+          states_erased: 0,
+        });
+      }),
+    };
+  }
+
+  const actOnA = async (
+    user: ReturnType<typeof userEvent.setup>,
+    button: string,
+    confirm: string,
+  ): Promise<void> => {
+    await user.click(await screen.findByRole('button', { name: button }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: confirm }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('conversation-transcript')).toBeNull();
+    });
+  };
+
+  it.each([
+    ['thread delete', `Delete thread ${THREAD_A}`, 'Delete thread'],
+    ['person erasure', 'Erase person p-123', 'Erase person'],
+  ])(
+    'after a %s, neither Back nor a search nor the failed deliveries shows a message of it',
+    async (_act, button, confirm) => {
+      const user = userEvent.setup();
+      const moved = movablePage();
+      renderWithLiveUrl(moved.render, {
+        client: forgettingClient(),
+        initialSearch: {},
+        projection: fullProjection(),
+      });
+      await user.click(await screen.findByRole('tab', { name: 'Failed deliveries' }));
+      expect(await screen.findByText(TEXT)).toBeInTheDocument();
+      moved.goTo({ route: 'chat', q: 'request' });
+      expect(await screen.findByText(TEXT)).toBeInTheDocument();
+      moved.goTo({ route: 'chat', thread: THREAD_A });
+      expect(await screen.findByText(TEXT)).toBeInTheDocument();
+      await actOnA(user, button, confirm);
+
+      moved.goTo({ route: 'chat', thread: THREAD_A });
+      expect(screen.queryByText(TEXT)).toBeNull();
+      expect(await screen.findByText('No longer available')).toBeInTheDocument();
+      moved.goTo({ route: 'chat', q: 'request' });
+      expect(screen.queryByText(TEXT)).toBeNull();
+      expect(await screen.findByText('No matching messages')).toBeInTheDocument();
+      moved.goTo({});
+      await user.click(await screen.findByRole('tab', { name: 'Failed deliveries' }));
+      expect(screen.queryByText(TEXT)).toBeNull();
+    },
+  );
+
+  it('a bulk reset reads the search open beside the list anew, from its first page', async () => {
+    const user = userEvent.setup();
+    const client = forgettingClient();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client,
+      initialSearch: { route: 'chat', q: 'request' },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Load more matches' }));
+    expect(await screen.findByText('an older request')).toBeInTheDocument();
+    client.searchConversationMessages.mockClear();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all threads' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Reset 2 threads' }));
+
+    expect(await screen.findByText('No matching messages')).toBeInTheDocument();
+    expect(client.searchConversationMessages.mock.calls.map(([read]) => read.cursor)).toEqual([
+      undefined,
+    ]);
+  });
+
+  it('a bulk reset reads the transcript open beside the list anew, from its newest page', async () => {
+    const user = userEvent.setup();
+    const client = forgettingClient();
+    renderWithLiveUrl((search) => <ConversationsPage search={search} />, {
+      client,
+      initialSearch: { route: 'chat', thread: THREAD_B },
+      projection: fullProjection(),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Load older messages' }));
+    expect(await screen.findByText('an old hello')).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('checkbox', { name: `Select thread ${THREAD_A}` }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (1)' }));
+    client.readConversationTranscript.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Reset 1 thread' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('an old hello')).toBeNull();
+    });
+    expect(await screen.findByText('hello')).toBeInTheDocument();
+    expect(client.readConversationTranscript.mock.calls.map(([read]) => read.cursor)).toEqual([
+      undefined,
+    ]);
+  });
+});
+
 describe('a landing write that ends after its dialog is gone', () => {
   function landingClient(acts: Record<string, unknown>) {
     return {
@@ -1058,6 +1267,7 @@ describe('a landing write that ends after its dialog is gone', () => {
     renderWithProviders(<ConversationsPage search={{}} />, {
       client: landingClient({
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
         shareRoute: () => shared.promise,
       }),
       projection: fullProjection(),

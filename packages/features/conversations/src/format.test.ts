@@ -28,6 +28,10 @@ describe('formatRelativeEpoch', () => {
     expect(formatRelativeEpoch(NOW_S + 7200, NOW_MS)).toBe('in 2 hours');
   });
 
+  it('counts days and never names one', () => {
+    expect(formatRelativeEpoch(NOW_S - 35 * 3600, NOW_MS)).toBe('1 day ago');
+  });
+
   it('defaults to the current clock when no instant is supplied', () => {
     expect(formatRelativeEpoch(Date.now() / 1000)).toBe('now');
   });

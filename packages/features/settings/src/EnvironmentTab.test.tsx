@@ -41,6 +41,7 @@ function schemaFixture(): SettingsSchema {
             description: null,
             nested_group: null,
             default_namespace_var: null,
+            own_of: null,
             value: 8000,
             value_source: 'stored',
           },

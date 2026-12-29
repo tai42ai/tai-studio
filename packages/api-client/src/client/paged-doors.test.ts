@@ -14,7 +14,7 @@ const sentQuery = { cursor: 'c1', page_size: '7' };
 
 const emptyPage = { items: [], next_cursor: null };
 const emptyWindow = { ...emptyPage, total: 0, page_size: 7, truncated: false };
-const emptyConversationPage = { ...emptyWindow, unreadable: 0 };
+const emptyConversationPage = { ...emptyWindow, examined: 0, unreadable: 0 };
 
 interface PagedDoor {
   readonly door: string;
@@ -43,7 +43,7 @@ const PAGED_DOORS: readonly PagedDoor[] = [
         order: 'desc',
       }),
     query: { ...sentQuery, thread_id: 'svc-chat/+15551234567', order: 'desc' },
-    answer: { ...emptyConversationPage, order: 'desc', person_id: null },
+    answer: { ...emptyConversationPage, order: 'desc', person_id: null, person_addresses: null },
   },
   {
     door: 'GET /api/conversations/chat/messages/search',

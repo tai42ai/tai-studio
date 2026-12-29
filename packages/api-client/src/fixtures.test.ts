@@ -28,11 +28,11 @@ import * as schemas from './schemas';
 const fixturesDir = resolve(dirname(fileURLToPath(import.meta.url)), '../fixtures');
 
 describe('fixtures capture guard', () => {
-  it('excludes env-config and every connection endpoint outright', () => {
+  it('excludes env-config and every connection and connector endpoint outright', () => {
     expect(EXCLUDED_FROM_CAPTURE).toContain('/api/config/env');
     expect(isExcluded('/api/config/env')).toBe(true);
     expect(isExcluded('/api/connections')).toBe(true);
-    expect(isExcluded('/api/connections/connectors')).toBe(true);
+    expect(isExcluded('/api/connectors')).toBe(true);
     expect(isExcluded('/api/connections/abc')).toBe(true);
   });
 
@@ -77,10 +77,10 @@ describe('fixtures capture guard', () => {
       assertCaptureSetSafe(poisoned);
     }).toThrow(/EXCLUDED/);
 
-    // And a connection endpoint (excluded outright).
+    // And a connector endpoint (excluded outright).
     const poisonedConnector = [
       ...FIXTURE_ENDPOINTS,
-      { name: 'connectors', path: '/api/connections/connectors', schema: 'connectors' },
+      { name: 'connectors', path: '/api/connectors', schema: 'connectors' },
     ];
     expect(() => {
       assertCaptureSetSafe(poisonedConnector);

@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import { errorMessage } from '../errors';
+import { retryOf } from '../retry-of';
 import { Button } from './primitives';
 
 /** The flags of a read the boundary says; a TanStack query result satisfies it. */
@@ -89,7 +90,7 @@ function FailedRefreshRow({
       <span className="tai-status tai-status-err">
         Could not refresh {noun}: {texts.join('; ')}
       </span>
-      <Button onClick={() => void Promise.all(failed.map((read) => read.refetch()))}>Retry</Button>
+      <Button onClick={retryOf(failed)}>Retry</Button>
     </div>
   );
 }

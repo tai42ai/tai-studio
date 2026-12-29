@@ -1,17 +1,16 @@
 import { type MarketplacePluginDetail } from '@tai42/api-client';
-import { refocusWindow, unheldLineEnds } from '@tai42/test-support';
+import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { PluginDetail } from './PluginDetail';
 import {
   advisory,
   detailFixture,
   emptyAdvisories,
   installedList,
-  noop,
   pending,
+  PluginDetailOnPage,
   reads,
   renderWithProviders,
   type StubApiClient,
@@ -19,15 +18,7 @@ import {
 
 describe('PluginDetail — gating', () => {
   it('renders a loud error for a malformed ref without a slash', () => {
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="noslash"
-        onBack={noop}
-      />,
-      { client: {} },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="noslash" />, { client: {} });
     expect(screen.getByRole('alert')).toHaveTextContent('Malformed plugin reference');
   });
 
@@ -37,15 +28,7 @@ describe('PluginDetail — gating', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([])),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(emptyAdvisories),
     };
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
     expect(screen.queryByText('A box of tools.')).toBeNull();
   });
 
@@ -55,15 +38,7 @@ describe('PluginDetail — gating', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([])),
       getMarketplaceAdvisories: vi.fn().mockResolvedValue(emptyAdvisories),
     };
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('boom: detail');
     await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
@@ -75,15 +50,7 @@ describe('PluginDetail — gating', () => {
   it('calls onBack from the back button', async () => {
     const user = userEvent.setup();
     const onBack = vi.fn();
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="noslash"
-        onBack={onBack}
-      />,
-      { client: {} },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="noslash" onBack={onBack} />, { client: {} });
     await user.click(screen.getByRole('button', { name: 'Back to marketplace' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
@@ -98,15 +65,7 @@ describe('PluginDetail — a failed re-read', () => {
         .mockResolvedValueOnce(detailFixture())
         .mockRejectedValue(new Error('detail down')),
     };
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
     expect(await screen.findByText('Toolbox')).toBeInTheDocument();
     refocusWindow();
     expect(
@@ -120,15 +79,7 @@ describe('PluginDetail — a failed re-read', () => {
 describe('PluginDetail — content', () => {
   it('renders the listing info, items table, and versions table', async () => {
     const client = reads(detailFixture(), []);
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     expect(await screen.findByText('Toolbox')).toBeInTheDocument();
     expect(screen.getByText('A box of tools.')).toBeInTheDocument();
@@ -142,15 +93,7 @@ describe('PluginDetail — content', () => {
 
   it('shows the delivery badge and the package name for a packaged listing', async () => {
     const client = reads(detailFixture(), []);
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const title = await screen.findByRole('heading', { name: 'Toolbox' });
     const cardEl = title.closest('.tai-card');
@@ -164,15 +107,7 @@ describe('PluginDetail — content', () => {
     const base = detailFixture();
     if (base.latest === null) throw new Error('the base detail has no latest version');
     const client = reads({ ...base, latest: { ...base.latest, delivery: null } }, []);
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const title = await screen.findByRole('heading', { name: 'Toolbox' });
     const cardEl = title.closest('.tai-card');
@@ -208,15 +143,7 @@ describe('PluginDetail — content', () => {
       }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const title = await screen.findByRole('heading', { name: 'Toolbox' });
     const cardEl = title.closest('.tai-card');
@@ -262,15 +189,7 @@ describe('PluginDetail — content', () => {
       }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const groupHeader = await screen.findByRole('columnheader', { name: 'Group' });
     const table = groupHeader.closest('table');
@@ -282,15 +201,7 @@ describe('PluginDetail — content', () => {
 
   it('renders exactly one h1 naming the plugin at the top of the detail view', async () => {
     const client = reads(detailFixture(), []);
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const headings = await screen.findAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
@@ -319,15 +230,7 @@ describe('PluginDetail — content', () => {
       }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     // in-progress states are a warning tier, not a failure
     expect(await screen.findByText('validating')).toHaveAttribute('data-variant', 'warning');
@@ -345,15 +248,9 @@ describe('PluginDetail — content', () => {
       }),
       [],
     );
-    const { container } = renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    const { container } = renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, {
+      client,
+    });
 
     await screen.findByText('Toolbox');
     expect(container.querySelector('h3')).toHaveTextContent('Readme heading');
@@ -366,15 +263,7 @@ describe('PluginDetail — content', () => {
 
   it('shows empty states when nothing is published', async () => {
     const client = reads(detailFixture({ latest: null, versions: [] }), []);
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     expect(await screen.findByText('No items')).toBeInTheDocument();
     expect(screen.getByText('No versions')).toBeInTheDocument();
@@ -387,15 +276,7 @@ describe('PluginDetail — advisories', () => {
       advisories: [advisory()],
       fetched_at: '2026-07-10T00:00:00Z',
     });
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     const alert = await screen.findByText('Security advisories');
     expect(alert.closest('[role="alert"]')).toHaveTextContent('RCE in the shell tool.');
@@ -407,15 +288,7 @@ describe('PluginDetail — advisories', () => {
       advisories: [advisory({ withdrawn_at: '2026-07-05T00:00:00Z' })],
       fetched_at: '2026-07-10T00:00:00Z',
     });
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     await screen.findByText('Toolbox');
     expect(screen.queryByText('Security advisories')).toBeNull();
@@ -427,15 +300,7 @@ describe('PluginDetail — advisories', () => {
       listInstalledMarketplacePlugins: vi.fn().mockResolvedValue(installedList([])),
       getMarketplaceAdvisories: vi.fn().mockRejectedValue(new Error('boom: advisories')),
     };
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     expect(await screen.findByText('Toolbox')).toBeInTheDocument();
     expect(await screen.findByText('boom: advisories')).toBeInTheDocument();
@@ -444,64 +309,32 @@ describe('PluginDetail — advisories', () => {
 
 describe('PluginDetail — premium badge + docs link', () => {
   it('renders the premium badge only when the detail is premium', async () => {
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      {
-        client: reads(detailFixture({ premium: true }), []),
-      },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, {
+      client: reads(detailFixture({ premium: true }), []),
+    });
     expect(await screen.findByText('Premium')).toBeInTheDocument();
   });
 
   it('shows no premium badge when the flag is false', async () => {
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      {
-        client: reads(detailFixture({ premium: false }), []),
-      },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, {
+      client: reads(detailFixture({ premium: false }), []),
+    });
     await screen.findByText('Toolbox');
     expect(screen.queryByText('Premium')).toBeNull();
   });
 
   it('renders the docs link when docs_url is set', async () => {
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      {
-        client: reads(detailFixture({ docs_url: 'https://docs.tai42.ai/toolbox' }), []),
-      },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, {
+      client: reads(detailFixture({ docs_url: 'https://docs.tai42.ai/toolbox' }), []),
+    });
     const link = await screen.findByRole('link', { name: 'Docs' });
     expect(link).toHaveAttribute('href', 'https://docs.tai42.ai/toolbox');
   });
 
   it('omits the docs link when docs_url is absent', async () => {
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      {
-        client: reads(detailFixture(), []),
-      },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, {
+      client: reads(detailFixture(), []),
+    });
     await screen.findByText('Toolbox');
     expect(screen.queryByRole('link', { name: 'Docs' })).toBeNull();
   });
@@ -517,15 +350,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
       }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
     // A status outside the mapped set falls through to the neutral tier.
     expect(await screen.findByText('archived')).toHaveAttribute('data-variant', 'neutral');
   });
@@ -535,15 +360,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
       detailFixture({ repository_url: null, homepage_url: 'https://tai42.ai/toolbox' }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
     await screen.findByText('Toolbox');
     // The link row still renders (homepage is set), but the null repository is dropped.
     expect(screen.getByRole('link', { name: 'Homepage' })).toBeInTheDocument();
@@ -556,15 +373,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
       ...reads(detailFixture({ latest: null, versions: [] }), []),
       previewMarketplaceInstall: vi.fn(() => new Promise<never>(() => undefined)),
     };
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="tai42/toolbox"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="tai42/toolbox" />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');
@@ -598,15 +407,7 @@ describe('PluginDetail — version status, links, and install-prompt edges', () 
       }),
       [],
     );
-    renderWithProviders(
-      <PluginDetail
-        lineEnds={unheldLineEnds}
-        refusalLine={null}
-        refValue="iota/relay"
-        onBack={noop}
-      />,
-      { client },
-    );
+    renderWithProviders(<PluginDetailOnPage refValue="iota/relay" />, { client });
 
     await user.click(await screen.findByRole('button', { name: 'Install' }));
     const dialog = await screen.findByRole('dialog');

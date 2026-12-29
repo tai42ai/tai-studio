@@ -1,14 +1,31 @@
+import type { DndContextProps, DragEndEvent } from '@dnd-kit/core';
 import { type ApiClient, ApiError, type AuthRoute } from '@tai42/api-client';
 import type { WriteLineEnds } from '@tai42/studio-sdk';
 import { cancelDialog, heldWrite, refocusWindow, unheldLineEnds } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authRoutesKey, publicRoutesKey, scopesKey, tokensPayloadKey } from './keys';
+import type { ZoneRef } from './ScopeItemChip';
 import { ScopesMapper } from './ScopesMapper';
 import { decorBorderedControls, renderWithProviders } from './test-utils';
+
+/** The mapper's own end of a drag, called as the drag library calls it. */
+const drag = vi.hoisted(() => ({ end: undefined as ((event: DragEndEvent) => void) | undefined }));
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@dnd-kit/core')>();
+  return {
+    ...original,
+    DndContext: (props: DndContextProps) => {
+      drag.end = (event) => {
+        props.onDragEnd?.(event);
+      };
+      return <original.DndContext {...props} />;
+    },
+  };
+});
 
 type Stub = Partial<Record<keyof ApiClient, unknown>>;
 function stubClient(methods: Stub): ApiClient {
@@ -42,7 +59,13 @@ function mapperStub(overrides: Stub = {}): ApiClient {
 
 /** A registered sub-MCP mount as `listSubMcp` serves it, at `/app/<slug>` unless overridden. */
 function mount(slug: string, mountUrl = `/app/${slug}`) {
-  return { tools: [], transport: 'http', mount_url: mountUrl, access_pattern: `^${mountUrl}/.*$` };
+  return {
+    tools: [],
+    transport: 'http',
+    mount_url: mountUrl,
+    endpoint_url: mountUrl,
+    access_pattern: `^${mountUrl}/.*$`,
+  };
 }
 
 function zoneEl(domId: string): HTMLElement {
@@ -341,7 +364,9 @@ describe('ScopesMapper create-scope', () => {
 
   it('adds a pending scope, then persists it on the first assignment', async () => {
     const user = userEvent.setup();
-    const addUrlToScope = vi.fn().mockResolvedValue({ scope_id: 'ops', url: '/ops' });
+    const addUrlToScope = vi
+      .fn()
+      .mockResolvedValue({ scope_id: 'ops', url: '/ops', emptied_scope: null, rewritten_keys: 0 });
     renderMapper({ addUrlToScope });
     await screen.findByText('/a');
 
@@ -399,7 +424,9 @@ describe('ScopesMapper add-route row', () => {
 
   it('sends a pattern when the dynamic-pattern toggle is on', async () => {
     const user = userEvent.setup();
-    const addUrlToScope = vi.fn().mockResolvedValue({ scope_id: 's1', url: '/x' });
+    const addUrlToScope = vi
+      .fn()
+      .mockResolvedValue({ scope_id: 's1', url: '/x', emptied_scope: null, rewritten_keys: 0 });
     renderMapper({ addUrlToScope });
     await screen.findByText('/a');
 
@@ -481,10 +508,12 @@ describe('ScopesMapper add-route row', () => {
     expect(addUrlToScope).toHaveBeenCalledOnce();
   });
 
-  it('invalidates the three source keys on a successful map', async () => {
+  it('reads the route lists and the API keys again after a map', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
-    const addUrlToScope = vi.fn().mockResolvedValue({ scope_id: 's1', url: '/x' });
+    const addUrlToScope = vi
+      .fn()
+      .mockResolvedValue({ scope_id: 's1', url: '/x', emptied_scope: null, rewritten_keys: 0 });
     renderMapper({ addUrlToScope });
     await screen.findByText('/a');
 
@@ -498,12 +527,10 @@ describe('ScopesMapper add-route row', () => {
     expect(invalidated).toContainEqual(scopesKey);
     expect(invalidated).toContainEqual(authRoutesKey);
     expect(invalidated).toContainEqual(publicRoutesKey);
-    // A scope assignment changes no key policy, so the token payloads are NOT
-    // invalidated on this path (unlike remove-url / delete-scope).
-    expect(invalidated).not.toContainEqual(tokensPayloadKey);
+    expect(invalidated).toContainEqual(tokensPayloadKey);
   });
 
-  it('reads the route lists again after a refused map, which may stand', async () => {
+  it('reads the route lists and the API keys again after a refused map, which may stand', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     const addUrlToScope = vi.fn().mockRejectedValue(new ApiError('bad gateway', 502));
@@ -518,7 +545,138 @@ describe('ScopesMapper add-route row', () => {
       scopesKey,
       authRoutesKey,
       publicRoutesKey,
+      tokensPayloadKey,
     ]);
+  });
+});
+
+describe('ScopesMapper: a write that takes the last address of a scope', () => {
+  const LINE = "Scope 's1' has no address left and was removed from 2 key(s).";
+  const EMPTIED = { url: '/a', emptied_scope: 's1', rewritten_keys: 2 };
+  const EMPTIED_NONE = { url: '/a', emptied_scope: null, rewritten_keys: 0 };
+
+  async function renderMapper(methods: Stub) {
+    const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    renderWithProviders(
+      <ScopesMapper
+        lineEnds={lineEnds}
+        scopes={{ '/a': 's1', '/b': 's2' }}
+        readOnly={false}
+        publicId="public"
+      />,
+      { client: mapperStub(methods) },
+    );
+    await screen.findByText('/a');
+    return { lineEnds, invalidate };
+  }
+
+  /** Drop the chip of `/a`, from `s1`, on `zone`. */
+  function drop(zone: ZoneRef): void {
+    act(() => {
+      drag.end?.({
+        active: {
+          data: {
+            current: {
+              url: '/a',
+              itemType: 'route',
+              accessPattern: null,
+              origin: { kind: 'scope', scopeId: 's1' },
+              methods: [],
+            },
+          },
+        },
+        over: { data: { current: { zone } } },
+      } as unknown as DragEndEvent);
+    });
+  }
+
+  const ACTS: readonly [string, 'addUrlToScope' | 'pinRoutePublic', string, () => Promise<void>][] =
+    [
+      [
+        'a drop on a scope',
+        'addUrlToScope',
+        'assign URL',
+        () => {
+          drop({ kind: 'scope', scopeId: 's2' });
+          return Promise.resolve();
+        },
+      ],
+      [
+        'an "Add route"',
+        'addUrlToScope',
+        'assign URL',
+        async () => {
+          const user = userEvent.setup();
+          await user.type(screen.getByLabelText('Add route to s2'), '/a');
+          await user.click(
+            within(zoneEl('zone-scope-s2')).getByRole('button', { name: 'Add route' }),
+          );
+        },
+      ],
+      [
+        'a confirmed pin',
+        'pinRoutePublic',
+        'pin route public',
+        async () => {
+          drop({ kind: 'public' });
+          await userEvent.click(await screen.findByRole('button', { name: 'Pin public' }));
+        },
+      ],
+    ];
+
+  it.each(ACTS)(
+    "says it on the page's line after %s, and reads the API keys again",
+    async (_act, method, scope, send) => {
+      const { lineEnds, invalidate } = await renderMapper({
+        [method]: vi.fn().mockResolvedValue(EMPTIED),
+      });
+      await send();
+      await waitFor(() => {
+        expect(lineEnds.noted.mock.calls).toEqual([[{ scope, lines: [LINE] }]]);
+      });
+      await waitFor(() => {
+        expect(invalidate.mock.calls.map((call) => call[0]?.queryKey)).toContainEqual(
+          tokensPayloadKey,
+        );
+      });
+    },
+  );
+
+  it.each(ACTS)('says nothing after %s that emptied none', async (_act, method, _scope, send) => {
+    const { lineEnds, invalidate } = await renderMapper({
+      [method]: vi.fn().mockResolvedValue(EMPTIED_NONE),
+    });
+    await send();
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalled();
+    });
+    expect(lineEnds.noted).not.toHaveBeenCalled();
+  });
+
+  it('says nothing after the removal its dialog warned of', async () => {
+    const { lineEnds, invalidate } = await renderMapper({
+      removeUrlFromScope: vi.fn().mockResolvedValue(EMPTIED),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove URL /a' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove URL' }));
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalled();
+    });
+    expect(lineEnds.noted).not.toHaveBeenCalled();
+  });
+
+  it("keeps a dropped chip's refused pattern in the strip", async () => {
+    const refusal = "pattern '(' does not compile: missing )";
+    await renderMapper({
+      addUrlToScope: vi
+        .fn()
+        .mockRejectedValue(
+          new ApiError(refusal, 400, undefined, undefined, { error: refusal, field: 'pattern' }),
+        ),
+    });
+    drop({ kind: 'scope', scopeId: 's2' });
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
   });
 });
 
@@ -553,7 +711,9 @@ describe('ScopesMapper remove/delete', () => {
   it('removes a non-last url without a confirm and invalidates the token payloads', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
-    const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
+    const removeUrlFromScope = vi
+      .fn()
+      .mockResolvedValue({ url: '/a', emptied_scope: null, rewritten_keys: 0 });
     renderWithProviders(
       <ScopesMapper
         lineEnds={unheldLineEnds}
@@ -592,7 +752,9 @@ describe('ScopesMapper remove/delete', () => {
     const user = userEvent.setup();
     const refusal = 'scope_id must be a string';
     const addUrlToScope = vi.fn().mockRejectedValue(new ApiError(refusal, 400));
-    const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
+    const removeUrlFromScope = vi
+      .fn()
+      .mockResolvedValue({ url: '/a', emptied_scope: null, rewritten_keys: 0 });
     renderWithProviders(
       <ScopesMapper
         lineEnds={unheldLineEnds}
@@ -632,7 +794,9 @@ describe('ScopesMapper remove/delete', () => {
 
   it('confirms removing the last url of a scope before unmapping it', async () => {
     const user = userEvent.setup();
-    const removeUrlFromScope = vi.fn().mockResolvedValue({ url: '/a' });
+    const removeUrlFromScope = vi
+      .fn()
+      .mockResolvedValue({ url: '/a', emptied_scope: null, rewritten_keys: 0 });
     renderWithProviders(
       <ScopesMapper
         lineEnds={unheldLineEnds}
@@ -663,7 +827,7 @@ describe('ScopesMapper remove/delete', () => {
   it('deletes a scope after confirming and invalidates the token payloads too', async () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
-    const removeScope = vi.fn().mockResolvedValue({ scope_id: 's1', deleted_keys: 2 });
+    const removeScope = vi.fn().mockResolvedValue({ scope_id: 's1', rewritten_keys: 2 });
     renderWithProviders(
       <ScopesMapper
         lineEnds={unheldLineEnds}

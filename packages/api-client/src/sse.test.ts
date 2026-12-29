@@ -1,6 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { SseFrameParser } from './sse';
+import { SseFrameParser, sseOpenToken } from './sse';
+
+describe('sseOpenToken', () => {
+  it('gives each open of one page its own token', () => {
+    expect(sseOpenToken()).not.toBe(sseOpenToken());
+  });
+
+  it('gives the first open of two page loads different tokens', async () => {
+    vi.resetModules();
+    const first = await import('./sse');
+    vi.resetModules();
+    const second = await import('./sse');
+    expect(second.sseOpenToken()).not.toBe(first.sseOpenToken());
+  });
+});
 
 describe('SseFrameParser', () => {
   it('parses a single complete frame', () => {

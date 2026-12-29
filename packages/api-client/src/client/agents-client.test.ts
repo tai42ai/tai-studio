@@ -104,7 +104,7 @@ const TEMPLATE = {
   environment: { image: null, packages: { apt: [], pip: ['httpx'], npm: [] } },
   skills: [{ name: 'notes.md', source: 'skills/notes.md' }],
   tools: ['docs_*'],
-  network: null,
+  sandbox_profile: null,
   keep_running: false,
   kind_settings: {},
   owner: 'alice',

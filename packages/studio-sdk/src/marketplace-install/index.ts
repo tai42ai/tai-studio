@@ -1,7 +1,7 @@
 /**
  * The marketplace install UI the package publishes: the install and update forms
  * and the helpers a screen composes them with. The Marketplace detail screen and the
- * Connections screen's Install and connect render the same forms.
+ * Connectors screen's Install and connect render the same forms.
  */
 export { InstallFailure } from './install-shell';
 export type { MountInstallDialogProps } from './mount-install';

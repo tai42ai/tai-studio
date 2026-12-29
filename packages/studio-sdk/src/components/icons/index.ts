@@ -70,6 +70,7 @@ export {
   ManifestIcon,
   MarketplaceIcon,
   MembersIcon,
+  MyThingsIcon,
   NotificationsIcon,
   PluginIcon,
   PresetsIcon,
@@ -80,6 +81,7 @@ export {
   StorageIcon,
   SystemIcon,
   ToolsIcon,
+  VariablesIcon,
 } from './nav-marks';
 export { AlertTriangleIcon, CheckCircleIcon, PendingIcon, XCircleIcon } from './status-marks';
 export { MonitorIcon, MoonIcon, SunIcon } from './theme-marks';

@@ -211,25 +211,33 @@ describe('AddScheduleDialog — when a bound update applies', () => {
       const client = makeClient({
         listToolTags: vi.fn().mockResolvedValue(schedulableTags('run_report')),
         listStates: vi.fn().mockResolvedValue([{ name: 'counters' }]),
-        listStateAttachments: vi
-          .fn()
-          .mockResolvedValue([{ template: 'tally', path: [], parameters: {}, declarations: {} }]),
-        listStateTemplates: vi.fn().mockResolvedValue([
+        listStateAttachments: vi.fn().mockResolvedValue([
           {
-            name: 'tally',
-            description: 'A running tally.',
-            template_jq: {
-              settle: {
-                description: 'add once the reply is delivered',
-                purpose: 'update',
-                params: ['total', 'status'],
-                reads: [],
-                writes: [['total']],
-                jq: { content: '[]' },
-              },
+            state: 'counters',
+            template: 'tally',
+            path: [],
+            parameters: {},
+            declarations: {},
+            attached: {
+              owner: 'u-other',
+              enabled: true,
+              description: 'A running tally.',
+              reads: 'free',
+              programs: [
+                {
+                  name: 'settle',
+                  description: 'add once the reply is delivered',
+                  purpose: 'update',
+                  params: ['total', 'status'],
+                  writes: [['total']],
+                },
+              ],
+              declarations_schema: null,
+              close_input_schema: null,
             },
           },
         ]),
+        listStateTemplates: vi.fn().mockResolvedValue([]),
         getToolSchema: vi.fn().mockResolvedValue({ input: {}, output: null, description: null }),
       });
       renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });

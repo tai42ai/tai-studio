@@ -58,6 +58,20 @@ describe('ShareDialog', () => {
     expect(onShare).toHaveBeenCalledWith('*');
   });
 
+  it('refuses the choice of everyone where the caller may not, saying why, and shares by name', async () => {
+    const user = userEvent.setup();
+    const refusal = 'Alice may not share with everyone';
+    const { onShare, dialog } = renderShare({ everyoneRefusal: refusal });
+    const everyone = within(dialog).getByRole('radio', { name: 'Everyone in this deployment' });
+    expect(everyone).toHaveAttribute('aria-disabled', 'true');
+    expect(everyone).toHaveAccessibleDescription(refusal);
+    expect(within(dialog).getByRole('radio', { name: 'Named people' })).toBeChecked();
+    await user.click(everyone);
+    expect(everyone).not.toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Share' })).toBeDisabled();
+    expect(onShare).not.toHaveBeenCalled();
+  });
+
   it('named people: Share waits for a person, then shares with the picked ids', async () => {
     const user = userEvent.setup();
     const { onShare, dialog } = renderShare();

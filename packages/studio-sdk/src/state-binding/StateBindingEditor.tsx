@@ -14,10 +14,11 @@ import { type ReactNode, useMemo } from 'react';
 
 import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
 import { errorMessage } from '../errors';
+import { retryOf } from '../retry-of';
 import { useListRows } from '../schema-form/list-rows';
 import { blankAttachBase, type StateAttachBase, type StateBindingBase } from './binding-value';
 import type { TemplateCallNaming, TemplateJqTarget } from './catalog';
-import { type BindingOpeningRead, retryOf } from './opening-read';
+import type { BindingOpeningRead } from './opening-read';
 import { type AttachInjections, StateAttachRow } from './StateAttachRow';
 import type {
   BindingSourceSchemas,
@@ -114,11 +115,11 @@ export function StateBindingEditor(props: StateBindingEditorProps): ReactNode {
       </div>
     );
   }
-  const catalogFailed = (props.catalogReads ?? []).find((read) => read.isLoadingError);
-  if (catalogFailed !== undefined) {
+  const catalogFailed = (props.catalogReads ?? []).filter((read) => read.isLoadingError);
+  if (catalogFailed[0] !== undefined) {
     return (
       <ErrorState
-        message={`Could not load the states and templates: ${errorMessage(catalogFailed.error)}`}
+        message={`Could not load the states and templates: ${errorMessage(catalogFailed[0].error)}`}
         onRetry={retryOf(catalogFailed)}
       />
     );
@@ -167,7 +168,7 @@ function AttachList<A extends StateAttachBase>({
     onChange(next.length === 0 ? null : { states: [...next] });
   });
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
-  const inheritedFailed = (editor.inheritedReads ?? []).find((read) => read.isLoadingError);
+  const inheritedFailed = (editor.inheritedReads ?? []).filter((read) => read.isLoadingError);
   const naming = editor.templateCallName;
   // The host names a call over the whole binding, so every card's names follow it.
   const templateCallName = useMemo(() => {
@@ -178,9 +179,9 @@ function AttachList<A extends StateAttachBase>({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      {inheritedFailed === undefined ? null : (
+      {inheritedFailed[0] === undefined ? null : (
         <ErrorState
-          message={`Could not read the target's own state binding: ${errorMessage(inheritedFailed.error)}`}
+          message={`Could not read the target's own state binding: ${errorMessage(inheritedFailed[0].error)}`}
           onRetry={retryOf(inheritedFailed)}
         />
       )}

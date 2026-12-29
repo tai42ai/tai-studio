@@ -56,8 +56,8 @@ export interface HolderListProps {
   readonly holders: readonly ReferenceHolder[];
   /** The list's accessible name, e.g. `Holders of <name>`. */
   readonly label: string;
-  /** The line above the list saying what to do about the holders. */
-  readonly lead: string;
+  /** The line above the list saying what to do about the holders; absent where they ask nothing. */
+  readonly lead?: string;
   /** Called before a holder link navigates (a dialog closes itself here). */
   readonly onNavigate?: () => void;
 }
@@ -89,12 +89,12 @@ function HolderLink({
   );
 }
 
-/** The lead line, then one list item per holder: a link where one resolves, else text. */
+/** The lead line where one is given, then one list item per holder: a link where one resolves, else text. */
 export function HolderList({ holders, label, lead, onNavigate }: HolderListProps): ReactNode {
   const hrefOf = useHolderHref();
   return (
     <div>
-      <p className="tai-holder-lead">{lead}</p>
+      {lead === undefined ? null : <p className="tai-holder-lead">{lead}</p>}
       <ScrollRegion label={label} axis="vertical" className="tai-holder-list">
         <ul aria-label={label}>
           {holders.map((holder, index) => {

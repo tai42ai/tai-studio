@@ -1,8 +1,4 @@
-import {
-  apiRoutes,
-  type MarketplaceInstalled,
-  type MarketplacePluginDetail,
-} from '@tai42/api-client';
+import { apiRoutes, type MarketplaceInstalled } from '@tai42/api-client';
 import {
   Badge,
   Button,
@@ -89,19 +85,24 @@ function InstallActions({
   );
 }
 
-/** An installed plugin: its version and what is to be said of it, Update and Uninstall. */
+/**
+ * An installed plugin: its version and what is to be said of it, Update and Uninstall. Update
+ * reads the listing, so it is offered only once that is read.
+ */
 function InstalledActions({
   installed,
+  listingRead,
   storeRefusalMessage,
   onOpen,
 }: {
   readonly installed: MarketplaceInstalled['installed'][number];
+  readonly listingRead: boolean;
   readonly storeRefusalMessage: string | null;
   readonly onOpen: (action: ActiveAction) => void;
 }): ReactNode {
   const canUpdate = useCanWrite(apiRoutes.post_api_marketplace_update.path);
   const canUninstall = useCanWrite(apiRoutes.post_api_marketplace_uninstall.path);
-  const updateOffered = !installed.missing_upstream && installed.update_available;
+  const updateOffered = listingRead && !installed.missing_upstream && installed.update_available;
   const noGrant: string[] = [];
   if (updateOffered && !canUpdate) noGrant.push(UPDATE_NO_GRANT);
   if (!canUninstall) noGrant.push(UNINSTALL_NO_GRANT);
@@ -146,15 +147,18 @@ function InstalledActions({
 /**
  * The install-state badges + action buttons, from the installed query. Each button is
  * gated on its own route; a button the session cannot use is not drawn and its
- * no-grant line stands in its place.
+ * no-grant line stands in its place. A plugin that is not installed has an action only
+ * once its listing is read.
  */
 export function ActionsCard({
-  detail,
+  refValue,
+  listingRead,
   installedQuery,
   storeRefusalMessage,
   onOpen,
 }: {
-  readonly detail: MarketplacePluginDetail;
+  readonly refValue: string;
+  readonly listingRead: boolean;
   readonly installedQuery: ReturnType<typeof useQuery<MarketplaceInstalled, Error>>;
   readonly storeRefusalMessage: string | null;
   readonly onOpen: (action: ActiveAction) => void;
@@ -177,13 +181,16 @@ export function ActionsCard({
     );
   }
 
-  const ref = `${detail.namespace}/${detail.name}`;
-  const installed = installedQuery.data.installed.find((row) => row.ref === ref);
-  return installed === undefined ? (
-    <InstallActions storeRefusalMessage={storeRefusalMessage} onOpen={onOpen} />
-  ) : (
+  const installed = installedQuery.data.installed.find((row) => row.ref === refValue);
+  if (installed === undefined) {
+    return listingRead ? (
+      <InstallActions storeRefusalMessage={storeRefusalMessage} onOpen={onOpen} />
+    ) : null;
+  }
+  return (
     <InstalledActions
       installed={installed}
+      listingRead={listingRead}
       storeRefusalMessage={storeRefusalMessage}
       onOpen={onOpen}
     />

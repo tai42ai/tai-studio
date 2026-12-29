@@ -29,12 +29,22 @@ export const ExpandedShapesContext = createContext<ReadonlySet<object>>(new Set(
 // intermediate object/array nodes never drill the prop.
 export const MaxUploadBytesContext = createContext<number>(DEFAULT_MAX_UPLOAD_BYTES);
 
+/** What a list its value holds with no item says, in place of the words of one not set. */
+export const EmptyListWordContext = createContext<string | undefined>(undefined);
+
 /** One record entry, handed to a host-supplied value renderer. */
 export interface RecordEntryContext {
   /** The entry's current key (may be blank/duplicate while the user edits). */
   readonly keyName: string;
+  /** Whether an earlier entry holds this key, so this one is withheld from the map. */
+  readonly duplicateKey: boolean;
   /** The entry value's form path (dotted from the form root). */
   readonly path: string;
+  /**
+   * The form path of the map itself. A key may hold a dot, so the map and the key are
+   * read from here and `keyName`, never by cutting `path`.
+   */
+  readonly mapPath: string;
   /** The entry value schema, as written (the renderer resolves any `$ref`). */
   readonly valueSchema: JsonSchema;
   readonly value: unknown;

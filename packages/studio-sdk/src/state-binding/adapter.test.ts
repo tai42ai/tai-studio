@@ -11,6 +11,7 @@ import {
   parseFieldPath,
   parseTemplateCall,
   rowValueJq,
+  typedFieldPath,
 } from './adapter';
 
 describe('jqKey', () => {
@@ -84,6 +85,29 @@ describe('rowValueJq — the per-row "show jq"', () => {
     expect(rowValueJq({ kind: 'jq', expr: '   ' })).toEqual({
       ok: false,
       error: 'Enter a jq expression.',
+    });
+  });
+});
+
+describe('rowValueJq — a typed field path', () => {
+  const typed = (text: string) =>
+    rowValueJq({ kind: 'field', root: 'output', path: typedFieldPath(text) });
+
+  it('reads names joined by dots, a leading dot naming the same field', () => {
+    expect(typed('')).toEqual({ ok: true, jq: '.' });
+    expect(typed('user.name')).toEqual({ ok: true, jq: '.user.name' });
+    expect(typed('.user.name')).toEqual({ ok: true, jq: '.user.name' });
+  });
+
+  it('takes a space as part of the name', () => {
+    expect(typed('odd key')).toEqual({ ok: true, jq: '.["odd key"]' });
+    expect(parseFieldPath('.["odd key"]')?.path.join('.')).toBe('odd key');
+  });
+
+  it.each(['.', 'a.', 'a..b', '..a'])('refuses %s, which has an empty part', (text) => {
+    expect(typed(text)).toEqual({
+      ok: false,
+      error: 'A field path is names joined by dots, like user.name.',
     });
   });
 });
@@ -172,6 +196,7 @@ describe('parseFieldPath', () => {
     expect(parseFieldPath('$inputs.x')).toBeNull();
     expect(parseFieldPath('42')).toBeNull();
     expect(parseFieldPath('..')).toBeNull();
+    expect(parseFieldPath('.a[""]')).toBeNull();
   });
 });
 

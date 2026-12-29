@@ -11,6 +11,12 @@
  *   - `conversation-routes-table` — the routes list with the `Overlap` column: one
  *     default-policy route (the `—` placeholder) and one non-default route (the
  *     `running: cancel · deliver: all · settle: 5s` summary).
+ *   - `conversation-route-connection` — the CREATE dialog's Door group on a channel whose
+ *     accounts are connections, one connection picked: the help line and the account it is.
+ *   - `conversation-route-connection-none` — the same group where the caller has no connection
+ *     to pick: the disabled picker and the line naming the Connectors screen.
+ *   - `conversation-route-needs-connection` — the routes list with a route whose owner cannot use
+ *     the connection it names: its badge, focused, with the reason in the tooltip.
  *   - `conversation-transcript-outcomes` — one thread's transcript carrying a `merged`
  *     record (`Merged into <id>`) and a `superseded` record (`Superseded by <id>`) beside
  *     a normal answered one.
@@ -35,8 +41,8 @@
  *     summary beside a failed row carrying its reason and a Retry, from a fan-out with
  *     one thread held by a turn in flight.
  *
- * The route dialog cases below the frames pick the target, the channel and the execution
- * key from served lists under a served session, and read the create body or the lines the
+ * The route dialog cases below the frames pick the target, the channel, its connection and the
+ * execution key from served lists under a served session, and read the create body or the lines the
  * key picker draws. Where the session may not list agents or channels, the names are typed,
  * and a typed name the deployment does not register is refused by the live create door.
  *
@@ -56,8 +62,9 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import { placeholderPng } from '../scripts/placeholder-png.mjs';
 import { bootApi } from './boot-api';
-import { pickExecutionKey, seedCredential } from './helpers';
+import { connectionRecord, pickExecutionKey, seedCredential, TWO_WAY_CONNECTOR } from './helpers';
 import { deleteRoute } from './holders-fixtures';
+import { routeConnection } from './record-target-stubs';
 import {
   ACCOUNT_EMPTY_NOTE,
   accountSession,
@@ -94,7 +101,7 @@ const ROUTE_BASE = {
   runs_as: 'studio-e2e',
   runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
-  our_identity: '+10000000000',
+  ...routeConnection('conn-assistant-line', '+10000000000'),
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
@@ -120,8 +127,83 @@ const EDIT_ROUTE = {
 /** The two routes the table frame lists: one default policy, one non-default. */
 const TABLE_ROUTES = [
   { ...ROUTE_BASE, route_name: 'assistant-line', overlap: OVERLAP_DEFAULT },
-  { ...ROUTE_BASE, route_name: 'status-relay', door: 'channel:telegram', overlap: OVERLAP_CUSTOM },
+  {
+    ...ROUTE_BASE,
+    ...routeConnection('conn-status-relay', '1000000001'),
+    route_name: 'status-relay',
+    door: 'channel:telegram',
+    overlap: OVERLAP_CUSTOM,
+  },
 ];
+
+/** A channel whose accounts are {@link LINE_CONNECTOR}'s connections. */
+const LINE_CHANNEL = 'chat-line';
+
+const LINE_CONNECTOR = {
+  ...TWO_WAY_CONNECTOR,
+  id: 'chat_line',
+  name: 'chat_line',
+  display_name: 'Chat line',
+  cardinality: 'many',
+  noun: { one: 'number', many: 'numbers' },
+  details_labels: [{ key: 'label', label: 'Display name' }],
+};
+
+/** One of `owner`'s connections of {@link LINE_CONNECTOR}. */
+function lineConnection(owner: string, id: string, account: string, label: string) {
+  return connectionRecord(owner, {
+    connection_id: id,
+    connector_id: LINE_CONNECTOR.id,
+    connector_display_name: LINE_CONNECTOR.display_name,
+    holds_slot: null,
+    account_identity: account,
+    details: { label },
+  });
+}
+
+/** The caller's own connection, the one the cases pick. */
+const FRONT_LINE = lineConnection('studio-e2e', 'conn-front', '+10000000001', 'Front line');
+
+/** The picker's option of `connection`: its account, its labelled details and its state. */
+function connectionOption(page: Page, account: string, label: string, state: string): Locator {
+  return page
+    .getByRole('option')
+    .filter({ hasText: account })
+    .filter({ hasText: label })
+    .filter({ hasText: new RegExp(`· ${state}$`) });
+}
+
+/** Serve {@link LINE_CHANNEL}, its connector and `connections` as the caller's reads. */
+async function stubLineChannel(page: Page, connections: readonly unknown[]): Promise<void> {
+  await stubGet(page, '/api/channels', {
+    channels: [{ name: LINE_CHANNEL, identity_hint: null, connector_id: LINE_CONNECTOR.id }],
+  });
+  await stubGet(page, '/api/connectors', {
+    connectors: [LINE_CONNECTOR],
+    categories: [],
+    types: [],
+    redirect_uris: [],
+  });
+  await stubGet(page, '/api/connections', {
+    items: connections,
+    total: connections.length,
+    unhealthy: 0,
+  });
+}
+
+/** Open the create dialog on {@link LINE_CHANNEL}'s door and answer its Door group. */
+async function openLineDoor(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Create route' }).click();
+  const door = page.getByRole('dialog').getByRole('group', { name: 'Door', exact: true });
+  await door.getByRole('combobox', { name: 'Door', exact: true }).click();
+  await page.getByRole('option', { name: 'Channel', exact: true }).click();
+  await door.getByRole('combobox', { name: 'Channel', exact: true }).click();
+  await page.getByRole('option', { name: LINE_CHANNEL, exact: true }).click();
+  return door;
+}
+
+/** What a route's owner reads where the connection it names is gone. */
+const CONNECTION_GONE = 'connection conn-assistant-line does not exist (deleted)';
 
 /** The transcript frame's route, thread and three records. */
 const TRANSCRIPT_ROUTE = 'assistant-line';
@@ -384,6 +466,7 @@ function pageOf(items: readonly unknown[], extra: Record<string, unknown> = {}):
   return {
     items,
     total: items.length,
+    examined: items.length,
     page_size: 100,
     next_cursor: null,
     truncated: false,
@@ -417,12 +500,13 @@ async function stubSendsTranscript(
   await stubGet(page, `/api/conversations/${TRANSCRIPT_ROUTE}/thread/mode`, {
     mode: 'agent',
     source: 'route',
+    thread_id: TRANSCRIPT_THREAD,
   });
   await stubGet(
     page,
     `/api/conversations/${TRANSCRIPT_ROUTE}/transcript`,
     // The transcript reads newest first and reverses the page to reading order.
-    pageOf([...records].reverse(), { order: 'desc', person_id: null }),
+    pageOf([...records].reverse(), { order: 'desc', person_id: null, person_addresses: null }),
   );
 }
 
@@ -510,6 +594,55 @@ const FRAMES: readonly Frame[] = [
       page.getByRole('cell', { name: 'running: cancel · deliver: all · settle: 5s' }),
   },
   {
+    // The Door group on a channel with a connector, the caller's one connection picked.
+    name: 'conversation-route-connection',
+    setup: async (page) => {
+      await stubGet(page, '/api/conversations', pageOf([]));
+      await stubLineChannel(page, [FRONT_LINE]);
+    },
+    action: async (page) => {
+      const door = await openLineDoor(page);
+      await door.getByRole('combobox', { name: 'Connection', exact: true }).click();
+      await connectionOption(page, '+10000000001', 'Front line', 'Connected').click();
+      await door.getByText('Our identity: +10000000001').scrollIntoViewIfNeeded();
+    },
+    ready: (page) => page.getByRole('dialog').getByText('Our identity: +10000000001'),
+  },
+  {
+    // The Door group on the same channel for a caller with no connection to pick.
+    name: 'conversation-route-connection-none',
+    setup: async (page) => {
+      await stubGet(page, '/api/conversations', pageOf([]));
+      await stubLineChannel(page, []);
+    },
+    action: async (page) => {
+      const door = await openLineDoor(page);
+      await door.getByRole('link', { name: 'Connectors screen' }).scrollIntoViewIfNeeded();
+    },
+    ready: (page) => page.getByRole('dialog').getByRole('link', { name: 'Connectors screen' }),
+  },
+  {
+    // The routes list with a route whose connection its owner cannot use: the badge takes
+    // focus, which opens the tooltip holding the reason.
+    name: 'conversation-route-needs-connection',
+    setup: async (page) => {
+      await stubSession(page, actingAsSession(ROUTE_BASE.owner));
+      const [refused, ...rest] = TABLE_ROUTES;
+      await stubGet(
+        page,
+        '/api/conversations',
+        pageOf([
+          { ...refused, connection: { ...ROUTE_BASE.connection, refusal: CONNECTION_GONE } },
+          ...rest,
+        ]),
+      );
+    },
+    action: async (page) => {
+      await page.getByRole('button', { name: 'Needs your connection' }).focus();
+    },
+    ready: (page) => page.getByRole('tooltip').filter({ hasText: CONNECTION_GONE }),
+  },
+  {
     // One thread's transcript, holding a merged and a superseded record beside an answered one.
     name: 'conversation-transcript-outcomes',
     url: `/conversations?route=${encodeURIComponent(TRANSCRIPT_ROUTE)}&thread=${encodeURIComponent(TRANSCRIPT_THREAD)}`,
@@ -531,11 +664,12 @@ const FRAMES: readonly Frame[] = [
       await stubGet(page, `/api/conversations/${TRANSCRIPT_ROUTE}/thread/mode`, {
         mode: 'agent',
         source: 'route',
+        thread_id: TRANSCRIPT_THREAD,
       });
       await stubGet(
         page,
         `/api/conversations/${TRANSCRIPT_ROUTE}/transcript`,
-        pageOf(TRANSCRIPT_RECORDS, { order: 'desc', person_id: null }),
+        pageOf(TRANSCRIPT_RECORDS, { order: 'desc', person_id: null, person_addresses: null }),
       );
     },
     action: async (page) => {
@@ -566,11 +700,12 @@ const FRAMES: readonly Frame[] = [
       await stubGet(page, `/api/conversations/${TRANSCRIPT_ROUTE}/thread/mode`, {
         mode: 'agent',
         source: 'route',
+        thread_id: TRANSCRIPT_THREAD,
       });
       await stubGet(
         page,
         `/api/conversations/${TRANSCRIPT_ROUTE}/transcript`,
-        pageOf([ATTACHMENT_RECORD], { order: 'desc', person_id: null }),
+        pageOf([ATTACHMENT_RECORD], { order: 'desc', person_id: null, person_addresses: null }),
       );
       // The served-media capability url the image loads from: fulfil it so the inline
       // image resolves to a real bitmap rather than a broken-load notice.
@@ -613,11 +748,16 @@ const FRAMES: readonly Frame[] = [
       await stubGet(page, `/api/conversations/${TRANSCRIPT_ROUTE}/thread/mode`, {
         mode: 'agent',
         source: 'route',
+        thread_id: TRANSCRIPT_THREAD,
       });
       await stubGet(
         page,
         `/api/conversations/${TRANSCRIPT_ROUTE}/transcript`,
-        pageOf([...REPLY_TO_RECORDS].reverse(), { order: 'desc', person_id: null }),
+        pageOf([...REPLY_TO_RECORDS].reverse(), {
+          order: 'desc',
+          person_id: null,
+          person_addresses: null,
+        }),
       );
     },
     action: async (page) => {
@@ -805,6 +945,8 @@ test.describe('', { tag: needs() }, () => {
     { path: '/api/agents', methods: ['GET'] },
     { path: '/api/tools', methods: ['GET'] },
     { path: '/api/channels', methods: ['GET'] },
+    { path: '/api/connectors', methods: ['GET'] },
+    { path: '/api/connections', methods: ['GET'] },
     { path: '/api/auth/tokens-payload', methods: ['GET'] },
   ] as const;
 
@@ -826,7 +968,13 @@ test.describe('', { tag: needs() }, () => {
     });
     await stubGet(page, '/api/tools', ['studio_demo_echo']);
     await stubGet(page, '/api/channels', {
-      channels: [{ name: PICKED.channel, identity_hint: 'The address visitors message.' }],
+      channels: [
+        {
+          name: PICKED.channel,
+          identity_hint: 'The address visitors message.',
+          connector_id: null,
+        },
+      ],
     });
   }
 
@@ -865,6 +1013,8 @@ test.describe('', { tag: needs() }, () => {
           target_name: PICKED.agent,
           door: `channel:${PICKED.channel}`,
           our_identity: PICKED.identity,
+          connection_id: null,
+          connection: null,
           runs_as: executionKey,
           overlap: OVERLAP_DEFAULT,
         },
@@ -922,8 +1072,12 @@ test.describe('', { tag: needs() }, () => {
       });
       await stubGet(page, '/api/channels', {
         channels: [
-          { name: PICKED.channel, identity_hint: 'The address visitors message.' },
-          { name: 'chat-line', identity_hint: null },
+          {
+            name: PICKED.channel,
+            identity_hint: 'The address visitors message.',
+            connector_id: null,
+          },
+          { name: 'chat-line', identity_hint: null, connector_id: null },
         ],
       });
       await page.goto('/conversations');
@@ -991,6 +1145,150 @@ test.describe('', { tag: needs() }, () => {
         target_kind: 'agent',
         target_name: PICKED.agent,
         door: `channel:${PICKED.channel}`,
+      });
+    });
+
+    test.describe('on a channel with a connector', () => {
+      /** Fill the create dialog up to its connection and answer the dialog. */
+      async function fillToConnection(page: Page, routeName: string): Promise<Locator> {
+        await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH, FRONT_LINE.owner));
+        await stubKeyList(page, { keys: [] });
+        await page.goto('/conversations');
+        await openLineDoor(page);
+        const dialog = page.getByRole('dialog');
+        await dialog.getByLabel('Route name').fill(routeName);
+        await pick(page, dialog, 'Target kind', 'Agent');
+        await pick(page, dialog, 'Agent', `${PICKED.agent} v1`);
+        await pick(page, dialog, 'Runs as', "alice — this session's identity");
+        return dialog;
+      }
+
+      const connectionPicker = (dialog: Locator): Locator =>
+        dialog.getByRole('combobox', { name: 'Connection', exact: true });
+
+      test('the Connection picker offers the caller’s own and the shared ones, and the route is created with the one picked by keyboard', async ({
+        page,
+      }) => {
+        const shared = lineConnection('p-other', 'conn-shared', '+10000000002', 'Shared line');
+        const revoked = lineConnection('studio-e2e', 'conn-old', '+10000000003', 'Old line');
+        await stubLineChannel(page, [
+          FRONT_LINE,
+          { ...shared, visibility: 'shared', shared_with: '*', state: 'expired' },
+          { ...revoked, state: 'revoked' },
+          connectionRecord('studio-e2e', { connection_id: 'conn-files' }),
+        ]);
+        await serveWrite(page, 'POST', isRouteWrite, written('line-route', 'alice'));
+        const dialog = await fillToConnection(page, 'line-route');
+
+        await expect(dialog.getByRole('textbox', { name: 'Our identity' })).toHaveCount(0);
+        const picker = connectionPicker(dialog);
+        await expect(picker).toHaveAccessibleDescription(
+          /The number this route answers from: one of yours, or one shared with everyone\./,
+        );
+        await picker.press('Enter');
+        await expect(page.getByRole('option')).toHaveCount(2);
+        await expect(
+          connectionOption(page, '+10000000002', 'Shared line', 'Expired'),
+        ).toBeVisible();
+        const own = connectionOption(page, '+10000000001', 'Front line', 'Connected');
+        await expect(own).toBeFocused();
+        await own.press('Enter');
+        await expect(dialog.getByText('Our identity: +10000000001')).toBeVisible();
+
+        const write = nextRequest(page, 'POST', isRouteWrite);
+        await dialog.getByRole('button', { name: 'Create route' }).click();
+
+        const body = bodyOf(await write);
+        expect(body).toMatchObject({
+          door: `channel:${LINE_CHANNEL}`,
+          connection_id: FRONT_LINE.connection_id,
+        });
+        expect(body).not.toHaveProperty('our_identity');
+      });
+
+      test('a caller with no connection reads where to connect one', async ({ page }) => {
+        await stubLineChannel(page, []);
+        const dialog = await fillToConnection(page, 'line-route');
+
+        await expect(connectionPicker(dialog)).toBeDisabled();
+        await expect(
+          dialog.getByText(
+            `You have no numbers on ${LINE_CHANNEL}. Connect one on the Connectors screen.`,
+          ),
+        ).toBeVisible();
+        await expect(dialog.getByRole('link', { name: 'Connectors screen' })).toHaveAttribute(
+          'href',
+          '/connectors',
+        );
+      });
+
+      test('a failed connections read is said in the Door group, and its Retry reads them again', async ({
+        page,
+      }) => {
+        await stubLineChannel(page, [FRONT_LINE]);
+        await stubRead(page, '/api/connections', {
+          status: 503,
+          error: 'connections are unavailable',
+        });
+        const dialog = await fillToConnection(page, 'line-route');
+        const door = dialog.getByRole('group', { name: 'Door', exact: true });
+        await expect(door.getByText('connections are unavailable')).toBeVisible();
+
+        await stubLineChannel(page, [FRONT_LINE]);
+        await door.getByRole('button', { name: 'Retry' }).click();
+        await connectionPicker(dialog).click();
+        await expect(
+          connectionOption(page, '+10000000001', 'Front line', 'Connected'),
+        ).toBeVisible();
+      });
+
+      test('the server’s refusal of the connection reads under the picker', async ({ page }) => {
+        const refusal = '+10000000001 is routed by status-relay';
+        await stubLineChannel(page, [FRONT_LINE]);
+        await serveWrite(page, 'POST', isRouteWrite, {
+          status: 409,
+          error: refusal,
+          field: 'connection_id',
+        });
+        const dialog = await fillToConnection(page, 'line-route');
+        await connectionPicker(dialog).click();
+        await connectionOption(page, '+10000000001', 'Front line', 'Connected').click();
+        await dialog.getByRole('button', { name: 'Create route' }).click();
+
+        await expect(connectionPicker(dialog)).toHaveAccessibleDescription(
+          /\+10000000001 is routed by status-relay/,
+        );
+        await expect(dialog.getByText(refusal)).toHaveCount(1);
+      });
+
+      test('the Edit door shows the route’s connection picked and saves it back', async ({
+        page,
+      }) => {
+        const route = {
+          ...ROUTE_BASE,
+          ...routeConnection(FRONT_LINE.connection_id, '+10000000001'),
+          route_name: 'line-route',
+          door: `channel:${LINE_CHANNEL}`,
+          runs_as: 'alice',
+          overlap: OVERLAP_DEFAULT,
+        };
+        await stubGet(page, '/api/conversations', pageOf([route]));
+        await stubLineChannel(page, [FRONT_LINE]);
+        await stubSession(page, scopedKeySession('alice', ROUTE_DIALOG_REACH, route.owner));
+        await stubKeyList(page, { keys: [] });
+        await serveWrite(page, 'POST', isRouteWrite, written('line-route', 'alice'));
+        await page.goto('/conversations');
+
+        await page.getByRole('button', { name: 'Edit route line-route' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(connectionPicker(dialog)).toContainText('+10000000001');
+        await expect(dialog.getByText('Our identity: +10000000001')).toBeVisible();
+
+        const write = nextRequest(page, 'POST', isRouteWrite);
+        await dialog.getByRole('button', { name: 'Save changes' }).click();
+        const body = bodyOf(await write);
+        expect(body).toMatchObject({ connection_id: FRONT_LINE.connection_id });
+        expect(body).not.toHaveProperty('our_identity');
       });
     });
 

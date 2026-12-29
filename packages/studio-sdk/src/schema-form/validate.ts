@@ -9,6 +9,7 @@ import { isRecord, ownValue } from '../guards';
 import { jsonEqual } from '../json-equal';
 import { classifySchema } from './classify';
 import type { DateConstraints, FieldModel } from './field-model';
+import { applyFieldWording } from './field-wording';
 import { DATE_RE, formatError } from './formats';
 import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
 import { rangeStartOf, writtenDate } from './range-ends';
@@ -42,6 +43,8 @@ export interface ValidateOptions {
    * optional one is judged as it stands.
    */
   readonly emptyIsMissing?: boolean;
+  /** A list of no item is itself a value that is given, whatever `emptyIsMissing` says. */
+  readonly emptyListIsGiven?: boolean;
 }
 
 /** The invariants every per-node validator shares while walking one value tree. */
@@ -57,6 +60,8 @@ interface ValidateCtx {
   readonly maxUploadBytes: number | undefined;
   /** Whether a value nothing is filled in counts as not given (see {@link ValidateOptions}). */
   readonly emptyIsMissing: boolean;
+  /** Whether a list of no item counts as given (see {@link ValidateOptions}). */
+  readonly emptyListIsGiven: boolean;
   /**
    * The root object's property the walk is inside, or `undefined` at the root itself
    * and inside a root that is not an object or record.
@@ -243,7 +248,10 @@ function validateArray(
 
 /** Whether the `value` of a field is not given. */
 function isMissing(value: unknown, schema: JsonSchema | undefined, ctx: ValidateCtx): boolean {
-  return value === undefined || (ctx.emptyIsMissing && isUnfilled(value, schema, ctx.root));
+  return (
+    value === undefined ||
+    (ctx.emptyIsMissing && isUnfilled(value, schema, ctx.root, ctx.emptyListIsGiven))
+  );
 }
 
 /** Walk a value that is not demanded: one nothing is filled in is judged as it stands. */
@@ -624,28 +632,6 @@ function dispatchKind(model: FieldModel, value: unknown, path: string, ctx: Vali
 }
 
 /**
- * Replace each shape error inside a root property whose words carry an `invalid`
- * sentence with that sentence, and each missing required value inside a root property
- * whose words carry a `required` sentence with that one; every other error keeps its
- * own message.
- */
-function applyFieldWording(
-  fieldWording: Readonly<Record<string, FieldWords>>,
-  errors: Record<string, string>,
-  shapeErrorFields: ReadonlyMap<string, string>,
-  requiredFields: ReadonlyMap<string, string>,
-): void {
-  for (const [path, field] of shapeErrorFields) {
-    const invalid = ownValue(fieldWording, field)?.invalid;
-    if (invalid !== undefined) errors[path] = invalid;
-  }
-  for (const [path, field] of requiredFields) {
-    const required = ownValue(fieldWording, field)?.required;
-    if (required !== undefined) errors[path] = required;
-  }
-}
-
-/**
  * Validate `value` against `schema`, returning a per-path error bag (empty =
  * valid). The caller runs this before submit and feeds the result back to
  * `SchemaForm` for display. `options.maxUploadBytes` mirrors the renderer's
@@ -669,6 +655,7 @@ export function validateAgainstSchema(
     errors,
     maxUploadBytes: options?.maxUploadBytes,
     emptyIsMissing: options?.emptyIsMissing === true,
+    emptyListIsGiven: options?.emptyListIsGiven === true,
     field: undefined,
     shapeErrorFields,
     requiredFields,

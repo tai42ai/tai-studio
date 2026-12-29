@@ -20,19 +20,7 @@ import {
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-const stackHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
-};
+import { cardHeaderStyle, headingStyle } from './card-styles';
 
 const actionsStyle: CSSProperties = {
   display: 'flex',
@@ -139,7 +127,7 @@ export function ProfilesTable({
 }: ProfilesTableProps): ReactNode {
   return (
     <Card>
-      <div style={stackHeaderStyle}>
+      <div style={cardHeaderStyle}>
         <h3 style={headingStyle}>Settings profiles</h3>
         {canWrite ? (
           <div style={actionsStyle}>

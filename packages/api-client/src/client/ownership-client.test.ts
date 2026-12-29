@@ -1,4 +1,4 @@
-/** Transport-level tests for the team-things view and its three acts: their URLs, bodies and parses. */
+/** Transport-level tests for the team-things view with its acts and the caller's own things with their share. */
 import { describe, expect, it, vi } from 'vitest';
 
 import { type ApiConfig, ApiSchemaError } from '../index';
@@ -75,5 +75,72 @@ describe('ownership client transport', () => {
   it('throws ApiSchemaError LOUDLY on a page with no next member', async () => {
     const { client } = clientAnswering({ data: { items: [] } });
     await expect(client.listTeamThings({ owner: ['p-1'] })).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
+const NOUN = { one: 'preset', many: 'presets' };
+const MINE = {
+  kind: 'presets',
+  noun: NOUN,
+  name: 'digest',
+  label: 'Daily digest',
+  enabled: true,
+  shared_with: ['p-2'],
+  share_path: '/api/presets/digest/share',
+  unshare_path: '/api/presets/digest/unshare',
+};
+const KINDS = [
+  { kind: 'presets', noun: NOUN, share_route: '/api/presets/{name}/share' },
+  { kind: 'connections', noun: { one: 'connection', many: 'connections' }, share_route: null },
+];
+
+describe('my things client transport', () => {
+  it('listMyThings GETs every kind and the first page of rows', async () => {
+    const page = { kinds: KINDS, items: [MINE], next: { kind: 'presets', name: 'digest' } };
+    const { client, fetchImpl } = clientAnswering({ data: page });
+    expect(await client.listMyThings()).toEqual(page);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/ownership/my-things');
+  });
+
+  it('listMyThings sends the kind and the cursor', async () => {
+    const { client, fetchImpl } = clientAnswering({
+      data: { kinds: KINDS, items: [], next: null },
+    });
+    await client.listMyThings({ kind: 'presets', after_kind: 'presets', after_name: 'digest' });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe(
+      '/api/ownership/my-things?kind=presets&after_kind=presets&after_name=digest',
+    );
+  });
+
+  it('listMyThings reads a thing shared with everyone and one its kind never shares', async () => {
+    const everyones = { ...MINE, shared_with: '*' };
+    const unshared = { ...MINE, shared_with: null, share_path: null, unshare_path: null };
+    const { client } = clientAnswering({
+      data: { kinds: KINDS, items: [everyones, unshared], next: null },
+    });
+    expect((await client.listMyThings()).items).toEqual([everyones, unshared]);
+  });
+
+  it('throws ApiSchemaError LOUDLY on a page with no kinds', async () => {
+    const { client } = clientAnswering({ data: { items: [], next: null } });
+    await expect(client.listMyThings()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it("shareMyThing POSTs the audience to the row's own path, whatever view its kind answers", async () => {
+    const { client, fetchImpl } = clientAnswering({ data: { id: 'c-1', source: {} } });
+    await client.shareMyThing(MINE.share_path, { with: ['p-2', 'p-3'] });
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/presets/digest/share');
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(JSON.parse(fetchImpl.mock.calls[0]?.[1]?.body as string)).toEqual({
+      with: ['p-2', 'p-3'],
+    });
+  });
+
+  it("unshareMyThing POSTs no body to the row's own path", async () => {
+    const { client, fetchImpl } = clientAnswering({ data: { name: 'digest' } });
+    await client.unshareMyThing(MINE.unshare_path);
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/presets/digest/unshare');
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe('POST');
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBeUndefined();
   });
 });

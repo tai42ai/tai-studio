@@ -21,6 +21,7 @@ import { act, lazy, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import type { ExpressionFieldComponent, ExpressionFieldProps } from './context';
 import { ExpressionFieldContext } from './context';
 import { SchemaForm } from './SchemaForm';
@@ -71,13 +72,15 @@ function Harness({
 }) {
   const [value, setValue] = useState<unknown>(initial);
   const form = (
-    <SchemaForm
-      schema={schema}
-      value={value}
-      onChange={setValue}
-      errors={errors}
-      {...(wiring === 'prop' ? { expressionField: DoorDouble } : {})}
-    />
+    <FormReadyHost>
+      <SchemaForm
+        schema={schema}
+        value={value}
+        onChange={setValue}
+        errors={errors}
+        {...(wiring === 'prop' ? { expressionField: DoorDouble } : {})}
+      />
+    </FormReadyHost>
   );
   return (
     <>
@@ -211,12 +214,14 @@ describe('SchemaForm — jq expression door', () => {
         }),
     );
     render(
-      <SchemaForm
-        schema={annotatedSchema(FULL_ANNOTATION)}
-        value={{ condition: '.meta' }}
-        onChange={() => undefined}
-        expressionField={LazyDoor}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={annotatedSchema(FULL_ANNOTATION)}
+          value={{ condition: '.meta' }}
+          onChange={() => undefined}
+          expressionField={LazyDoor}
+        />
+      </FormReadyHost>,
     );
 
     const resting = screen.getByRole('textbox', { name: 'Route condition' });
@@ -269,14 +274,18 @@ describe('SchemaForm — jq expression door', () => {
     };
     const noop = (): void => undefined;
     const plain = renderToStaticMarkup(
-      <SchemaForm schema={unannotated} value={{ condition: '.meta' }} onChange={noop} />,
+      <FormReadyHost>
+        <SchemaForm schema={unannotated} value={{ condition: '.meta' }} onChange={noop} />
+      </FormReadyHost>,
     );
     const malformed = renderToStaticMarkup(
-      <SchemaForm
-        schema={annotatedSchema({ language: 'jq', label: 7 })}
-        value={{ condition: '.meta' }}
-        onChange={noop}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={annotatedSchema({ language: 'jq', label: 7 })}
+          value={{ condition: '.meta' }}
+          onChange={noop}
+        />
+      </FormReadyHost>,
     );
     expect(malformed).toBe(plain);
     expect(plain).not.toContain('jq-door');

@@ -2,10 +2,11 @@
  * The delete-preset confirm on its own: the consequence copy for a live preset, a
  * quarantined record and a stored row no read could classify, a refused delete
  * whose body names holders — its first line above the list, Delete held —
- * and the shared tool overlay refreshed after a delete.
+ * and the shared tool overlay and display names refreshed after a delete.
  */
 import { ApiError } from '@tai42/api-client';
 import { toolMetaKey } from '@tai42/studio-sdk';
+import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { pressHeld } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -76,18 +77,21 @@ describe('DeletePresetDialog', () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 
-  it('refreshes the shared tool overlay after a delete, so every screen drops the rows', async () => {
+  it('refreshes the shared tool overlay and every picker’s display names after a delete', async () => {
     const user = userEvent.setup({ delay: null });
     const deletePreset = vi.fn().mockResolvedValue({ name: 'paris_weather', deleted: true });
     const onDeleted = vi.fn();
+    const reload = vi.fn();
     const { queryClient } = renderWithProviders(
-      <DeletePresetDialog
-        onFailed={vi.fn()}
-        name="paris_weather"
-        conflicted={false}
-        onClose={vi.fn()}
-        onDeleted={onDeleted}
-      />,
+      <StaticToolDisplayNamesProvider names={{ paris_weather: 'Paris' }} reload={reload}>
+        <DeletePresetDialog
+          onFailed={vi.fn()}
+          name="paris_weather"
+          conflicted={false}
+          onClose={vi.fn()}
+          onDeleted={onDeleted}
+        />
+      </StaticToolDisplayNamesProvider>,
       {
         client: { getPresetReferees: vi.fn(noHolders), deletePreset },
         projection: fullProjection(),
@@ -103,5 +107,6 @@ describe('DeletePresetDialog', () => {
     expect(deletePreset).toHaveBeenCalledWith('paris_weather');
     // A delete clears the removed tools' overlay rows (folder, tags, display name).
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolMetaKey });
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

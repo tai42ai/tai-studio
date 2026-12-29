@@ -1,6 +1,6 @@
-/** The state-template catalog: every platform template, with an upload door (a template's
- * `.json` document and its optional `.jq` file) and a guarded delete (refused while any state
- * still attaches the template). A caller who may not write a template gets a line saying so in
+/** The state-template catalog: every template in the reader's reach, with an upload door (a template's
+ * `.json` document and its optional `.jq` file) and a guarded delete of the caller's own
+ * templates (held while any state attaches the template). A caller who may not write a template gets a line saying so in
  * place of the upload door. */
 import { apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
 import {
@@ -146,7 +146,7 @@ export function TemplateCatalog({
 
       {deleteName !== null ? (
         <ConfirmDialog
-          title={`Delete template '${deleteName}'?`}
+          title={`Delete ${deleteName}?`}
           confirmLabel="Delete template"
           pendingLabel="Deleting"
           confirmVariant="danger"
@@ -161,7 +161,8 @@ export function TemplateCatalog({
             if (!deleteMutation.isPending) setDeleteName(null);
           }}
         >
-          Deleting removes the document and its jq file, if it has one. This can not be undone.
+          Its document goes with it, and its jq functions where it has a jq file; a program calling
+          those functions fails at its next run. This cannot be undone.
         </ConfirmDialog>
       ) : null}
 

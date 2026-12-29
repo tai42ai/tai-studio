@@ -23,13 +23,20 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { walkAddConnector } from './added-server-stubs';
 import {
+  CONNECTOR_ROUTE,
   FEATURE_ROUTES,
   horizontalOverflow,
   openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
+  openSandboxProfileDialog,
+  openSandboxProfiles,
+  openVariableDialog,
+  REDIRECT_URI,
   seedCredential,
+  serveConnector,
 } from './helpers';
 
 /** Wait for the authed shell to have committed a routed page: every feature page
@@ -54,6 +61,7 @@ test.describe('', { tag: needs() }, () => {
         await seedCredential(page);
         // Soft, so one run names every page that is too wide.
         for (const route of FEATURE_ROUTES) {
+          if (route === CONNECTOR_ROUTE) await serveConnector(page);
           await page.goto(route);
           await waitForFeaturePage(page);
           const theme = await page.evaluate(() =>
@@ -66,7 +74,7 @@ test.describe('', { tag: needs() }, () => {
               `${route} overflows horizontally at 1280 px (${scheme})`,
             )
             .toBeLessThanOrEqual(0);
-          if (route === '/connections') {
+          if (route === CONNECTOR_ROUTE) {
             // The connect dialog: its ways' chooser and the chosen way's body fit the panel.
             await openConnectDialog(page);
             expect
@@ -87,6 +95,16 @@ test.describe('', { tag: needs() }, () => {
               )
               .toBeLessThanOrEqual(0);
           }
+          if (route === '/variables') {
+            // The dialog that adds a variable: its fields and their help fit the panel.
+            await openVariableDialog(page);
+            expect
+              .soft(
+                await horizontalOverflow(page),
+                `${route} with the add variable dialog overflows at 1280 px (${scheme})`,
+              )
+              .toBeLessThanOrEqual(0);
+          }
           if (route === '/conversations') {
             // The route create dialog with its pickers drawn: the long field descriptions
             // wrap inside the panel, never pushing the page sideways.
@@ -98,12 +116,43 @@ test.describe('', { tag: needs() }, () => {
               )
               .toBeLessThanOrEqual(0);
           }
+          if (route === '/settings') {
+            // The Sandbox profiles tab: its table keeps to its own scroll region.
+            await openSandboxProfiles(page);
+            expect
+              .soft(
+                await horizontalOverflow(page),
+                `${route} on the sandbox profiles overflows at 1280 px (${scheme})`,
+              )
+              .toBeLessThanOrEqual(0);
+            await openSandboxProfileDialog(page);
+            expect
+              .soft(
+                await horizontalOverflow(page),
+                `${route} with the add sandbox profile dialog overflows at 1280 px (${scheme})`,
+              )
+              .toBeLessThanOrEqual(0);
+          }
         }
       });
     });
 
-    test.describe(`the connect dialog at 320 px (${scheme})`, () => {
+    test.describe(`a connector at 320 px (${scheme})`, () => {
       test.use({ viewport: { width: 320, height: 900 }, colorScheme: scheme });
+
+      test("a connector's page fits a phone width without sideways scroll", async ({ page }) => {
+        await seedCredential(page);
+        await serveConnector(page);
+        await page.goto(CONNECTOR_ROUTE);
+        // The widest line of the page: one long address in a copy field.
+        await expect(
+          page.getByRole('region', { name: 'Client credentials' }).getByText(REDIRECT_URI),
+        ).toBeVisible();
+        expect(
+          await horizontalOverflow(page),
+          `${CONNECTOR_ROUTE} overflows horizontally at 320 px (${scheme})`,
+        ).toBeLessThanOrEqual(0);
+      });
 
       test('the open connect dialog fits a phone width without sideways scroll', async ({
         page,
@@ -111,13 +160,31 @@ test.describe('', { tag: needs() }, () => {
         await seedCredential(page);
         const dialog = await openConnectDialog(page);
         await dialog.getByRole('radio', { name: 'Access token' }).click();
-        await expect(dialog.getByLabel('Token *')).toBeVisible();
+        await expect(dialog.getByLabel('Token', { exact: true })).toBeVisible();
         expect(
           await horizontalOverflow(page),
           `the connect dialog overflows horizontally at 320 px (${scheme})`,
         ).toBeLessThanOrEqual(0);
       });
     });
+
+    for (const width of [1280, 320]) {
+      test.describe(`the connectors' list and its add dialog at ${String(width)} px (${scheme})`, () => {
+        test.use({ viewport: { width, height: 900 }, colorScheme: scheme });
+
+        test('fit the width with rows and at every step', async ({ page }) => {
+          await seedCredential(page);
+          await walkAddConnector(page, async (view) => {
+            expect
+              .soft(
+                await horizontalOverflow(page),
+                `/connectors, ${view}, overflows horizontally at ${String(width)} px (${scheme})`,
+              )
+              .toBeLessThanOrEqual(0);
+          });
+        });
+      });
+    }
 
     test.describe(`credential screen at 1280 (${scheme})`, () => {
       test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });

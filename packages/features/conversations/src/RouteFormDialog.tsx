@@ -12,8 +12,8 @@
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
- * surfaces via `ErrorState`; a refusal naming the execution key, the target or a program
- * shows under its control while that control is on screen. Every target kind carries the
+ * surfaces via `ErrorState`; a refusal naming the execution key, the target, the channel's
+ * account or a program shows under its control while that control is on screen. Every target kind carries the
  * start and reply programs (`start_expr`/`reply_expr`) and a tool target the three parked-run
  * ones (`cancel_expr`/`resume_expr`/`extras_expr`), each a templated text with
  * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the visual jq
@@ -38,10 +38,12 @@ import {
   CopyField,
   Dialog,
   ErrorState,
+  FormReadyScope,
   placeRefusal,
   SchemaForm,
   type SchemaFormErrors,
   useApi,
+  useFormReadiness,
   useNavigationGuard,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -80,6 +82,8 @@ const MEMBER_FIELDS: Readonly<Record<string, string>> = {
   cancel_expr: 'target.cancel_expr',
   resume_expr: 'target.resume_expr',
   extras_expr: 'target.extras_expr',
+  connection_id: 'delivery.connection_id',
+  our_identity: 'delivery.our_identity',
 };
 
 /** The programs a target of each kind draws; the others are off screen. */
@@ -99,6 +103,18 @@ const PROGRAM_FIELDS: Readonly<Record<RouteTargetKind, ReadonlySet<string>>> = {
 function programOnScreen(field: string, kind: RouteTargetKind | undefined): boolean {
   if (!field.startsWith('target.') || field === TARGET_NAME_FIELD) return true;
   return kind !== undefined && PROGRAM_FIELDS[kind].has(field);
+}
+
+/** Whether an account field is on screen: the channel door draws one of the two; any other is. */
+function accountOnScreen(
+  field: string,
+  door: NonNullable<RouteFormValue['delivery']>['door'],
+  connectorId: string | null | undefined,
+): boolean {
+  if (field !== 'delivery.connection_id' && field !== 'delivery.our_identity') return true;
+  const drawn =
+    typeof connectorId === 'string' ? 'delivery.connection_id' : 'delivery.our_identity';
+  return door === 'channel' && field === drawn;
 }
 
 /**
@@ -138,9 +154,11 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     initial === undefined ? blankRouteValue() : routeToFormValue(initial),
   );
   const targetKind = value.target?.target_kind;
-  const pickers = useRoutePickers(targetKind);
+  const { door, channel } = value.delivery ?? {};
+  const pickers = useRoutePickers({ targetKind, channel, creating: !editing });
   const settingsSchema = useMemo(() => routeSettingsSchema(targetKind), [targetKind]);
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  const readiness = useFormReadiness();
   // The target kind the last submit carried: its errors about the target name are that kind's.
   const [submittedKind, setSubmittedKind] = useState<RouteTargetKind | undefined>(undefined);
   // The api-door secret, held only here after a successful write (shown once).
@@ -165,13 +183,19 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    if (!readiness.ready) return;
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     const submitted: RouteFormValue = {
       ...value,
       runs_as: boundExecutionKey(value.runs_as ?? '', pickers.binding),
     };
-    const found: SchemaFormErrors = routeFormErrors(schema, submitted, editing);
+    const found: SchemaFormErrors = routeFormErrors(
+      schema,
+      submitted,
+      editing,
+      pickers.connectorId,
+    );
     setErrors(found);
     setSubmittedKind(submitted.target?.target_kind);
     if (Object.keys(found).length > 0) return;
@@ -183,7 +207,8 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
     errors,
     (field) =>
       (field !== TARGET_NAME_FIELD || targetKind === submittedKind) &&
-      programOnScreen(field, targetKind),
+      programOnScreen(field, targetKind) &&
+      accountOnScreen(field, door, pickers.connectorId),
   );
 
   const title =
@@ -225,15 +250,17 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
             fixedRouteName={initial?.route_name}
             pickers={pickers}
           />
-          <SchemaForm
-            schema={settingsSchema}
-            value={value}
-            onChange={(next) => {
-              setValue(next as RouteFormValue);
-            }}
-            errors={placed.errors}
-            idPrefix="route-form"
-          />
+          <FormReadyScope value={readiness.hold}>
+            <SchemaForm
+              schema={settingsSchema}
+              value={value}
+              onChange={(next) => {
+                setValue(next as RouteFormValue);
+              }}
+              errors={placed.errors}
+              idPrefix="route-form"
+            />
+          </FormReadyScope>
           {placed.general === null ? null : <ErrorState message={placed.general} />}
           <div className="tai-dialog-actions">
             <Button type="button" onClick={onClose} disabled={mutation.isPending}>
@@ -242,6 +269,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
             <Button
               type="submit"
               variant="primary"
+              aria-disabled={!readiness.ready}
               pending={mutation.isPending}
               pendingLabel={editing ? 'Saving' : 'Creating'}
             >

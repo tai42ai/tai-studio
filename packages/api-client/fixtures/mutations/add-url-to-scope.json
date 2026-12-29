@@ -1,4 +1,6 @@
 {
   "scope_id": "read:runs",
-  "url": "https://api.example.com/runs"
+  "url": "https://api.example.com/runs",
+  "emptied_scope": null,
+  "rewritten_keys": 0
 }

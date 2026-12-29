@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { defaultValueForSchema, skeletonValueForSchema } from './default-value';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
@@ -34,7 +35,9 @@ function Harness({ schema, initial }: { schema: JsonSchema; initial: unknown }) 
   const [value, setValue] = useState<unknown>(initial);
   return (
     <>
-      <SchemaForm schema={schema} value={value} onChange={setValue} />
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} />
+      </FormReadyHost>
       <output data-testid="value">{JSON.stringify(value)}</output>
     </>
   );
@@ -247,13 +250,15 @@ describe('SchemaForm — what a seeding button reports', () => {
     window.addEventListener('error', onError);
     try {
       render(
-        <SchemaForm
-          schema={schema}
-          value={{ list: [] }}
-          onChange={() => {
-            throw hostBug;
-          }}
-        />,
+        <FormReadyHost>
+          <SchemaForm
+            schema={schema}
+            value={{ list: [] }}
+            onChange={() => {
+              throw hostBug;
+            }}
+          />
+        </FormReadyHost>,
       );
       fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     } finally {
@@ -287,7 +292,11 @@ describe('SchemaForm — what a seeding button reports', () => {
     };
     window.addEventListener('error', onError);
     try {
-      render(<SchemaForm schema={schema} value={{ list: [] }} onChange={onChange} />);
+      render(
+        <FormReadyHost>
+          <SchemaForm schema={schema} value={{ list: [] }} onChange={onChange} />
+        </FormReadyHost>,
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     } finally {
       window.removeEventListener('error', onError);

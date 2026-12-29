@@ -26,7 +26,7 @@ SYNTHETIC_CHANNEL_NAME = "synthetic"
 class SyntheticChannel:
     """A ``Channel`` with an address side and no medium behind it."""
 
-    def resolve_address(self, recipient: str | None, sender_identity: str | None) -> ChannelAddress:
+    async def resolve_address(self, recipient: str | None, sender_identity: str | None) -> ChannelAddress:
         if recipient is None or sender_identity is None:
             raise ChannelAddressError("the synthetic channel has no default recipient or identity")
         return ChannelAddress(our_identity=sender_identity, address=recipient)

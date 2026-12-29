@@ -1,11 +1,11 @@
 import type { StateUpdate } from '@tai42/api-client';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ResolvedTemplateJq } from './catalog';
-import type { BindingSourceSchemas } from './types';
+import type { BindingSourceSchemas, TemplatedTextCatalog } from './types';
 import { UpdateList } from './UpdateRow';
 
 const UPDATE_JQ: ResolvedTemplateJq[] = [
@@ -55,10 +55,12 @@ function Harness({
 function StoredList({
   stored,
   updateJq = UPDATE_JQ,
+  templates,
   onLatest,
 }: {
   readonly stored: readonly StateUpdate[];
   readonly updateJq?: ResolvedTemplateJq[];
+  readonly templates?: TemplatedTextCatalog;
   readonly onLatest: (next: readonly StateUpdate[]) => void;
 }) {
   const [updates, setUpdates] = useState<readonly StateUpdate[]>(stored);
@@ -66,6 +68,7 @@ function StoredList({
     <UpdateList
       updates={updates}
       updateJq={updateJq}
+      templates={templates}
       outcomeOnlyOnTurn={false}
       onChange={(next) => {
         onLatest(next);
@@ -385,6 +388,177 @@ describe('UpdateList', () => {
       />,
     );
     expect(screen.queryByText(LEAVE_STATUS_OUT)).not.toBeInTheDocument();
+  });
+
+  describe('the rows of a mapping', () => {
+    const mapped: StateUpdate = {
+      ...TEMPLATE_UPDATE,
+      adapter: { content: '{ total: (1), status: ("sent") }' },
+    };
+
+    function openStored(stored: StateUpdate) {
+      let latest: StateUpdate | undefined = stored;
+      render(
+        <StoredList
+          stored={[stored]}
+          templates={{ templates: [{ id: 'tally_adapter' }] }}
+          onLatest={(next) => {
+            latest = next[0];
+          }}
+        />,
+      );
+      return () => latest;
+    }
+
+    async function choose(user: ReturnType<typeof userEvent.setup>, select: string, name: string) {
+      await user.click(screen.getByRole('combobox', { name: select }));
+      await user.click(await screen.findByRole('option', { name }));
+    }
+
+    const adapterSource = (name: string) =>
+      within(screen.getByRole('radiogroup', { name: 'Adapter source' })).getByRole('radio', {
+        name,
+      });
+
+    it('stay, an unfinished one and the status one too, through a change of Applies', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await choose(user, 'Applies', "On the reply's delivery outcome");
+      expect(latest()?.adapter).toEqual({ content: '{ total: (1) }' });
+      expect(screen.queryByTestId('adapter-row-status')).toBeNull();
+      await user.clear(screen.getByLabelText('Literal for total'));
+      expect(latest()?.adapter).toBeNull();
+      await choose(user, 'Applies', "On the run's result");
+      expect(screen.getByLabelText('Literal for total')).toHaveValue('');
+      expect(screen.getByLabelText('Literal for status')).toHaveValue('"sent"');
+      await user.type(screen.getByLabelText('Literal for total'), '2');
+      expect(latest()?.adapter).toEqual({ content: '{ total: (2), status: ("sent") }' });
+    });
+
+    it('store nothing once an unfinished status row is back', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.clear(screen.getByLabelText('Literal for status'));
+      await choose(user, 'Applies', "On the reply's delivery outcome");
+      expect(latest()?.adapter).toEqual({ content: '{ total: (1) }' });
+      await choose(user, 'Applies', "On the run's result");
+      expect(latest()?.adapter).toBeNull();
+    });
+
+    it('store what they compile to when Applies changes under an unedited jq', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.click(screen.getByRole('button', { name: 'Write jq' }));
+      await choose(user, 'Applies', "On the reply's delivery outcome");
+      expect(latest()?.adapter).toEqual({ content: '{ total: (1) }' });
+      expect(screen.getByRole('textbox', { name: 'Adapter' })).toHaveValue('{ total: (1) }');
+      await choose(user, 'Applies', "On the run's result");
+      expect(latest()?.adapter).toEqual({ content: '{ total: (1), status: ("sent") }' });
+    });
+
+    it('add a newly mapped key when Applies changes under an unedited jq', async () => {
+      const user = userEvent.setup();
+      const latest = openStored({
+        ...TEMPLATE_UPDATE,
+        adapter: { content: '{ total: (1) }' },
+        on: 'outcome',
+      });
+      await user.click(screen.getByRole('button', { name: 'Write jq' }));
+      await choose(user, 'Applies', "On the run's result");
+      expect(latest()?.adapter).toEqual({ content: '{ total: (1), status: (.) }' });
+    });
+
+    it('leave an edited jq as written when Applies changes', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.click(screen.getByRole('button', { name: 'Write jq' }));
+      const edited = '{ total: (7), status: ("read") }';
+      fireEvent.change(screen.getByRole('textbox', { name: 'Adapter' }), {
+        target: { value: edited },
+      });
+      await choose(user, 'Applies', "On the reply's delivery outcome");
+      expect(latest()?.adapter).toEqual({ content: edited });
+    });
+
+    it('stay, an unfinished one too, through a stored template and back', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.clear(screen.getByLabelText('Literal for total'));
+      await user.click(adapterSource('Stored template'));
+      await choose(user, 'Adapter', 'tally_adapter');
+      expect(latest()?.adapter).toEqual({ id: 'tally_adapter' });
+      await user.click(adapterSource('Inline text'));
+      expect(screen.getByLabelText('Literal for total')).toHaveValue('');
+      expect(screen.getByLabelText('Literal for status')).toHaveValue('"sent"');
+      expect(latest()?.adapter).toBeNull();
+    });
+
+    it('follow a jq edited before the switch to a stored template', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.type(screen.getByLabelText('Literal for total'), '2');
+      await user.click(screen.getByRole('button', { name: 'Write jq' }));
+      const edited = '{ total: (7), status: ("read") }';
+      fireEvent.change(screen.getByRole('textbox', { name: 'Adapter' }), {
+        target: { value: edited },
+      });
+      await user.click(adapterSource('Stored template'));
+      await user.click(adapterSource('Inline text'));
+      expect(screen.getByLabelText('Literal for total')).toHaveValue('7');
+      expect(latest()?.adapter).toEqual({ content: edited });
+    });
+
+    it('start anew with another program', async () => {
+      const user = userEvent.setup();
+      const latest = openStored(mapped);
+      await user.type(screen.getByLabelText('Literal for total'), '2');
+      await choose(user, 'Update source 1', 'note — note the tally');
+      expect(screen.queryByLabelText('Literal for total')).toBeNull();
+      expect(latest()?.adapter).toEqual({ content: '{ total: (.) }' });
+    });
+  });
+
+  it('shows a stored qualified name as its program, whose choice again keeps the adapter', async () => {
+    const user = userEvent.setup();
+    const stored: StateUpdate = {
+      ...TEMPLATE_UPDATE,
+      template_jq: 'tally.note',
+      adapter: { content: '{ total: (.sum) }' },
+    };
+    const onLatest = vi.fn();
+    render(<StoredList stored={[stored]} onLatest={onLatest} />);
+    const select = screen.getByRole('combobox', { name: 'Update source 1' });
+    expect(select).toHaveTextContent('note — note the tally');
+    expect(screen.queryByText(/not listed/)).toBeNull();
+    expect(
+      within(screen.getByTestId('adapter-row-total')).getByRole('textbox', { name: 'Field path' }),
+    ).toHaveValue('sum');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'note — note the tally' }));
+    expect(onLatest).not.toHaveBeenCalled();
+    expect(
+      within(screen.getByTestId('adapter-row-total')).getByRole('textbox', { name: 'Field path' }),
+    ).toHaveValue('sum');
+  });
+
+  it('shows a stored program it does not list as the first option, marked, and keeps it', async () => {
+    const user = userEvent.setup();
+    const stored: StateUpdate = {
+      ...TEMPLATE_UPDATE,
+      template_jq: 'notes.add',
+      adapter: { content: '{ total: (.total) }' },
+    };
+    const onLatest = vi.fn();
+    render(<StoredList stored={[stored]} onLatest={onLatest} />);
+    const select = screen.getByRole('combobox', { name: 'Update source 1' });
+    expect(select).toHaveTextContent('notes.add (not listed)');
+    expect(onLatest).not.toHaveBeenCalled();
+    await user.click(select);
+    const options = await screen.findAllByRole('option');
+    expect(options[0]).toHaveTextContent('notes.add (not listed)');
+    await user.click(screen.getByRole('option', { name: 'bump — add to the tally' }));
+    expect(onLatest.mock.lastCall?.[0]).toMatchObject([{ template_jq: 'bump' }]);
+    expect(screen.queryByText(/not listed/)).toBeNull();
   });
 
   it('removes the row', async () => {

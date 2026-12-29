@@ -1,5 +1,6 @@
 /** The settings page's client: every read its tabs make, answered. */
-import type { ApiClient } from '@tai42/api-client';
+import type { ApiClient, SandboxInfo } from '@tai42/api-client';
+import { sandboxProfile } from '@tai42/test-support';
 import { vi } from 'vitest';
 
 const ROLE = {
@@ -23,6 +24,20 @@ export const ROBOT = {
   disabled: false,
   role: 'viewer',
 };
+
+/** A sandbox whose provider enforces every tier under the ceiling `egress`. */
+export function sandboxInfo(egress = 'egress'): SandboxInfo {
+  return {
+    present: true,
+    module: 'tai42_sandbox',
+    provider: 'test',
+    policy: { durable: true, egress, isolation: 'container', scrub_transcript: false },
+    prepared_environments: 0,
+    sessions: 0,
+    tiers_enforced: ['none', 'internal', 'egress'],
+    egress_allow_list: false,
+  };
+}
 
 /** Versions 1 to 3 over `body`, the second current. */
 const history = (body: unknown) =>
@@ -54,6 +69,7 @@ const SETTINGS_GROUP = {
       description: null,
       nested_group: null,
       default_namespace_var: null,
+      own_of: null,
       value: 100,
       value_source: 'stored',
     },
@@ -114,6 +130,9 @@ export function pageClient(over: Partial<Record<keyof ApiClient, unknown>>): Api
     listPublicRoutes: read([]),
     listSubMcp: read({}),
     listPrincipals: read([ROBOT]),
+    listSandboxProfiles: read({ items: [sandboxProfile()] }),
+    getSandbox: read(sandboxInfo()),
+    getMyLimits: read({ share_with_everyone: true }),
     listRoles: read([ROLE]),
     listRoleVersions: read({ versions: history(ROLE), audit: [] }),
     listTeamThings: read({

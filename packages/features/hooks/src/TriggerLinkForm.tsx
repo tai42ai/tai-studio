@@ -104,7 +104,7 @@ export function TriggerLinkForm({ form, onClose }: TriggerLinkFormProps): ReactN
       ) : null}
       <Field
         label="Tool params (JSON)"
-        description="Merged into the arguments of each tool this link fires. A hook that targets an agent or a session takes none of them."
+        description="Merged into the arguments of each tool this link fires, under the hook's own arguments of the same names. A hook that targets an agent or a session takes none of them."
         error={form.kwargsError ?? undefined}
       >
         <Textarea

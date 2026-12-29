@@ -4,17 +4,18 @@
  * Each write is gated on the exact `method path` it calls — filing or editing a tool
  * (`PATCH /api/tool-meta/tools/{tool_name}`), and creating, renaming, moving or
  * deleting a folder (each its own folder route) — so a caller whose projection reaches
- * one of them is offered that one alone. Every write also closes once the tool_meta
- * store is known OFF: from the kind-status table before any write, or from a write's
- * 501 `tool-meta-not-configured` refusal, which {@link useReportToolMetaRefusal}
- * records for every screen at once.
+ * one of them is offered that one alone. The row of a tool somebody owns is written by
+ * its owner alone, which {@link useToolEditAccess} asks per tool. Every write also closes
+ * once the tool_meta store is known OFF: from the kind-status table before any write, or
+ * from a write's 501 `tool-meta-not-configured` refusal, which
+ * {@link useReportToolMetaRefusal} records for every screen at once.
  */
 import type { apiRoutes } from '@tai42/api-client';
 import { type ReactNode, useCallback } from 'react';
 
 import { errorMessage } from '../errors';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
-import { useCanWrite } from '../hooks/useCapabilities';
+import { ownsRecord, useCanWrite, useCapabilities } from '../hooks/useCapabilities';
 import { useFeatureOff, useReportFeatureOff } from '../hooks/useSystemKinds';
 import { ErrorState } from './primitives';
 
@@ -42,7 +43,8 @@ const TOOL_META_WRITE_ROUTES = {
 
 /** Which overlay writes the caller may be offered. */
 export interface ToolMetaWriteAccess {
-  /** Edit a tool's overlay row — its display name, tags, visibility or folder. */
+  /** Edit a tool's overlay row — its display name, tags, visibility or folder. One
+   *  tool's row asks its owner too: {@link useToolEditAccess}. */
   readonly editTool: boolean;
   readonly createFolder: boolean;
   readonly renameFolder: boolean;
@@ -73,6 +75,17 @@ export function useToolMetaWriteAccess(): ToolMetaWriteAccess {
     moveFolder: moveFolder && !off,
     deleteFolder: deleteFolder && !off,
   };
+}
+
+/**
+ * Whether the caller may be offered the overlay write of a tool `owner` owns: the write
+ * itself open ({@link useToolMetaWriteAccess}) and the session acting as that owner, or
+ * nobody owning the tool (`null`). An owner not read yet (`undefined`) offers nothing.
+ */
+export function useToolEditAccess(): (owner: string | null | undefined) => boolean {
+  const { state } = useCapabilities();
+  const { editTool } = useToolMetaWriteAccess();
+  return (owner) => editTool && owner !== undefined && (owner === null || ownsRecord(state, owner));
 }
 
 /**

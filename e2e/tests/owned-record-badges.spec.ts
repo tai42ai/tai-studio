@@ -1,7 +1,8 @@
 /**
  * The owned kinds' rows: each page's visibility badge (Private · Shared), the Disabled
  * badge, the owner's "Share…" opening the share dialog, and another person's row with no
- * owner acts — on schedules, hooks, trigger links, presets, stored files and routes. The
+ * owner acts — on schedules, hooks, trigger links, presets, stored files and routes; and a
+ * route's own badge where its owner cannot use the connection it names. The
  * lists are served through `page.route`; the session acts as one principal, whose rows
  * are its own.
  */
@@ -9,6 +10,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { seedCredential } from './helpers';
+import { routeConnection } from './record-target-stubs';
 import { actingAsSession, stubRead, stubSession } from './session-stubs';
 
 const OWNER = 'p-e2e';
@@ -161,8 +163,10 @@ test.describe('the presets page', { tag: needs('kind:versioning') }, () => {
       input_map: null,
       output_schema: null,
       output_map: null,
+      state_binding: null,
       conflicted: false,
       conflicted_reason: null,
+      displaced_from: null,
       uses: [],
       used_by: [],
     };
@@ -252,7 +256,7 @@ test.describe('the conversations page', { tag: needs() }, () => {
   }) => {
     const route = {
       door: 'channel:whatsapp',
-      our_identity: '+10000000000',
+      ...routeConnection('conn-e2e', '+10000000000'),
       target_kind: 'agent',
       target_name: 'assistant',
       runs_as: 'p-e2e-key',
@@ -270,5 +274,53 @@ test.describe('the conversations page', { tag: needs() }, () => {
     await openAs(page, '/conversations');
 
     await expectOwnedRows(page, (name) => `Share route ${name}`);
+  });
+
+  test('a route its owner cannot send on reads Needs your connection with the reason, and each row reads the key it runs as', async ({
+    page,
+  }) => {
+    const refusal = 'connection conn-gone is not yours';
+    const named = routeConnection('conn-gone', '+10000000001');
+    const route = {
+      door: 'channel:whatsapp',
+      target_kind: 'agent',
+      target_name: 'assistant',
+      runs_as_fingerprint: 'fp-e2e',
+    };
+    await stubRead(page, '/api/conversations', {
+      data: {
+        items: [
+          {
+            ...route,
+            ...MINE,
+            ...named,
+            connection: { ...named.connection, refusal },
+            route_name: 'e2e-mine',
+            runs_as: null,
+          },
+          {
+            ...route,
+            ...THEIRS,
+            ...routeConnection('conn-e2e', '+10000000000'),
+            route_name: 'e2e-theirs',
+            runs_as: 'p-other-key',
+          },
+        ],
+        total: 2,
+      },
+    });
+    await openAs(page, '/conversations');
+
+    await expect(page.getByRole('columnheader', { name: 'Runs as' })).toBeVisible();
+    const mine = rowOf(page, 'e2e-mine');
+    await expect(mine.getByText('+10000000001', { exact: true })).toBeVisible();
+    await expect(mine.getByText(OWNER, { exact: true })).toBeVisible();
+    const badge = mine.getByRole('button', { name: 'Needs your connection' });
+    await badge.focus();
+    await expect(badge).toHaveAccessibleDescription(refusal);
+
+    const theirs = rowOf(page, 'e2e-theirs');
+    await expect(theirs.getByText('p-other-key', { exact: true })).toBeVisible();
+    await expect(theirs.getByText('Needs your connection')).toHaveCount(0);
   });
 });

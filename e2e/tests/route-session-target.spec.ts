@@ -24,7 +24,15 @@ test.describe('', { tag: needs() }, () => {
   }) => {
     await stubSession(page, actingAsSession(OWNER));
     await stubRead(page, '/api/channels', {
-      data: { channels: [{ name: 'chat-line', identity_hint: 'The address visitors message.' }] },
+      data: {
+        channels: [
+          {
+            name: 'chat-line',
+            identity_hint: 'The address visitors message.',
+            connector_id: null,
+          },
+        ],
+      },
     });
     await stubCallerSessions(page, [
       callerSession(OWNER),
@@ -137,6 +145,7 @@ test.describe('', { tag: needs() }, () => {
           },
         ],
         total: 1,
+        examined: 1,
         page_size: 50,
         next_cursor: null,
         truncated: false,

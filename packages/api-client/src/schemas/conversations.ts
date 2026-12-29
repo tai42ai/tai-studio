@@ -8,8 +8,9 @@ import * as openapi from '../generated/openapi-schemas';
 // `GET /api/conversations/{route}/threads`, and one thread's transcript from
 // `GET /api/conversations/{route}/transcript?thread_id=`. Timestamps are float
 // epoch seconds, not ISO strings, and both paged doors carry the same window
-// fields; the transcript adds the direction it was read in. Each listing reports
-// `unreadable`, the stored rows it could not read.
+// fields, `examined` (how many rows the page looked at) among them; the transcript
+// adds the direction it was read in. Each listing reports `unreadable`, the stored
+// rows it could not read.
 
 /** The inbound door a route is bound to: the authed API, or a channel medium. */
 export const conversationDoor = openapi.conversationRecordView.shape.door;
@@ -60,7 +61,11 @@ export type ConversationAnswerStatus = z.infer<typeof conversationAnswerStatus>;
 export const conversationRecordOrigin = openapi.conversationRecordView.shape.origin;
 export type ConversationRecordOrigin = z.infer<typeof conversationRecordOrigin>;
 
-/** One stored routing row as a read door serves it, its `callback_secret` withheld. */
+/**
+ * One stored routing row as a read door serves it, its `callback_secret` withheld. A row on
+ * a channel with a connector names its account's `connection`, whose `refusal` (why the
+ * owner cannot use it now) is served to the route's owner alone.
+ */
 export const conversationRouteView = openapi.conversationRouteViewBody;
 export type ConversationRouteView = z.infer<typeof conversationRouteView>;
 
@@ -127,7 +132,8 @@ export type TranscriptOrder = z.infer<typeof transcriptOrder>;
 
 /**
  * A transcript page, echoing the order it was read in; `person_id` names the person a
- * person thread aggregates (`null` for a route-keyed thread).
+ * person thread belongs to now and `person_addresses` that person's addresses on the
+ * routes the caller reads (both `null` for a route-keyed thread).
  */
 export const conversationTranscriptPage = openapi.transcriptEnvelope;
 export type ConversationTranscriptPage = z.infer<typeof conversationTranscriptPage>;
@@ -136,8 +142,8 @@ export type ConversationTranscriptPage = z.infer<typeof conversationTranscriptPa
  * A route-scoped message search (`GET /api/conversations/{route}/messages/search?q`):
  * every record on the route whose text matches `q`, across threads, newest first.
  * The record shape is the transcript's exactly, so a hit renders with the same
- * projection. `truncated` says the match set outran the door's scan cap — surfaced
- * loudly, never a silent cut.
+ * projection. `truncated` says the page's scan spent its budget before the page filled,
+ * so more matches may lie past `next_cursor`.
  */
 export const conversationMessageSearchPage = openapi.messageSearchEnvelope;
 export type ConversationMessageSearchPage = z.infer<typeof conversationMessageSearchPage>;
@@ -145,7 +151,8 @@ export type ConversationMessageSearchPage = z.infer<typeof conversationMessageSe
 /**
  * Who answers a thread's incoming messages: `agent` lets the route's target reply on
  * its own; `manual` holds the target back so a human answers. `source` says whether
- * the setting is the thread's own (`thread`) or inherited from its route (`route`).
+ * the setting is the thread's own (`thread`) or inherited from its route (`route`), and
+ * `thread_id` names the conversation the asked thread stands for now.
  */
 export const conversationThreadMode = openapi.threadModeView.shape.mode;
 export type ConversationThreadMode = z.infer<typeof conversationThreadMode>;

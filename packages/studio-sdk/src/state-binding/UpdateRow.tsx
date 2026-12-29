@@ -10,7 +10,7 @@
  * updates applied. An optional op-id expression carries idempotency.
  */
 import type { StateUpdate } from '@tai42/api-client';
-import { type ReactNode, type Ref, useId } from 'react';
+import { type ReactNode, type Ref, useId, useState } from 'react';
 
 import { Badge } from '../components/badge';
 import { Field } from '../components/field';
@@ -19,11 +19,17 @@ import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { TemplatedTextField } from '../components/templated-text-field';
 import { useListRows } from '../schema-form/list-rows';
-import { AdapterMapping, platformInputAdapterHelp, type PlatformSetInput } from './AdapterMapping';
+import {
+  HeldAdapterMapping,
+  platformInputAdapterHelp,
+  type PlatformSetInput,
+} from './AdapterMapping';
 import type { TemplateJqSuggestion } from './BindingJqField';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
+import { programOptions } from './select-options';
 import type { BindingSourceSchemas, TemplatedTextCatalog } from './types';
+import type { HeldRows } from './use-mapping-rows';
 
 const CUSTOM = '__custom__';
 
@@ -59,12 +65,6 @@ function OutcomeRefusalText({ refusal }: { readonly refusal: OutcomeRefusal }): 
       <code>{OUTCOME_STATUS.key}</code>.
     </>
   );
-}
-
-function optionLabel(entry: ResolvedTemplateJq): string {
-  return entry.description !== undefined && entry.description !== ''
-    ? `${entry.ref} — ${entry.description}`
-    : entry.ref;
 }
 
 function writesLabel(entry: ResolvedTemplateJq | undefined): string | null {
@@ -133,11 +133,14 @@ function UpdateAppliesField({
  */
 function UpdateSourceSelect({
   update,
+  resolved: current,
   index,
   updateJq,
   onChange,
 }: {
   readonly update: StateUpdate;
+  /** The program the update's stored name resolves to, if any. */
+  readonly resolved: ResolvedTemplateJq | undefined;
   readonly index: number;
   readonly updateJq: readonly ResolvedTemplateJq[];
   readonly onChange: (update: StateUpdate) => void;
@@ -153,18 +156,19 @@ function UpdateSourceSelect({
       on: outcomeRefusal(isCustom, resolved) === null ? update.on : 'result',
     };
   };
+  const chosen = current?.ref ?? update.template_jq;
   return (
     <Field label={`Update source ${String(index + 1)}`} hideLabel>
       <Select
         placeholder="Choose a template jq"
-        value={update.jq !== null ? CUSTOM : (update.template_jq ?? '')}
+        value={update.jq !== null ? CUSTOM : (chosen ?? '')}
         onValueChange={(next) => {
           onChange(switchTo(next));
         }}
         groups={[
           {
             label: 'Template jq',
-            options: updateJq.map((entry) => ({ value: entry.ref, label: optionLabel(entry) })),
+            options: programOptions(updateJq, chosen),
           },
           { label: 'Custom', options: [{ value: CUSTOM, label: 'Custom jq' }] },
         ]}
@@ -201,6 +205,8 @@ function UpdateRowEditor({
     update.template_jq !== null ? findByRef(update.template_jq, updateJq) : undefined;
   const writes = writesLabel(resolved);
   const onOutcome = update.on === 'outcome';
+  // Held here, since the mapping form leaves the page while the adapter is a stored template.
+  const [mappingRows, setMappingRows] = useState<HeldRows>(null);
 
   return (
     <div
@@ -222,7 +228,16 @@ function UpdateRowEditor({
           flexWrap: 'wrap',
         }}
       >
-        <UpdateSourceSelect update={update} index={index} updateJq={updateJq} onChange={onChange} />
+        <UpdateSourceSelect
+          update={update}
+          resolved={resolved}
+          index={index}
+          updateJq={updateJq}
+          onChange={(next) => {
+            setMappingRows(null);
+            onChange(next);
+          }}
+        />
         {writes !== null ? <Badge variant="neutral">{`writes: ${writes}`}</Badge> : null}
         <Button
           ref={removeRef}
@@ -255,9 +270,8 @@ function UpdateRowEditor({
         />
       ) : (
         <TemplatedTextField
-          // Remount on a template or `on` change so the mapping rebuilds from the newly
-          // mapped input (and re-seeds its shown default) instead of stale rows.
-          key={`${resolved?.ref ?? '__none__'}:${update.on}`}
+          // The field seeds its text once, so another program's adapter needs a field anew.
+          key={resolved === undefined ? '__none__' : `${resolved.template}.${resolved.name}`}
           label="Adapter"
           value={update.adapter}
           templates={templates?.templates}
@@ -271,7 +285,8 @@ function UpdateRowEditor({
             onChange({ ...update, adapter: next });
           }}
           renderInline={({ value: inlineValue, onChange: onInline }) => (
-            <AdapterMapping
+            <HeldAdapterMapping
+              holder={{ held: mappingRows, onHold: setMappingRows }}
               declaredInput={resolved?.params ?? []}
               platformInput={onOutcome ? [OUTCOME_STATUS] : undefined}
               value={inlineValue}

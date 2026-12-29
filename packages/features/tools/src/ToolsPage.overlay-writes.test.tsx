@@ -16,7 +16,7 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
+import { fullProjection, renderWithProviders, type StubApiClient, tagRow } from './test-utils';
 import { ToolsPage } from './ToolsPage';
 
 afterEach(() => {
@@ -41,7 +41,7 @@ const FILED_OVERLAY: ToolMetaOverlay = {
 function client(over: StubApiClient = {}): StubApiClient {
   return {
     listTools: vi.fn().mockResolvedValue(['echo']),
-    listToolTags: vi.fn().mockResolvedValue([]),
+    listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
     listToolMeta: vi.fn().mockResolvedValue(FILED_OVERLAY),
     upsertToolMeta: vi.fn().mockResolvedValue({}),
     ...over,

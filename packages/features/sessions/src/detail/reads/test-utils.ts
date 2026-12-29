@@ -1,11 +1,6 @@
 /** The records the detail's reads answer. */
-import type {
-  AgentKindListing,
-  ConnectionView,
-  SandboxInfo,
-  schemas,
-  SessionDetail,
-} from '@tai42/api-client';
+import type { AgentKindListing, ConnectionView, schemas, SessionDetail } from '@tai42/api-client';
+import { connectionView } from '@tai42/test-support';
 
 import { makeSession } from '../../test-utils';
 
@@ -42,25 +37,11 @@ export function kindListing(connector: string | null = SIGN_IN_CONNECTOR): Agent
 
 /** A connection of the sign-in connector, the caller's own unless a field says otherwise. */
 export function signInConnection(overrides: Partial<ConnectionView> = {}): ConnectionView {
-  return {
-    connection_id: 'conn-1',
+  return connectionView({
     connector_id: SIGN_IN_CONNECTOR,
-    owner: 'u-test',
-    way: 'oauth',
-    kind: 'oauth',
-    visibility: 'private',
-    state: 'connected',
-    state_text: null,
-    holds_slot: true,
-    vendor_revocation: null,
-    account_identity: 'alice@acme.example',
-    enabled_sub_services: [],
-    granted_scopes: [],
-    scopes_wanted: [],
-    unreachable_sub_services: [],
-    created_at: '2026-12-01T00:00:00Z',
+    connector_display_name: 'Acme Account',
     ...overrides,
-  };
+  });
 }
 
 export const connectionListing = (...items: ConnectionView[]) => ({
@@ -68,16 +49,3 @@ export const connectionListing = (...items: ConnectionView[]) => ({
   total: items.length,
   unhealthy: 0,
 });
-
-export function sandboxInfo(allowList = false): SandboxInfo {
-  return {
-    present: true,
-    provider: 'local',
-    module: null,
-    sessions: 0,
-    policy: { egress: 'egress', isolation: 'container', scrub_transcript: true, durable: false },
-    tiers_enforced: ['none', 'internal', 'egress'],
-    egress_allow_list: allowList,
-    prepared_environments: 0,
-  };
-}

@@ -33,7 +33,7 @@ describe('ThreadMode', () => {
     renderMode({
       getConversationThreadMode: vi
         .fn()
-        .mockResolvedValueOnce({ mode: 'agent', source: 'route' })
+        .mockResolvedValueOnce({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' })
         .mockRejectedValue(new ApiError('mode down', 502)),
     });
     expect(
@@ -47,7 +47,9 @@ describe('ThreadMode', () => {
   });
 
   it('reads the mode on mount and checks the box for the agent mode', async () => {
-    const getConversationThreadMode = vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' });
+    const getConversationThreadMode = vi
+      .fn()
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' });
     renderMode({ getConversationThreadMode });
 
     const box = await screen.findByRole('checkbox', { name: 'Agent replies automatically' });
@@ -62,11 +64,23 @@ describe('ThreadMode', () => {
   it('leaves the box unchecked for the manual mode', async () => {
     const getConversationThreadMode = vi
       .fn()
-      .mockResolvedValue({ mode: 'manual', source: 'thread' });
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'manual', source: 'thread' });
     renderMode({ getConversationThreadMode });
 
     const box = await screen.findByRole('checkbox', { name: 'Agent replies automatically' });
     expect(box).not.toBeChecked();
+    expect(screen.getByText('New messages wait for a human reply.')).toBeInTheDocument();
+  });
+
+  it("shows the hold of the conversation the thread stands for, under that conversation's id", async () => {
+    renderMode({
+      getConversationThreadMode: vi
+        .fn()
+        .mockResolvedValue({ thread_id: 'person-1', mode: 'manual', source: 'thread' }),
+    });
+    expect(
+      await screen.findByRole('checkbox', { name: 'Agent replies automatically' }),
+    ).not.toBeChecked();
     expect(screen.getByText('New messages wait for a human reply.')).toBeInTheDocument();
   });
 
@@ -80,8 +94,10 @@ describe('ThreadMode', () => {
     const user = userEvent.setup();
     const setConversationThreadMode = vi
       .fn()
-      .mockResolvedValue({ mode: 'manual', source: 'thread' });
-    const getConversationThreadMode = vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' });
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'manual', source: 'thread' });
+    const getConversationThreadMode = vi
+      .fn()
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' });
     const { queryClient } = renderMode({ getConversationThreadMode, setConversationThreadMode });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -100,10 +116,10 @@ describe('ThreadMode', () => {
     const user = userEvent.setup();
     const setConversationThreadMode = vi
       .fn()
-      .mockResolvedValue({ mode: 'agent', source: 'thread' });
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'thread' });
     const getConversationThreadMode = vi
       .fn()
-      .mockResolvedValue({ mode: 'manual', source: 'thread' });
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'manual', source: 'thread' });
     renderMode({ getConversationThreadMode, setConversationThreadMode });
 
     await user.click(await screen.findByRole('checkbox', { name: 'Agent replies automatically' }));
@@ -117,7 +133,7 @@ describe('ThreadMode', () => {
     const getConversationThreadMode = vi
       .fn()
       .mockRejectedValueOnce(new ApiError('mode read boom', 500))
-      .mockResolvedValue({ mode: 'agent', source: 'route' });
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' });
     renderMode({ getConversationThreadMode });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('mode read boom');
@@ -130,7 +146,9 @@ describe('ThreadMode', () => {
   it('surfaces a flip failure loudly without hiding the control', async () => {
     const user = userEvent.setup();
     const setConversationThreadMode = vi.fn().mockRejectedValue(new ApiError('flip denied', 403));
-    const getConversationThreadMode = vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' });
+    const getConversationThreadMode = vi
+      .fn()
+      .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' });
     renderMode({ getConversationThreadMode, setConversationThreadMode });
 
     await user.click(await screen.findByRole('checkbox', { name: 'Agent replies automatically' }));
@@ -147,7 +165,9 @@ describe('ThreadMode', () => {
       const flip = deferred<Awaited<ReturnType<ApiClient['setConversationThreadMode']>>>();
       const setConversationThreadMode = vi.fn(() => flip.promise);
       renderMode({
-        getConversationThreadMode: vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' }),
+        getConversationThreadMode: vi
+          .fn()
+          .mockResolvedValue({ thread_id: 'svc-chat/u1', mode: 'agent', source: 'route' }),
         setConversationThreadMode,
       });
       const box = await screen.findByRole('checkbox', { name: 'Agent replies automatically' });
@@ -162,7 +182,8 @@ describe('ThreadMode', () => {
       expect(setConversationThreadMode).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        if (end === 'lands') flip.resolve({ mode: 'manual', source: 'thread' });
+        if (end === 'lands')
+          flip.resolve({ thread_id: 'svc-chat/u1', mode: 'manual', source: 'thread' });
         else flip.reject(new ApiError('flip denied', 403));
         await flip.promise.catch(() => undefined);
       });

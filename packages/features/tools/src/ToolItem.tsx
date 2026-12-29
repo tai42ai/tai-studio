@@ -1,7 +1,7 @@
 /**
  * One tool row: its display label as an `AppLink` setting `?tool=` (preserving the
  * active `?tags=` and `?q=`), the real name shown secondary+mono when a display name
- * overrides it, and — for writers — an Edit affordance opening the overlay dialog.
+ * overrides it, and — for who may edit the tool — an Edit affordance opening the overlay dialog.
  */
 import { AppLink, Button } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -17,7 +17,7 @@ export interface ToolItemProps {
   readonly selected: boolean;
   readonly preserveTags: readonly string[];
   readonly preserveQuery: string | undefined;
-  readonly canWrite: boolean;
+  readonly canEdit: boolean;
   readonly onEdit: (view: ToolView) => void;
 }
 
@@ -36,7 +36,7 @@ export function ToolItem({
   selected,
   preserveTags,
   preserveQuery,
-  canWrite,
+  canEdit,
   onEdit,
 }: ToolItemProps): ReactNode {
   return (
@@ -56,7 +56,7 @@ export function ToolItem({
         {view.hasCustomName ? <span className="tai-muted tai-mono">{view.name}</span> : null}
       </AppLink>
       <ToolBadges badges={view.badges} />
-      {canWrite ? (
+      {canEdit ? (
         <>
           <div style={spacerStyle} />
           <Button

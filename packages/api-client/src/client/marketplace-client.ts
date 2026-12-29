@@ -1,4 +1,4 @@
-/** Marketplace search, address look-up, install, update, vendor-app and advisory sub-client. */
+/** Marketplace search, install, update and advisory sub-client. */
 import type { z } from 'zod';
 
 import { apiRoutes, buildPath } from '../generated/api-routes';
@@ -7,7 +7,6 @@ import type {
   marketplaceInstallPreviewRequest,
   marketplaceUninstall,
   marketplaceUpdate,
-  vendorAppRequest,
 } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
@@ -33,7 +32,7 @@ export interface MarketplaceSearchQuery {
   readonly page_size?: number;
 }
 
-/** The install's body: a plugin by its `ref` (`namespace/name`), or an MCP server by its `address`. */
+/** The install's body: a plugin by its `ref` (`namespace/name`). */
 export type MarketplaceInstallBody = z.input<typeof marketplaceInstall>;
 
 /** The install preview's body. */
@@ -44,65 +43,6 @@ export type MarketplaceUpdateBody = z.input<typeof marketplaceUpdate>;
 
 /** The uninstall's body. */
 export type MarketplaceUninstallBody = z.input<typeof marketplaceUninstall>;
-
-/** The vendor app's body; its `client_secret` is never read back. */
-export type VendorAppBody = z.input<typeof vendorAppRequest>;
-
-/** The deployment's own registration at the vendor, for a connector an installed item ships. */
-function vendorAppMethods({ req }: Transport) {
-  const vendorAppPath = (
-    route:
-      | typeof apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app
-      | typeof apiRoutes.put_api_marketplace_items_item_connectors_connector_vendor_app
-      | typeof apiRoutes.delete_api_marketplace_items_item_connectors_connector_vendor_app
-      | typeof apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app_discovery,
-    item: string,
-    connector: string,
-  ) => buildPath(route.path, { item, connector });
-  return {
-    getVendorApp: (item: string, connector: string, signal?: AbortSignal) =>
-      req(
-        vendorAppPath(
-          apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app,
-          item,
-          connector,
-        ),
-        s.vendorApp,
-        { signal },
-      ),
-    setVendorApp: (item: string, connector: string, body: VendorAppBody) =>
-      req(
-        vendorAppPath(
-          apiRoutes.put_api_marketplace_items_item_connectors_connector_vendor_app,
-          item,
-          connector,
-        ),
-        s.vendorApp,
-        { method: 'PUT', body },
-      ),
-    // Answers the vendor app it removed.
-    deleteVendorApp: (item: string, connector: string) =>
-      req(
-        vendorAppPath(
-          apiRoutes.delete_api_marketplace_items_item_connectors_connector_vendor_app,
-          item,
-          connector,
-        ),
-        s.vendorApp,
-        { method: 'DELETE' },
-      ),
-    getVendorAppDiscovery: (item: string, connector: string, signal?: AbortSignal) =>
-      req(
-        vendorAppPath(
-          apiRoutes.get_api_marketplace_items_item_connectors_connector_vendor_app_discovery,
-          item,
-          connector,
-        ),
-        s.vendorAppDiscovery,
-        { signal },
-      ),
-  };
-}
 
 export function marketplaceClient(t: Transport) {
   const { req } = t;
@@ -138,13 +78,6 @@ export function marketplaceClient(t: Transport) {
       req(apiRoutes.get_api_marketplace_kinds.path, s.marketplaceKinds, { signal }),
     listInstalledMarketplacePlugins: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_marketplace_installed.path, s.marketplaceInstalled, { signal }),
-    // Looks an MCP server up by its address before any install; persists nothing.
-    lookUpMarketplaceAddress: (address: string, signal?: AbortSignal) =>
-      req(apiRoutes.post_api_marketplace_discover.path, s.discoveredServer, {
-        method: 'POST',
-        body: { address },
-        signal,
-      }),
     // Preview resolves the spec and computes routes/collisions/public rows with
     // NO side effects, so the install dialog can show absolute paths, block on a
     // collision, and surface the public routes before the operator commits.
@@ -177,6 +110,5 @@ export function marketplaceClient(t: Transport) {
       }),
     getMarketplaceAdvisories: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_marketplace_advisories.path, s.marketplaceAdvisories, { signal }),
-    ...vendorAppMethods(t),
   };
 }

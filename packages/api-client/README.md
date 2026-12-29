@@ -15,6 +15,8 @@ pnpm add @tai42/api-client
 
 ## Usage
 
+The package is a browser library, for code built with a bundler.
+
 ```ts
 import { createApiClient } from '@tai42/api-client';
 

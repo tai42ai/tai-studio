@@ -27,6 +27,7 @@ import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../f
 import { useApi } from '../hooks/useApi';
 import { useOpenDialog } from '../hooks/useOpenDialog';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
+import { isInputMethodKey } from '../input-method';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
 import { Field } from './field';
@@ -182,7 +183,7 @@ function RenameFolderDialog({
             setName(event.target.value);
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && !blocked) {
+            if (event.key === 'Enter' && !blocked && !isInputMethodKey(event.nativeEvent)) {
               event.preventDefault();
               rename.run();
             }

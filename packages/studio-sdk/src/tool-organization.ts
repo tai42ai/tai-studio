@@ -30,5 +30,6 @@ export type { ToolMetaWriteAccess } from './components/tool-meta-access';
 export {
   ToolMetaWriteError,
   useReportToolMetaRefusal,
+  useToolEditAccess,
   useToolMetaWriteAccess,
 } from './components/tool-meta-access';

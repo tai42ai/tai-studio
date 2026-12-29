@@ -382,6 +382,31 @@ describe('PresetDetail', () => {
     ).toBeInTheDocument();
   });
 
+  it('draws a dash for a display name and tags an active preset lacks, and neither on a conflicted one', async () => {
+    const shown = (conflicted: boolean) =>
+      renderWithProviders(
+        <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+        {
+          projection: fullProjection(),
+          client: {
+            getPreset: vi.fn().mockResolvedValue({ ...detail, conflicted }),
+            listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+            listPresetVersions: vi.fn().mockResolvedValue(versions),
+          },
+        },
+      );
+
+    const active = shown(false);
+    expect((await screen.findByText('Display name')).nextElementSibling).toHaveTextContent(/^—$/);
+    expect(screen.getByText('Tags').nextElementSibling).toHaveTextContent(/^—$/);
+    active.unmount();
+
+    shown(true);
+    expect(await screen.findByText('Base tool')).toBeInTheDocument();
+    expect(screen.queryByText('Display name')).toBeNull();
+    expect(screen.queryByText('Tags')).toBeNull();
+  });
+
   it('offers Rename on a normal record and withholds it on a conflicted one', async () => {
     const client: StubApiClient = {
       getPreset: vi.fn().mockResolvedValue(detail),
@@ -412,7 +437,7 @@ describe('PresetDetail', () => {
       },
     );
     await screen.findByText(/not\s+registered/i);
-    // A conflicted record is delete-only — no Rename affordance, exactly like Versions.
+    // No name was taken from it, so no rename ends its conflict.
     expect(screen.queryByRole('button', { name: 'Rename preset paris_weather' })).toBeNull();
   });
 

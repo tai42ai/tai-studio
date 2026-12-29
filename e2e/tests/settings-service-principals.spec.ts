@@ -243,24 +243,30 @@ test.describe('Service principals', { tag: needs('kind:identity') }, () => {
     await expect(panel.getByRole('row', { name: /Robot/ }).getByText('editor')).toBeVisible();
   });
 
-  test('Remove… asks once with its line, and the row is gone', async ({ page }) => {
+  test('Remove… asks what becomes of what it owns, sends the choice, and the row is gone', async ({
+    page,
+  }) => {
     const listing = withRobot();
+    await stubRead(page, `${ROBOT_PATH}/end`, {
+      data: {
+        owns: [{ kind: 'presets', noun: 'presets', names: ['daily'] }],
+        used_by_others: [],
+      },
+    });
     await serveWrite(page, 'DELETE', (path) => path === ROBOT_PATH, {
       data: { user_id: 'svc-robot', deleted: true },
     });
     const panel = await openTab(page, listing);
     await chooseAct(page, panel, 'Robot', 'Remove…');
-    const dialog = page.getByRole('dialog', { name: 'Remove Robot' });
-    await expect(
-      dialog.getByText(
-        'This cannot be undone. Every API key of Robot is revoked, open sessions stop, personal connections are revoked, and shared connections and team things pass to you.',
-      ),
-    ).toBeVisible();
+    const dialog = page.getByRole('dialog', { name: 'Remove Robot?' });
+    await expect(dialog.getByText('Owns 1 presets')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await dialog.getByRole('radio', { name: 'Keep them as mine' }).check();
     const sent = nextRequest(page, 'DELETE', (path) => path === ROBOT_PATH);
     listing.rows = [service('svc-zed', 'Zed', { disabled: true, role: null }), PERSON, DEPLOYMENT];
     await dialog.getByRole('button', { name: 'Remove' }).click();
 
-    await sent;
+    expect(bodyOf(await sent)).toEqual({ owned: 'keep' });
     // The open dialog hides the table from role queries, so its other row is read first.
     await expect(panel.getByRole('rowheader', { name: 'Zed' })).toBeVisible();
     await expect(panel.getByRole('rowheader', { name: 'Robot' })).toHaveCount(0);

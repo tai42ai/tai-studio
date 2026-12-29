@@ -5,10 +5,15 @@ import { statesCatalogFromList, templatesCatalogFromList } from './build-catalog
 import { stateBindingEditorData, stateBindingRefreshReads } from './editor-data';
 import { templatedTextCatalog } from './templated-text-catalog';
 
-const states = [{ name: 'counters' }, { name: 'notes' }] as unknown as StateListItem[];
+const states = [
+  { name: 'counters', owner: 'ann' },
+  { name: 'notes', owner: 'bo' },
+] as unknown as StateListItem[];
 const stateTemplates = [
   { name: 'tally', description: '', template_jq: null },
 ] as unknown as StateTemplateListItem[];
+
+const tallyAttached = { status: 'ready', templates: [{ name: 'tally', templateJq: [] }] };
 
 const settled = { isPending: false, isError: false, isLoadingError: false, error: null };
 const pending = {
@@ -63,13 +68,13 @@ describe('stateBindingEditorData', () => {
     const data = stateBindingEditorData(
       args({
         boundStates: ['counters'],
-        stateAttachments: [{ data: [{ template: 'tally' }], ...settled }],
+        stateAttachments: [{ data: [{ template: 'tally', attached: null }], ...settled }],
       }),
     );
 
     expect(data.statesCatalog).toEqual([
-      { name: 'counters', attachments: { status: 'ready', templates: ['tally'] } },
-      { name: 'notes' },
+      { name: 'counters', owner: 'ann', attachments: tallyAttached },
+      { name: 'notes', owner: 'bo' },
     ]);
   });
 
@@ -82,8 +87,8 @@ describe('stateBindingEditorData', () => {
     );
 
     expect(data.statesCatalog).toEqual([
-      { name: 'counters', attachments: { status: 'loading' } },
-      { name: 'notes', attachments: { status: 'error', message: 'attachments down' } },
+      { name: 'counters', owner: 'ann', attachments: { status: 'loading' } },
+      { name: 'notes', owner: 'bo', attachments: { status: 'error', message: 'attachments down' } },
     ]);
   });
 
@@ -91,13 +96,16 @@ describe('stateBindingEditorData', () => {
     const data = stateBindingEditorData(
       args({
         boundStates: ['counters'],
-        stateAttachments: [{ data: [{ template: 'tally' }], ...settled, error: new Error('down') }],
+        stateAttachments: [
+          { data: [{ template: 'tally', attached: null }], ...settled, error: new Error('down') },
+        ],
       }),
     );
 
     expect(data.statesCatalog[0]).toEqual({
       name: 'counters',
-      attachments: { status: 'ready', templates: ['tally'] },
+      owner: 'ann',
+      attachments: tallyAttached,
     });
   });
 

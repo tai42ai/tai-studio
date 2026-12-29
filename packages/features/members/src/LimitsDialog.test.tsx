@@ -1,7 +1,7 @@
 import { type ApiClient, ApiError, type PersonLimits } from '@tai42/api-client';
 import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -14,28 +14,25 @@ const LIMITS: PersonLimits = {
     max_open_sessions: null,
     max_agents: 30,
     max_lifetime_seconds: null,
-    idle_shutdown_seconds: null,
     network_reach: null,
     environment_reach: null,
-    disk_class: null,
+    share_with_everyone: null,
   },
   defaults: {
     max_open_sessions: 5,
     max_agents: 20,
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: null,
+    share_with_everyone: true,
   },
   effective: {
     max_open_sessions: 5,
     max_agents: 30,
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: null,
+    share_with_everyone: true,
   },
 };
 
@@ -69,14 +66,14 @@ describe('LimitsDialog', () => {
     });
     const dialog = await screen.findByRole('dialog', { name: 'Limits for alice@example.com' });
     const user = userEvent.setup();
-    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Idle shutdown' }), '15');
+    await user.type(await within(dialog).findByRole('spinbutton', { name: 'Open sessions' }), '8');
     refocusWindow();
     expect(
       await within(dialog).findByText(
         'Could not refresh limits for alice@example.com: limits down',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('spinbutton', { name: 'Idle shutdown' })).toHaveValue(15);
+    expect(within(dialog).getByRole('spinbutton', { name: 'Open sessions' })).toHaveValue(8);
   });
 
   it('shows each default as its placeholder and the override as its value', async () => {
@@ -103,50 +100,74 @@ describe('LimitsDialog', () => {
     const user = userEvent.setup();
     const dialog = await screen.findByRole('dialog');
     await user.click(await within(dialog).findByRole('button', { name: 'Use default Agents' }));
-    await user.type(within(dialog).getByRole('spinbutton', { name: 'Idle shutdown' }), '15');
+    await user.type(within(dialog).getByRole('spinbutton', { name: 'Open sessions' }), '8');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledTimes(1);
     });
     expect(client.setLimits).toHaveBeenCalledWith('m-1', {
+      max_open_sessions: 8,
       max_agents: null,
-      idle_shutdown_seconds: 900,
     });
-  });
-
-  it('shows a refused save under the two rows its text names', async () => {
-    const refusal = 'idle_shutdown_seconds cannot exceed max_lifetime_seconds';
-    const { onSaved } = renderDialog({
-      setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)),
-    });
-    const user = userEvent.setup();
-    const dialog = await screen.findByRole('dialog');
-    await user.type(
-      await within(dialog).findByRole('spinbutton', { name: 'Idle shutdown' }),
-      '9999',
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(within(dialog).getAllByText(refusal)).toHaveLength(2);
-    });
-    expect(
-      within(dialog).getByRole('group', { name: 'Idle shutdown' }),
-    ).toHaveAccessibleDescription(refusal);
-    expect(onSaved).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['spinbutton', 'Agents', 30, 304],
-    ['spinbutton', 'Longest session days', null, 4],
-    ['spinbutton', 'Longest session hours', null, 4],
-    ['textbox', 'Disk class', '', '4'],
+    ['Agents', 'Agents', 'max_agents'],
+    ['Open sessions', 'Open sessions', 'max_open_sessions'],
+    ['Longest session days', 'Longest session', 'max_lifetime_seconds'],
+    ['Longest session hours', 'Longest session', 'max_lifetime_seconds'],
   ])(
-    'keeps the focus in the %s "%s" while Enter saves, takes no typing until a refusal',
-    async (role, name, held, typed) => {
+    'empties a text that is no number in "%s" with its Use default, and saves the default',
+    async (name, row, member) => {
+      const { client } = renderDialog();
+      const user = userEvent.setup();
+      const box = await screen.findByRole('spinbutton', { name });
+      // A browser reads a text that is no number as empty, and tells it so.
+      Object.defineProperty(box, 'validity', { configurable: true, value: { badInput: true } });
+      fireEvent.input(box, { target: { value: '' } });
+      fireEvent.blur(box);
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+      const useDefault = screen.getByRole('button', { name: `Use default ${row}` });
+      await user.click(useDefault);
+      expect(useDefault).toHaveFocus();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      const emptied = screen.getByRole<HTMLInputElement>('spinbutton', { name });
+      expect(emptied).toHaveValue(null);
+      expect(emptied.validity.badInput).toBe(false);
+      const save = screen.getByRole('button', { name: 'Save' });
+      expect(save).not.toHaveAttribute('aria-disabled', 'true');
+      await user.click(save);
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', { [member]: null });
+    },
+  );
+
+  it('sends nothing while a limit is no number, and says so at its field', async () => {
+    const { client } = renderDialog();
+    const user = userEvent.setup();
+    const agents = await screen.findByRole('spinbutton', { name: 'Agents' });
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(agents, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(agents, { target: { value: '' } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(agents);
+    await user.keyboard('{Enter}');
+    expect(agents).toHaveAccessibleDescription(/Enter a number$/);
+    await user.click(save);
+    expect(client.setLimits).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Agents', 30, 304],
+    ['Longest session days', null, 4],
+    ['Longest session hours', null, 4],
+  ])(
+    'keeps the focus in "%s" while Enter saves, takes no typing until a refusal',
+    async (name, held, typed) => {
       const answer = deferred<PersonLimits>();
       const { client } = renderDialog({ setLimits: vi.fn(() => answer.promise) });
       const user = userEvent.setup();
-      const field = await screen.findByRole(role, { name });
+      const field = await screen.findByRole('spinbutton', { name });
       await user.click(field);
       await user.keyboard('{Enter}');
       expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
@@ -181,24 +202,21 @@ describe('LimitsDialog', () => {
     expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
     expect(useDefault).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(agents).toHaveValue(null);
+    expect(screen.getByRole('spinbutton', { name: 'Agents' })).toHaveValue(null);
   });
 
-  it('drafts a stored limit of no whole minutes or hours into inputs whose step takes it', async () => {
+  it('drafts a stored lifetime of no whole hours into an input whose step takes it', async () => {
     renderDialog({
       getLimits: vi.fn().mockResolvedValue({
         ...LIMITS,
-        override: { ...LIMITS.override, idle_shutdown_seconds: 90, max_lifetime_seconds: 5400 },
+        override: { ...LIMITS.override, max_lifetime_seconds: 5400 },
       }),
     });
     const dialog = await screen.findByRole('dialog');
-    const idle = await within(dialog).findByRole('spinbutton', { name: 'Idle shutdown' });
-    expect(idle).toHaveValue(1.5);
-    expect(idle).toHaveAttribute('step', 'any');
-    expect(idle).not.toBeInvalid();
-    const hours = within(dialog).getByRole('spinbutton', { name: 'Longest session hours' });
+    const hours = await within(dialog).findByRole('spinbutton', { name: 'Longest session hours' });
     expect(hours).toHaveValue(1.5);
     expect(hours).toHaveAttribute('step', 'any');
+    expect(hours).not.toBeInvalid();
   });
 
   it('shows a refusal that names no row once, under the rows', async () => {
@@ -248,6 +266,70 @@ describe('LimitsDialog', () => {
     });
   });
 
+  it('shows the default days only while no hours are typed', async () => {
+    renderDialog();
+    const user = userEvent.setup();
+    const days = await screen.findByRole('spinbutton', { name: 'Longest session days' });
+    const hours = screen.getByRole('spinbutton', { name: 'Longest session hours' });
+    expect(days).toHaveAttribute('placeholder', 'Default: 1 day');
+    await user.type(hours, '3');
+    expect(days).not.toHaveAttribute('placeholder');
+    await user.clear(hours);
+    expect(days).toHaveAttribute('placeholder', 'Default: 1 day');
+  });
+
+  it("shows a colleague's change to an untouched row, and saves the edited row alone", async () => {
+    const { client } = renderDialog({
+      getLimits: vi
+        .fn()
+        .mockResolvedValueOnce(LIMITS)
+        .mockResolvedValue({
+          ...LIMITS,
+          override: { ...LIMITS.override, max_agents: 7, network_reach: 'tools-only' },
+        }),
+    });
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('spinbutton', { name: 'Open sessions' }), '8');
+    refocusWindow();
+    await waitFor(() => {
+      expect(screen.getByRole('spinbutton', { name: 'Agents' })).toHaveValue(7);
+    });
+    expect(screen.getByRole('combobox', { name: 'Network' })).toHaveTextContent(
+      'Platform tools only',
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Open sessions' })).toHaveValue(8);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', { max_open_sessions: 8 });
+    });
+  });
+
+  it('reads the limits again after a save that answered an error, and saves the old value back', async () => {
+    const { client } = renderDialog({
+      getLimits: vi
+        .fn()
+        .mockResolvedValueOnce(LIMITS)
+        .mockResolvedValue({ ...LIMITS, override: { ...LIMITS.override, max_agents: 7 } }),
+      setLimits: vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError('the answer was lost', 502))
+        .mockResolvedValue(LIMITS),
+    });
+    const user = userEvent.setup();
+    const agents = await screen.findByRole('spinbutton', { name: 'Agents' });
+    await user.clear(agents);
+    await user.type(agents, '7{Enter}');
+    expect(await screen.findByText('the answer was lost')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(client.getLimits).toHaveBeenCalledTimes(2);
+    });
+    await user.clear(agents);
+    await user.type(agents, '30{Enter}');
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenLastCalledWith('m-1', { max_agents: 30 });
+    });
+  });
+
   it('clears a stored longest session and network reach with their Use default', async () => {
     const { client } = renderDialog({
       getLimits: vi.fn().mockResolvedValue({
@@ -273,7 +355,7 @@ describe('LimitsDialog', () => {
     });
   });
 
-  it('shows the environment reach and the disk class defaults as their placeholders', async () => {
+  it('shows the environment reach default as its placeholder', async () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByRole('combobox', { name: 'Environment' })).toHaveTextContent(
@@ -284,71 +366,27 @@ describe('LimitsDialog', () => {
         "Base image only: agents this person saves or opens from now on run their kind's base image as it is, with no packages and no image of their own",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
-      'placeholder',
-      "Default: the provider's own",
-    );
-    expect(
-      within(dialog).getByText(
-        "The provider's class for the saved disks of sessions this person opens from now on; a class the installed provider does not offer refuses those sessions at their open",
-      ),
-    ).toBeInTheDocument();
   });
 
-  it("shows the deployment's disk class as the row's placeholder where it names one", async () => {
-    renderDialog({
-      getLimits: vi.fn().mockResolvedValue({
-        ...LIMITS,
-        defaults: { ...LIMITS.defaults, disk_class: 'standard-disk' },
-      }),
-    });
-    const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
-      'placeholder',
-      'Default: standard-disk',
-    );
-  });
-
-  it('saves a picked environment reach and a typed disk class, trimmed, alone', async () => {
+  it('saves a picked environment reach alone', async () => {
     const { client } = renderDialog();
     const user = userEvent.setup();
     const dialog = await screen.findByRole('dialog');
     await user.click(await within(dialog).findByRole('combobox', { name: 'Environment' }));
     await user.click(await screen.findByRole('option', { name: 'Base image only' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Disk class' }), '  fast-disk ');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(client.setLimits).toHaveBeenCalledWith('m-1', {
         environment_reach: 'base',
-        disk_class: 'fast-disk',
       });
     });
   });
 
-  it('sends a blanked disk class as null', async () => {
+  it('clears a stored environment reach with its Use default', async () => {
     const { client } = renderDialog({
       getLimits: vi.fn().mockResolvedValue({
         ...LIMITS,
-        override: { ...LIMITS.override, disk_class: 'fast-disk' },
-      }),
-    });
-    const user = userEvent.setup();
-    const dialog = await screen.findByRole('dialog');
-    const disk = await within(dialog).findByRole('textbox', { name: 'Disk class' });
-    expect(disk).toHaveValue('fast-disk');
-    await user.clear(disk);
-    await user.type(disk, '   ');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await waitFor(() => {
-      expect(client.setLimits).toHaveBeenCalledWith('m-1', { disk_class: null });
-    });
-  });
-
-  it('clears a stored environment reach and disk class with their Use default', async () => {
-    const { client } = renderDialog({
-      getLimits: vi.fn().mockResolvedValue({
-        ...LIMITS,
-        override: { ...LIMITS.override, environment_reach: 'base', disk_class: 'fast-disk' },
+        override: { ...LIMITS.override, environment_reach: 'base' },
       }),
     });
     const user = userEvent.setup();
@@ -356,8 +394,6 @@ describe('LimitsDialog', () => {
     await user.click(
       await within(dialog).findByRole('button', { name: 'Use default Environment' }),
     );
-    await user.click(within(dialog).getByRole('button', { name: 'Use default Disk class' }));
-    expect(within(dialog).getByRole('textbox', { name: 'Disk class' })).toHaveValue('');
     expect(within(dialog).getByRole('combobox', { name: 'Environment' })).toHaveTextContent(
       'Default: Packages and images',
     );
@@ -365,16 +401,17 @@ describe('LimitsDialog', () => {
     await waitFor(() => {
       expect(client.setLimits).toHaveBeenCalledWith('m-1', {
         environment_reach: null,
-        disk_class: null,
       });
     });
   });
 
   it.each([
+    ['Agents', 'max_agents must be a positive integer'],
     ['Environment', 'environment_reach must be base or custom'],
-    ['Disk class', 'disk_class must be a non-empty string'],
   ])('shows a refusal naming its member under the %s row', async (row, refusal) => {
-    renderDialog({ setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)) });
+    const { onSaved } = renderDialog({
+      setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)),
+    });
     const user = userEvent.setup();
     const dialog = await screen.findByRole('dialog');
     await user.type(await within(dialog).findByRole('spinbutton', { name: 'Agents' }), '1');
@@ -385,6 +422,42 @@ describe('LimitsDialog', () => {
     expect(within(dialog).getByRole('group', { name: row })).toHaveAccessibleDescription(
       expect.stringContaining(refusal),
     );
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('shows sharing with everyone on by default, and saves it turned off alone', async () => {
+    const { client } = renderDialog();
+    const user = userEvent.setup();
+    const dialog = await screen.findByRole('dialog');
+    const share = await within(dialog).findByRole('checkbox', { name: 'Share with everyone' });
+    expect(share).toBeChecked();
+    const row = within(dialog).getByRole('group', { name: 'Share with everyone' });
+    expect(within(row).getByText('Default: on')).toBeInTheDocument();
+    await user.click(share);
+    expect(share).not.toBeChecked();
+    expect(within(row).queryByText('Default: on')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', { share_with_everyone: false });
+    });
+  });
+
+  it('clears a stored share switch with its Use default', async () => {
+    const { client } = renderDialog({
+      getLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: { ...LIMITS.override, share_with_everyone: false },
+      }),
+    });
+    const user = userEvent.setup();
+    const share = await screen.findByRole('checkbox', { name: 'Share with everyone' });
+    expect(share).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Use default Share with everyone' }));
+    expect(share).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', { share_with_everyone: null });
+    });
   });
 
   it('closes on Escape without saving', async () => {
@@ -395,35 +468,33 @@ describe('LimitsDialog', () => {
     expect(client.setLimits).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['spinbutton', 'Agents'],
-    ['spinbutton', 'Longest session days'],
-    ['spinbutton', 'Longest session hours'],
-    ['textbox', 'Disk class'],
-  ])('keeps the focus in the %s "%s" while Enter saves, and saves once', async (role, name) => {
-    const save = deferred<never>();
-    const setLimits = vi.fn(() => save.promise);
-    renderDialog({ setLimits });
-    const user = userEvent.setup();
-    const dialog = await screen.findByRole('dialog');
-    const field = await within(dialog).findByRole(role, { name });
-    await user.clear(field);
-    await user.type(field, '7{Enter}');
-    expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeVisible();
+  it.each(['Agents', 'Longest session days', 'Longest session hours'])(
+    'keeps the focus in "%s" while Enter saves, and saves once',
+    async (name) => {
+      const save = deferred<never>();
+      const setLimits = vi.fn(() => save.promise);
+      renderDialog({ setLimits });
+      const user = userEvent.setup();
+      const dialog = await screen.findByRole('dialog');
+      const field = await within(dialog).findByRole('spinbutton', { name });
+      await user.clear(field);
+      await user.type(field, '7{Enter}');
+      expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeVisible();
 
-    expect(field).not.toHaveAttribute('disabled');
-    expect(field).toHaveAttribute('readonly');
-    expect(field).toHaveFocus();
-    await user.keyboard('8{Enter}');
-    expect(field).toHaveDisplayValue('7');
-    expect(setLimits).toHaveBeenCalledTimes(1);
+      expect(field).not.toHaveAttribute('disabled');
+      expect(field).toHaveAttribute('readonly');
+      expect(field).toHaveFocus();
+      await user.keyboard('8{Enter}');
+      expect(field).toHaveDisplayValue('7');
+      expect(setLimits).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
-      save.reject(new ApiError('limits refused', 400));
-      await save.promise.catch(() => undefined);
-    });
-    expect(await within(dialog).findByText('limits refused')).toBeInTheDocument();
-    expect(field).not.toHaveAttribute('readonly');
-    expect(field).toHaveFocus();
-  });
+      await act(async () => {
+        save.reject(new ApiError('limits refused', 400));
+        await save.promise.catch(() => undefined);
+      });
+      expect(await within(dialog).findByText('limits refused')).toBeInTheDocument();
+      expect(field).not.toHaveAttribute('readonly');
+      expect(field).toHaveFocus();
+    },
+  );
 });

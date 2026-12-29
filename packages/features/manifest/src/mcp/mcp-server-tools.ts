@@ -15,7 +15,7 @@
  * text changes. A save invalidates the `mcp-status` key prefix, which this read shares,
  * so a saved edit re-reads it.
  */
-import type { ApiClient } from '@tai42/api-client';
+import type { ApiClient, McpAdvertisedTools, McpToolFilter } from '@tai42/api-client';
 import {
   mcpAdvertisedToolsKey,
   mcpListingRefusalOf,
@@ -35,7 +35,11 @@ export interface McpStatusRead {
   readonly data:
     | {
         readonly bound: Readonly<Record<string, readonly string[]>>;
-        readonly failed: readonly { readonly title: string }[];
+        readonly failed: readonly {
+          readonly title: string;
+          readonly category: string;
+          readonly message: string;
+        }[];
       }
     | undefined;
   readonly isPending: boolean;
@@ -53,6 +57,8 @@ export interface ServerTools {
   readonly descriptions: Readonly<Record<string, string>>;
   /** The advertised names once read; `undefined` while unread or failed. */
   readonly advertised: ReadonlySet<string> | undefined;
+  /** The server's stored selection, once its tools are read. */
+  readonly stored: McpToolFilter | undefined;
   /** `false` when the status is loaded and does not carry the entry's title. */
   readonly mounted: boolean;
   /** Why the read holds no tools, when it was refused because the worker that answered holds
@@ -92,6 +98,11 @@ function statusQuery(status: McpStatusRead): ToolListQuery {
   };
 }
 
+/** The stored selection a server's tools read carries. */
+function storedPick(read: McpAdvertisedTools | undefined): McpToolFilter | undefined {
+  return read === undefined ? undefined : { include: read.include, exclude: read.exclude };
+}
+
 /**
  * The tools the server titled `title` advertises, checked against the MCP status. A failed
  * re-read over a list still shown is said on the screen's refresh line.
@@ -107,11 +118,13 @@ export function useServerTools(status: McpStatusRead, title: string | undefined)
     refetch: read.refetch,
   });
 
+  const stored = storedPick(read.data);
   if (!mounted || unlisted !== null) {
     return {
       query: statusQuery(status),
       descriptions: {},
       advertised: undefined,
+      stored,
       mounted: mounted || status.data === undefined,
       unlisted,
     };
@@ -135,6 +148,7 @@ export function useServerTools(status: McpStatusRead, title: string | undefined)
     },
     descriptions,
     advertised: read.data === undefined ? undefined : advertisedNames(read.data),
+    stored,
     mounted: true,
     unlisted: null,
   };

@@ -1,4 +1,7 @@
+import { createElement, type ReactNode } from 'react';
+
 import type { PluginLoaderState } from './plugin/host-state';
+import { FormReadyScope, useFormReadiness } from './schema-form/form-readiness';
 
 /** Test-only registry reset, used to clear module-level state between cases; never shipped to the browser. */
 export { __resetContributions } from './plugin/registry';
@@ -18,6 +21,12 @@ export { destructiveColorOffences } from './token-rules';
 /** The plugin load pass's state at `status`, with no plugin loaded and no failure. */
 export function pluginHostStateAt(status: PluginLoaderState['status']): PluginLoaderState {
   return { status, loaded: [], plugins: [], errors: {}, registryError: null };
+}
+
+/** Draws a form's fields as a submitting host does, inside a ready scope of its own. */
+export function FormReadyHost({ children }: { readonly children?: ReactNode }): ReactNode {
+  const { hold } = useFormReadiness();
+  return createElement(FormReadyScope, { value: hold }, children);
 }
 
 /**

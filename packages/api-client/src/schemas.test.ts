@@ -734,8 +734,16 @@ describe('channels schema', () => {
   it('accepts an empty and a populated catalog', () => {
     expect(schemas.channels.parse({ channels: [] }).channels).toEqual([]);
     expect(
-      schemas.channels.parse({ channels: [{ name: 'telegram', identity_hint: null }] }).channels,
-    ).toEqual([{ name: 'telegram', identity_hint: null }]);
+      schemas.channels.parse({
+        channels: [{ name: 'telegram', connector_id: null, identity_hint: null }],
+      }).channels,
+    ).toEqual([{ name: 'telegram', connector_id: null, identity_hint: null }]);
+  });
+
+  it('rejects an entry that does not say whether the channel has a connector', () => {
+    expect(() =>
+      schemas.channels.parse({ channels: [{ name: 'telegram', identity_hint: null }] }),
+    ).toThrow();
   });
 
   it('rejects a non-array / non-string member', () => {
@@ -986,7 +994,8 @@ describe('route catalog + public-pin schemas', () => {
 
   it('parses the public-routes list and the pin/unpin results', () => {
     expect(schemas.publicRoutes.parse(['/x', '/y'])).toEqual(['/x', '/y']);
-    expect(schemas.pinPublicResult.parse({ url: '/x' })).toEqual({ url: '/x' });
+    const pinned = { url: '/x', emptied_scope: 'scope_1', rewritten_keys: 1 };
+    expect(schemas.pinPublicResult.parse(pinned)).toEqual(pinned);
     expect(schemas.unpinPublicResult.parse({ url: '/x' })).toEqual({ url: '/x' });
   });
 });
@@ -1004,6 +1013,8 @@ describe('mcpStatus schema — failed-mount detail fields', () => {
       bound: { ok: ['a', 'b'] },
       failed: [{ ...failure, http_status: 401 }],
       health: {},
+      skipped: {},
+      custom_connectors: {},
     });
     expect(parsed.failed[0]?.category).toBe('auth');
     expect(parsed.failed[0]?.message).toBe('invalid token');
@@ -1015,6 +1026,8 @@ describe('mcpStatus schema — failed-mount detail fields', () => {
       bound: {},
       failed: [{ ...failure, category, http_status: null }],
       health: {},
+      skipped: {},
+      custom_connectors: {},
     });
     expect(parsed.failed[0]?.category).toBe(category);
   });
@@ -1024,6 +1037,8 @@ describe('mcpStatus schema — failed-mount detail fields', () => {
       bound: {},
       failed: [{ ...failure, category: 'unreachable', http_status: null }],
       health: {},
+      skipped: {},
+      custom_connectors: {},
     });
     expect(parsed.failed[0]?.http_status).toBeNull();
   });
@@ -1040,19 +1055,66 @@ describe('mcpStatus schema — failed-mount detail fields', () => {
           last_success: null,
         },
       },
+      skipped: {},
+      custom_connectors: {},
     });
     expect(parsed.health.srv?.consecutive_failures).toBe(2);
   });
 
+  it('carries the tools each bind skipped, with the reason', () => {
+    const skipped = {
+      srv: [
+        { name: 'srv__draw', reason: 'unusable_schema' },
+        { name: 'srv__long', reason: 'srv__long is longer than 64 characters' },
+      ],
+    };
+    const parsed = schemas.mcpStatus.parse({
+      bound: {},
+      failed: [],
+      health: {},
+      skipped,
+      custom_connectors: {},
+    });
+    expect(parsed.skipped).toEqual(skipped);
+  });
+
+  it("carries a custom connector's names under its server's title", () => {
+    const custom_connectors = {
+      team_notes: { display_name: 'Team notes', owner_display_name: 'Alice' },
+    };
+    const parsed = schemas.mcpStatus.parse({
+      bound: { team_notes: ['find'] },
+      failed: [],
+      health: {},
+      skipped: {},
+      custom_connectors,
+    });
+    expect(parsed.custom_connectors).toEqual(custom_connectors);
+  });
+
+  it('rejects (loudly) a snapshot without its skipped tools', () => {
+    expect(() =>
+      schemas.mcpStatus.parse({ bound: {}, failed: [], health: {}, custom_connectors: {} }),
+    ).toThrow();
+  });
+
   it('rejects (loudly) a failed entry without its detail fields or with a non-string category', () => {
     expect(() =>
-      schemas.mcpStatus.parse({ bound: {}, failed: [{ title: 'srv', status: 'x' }], health: {} }),
+      schemas.mcpStatus.parse({
+        bound: {},
+        failed: [{ title: 'srv', status: 'x' }],
+        health: {},
+        skipped: {},
+        custom_connectors: {},
+      }),
     ).toThrow();
     expect(() =>
       schemas.mcpStatus.parse({
         bound: {},
         failed: [{ ...failure, category: 7, http_status: null }],
         health: {},
+        skipped: {},
+        custom_connectors: {},
       }),
     ).toThrow();
   });
@@ -1146,25 +1208,26 @@ describe('conversation record schema — origin', () => {
 
 describe('conversation thread mode schema', () => {
   it('parses a thread-owned agent mode', () => {
-    expect(schemas.conversationThreadModeState.parse({ mode: 'agent', source: 'thread' })).toEqual({
-      mode: 'agent',
-      source: 'thread',
-    });
+    const state = { thread_id: 'svc-chat/u1', mode: 'agent', source: 'thread' };
+    expect(schemas.conversationThreadModeState.parse(state)).toEqual(state);
   });
 
   it('parses a route-inherited manual mode', () => {
-    expect(schemas.conversationThreadModeState.parse({ mode: 'manual', source: 'route' })).toEqual({
-      mode: 'manual',
-      source: 'route',
-    });
+    const state = { thread_id: 'svc-chat/u1', mode: 'manual', source: 'route' };
+    expect(schemas.conversationThreadModeState.parse(state)).toEqual(state);
+  });
+
+  it('rejects a mode read that does not name its conversation', () => {
+    expect(() =>
+      schemas.conversationThreadModeState.parse({ mode: 'agent', source: 'thread' }),
+    ).toThrow();
   });
 
   it('rejects an unknown mode or source', () => {
+    const state = { thread_id: 'svc-chat/u1', mode: 'agent', source: 'thread' };
+    expect(() => schemas.conversationThreadModeState.parse({ ...state, mode: 'both' })).toThrow();
     expect(() =>
-      schemas.conversationThreadModeState.parse({ mode: 'both', source: 'thread' }),
-    ).toThrow();
-    expect(() =>
-      schemas.conversationThreadModeState.parse({ mode: 'agent', source: 'nowhere' }),
+      schemas.conversationThreadModeState.parse({ ...state, source: 'nowhere' }),
     ).toThrow();
   });
 });

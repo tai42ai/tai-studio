@@ -50,6 +50,18 @@ describe('checkFormAnswer', () => {
     });
   });
 
+  it('takes a list of no item as given where it is told to, a list of blank items not', () => {
+    const list: JsonSchema = { type: 'array', items: line };
+    const lists = form({ none: list, blank: list, unset: list }, ['none']);
+    const schema = form({ lists }, ['lists']);
+    const value = { lists: { none: [], blank: [''] } };
+    expect(checkFormAnswer(schema, value, { emptyListIsGiven: true })).toEqual({
+      answer: { lists: { none: [] } },
+      errors: {},
+    });
+    expect(checkFormAnswer(schema, value).errors).toEqual({ 'lists.none': '"none" is required' });
+  });
+
   it('reads a required field left empty as missing, a no and a zero as answers', () => {
     const required = { ...fields, required: Object.keys(emptied) };
     expect(checkFormAnswer(required, emptied).errors).toEqual({

@@ -46,6 +46,11 @@ export const REPLY_TEXT_MEMBERS: readonly ReplyTextMember[] = [
     description: 'Sent when a pairing code is refused.',
   },
   {
+    name: 'pairing_code_own_conversation',
+    title: 'Own code',
+    description: 'Sent when a pairing code is sent back in the conversation it was minted for.',
+  },
+  {
     name: 'pairing_linked',
     title: 'Linked',
     description: 'Sent when a pairing code is redeemed and the two addresses are linked.',

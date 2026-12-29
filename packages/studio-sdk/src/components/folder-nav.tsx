@@ -17,6 +17,7 @@
 import type { FolderRecord } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
+import { isInputMethodKey } from '../input-method';
 import { ChevronRightIcon, FolderIcon } from './icons';
 import { TextInput } from './inputs';
 import { Button } from './primitives';
@@ -219,7 +220,7 @@ export function FolderPicker({
                 setDraft(event.target.value);
               }}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') {
+                if (event.key === 'Enter' && !isInputMethodKey(event.nativeEvent)) {
                   event.preventDefault();
                   void create();
                 }

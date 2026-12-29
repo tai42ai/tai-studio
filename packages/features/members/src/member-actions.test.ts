@@ -2,7 +2,13 @@ import type { MemberActionCatalog, MemberActionDescriptor } from '@tai42/api-cli
 import type { JsonSchema } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
-import { catalogByKey, pageActions, rowActions, schemaHasFields } from './member-actions';
+import {
+  catalogByKey,
+  pageActions,
+  rowActions,
+  schemaHasFields,
+  schemaWithout,
+} from './member-actions';
 
 const emptySchema = { type: 'object', properties: {} };
 
@@ -14,6 +20,7 @@ function descriptor(key: string, scope: MemberActionDescriptor['scope']): Member
     provider_name: 'Alpha',
     scope,
     destructive: false,
+    ends_account: null,
     input_schema: emptySchema,
     result_schema: emptySchema,
   };
@@ -75,6 +82,18 @@ describe('rowActions', () => {
 
   it('is empty when a key resolves but to the wrong scope', () => {
     expect(rowActions(byKey, ['act-page'], 'member_row')).toEqual([]);
+  });
+});
+
+describe('schemaWithout', () => {
+  it('leaves out the named fields, their requirement with them, and keeps the rest', () => {
+    const text = { type: 'string' } as const;
+    expect(
+      schemaWithout(
+        { type: 'object', properties: { note: text, owned: text }, required: ['owned'] },
+        ['owned'],
+      ),
+    ).toEqual({ type: 'object', properties: { note: text }, required: [] });
   });
 });
 

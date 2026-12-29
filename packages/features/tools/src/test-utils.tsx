@@ -9,7 +9,7 @@
  *
  * Every unit renders under the Tools screen's line of a failed re-read, as in the shell.
  */
-import type { ApiClient, MeProjection } from '@tai42/api-client';
+import type { ApiClient, MeProjection, ToolTagEntry } from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
@@ -19,7 +19,7 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refusalReaders } from '@tai42/test-support';
+import { refusalReaders, toolTagRow } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -164,4 +164,9 @@ export function decorBorderedControls(container: HTMLElement): string[] {
  */
 export function controlBoundary(node: HTMLElement): string {
   return node.style.borderColor || node.style.border;
+}
+
+/** One tool's declaration row (`listToolTags`): a tool nobody owns unless `owner` names one. */
+export function tagRow(name: string, owner: string | null = null): ToolTagEntry {
+  return toolTagRow(name, { owner });
 }

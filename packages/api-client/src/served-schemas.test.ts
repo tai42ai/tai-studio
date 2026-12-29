@@ -102,9 +102,20 @@ describe('generated served-document schemas parse served payloads', () => {
     const base = { route_name: 'r', target_kind: 'agent', target_name: 't' } as const;
     expect(
       schemas.conversationRouteCreate.parse({ ...base, door: 'channel:sms', our_identity: '+1' }),
-    ).toMatchObject({ door: 'channel:sms', our_identity: '+1' });
-    // A channel door needs its identity; the api door's shape takes none of it.
-    expect(() => schemas.conversationRouteCreate.parse({ ...base, door: 'channel:sms' })).toThrow();
+    ).toMatchObject({ door: 'channel:sms', our_identity: '+1', connection_id: null });
+    expect(
+      schemas.conversationRouteCreate.parse({
+        ...base,
+        door: 'channel:sms',
+        connection_id: 'conn-1',
+      }),
+    ).toMatchObject({ door: 'channel:sms', our_identity: null, connection_id: 'conn-1' });
+    // The api door's shape takes neither.
+    const api = { ...base, door: 'api:conversations-messages' } as const;
+    expect(() => schemas.conversationRouteCreate.parse({ ...api, our_identity: '+1' })).toThrow();
+    expect(() =>
+      schemas.conversationRouteCreate.parse({ ...api, connection_id: 'conn-1' }),
+    ).toThrow();
   });
 
   it('refuses a route create for an unknown door', () => {

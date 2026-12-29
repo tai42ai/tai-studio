@@ -1,5 +1,5 @@
 /**
- * The "Limits…" dialog's form: the seven per-person settings as the dialog edits them,
+ * The "Limits…" dialog's form: the per-person settings as the dialog edits them,
  * their drafts read from a person's override, the write that sends only what the
  * administrator changed, and which rows a refused save's text sits under.
  */
@@ -10,17 +10,16 @@ import type {
   PersonLimitsOverride,
 } from '@tai42/api-client';
 
-/** The seven settings, in the dialog's row order. */
 export type LimitMember = keyof PersonLimitsOverride;
 
+/** The settings, in the dialog's row order. */
 export const LIMIT_MEMBERS: readonly LimitMember[] = [
   'max_open_sessions',
   'max_agents',
   'max_lifetime_seconds',
-  'idle_shutdown_seconds',
   'network_reach',
   'environment_reach',
-  'disk_class',
+  'share_with_everyone',
 ];
 
 /** The "Longest session" field's two parts. */
@@ -29,18 +28,16 @@ export interface DurationDraft {
   readonly hours: string;
 }
 
-/** What the dialog's controls hold: a blank text or an empty reach is the deployment default. */
+/** What the dialog's controls hold: a blank text, an empty reach or a `null` switch is the deployment default. */
 export interface LimitsDraft {
   readonly max_open_sessions: string;
   readonly max_agents: string;
   readonly max_lifetime_seconds: DurationDraft;
-  readonly idle_shutdown_seconds: string;
   readonly network_reach: NetworkReach | '';
   readonly environment_reach: EnvironmentReach | '';
-  readonly disk_class: string;
+  readonly share_with_everyone: boolean | null;
 }
 
-const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const HOURS_PER_DAY = 24;
 
@@ -59,13 +56,9 @@ export function draftOf(override: PersonLimitsOverride): LimitsDraft {
     max_open_sessions: countDraft(override.max_open_sessions),
     max_agents: countDraft(override.max_agents),
     max_lifetime_seconds: durationDraft(override.max_lifetime_seconds),
-    idle_shutdown_seconds:
-      override.idle_shutdown_seconds === null
-        ? ''
-        : String(override.idle_shutdown_seconds / SECONDS_PER_MINUTE),
     network_reach: override.network_reach ?? '',
     environment_reach: override.environment_reach ?? '',
-    disk_class: override.disk_class ?? '',
+    share_with_everyone: override.share_with_everyone,
   };
 }
 
@@ -74,22 +67,15 @@ export const DEFAULT_DRAFT: LimitsDraft = draftOf({
   max_open_sessions: null,
   max_agents: null,
   max_lifetime_seconds: null,
-  idle_shutdown_seconds: null,
   network_reach: null,
   environment_reach: null,
-  disk_class: null,
+  share_with_everyone: null,
 });
 
 /** A typed number as the wire's integer; a blank is `null`, anything else is sent as typed for the server to judge. */
-function typedNumber(text: string, unit: number): number | null {
+function typedNumber(text: string): number | null {
   if (text.trim() === '') return null;
-  return Math.round(Number(text) * unit);
-}
-
-/** A typed name trimmed; a blank is `null`, anything else is sent as typed for the server to judge. */
-function typedName(text: string): string | null {
-  const name = text.trim();
-  return name === '' ? null : name;
+  return Math.round(Number(text));
 }
 
 function lifetimeSeconds({ days, hours }: DurationDraft): number | null {
@@ -99,30 +85,26 @@ function lifetimeSeconds({ days, hours }: DurationDraft): number | null {
   return Math.round(total * SECONDS_PER_HOUR);
 }
 
-export function overrideOf(draft: LimitsDraft): PersonLimitsOverride {
+function overrideOf(draft: LimitsDraft): PersonLimitsOverride {
   return {
-    max_open_sessions: typedNumber(draft.max_open_sessions, 1),
-    max_agents: typedNumber(draft.max_agents, 1),
+    max_open_sessions: typedNumber(draft.max_open_sessions),
+    max_agents: typedNumber(draft.max_agents),
     max_lifetime_seconds: lifetimeSeconds(draft.max_lifetime_seconds),
-    idle_shutdown_seconds: typedNumber(draft.idle_shutdown_seconds, SECONDS_PER_MINUTE),
     network_reach: draft.network_reach === '' ? null : draft.network_reach,
     environment_reach: draft.environment_reach === '' ? null : draft.environment_reach,
-    disk_class: typedName(draft.disk_class),
+    share_with_everyone: draft.share_with_everyone,
   };
 }
 
 /**
- * The save's body: the members whose value the administrator changed, each set or
- * `null` (back to the default); an untouched member is absent and stays as stored.
+ * The save's body: the members the administrator edited, each set or `null` (back to the
+ * default); an untouched member is absent and stays as stored.
  */
-export function changedMembers(
-  stored: PersonLimitsOverride,
-  draft: LimitsDraft,
-): Partial<PersonLimitsOverride> {
-  const next = overrideOf(draft);
+export function editedMembers(edits: Partial<LimitsDraft>): Partial<PersonLimitsOverride> {
+  const next = overrideOf({ ...DEFAULT_DRAFT, ...edits });
   const patch: Partial<Record<LimitMember, unknown>> = {};
   for (const member of LIMIT_MEMBERS) {
-    if (next[member] !== stored[member]) patch[member] = next[member];
+    if (edits[member] !== undefined) patch[member] = next[member];
   }
   return patch as Partial<PersonLimitsOverride>;
 }
@@ -160,9 +142,8 @@ export function defaultPlaceholders(limits: PersonLimits): Record<LimitMember, s
     max_open_sessions: `Default: ${String(defaults.max_open_sessions)}`,
     max_agents: `Default: ${String(defaults.max_agents)}`,
     max_lifetime_seconds: `Default: ${durationText(defaults.max_lifetime_seconds)}`,
-    idle_shutdown_seconds: `Default: ${String(defaults.idle_shutdown_seconds / SECONDS_PER_MINUTE)} min`,
     network_reach: `Default: ${NETWORK_LABEL[defaults.network_reach]}`,
     environment_reach: `Default: ${ENVIRONMENT_LABEL[defaults.environment_reach]}`,
-    disk_class: `Default: ${defaults.disk_class ?? "the provider's own"}`,
+    share_with_everyone: `Default: ${defaults.share_with_everyone ? 'on' : 'off'}`,
   };
 }

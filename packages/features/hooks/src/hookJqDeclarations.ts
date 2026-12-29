@@ -55,7 +55,8 @@ export const HOOK_START_EXPR_DECLARATION: JqFieldDeclaration = {
     label: 'event',
     blurb: OPEN_EVENT_BLURB,
     keys: [],
-    returns: "the fired tool's kwargs; null starts nothing",
+    returns:
+      "the fired tool's kwargs, under the stored arguments of the same names; null starts nothing",
     variables: [PARKED_VARIABLE],
   },
 };

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { inviteRow, memberActionDescriptor, memberDirectory, memberRow } from './schemas/members';
+import {
+  inviteRow,
+  memberActionCatalog,
+  memberActionDescriptor,
+  memberDirectory,
+  memberRow,
+} from './schemas/members';
 
 const member = {
   id: 'm-1',
@@ -106,6 +112,7 @@ const descriptor = {
   provider_name: 'Alpha',
   scope: 'page',
   destructive: false,
+  ends_account: null,
   input_schema: { type: 'object', properties: {} },
   result_schema: { type: 'object' },
 };
@@ -113,6 +120,22 @@ const descriptor = {
 describe('member action descriptor schema', () => {
   it("carries the owning provider's declared name", () => {
     expect(memberActionDescriptor.parse(descriptor).provider_name).toBe('Alpha');
+  });
+
+  it('says which account the action ends: the row, the one an input field names, or none', () => {
+    const catalog = memberActionCatalog.parse({
+      actions: [
+        descriptor,
+        { ...descriptor, ends_account: 'member' },
+        { ...descriptor, ends_account: 'login' },
+      ],
+    });
+    expect(catalog.actions.map((action) => action.ends_account)).toEqual([null, 'member', 'login']);
+  });
+
+  it('reject a descriptor that does not say whether it ends an account', () => {
+    const { ends_account: _ends, ...unsaid } = descriptor;
+    expect(memberActionDescriptor.safeParse(unsaid).success).toBe(false);
   });
 
   it('reject a descriptor without a provider name', () => {

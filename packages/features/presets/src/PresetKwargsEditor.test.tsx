@@ -3,7 +3,7 @@
  * Fields ⇄ JSON view switch, reading a stored marker back as a reference row, and the
  * validity signal that blocks a submit while a row is half-edited.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -87,14 +87,30 @@ describe('PresetKwargsEditor', () => {
     await user.type(screen.getByLabelText('Key'), 'token');
     await user.click(screen.getByRole('combobox', { name: 'Type' }));
     await user.click(await screen.findByRole('option', { name: 'Secret reference' }));
-    // The key picker is shown immediately; the "add the secret on System" paste error is not.
+    // The key picker is shown immediately; the paste-disabled reason is not.
     expect(await screen.findByRole('combobox', { name: 'Secret reference' })).toBeInTheDocument();
     expect(
-      screen.queryByText('Add the secret on System › Environment, then reference it here.'),
+      screen.queryByText('Add the secret on Settings › Environment, then reference it here.'),
     ).toBeNull();
   });
 
-  it('flags a reference default containing a brace and keeps submit blocked', async () => {
+  it('sends a person who pastes a secret to Settings › Environment, where one is added', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <Harness
+        initial={JSON.stringify({ token: '!ENV ${API_TOKEN}' })}
+        availableKeys={['API_TOKEN']}
+        keyPickingAvailable
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Change reference' }));
+    await user.click(await screen.findByRole('button', { name: 'Paste new secret' }));
+    expect(
+      await screen.findByText('Add the secret on Settings › Environment, then reference it here.'),
+    ).toBeInTheDocument();
+  });
+
+  it('flags a reference default containing a closing brace and keeps submit blocked', async () => {
     const user = userEvent.setup({ delay: null });
     const onValid = vi.fn();
     render(<Harness availableKeys={['API_TOKEN']} keyPickingAvailable onValid={onValid} />);
@@ -104,10 +120,9 @@ describe('PresetKwargsEditor', () => {
     await user.click(await screen.findByRole('option', { name: 'Secret reference' }));
     await user.click(await screen.findByRole('combobox', { name: 'Secret reference' }));
     await user.click(await screen.findByRole('option', { name: 'API_TOKEN' }));
-    // `{{` types a literal `{` (user-event treats a lone `{` as a key descriptor).
-    await user.type(screen.getByLabelText('Default (stored in the clear)'), 'a{{b');
+    await user.type(screen.getByLabelText('Default (stored in the clear)'), 'a}b');
     await waitFor(() => {
-      expect(screen.getByText('Default must not contain { or }')).toBeInTheDocument();
+      expect(screen.getByText('Default must not contain }')).toBeInTheDocument();
     });
     expect(onValid).toHaveBeenLastCalledWith(false);
   });
@@ -199,5 +214,24 @@ describe('PresetKwargsEditor', () => {
     expect(screen.getByLabelText('Fixed kwargs JSON')).toHaveValue('{\n  "units": "metric"\n}');
     await user.click(screen.getByRole('button', { name: 'Fields' }));
     expect(screen.getByLabelText('Key')).toHaveValue('units');
+  });
+
+  it('changes nothing when JSON is pressed in the JSON view', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<Harness initial={JSON.stringify({ units: 'metric' })} />);
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    const textarea = screen.getByLabelText('Fixed kwargs JSON');
+    fireEvent.change(textarea, { target: { value: '{"units": "imperial",}' } });
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    expect(textarea).toHaveValue('{"units": "imperial",}');
+  });
+
+  it('keeps a half-edited row when Fields is pressed in the Fields view', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Add kwarg' }));
+    await user.type(screen.getByLabelText('Value'), 'metric');
+    await user.click(screen.getByRole('button', { name: 'Fields' }));
+    expect(screen.getByLabelText('Value')).toHaveValue('metric');
   });
 });

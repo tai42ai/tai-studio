@@ -22,6 +22,7 @@ import { BackupTab } from './BackupTab';
 import { EnvironmentTab } from './EnvironmentTab';
 import { ProfilesTab } from './ProfilesTab';
 import { RolesTab } from './RolesTab';
+import { SandboxProfilesTab } from './SandboxProfilesTab';
 import { ServicePrincipalsTab } from './ServicePrincipalsTab';
 import { SettingsTab } from './SettingsTab';
 import type { BackupImport } from './use-backup-import';
@@ -47,6 +48,8 @@ export const BACKUP_READ_ROUTE: ApiPathPrefix = '/api/backup';
 export const PROFILES_READ_ROUTES = [apiRoutes.get_api_config_profiles.path] as const;
 /** The Roles tab reads `GET /api/auth/roles` — an admin-only `secret` route. */
 export const ROLES_READ_ROUTE = apiRoutes.get_api_auth_roles.path;
+/** The Sandbox profiles tab reads `GET /api/sandbox/profiles`, the profiles in the caller's reach. */
+export const SANDBOX_PROFILES_READ_ROUTE = apiRoutes.get_api_sandbox_profiles.path;
 /** The Service principals tab reads `GET /api/auth/principals` — an administrator's read. */
 export const PRINCIPALS_READ_ROUTE = apiRoutes.get_api_auth_principals.path;
 
@@ -62,15 +65,14 @@ export function coreTabVisible(state: CapabilityState, prefixes: readonly string
 }
 
 /**
- * The ordered tab set: the visible core tabs (Settings/Environment gated together on
- * the config reads, Profiles on its own gate, API keys always, Service principals,
- * Backup and Roles on their reads), then any plugin settings tabs — filtered by their capability
- * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary}
- * and carrying a collision-proof `plugin:{pluginId}:{id}` value. The effective
- * read-only flows to the core tabs other than API keys, which gates its writes on the
- * caller's mint grant. What a write must still say once its tab is gone is the page's: its line
- * and its owed text; so is the backup import, whose dialog is the page's too; a plugin tab's
- * contract is `{ pluginId }`.
+ * The ordered tab set: the visible core tabs (Settings/Environment gated together on the config
+ * reads, Profiles on its own gate, API keys always, Sandbox profiles, Service principals, Backup
+ * and Roles on their reads), then any plugin settings tabs — filtered by their capability
+ * requirement, sorted by (pluginId, title), each wrapped in an {@link ErrorBoundary} and carrying
+ * a collision-proof `plugin:{pluginId}:{id}` value. The effective read-only flows to the tabs
+ * whose writes a read-only config refuses; the others gate theirs on the caller's own access. What
+ * a write must still say once its tab is gone is the page's: its line and its owed text; so is the
+ * backup import, whose dialog is the page's too; a plugin tab's contract is `{ pluginId }`.
  */
 export function buildSettingsTabs(input: {
   readonly readOnly: boolean;
@@ -78,6 +80,7 @@ export function buildSettingsTabs(input: {
   readonly profilesVisible: boolean;
   readonly backupVisible: boolean;
   readonly rolesVisible: boolean;
+  readonly sandboxProfilesVisible: boolean;
   readonly principalsVisible: boolean;
   readonly pluginStatus: PluginContributions['status'];
   readonly contributions: PluginContributions['contributions'];
@@ -121,6 +124,13 @@ export function buildSettingsTabs(input: {
       />
     ),
   });
+  if (input.sandboxProfilesVisible) {
+    tabs.push({
+      value: 'sandbox-profiles',
+      label: 'Sandbox profiles',
+      content: <SandboxProfilesTab lineEnds={lineEnds} />,
+    });
+  }
   if (input.principalsVisible) {
     tabs.push({
       value: 'service-principals',

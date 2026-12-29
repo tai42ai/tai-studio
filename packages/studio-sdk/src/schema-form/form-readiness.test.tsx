@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FormReadyScope, useFormReadiness, useFormReadyHold } from './form-readiness';
 import { SchemaForm } from './SchemaForm';
@@ -63,6 +63,15 @@ describe('useFormReadiness', () => {
       setHolders([]);
     });
     expect(reading()).toBe('ready');
+  });
+});
+
+describe('useFormReadyHold', () => {
+  it.each([true, false])('throws outside every scope, ready %s', (ready) => {
+    // React reports the throw to the console too.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<Holder ready={ready} />)).toThrow(/outside every FormReadyScope/);
+    consoleError.mockRestore();
   });
 });
 

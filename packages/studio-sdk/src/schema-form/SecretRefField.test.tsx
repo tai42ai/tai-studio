@@ -86,6 +86,25 @@ describe('SecretRefField', () => {
     expect(container.innerHTML).not.toContain(PLAINTEXT);
   });
 
+  it('shows a plain value as set, then replaces it by a pasted secret', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SecretRefField
+        label="API key"
+        value={{ source: 'plain' }}
+        availableKeys={[]}
+        onChange={onChange}
+      />,
+    );
+    expect(screen.getByText('Value set')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show value' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Replace value' }));
+    await user.type(screen.getByLabelText('API key'), PLAINTEXT);
+    await user.click(screen.getByRole('button', { name: 'Use secret' }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ source: 'paste', secret: PLAINTEXT });
+  });
+
   it('emits a key-reference when a key is picked from the dropdown', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

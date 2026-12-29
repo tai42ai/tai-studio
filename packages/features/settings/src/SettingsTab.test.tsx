@@ -7,7 +7,7 @@ import {
   ROLL_FAILURE_MESSAGE,
   unheldLineEnds,
 } from '@tai42/test-support';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +36,7 @@ function schemaFixture(): SettingsSchema {
             description: 'The listen port',
             nested_group: null,
             default_namespace_var: null,
+            own_of: null,
             value: 100,
             value_source: 'stored',
           },
@@ -53,6 +54,7 @@ function schemaFixture(): SettingsSchema {
             description: null,
             nested_group: null,
             default_namespace_var: null,
+            own_of: null,
             value: false,
             value_source: 'field_default',
           },
@@ -70,6 +72,7 @@ function schemaFixture(): SettingsSchema {
             description: 'The upstream secret',
             nested_group: null,
             default_namespace_var: null,
+            own_of: null,
             value: 'topsecret',
             value_source: 'stored',
           },
@@ -87,6 +90,7 @@ function schemaFixture(): SettingsSchema {
             description: null,
             nested_group: 'RedisSettings',
             default_namespace_var: null,
+            own_of: null,
             value: null,
             value_source: null,
           },
@@ -189,6 +193,29 @@ describe('SettingsTab', () => {
     await waitFor(() => {
       expect(setEnvConfig).toHaveBeenCalledWith({ env: { TAI_PORT: '123', TAI_DEBUG: 'true' } });
     });
+  });
+
+  it('sends nothing while a number is unfinished, and says so at its field', async () => {
+    const user = userEvent.setup();
+    const setEnvConfig = vi.fn(saved);
+    const client = stubClient({
+      getSettingsSchema: vi.fn(() => Promise.resolve(schemaFixture())),
+      setEnvConfig,
+    });
+    renderWithProviders(<SettingsTab lineEnds={unheldLineEnds} readOnly={false} />, { client });
+
+    const port = await screen.findByLabelText('port');
+    await user.clear(port);
+    await user.type(port, '123');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).not.toHaveAttribute('aria-disabled', 'true');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(port, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(port, { target: { value: '' } });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(save);
+    expect(port).toHaveAccessibleDescription(/Enter a number$/);
+    expect(setEnvConfig).not.toHaveBeenCalled();
   });
 
   describe('the focus after a press on "Save"', () => {
@@ -424,6 +451,7 @@ describe('SettingsTab', () => {
               description: null,
               nested_group: null,
               default_namespace_var: null,
+              own_of: null,
               value: null,
               value_source: 'field_default',
             },
@@ -450,6 +478,7 @@ describe('SettingsTab — fields the deployment sets', () => {
       description: null,
       nested_group: null,
       default_namespace_var: null,
+      own_of: null,
       value_source: 'deployment' as const,
     };
     return {

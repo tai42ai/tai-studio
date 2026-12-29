@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { scriptedInbox } from './detail/cards/test-utils';
 import { sessionFrame } from './detail/fold/test-utils';
-import { connectionListing, kindListing, makeDetail, sandboxInfo } from './detail/reads/test-utils';
+import { connectionListing, kindListing, makeDetail } from './detail/reads/test-utils';
 import { openConnection } from './detail/stream/test-utils';
 import { SessionsPage } from './SessionsPage';
 import {
@@ -40,7 +40,6 @@ function renderPage(
       streamSessionEvents: vi.fn(() => Promise.resolve(openConnection(TURN))),
       listAgentKinds: vi.fn(() => Promise.resolve(kindListing())),
       listConnections: vi.fn(() => Promise.resolve(connectionListing())),
-      getSandbox: vi.fn(() => Promise.resolve(sandboxInfo())),
       listAgentVersions: vi.fn(() =>
         Promise.resolve([agentVersion(3), agentVersion(4, { active: true })]),
       ),

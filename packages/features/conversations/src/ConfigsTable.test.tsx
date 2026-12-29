@@ -209,6 +209,58 @@ describe('ConfigsTable — CRUD', () => {
     });
   });
 
+  it('warns that a create over a target with a config replaces it, and still saves in one press', async () => {
+    const user = userEvent.setup();
+    const setConversationConfig = vi.fn().mockResolvedValue({});
+    const list = vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 });
+    renderCrud({
+      listConversationConfigs: list,
+      setConversationConfig,
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant', 'relay'])),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create config' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const line = 'A config for agent assistant already exists. Saving will replace it.';
+    await pickOption(user, 'Agent', 'relay v1');
+    expect(dialog.queryByText(line)).not.toBeInTheDocument();
+
+    await pickOption(user, 'Agent', 'assistant v1');
+    expect(dialog.getByText(line)).toHaveAttribute('role', 'status');
+    // The dialog draws on the list the table holds: opening it reads nothing again.
+    expect(list).toHaveBeenCalledOnce();
+
+    await user.click(dialog.getByRole('button', { name: 'Create config' }));
+    await waitFor(() => {
+      expect(setConversationConfig).toHaveBeenCalledOnce();
+    });
+  });
+
+  it('gives no replace warning for a config of the same name and another kind', async () => {
+    const user = userEvent.setup();
+    renderCrud({
+      listConversationConfigs: vi
+        .fn()
+        .mockResolvedValue({ items: [makeConfig({ target_kind: 'tool' })], total: 1 }),
+      listAgents: vi.fn().mockResolvedValue(agentListing(['assistant'])),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Create config' }));
+    await pickOption(user, 'Agent', 'assistant v1');
+    expect(screen.queryByText(/Saving will replace it/)).not.toBeInTheDocument();
+  });
+
+  it('gives no replace warning on an edit', async () => {
+    const user = userEvent.setup();
+    renderCrud({
+      listConversationConfigs: vi.fn().mockResolvedValue({ items: [makeConfig()], total: 1 }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Edit config agent:assistant' }));
+    expect(await screen.findByDisplayValue('assistant')).toBeInTheDocument();
+    expect(screen.queryByText(/Saving will replace it/)).not.toBeInTheDocument();
+  });
+
   it('blocks a create with no target picked (no API call)', async () => {
     const user = userEvent.setup();
     const setConversationConfig = vi.fn();
@@ -278,7 +330,9 @@ describe('ConfigsTable — CRUD', () => {
     renderCrud({ listConversationConfigs: list, deleteConversationConfig });
 
     await user.click(await screen.findByRole('button', { name: 'Delete config agent:assistant' }));
-    expect(screen.getByText(/falls back to the default/)).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      'Delete the config for agent: assistant? New visitors to this target get no greeting, it no longer links a participant across channels, and any state binding it holds is removed. It cannot be undone.',
+    );
 
     await user.click(screen.getByRole('button', { name: 'Delete config' }));
     await waitFor(() => {
@@ -331,11 +385,11 @@ describe('ConfigsTable — CRUD', () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
-      expect(screen.queryByText(/falls back to the default/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/any state binding it holds is removed/)).not.toBeInTheDocument();
     });
     await user.click(screen.getByRole('button', { name: 'Delete config tool:beta' }));
 
-    expect(screen.getByText(/falls back to the default/)).toBeInTheDocument();
+    expect(screen.getByText(/any state binding it holds is removed/)).toBeInTheDocument();
     expect(screen.queryByText('config is locked')).not.toBeInTheDocument();
   });
 
@@ -351,7 +405,7 @@ describe('ConfigsTable — CRUD', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => {
-      expect(screen.queryByText(/falls back to the default/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/any state binding it holds is removed/)).not.toBeInTheDocument();
     });
     expect(deleteConversationConfig).not.toHaveBeenCalled();
   });
@@ -437,8 +491,8 @@ describe('ConfigsTable — write gating (projection ⊆ gate)', () => {
 
 describe('ConfigsTable — the create grant', () => {
   const FIRST =
-    "A config sets a target's first-contact greeting and whether it links a participant across channels.";
-  const INVITATION = 'Create one to override the defaults for an agent or tool.';
+    "A config sets a target's first-contact greeting, whether it links a participant across channels, and its state binding.";
+  const INVITATION = 'Create one for an agent or tool.';
   const CREATE_LINE = 'Creating a per-target config is outside your access.';
 
   function renderAs(projection: MeProjection, items: TargetConversationConfig[] = []) {

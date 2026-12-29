@@ -63,6 +63,7 @@ const settingsSchemaData = {
           description: 'The app title',
           nested_group: null,
           default_namespace_var: null,
+          own_of: null,
           value: 'Studio',
           value_source: 'deployment',
         },
@@ -227,6 +228,8 @@ describe('manifest / mcp client transport', () => {
             { title: 'db', status: 'error', category: 'error', message: 'boom', http_status: null },
           ],
           health: {},
+          skipped: {},
+          custom_connectors: {},
         },
       }),
     );

@@ -8,12 +8,9 @@ describe('isMcpStarting', () => {
     expect(isMcpStarting({ category: 'starting' })).toBe(true);
   });
 
-  it.each(['preset_store', 'auth', 'unreachable', 'error'])(
-    'reads a %s record as a failure',
-    (category) => {
-      expect(isMcpStarting({ category })).toBe(false);
-    },
-  );
+  it.each(['auth', 'unreachable', 'error'])('reads a %s record as a failure', (category) => {
+    expect(isMcpStarting({ category })).toBe(false);
+  });
 
   it('reads a record without a category as a failure', () => {
     expect(isMcpStarting({})).toBe(false);

@@ -56,6 +56,25 @@ export const PresetsIcon: IconComponent = (props) => (
   </Icon>
 );
 
+/** Variables: a pair of braces around an x — a value read by its name. */
+export const VariablesIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M8.5 4h-1a2 2 0 0 0-2 2v3.5A2.5 2.5 0 0 1 3 12a2.5 2.5 0 0 1 2.5 2.5V18a2 2 0 0 0 2 2h1" />
+    <path d="M15.5 4h1a2 2 0 0 1 2 2v3.5A2.5 2.5 0 0 0 21 12a2.5 2.5 0 0 0-2.5 2.5V18a2 2 0 0 1-2 2h-1" />
+    <path d="M9.8 9.8l4.4 4.4" />
+    <path d="M14.2 9.8l-4.4 4.4" />
+  </Icon>
+);
+
+/** My things: a person over a box of their own. */
+export const MyThingsIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="5.4" r="2.6" />
+    <path d="M4 11.5h16v9H4z" />
+    <path d="M9.5 15h5" />
+  </Icon>
+);
+
 /** Connectors: a two-pin power plug on its lead. */
 export const ConnectorsIcon: IconComponent = (props) => (
   <Icon {...props}>

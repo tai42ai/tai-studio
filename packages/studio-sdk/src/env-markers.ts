@@ -2,17 +2,17 @@
  * The `!ENV ${VAR[:default]}` manifest marker grammar the platform reads: a string leaf
  * that begins with the `!ENV ` prefix (the tag and exactly one space) references an
  * environment variable by name, never its value. A variable name carries no `{`, `}` or
- * `:`; an optional `:default` follows it.
+ * `:`; an optional `:default`, which may be empty, follows it.
  */
 
 /** The prefix that makes a string leaf an `!ENV` marker. */
 export const ENV_MARKER_PREFIX = '!ENV ';
 
 /** A leaf that is exactly one reference: group 1 the name, group 2 the optional default. */
-const SINGLE_REF = /^!ENV \$\{([^}{:]+)(?::([^}]+))?\}$/;
+const SINGLE_REF = /^!ENV \$\{([^}{:]+)(?::([^}]*))?\}$/;
 
 /** Every reference inside a marker leaf's expression. */
-const ANY_REF = /\$\{([^}{:]+)(?::[^}]+)?\}/g;
+const ANY_REF = /\$\{([^}{:]+)(?::[^}]*)?\}/g;
 
 /** The reference of a single-reference marker leaf. */
 export interface EnvRef {
@@ -34,7 +34,7 @@ export function parseEnvMarker(value: unknown): EnvRef | null {
 /**
  * The marker referencing `key`, carrying `defaultValue` when given. Throws when
  * {@link parseEnvMarker} would not read the marker back as `(key, defaultValue)`: a name is
- * non-empty and carries no `{`, `}` or `:`; a default is non-empty and carries no `}`.
+ * non-empty and carries no `{`, `}` or `:`; a default carries no `}`.
  */
 export function formatEnvMarker(key: string, defaultValue?: string): string {
   const marker =
@@ -44,7 +44,7 @@ export function formatEnvMarker(key: string, defaultValue?: string): string {
   const parsed = parseEnvMarker(marker);
   if (parsed?.key !== key || parsed.default !== defaultValue) {
     throw new Error(
-      `var ${JSON.stringify(key)} with default ${JSON.stringify(defaultValue)} cannot be written as an !ENV marker: a name is non-empty without '{', '}' or ':', a default is non-empty without '}'`,
+      `var ${JSON.stringify(key)} with default ${JSON.stringify(defaultValue)} cannot be written as an !ENV marker: a name is non-empty without '{', '}' or ':', a default is without '}'`,
     );
   }
   return marker;

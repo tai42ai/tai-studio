@@ -1,6 +1,6 @@
 /**
  * The merged per-tool view model the tools screen renders from three reads: the flat
- * tool names (`listTools`), each tool's native tags + plugin-declared visibility
+ * tool names (`listTools`), each tool's owner, native tags + plugin-declared visibility
  * (`listToolTags`), and the tool_meta overlay (`listToolMeta`).
  *
  * The merge rules are the platform contract:
@@ -19,6 +19,8 @@ import { effectiveHidden, mergeToolBadges } from '@tai42/studio-sdk';
 
 export interface ToolView {
   readonly name: string;
+  /** Who owns the tool; `null` = nobody, `undefined` = its declaration row is not read. */
+  readonly owner: string | null | undefined;
   /** `display_name ?? name` — what the list renders as the primary label. */
   readonly displayName: string;
   /** The raw overlay override (`null` = no override), for prefilling the editor. */
@@ -86,6 +88,7 @@ function toolViewFor(
   const overlayBadges = overlay?.badges ?? [];
   return {
     name,
+    owner: native?.owner,
     ...nameParts(name, overlay),
     nativeTags,
     overlayTags,

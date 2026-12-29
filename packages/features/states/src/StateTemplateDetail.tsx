@@ -10,7 +10,7 @@
  *    params / writes, each with its jq behind a disclosure.
  *
  * The document is uploaded whole by `tai state-templates put`; this screen never
- * edits it.
+ * edits it. Its head carries whom the template is shared with and its owner's `Share…`.
  */
 import type {
   StateRegimeRule,
@@ -26,6 +26,7 @@ import {
   Card,
   CodeBlock,
   EmptyState,
+  errorMessage,
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
@@ -41,14 +42,20 @@ import {
   THead,
   TR,
   useApi,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { stateTemplateDetailKey } from './keys';
+import { stateTemplateDetailKey, stateTemplatesKey } from './keys';
+import { RecordHeader } from './RecordHeader';
 import { schemaTemplate } from './SchemaField';
 import { TemplatedSchema } from './TemplatedSchema';
-import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
+import {
+  isMissingStatesRecord,
+  useRegisterStatesRead,
+  useRegisterStatesRecordRead,
+} from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
 function checkBody(document: StateTemplateDocument): TemplatedText | null {
@@ -287,15 +294,29 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
   );
 }
 
-export function StateTemplateDetail({ name }: { readonly name: string }): ReactNode {
+export function StateTemplateDetail({
+  name,
+  writeEnds,
+}: {
+  readonly name: string;
+  /** The page's write line, told of a refused share once its dialog is gone. */
+  readonly writeEnds: WriteLineEnds;
+}): ReactNode {
   const api = useApi();
   const query = useQuery({
     queryKey: stateTemplateDetailKey(name),
     queryFn: ({ signal }) => api.getStateTemplate(name, signal),
   });
 
+  // The document's read says nothing of whose the template is: the catalog's row does.
+  const catalogQuery = useQuery({
+    queryKey: stateTemplatesKey,
+    queryFn: ({ signal }) => api.listStateTemplates(signal),
+  });
+
   const notFound = isMissingStatesRecord(query.error);
   useRegisterStatesRecordRead(query);
+  useRegisterStatesRead(catalogQuery);
 
   if (query.isError && isFeatureDisabled(query.error)) {
     return (
@@ -348,12 +369,20 @@ export function StateTemplateDetail({ name }: { readonly name: string }): ReactN
         </AppLink>
       </div>
 
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <h2 style={{ margin: 0, fontSize: 'var(--tai-text-lg)' }}>{document.name}</h2>
-        {document.description !== '' ? (
-          <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{document.description}</p>
+      <RecordHeader
+        kind="state template"
+        name={document.name}
+        description={document.description}
+        record={catalogQuery.data?.find((template) => template.name === name)}
+        writeEnds={writeEnds}
+      >
+        {catalogQuery.isLoadingError ? (
+          <ErrorState
+            message={errorMessage(catalogQuery.error)}
+            onRetry={() => void catalogQuery.refetch()}
+          />
         ) : null}
-      </header>
+      </RecordHeader>
 
       <Tabs
         items={[

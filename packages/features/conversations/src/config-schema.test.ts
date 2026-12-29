@@ -30,6 +30,13 @@ describe('configFormSchema', () => {
     expect(props.target_name?.const).toBe('lookup');
   });
 
+  it('says the greeting is sent with Multichannel on and never with it off', () => {
+    const props = configFormSchema().properties as Record<string, Record<string, unknown>>;
+    expect(props.greeting_template?.description).toBe(
+      'The first-contact greeting, sent when a participant first writes to this target with Multichannel on; it may reference the {pairing_code} placeholder and nothing else. Leave it blank for no greeting. With Multichannel off no greeting is sent.',
+    );
+  });
+
   it('never puts x-tai42-expression on the greeting (a str.format template, not jq)', () => {
     const schema = configFormSchema();
     const props = schema.properties as Record<string, Record<string, unknown>>;

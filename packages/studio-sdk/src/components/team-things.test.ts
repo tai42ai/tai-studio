@@ -24,13 +24,13 @@ describe('the team-things words and acts', () => {
     expect(teamThingsEmpty('a@x.io')).toBe('a@x.io has no private or disabled things.');
   });
 
-  it('tells a fire-later kind that it keeps its key', () => {
+  it('tells a schedule that it fires again on a key of its new owner, every other kind its sharing alone', () => {
     expect(transferLine('schedules', 'owner')).toBe(
-      'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.',
+      'The thing keeps its sharing; it fires again when its new owner sets a key of their own. Its owner is told.',
     );
-    expect(transferLine('presets', 'owner')).toBe(
-      'The thing keeps its sharing. Its owner is told.',
-    );
+    for (const kind of ['presets', 'trigger-links', 'connectors']) {
+      expect(transferLine(kind, 'owner')).toBe('The thing keeps its sharing. Its owner is told.');
+    }
   });
 
   it("tells a service principal's transfer that the administrators are told", () => {
@@ -38,13 +38,13 @@ describe('the team-things words and acts', () => {
       'The thing keeps its sharing. The administrators are told.',
     );
     expect(transferLine('hooks', 'administrators')).toBe(
-      'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. The administrators are told.',
+      'The thing keeps its sharing; it fires again when its new owner sets a key of their own. The administrators are told.',
     );
   });
 
   it('tells a conversation route that it delivers again once its new owner names what they may use', () => {
     expect(transferLine('routes', 'owner')).toBe(
-      "The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.",
+      "The route keeps its sharing; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. Its owner is told.",
     );
   });
 });

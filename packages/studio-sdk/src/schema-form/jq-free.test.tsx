@@ -27,6 +27,7 @@ import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
 
@@ -170,7 +171,11 @@ describe('SchemaForm — an annotated field with NO injected door', () => {
   const noop = (): void => undefined;
 
   it('renders the plain string input', () => {
-    render(<SchemaForm schema={annotated} value={{ condition: '.meta' }} onChange={noop} />);
+    render(
+      <FormReadyHost>
+        <SchemaForm schema={annotated} value={{ condition: '.meta' }} onChange={noop} />
+      </FormReadyHost>,
+    );
 
     const field = screen.getByRole('textbox', { name: 'Route condition' });
     expect(field.tagName).toBe('INPUT');
@@ -183,10 +188,14 @@ describe('SchemaForm — an annotated field with NO injected door', () => {
     // trees produce identical bytes — the strongest available proof that the
     // annotation changes NOTHING when no door is injected.
     const withAnnotation = renderToStaticMarkup(
-      <SchemaForm schema={annotated} value={{ condition: '.meta' }} onChange={noop} />,
+      <FormReadyHost>
+        <SchemaForm schema={annotated} value={{ condition: '.meta' }} onChange={noop} />
+      </FormReadyHost>,
     );
     const without = renderToStaticMarkup(
-      <SchemaForm schema={unannotated} value={{ condition: '.meta' }} onChange={noop} />,
+      <FormReadyHost>
+        <SchemaForm schema={unannotated} value={{ condition: '.meta' }} onChange={noop} />
+      </FormReadyHost>,
     );
 
     expect(withAnnotation).toBe(without);

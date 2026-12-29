@@ -6,7 +6,7 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -529,6 +529,32 @@ describe('RegisterHookForm — jq condition and door-contract expression fields'
   });
 });
 
+describe('RegisterHookForm — which argument wins on one name', () => {
+  it('says the stored argument wins, under Tool arguments, under Start and in the Start editor', async () => {
+    const user = userEvent.setup({ delay: null });
+    const client: StubApiClient = {
+      listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
+      listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    };
+    renderWithProviders(<RegisterHookForm />, { client, projection: accountSessionProjection() });
+
+    expect(await screen.findByLabelText('Tool arguments')).toHaveAccessibleDescription(
+      'A JSON object of keyword arguments passed to the tool. Blank means none. An argument given here wins over the same name built by Start or sent by a link.',
+    );
+    expect(
+      screen.getByText(
+        "Optional. Builds the fired tool's kwargs from the event; blank fires the stored kwargs. A stored argument of the same name wins. Reads $parked.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Open the visual editor for Start' }));
+    await user.hover(await screen.findByText('in: event'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      "Must return the fired tool's kwargs, under the stored arguments of the same names; null starts nothing.",
+    );
+  });
+});
+
 describe('RegisterHookForm — charset rule', () => {
   it("surfaces the backend's name/topic charset 400 loudly and inline", async () => {
     const user = userEvent.setup({ delay: null });
@@ -997,5 +1023,112 @@ describe('RegisterHookForm — when a bound update applies', () => {
     expect(screen.getByRole('combobox', { name: 'Applies' })).toHaveAccessibleDescription(
       "Applies only when this run is part of a conversation turn, or a conversation turn resumes it. Otherwise the run fails and none of this binding's updates apply.",
     );
+  });
+});
+
+describe('RegisterHookForm — max attempts', { timeout: 15_000 }, () => {
+  const KINDS = [
+    { kind: 'tool', name: 'slack.post_message' },
+    { kind: 'agent', name: 'assistant' },
+    { kind: 'session', name: 'ses-1' },
+  ] as const;
+
+  const attemptsClient = (registerHook: StubApiClient['registerHook']): StubApiClient => ({
+    listHooks: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    listAgents: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    listSessions: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+    registerHook,
+  });
+
+  it.each(KINDS)('sends the attempts typed for a $kind target', async ({ kind, name }) => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'notify-on-event' });
+    renderWithProviders(
+      <RegisterHookForm initial={hook({ target_kind: kind, target_name: name, runs_as: null })} />,
+      { client: attemptsClient(registerHook), projection: gateOffProjection() },
+    );
+    const attempts = await screen.findByRole('spinbutton', { name: 'Max attempts' });
+    expect(attempts).toHaveAccessibleDescription(
+      "Optional. How many attempts in all a run of this hook gets when it fails before the hook acts. Blank uses the deployment's number.",
+    );
+    await user.type(attempts, '3');
+    await clickWhenInteractable(user, screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledOnce();
+    });
+    expect(registerHook.mock.calls[0]?.[0]).toMatchObject({
+      target_kind: kind,
+      run_max_attempts: 3,
+    });
+  });
+
+  it.each(KINDS)('shows a refusal under the field for a $kind target', async ({ kind, name }) => {
+    const user = userEvent.setup({ delay: null });
+    const refused = 'run_max_attempts must be at least 1';
+    const registerHook = vi.fn().mockRejectedValue(
+      new ApiError(refused, 400, undefined, undefined, {
+        error: refused,
+        field: 'run_max_attempts',
+      }),
+    );
+    renderWithProviders(
+      <RegisterHookForm initial={hook({ target_kind: kind, target_name: name, runs_as: null })} />,
+      { client: attemptsClient(registerHook), projection: gateOffProjection() },
+    );
+    await clickWhenInteractable(user, await screen.findByRole('button', { name: 'Save changes' }));
+    const error = await screen.findByText(refused);
+    expect(error.closest('.tai-field')).toContainElement(
+      screen.getByRole('spinbutton', { name: 'Max attempts' }),
+    );
+    expect(screen.queryAllByText(refused)).toHaveLength(1);
+  });
+
+  it('sends nothing while the attempts are no number, and says so at the field', async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn();
+    renderWithProviders(<RegisterHookForm initial={hook({ runs_as: null })} />, {
+      client: attemptsClient(registerHook),
+      projection: gateOffProjection(),
+    });
+    const attempts = await screen.findByRole('spinbutton', { name: 'Max attempts' });
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).not.toHaveAttribute('aria-disabled', 'true');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(attempts, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(attempts, { target: { value: '' } });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(attempts);
+    await user.keyboard('{Enter}');
+    expect(attempts).toHaveAccessibleDescription(/Enter a number$/);
+    await user.click(save);
+    expect(registerHook).not.toHaveBeenCalled();
+  });
+
+  it('registers a new hook with none while blank, and clears the field for the next one', async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'notify-event' });
+    renderWithProviders(<RegisterHookForm />, {
+      client: attemptsClient(registerHook),
+      projection: gateOffProjection(),
+    });
+    const register = async (): Promise<void> => {
+      await user.type(screen.getByLabelText('Name'), 'notify-event');
+      await user.type(screen.getByLabelText('Topic'), 'events.created');
+      await pickTool(user, 'slack.post_message');
+      await clickWhenInteractable(user, screen.getByRole('button', { name: 'Register' }));
+    };
+    await user.type(await screen.findByRole('spinbutton', { name: 'Max attempts' }), '3');
+    await register();
+    await waitFor(() => {
+      expect(screen.getByRole('spinbutton', { name: 'Max attempts' })).toHaveValue(null);
+    });
+    await register();
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledTimes(2);
+    });
+    expect(registerHook.mock.calls).toEqual([
+      [expect.objectContaining({ run_max_attempts: 3 })],
+      [expect.objectContaining({ run_max_attempts: null })],
+    ]);
   });
 });

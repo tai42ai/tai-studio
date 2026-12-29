@@ -7,7 +7,7 @@
  */
 import { schemas } from '@tai42/api-client';
 import { AgentsPage } from '@tai42/feature-agents';
-import { ConnectionsPage } from '@tai42/feature-connections';
+import { ConnectionsPage } from '@tai42/feature-connectors';
 import { ConversationsPage } from '@tai42/feature-conversations';
 import { DoorsPage } from '@tai42/feature-doors';
 import { HooksPage } from '@tai42/feature-hooks';
@@ -15,6 +15,7 @@ import { InteractionsPage } from '@tai42/feature-interactions';
 import { ManifestPage, ServedEndpointsPage } from '@tai42/feature-manifest';
 import { MarketplacePage } from '@tai42/feature-marketplace';
 import { MembersPage } from '@tai42/feature-members';
+import { MyThingsPage } from '@tai42/feature-my-things';
 import { NotificationsPage } from '@tai42/feature-notifications';
 import { ObservabilityPage } from '@tai42/feature-observability';
 import { PresetsPage } from '@tai42/feature-presets';
@@ -25,6 +26,7 @@ import { StatesPage } from '@tai42/feature-states';
 import { StoragePage } from '@tai42/feature-storage';
 import { SystemPage } from '@tai42/feature-system';
 import { ToolsPage } from '@tai42/feature-tools';
+import { VariablesPage } from '@tai42/feature-variables';
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -33,9 +35,9 @@ import type { PluginLoader } from './plugin-loader';
 import { PluginPage } from './plugin-page';
 import {
   parseAgentsSearch,
+  parseConnectorsSearch,
   parseEnum,
   parseMarketplaceSearch,
-  parseName,
   parseNumber,
   parseObservabilitySearch,
   parseSessionsSearch,
@@ -43,7 +45,7 @@ import {
 } from './route-search';
 import type { AuthedLayoutRoute } from './shell-routes';
 
-/** The authoring surfaces: tools, agents, sessions, presets, states. */
+/** The authoring surfaces: tools, agents, sessions, presets, variables, states; and what the caller owns. */
 function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const toolsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -101,6 +103,12 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     },
   });
 
+  const variablesRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/variables',
+    component: (): ReactNode => <VariablesPage search={{}} />,
+  });
+
   const statesRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/states',
@@ -122,7 +130,22 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     },
   });
 
-  return [toolsRoute, agentsRoute, sessionsRoute, sessionAddressRoute, presetsRoute, statesRoute];
+  const myThingsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/my-things',
+    component: (): ReactNode => <MyThingsPage search={{}} />,
+  });
+
+  return [
+    toolsRoute,
+    agentsRoute,
+    sessionsRoute,
+    sessionAddressRoute,
+    presetsRoute,
+    variablesRoute,
+    statesRoute,
+    myThingsRoute,
+  ];
 }
 
 /** The activity surfaces: interactions, notifications, conversations, observability. */
@@ -170,34 +193,28 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
   return [interactionsRoute, notificationsRoute, conversationsRoute, observabilityRoute];
 }
 
-/** The integration surfaces: connections, doors, served endpoints, hooks, storage, manifest. */
+/** The integration surfaces: connectors, doors, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
-  const connectionsRoute = createRoute({
+  const connectorsRoute = createRoute({
     getParentRoute: () => authedLayout,
-    path: '/connections',
-    validateSearch: (search: Record<string, unknown>): RouteSearch<'connections'> => ({
-      connection: parseName(search.connection),
-      connect: parseName(search.connect),
-      ask: parseName(search.ask),
-    }),
-    component: function ConnectionsRoute(): ReactNode {
-      return <ConnectionsPage search={useSearch({ from: '/authed/connections' })} />;
+    path: '/connectors',
+    validateSearch: parseConnectorsSearch,
+    component: function ConnectorsRoute(): ReactNode {
+      return <ConnectionsPage search={useSearch({ from: '/authed/connectors' })} />;
     },
   });
-  // The connect page a session's connect ask links to: the connect dialog opened on the
-  // Connections screen for that connector, the ask carried along.
-  const connectPageRoute = createRoute({
+  // A connector's own address, which a session's connect ask links to with `connect` and the
+  // ask: that connector on the Connectors screen.
+  const connectorAddressRoute = createRoute({
     getParentRoute: () => authedLayout,
-    path: '/connections/connect/$connectorId',
-    validateSearch: (search: Record<string, unknown>): { ask?: string } => ({
-      ask: parseName(search.ask),
-    }),
+    path: '/connectors/$connectorId',
+    validateSearch: parseConnectorsSearch,
     beforeLoad: ({ params, search }) => {
       // TanStack's redirect() is a control-flow signal designed to be thrown.
       // eslint-disable-next-line @typescript-eslint/only-throw-error
       throw redirect({
-        to: '/connections',
-        search: { connect: params.connectorId, ask: search.ask },
+        to: '/connectors',
+        search: { ...search, connector: params.connectorId },
         replace: true,
       });
     },
@@ -245,8 +262,8 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
   });
 
   return [
-    connectionsRoute,
-    connectPageRoute,
+    connectorsRoute,
+    connectorAddressRoute,
     doorsRoute,
     servedEndpointsRoute,
     hooksRoute,

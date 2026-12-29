@@ -37,6 +37,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { ConfigFormDialog, type ConfigSaveFailure } from './ConfigFormDialog';
 import { ConfigRow, configRowKey } from './ConfigRow';
+import { conversationConfigsQuery } from './configs-query';
 import { conversationConfigsKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 import { failedOnPage, type WriteLineEnds } from './write-line';
@@ -90,8 +91,9 @@ function DeleteConfigDialog({
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
-        Delete the config for <strong>{`${config.target_kind}: ${config.target_name}`}</strong>? The
-        target falls back to the default greeting and linking behaviour. It cannot be undone.
+        Delete the config for <strong>{`${config.target_kind}: ${config.target_name}`}</strong>? New
+        visitors to this target get no greeting, it no longer links a participant across channels,
+        and any state binding it holds is removed. It cannot be undone.
       </p>
     </ConfirmDialog>
   );
@@ -164,10 +166,7 @@ export function ConfigsTable({
   readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
-  const configs = useQuery({
-    queryKey: conversationConfigsKey,
-    queryFn: ({ signal }) => api.listConversationConfigs(signal),
-  });
+  const configs = useQuery(conversationConfigsQuery(api));
   useRegisterConversationRead(configs);
 
   // Create and edit ride the one UPSERT door
@@ -206,7 +205,7 @@ export function ConfigsTable({
     body = (
       <EmptyState
         title="No per-target configs"
-        description={`A config sets a target's first-contact greeting and whether it links a participant across channels.${canWrite ? ' Create one to override the defaults for an agent or tool.' : ''}`}
+        description={`A config sets a target's first-contact greeting, whether it links a participant across channels, and its state binding.${canWrite ? ' Create one for an agent or tool.' : ''}`}
       />
     );
   } else {

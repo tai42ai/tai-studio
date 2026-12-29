@@ -136,9 +136,9 @@ importers:
       '@tai42/feature-agents':
         specifier: workspace:*
         version: link:../../packages/features/agents
-      '@tai42/feature-connections':
+      '@tai42/feature-connectors':
         specifier: workspace:*
-        version: link:../../packages/features/connections
+        version: link:../../packages/features/connectors
       '@tai42/feature-conversations':
         specifier: workspace:*
         version: link:../../packages/features/conversations
@@ -160,6 +160,9 @@ importers:
       '@tai42/feature-members':
         specifier: workspace:*
         version: link:../../packages/features/members
+      '@tai42/feature-my-things':
+        specifier: workspace:*
+        version: link:../../packages/features/my-things
       '@tai42/feature-notifications':
         specifier: workspace:*
         version: link:../../packages/features/notifications
@@ -190,6 +193,9 @@ importers:
       '@tai42/feature-tools':
         specifier: workspace:*
         version: link:../../packages/features/tools
+      '@tai42/feature-variables':
+        specifier: workspace:*
+        version: link:../../packages/features/variables
       '@tai42/jq-studio':
         specifier: ^0.1.8
         version: 0.1.8(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -377,7 +383,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/features/connections:
+  packages/features/connectors:
     dependencies:
       '@tai42/api-client':
         specifier: workspace:*
@@ -727,6 +733,55 @@ importers:
         version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/features/members:
+    dependencies:
+      '@tai42/api-client':
+        specifier: workspace:*
+        version: link:../../api-client
+      '@tai42/studio-sdk':
+        specifier: workspace:*
+        version: link:../../studio-sdk
+    devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.103.1(react@19.3.1)
+      '@testing-library/jest-dom':
+        specifier: 'catalog:'
+        version: 7.0.1(@testing-library/dom@10.4.1)(vitest@5.1.2)
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.6(@testing-library/dom@10.4.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 5.2.0(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.0.4(vitest@5.1.2)
+      jsdom:
+        specifier: 'catalog:'
+        version: 30.0.1
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/features/my-things:
     dependencies:
       '@tai42/api-client':
         specifier: workspace:*
@@ -1229,6 +1284,55 @@ importers:
         version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/features/tools:
+    dependencies:
+      '@tai42/api-client':
+        specifier: workspace:*
+        version: link:../../api-client
+      '@tai42/studio-sdk':
+        specifier: workspace:*
+        version: link:../../studio-sdk
+    devDependencies:
+      '@tai42/test-support':
+        specifier: workspace:*
+        version: link:../../test-support
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.103.1(react@19.3.1)
+      '@testing-library/jest-dom':
+        specifier: 'catalog:'
+        version: 7.0.1(@testing-library/dom@10.4.1)(vitest@5.1.2)
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.6(@testing-library/dom@10.4.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 5.2.0(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.0.4(vitest@5.1.2)
+      jsdom:
+        specifier: 'catalog:'
+        version: 30.0.1
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/features/variables:
     dependencies:
       '@tai42/api-client':
         specifier: workspace:*

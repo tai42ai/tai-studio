@@ -11,6 +11,7 @@ import {
   coversOwnerAct,
   OwnershipBadges,
   RecordTarget,
+  RunsAs,
   type SessionTargetView,
   TD,
   TR,
@@ -62,7 +63,7 @@ export function HookRow({
         <RecordTarget record={hook} session={session} />
       </TD>
       <TD>
-        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{hook.runs_as ?? hook.owner}</code>
+        <RunsAs runsAs={hook.runs_as} owner={hook.owner} />
       </TD>
       <TD>
         <Badge variant="neutral">

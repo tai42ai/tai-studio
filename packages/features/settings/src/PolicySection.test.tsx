@@ -104,7 +104,10 @@ describe('PolicySection — jq condition field', () => {
 
   it('routes serverValidate to the fail-closed guard and maps its outcomes', async () => {
     const validateCondition = vi.fn();
-    const serverValidate = makeConditionServerValidate(stubClient({ validateCondition }));
+    const serverValidate = makeConditionServerValidate(
+      stubClient({ validateCondition }),
+      undefined,
+    );
 
     // A sample object rides as sample_context; result:true → "allows the sample".
     validateCondition.mockResolvedValueOnce({ ok: true, result: true });
@@ -116,7 +119,7 @@ describe('PolicySection — jq condition field', () => {
       }),
     ).resolves.toEqual({ ok: true, compiles: true, message: 'allows the sample' });
     expect(validateCondition).toHaveBeenLastCalledWith({
-      condition: '.policy.limit > 0',
+      condition: { content: '.policy.limit > 0' },
       sample_context: { sub: 'x' },
     });
 
@@ -135,7 +138,7 @@ describe('PolicySection — jq condition field', () => {
     await expect(
       serverValidate({ expression: '.x', sampleInput: 'not-an-object', sampleVariables: {} }),
     ).resolves.toEqual({ ok: true, compiles: true, message: undefined });
-    expect(validateCondition).toHaveBeenLastCalledWith({ condition: '.x' });
+    expect(validateCondition).toHaveBeenLastCalledWith({ condition: { content: '.x' } });
 
     // A 400 from the guard maps to a not-ok result carrying its verbatim message.
     validateCondition.mockRejectedValueOnce(new ApiError('bad jq', 400));

@@ -1,0 +1,5 @@
+{
+  "name": "REPORT_REGION",
+  "visibility": "shared",
+  "shared_with": ["bob"]
+}

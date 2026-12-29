@@ -668,21 +668,29 @@ describe('Exchange — inbound attachments', () => {
     ['audio', 'media-audio'],
     ['video', 'media-video'],
   ] as const)(
-    'shows the shared attachment notice for a bare https %s url, with no player element',
+    'draws a remote https %s as a link by its caption, else its address, with no player element',
     (kind, testId) => {
       // `<audio>`/`<video>` have no per-element referrer control, so a remote https url
       // is not admitted: only the platform's own served-media reference plays.
-      const REMOTE = 'https://attacker.example/x';
+      const REMOTE = 'https://media.example/x';
       renderWithProviders(
-        <Exchange record={makeMessage({ inbound_attachments: [{ kind, url: REMOTE }] })} />,
+        <Exchange
+          record={makeMessage({
+            inbound_attachments: [
+              { kind, url: REMOTE, caption: 'The recording' },
+              { kind, url: REMOTE },
+            ],
+          })}
+        />,
         { client: { baseUrl: '' } },
       );
 
-      const notice = screen.getByTestId('attachment-error');
-      expect(within(notice).getByText('Attachment')).toBeInTheDocument();
-      expect(within(notice).getByText('Attachment failed to load.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'The recording' })).toHaveAttribute('href', REMOTE);
+      expect(screen.getByRole('link', { name: REMOTE })).toHaveAttribute('href', REMOTE);
+      // The caption is the link's own text, never repeated under it.
+      expect(screen.getAllByText('The recording')).toHaveLength(1);
       expect(screen.queryByTestId(testId)).toBeNull();
-      expect(screen.queryByText(REMOTE)).toBeNull();
+      expect(screen.queryByTestId('attachment-error')).toBeNull();
     },
   );
 
@@ -721,5 +729,168 @@ describe('Exchange — inbound attachments', () => {
 
     expect(screen.queryByTestId('attachment-gallery')).toBeNull();
     expect(within(bubble('visitor')).getByText('where is my request')).toBeInTheDocument();
+  });
+});
+
+describe('Exchange — media of an answer or a sent message', () => {
+  const SERVED = `/api/interactions/media/${'a'.repeat(43)}`;
+  const PICTURE = 'https://media.example/picture.png';
+
+  it('draws the media and the header of every part under the text, in part order', () => {
+    renderWithProviders(
+      <Exchange
+        record={makeMessage({
+          answer: 'Here they are.',
+          answer_parts: [
+            { message: 'Here they are.', media: [{ kind: 'image', url: PICTURE, caption: 'One' }] },
+            { header: { kind: 'image', url: SERVED, caption: 'Two' } },
+            { media: [{ kind: 'link', url: 'https://example.com/notes', caption: 'Three' }] },
+          ],
+        })}
+      />,
+      { client: { baseUrl: '' } },
+    );
+
+    const agent = bubble('agent');
+    expect(agent).toHaveTextContent('AgentHere they are.OneTwoThree');
+    expect(within(agent).getByRole('img', { name: 'One' })).toHaveAttribute('src', PICTURE);
+    expect(within(agent).getByRole('img', { name: 'Two' })).toHaveAttribute('src', SERVED);
+    expect(within(agent).getByRole('link', { name: 'Three' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['agent', { origin: 'client' }],
+    ['operator', { origin: 'operator', inbound_text: '' }],
+    ['send', { origin: 'send', inbound_text: '', sent_by: 'notify' }],
+  ] as const)(
+    'draws the media alone in the %s bubble of a message with no text',
+    (speaker, own) => {
+      renderWithProviders(
+        <Exchange
+          record={makeMessage({
+            ...own,
+            answer: '',
+            answer_parts: [{ media: [{ kind: 'image', url: PICTURE, caption: 'The plan' }] }],
+          })}
+        />,
+        { client: { baseUrl: '' } },
+      );
+
+      expect(within(bubble(speaker)).getByRole('img', { name: 'The plan' })).toBeInTheDocument();
+      expect(bubble(speaker).querySelector('.tai-prose')).toBeNull();
+    },
+  );
+
+  it('draws no bubble for an answer with neither text nor media', () => {
+    renderWithProviders(<Exchange record={makeMessage({ answer: '' })} />, { client: {} });
+
+    expect(document.querySelector('[data-speaker="agent"]')).toBeNull();
+  });
+
+  it('draws an embedded image, and refuses embedded data on any other kind', () => {
+    const EMBEDDED = 'data:image/png;base64,AAAA';
+    renderWithProviders(
+      <Exchange
+        record={makeMessage({
+          answer_parts: [
+            {
+              media: [
+                { kind: 'image', url: EMBEDDED, caption: 'Embedded' },
+                { kind: 'document', url: EMBEDDED },
+                { kind: 'audio', url: EMBEDDED },
+              ],
+            },
+          ],
+        })}
+      />,
+      { client: { baseUrl: '' } },
+    );
+
+    expect(screen.getByRole('img', { name: 'Embedded' })).toHaveAttribute('src', EMBEDDED);
+    expect(screen.getAllByTestId('attachment-error')).toHaveLength(2);
+  });
+
+  it('labels a document by its file name with the caption under it, else by the caption alone', () => {
+    renderWithProviders(
+      <Exchange
+        record={makeMessage({
+          answer_parts: [
+            {
+              media: [
+                { kind: 'document', url: SERVED, filename: 'report.pdf', caption: 'This month' },
+                { kind: 'document', url: SERVED, caption: 'Last month' },
+              ],
+            },
+          ],
+        })}
+      />,
+      { client: { baseUrl: '' } },
+    );
+
+    expect(screen.getByRole('link', { name: 'report.pdf' })).toHaveAttribute('href', SERVED);
+    expect(screen.getByText('This month').tagName).toBe('SPAN');
+    expect(screen.getAllByText('Last month')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Last month' })).toHaveAttribute('href', SERVED);
+  });
+
+  it.each(['audio', 'video'] as const)(
+    'plays a served %s labelled by its caption, the caption under the player',
+    (kind) => {
+      renderWithProviders(
+        <Exchange
+          record={makeMessage({
+            answer_parts: [{ media: [{ kind, url: SERVED, caption: 'The recording' }] }],
+          })}
+        />,
+        { client: { baseUrl: '' } },
+      );
+
+      const player = screen.getByTestId(`media-${kind}`);
+      expect(player).toHaveAttribute('aria-label', 'The recording');
+      const caption = screen.getByText('The recording');
+      expect(
+        player.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+});
+
+describe('Exchange — event turns', () => {
+  function makeEvent(payload: Record<string, unknown>): ConversationMessage {
+    return makeMessage({
+      inbound_text: '',
+      inbound_kind: 'event',
+      inbound_event: { event_id: 'e1', kind: 'status.changed', payload },
+    });
+  }
+
+  it("draws the event's kind and payload in the visitor's place, with no visitor bubble", () => {
+    renderWithProviders(<Exchange record={makeEvent({ state: '<b>ready</b>' })} />, { client: {} });
+
+    expect(document.querySelector('[data-speaker="visitor"]')).toBeNull();
+    const event = bubble('send');
+    expect(within(event).getByText('Event · status.changed')).toBeInTheDocument();
+    expect(event.querySelector('pre')?.textContent).toBe('{\n  "state": "<b>ready</b>"\n}');
+    expect(
+      event.compareDocumentPosition(bubble('agent')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('draws an empty payload as an empty object', () => {
+    renderWithProviders(<Exchange record={makeEvent({})} />, { client: {} });
+
+    expect(bubble('send').querySelector('pre')?.textContent).toBe('{}');
+  });
+
+  it('draws the late answer to an event turn as its answer alone', () => {
+    renderWithProviders(
+      <Exchange
+        record={makeMessage({ origin: 'operator', inbound_text: '', inbound_kind: 'event' })}
+      />,
+      { client: {} },
+    );
+
+    expect(document.querySelectorAll('[data-speaker]')).toHaveLength(1);
+    expect(bubble('operator')).toHaveTextContent('It completes tomorrow.');
   });
 });

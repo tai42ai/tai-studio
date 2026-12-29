@@ -18,22 +18,22 @@ export type OverlapPolicy = z.infer<typeof overlapPolicy>;
 export const localizedReplyText = z.record(z.string(), z.string().regex(new RegExp("\\S")).min(1).max(2000));
 export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
 
-export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
+export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_code_own_conversation": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
-export const apiConversationRoute = z.object({ "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const apiConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRoute = z.infer<typeof apiConversationRoute>;
 
-export const apiConversationRouteCreate = z.object({ "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
+export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRouteCreate = z.infer<typeof apiConversationRouteCreate>;
 
 export const callbackSchema = z.object({ "carried_kwargs": z.record(z.string(), z.unknown()).default({}), "condition": templatedText.nullable().default(null), "expr": templatedText.nullable().default(null), "tool": z.string().default("") });
 export type CallbackSchema = z.infer<typeof callbackSchema>;
 
-export const channelConversationRoute = z.object({ "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const channelConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRoute = z.infer<typeof channelConversationRoute>;
 
-export const channelConversationRouteCreate = z.object({ "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
+export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteCreate = z.infer<typeof channelConversationRouteCreate>;
 
 export const channelTemplate = z.object({ "language": z.string(), "name": z.string(), "parameters": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
@@ -78,10 +78,10 @@ export type StateAttach = z.infer<typeof stateAttach>;
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
 export type StateBinding = z.infer<typeof stateBinding>;
 
-export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type HookParams = z.infer<typeof hookParams>;
 
-export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
+export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
 export type HookRegister = z.infer<typeof hookRegister>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -514,6 +514,19 @@ export const servedDocumentsJson = {
         "additionalProperties": false,
         "description": "The stored ``api`` routing row: the create shape plus its ownership fields and the server-derived ones.\n\n``callback_secret`` (present only when the row declares a ``callback_url``) signs the\ndelivery callback; it is excluded from export and re-minted per row on import, so\ncallbacks signed with the pre-import secret no longer verify.\n``runs_as_fingerprint`` is the bound key's per-mint identity, present where ``runs_as`` is:\na turn matches it against the live key, so a revoke+remint of the same key fails closed.",
         "properties": {
+          "answer_retention_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Retention Ttl Seconds"
+          },
           "callback_secret": {
             "anyOf": [
               {
@@ -574,6 +587,11 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "connection_id": {
+            "default": null,
+            "title": "Connection Id",
+            "type": "null"
           },
           "door": {
             "const": "api:conversations-messages",
@@ -642,6 +660,19 @@ export const servedDocumentsJson = {
             "default": null,
             "title": "Locale"
           },
+          "max_outbound_chunks": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Outbound Chunks"
+          },
           "our_identity": {
             "default": null,
             "title": "Our Identity",
@@ -655,10 +686,36 @@ export const servedDocumentsJson = {
               "settle_seconds": 0
             }
           },
+          "owed_greeting_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owed Greeting Ttl Seconds"
+          },
           "owner": {
             "minLength": 1,
             "title": "Owner",
             "type": "string"
+          },
+          "pair_code_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pair Code Ttl Seconds"
           },
           "reply_expr": {
             "anyOf": [
@@ -937,7 +994,7 @@ export const servedDocumentsJson = {
                   "name": "reply_to"
                 },
                 {
-                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ form/form_tag/attachments/location/reply_to when that message carried them)",
+                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ params/form/form_tag/attachments/location/reply_to when that message carried them)",
                   "name": "messages"
                 },
                 {
@@ -976,6 +1033,19 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "sync_wait_max_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sync Wait Max Seconds"
           },
           "target_kind": {
             "enum": [
@@ -1038,6 +1108,19 @@ export const servedDocumentsJson = {
             ],
             "title": "Visibility",
             "type": "string"
+          },
+          "working_signal_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Working Signal Max Seconds"
           }
         },
         "required": [
@@ -1052,8 +1135,21 @@ export const servedDocumentsJson = {
       },
       "ChannelConversationRoute": {
         "additionalProperties": false,
-        "description": "The stored ``channel`` routing row: the create shape plus its ownership fields and its key's fingerprint.",
+        "description": "The stored ``channel`` routing row: the create shape plus its ownership fields and its key's fingerprint.\n\n``our_identity``, the medium address we are texted at, is always present, and is the account\nidentity of ``connection_id`` where the row names one.",
         "properties": {
+          "answer_retention_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Retention Ttl Seconds"
+          },
           "callback_secret": {
             "default": null,
             "title": "Callback Secret",
@@ -1099,6 +1195,19 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Id"
           },
           "door": {
             "pattern": "^channel:[^:]*[^:\\s][^:]*$",
@@ -1167,6 +1276,19 @@ export const servedDocumentsJson = {
             "default": null,
             "title": "Locale"
           },
+          "max_outbound_chunks": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Outbound Chunks"
+          },
           "our_identity": {
             "pattern": "\\S",
             "title": "Our Identity",
@@ -1180,10 +1302,36 @@ export const servedDocumentsJson = {
               "settle_seconds": 0
             }
           },
+          "owed_greeting_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owed Greeting Ttl Seconds"
+          },
           "owner": {
             "minLength": 1,
             "title": "Owner",
             "type": "string"
+          },
+          "pair_code_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pair Code Ttl Seconds"
           },
           "reply_expr": {
             "anyOf": [
@@ -1462,7 +1610,7 @@ export const servedDocumentsJson = {
                   "name": "reply_to"
                 },
                 {
-                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ form/form_tag/attachments/location/reply_to when that message carried them)",
+                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ params/form/form_tag/attachments/location/reply_to when that message carried them)",
                   "name": "messages"
                 },
                 {
@@ -1501,6 +1649,19 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "sync_wait_max_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sync Wait Max Seconds"
           },
           "target_kind": {
             "enum": [
@@ -1563,6 +1724,19 @@ export const servedDocumentsJson = {
             ],
             "title": "Visibility",
             "type": "string"
+          },
+          "working_signal_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Working Signal Max Seconds"
           }
         },
         "required": [
@@ -1623,7 +1797,7 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
         "properties": {
           "error": {
             "anyOf": [
@@ -1648,6 +1822,17 @@ export const servedDocumentsJson = {
             "default": null
           },
           "pairing_code_invalid": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LocalizedReplyText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "pairing_code_own_conversation": {
             "anyOf": [
               {
                 "$ref": "#/$defs/LocalizedReplyText"
@@ -1852,6 +2037,19 @@ export const servedDocumentsJson = {
         "additionalProperties": false,
         "description": "An ``api`` route: answers by signed callback to ``callback_url`` when set, else by the poll door.",
         "properties": {
+          "answer_retention_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Retention Ttl Seconds"
+          },
           "callback_url": {
             "anyOf": [
               {
@@ -1900,6 +2098,11 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "connection_id": {
+            "default": null,
+            "title": "Connection Id",
+            "type": "null"
           },
           "door": {
             "const": "api:conversations-messages",
@@ -1963,6 +2166,19 @@ export const servedDocumentsJson = {
             "default": null,
             "title": "Locale"
           },
+          "max_outbound_chunks": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Outbound Chunks"
+          },
           "our_identity": {
             "default": null,
             "title": "Our Identity",
@@ -1975,6 +2191,32 @@ export const servedDocumentsJson = {
               "running": "continue",
               "settle_seconds": 0
             }
+          },
+          "owed_greeting_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owed Greeting Ttl Seconds"
+          },
+          "pair_code_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pair Code Ttl Seconds"
           },
           "reply_expr": {
             "anyOf": [
@@ -2218,7 +2460,7 @@ export const servedDocumentsJson = {
                   "name": "reply_to"
                 },
                 {
-                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ form/form_tag/attachments/location/reply_to when that message carried them)",
+                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ params/form/form_tag/attachments/location/reply_to when that message carried them)",
                   "name": "messages"
                 },
                 {
@@ -2258,6 +2500,19 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "sync_wait_max_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sync Wait Max Seconds"
+          },
           "target_kind": {
             "enum": [
               "agent",
@@ -2284,6 +2539,19 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Turns Per Hour Override"
+          },
+          "working_signal_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Working Signal Max Seconds"
           }
         },
         "required": [
@@ -2297,8 +2565,21 @@ export const servedDocumentsJson = {
       },
       "ChannelConversationRouteCreate": {
         "additionalProperties": false,
-        "description": "A ``channel`` route: answers through its ``channel:<name>`` door at the ``our_identity`` address.",
+        "description": "A ``channel`` route: answers through its ``channel:<name>`` door at one account's address.\n\nOn a channel with a connector the body names the account's connection in ``connection_id`` and\nthe write takes ``our_identity`` from it; on any other the body gives ``our_identity``. Which\nof the two the channel takes is the write's check.",
         "properties": {
+          "answer_retention_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer Retention Ttl Seconds"
+          },
           "callback_url": {
             "default": null,
             "title": "Callback Url",
@@ -2339,6 +2620,19 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "connection_id": {
+            "anyOf": [
+              {
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Connection Id"
           },
           "door": {
             "pattern": "^channel:[^:]*[^:\\s][^:]*$",
@@ -2402,10 +2696,31 @@ export const servedDocumentsJson = {
             "default": null,
             "title": "Locale"
           },
+          "max_outbound_chunks": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Max Outbound Chunks"
+          },
           "our_identity": {
-            "pattern": "\\S",
-            "title": "Our Identity",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Our Identity"
           },
           "overlap": {
             "$ref": "#/$defs/OverlapPolicy",
@@ -2414,6 +2729,32 @@ export const servedDocumentsJson = {
               "running": "continue",
               "settle_seconds": 0
             }
+          },
+          "owed_greeting_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Owed Greeting Ttl Seconds"
+          },
+          "pair_code_ttl_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pair Code Ttl Seconds"
           },
           "reply_expr": {
             "anyOf": [
@@ -2657,7 +2998,7 @@ export const servedDocumentsJson = {
                   "name": "reply_to"
                 },
                 {
-                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ form/form_tag/attachments/location/reply_to when that message carried them)",
+                  "gloss": "overlap deliver=all: the batch carried into this turn, in acceptance order, each {id, text, accepted_at} (+ params/form/form_tag/attachments/location/reply_to when that message carried them)",
                   "name": "messages"
                 },
                 {
@@ -2697,6 +3038,19 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "sync_wait_max_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sync Wait Max Seconds"
+          },
           "target_kind": {
             "enum": [
               "agent",
@@ -2723,14 +3077,26 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Turns Per Hour Override"
+          },
+          "working_signal_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Working Signal Max Seconds"
           }
         },
         "required": [
           "route_name",
           "target_kind",
           "target_name",
-          "door",
-          "our_identity"
+          "door"
         ],
         "title": "ChannelConversationRouteCreate",
         "type": "object"
@@ -2782,7 +3148,7 @@ export const servedDocumentsJson = {
       },
       "ReplyTexts": {
         "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
+        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
         "properties": {
           "error": {
             "anyOf": [
@@ -2807,6 +3173,17 @@ export const servedDocumentsJson = {
             "default": null
           },
           "pairing_code_invalid": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/LocalizedReplyText"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "pairing_code_own_conversation": {
             "anyOf": [
               {
                 "$ref": "#/$defs/LocalizedReplyText"
@@ -3656,6 +4033,20 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "run_max_attempts": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Attempts in all a run of this hook gets when it fails before the hook acts; unset, the deployment's own number applies.",
+        "title": "Run Max Attempts"
+      },
       "runs_as": {
         "anyOf": [
           {
@@ -4391,6 +4782,20 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "run_max_attempts": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Attempts in all a run of this hook gets when it fails before the hook acts; unset, the deployment's own number applies.",
+        "title": "Run Max Attempts"
       },
       "runs_as": {
         "anyOf": [
@@ -6244,7 +6649,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments and the cadence.",
+    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments or input, the\nsubject, the binding, the expressions and the cadence.",
     "properties": {
       "cadence": {
         "anyOf": [

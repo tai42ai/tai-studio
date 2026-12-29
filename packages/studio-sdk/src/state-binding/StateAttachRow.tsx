@@ -1,22 +1,23 @@
 /**
- * One attached state of a binding: the state selector, the templates it attaches
- * (attach-on-use — a not-yet-attached pick shows the "attached on save" hint), the subject
- * and scope expressions, the input injections when the door offers them, and the updates.
+ * One attached state of a binding: the state selector, its templates, the subject and scope
+ * expressions, the input injections when the door offers them, and the updates.
  */
 import type { StateInjection, TemplatedText } from '@tai42/api-client';
 import { type ReactNode, type Ref, useMemo } from 'react';
 
-import { Checkbox } from '../components/checkbox';
 import { CodeBlock } from '../components/code-block';
 import { Field } from '../components/field';
 import { AlertTriangleIcon, CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { templatedTextSummary } from '../components/templated-text-field';
+import { ownsRecord, useCapabilities } from '../hooks/useCapabilities';
+import { AttachTemplatesField } from './AttachTemplatesField';
 import type { StateAttachBase } from './binding-value';
 import type { TemplateJqSuggestion } from './BindingJqField';
-import { resolveTemplateJq, type TemplateJqTarget } from './catalog';
+import { namedTemplates, resolveTemplateJq, type TemplateJqTarget } from './catalog';
 import { InjectionList } from './InputInjectionRow';
+import { KeptOffScreen } from './KeptOffScreen';
 import { SubjectScopeFields } from './SubjectScopeFields';
 import type {
   BindingSourceSchemas,
@@ -26,8 +27,6 @@ import type {
   TemplatedTextCatalog,
 } from './types';
 import { UpdateList } from './UpdateRow';
-
-const ATTACH_ON_USE_HINT = 'This template will be attached to the state when you save.';
 
 /** The subject/scope of the target's own (inherited) binding for a state this one also names. */
 export interface InheritedSubject {
@@ -68,6 +67,23 @@ function rawBindingLines(
     lines.push(`update ${ref}${adapter}${applies}`);
   }
   return lines.join('\n');
+}
+
+/**
+ * Whether `attach` checks a template its state cannot get: one not attached there that no
+ * save attaches, the state being another's or the template absent from the catalog. Unknown,
+ * so not said, until the attachments are read.
+ */
+function hasMissingTemplate(
+  attach: StateAttachBase,
+  attachments: BindingStateAttachments | undefined,
+  owned: boolean,
+  templatesCatalog: readonly BindingTemplateOption[],
+): boolean {
+  if (attachments?.status !== 'ready') return false;
+  const available = owned ? [...attachments.templates, ...templatesCatalog] : attachments.templates;
+  const names = new Set(available.map((template) => template.name));
+  return attach.templates.some((name) => !names.has(name));
 }
 
 export interface StateAttachRowProps {
@@ -114,25 +130,23 @@ export function StateAttachRow({
   templateCallName,
 }: StateAttachRowProps): ReactNode {
   const stateOption = statesCatalog.find((option) => option.name === attach.state);
-  // A bound state or template absent on the server cannot resolve its pickers: show
-  // the raw jq read-only rather than a blank form.
+  // A state the server does not hold, or a template it neither carries nor a save would
+  // attach, cannot resolve its pickers: show the raw jq read-only rather than a blank form.
   const stateMissing = attach.state !== '' && stateOption === undefined;
-  const missingTemplates = attach.templates.filter(
-    (name) => !templatesCatalog.some((template) => template.name === name),
-  );
-  const unresolved = stateMissing || missingTemplates.length > 0;
+  const { state: capabilities } = useCapabilities();
+  const owned = stateOption !== undefined && ownsRecord(capabilities, stateOption.owner);
+  const unresolved =
+    stateMissing || hasMissingTemplate(attach, stateOption?.attachments, owned, templatesCatalog);
 
-  const inputJq = useMemo(
-    () => resolveTemplateJq(attach.templates, templatesCatalog, 'input'),
-    [attach.templates, templatesCatalog],
+  const named = useMemo(
+    () => namedTemplates(attach.templates, stateOption, templatesCatalog),
+    [attach.templates, stateOption, templatesCatalog],
   );
-  const updateJq = useMemo(
-    () => resolveTemplateJq(attach.templates, templatesCatalog, 'update'),
-    [attach.templates, templatesCatalog],
-  );
+  const inputJq = useMemo(() => resolveTemplateJq(named, 'input'), [named]);
+  const updateJq = useMemo(() => resolveTemplateJq(named, 'update'), [named]);
   // An `update` jq returns an op batch and is never callable from an expression (it is
   // picked only by an update's own select), so the `tjq_…` insert suggestions offered to
-  // every jq field of an UPDATE are the attached templates' `input`-purpose jq only. Such a
+  // every jq field of an UPDATE are the named templates' `input`-purpose jq only. Such a
   // call reads the states' records, which a subject, a scope and an input's jq do not hold.
   // Only the host knows the name a call runs under: with no naming there is no insert.
   const suggestions: TemplateJqSuggestion[] = useMemo(
@@ -190,10 +204,11 @@ export function StateAttachRow({
         <UnresolvedBinding attach={attach} injections={injections?.value} />
       ) : null}
 
-      {attach.state !== '' && !unresolved ? (
+      <KeptOffScreen shown={attach.state !== '' && !unresolved}>
         <ResolvedAttachBody
           attach={attach}
           injections={injections}
+          owned={owned}
           templatesCatalog={templatesCatalog}
           attachments={stateOption?.attachments}
           suggestions={suggestions}
@@ -205,7 +220,7 @@ export function StateAttachRow({
           onChange={onChange}
           onToggleTemplate={toggleTemplate}
         />
-      ) : null}
+      </KeptOffScreen>
     </div>
   );
 }
@@ -300,7 +315,7 @@ function InheritedSubjectNote({
   );
 }
 
-/** The read-only fallback for a state/template the server no longer resolves: the raw jq. */
+/** The read-only fallback for a state or a template that resolves no pickers: the raw jq. */
 function UnresolvedBinding({
   attach,
   injections,
@@ -323,6 +338,7 @@ function UnresolvedBinding({
 function ResolvedAttachBody({
   attach,
   injections,
+  owned,
   templatesCatalog,
   attachments,
   suggestions,
@@ -336,8 +352,10 @@ function ResolvedAttachBody({
 }: {
   readonly attach: StateAttachBase;
   readonly injections: AttachInjections | undefined;
+  /** Whether the state is the reader's own. */
+  readonly owned: boolean;
   readonly templatesCatalog: readonly BindingTemplateOption[];
-  /** Absent when the door read no attachments for this state: no hint is shown. */
+  /** Absent when the door read no attachments for this state. */
   readonly attachments: BindingStateAttachments | undefined;
   readonly suggestions: readonly TemplateJqSuggestion[];
   readonly templates?: TemplatedTextCatalog;
@@ -348,65 +366,18 @@ function ResolvedAttachBody({
   readonly onChange: (attach: StateAttachBase) => void;
   readonly onToggleTemplate: (name: string, checked: boolean) => void;
 }): ReactNode {
-  const attached = attachments?.status === 'ready' ? attachments.templates : undefined;
+  // A stored name is resolved over the state's attached templates, so no row that names a
+  // program is shown before they are read.
+  const programsKnown = attachments?.status !== 'loading';
   return (
     <>
-      <Field
-        label="Templates"
-        group
-        description="One or more templates this binding attaches to the state."
-        error={
-          attachments?.status === 'error'
-            ? `Couldn't read the templates attached to this state: ${attachments.message}`
-            : undefined
-        }
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
-          {attachments?.status === 'loading' ? (
-            <span
-              role="status"
-              style={{ color: 'var(--tai-color-text-muted)', fontSize: 'var(--tai-text-sm)' }}
-            >
-              Reading the templates attached to this state…
-            </span>
-          ) : null}
-          {templatesCatalog.length === 0 ? (
-            <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-              No templates available.
-            </p>
-          ) : (
-            templatesCatalog.map((template) => {
-              const checked = attach.templates.includes(template.name);
-              const willAttach =
-                checked && attached !== undefined && !attached.includes(template.name);
-              return (
-                <div
-                  key={template.name}
-                  style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}
-                >
-                  <Checkbox
-                    checked={checked}
-                    label={template.name}
-                    onCheckedChange={(next) => {
-                      onToggleTemplate(template.name, next);
-                    }}
-                  />
-                  {willAttach ? (
-                    <span
-                      style={{
-                        color: 'var(--tai-color-text-muted)',
-                        fontSize: 'var(--tai-text-sm)',
-                      }}
-                    >
-                      {ATTACH_ON_USE_HINT}
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Field>
+      <AttachTemplatesField
+        checked={attach.templates}
+        owned={owned}
+        attachments={attachments}
+        templatesCatalog={templatesCatalog}
+        onToggle={onToggleTemplate}
+      />
 
       <SubjectScopeFields
         subjectExpr={attach.subject_expr}
@@ -420,30 +391,32 @@ function ResolvedAttachBody({
         }}
       />
 
-      {injections !== undefined ? (
-        <Field label="Inputs" group>
-          <InjectionList
-            injections={injections.value}
-            inputJq={inputJq}
+      <KeptOffScreen shown={programsKnown}>
+        {injections !== undefined ? (
+          <Field label="Inputs" group>
+            <InjectionList
+              injections={injections.value}
+              inputJq={inputJq}
+              templates={templates}
+              onChange={injections.onChange}
+            />
+          </Field>
+        ) : null}
+
+        <Field label="Updates" group>
+          <UpdateList
+            updates={attach.updates}
+            updateJq={updateJq}
+            outcomeOnlyOnTurn={outcomeOnlyOnTurn}
+            sources={sources}
+            suggestions={suggestions}
             templates={templates}
-            onChange={injections.onChange}
+            onChange={(next) => {
+              onChange({ ...attach, updates: [...next] });
+            }}
           />
         </Field>
-      ) : null}
-
-      <Field label="Updates" group>
-        <UpdateList
-          updates={attach.updates}
-          updateJq={updateJq}
-          outcomeOnlyOnTurn={outcomeOnlyOnTurn}
-          sources={sources}
-          suggestions={suggestions}
-          templates={templates}
-          onChange={(next) => {
-            onChange({ ...attach, updates: [...next] });
-          }}
-        />
-      </Field>
+      </KeptOffScreen>
     </>
   );
 }

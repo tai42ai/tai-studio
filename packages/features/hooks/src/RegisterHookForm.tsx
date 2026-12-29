@@ -22,9 +22,11 @@ import {
   boundExecutionKey,
   Button,
   ErrorState,
+  FormReadyScope,
   placeRefusal,
   StateBindingSection,
   type TargetKind,
+  useFormReadiness,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent } from 'react';
@@ -45,14 +47,15 @@ const MEMBERS_ON_SCREEN: Readonly<Record<TargetKind, readonly string[]>> = {
     'runs_as',
     'target_name',
     'tool_kwargs',
+    'run_max_attempts',
     'condition',
     'start_expr',
     'cancel_expr',
     'resume_expr',
     'extras_expr',
   ],
-  agent: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
-  session: ['runs_as', 'target_name', 'input', 'condition', 'start_expr'],
+  agent: ['runs_as', 'target_name', 'input', 'run_max_attempts', 'condition', 'start_expr'],
+  session: ['runs_as', 'target_name', 'input', 'run_max_attempts', 'condition', 'start_expr'],
 };
 
 export interface RegisterHookFormProps {
@@ -78,6 +81,7 @@ export function RegisterHookForm({
   const editing = initial !== undefined;
   const fields = useHookFormFields(initial);
   const kind = fields.target.target_kind;
+  const readiness = useFormReadiness();
   const data = useHookFormData({
     target: fields.target,
     subjectOpen: fields.subjectOpen,
@@ -96,6 +100,7 @@ export function RegisterHookForm({
       executionKey,
       toolKwargs: fields.toolKwargs,
       input: fields.input,
+      maxAttempts: fields.maxAttempts,
       subjectTarget: fields.subjectTarget,
       subjectKind: fields.subjectKind,
       subjectKeyExpr: fields.subjectKeyExpr,
@@ -133,6 +138,7 @@ export function RegisterHookForm({
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    if (!readiness.ready) return;
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     fields.setSubmitted(true);
@@ -158,40 +164,42 @@ export function RegisterHookForm({
       onSubmit={onSubmit}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
     >
-      <HookFormReadNotices data={data} target={fields.target} nameFixed={editing} />
-      <HookIdentityFields
-        fields={fields}
-        missing={missing}
-        refusal={refusal}
-        nameFixed={editing}
-        replacesExisting={replacesExisting}
-        trimmedName={trimmedName}
-        keysQuery={data.keysQuery}
-        toolsQuery={data.toolsQuery}
-        toolDisplayNames={data.toolDisplayNames}
-        toolDescriptions={data.toolDescriptions}
-        agentsQuery={data.agentsQuery}
-        sessionsQuery={data.sessionsQuery}
-        binding={data.binding}
-      />
-      <HookSubjectSection
-        fields={fields}
-        targets={data.targets}
-        templatedTextTemplates={data.templatedTextTemplates}
-      />
-      <HookConditionExprFields
-        fields={fields}
-        kind={kind}
-        templatedTextTemplates={data.templatedTextTemplates}
-        refusal={refusal}
-      />
-      <StateBindingSection
-        inputInjections
-        outcomeOnlyOnTurn
-        value={fields.stateBinding}
-        onChange={fields.setStateBinding}
-        {...data.stateBinding}
-      />
+      <FormReadyScope value={readiness.hold}>
+        <HookFormReadNotices data={data} target={fields.target} nameFixed={editing} />
+        <HookIdentityFields
+          fields={fields}
+          missing={missing}
+          refusal={refusal}
+          nameFixed={editing}
+          replacesExisting={replacesExisting}
+          trimmedName={trimmedName}
+          keysQuery={data.keysQuery}
+          toolsQuery={data.toolsQuery}
+          toolDisplayNames={data.toolDisplayNames}
+          toolDescriptions={data.toolDescriptions}
+          agentsQuery={data.agentsQuery}
+          sessionsQuery={data.sessionsQuery}
+          binding={data.binding}
+        />
+        <HookSubjectSection
+          fields={fields}
+          targets={data.targets}
+          templatedTextTemplates={data.templatedTextTemplates}
+        />
+        <HookConditionExprFields
+          fields={fields}
+          kind={kind}
+          templatedTextTemplates={data.templatedTextTemplates}
+          refusal={refusal}
+        />
+        <StateBindingSection
+          inputInjections
+          outcomeOnlyOnTurn
+          value={fields.stateBinding}
+          onChange={fields.setStateBinding}
+          {...data.stateBinding}
+        />
+      </FormReadyScope>
       {refusal !== null && refusal.member === null ? (
         <ErrorState message={refusal.message} />
       ) : null}
@@ -205,6 +213,7 @@ export function RegisterHookForm({
           type="submit"
           variant="primary"
           disabled={unsatisfiable}
+          aria-disabled={!readiness.ready}
           pending={mutation.isPending}
           pendingLabel={editing ? 'Saving' : 'Registering'}
         >

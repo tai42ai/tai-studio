@@ -479,6 +479,8 @@ const NOT_CALLER_SIZED: Readonly<Record<string, string>> = {
     'holds the 2 px connector bar and one .tai-stepper-button; the step label is the button text, which the button breaks',
   '.tai-stepper-marker':
     'a fixed 24 px circle with flex-shrink: 0 holding a step number or a 14 px mark',
+  '.tai-code-editor':
+    'holds the line numbers, as wide as their digits, and one textarea with min-width: 0 that takes the rest',
 };
 
 /**

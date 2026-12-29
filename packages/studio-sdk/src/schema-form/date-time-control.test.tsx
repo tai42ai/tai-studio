@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { FormReadyScope, useFormReadiness } from './form-readiness';
 import { SchemaForm } from './SchemaForm';
 import type { FieldWords, JsonSchema } from './types';
@@ -13,7 +14,9 @@ function Harness({ at, initial }: { at: JsonSchema; initial: unknown }) {
   const schema: JsonSchema = { type: 'object', properties: { at } };
   return (
     <>
-      <SchemaForm schema={schema} value={value} onChange={setValue} />
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} />
+      </FormReadyHost>
       <button
         onClick={() => {
           setValue(initial);
@@ -135,6 +138,13 @@ function HeldHarness({
       >
         Hide
       </button>
+      <button
+        onClick={() => {
+          setValue({ show: true, at: '2026-07-07' });
+        }}
+      >
+        Set
+      </button>
       <output>{readiness.ready ? 'ready' : 'held'}</output>
     </FormReadyScope>
   );
@@ -150,12 +160,13 @@ describe.each<[string, JsonSchema, string, string]>([
   ['a time', { type: 'string', format: 'time', title: 'At' }, '09:30', 'Enter a time'],
   ['a number', { type: 'number', title: 'At' }, '15', 'Enter a number'],
 ])('SchemaForm — %s typed in part', (_, at, whole, sentence) => {
-  it('says so and holds the form once it is left, until it is whole or emptied', () => {
+  it('holds the form at once until it is whole or emptied, and says so once it is left', () => {
     render(<HeldHarness schema={form(at)} />);
     const input = screen.getByLabelText('At');
     hold(input, true);
     fireEvent.keyUp(input);
-    expect(state()).toBe('ready');
+    expect(state()).toBe('held');
+    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
     fireEvent.blur(input);
     expect(screen.getByText(sentence)).toBeInTheDocument();
     expect(input).toBeInvalid();
@@ -179,8 +190,24 @@ describe.each<[string, JsonSchema, string, string]>([
     const input = screen.getByLabelText('At');
     hold(input, true);
     fireEvent.blur(input);
-    expect(screen.getByText('The whole, please')).toBeInTheDocument();
-    expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('The whole, please');
+  });
+});
+
+describe('SchemaForm — a date set from outside over a part of one', () => {
+  it('shows the date set and lets the form go', () => {
+    render(<HeldHarness schema={form({ ...DATE, title: 'At' })} />);
+    const input = screen.getByLabelText('At');
+    fireEvent.change(input, { target: { value: '2026-07-01' } });
+    hold(input, true);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a date');
+    expect(state()).toBe('held');
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(state()).toBe('ready');
+    expect(input).toHaveValue('2026-07-07');
   });
 });
 
@@ -210,7 +237,7 @@ describe('SchemaForm — the dates of a range typed in part', () => {
 });
 
 describe('SchemaForm — a date without its time', () => {
-  it('says so and holds the form once it is left, until it is whole', () => {
+  it('holds the form at once until it is whole, and says so once it is left', () => {
     render(<HeldHarness schema={form(AT)} />);
     const input = screen.getByLabelText('At');
     hold(input, true);

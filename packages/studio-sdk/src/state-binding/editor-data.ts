@@ -4,12 +4,18 @@
  * It takes the query RESULTS structurally (the fields it reads), so a TanStack query
  * result satisfies each argument and the SDK adds no data-layer dependency.
  */
-import type { StateBinding, StateListItem, StateTemplateListItem } from '@tai42/api-client';
+import type {
+  StateAttachmentRow,
+  StateBinding,
+  StateListItem,
+  StateTemplateListItem,
+} from '@tai42/api-client';
 
 import type { RefreshableRead } from '../components/failed-refresh-notice';
 import { errorMessage } from '../errors';
 import type { JsonSchema } from '../schema-form/types';
 import {
+  attachedTemplatesFromList,
   fieldPathsFromSchema,
   statesCatalogFromList,
   templatesCatalogFromList,
@@ -58,9 +64,11 @@ export interface PresetVersionsQueryLike extends BindingOpeningRead {
 }
 
 /** One state's attachments query result, as the fold reads it. */
-export type StateAttachmentsQueryLike = ListQueryLike<{ readonly template: string }>;
+export type StateAttachmentsQueryLike = ListQueryLike<
+  Pick<StateAttachmentRow, 'template' | 'attached'>
+>;
 
-/** Each bound state's attachments read, keyed by state: the attached template names once
+/** Each bound state's attachments read, keyed by state: the attached templates once
  *  read (kept over a failed re-read, which the door's line says), else the read's loading or
  *  its failed opening. */
 function attachmentsByState(
@@ -76,7 +84,7 @@ function attachmentsByState(
   reads.forEach((read, index) => {
     const state = boundStates[index] ?? '';
     if (read.data !== undefined) {
-      out.set(state, { status: 'ready', templates: read.data.map((row) => row.template) });
+      out.set(state, { status: 'ready', templates: attachedTemplatesFromList(read.data) });
     } else if (read.isLoadingError) {
       out.set(state, { status: 'error', message: errorMessage(read.error) });
     } else {

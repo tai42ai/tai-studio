@@ -10,6 +10,8 @@ import {
   AppLink,
   ConfirmDialog,
   deliveryOf,
+  errorMessage,
+  ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
   isFeatureDisabled,
@@ -23,7 +25,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import type { usePluginDetail } from './use-plugin-detail';
+import { type UninstallEnds, type usePluginDetail, useUninstallEnds } from './use-plugin-detail';
 
 type PluginDetailState = ReturnType<typeof usePluginDetail>;
 
@@ -83,18 +85,45 @@ function UpdatePluginDialog({
   );
 }
 
+/** The confirm's word of the connections the uninstall revokes: read, being read or not readable. */
+function UninstallEndsLines({ ends }: { readonly ends: UninstallEnds }): ReactNode {
+  const { lines, failed } = ends;
+  if (failed !== null) {
+    return (
+      <ErrorState message={errorMessage(failed.error)} onRetry={() => void failed.refetch()} />
+    );
+  }
+  if (lines === null) {
+    return (
+      <p role="status" className="tai-muted" style={{ margin: 0 }}>
+        Reading the connections it ends…
+      </p>
+    );
+  }
+  return lines.map((line, index) => (
+    <p key={index} style={{ margin: 0 }}>
+      {line}
+    </p>
+  ));
+}
+
+/** The confirm of an uninstall, held until it says which connections the uninstall revokes. */
 function UninstallPluginDialog({
   refValue,
+  name,
   onUninstalled,
   onFailed,
   onClose,
 }: {
   readonly refValue: string;
+  /** The plugin's name without its namespace. */
+  readonly name: string;
   readonly onUninstalled: (result: MarketplaceUninstallResult) => void;
   readonly onFailed: (error: unknown) => void;
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
+  const ends = useUninstallEnds(name);
   const uninstall = useMutation({
     mutationFn: () => api.uninstallMarketplacePlugin({ ref: refValue }),
     onSuccess: onUninstalled,
@@ -105,6 +134,9 @@ function UninstallPluginDialog({
       title="Uninstall plugin"
       confirmLabel="Uninstall"
       pendingLabel="Uninstalling"
+      confirmDisabled={ends.lines === null}
+      refreshNoun="the connections it ends"
+      refreshReads={ends.reads}
       isPending={uninstall.isPending}
       failure={{ error: uninstall.error, scope: 'uninstall' }}
       onConfirm={() => {
@@ -113,6 +145,7 @@ function UninstallPluginDialog({
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>Uninstall {refValue}? The app will remove the package and reload.</p>
+      <UninstallEndsLines ends={ends} />
     </ConfirmDialog>
   );
 }
@@ -123,6 +156,7 @@ export function PluginDetailDialogs({
   actions,
   lineEnds,
   refValue,
+  name,
   detail,
   routeItems,
   version,
@@ -133,7 +167,10 @@ export function PluginDetailDialogs({
   /** The page's line of an action refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
   readonly refValue: string;
-  readonly detail: MarketplacePluginDetail;
+  /** The plugin's name without its namespace. */
+  readonly name: string;
+  /** The listing, `undefined` while it is not read. */
+  readonly detail: MarketplacePluginDetail | undefined;
   readonly routeItems: readonly RouteItem[];
   readonly version: string | null;
   readonly installedMounts?: Record<string, string>;
@@ -155,6 +192,20 @@ export function PluginDetailDialogs({
       dialogs.close(dialog);
       record(receipt);
     };
+  if (dialog.kind === 'uninstall') {
+    return (
+      <UninstallPluginDialog
+        key={key}
+        refValue={refValue}
+        name={name}
+        onUninstalled={ended(actions.onUninstalled)}
+        onFailed={onFailed}
+        onClose={onClose}
+      />
+    );
+  }
+  // Install and Update open from a listing that was read.
+  if (detail === undefined) return null;
   if (dialog.kind === 'install') {
     return (
       <PluginInstallDialog
@@ -168,7 +219,7 @@ export function PluginDetailDialogs({
       />
     );
   }
-  if (dialog.kind === 'update' && routeItems.length > 0) {
+  if (routeItems.length > 0) {
     // Route-carrying plugins update through the mount dialog: the preview surfaces
     // any new collision or newly-public route to accept.
     return (
@@ -185,23 +236,12 @@ export function PluginDetailDialogs({
       />
     );
   }
-  if (dialog.kind === 'update') {
-    return (
-      <UpdatePluginDialog
-        key={key}
-        refValue={refValue}
-        detail={detail}
-        onUpdated={ended(actions.onUpdated)}
-        onFailed={onFailed}
-        onClose={onClose}
-      />
-    );
-  }
   return (
-    <UninstallPluginDialog
+    <UpdatePluginDialog
       key={key}
       refValue={refValue}
-      onUninstalled={ended(actions.onUninstalled)}
+      detail={detail}
+      onUpdated={ended(actions.onUpdated)}
       onFailed={onFailed}
       onClose={onClose}
     />

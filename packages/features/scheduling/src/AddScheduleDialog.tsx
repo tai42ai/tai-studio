@@ -15,8 +15,8 @@
  * else under the form.
  *
  * The crontab spec is entered as a single cron expression field rather than a visual
- * cron builder; it is split into its five fields (a sixth leading seconds field is
- * dropped), and an expression of any other length is a field error.
+ * cron builder; it is split into its five fields, and an expression of any other length is
+ * a field error.
  */
 import { refusedFieldFromError, type StateBinding } from '@tai42/api-client';
 import {
@@ -24,12 +24,14 @@ import {
   Button,
   Dialog,
   ErrorState,
+  FormReadyScope,
   placeRefusal,
   refusalUnder,
   StateBindingSection,
   SubjectSection,
   type TargetKind,
   useExecutionKeyBinding,
+  useFormReadiness,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
@@ -71,6 +73,7 @@ export function AddScheduleDialog({
 }): ReactNode {
   const fields = useScheduleFields();
   const { target, validation } = fields;
+  const readiness = useFormReadiness();
   // The optional door-layer state binding applied around every fire of this schedule.
   const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
   // The execution key + the four door-contract jqs a parkable-driving schedule carries.
@@ -133,91 +136,116 @@ export function AddScheduleDialog({
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-        <ScheduleFields
-          name={fields.name}
-          setName={fields.setName}
-          target={target}
-          setTarget={fields.setTarget}
-          kwargs={fields.kwargs}
-          setKwargs={fields.setKwargs}
-          input={fields.input}
-          setInput={fields.setInput}
-          submitted={submitted}
-          nameMissing={validation.nameMissing}
-          targetMissing={validation.targetMissing}
-          errors={{
-            targetName: refusalUnder(refusal, 'target_name'),
-            kwargs: kwargsError ?? refusalUnder(refusal, 'tool_kwargs'),
-            input: inputError ?? refusalUnder(refusal, 'input'),
-          }}
-          tools={tools}
-          targetReads={targetReads}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <ScheduleFields
+            name={fields.name}
+            setName={fields.setName}
+            target={target}
+            setTarget={fields.setTarget}
+            kwargs={fields.kwargs}
+            setKwargs={fields.setKwargs}
+            input={fields.input}
+            setInput={fields.setInput}
+            submitted={submitted}
+            nameMissing={validation.nameMissing}
+            targetMissing={validation.targetMissing}
+            errors={{
+              targetName: refusalUnder(refusal, 'target_name'),
+              kwargs: kwargsError ?? refusalUnder(refusal, 'tool_kwargs'),
+              input: inputError ?? refusalUnder(refusal, 'input'),
+            }}
+            tools={tools}
+            targetReads={targetReads}
+          />
 
-        <ScheduleSpecFields
-          mode={fields.mode}
-          setMode={fields.setMode}
-          interval={fields.interval}
-          setInterval={fields.setInterval}
-          cron={fields.cron}
-          setCron={fields.setCron}
-          submitted={submitted}
-          intervalInvalid={validation.intervalInvalid}
-          cronMissing={validation.cronMissing}
-          cronInvalid={validation.cronInvalid}
-        />
+          <ScheduleSpecFields
+            mode={fields.mode}
+            setMode={fields.setMode}
+            interval={fields.interval}
+            setInterval={fields.setInterval}
+            cron={fields.cron}
+            setCron={fields.setCron}
+            submitted={submitted}
+            intervalInvalid={validation.intervalInvalid}
+            cronMissing={validation.cronMissing}
+            cronInvalid={validation.cronInvalid}
+          />
 
-        <SubjectSection
-          open={subject.open}
-          onToggle={() => {
-            subject.setOpen((open) => !open);
-          }}
-          target={subject.target}
-          onTargetChange={subject.setTarget}
-          kind={subject.kind}
-          onKindChange={subject.setKind}
-          subjectKey={subject.key}
-          onKeyChange={subject.setKey}
-          error={subject.error}
-          targets={subject.targets}
-          caption="Key this schedule’s state writes to a subject; leave blank for none."
-          targetPlaceholder="Choose a conversation target"
-          subjectKeyDescription="A literal key; a schedule fires with no payload to derive one."
-        />
+          <SubjectSection
+            open={subject.open}
+            onToggle={() => {
+              subject.setOpen((open) => !open);
+            }}
+            target={subject.target}
+            onTargetChange={subject.setTarget}
+            kind={subject.kind}
+            onKindChange={subject.setKind}
+            subjectKey={subject.key}
+            onKeyChange={subject.setKey}
+            error={subject.error}
+            targets={subject.targets}
+            caption="Key this schedule’s state writes to a subject; leave blank for none."
+            targetPlaceholder="Choose a conversation target"
+            subjectKeyDescription="A literal key; a schedule fires with no payload to derive one."
+          />
 
-        <ScheduleContractSection
-          contract={contract}
-          kind={kind}
-          keysQuery={keysQuery}
-          binding={binding}
-          refusal={refusal}
-          templatedTextTemplates={templatedTextTemplates}
-        />
+          <ScheduleContractSection
+            contract={contract}
+            kind={kind}
+            keysQuery={keysQuery}
+            binding={binding}
+            refusal={refusal}
+            templatedTextTemplates={templatedTextTemplates}
+          />
 
-        <StateBindingSection
-          inputInjections
-          outcomeOnlyOnTurn
-          value={stateBinding}
-          onChange={setStateBinding}
-          {...bindingProps}
-        />
+          <StateBindingSection
+            inputInjections
+            outcomeOnlyOnTurn
+            value={stateBinding}
+            onChange={setStateBinding}
+            {...bindingProps}
+          />
+        </FormReadyScope>
 
         {refusal !== null && refusal.member === null ? (
           <ErrorState message={refusal.message} />
         ) : null}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="primary"
-            onClick={handleSubmit}
-            pending={add.isPending}
-            pendingLabel="Creating schedule"
-          >
-            Create schedule
-          </Button>
-        </div>
+        <CreateActions
+          held={!readiness.ready}
+          pending={add.isPending}
+          onCreate={handleSubmit}
+          onClose={onClose}
+        />
       </div>
     </Dialog>
+  );
+}
+
+function CreateActions({
+  held,
+  pending,
+  onCreate,
+  onClose,
+}: {
+  /** A field holds a text its value does not carry yet. */
+  readonly held: boolean;
+  readonly pending: boolean;
+  readonly onCreate: () => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
+      <Button onClick={onClose}>Cancel</Button>
+      <Button
+        variant="primary"
+        aria-disabled={held}
+        onClick={onCreate}
+        pending={pending}
+        pendingLabel="Creating schedule"
+      >
+        Create schedule
+      </Button>
+    </div>
   );
 }

@@ -106,7 +106,7 @@ describe('PolicySection — JqField wiring (render-level)', () => {
     ).resolves.toEqual({ ok: true, compiles: true, message: 'allows the sample' });
     // Drove the field's validator → it reached the stubbed client's guard.
     expect(validateCondition).toHaveBeenCalledWith({
-      condition: '.policy.limit > 0',
+      condition: { content: '.policy.limit > 0' },
       sample_context: { sub: 'x' },
     });
   });

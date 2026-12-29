@@ -57,6 +57,7 @@ export function PresetDetailHeader({
       <PresetDetailActions
         presetName={preset.name}
         conflicted={preset.conflicted}
+        displaced={preset.displaced_from !== null}
         owner={preset.owner}
         metaReady={metaReady}
         onNewVersion={onNewVersion}

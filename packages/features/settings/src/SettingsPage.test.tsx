@@ -13,6 +13,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SettingsPage } from './SettingsPage';
+import { pageClient } from './test-settings-page';
 import {
   clickWhenInteractable,
   fullProjection,
@@ -168,6 +169,7 @@ function portSchema(): SettingsSchema {
             description: null,
             nested_group: null,
             default_namespace_var: null,
+            own_of: null,
             value: 8000,
             value_source: 'stored',
           },
@@ -381,6 +383,7 @@ describe('SettingsPage plugin tabs', () => {
     'Environment',
     'Profiles',
     'API keys',
+    'Sandbox profiles',
     'Service principals',
     'Backup',
     'Roles',
@@ -681,6 +684,33 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     ]);
   });
 
+  it('places Sandbox profiles right after API keys for a caller reaching the profiles listing', async () => {
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: visibilityClient(),
+      projection: scopedProjection({
+        routes: [
+          { path: '/api/auth/principals', methods: ['GET'] },
+          { path: '/api/sandbox/profiles', methods: ['GET'] },
+        ],
+      }),
+    });
+    await screen.findByRole('tab', { name: 'API keys' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'API keys',
+      'Sandbox profiles',
+      'Service principals',
+    ]);
+  });
+
+  it('hides Sandbox profiles from a caller reaching the sandbox but not its profiles', async () => {
+    renderWithProviders(<SettingsPage search={{}} />, {
+      client: visibilityClient(),
+      projection: scopedProjection({ routes: [{ path: '/api/sandbox', methods: ['GET'] }] }),
+    });
+    await screen.findByRole('tab', { name: 'API keys' });
+    expect(screen.queryByRole('tab', { name: 'Sandbox profiles' })).not.toBeInTheDocument();
+  });
+
   it('a projection reaching /api/config shows Settings + Environment but not Backup or Profiles', async () => {
     renderWithProviders(<SettingsPage search={{}} />, {
       client: visibilityClient(),
@@ -899,5 +929,33 @@ describe('SettingsPage — capability-gated sub-tab visibility', () => {
     }
     // The mode read (a `/api/config` door) was never issued.
     expect(getConfigMode).not.toHaveBeenCalled();
+  });
+});
+
+describe("SettingsPage — the note of a write's answer", () => {
+  it('stands under the header until the next act starts', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const client = pageClient({
+      addUrlToScope: vi.fn(() =>
+        Promise.resolve({
+          scope_id: 'relay',
+          url: 'https://a.com',
+          emptied_scope: 'admin',
+          rewritten_keys: 1,
+        }),
+      ),
+    });
+    renderWithProviders(<SettingsPage search={{}} />, { client, projection: fullProjection() });
+    await user.click(await screen.findByRole('tab', { name: 'API keys' }));
+    const field = await screen.findByLabelText('Add route to relay');
+    await user.type(field, '/a');
+    await user.keyboard('{Tab}{Tab}{Enter}');
+
+    const note = await screen.findByRole('status', { name: 'assign URL notes' });
+    expect(note).toHaveTextContent(
+      "Scope 'admin' has no address left and was removed from 1 key(s).",
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete scope relay' }));
+    expect(screen.queryByRole('status', { name: 'assign URL notes' })).toBeNull();
   });
 });

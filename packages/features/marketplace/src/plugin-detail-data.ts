@@ -1,5 +1,17 @@
-/** The plugin detail's action state and its pure version-status tiers. */
-import type { MarketplaceInstallResult } from '@tai42/api-client';
+/** The plugin detail's action state, its pure version-status tiers and what an uninstall revokes. */
+import type {
+  ConnectionView,
+  ConnectorView,
+  ListedConnector,
+  MarketplaceInstallResult,
+  MarketplaceUninstallResult,
+} from '@tai42/api-client';
+import {
+  type CapabilityState,
+  countedNoun,
+  othersToldNote,
+  standingConnectionsOf,
+} from '@tai42/studio-sdk';
 
 /** The writes the detail offers, each run from its own dialog. */
 export type ActiveAction = 'install' | 'update' | 'uninstall';
@@ -24,6 +36,34 @@ export interface ActionResult {
   // The config reload the action ran; `null` for an uninstall that removed no
   // manifest entry.
   readonly reload: MarketplaceInstallResult['reload'] | null;
+  // The connectors an uninstall ended; empty for an install and an update.
+  readonly connectorsEnded: MarketplaceUninstallResult['connectors_ended'];
+}
+
+/** The listed connectors the plugin `name` ships: a connector's source names its plugin bare, with no namespace. */
+export function connectorsOfPlugin(
+  connectors: readonly ListedConnector[],
+  name: string,
+): ConnectorView[] {
+  return connectors.filter(
+    (connector): connector is ConnectorView =>
+      connector.source.kind === 'marketplace' && connector.source.plugin === name,
+  );
+}
+
+/** What an uninstall says of the connections it revokes, a line per connector of `shipped` that has one. */
+export function revokeLines(
+  state: CapabilityState,
+  shipped: readonly ConnectorView[],
+  connections: readonly ConnectionView[],
+): string[] {
+  return shipped.flatMap((connector) => {
+    const { total, others } = standingConnectionsOf(state, connector, connections);
+    if (total === 0) return [];
+    return [
+      `This revokes ${countedNoun(total, connector.noun)} of ${connector.display_name}${othersToldNote(others)}.`,
+    ];
+  });
 }
 
 /**

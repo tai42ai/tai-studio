@@ -19,8 +19,10 @@
     "input_schema": null,
     "input_map": null,
     "output_map": null,
+    "state_binding": null,
     "conflicted": false,
     "conflicted_reason": null,
+    "displaced_from": null,
     "uses": [],
     "used_by": [],
     "owner": "alice"
@@ -53,8 +55,10 @@
     "input_schema": null,
     "input_map": null,
     "output_map": null,
+    "state_binding": null,
     "conflicted": true,
-    "conflicted_reason": "name 'stale_preset' collided with an existing tool at startup",
+    "conflicted_reason": "its name 'stale_preset' is taken",
+    "displaced_from": "stale_preset",
     "uses": [],
     "used_by": [],
     "owner": "alice"

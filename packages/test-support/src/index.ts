@@ -7,6 +7,10 @@ import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, type Mock, onTestFinished, vi } from 'vitest';
 
+export { connectionView, connectorView } from './connector-records';
+export { sandboxProfile } from './sandbox-records';
+export { toolTagRow } from './tool-records';
+
 const {
   holdersFromError,
   storedPresetFaultFromError,
@@ -156,6 +160,13 @@ export function heldWrite(): HeldWrite {
     },
   };
 }
+
+/** The Enter that accepts a composed word, in each order a browser sends it. */
+export const COMPOSITION_ENTERS = [
+  ['within the composition', { isComposing: true }],
+  // Safari's order: the key comes after `compositionend`.
+  ['after it', { isComposing: false, keyCode: 229 }],
+] as const;
 
 /** The page's line for a test that renders a view without its page. */
 export const unheldLineEnds = {

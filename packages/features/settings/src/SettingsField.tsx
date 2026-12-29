@@ -7,6 +7,9 @@
  * reported value read-only beside a "Set by the deployment" badge that describes it
  * (`aria-describedby`), and it never reports an edit, so it never enters the pending
  * map a save posts.
+ *
+ * A field whose value a thing may set for itself (`own_of`) says so on a line after its
+ * description, part of the control's accessible description.
  */
 import { Checkbox, Field, NumberInput, RevealInput, TextInput } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, useId } from 'react';
@@ -50,6 +53,22 @@ const nestedRefStyle: CSSProperties = {
 // The field stacks its parts in a column; the lock badge keeps its own width.
 const lockStyle: CSSProperties = { alignSelf: 'flex-start' };
 
+// On its own line, so a description without a closing period does not run into it.
+const ownNoteStyle: CSSProperties = { display: 'block' };
+
+/** The field's description, then the note naming the thing that may set its own value. */
+function descriptionOf(field: SettingsFieldModel, ownNoteId: string): ReactNode {
+  if (field.own_of === null) return field.description ?? undefined;
+  return (
+    <>
+      {field.description}
+      <span id={ownNoteId} style={ownNoteStyle}>
+        Each {field.own_of} may set its own.
+      </span>
+    </>
+  );
+}
+
 export function SettingsField({
   field,
   pending,
@@ -61,7 +80,9 @@ export function SettingsField({
   readonly readOnly: boolean;
   readonly onChange: (envVar: string, value: string) => void;
 }): ReactNode {
-  const lockId = `${useId()}-deployment-lock`;
+  const fieldId = useId();
+  const lockId = `${fieldId}-deployment-lock`;
+  const ownNoteId = `${fieldId}-own-note`;
   if (isNestedRef(field)) {
     return (
       <div style={fieldStyle}>
@@ -74,7 +95,7 @@ export function SettingsField({
   }
 
   const label = labelOf(field);
-  const description = field.description ?? undefined;
+  const description = descriptionOf(field, ownNoteId);
   const placeholder = placeholderOf(field);
   const locked = isDeploymentSet(field);
   const disabled = readOnly || locked;
@@ -108,13 +129,16 @@ export function SettingsField({
   if (field.type === 'boolean') {
     const checked =
       !locked && field.env_var in pending ? pending[field.env_var] === 'true' : toBool(field.value);
+    // A checkbox stands outside a Field, so it names the note itself.
+    const checkboxDescribedBy =
+      field.own_of === null ? describedBy : [describedBy, ownNoteId].filter(Boolean).join(' ');
     return (
       <div style={fieldStyle}>
         <Checkbox
           label={label}
           checked={checked}
           disabled={disabled}
-          aria-describedby={describedBy}
+          aria-describedby={checkboxDescribedBy}
           onCheckedChange={(next) => {
             edit(next ? 'true' : 'false');
           }}

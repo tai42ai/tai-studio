@@ -207,6 +207,7 @@ export function RoutesTable({
                 <TH>Door</TH>
                 <TH>Identity</TH>
                 <TH>Target</TH>
+                <TH>Runs as</TH>
                 <TH>Overlap</TH>
                 <TH>Visibility</TH>
                 <TH aria-label="Actions" />

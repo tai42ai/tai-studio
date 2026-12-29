@@ -1,14 +1,16 @@
 /**
  * The route form's binding fields, in order: the route name, the target (its kind and
- * the agent, tool or session it runs), the door (a channel and the address on it, or a callback
+ * the agent, tool or session it runs), the door (a channel and the account on it, or a callback
  * URL) and the execution key. Each name is picked from the deployment's own list through
  * the SDK pickers (the target's through `ConversationTargetFields`), which draw the read's
  * loading, empty, refused and failed states and flag a stored value the list does not
  * hold. The rest of the route is the dialog's schema-driven settings form.
  */
+import { apiRoutes } from '@tai42/api-client';
 import {
   channelIdentityHint,
   ChannelPicker,
+  coversOwnerAct,
   ExecutionKeyPicker,
   Field,
   isForbiddenError,
@@ -16,6 +18,7 @@ import {
   Select,
   type TargetKind,
   TextInput,
+  useCapabilities,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
@@ -26,6 +29,7 @@ import {
   ROUTE_NAME_DESCRIPTION,
   type RouteFormValue,
 } from './route-schema';
+import { RouteConnectionField } from './RouteConnectionField';
 import type { RoutePickers } from './use-route-pickers';
 
 export interface RouteBindingFieldsProps {
@@ -69,12 +73,24 @@ export function ourIdentityDescription(
   return hint ?? IDENTITY_FALLBACK;
 }
 
+/** Whether `name` is a stored route the caller may edit: saving a create of it is that edit. */
+function useReplacesRoute(routes: RoutePickers['routes'], name: string | undefined): boolean {
+  const { state } = useCapabilities();
+  const standing = routes.data?.items.find((route) => route.route_name === name);
+  return (
+    standing !== undefined &&
+    coversOwnerAct(state, standing.owner, apiRoutes.post_api_conversations_route_name)
+  );
+}
+
 function RouteNameField({
   value,
   onChange,
   errors,
   fixedRouteName,
-}: Omit<RouteBindingFieldsProps, 'pickers'>): ReactNode {
+  pickers,
+}: RouteBindingFieldsProps): ReactNode {
+  const replaces = useReplacesRoute(pickers.routes, value.route_name);
   if (fixedRouteName !== undefined) {
     return (
       <Field label="Route name">
@@ -83,11 +99,67 @@ function RouteNameField({
     );
   }
   return (
-    <Field label="Route name" description={ROUTE_NAME_DESCRIPTION} error={errors?.route_name}>
+    <>
+      <Field label="Route name" description={ROUTE_NAME_DESCRIPTION} error={errors?.route_name}>
+        <TextInput
+          value={value.route_name ?? ''}
+          onChange={(event) => {
+            onChange({ ...value, route_name: event.target.value });
+          }}
+        />
+      </Field>
+      {replaces ? (
+        <p role="status" style={{ margin: 0, color: 'var(--tai-color-warn-text)' }}>
+          {`A route named ${value.route_name ?? ''} already exists. Saving will replace its settings.`}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The account on the picked channel: its connector's connection, or the identity typed. */
+function ChannelAccountField({
+  delivery,
+  setDelivery,
+  errors,
+  pickers,
+}: {
+  readonly delivery: NonNullable<RouteFormValue['delivery']>;
+  readonly setDelivery: (next: NonNullable<RouteFormValue['delivery']>) => void;
+  readonly errors: SchemaFormErrors | undefined;
+  readonly pickers: RoutePickers;
+}): ReactNode {
+  const { channel = '', connection_id, our_identity = '' } = delivery;
+  if (typeof pickers.connectorId === 'string') {
+    return (
+      <RouteConnectionField
+        channel={channel}
+        connectorId={pickers.connectorId}
+        connections={pickers.connections}
+        connectors={pickers.connectors}
+        value={connection_id === undefined ? undefined : { connection_id, our_identity }}
+        onPick={(account) => {
+          setDelivery({ ...delivery, ...account });
+        }}
+        error={errors?.['delivery.connection_id']}
+      />
+    );
+  }
+  return (
+    <Field
+      label="Our identity"
+      description={ourIdentityDescription(pickers.channels, channel)}
+      error={errors?.['delivery.our_identity']}
+    >
       <TextInput
-        value={value.route_name ?? ''}
+        value={our_identity}
         onChange={(event) => {
-          onChange({ ...value, route_name: event.target.value });
+          // A stored connection gives its own identity: one typed over it names no connection.
+          setDelivery({
+            ...delivery,
+            our_identity: event.target.value,
+            connection_id: undefined,
+          });
         }}
       />
     </Field>
@@ -126,22 +198,21 @@ function DoorFields({
             query={pickers.channels}
             value={delivery.channel ?? ''}
             onValueChange={(next) => {
-              setDelivery({ ...delivery, channel: next });
+              // A connection and the identity it gives belong to its channel; a typed identity stays.
+              setDelivery(
+                delivery.connection_id === undefined
+                  ? { ...delivery, channel: next }
+                  : { door: 'channel', channel: next },
+              );
             }}
             error={errors?.['delivery.channel']}
           />
-          <Field
-            label="Our identity"
-            description={ourIdentityDescription(pickers.channels, delivery.channel ?? '')}
-            error={errors?.['delivery.our_identity']}
-          >
-            <TextInput
-              value={delivery.our_identity ?? ''}
-              onChange={(event) => {
-                setDelivery({ ...delivery, our_identity: event.target.value });
-              }}
-            />
-          </Field>
+          <ChannelAccountField
+            delivery={delivery}
+            setDelivery={setDelivery}
+            errors={errors}
+            pickers={pickers}
+          />
         </>
       ) : null}
       {delivery.door === 'api' ? (
@@ -176,6 +247,7 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         onChange={onChange}
         errors={errors}
         fixedRouteName={props.fixedRouteName}
+        pickers={pickers}
       />
       <ConversationTargetFields
         value={value.target ?? {}}

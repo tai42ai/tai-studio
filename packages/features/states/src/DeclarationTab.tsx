@@ -12,8 +12,9 @@
  * every record fits. A schema that narrows the stored one is refused unless the save carries
  * a migration program that rewrites every record to fit it: the migration's refusals show
  * beneath the schema, with the program; any other refusal shows by Save, and one that lands once
- * the tab is gone on the page's write line. A caller who may not save sees the declaration as
- * content ({@link DeclarationReadout}), not as a form.
+ * the tab is gone on the page's write line. A caller who may not save — the state is another's,
+ * or its write is outside their access — sees the declaration as content
+ * ({@link DeclarationReadout}), not as a form.
  *
  * The tab's form follows the state as it is read while the person has changed nothing in it; the
  * dialog declares new names only, since the PUT would write over a state that has the name.
@@ -21,12 +22,14 @@
 import { apiRoutes, type StateDeclarationBody, type StateDetail } from '@tai42/api-client';
 import {
   Button,
+  coversOwnerAct,
   errorMessage,
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
   Field,
   FormDialog,
+  FormReadyScope,
   isFeatureDisabled,
   NumberInput,
   OutsideAccessNote,
@@ -37,8 +40,9 @@ import {
   templatedTextReads,
   TextInput,
   useApi,
-  useCanWrite,
+  useCapabilities,
   useFollowCopy,
+  useFormReadiness,
   useRegisterRefreshableRead,
   useToldOnceGone,
   type WriteLineEnds,
@@ -357,6 +361,7 @@ function DeclarationEditorBody({
 function DeclarationSave({
   canSave,
   ready,
+  held,
   pending,
   error,
   saved,
@@ -364,6 +369,8 @@ function DeclarationSave({
 }: {
   readonly canSave: boolean;
   readonly ready: boolean;
+  /** A field holds a text its value does not carry yet. */
+  readonly held: boolean;
   readonly pending: boolean;
   readonly error: Error | null;
   readonly saved: MigrationSaved | null;
@@ -382,6 +389,7 @@ function DeclarationSave({
           variant="primary"
           onClick={onSave}
           disabled={!ready}
+          aria-disabled={held}
           pending={pending}
           pendingLabel="Saving"
         >
@@ -402,7 +410,8 @@ export function DeclarationTab({
 }): ReactNode {
   const api = useApi();
   const refresh = useSchemaChangeRefresh();
-  const canSave = useCanWrite(apiRoutes.put_api_states_name.path, 'PUT');
+  const { state: access } = useCapabilities();
+  const canSave = coversOwnerAct(access, state.owner, apiRoutes.put_api_states_name);
   const migration = useMigrationProgram();
 
   const statsQuery = useQuery({
@@ -416,6 +425,7 @@ export function DeclarationTab({
   const [baseline, setBaseline] = useState(initial);
   const [schemaKey, setSchemaKey] = useState(0);
   const dirty = draftChanged(draft, baseline);
+  const readiness = useFormReadiness();
 
   const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const saveMutation = useMutation({
@@ -453,22 +463,25 @@ export function DeclarationTab({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
       {statsQuery.isPending ? <Skeleton height={16} /> : null}
       {canSave ? (
-        <DeclarationEditorBody
-          draft={draft}
-          onDraft={setDraft}
-          attachments={state.attachments}
-          schemaKey={schemaKey}
-          resolvedSchema={
-            sameSchema(draft.schema, state.schema ?? null) ? state.effective_schema : null
-          }
-          belowSchema={<MigrationProgramSection migration={migration} input="document" />}
-        />
+        <FormReadyScope value={readiness.hold}>
+          <DeclarationEditorBody
+            draft={draft}
+            onDraft={setDraft}
+            attachments={state.attachments}
+            schemaKey={schemaKey}
+            resolvedSchema={
+              sameSchema(draft.schema, state.schema ?? null) ? state.effective_schema : null
+            }
+            belowSchema={<MigrationProgramSection migration={migration} input="document" />}
+          />
+        </FormReadyScope>
       ) : (
         <DeclarationReadout state={state} />
       )}
       <DeclarationSave
         canSave={canSave}
         ready={dirty && draftReady(draft)}
+        held={!readiness.ready}
         pending={saveMutation.isPending}
         error={migration.refused === null ? saveMutation.error : null}
         saved={saveMutation.data ?? null}

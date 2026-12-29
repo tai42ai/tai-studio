@@ -5,7 +5,8 @@
  *
  * The input form is the platform's own `SchemaForm` over the action's `input_schema`,
  * validated with `validateAgainstSchema` before submit — its correct, input-only use.
- * A `destructive` action takes a confirm step before it runs. On success the result is
+ * A `destructive` action takes a confirm step before it runs; one that ends the account of a
+ * people row's person asks through {@link EndAccountDialog} instead. On success the result is
  * shown through {@link ActionResult} (read-only, schema-driven); because a result may
  * carry a one-time secret, the dialog cannot be left while the action runs, by Back
  * either, and only Done closes the result view — so an accidental dismiss cannot lose a
@@ -17,7 +18,7 @@
  * come from the declared schemas, and the invoke echoes the opaque `key` and row
  * `handle`. The dialog hard-codes no provider, route, or field.
  */
-import type { MemberActionDescriptor } from '@tai42/api-client';
+import type { MemberActionDescriptor, MemberRow } from '@tai42/api-client';
 import {
   Button,
   defaultValueForSchema,
@@ -37,7 +38,8 @@ import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { ActionResult } from './ActionResult';
-import { schemaHasFields } from './member-actions';
+import { EndAccountDialog } from './EndAccountDialog';
+import { asInput, schemaHasFields } from './member-actions';
 
 const promptStyle: CSSProperties = {
   margin: 0,
@@ -49,16 +51,10 @@ const destructiveStyle: CSSProperties = {
   color: 'var(--tai-color-err-text)',
 };
 
-/** Coerce the form value to the record the invoke body expects (a no-input action is `{}`). */
-function asInput(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 export function ActionDialog({
   descriptor,
   targetHandle,
+  member,
   onClose,
   onCompleted,
   onOwed,
@@ -66,6 +62,8 @@ export function ActionDialog({
   readonly descriptor: MemberActionDescriptor;
   /** The row's opaque handle, or `null` for a page-scoped action. */
   readonly targetHandle: string | null;
+  /** The person of the people row the action acts on, or `null` for any other action. */
+  readonly member: MemberRow | null;
   readonly onClose: () => void;
   /** Called once the invoke succeeds, for the caller to refresh the directory. */
   readonly onCompleted: () => void;
@@ -83,11 +81,11 @@ export function ActionDialog({
   const readiness = useFormReadiness();
 
   const mutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (input: Record<string, unknown>) =>
       api.invokeMemberAction({
         action_key: descriptor.key,
         target_handle: targetHandle,
-        input: asInput(value),
+        input,
       }),
     onSuccess: onCompleted,
     onError: (error) => {
@@ -121,6 +119,20 @@ export function ActionDialog({
     );
   }
 
+  if (descriptor.ends_account !== null && member !== null) {
+    return (
+      <EndAccountDialog
+        descriptor={descriptor}
+        member={member}
+        isPending={mutation.isPending}
+        failure={mutation.error}
+        onSubmit={mutation.reset}
+        onInvoke={mutation.mutate}
+        onClose={onClose}
+      />
+    );
+  }
+
   const submit = (): void => {
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
@@ -133,7 +145,7 @@ export function ActionDialog({
       setConfirming(true);
       return;
     }
-    mutation.mutate();
+    mutation.mutate(asInput(value));
   };
 
   return (

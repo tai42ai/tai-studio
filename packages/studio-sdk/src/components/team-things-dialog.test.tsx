@@ -185,7 +185,7 @@ describe('TeamThingsDialog', () => {
     const confirm = screen.getByRole('dialog', { name: 'Transfer nightly' });
     expect(
       within(confirm).getByText(
-        'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.',
+        'The thing keeps its sharing; it fires again when its new owner sets a key of their own. Its owner is told.',
       ),
     ).toBeInTheDocument();
     await waitFor(() => {

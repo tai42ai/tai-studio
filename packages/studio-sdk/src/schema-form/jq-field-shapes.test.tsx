@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import type { ExpressionFieldProps } from './context';
 import { ExpressionFieldContext } from './context';
 import { SchemaForm } from './SchemaForm';
@@ -55,7 +56,9 @@ function Harness({ schema, initial }: { schema: JsonSchema; initial: unknown }) 
   const [value, setValue] = useState<unknown>(initial);
   return (
     <ExpressionFieldContext.Provider value={DoorDouble}>
-      <SchemaForm schema={schema} value={value} onChange={setValue} />
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} />
+      </FormReadyHost>
       <output data-testid="value">{JSON.stringify(value)}</output>
     </ExpressionFieldContext.Provider>
   );

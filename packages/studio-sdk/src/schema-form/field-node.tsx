@@ -8,7 +8,7 @@ import { memo, type ReactNode, useContext } from 'react';
 
 import { Checkbox } from '../components/checkbox';
 import { Field } from '../components/field';
-import { NumberInput, TextInput } from '../components/inputs';
+import { TextInput, WordedNumberInput } from '../components/inputs';
 import { RadioGroup } from '../components/radio-group';
 import { isRecord, ownValue } from '../guards';
 import { useApiIfProvided } from '../hooks/useApi';
@@ -29,7 +29,6 @@ import { scalarLabel } from './resolve';
 import { StringField } from './string-field';
 import { TemplatedField } from './templated-field';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
-import { useUnfinishedInput } from './unfinished-input';
 import { UnionField } from './union-field';
 import { BOOLEAN_WORDS } from './value-text';
 
@@ -411,17 +410,16 @@ function NumberField({
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
-  const unfinished = useUnfinishedInput('number', typeof value === 'number', words, error);
   return (
-    <Field label={heading} description={description} error={unfinished.error}>
-      <NumberInput
+    <Field label={heading} description={description} error={error}>
+      <WordedNumberInput
+        words={words}
         step={integer ? '1' : 'any'}
         value={typeof value === 'number' ? value : ''}
         onChange={(event) => {
           const raw = event.target.value;
           onChange(raw === '' ? undefined : Number(raw));
         }}
-        {...unfinished.watch}
       />
     </Field>
   );

@@ -11,7 +11,7 @@ import { forbiddenRead, pendingRead, type StubQuery, stubQuery } from './test-pi
 const REQUIRED = 'A channel is required.';
 
 function listing(names: readonly string[]): Channels {
-  return { channels: names.map((name) => ({ name, identity_hint: null })) };
+  return { channels: names.map((name) => ({ name, connector_id: null, identity_hint: null })) };
 }
 
 function renderPicker(query: StubQuery<Channels>, value = '', error?: string) {
@@ -139,8 +139,8 @@ describe('ChannelPicker', () => {
 describe('channelIdentityHint', () => {
   const data: Channels = {
     channels: [
-      { name: 'web', identity_hint: 'The web chat-line id.' },
-      { name: 'bare', identity_hint: null },
+      { name: 'web', connector_id: null, identity_hint: 'The web chat-line id.' },
+      { name: 'bare', connector_id: null, identity_hint: null },
     ],
   };
 

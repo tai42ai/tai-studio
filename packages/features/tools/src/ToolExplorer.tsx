@@ -75,7 +75,8 @@ export interface ToolExplorerProps {
   readonly selected: string | undefined;
   readonly selectedTags: readonly string[];
   readonly preserveQuery: string | undefined;
-  readonly canWrite: boolean;
+  /** Whether a tool's row offers its Edit. */
+  readonly canEdit: (view: ToolView) => boolean;
   readonly currentFolderId: string | null;
   readonly onNavigateFolder: (id: string | null) => void;
   readonly query: string;
@@ -92,7 +93,7 @@ export function ToolExplorer({
   selected,
   selectedTags,
   preserveQuery,
-  canWrite,
+  canEdit,
   currentFolderId,
   onNavigateFolder,
   query,
@@ -109,7 +110,7 @@ export function ToolExplorer({
       selected={view.name === selected}
       preserveTags={selectedTags}
       preserveQuery={preserveQuery}
-      canWrite={canWrite}
+      canEdit={canEdit(view)}
       onEdit={onEdit}
     />
   );

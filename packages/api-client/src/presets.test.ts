@@ -19,8 +19,10 @@ const record = {
   input_schema: null,
   input_map: null,
   output_map: null,
+  state_binding: null,
   conflicted: false,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
 };
@@ -87,13 +89,21 @@ describe('presetRecord — single-tier store-backed row', () => {
     expect(() => schemas.presetRecord.parse(withoutSchema)).toThrow();
   });
 
-  it('parses a conflicted row carrying its server conflicted_reason', () => {
+  it('parses a displaced row carrying its conflicted_reason and the name it lost', () => {
     const parsed = schemas.presetRecord.parse({
       ...record,
+      name: 'paris_weather~1',
       conflicted: true,
-      conflicted_reason: 'name collided with an existing tool at startup',
+      conflicted_reason: "its name 'paris_weather' is taken",
+      displaced_from: 'paris_weather',
     });
-    expect(parsed.conflicted_reason).toBe('name collided with an existing tool at startup');
+    expect(parsed.conflicted_reason).toBe("its name 'paris_weather' is taken");
+    expect(parsed.displaced_from).toBe('paris_weather');
+  });
+
+  it('throws loudly when displaced_from is absent (the backend always emits it)', () => {
+    const { displaced_from: _omitted, ...withoutDisplaced } = record;
+    expect(() => schemas.presetRecord.parse(withoutDisplaced)).toThrow();
   });
 
   it('throws loudly when conflicted_reason is absent (the backend always emits it)', () => {
@@ -172,18 +182,28 @@ describe('presetVersion — immutable version row', () => {
 });
 
 describe('toolTags — additive per-tool native surface', () => {
-  it('parses an array of {name, description, tags, badges, hidden} entries', () => {
+  it('parses an array of {name, owner, description, tags, badges, hidden} entries', () => {
     const parsed = schemas.toolTags.parse([
-      { name: 'echo', description: null, tags: [], badges: [], hidden: false, schedulable: false },
+      {
+        name: 'echo',
+        description: null,
+        tags: [],
+        badges: [],
+        hidden: false,
+        owner: null,
+        schedulable: false,
+      },
       {
         name: 'acme_probe',
         description: 'Probes an endpoint',
         tags: ['acme'],
         badges: ['network'],
         hidden: true,
+        owner: 'alice',
         schedulable: false,
       },
     ]);
+    expect(parsed.map((row) => row.owner)).toEqual([null, 'alice']);
     expect(parsed[1]?.tags).toEqual(['acme']);
     expect(parsed[1]?.badges).toEqual(['network']);
     expect(parsed[1]?.hidden).toBe(true);
@@ -200,6 +220,7 @@ describe('toolTags — additive per-tool native surface', () => {
           tags: [1],
           badges: [],
           hidden: false,
+          owner: null,
           schedulable: false,
         },
       ]),
@@ -215,6 +236,7 @@ describe('toolTags — additive per-tool native surface', () => {
           tags: [],
           badges: [2],
           hidden: false,
+          owner: null,
           schedulable: false,
         },
       ]),
@@ -224,7 +246,22 @@ describe('toolTags — additive per-tool native surface', () => {
   it('throws loudly when the declared-visibility flag is absent (no silent default)', () => {
     expect(() =>
       schemas.toolTags.parse([
-        { name: 'echo', description: null, tags: [], badges: [], schedulable: false },
+        { name: 'echo', description: null, tags: [], badges: [], owner: null, schedulable: false },
+      ]),
+    ).toThrow();
+  });
+
+  it('throws loudly when the owner is absent (an unread owner is never an unowned tool)', () => {
+    expect(() =>
+      schemas.toolTags.parse([
+        {
+          name: 'echo',
+          description: null,
+          tags: [],
+          badges: [],
+          hidden: false,
+          schedulable: false,
+        },
       ]),
     ).toThrow();
   });
@@ -232,7 +269,14 @@ describe('toolTags — additive per-tool native surface', () => {
   it('throws loudly when the declared badges are absent (no silent default)', () => {
     expect(() =>
       schemas.toolTags.parse([
-        { name: 'echo', description: null, tags: [], hidden: false, schedulable: false },
+        {
+          name: 'echo',
+          description: null,
+          tags: [],
+          hidden: false,
+          owner: null,
+          schedulable: false,
+        },
       ]),
     ).toThrow();
   });
@@ -240,7 +284,7 @@ describe('toolTags — additive per-tool native surface', () => {
   it('throws loudly when the declared description is absent (no silent default)', () => {
     expect(() =>
       schemas.toolTags.parse([
-        { name: 'echo', tags: [], badges: [], hidden: false, schedulable: false },
+        { name: 'echo', tags: [], badges: [], hidden: false, owner: null, schedulable: false },
       ]),
     ).toThrow();
   });
@@ -248,7 +292,15 @@ describe('toolTags — additive per-tool native surface', () => {
   it('throws loudly on a non-string description (no coercion)', () => {
     expect(() =>
       schemas.toolTags.parse([
-        { name: 'echo', description: 3, tags: [], badges: [], hidden: false, schedulable: false },
+        {
+          name: 'echo',
+          description: 3,
+          tags: [],
+          badges: [],
+          hidden: false,
+          owner: null,
+          schedulable: false,
+        },
       ]),
     ).toThrow();
   });

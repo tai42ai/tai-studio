@@ -16,16 +16,14 @@ import {
   ErrorState,
   HolderPreview,
   previewHolders,
-  toolMetaKey,
-  toolsListKey,
   useApi,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { presetDetailKey, presetRefereesKey, presetsListKey, presetVersionsKey } from './keys';
 import { refusalHeadline, usePresetHolders } from './usePresetHolders';
+import { usePresetNameLeft } from './usePresetNameLeft';
 
 export function DeletePresetDialog({
   name,
@@ -42,7 +40,7 @@ export function DeletePresetDialog({
   readonly onDeleted: () => void;
 }): ReactNode {
   const api = useApi();
-  const queryClient = useQueryClient();
+  const nameLeft = usePresetNameLeft(name);
   const preview = usePresetHolders(name, 'delete');
 
   const remove = useMutation({
@@ -52,16 +50,7 @@ export function DeletePresetDialog({
       onFailed({ error, scope: 'delete preset', about: `delete preset ${name}` });
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: presetsListKey });
-      void queryClient.invalidateQueries({ queryKey: toolsListKey });
-      // A delete clears the removed tools' overlay rows (folder, tags, display name).
-      void queryClient.invalidateQueries({ queryKey: toolMetaKey });
-      // Drop the deleted preset's own caches so a later same-name create/revisit
-      // cannot flash the removed record's (credential-bearing) kwargs before the
-      // fresh fetch lands.
-      queryClient.removeQueries({ queryKey: presetDetailKey(name) });
-      queryClient.removeQueries({ queryKey: presetVersionsKey(name) });
-      queryClient.removeQueries({ queryKey: presetRefereesKey(name) });
+      nameLeft();
       onDeleted();
     },
   });

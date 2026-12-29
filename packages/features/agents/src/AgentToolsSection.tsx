@@ -10,6 +10,7 @@ import {
   Button,
   CloseIcon,
   Field,
+  isInputMethodKey,
   TextInput,
   toolsListKey,
   useApi,
@@ -82,7 +83,7 @@ function PatternEntry({
               setDraft(event.target.value);
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
+              if (event.key !== 'Enter' || isInputMethodKey(event.nativeEvent)) return;
               event.preventDefault();
               add();
             }}

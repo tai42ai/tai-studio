@@ -39,10 +39,13 @@ function CallRow({ call }: { readonly call: NonNullable<Run['calls']>[number] })
       </TR>
     );
   }
-  const { name, attempts, cost_usd: costUsd, connection } = call.entry;
+  const { name, attempts, cost_usd: costUsd, connection, principal } = call.entry;
   return (
     <TR>
-      <TD className="tai-mono">{name}</TD>
+      <TD>
+        <div className="tai-mono">{name}</div>
+        {principal == null ? null : <div className="tai-muted">{`as ${principal}`}</div>}
+      </TD>
       <TD numeric>{attempts.length}</TD>
       <TD numeric>{formatCost(costUsd)}</TD>
       <TD style={{ whiteSpace: 'nowrap' }}>

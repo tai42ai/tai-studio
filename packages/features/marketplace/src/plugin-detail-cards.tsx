@@ -11,10 +11,12 @@ import {
   Button,
   Card,
   CheckCircleIcon,
+  countedNoun,
   deliveryOf,
   EmptyState,
   ExternalLinkButton,
   FleetOutcomeReport,
+  IconTile,
   type RouteItem,
   ScrollRegion,
   Table,
@@ -29,7 +31,7 @@ import {
 import { type ReactNode, useMemo } from 'react';
 
 import { severityVariant } from './advisories';
-import { ListingIcon, listingTitle } from './display';
+import { listingTitle } from './display';
 import { type ActionResult, versionStatusVariant } from './plugin-detail-data';
 
 export function BackButton({ onBack }: { readonly onBack: () => void }): ReactNode {
@@ -74,7 +76,7 @@ export function InfoCard({ detail }: { readonly detail: MarketplacePluginDetail 
   return (
     <Card>
       <div style={{ display: 'flex', gap: 'var(--tai-space-4)', alignItems: 'flex-start' }}>
-        <ListingIcon iconUrl={detail.icon_url} title={title} size={56} />
+        <IconTile iconUrl={detail.icon_url} title={title} size={56} />
         <div className="tai-stack tai-stack-2" style={{ minWidth: 0 }}>
           <h2 className="tai-card-title" style={{ wordBreak: 'break-word' }}>
             {title}
@@ -291,6 +293,11 @@ export function ActionResultCard({ result }: { readonly result: ActionResult }):
             {result.version !== null ? ` ${result.version}` : ''}
           </strong>
         </span>
+        {result.connectorsEnded.map((ended) => (
+          <span key={ended.connector_id}>
+            Revoked {countedNoun(ended.revoked_connections, ended.noun)} of {ended.display_name}.
+          </span>
+        ))}
         {result.notes.length > 0 ? (
           <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
             {result.notes.map((note, index) => (

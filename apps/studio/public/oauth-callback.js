@@ -1,7 +1,7 @@
 // OAuth callback relay. Runs on the originating deployment origin, at the end of
-// a sign-in. It hands the raw provider result (code, state, any error, and the
-// redirect's issuer `iss`) back to the application so the app can perform the authed
-// exchange itself; the platform checks the issuer.
+// a sign-in. It hands the raw provider result (code, state, any error, the redirect's
+// issuer `iss` and its other parameters) back to the application so the app can perform the
+// authed exchange itself; the platform checks them.
 //
 // THREE delivery channels:
 //
@@ -10,17 +10,23 @@
 //      origin — never "*" — so the browser delivers it only to an opener on that
 //      exact origin. As defense in depth we ALSO validate the opener's origin before
 //      dispatch: reading a cross-origin `opener.location` throws, so a
-//      non-same-origin opener is refused rather than posted to.
+//      non-same-origin opener is refused rather than posted to. The opener is asked
+//      first whether it still awaits a sign-in, with a cancelable event it cancels
+//      where it does.
 //
 //   2. REDIRECT (popup-blocked fallback): this page runs as a full-page navigation
 //      in the same tab, so there is NO opener. The app stashed its in-app return
 //      path, with what the flow still owes, in `sessionStorage` before redirecting (it
 //      cannot be recovered from the HMAC-signed `state` here). We forward the result to
 //      that SAME-ORIGIN path on the URL, and the app completes the exchange on arrival.
+//      The stash names the `state` of its own sign-in; another sign-in's result leaves it.
 //
-//   3. NO PAGE AWAITS (a sign-in started outside the Studio, e.g. from the CLI):
-//      no opener and no stash. We forward the result to the Connections screen,
-//      which completes it under the person's sign-in like any redirect result.
+//      A popup whose opener was reloaded meanwhile goes this way too: it holds a copy of the
+//      stash, made as it opened.
+//
+//   3. NO PAGE AWAITS (a sign-in started outside the Studio, e.g. from the CLI): no opener
+//      that awaits it and no stash of its own. We forward the result to the Connectors
+//      screen, which completes it under the person's sign-in like any redirect result.
 //
 // This page makes NO API call itself: the finalizing request to
 // /api/connections/oauth/complete is authed and runs in the application window, which
@@ -29,26 +35,33 @@
 (function () {
   'use strict';
 
-  // Kept in sync with `@tai42/feature-connections` src/oauth-callback.ts (OAUTH_MESSAGE_TYPE,
-  // OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS).
+  // Kept in sync with `@tai42/feature-connectors` src/oauth-callback.ts (OAUTH_MESSAGE_TYPE,
+  // OAUTH_AWAITED_EVENT, OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS).
   var MESSAGE_TYPE = 'tai:oauth:callback';
+  var AWAITED_EVENT = 'tai:oauth:awaited';
   var REDIRECT_STORAGE_KEY = 'tai:oauth:redirect-return';
-  // The Connections screen, which completes a sign-in no page of the Studio awaits.
-  var CONNECTIONS_PATH = '/connections';
+  // The Connectors screen, which completes a sign-in no page of the Studio awaits.
+  var CONNECTORS_PATH = '/connectors';
   var RESUME_PARAMS = {
     state: 'tai_oauth_state',
     code: 'tai_oauth_code',
     error: 'tai_oauth_error',
     iss: 'tai_oauth_iss',
+    extras: 'tai_oauth_extras',
   };
 
   var params = new URLSearchParams(window.location.search);
+  // Every other parameter of the redirect, by name; null where it carried none.
+  var others = Array.from(params).filter(function (entry) {
+    return !['code', 'state', 'error', 'iss'].includes(entry[0]);
+  });
   var message = {
     type: MESSAGE_TYPE,
     code: params.get('code'),
     state: params.get('state'),
     error: params.get('error'),
     iss: params.get('iss'),
+    extras: others.length > 0 ? Object.fromEntries(others) : null,
   };
 
   function fail(text) {
@@ -66,25 +79,32 @@
     } catch {
       openerOrigin = null;
     }
-    if (openerOrigin === window.location.origin) {
+    if (openerOrigin !== window.location.origin) {
+      // Opener present but NOT same-origin — refuse to hand it the code.
+      fail('Sign-in cannot be completed: this window was opened from an unexpected origin.');
+      return;
+    }
+    // `dispatchEvent` answers false where a listener cancelled the event.
+    var unawaited = opener.dispatchEvent(
+      new opener.CustomEvent(AWAITED_EVENT, { cancelable: true }),
+    );
+    if (!unawaited) {
       opener.postMessage(message, window.location.origin);
       window.close();
       return;
     }
-    // Opener present but NOT same-origin — refuse to hand it the code.
-    fail('Sign-in cannot be completed: this window was opened from an unexpected origin.');
-    return;
   }
 
-  // -- Redirect channel (no opener) -------------------------------------------
-  // Read the record stashed before the full-page redirect: `{path, flow}`, the in-app
-  // return path and the flow as its starter knew it. The record stays for the app, which
-  // reads the flow and clears it on arrival. Its path is trusted only as a SAME-ORIGIN
-  // relative path (leading single "/", never a protocol-relative "//" or an absolute
-  // URL): an unvalidated target would be an open redirect carrying a live OAuth code.
-  // With no stash, no page of the Studio awaits this sign-in, and the Connections screen
-  // completes it.
-  var returnPath = CONNECTIONS_PATH;
+  // -- Redirect channel (no opener that awaits this sign-in) -------------------
+  // Read the record stashed before the full-page redirect: `{path, state, flow}`, the in-app
+  // return path, the `state` of the sign-in it is of and the flow as its starter knew it. The
+  // record stays for the app, which reads the flow and clears it on arrival. Its path is
+  // trusted only as a SAME-ORIGIN relative path (leading single "/", never a protocol-relative
+  // "//" or an absolute URL): an unvalidated target would be an open redirect carrying a live
+  // OAuth code.
+  // With no stash, or another sign-in's, no page of the Studio awaits this one, and the
+  // Connectors screen completes it.
+  var returnPath = CONNECTORS_PATH;
   var stashed = null;
   try {
     stashed = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
@@ -96,7 +116,7 @@
     try {
       var record = JSON.parse(stashed);
       if (record !== null && typeof record === 'object' && typeof record.path === 'string') {
-        returnPath = record.path;
+        returnPath = record.state === message.state ? record.path : CONNECTORS_PATH;
       }
     } catch {
       returnPath = null;
@@ -119,6 +139,9 @@
       if (message.code !== null) target.searchParams.set(RESUME_PARAMS.code, message.code);
       if (message.error !== null) target.searchParams.set(RESUME_PARAMS.error, message.error);
       if (message.iss !== null) target.searchParams.set(RESUME_PARAMS.iss, message.iss);
+      if (message.extras !== null) {
+        target.searchParams.set(RESUME_PARAMS.extras, JSON.stringify(message.extras));
+      }
       window.location.replace(target.pathname + target.search + target.hash);
       return;
     }

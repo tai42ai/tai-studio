@@ -168,6 +168,27 @@ describe('runs index', () => {
     expect(item?.calls).toEqual(calls.map((entry) => ({ known: true, entry })));
   });
 
+  it('listRuns keeps the principal of a call that acted as another, and reads one without it', async () => {
+    const made = {
+      call_id: null,
+      name: 'echo',
+      arguments_digest: 'd1',
+      attempts: [],
+      cost_usd: null,
+      connection: null,
+    };
+    const calls = [
+      { ...made, ok: true, result: 'done', principal: 'Alice' },
+      { ...made, ok: false, error: 'refused', principal: 'Alice' },
+      { ...made, ok: true, result: 'done', principal: null },
+      { ...made, ok: true, result: 'done' },
+    ];
+    const row = { ...runsPage.items[0], calls };
+    const { client } = harness(() => jsonResponse({ data: { ...runsPage, items: [row] } }));
+    const [item] = (await client.listRuns()).items;
+    expect(item?.calls).toEqual(calls.map((entry) => ({ known: true, entry })));
+  });
+
   it('listRuns keeps an entry of another shape in its place and counts it', async () => {
     const attempt = { attempt: 1, outcome: 'skipped' };
     const call = { call_id: 'c1', name: 'echo' };

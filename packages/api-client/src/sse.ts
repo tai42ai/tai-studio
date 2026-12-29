@@ -20,12 +20,13 @@ export interface SseFrame {
 // opens behind the first — and an SSE body never ends, so a second identical open
 // would block forever (Firefox does this deterministically). Any stream two
 // consumers can open at once (the always-mounted interactions badge + the inbox
-// page) MUST give each open a distinct URL. Append this token to the SSE request
-// URL; servers ignore it.
-let sseOpenSeq = 0;
+// page, or the same page in two tabs) MUST give each open a distinct URL. Append
+// this token to the SSE request URL; servers ignore it. It is random, as tabs share
+// no counter, and drawn with `getRandomValues`, as `randomUUID` is absent from a page
+// served over plain HTTP.
 export function sseOpenToken(): string {
-  sseOpenSeq += 1;
-  return sseOpenSeq.toString(36);
+  const words = crypto.getRandomValues(new Uint32Array(2));
+  return Array.from(words, (word) => word.toString(36)).join('');
 }
 
 /**

@@ -15,7 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type ApiConfig, ApiSchemaError } from '../index';
 import * as schemas from '../schemas';
-import { createApiClient } from './index';
+import { createApiClient, type StateTemplateBody } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -68,6 +68,30 @@ const declaration = {
   regimes: [],
 };
 
+// Whose a state or a template is and whom it is shared with, as each list and read answers it.
+const ownership = {
+  owner: 'u-1',
+  owner_display_name: 'Alice',
+  enabled: true,
+  transferred_by: null,
+  transferred_at: null,
+  visibility: 'private',
+  shared_with: null,
+};
+
+// What an attachments row tells of its template.
+const attached = {
+  owner: 'u-1',
+  enabled: true,
+  description: 'Per-subject notes.',
+  reads: 'programs',
+  programs: [
+    { name: 'add', purpose: 'update', description: '', params: ['text'], writes: [['items']] },
+  ],
+  declarations_schema: null,
+  close_input_schema: null,
+};
+
 const recordDoc = {
   state: 'profile',
   subject,
@@ -80,7 +104,9 @@ const recordDoc = {
 describe('states client transport', () => {
   it('listStates() hits /api/states and parses declaration rows + updated_at', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: [{ ...declaration, updated_at: '2026-01-01T00:00:00Z' }] }),
+      jsonResponse({
+        data: [{ ...declaration, ...ownership, updated_at: '2026-01-01T00:00:00Z' }],
+      }),
     );
     const out = await client.listStates();
     expect(captured[0]?.url).toBe('/api/states');
@@ -93,6 +119,7 @@ describe('states client transport', () => {
       jsonResponse({
         data: {
           ...declaration,
+          ...ownership,
           attachments: [{ template: 'notes', path: ['notes'], parameters: {}, declarations: {} }],
         },
       }),
@@ -292,6 +319,38 @@ describe('states client transport', () => {
     expect(out.attached).toBe(true);
   });
 
+  it('checkStateAttach() POSTs the attach body to the check door and parses its answer', async () => {
+    const answer = { admitted: true, state: 'profile', template: 'notes' };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    const body = { path: ['notes'], parameters: { cap: 5 }, declarations: { tone: 'warm' } };
+    expect(await client.checkStateAttach('profile', 'notes', body)).toEqual(answer);
+    expect(captured).toEqual([
+      { url: '/api/states/profile/attachments/notes/check', method: 'POST', body },
+    ]);
+  });
+
+  it('checkStateAttach() hands its abort signal to the request', async () => {
+    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+      return jsonResponse({ data: { admitted: true, state: 'profile', template: 'notes' } });
+    });
+    const client = createApiClient({ getToken: () => 'k', fetch: fetchImpl });
+    const controller = new AbortController();
+    controller.abort(new Error('a newer body is asked'));
+    await expect(
+      client.checkStateAttach('profile', 'notes', { path: [] }, controller.signal),
+    ).rejects.toThrow('a newer body is asked');
+  });
+
+  it('checkStateAttach() throws ApiSchemaError on an answer that admits nothing', async () => {
+    const { client } = harness(() =>
+      jsonResponse({ data: { admitted: false, state: 'profile', template: 'notes' } }),
+    );
+    await expect(client.checkStateAttach('profile', 'notes', {})).rejects.toBeInstanceOf(
+      ApiSchemaError,
+    );
+  });
+
   it('patchStateAttachment() PATCHes the declarations and parses the acknowledgement', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { updated: true, state: 'profile', template: 'notes' } }),
@@ -419,15 +478,24 @@ describe('states client transport', () => {
     expect(page.items[0]?.origin.door).toBe('api:states');
   });
 
-  it('stateConsumers() reads the bare union of listers', async () => {
+  it('stateConsumers() reads the holders of the state', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
-        data: [{ kind: 'schedule', unavailable: 'no scheduling backend' }],
+        data: [
+          {
+            kind: 'hook',
+            tag: 'hooks',
+            name: 'notify',
+            locator: {},
+            summary: "hook 'notify' binds state 'profile'",
+            owned_kind: 'hooks',
+          },
+        ],
       }),
     );
     const out = await client.stateConsumers('profile');
     expect(captured[0]?.url).toBe('/api/states/profile/consumers');
-    expect(out[0]?.unavailable).toBe('no scheduling backend');
+    expect(out[0]?.summary).toBe("hook 'notify' binds state 'profile'");
   });
 
   it('listStateTemplates() reads the template catalog', async () => {
@@ -438,7 +506,11 @@ describe('states client transport', () => {
             kind: 'state-template',
             name: 'notes',
             schema: { type: 'object' },
-            attached_to: 1,
+            ...ownership,
+            attached_to_own: 1,
+            attached_to_others: 0,
+            delete_refusal:
+              'state template notes is attached on your state(s) profile — detach yours',
             shipped_default: true,
           },
         ],
@@ -446,7 +518,12 @@ describe('states client transport', () => {
     );
     const out = await client.listStateTemplates();
     expect(captured[0]?.url).toBe('/api/state-templates');
-    expect(out[0]?.shipped_default).toBe(true);
+    expect(out[0]).toMatchObject({
+      attached_to_own: 1,
+      attached_to_others: 0,
+      delete_refusal: 'state template notes is attached on your state(s) profile — detach yours',
+      shipped_default: true,
+    });
   });
 
   it('pruneStateRetention() POSTs the retention sweep and parses per-state counts', async () => {
@@ -477,6 +554,7 @@ describe('states client transport', () => {
             path: ['notes'],
             parameters: { cap: 5 },
             declarations: {},
+            attached,
           },
         ],
       }),
@@ -486,12 +564,20 @@ describe('states client transport', () => {
     expect(captured[0]?.url).toBe('/api/states/profile/attachments');
     expect(out[0]?.template).toBe('notes');
     expect(out[0]?.parameters).toEqual({ cap: 5 });
+    expect(out[0]?.attached).toEqual(attached);
   });
 
   it('getStateAttachment() reads the single attachment row under the state', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
-        data: { template: 'notes', path: ['notes'], parameters: { cap: 5 }, declarations: {} },
+        data: {
+          state: 'profile',
+          template: 'notes',
+          path: ['notes'],
+          parameters: { cap: 5 },
+          declarations: {},
+          attached,
+        },
       }),
     );
     const out = await client.getStateAttachment('profile', 'notes');
@@ -499,6 +585,7 @@ describe('states client transport', () => {
     expect(captured[0]?.url).toBe('/api/states/profile/attachments/notes');
     expect(out.template).toBe('notes');
     expect(out.parameters).toEqual({ cap: 5 });
+    expect(out.attached).toEqual(attached);
   });
 
   it('putStateRecord() PUTs the document to the four-segment record path', async () => {
@@ -677,6 +764,40 @@ describe('states client transport', () => {
     expect(out.migrated).toBe(5);
   });
 
+  it('putStateTemplate() takes a document carrying programs, a read regime and a reconcile rule', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({
+        data: {
+          kind: 'state-template',
+          name: 'notes',
+          schema: { type: 'object' },
+          version: 1,
+          migrated: null,
+        },
+      }),
+    );
+    const document: StateTemplateBody = {
+      kind: 'state-template',
+      name: 'notes',
+      parameters: { limit: { schema: { type: 'integer' }, default: 10 } },
+      regimes: [{ path: ['items'], regime: 'composing' }],
+      reads: 'programs',
+      declarations: { schema: { type: 'object' }, check: { content: '.ok' } },
+      trace: { enabled: true },
+      template_jq: {
+        active: { purpose: 'input', jq: { content: '.items' }, params: ['since'] },
+        append: { purpose: 'update', jq: { id: 'append-item' }, writes: [['items']] },
+      },
+      reconcile: {
+        orphans: { content: '[]' },
+        close: { content: '[]' },
+        input: { schema: { type: 'object' } },
+      },
+    };
+    await client.putStateTemplate('notes', { document });
+    expect(captured[0]?.body).toEqual({ document });
+  });
+
   it('putStateTemplate() omits the replace query when replace is not requested', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
@@ -708,6 +829,36 @@ describe('states client transport', () => {
   it('a drifting state row throws ApiSchemaError (never a silent coerce)', async () => {
     const { client } = harness(() => jsonResponse({ data: [{ name: 'profile' }] }));
     await expect(client.listStates()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
+describe('states sharing transport', () => {
+  const doors = [
+    { record: 'state', path: '/api/states', share: 'shareState', unshare: 'unshareState' },
+    {
+      record: 'state template',
+      path: '/api/state-templates',
+      share: 'shareStateTemplate',
+      unshare: 'unshareStateTemplate',
+    },
+  ] as const;
+
+  it.each(doors)('$share() POSTs whom the $record is shared with', async ({ path, share }) => {
+    const answer = { name: 'my notes', visibility: 'shared', shared_with: ['u-2'] };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client[share]('my notes', { with: ['u-2'] })).toEqual(answer);
+    expect(captured).toEqual([
+      { url: `${path}/my%20notes/share`, method: 'POST', body: { with: ['u-2'] } },
+    ]);
+  });
+
+  it.each(doors)('$unshare() POSTs no body for the $record', async ({ path, unshare }) => {
+    const answer = { name: 'my notes', visibility: 'private', shared_with: null };
+    const { client, captured } = harness(() => jsonResponse({ data: answer }));
+    expect(await client[unshare]('my notes')).toEqual(answer);
+    expect(captured).toEqual([
+      { url: `${path}/my%20notes/unshare`, method: 'POST', body: undefined },
+    ]);
   });
 });
 

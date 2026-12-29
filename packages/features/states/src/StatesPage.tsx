@@ -68,7 +68,7 @@ export function StatesPage({ search }: PageProps<'states'>): ReactNode {
             <FeatureDisabled feature="States" message={offMessage} />
           </Card>
         ) : templateName !== undefined ? (
-          <StateTemplateDetail key={templateName} name={templateName} />
+          <StateTemplateDetail key={templateName} name={templateName} writeEnds={writeEnds} />
         ) : recordMode ? (
           <RecordPage
             stateName={selected}

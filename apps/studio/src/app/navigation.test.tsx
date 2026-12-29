@@ -53,7 +53,9 @@ describe('shell navigation', () => {
     const nav = makeNav();
     expect(nav.resolvePath('tools', { tool: 'echo' })).toBe('/tools?tool=echo');
     expect(nav.resolvePath('sessions', { open: 'writer' })).toBe('/sessions?open=writer');
-    expect(nav.resolvePath('connections', { connection: 'c1' })).toBe('/connections?connection=c1');
+    expect(nav.resolvePath('connectors', { connector: 'acme', connect: 1 })).toBe(
+      '/connectors?connector=acme&connect=1',
+    );
     expect(nav.resolvePath('storage', { id: 'welcome.md' })).toBe('/storage?id=welcome.md');
   });
 
@@ -72,6 +74,45 @@ describe('shell navigation', () => {
     expect(await screen.findByText('No sessions match these filters')).toBeVisible();
     expect(queries).toEqual(['?state=idle&agent=writer']);
     expect(screen.getByRole('link', { name: 'Sessions' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it.each([
+    [
+      '/connectors/acme_files?connect=1&ask=ask-9',
+      { connector: 'acme_files', connect: 1, ask: 'ask-9' },
+    ],
+    ['/connectors/acme_files', { connector: 'acme_files' }],
+    ['/connectors/acme%2Ffiles?connect=yes', { connector: 'acme/files' }],
+  ])("opens a connector's own address %s on the Connectors screen", async (initialPath, search) => {
+    const { studio } = renderStudio({ initialPath, sessionKey: 'k-nav' });
+    await waitFor(() => {
+      expect(studio.router.state.location.pathname).toBe('/connectors');
+    });
+    expect(studio.router.state.location.search).toEqual(search);
+    const pages = within(await screen.findByRole('list', { name: 'Connections' }));
+    expect(pages.getByRole('link', { name: 'Connectors' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('mounts My things at its address, the last page of Capabilities', async () => {
+    server.use(
+      http.get('*/api/ownership/my-things', () =>
+        HttpResponse.json({ data: { kinds: [], items: [], next: null } }),
+      ),
+    );
+    renderStudio({ initialPath: '/my-things', sessionKey: 'k-nav' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'My things' })).toBeVisible();
+    const pages = within(await screen.findByRole('list', { name: 'Capabilities' }));
+    expect(pages.getAllByRole('link').at(-1)).toHaveTextContent('My things');
+  });
+
+  it('mounts Variables at its address, after Presets in Capabilities', async () => {
+    server.use(http.get('*/api/variables', () => HttpResponse.json({ data: { items: [] } })));
+    renderStudio({ initialPath: '/variables', sessionKey: 'k-nav' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeVisible();
+    const pages = within(await screen.findByRole('list', { name: 'Capabilities' }));
+    const names = pages.getAllByRole('link').map((link) => link.textContent);
+    expect(names[names.indexOf('Presets') + 1]).toBe('Variables');
+    expect(pages.getByRole('link', { name: 'Variables' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('resolvePluginPath builds a plugin deep-link href with the sub-path and search', () => {

@@ -15,6 +15,8 @@
  */
 import type {
   ApiClient,
+  ConnectionView,
+  ConnectorView,
   MarketplaceAdvisory,
   MarketplaceInstalled,
   MarketplaceInstalledPlugin,
@@ -35,14 +37,16 @@ import {
   ThemeProvider,
 } from '@tai42/studio-sdk';
 import { flushResizeObservers, setElementOverflow } from '@tai42/studio-sdk/testing';
-import { refusalReaders } from '@tai42/test-support';
+import { connectorView, refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, type RenderResult, screen } from '@testing-library/react';
+import { act, render, type RenderResult, screen, waitFor, within } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
-import { type Mock, vi } from 'vitest';
+import { expect, type Mock, vi } from 'vitest';
 
 import type { MarketplaceSearch } from './filters';
 import { InstalledTab } from './InstalledTab';
+import { PluginDetail } from './PluginDetail';
+import { useActionEnds } from './use-action-ends';
 import { useUpgradeAll } from './use-upgrade-all';
 
 /** A stub client: only the methods the unit under test calls need to be present. */
@@ -289,7 +293,7 @@ export const emptyAdvisories: { advisories: MarketplaceAdvisory[]; fetched_at: s
   fetched_at: '2026-07-10T00:00:00Z',
 };
 
-export const noop = (): void => undefined;
+const noop = (): void => undefined;
 
 /** A promise that never settles, for exercising the pending branch. */
 export function pending<T>(): Promise<T> {
@@ -331,7 +335,43 @@ export function reads(
     previewMarketplaceInstall: vi
       .fn()
       .mockResolvedValue({ ...blankPreview(), delivery: detail.latest?.delivery ?? 'package' }),
+    ...endsReads([]),
   };
+}
+
+/** The reads of the uninstall confirm: the listed connectors and connections. */
+export function endsReads(
+  connectors: ConnectorView[],
+  connections: ConnectionView[] = [],
+): { readonly listConnectors: Mock; readonly listConnections: Mock } {
+  return {
+    listConnectors: vi
+      .fn()
+      .mockResolvedValue({ connectors, categories: [], types: [], redirect_uris: [] }),
+    listConnections: vi.fn().mockResolvedValue({
+      items: connections,
+      total: connections.length,
+      unhealthy: 0,
+    }),
+  };
+}
+
+/** A connector the `toolbox` plugin ships. */
+export function shippedConnector(overrides: Partial<ConnectorView> = {}): ConnectorView {
+  return connectorView({
+    source: { kind: 'marketplace', item: 'acme-files', plugin: 'toolbox' },
+    others_connected: 0,
+    ...overrides,
+  });
+}
+
+/** The open dialog's `name` button once it takes a press. */
+export async function readyConfirm(name: string): Promise<HTMLElement> {
+  const button = within(await screen.findByRole('dialog')).getByRole('button', { name });
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+  return button;
 }
 
 /** A packaged mcp-server whose item declares a NON-secret marker var (DATABASE_URL):
@@ -533,4 +573,15 @@ export function InstalledTabOnPage({
   readonly search: MarketplaceSearch;
 }): ReactElement {
   return <InstalledTab search={search} upgradeAll={useUpgradeAll()} />;
+}
+
+/** A plugin's detail under the page's ends of its actions. */
+export function PluginDetailOnPage({
+  refValue,
+  onBack = noop,
+}: {
+  readonly refValue: string;
+  readonly onBack?: () => void;
+}): ReactElement {
+  return <PluginDetail refValue={refValue} ends={useActionEnds(refValue)} onBack={onBack} />;
 }

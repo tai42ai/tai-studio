@@ -12,6 +12,7 @@
  * catalog and the conversation-target list are SIBLINGS of the state list, so
  * invalidating one state never refetches them.
  */
+import type { StateAttachBody } from '@tai42/api-client';
 import { stateAttachmentsKey, statesListKey, stateTemplatesKey } from '@tai42/studio-sdk';
 
 // The state list, the state-template catalog and a state's attachments are also read by
@@ -61,6 +62,15 @@ export function stateMigrationsKey(
   name: string,
 ): readonly [typeof STATES_KEY_ROOT, 'migrations', string] {
   return [STATES_KEY_ROOT, 'migrations', name];
+}
+
+/** Key for the platform's answer to one attach, by state, template and the attach's body. */
+export function stateAttachCheckKey(
+  name: string,
+  template: string,
+  body: StateAttachBody,
+): readonly [typeof STATES_KEY_ROOT, 'attach-check', string, string, StateAttachBody] {
+  return [STATES_KEY_ROOT, 'attach-check', name, template, body];
 }
 
 /** Key for one state-template document (`GET /api/state-templates/{name}`), by name. */

@@ -7,6 +7,7 @@
 import { type ReactNode, useState } from 'react';
 
 import { Button } from '../components/primitives';
+import { KeptOffScreen } from './KeptOffScreen';
 import { StateBindingEditor, type StateBindingEditorProps } from './StateBindingEditor';
 
 /** The editor's props, plus the disclosure's copy. */
@@ -32,7 +33,9 @@ export function StateBindingSection({
       >
         {label}
       </Button>
-      {open ? <StateBindingEditor {...editor} /> : null}
+      <KeptOffScreen shown={open}>
+        <StateBindingEditor {...editor} />
+      </KeptOffScreen>
     </div>
   );
 }

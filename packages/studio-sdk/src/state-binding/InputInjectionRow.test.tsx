@@ -2,7 +2,7 @@ import type { StateInjection } from '@tai42/api-client';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { ResolvedTemplateJq } from './catalog';
 import { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
@@ -106,6 +106,52 @@ describe('InjectionList', () => {
     expect(
       screen.queryByRole('textbox', { name: 'Custom injection jq 1' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows an empty box after a switch to custom jq, and the stored params after the way back', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness initial={[WITH_PARAMS]} onSave={onSave} />);
+    await user.click(screen.getByRole('combobox', { name: 'Injection source 1' }));
+    await user.click(await screen.findByRole('option', { name: 'Custom jq' }));
+    expect(screen.getByRole('textbox', { name: 'Custom injection jq 1' })).toHaveValue('');
+    expect(onSave).toHaveBeenLastCalledWith([
+      { template_jq: null, jq: { content: '' }, params: null, into: 'slice' },
+    ]);
+    await user.type(screen.getByRole('textbox', { name: 'Custom injection jq 1' }), '.head');
+    await user.click(screen.getByRole('combobox', { name: 'Injection source 1' }));
+    await user.click(await screen.findByRole('option', { name: 'window — a slice' }));
+    expect(screen.getByRole('textbox', { name: 'Injection params 1' })).toHaveValue('');
+    expect(onSave).toHaveBeenLastCalledWith([
+      { template_jq: 'window', jq: null, params: { content: '' }, into: 'slice' },
+    ]);
+  });
+
+  it('shows a stored qualified name as its program, whose choice again changes nothing', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness initial={[{ ...WITH_PARAMS, template_jq: 'tally.window' }]} onSave={onSave} />);
+    const select = screen.getByRole('combobox', { name: 'Injection source 1' });
+    expect(select).toHaveTextContent('window — a slice');
+    expect(screen.queryByText(/not listed/)).toBeNull();
+    expect(
+      screen.getByRole('group', { name: `${INJECTION_PARAMS_LABEL} 1` }),
+    ).toHaveAccessibleDescription(/with keys: size/);
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'window — a slice' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('shows a stored program it does not list as the first option, marked', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[{ ...WITH_PARAMS, template_jq: 'tally.gone' }]} />);
+    const select = screen.getByRole('combobox', { name: 'Injection source 1' });
+    expect(select).toHaveTextContent('tally.gone (not listed)');
+    await user.click(select);
+    const options = await screen.findAllByRole('option');
+    expect(options[0]).toHaveTextContent('tally.gone (not listed)');
+    await user.click(screen.getByRole('option', { name: 'span — a range' }));
+    expect(screen.queryByText(/not listed/)).toBeNull();
   });
 
   it('edits the into field and removes the row', async () => {

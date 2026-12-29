@@ -3,7 +3,8 @@
  * active version's baked `fixed_kwargs`, rendered via `JsonTree`) and exposes the
  * lifecycle actions: New version, Edit details (the tool_meta overlay's display name,
  * tags and folder), Rename, Version history, and Delete. A conflicted (quarantined)
- * preset is not registered and is DELETE-ONLY (the server 409s every other action).
+ * preset is not registered: it offers Delete, and Rename where its name was taken (the
+ * server 409s every other action).
  *
  * The record does not carry categorization tags; the Tags row and the display name
  * both read the tool_meta overlay (`listToolMeta`), keyed by the preset's tool name.

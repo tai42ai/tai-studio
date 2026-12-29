@@ -14,7 +14,7 @@
  * key so `CapabilityProvider` fetches it. A gating test overrides `projection` (a scoped
  * or read-only one) to assert an affordance is withdrawn.
  */
-import type { MeProjection } from '@tai42/api-client';
+import type { ConnectorView, ListedConnector, MeProjection } from '@tai42/api-client';
 import type { ApiClient } from '@tai42/studio-sdk';
 import type { NavigationContextValue } from '@tai42/studio-sdk';
 import {
@@ -25,7 +25,7 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refusalReaders } from '@tai42/test-support';
+import { connectorView, refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { RenderResult } from '@testing-library/react';
 import { render } from '@testing-library/react';
@@ -81,11 +81,13 @@ export function renderWithProviders(
   // The failed-servers section reads `listFailedMcps` on every mount, so default it to
   // an empty roster unless the test stubs it — existing tests that never touched the
   // failed section keep rendering without a spurious read failure. `getMe` resolves the
-  // capability projection; a test may still override it. Every mounted server
-  // advertises tools a and b unless the test stubs `listMcpAdvertisedTools`.
+  // capability projection; a test may still override it. No connector is in reach
+  // unless the test stubs `listConnectors`. Every mounted server advertises tools a and b
+  // unless the test stubs `listMcpAdvertisedTools`.
   const merged: Partial<ApiClient> = {
     ...refusalReaders,
     listFailedMcps: vi.fn().mockResolvedValue(emptyFailedReport),
+    listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([])),
     listMcpAdvertisedTools: vi.fn((title: string) =>
       Promise.resolve(advertisedTools(title, [{ name: 'a' }, { name: 'b' }])),
     ),
@@ -226,6 +228,29 @@ export const withEnvMarker = {
   },
 };
 
+/** The connectors read answering `connectors`. */
+export function connectorsAnswer(connectors: readonly ListedConnector[]) {
+  return { connectors, categories: [], types: [], redirect_uris: [] };
+}
+
+/** An installed plugin's connector mounting one server, titled by its id. */
+export function connector(facts: Partial<ConnectorView> = {}): ConnectorView {
+  const { id } = connectorView(facts);
+  return connectorView({ name: id, sub_services: [subService('default', id)], ...facts });
+}
+
+/** One server a connector mounts under `title`. */
+export function subService(id: string, title: string): ConnectorView['sub_services'][number] {
+  return {
+    id,
+    title,
+    display_name: id,
+    description: '',
+    scopes: [],
+    launch: { type: 'http', url: 'https://mcp.example.com/mcp' },
+  };
+}
+
 export function status() {
   return { bound: { srv: ['a', 'b'] }, failed: [{ title: 'bad', status: 'timeout' }] };
 }
@@ -237,8 +262,13 @@ export function advertisedTools(
 ) {
   return {
     title,
+    display_name: null,
+    owner_display_name: null,
     include: [],
     exclude: [],
+    call_timeout_seconds: null,
+    probe_timeout_seconds: null,
+    schema_max_depth: null,
     tools: tools.map((tool) => ({
       name: tool.name,
       title: null,

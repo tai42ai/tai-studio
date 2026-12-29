@@ -19,11 +19,13 @@ function preset(name: string, description: string) {
     active_version: 1,
     extensions: [],
     output_schema: null,
+    state_binding: null,
     conflicted: false,
     owner: 'u-test',
     shared_with: null,
     enabled: true,
     conflicted_reason: null,
+    displaced_from: null,
     uses: [],
     used_by: [],
   };

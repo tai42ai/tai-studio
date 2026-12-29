@@ -49,24 +49,31 @@ export interface BindingTemplateJqOption {
   readonly writes?: readonly (readonly string[])[];
 }
 
-/** One template the editor may attach to a state (attach-on-use), with its template jq. */
+/** One template, attached to a state or one the editor may attach (attach-on-use), with its
+ *  template jq. */
 export interface BindingTemplateOption {
   readonly name: string;
   readonly description?: string;
   readonly templateJq: readonly BindingTemplateJqOption[];
 }
 
-/** The read of the templates already attached to a state the binding names. */
+/**
+ * The read of the templates already attached to a state the binding names, each with the
+ * programs the attachment itself serves: none where no template stands under its name.
+ */
 export type BindingStateAttachments =
   | { readonly status: 'loading' }
   | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly templates: readonly string[] };
+  | { readonly status: 'ready'; readonly templates: readonly BindingTemplateOption[] };
 
 /** One state the editor may bind, with the templates already attached to it and its fields. */
 export interface BindingStateOption {
   readonly name: string;
-  /** The templates already attached to the state (a checked one outside them attaches on
-   *  save). Read for the states the binding names; absent for the others. */
+  /** The principal the state belongs to: a template is attached by a save on the reader's
+   *  own states alone. */
+  readonly owner: string;
+  /** The templates already attached to the state. Read for the states the binding names;
+   *  absent for the others. */
   readonly attachments?: BindingStateAttachments;
   /** The state's own record fields, for the `state` source of a field picker. */
   readonly fields?: readonly SchemaFieldPath[];

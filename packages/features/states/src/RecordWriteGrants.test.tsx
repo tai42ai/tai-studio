@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PendingSavesCard } from './PendingSavesCard';
 import { RecordPage } from './RecordPage';
 import { RecordsTab } from './RecordsTab';
-import { grantedProjection, renderWithProviders } from './test-utils';
+import { grantedProjection, renderWithProviders, unsharedOwnership } from './test-utils';
 
 interface Route {
   readonly method: string;
@@ -44,6 +44,7 @@ const state: StateDetail = {
   regimes: [],
   attachments: [],
   updated_at: null,
+  ...unsharedOwnership,
 };
 
 describe("a record's writes", () => {

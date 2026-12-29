@@ -1,32 +1,43 @@
 import type { StateAttach, StateInjection, StateUpdate } from '@tai42/api-client';
-import { render, screen, within } from '@testing-library/react';
+import { act, render as renderBare, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { FULL_PROJECTION, writeSession } from '../hooks/test-write-session';
 import type { StateAttachBase } from './binding-value';
 import type { TemplateJqTarget } from './catalog';
 import { StateAttachRow } from './StateAttachRow';
 import type { BindingStateOption, BindingTemplateOption } from './types';
 
+const OWNER = FULL_PROJECTION.user_id;
+
+/** Lets the session's access be read, which says whose a state is. */
+const sessionRead = () => act(() => Promise.resolve());
+
+/** Renders as the member who owns {@link STATES}. */
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: writeSession({}) });
+
+const TALLY: BindingTemplateOption = {
+  name: 'tally',
+  templateJq: [
+    { name: 'current', purpose: 'input', description: 'the head', params: [] },
+    { name: 'since', purpose: 'input', params: ['day'] },
+    { name: 'bump', purpose: 'update', params: ['total'], writes: [['tally']] },
+  ],
+};
+const TEMPLATES: BindingTemplateOption[] = [
+  TALLY,
+  { name: 'audit', templateJq: [{ name: 'trail', purpose: 'update', params: ['event'] }] },
+];
 const STATES: BindingStateOption[] = [
   {
     name: 'counters',
-    attachments: { status: 'ready', templates: ['tally'] },
+    owner: OWNER,
+    attachments: { status: 'ready', templates: [TALLY] },
     fields: [{ path: ['count'], label: 'count' }],
   },
-  { name: 'notes' },
-];
-const TEMPLATES: BindingTemplateOption[] = [
-  {
-    name: 'tally',
-    templateJq: [
-      { name: 'current', purpose: 'input', description: 'the head', params: [] },
-      { name: 'since', purpose: 'input', params: ['day'] },
-      { name: 'bump', purpose: 'update', params: ['total'], writes: [['tally']] },
-    ],
-  },
-  { name: 'audit', templateJq: [{ name: 'trail', purpose: 'update', params: ['event'] }] },
+  { name: 'notes', owner: OWNER },
 ];
 
 function blank(): StateAttach {
@@ -152,13 +163,20 @@ describe('StateAttachRow', () => {
 
   it('shows the attachments read in progress and no hint until it lands', async () => {
     const user = userEvent.setup();
-    render(<Harness statesCatalog={[{ name: 'counters', attachments: { status: 'loading' } }]} />);
+    render(
+      <Harness
+        statesCatalog={[{ name: 'counters', owner: OWNER, attachments: { status: 'loading' } }]}
+      />,
+    );
     await user.click(screen.getByRole('combobox', { name: 'State' }));
     await user.click(await screen.findByRole('option', { name: 'counters' }));
     await user.click(screen.getByRole('checkbox', { name: 'audit' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Reading the templates attached to this state…',
     );
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add input' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add update' })).toBeNull();
     expect(
       screen.queryByText('This template will be attached to the state when you save.'),
     ).not.toBeInTheDocument();
@@ -168,7 +186,9 @@ describe('StateAttachRow', () => {
     const user = userEvent.setup();
     render(
       <Harness
-        statesCatalog={[{ name: 'counters', attachments: { status: 'error', message: 'boom' } }]}
+        statesCatalog={[
+          { name: 'counters', owner: OWNER, attachments: { status: 'error', message: 'boom' } },
+        ]}
       />,
     );
     await user.click(screen.getByRole('combobox', { name: 'State' }));
@@ -190,6 +210,35 @@ describe('StateAttachRow', () => {
     await user.click(screen.getByRole('checkbox', { name: 'tally' }));
     await user.click(screen.getByRole('button', { name: 'Add update' }));
     expect(screen.getByText('writes: tally')).toBeInTheDocument();
+  });
+
+  it('qualifies a name two templates bear, whatever the purpose of each program', async () => {
+    const user = userEvent.setup();
+    const program = (purpose: 'input' | 'update') => ({ name: 'entry', purpose });
+    render(
+      <StateAttachRow
+        outcomeOnlyOnTurn={false}
+        attach={{
+          state: 'notes',
+          templates: ['log', 'journal'],
+          subject_expr: null,
+          scope_expr: null,
+          updates: [
+            { template_jq: null, jq: { content: '.' }, adapter: null, op_id: null, on: 'result' },
+          ],
+        }}
+        statesCatalog={STATES}
+        templatesCatalog={[
+          { name: 'log', templateJq: [program('update')] },
+          { name: 'journal', templateJq: [program('input')] },
+        ]}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Update source 1' }));
+    expect(await screen.findByRole('option', { name: 'log.entry' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /journal/ })).toBeNull();
   });
 
   it('removes the whole attached state', async () => {
@@ -430,5 +479,327 @@ describe('StateAttachRow', () => {
     await user.click(await screen.findByRole('option', { name: 'counters' }));
     const card = screen.getByTestId('state-attach-counters');
     expect(within(card).getByRole('textbox', { name: 'Scope' })).toBeInTheDocument();
+  });
+});
+
+describe('StateAttachRow over the attached templates', () => {
+  const update = (template_jq: string): StateUpdate => ({
+    template_jq,
+    jq: null,
+    adapter: { content: '{ total: (.sum) }' },
+    op_id: null,
+    on: 'result',
+  });
+
+  /** Renders a card on `state`, which attaches `attached`, with `templates` checked. */
+  function renderCard({
+    owner = OWNER,
+    attached,
+    templates = [],
+    updates = [],
+    catalog = TEMPLATES,
+  }: {
+    readonly owner?: string;
+    readonly attached: BindingStateOption['attachments'];
+    readonly templates?: string[];
+    readonly updates?: StateUpdate[];
+    readonly catalog?: readonly BindingTemplateOption[];
+  }) {
+    const onChange = vi.fn<(attach: StateAttachBase) => void>();
+    render(
+      <StateAttachRow
+        outcomeOnlyOnTurn={false}
+        attach={{ state: 'counters', templates, subject_expr: null, scope_expr: null, updates }}
+        statesCatalog={[{ name: 'counters', owner, attachments: attached }]}
+        templatesCatalog={catalog}
+        onChange={onChange}
+        onRemove={vi.fn()}
+      />,
+    );
+    return onChange;
+  }
+
+  const HINT = 'This template will be attached to the state when you save.';
+
+  it('binds the programs of an attached template the catalog does not hold', () => {
+    renderCard({
+      owner: 'someone-else',
+      attached: { status: 'ready', templates: [TALLY] },
+      templates: ['tally'],
+      updates: [update('bump')],
+      catalog: [],
+    });
+    expect(screen.queryByText('Template not attached.')).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'tally' })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Update source 1' })).toHaveTextContent('bump');
+    expect(screen.queryByText(/not listed/)).toBeNull();
+    expect(screen.getByTestId('adapter-row-total')).toBeInTheDocument();
+  });
+
+  it("offers the programs of an attached template no box checks, from the attachment's own", async () => {
+    const user = userEvent.setup();
+    const onChange = renderCard({ attached: { status: 'ready', templates: [TALLY] } });
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    expect(onChange.mock.lastCall?.[0].updates[0]?.template_jq).toBe('bump');
+  });
+
+  it("lists the templates to attach on the reader's own state", async () => {
+    renderCard({ attached: { status: 'ready', templates: [TALLY] }, templates: ['audit'] });
+    expect(await screen.findByRole('checkbox', { name: 'audit' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'tally' })).not.toBeChecked();
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+  });
+
+  it("lists the attachments alone on another's state", async () => {
+    renderCard({
+      owner: 'someone-else',
+      attached: { status: 'ready', templates: [TALLY] },
+      templates: ['tally'],
+    });
+    await sessionRead();
+    expect(screen.getAllByRole('checkbox')).toEqual([
+      screen.getByRole('checkbox', { name: 'tally' }),
+    ]);
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("says another's state with nothing attached has no template", async () => {
+    renderCard({ owner: 'someone-else', attached: { status: 'ready', templates: [] } });
+    await sessionRead();
+    expect(screen.getByText('No templates available.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it("says a checked template another's state does not hold is not attached", async () => {
+    renderCard({
+      owner: 'someone-else',
+      attached: { status: 'ready', templates: [TALLY] },
+      templates: ['audit'],
+    });
+    await sessionRead();
+    expect(screen.getByText('Template not attached.')).toBeInTheDocument();
+  });
+
+  it('lists an attachment whose template is gone, with no program', () => {
+    renderCard({
+      attached: { status: 'ready', templates: [{ name: 'gone', templateJq: [] }] },
+      templates: ['gone'],
+      updates: [update('gone.bump')],
+    });
+    expect(screen.getByRole('checkbox', { name: 'gone' })).toBeChecked();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Update source 1' })).toHaveTextContent(
+      'gone.bump (not listed)',
+    );
+  });
+
+  it('keeps a checked template the catalog does not hold listed over a failed read', () => {
+    renderCard({
+      attached: { status: 'error', message: 'boom' },
+      templates: ['lent'],
+      updates: [update('lent.bump')],
+    });
+    expect(screen.getByRole('checkbox', { name: 'lent' })).toBeChecked();
+    expect(screen.queryByText('Template not attached.')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Update source 1' })).toHaveTextContent(
+      'lent.bump (not listed)',
+    );
+  });
+});
+
+describe('StateAttachRow while a part of the card is off the screen', () => {
+  const PROGRAM = { name: 'bump', purpose: 'update' as const, params: ['total', 'note'] };
+  const TWO_FIELDS: BindingTemplateOption = { name: 'tally', templateJq: [PROGRAM] };
+  const READY: BindingStateOption['attachments'] = { status: 'ready', templates: [TWO_FIELDS] };
+  const DETACHED: BindingStateOption['attachments'] = { status: 'ready', templates: [] };
+  const FAILED: BindingStateOption['attachments'] = { status: 'error', message: 'down' };
+  const LOADING: BindingStateOption['attachments'] = { status: 'loading' };
+
+  const mapped = (total: number): StateUpdate => ({
+    template_jq: 'bump',
+    jq: null,
+    adapter: { content: `{ total: (${String(total)}), note: ("sent") }` },
+    op_id: null,
+    on: 'result',
+  });
+
+  /** A card on `counters`, whose attachments and those of `notes` the test sets as it goes. */
+  function openCard(
+    counters: BindingStateOption['attachments'],
+    { updates = [mapped(1)], owner = OWNER }: { updates?: StateUpdate[]; owner?: string } = {},
+  ) {
+    let latest: StateAttach = {
+      ...blank(),
+      state: 'counters',
+      templates: ['tally'],
+      input_injections: [
+        { template_jq: null, jq: { content: '.count' }, params: null, into: 'count' },
+      ],
+      updates,
+    };
+    let setReads: (reads: Record<string, BindingStateOption['attachments']>) => void;
+    function Card() {
+      const [attach, setAttach] = useState(latest);
+      const [reads, set] = useState<Record<string, BindingStateOption['attachments']>>({
+        counters,
+        notes: LOADING,
+      });
+      setReads = set;
+      latest = attach;
+      return (
+        <StateAttachRow
+          outcomeOnlyOnTurn={false}
+          attach={attach}
+          statesCatalog={['counters', 'notes'].map((name) => ({
+            name,
+            owner,
+            attachments: reads[name],
+          }))}
+          templatesCatalog={[TWO_FIELDS]}
+          onChange={(next) => {
+            setAttach((current) => ({ ...current, ...next }));
+          }}
+          injections={{
+            value: attach.input_injections,
+            onChange: (next) => {
+              setAttach((current) => ({ ...current, input_injections: [...next] }));
+            },
+          }}
+          onRemove={vi.fn()}
+        />
+      );
+    }
+    render(<Card />);
+    const read = (next: Record<string, BindingStateOption['attachments']>): void => {
+      act(() => {
+        setReads(next);
+      });
+    };
+    return { read, latest: () => latest };
+  }
+
+  const literals = (key: string) =>
+    screen.getAllByLabelText<HTMLInputElement>(`Literal for ${key}`).map((input) => input.value);
+
+  const expectNoUpdates = () => {
+    expect(screen.queryByRole('button', { name: 'Add update' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add input' })).toBeNull();
+  };
+
+  async function pickState(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('combobox', { name: 'State' }));
+    await user.click(await screen.findByRole('option', { name }));
+  }
+
+  it.each([
+    ['answers', READY],
+    ['fails again', FAILED],
+  ])('keeps an unfinished mapping when a failed read is asked again and %s', async (_, end) => {
+    const user = userEvent.setup();
+    const card = openCard(FAILED);
+    await sessionRead();
+    await user.clear(screen.getByLabelText('Literal for total'));
+    card.read({ counters: LOADING });
+    expectNoUpdates();
+    expect(card.latest().updates[0]?.adapter).toBeNull();
+    card.read({ counters: end });
+    expect(literals('total')).toEqual(['']);
+    expect(literals('note')).toEqual(['"sent"']);
+    expect(card.latest().updates[0]?.adapter).toBeNull();
+  });
+
+  it('keeps the unsaved words of an update and of an input when a failed read is asked again', async () => {
+    const user = userEvent.setup();
+    const card = openCard(FAILED);
+    await sessionRead();
+    const source = (field: string, name: string) =>
+      within(screen.getByRole('radiogroup', { name: `${field} source` })).getByRole('radio', {
+        name,
+      });
+    await user.type(screen.getByRole('textbox', { name: 'Op id' }), '.id');
+    await user.click(source('Op id', 'Stored template'));
+    await user.click(source('Custom injection jq 1', 'Stored template'));
+    card.read({ counters: LOADING });
+    expectNoUpdates();
+    card.read({ counters: READY });
+    await user.click(source('Op id', 'Inline text'));
+    await user.click(source('Custom injection jq 1', 'Inline text'));
+    expect(screen.getByRole('textbox', { name: 'Op id' })).toHaveValue('.id');
+    expect(screen.getByRole('textbox', { name: 'Custom injection jq 1' })).toHaveValue('.count');
+  });
+
+  it('keeps an unfinished mapping when another state is picked that attaches the template', async () => {
+    const user = userEvent.setup();
+    const card = openCard(READY);
+    await sessionRead();
+    await user.clear(screen.getByLabelText('Literal for total'));
+    await pickState(user, 'notes');
+    expectNoUpdates();
+    card.read({ counters: READY, notes: READY });
+    expect(literals('total')).toEqual(['']);
+    expect(literals('note')).toEqual(['"sent"']);
+    expect(card.latest()).toMatchObject({ state: 'notes', updates: [{ adapter: null }] });
+  });
+
+  it('keeps an unfinished mapping when another state is picked and the template checked there', async () => {
+    const user = userEvent.setup();
+    const card = openCard(READY);
+    await sessionRead();
+    await user.clear(screen.getByLabelText('Literal for total'));
+    await pickState(user, 'notes');
+    card.read({ counters: READY, notes: DETACHED });
+    await user.click(screen.getByRole('checkbox', { name: 'tally' }));
+    expect(literals('total')).toEqual(['']);
+    expect(literals('note')).toEqual(['"sent"']);
+    expect(card.latest().updates[0]?.adapter).toBeNull();
+  });
+
+  it('keeps an unfinished mapping while a checked template is not attached', async () => {
+    const user = userEvent.setup();
+    const card = openCard(READY, { owner: 'someone-else' });
+    await sessionRead();
+    await user.clear(screen.getByLabelText('Literal for total'));
+    card.read({ counters: DETACHED });
+    expect(screen.getByText('Template not attached.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Subject' })).toBeNull();
+    card.read({ counters: READY });
+    expect(screen.queryByText('Template not attached.')).toBeNull();
+    expect(literals('total')).toEqual(['']);
+    expect(card.latest().updates[0]?.adapter).toBeNull();
+  });
+
+  it('gives an update nobody mapped its default rows once the read ends', async () => {
+    const card = openCard(LOADING, { updates: [{ ...mapped(1), adapter: null }] });
+    await sessionRead();
+    expect(card.latest().updates[0]?.adapter).toBeNull();
+    card.read({ counters: READY });
+    expect(card.latest().updates[0]?.adapter).toEqual({ content: '{ total: (.), note: (.) }' });
+  });
+
+  it('opens a stored mapping as its rows once the first read ends', async () => {
+    const card = openCard(LOADING);
+    await sessionRead();
+    card.read({ counters: READY });
+    expect(literals('total')).toEqual(['1']);
+  });
+
+  it('keeps each update its own rows as one is removed and one is added around a read', async () => {
+    const user = userEvent.setup();
+    const card = openCard(FAILED, { updates: [mapped(1), mapped(2), mapped(3)] });
+    await sessionRead();
+    const second = screen.getAllByLabelText('Literal for total')[1];
+    if (second === undefined) throw new Error('no second update');
+    await user.clear(second);
+    await user.click(screen.getByRole('button', { name: 'Remove update 1' }));
+    card.read({ counters: LOADING });
+    card.read({ counters: READY });
+    expect(literals('total')).toEqual(['', '3']);
+    await user.click(screen.getByRole('button', { name: 'Add update' }));
+    expect(literals('total')).toEqual(['', '3']);
+    expect(card.latest().updates.map((update) => update.adapter)).toEqual([
+      null,
+      { content: '{ total: (3), note: ("sent") }' },
+      { content: '{ total: (.), note: (.) }' },
+    ]);
   });
 });

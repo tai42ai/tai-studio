@@ -133,6 +133,72 @@ describe('RoutesTable', () => {
     expect(within(table).getByText('deliver: all')).toBeInTheDocument();
   });
 
+  it('badges a connection the owner cannot use, its refusal in the tooltip', async () => {
+    const user = userEvent.setup();
+    const refusal = 'connection conn-1 is revoked';
+    renderTable(
+      vi.fn().mockResolvedValue({
+        items: [
+          makeRoute({
+            connection_id: 'conn-1',
+            connection: { connection_id: 'conn-1', account_identity: '+15550000000', refusal },
+          }),
+        ],
+        total: 1,
+      }),
+    );
+
+    const badge = await screen.findByRole('button', { name: 'Needs your connection' });
+    expect(screen.getByText('+15550000000')).toBeInTheDocument();
+    await user.hover(badge);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(refusal);
+    expect(badge).toHaveAccessibleDescription(refusal);
+  });
+
+  it('badges no connection that serves', async () => {
+    renderTable(
+      vi.fn().mockResolvedValue({
+        items: [
+          makeRoute({
+            connection_id: 'conn-1',
+            connection: {
+              connection_id: 'conn-1',
+              account_identity: '+15550000000',
+              refusal: null,
+            },
+          }),
+        ],
+        total: 1,
+      }),
+    );
+
+    expect(await screen.findByText('+15550000000')).toBeInTheDocument();
+    expect(screen.queryByText('Needs your connection')).not.toBeInTheDocument();
+  });
+
+  it('names the key a route runs as, and its owner where it holds none', async () => {
+    renderTable(
+      vi.fn().mockResolvedValue({
+        items: [
+          makeRoute({ route_name: 'keyed', runs_as: 'svc-chat' }),
+          makeRoute({ route_name: 'moved', runs_as: null, owner: 'u-new' }),
+        ],
+        total: 2,
+      }),
+    );
+
+    const table = await screen.findByTestId('conversation-routes-table');
+    const column = within(table)
+      .getAllByRole('columnheader')
+      .findIndex((header) => header.textContent === 'Runs as');
+    const cellOf = (name: string) =>
+      within(table)
+        .getByRole('link', { name: `Open route ${name}` })
+        .closest('tr')?.cells[column];
+    expect(cellOf('keyed')).toHaveTextContent('svc-chat');
+    expect(cellOf('moved')).toHaveTextContent('u-new');
+  });
+
   it('explains an empty catalogue rather than showing a bare table', async () => {
     renderTable(vi.fn().mockResolvedValue({ items: [], total: 0 }));
     expect(await screen.findByText('No conversation routes')).toBeInTheDocument();

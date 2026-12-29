@@ -1,5 +1,5 @@
 /**
- * The two rules a paged, self-refreshing pane obeys: a flatten keeps the
+ * The rules a paged, self-refreshing pane obeys: a flatten keeps the
  * last-read copy of an id, an automatic refresh runs only while the retained window is
  * within its cap, and the trim that restarts a paused pane keeps the newest page
  * alone — a no-op when the query holds nothing yet.
@@ -7,7 +7,13 @@
 import { type InfiniteData, QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 
-import { boundedRefresh, dedupeBy, trimToNewestPage, withinRefreshWindow } from './paging';
+import {
+  boundedRefresh,
+  dedupeBy,
+  scanReach,
+  trimToNewestPage,
+  withinRefreshWindow,
+} from './paging';
 
 describe('dedupeBy', () => {
   it('keeps the last copy of each id, at its own place', () => {
@@ -22,6 +28,18 @@ describe('dedupeBy', () => {
       { id: 'c', page: 2 },
       { id: 'a', page: 2 },
     ]);
+  });
+});
+
+describe('scanReach', () => {
+  it('sums what every held page looked at, and stands short only while the last one does', () => {
+    const short = { examined: 500, truncated: true };
+    expect(scanReach(undefined)).toEqual({ examined: 0, truncated: false });
+    expect(scanReach([short, short])).toEqual({ examined: 1000, truncated: true });
+    expect(scanReach([short, { examined: 7, truncated: false }])).toEqual({
+      examined: 507,
+      truncated: false,
+    });
   });
 });
 

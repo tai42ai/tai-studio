@@ -1,4 +1,4 @@
-/** The editor's view of a read its door makes: the failure it says, and its Retry. */
+/** The editor's view of a read its door makes. */
 
 /**
  * A read the door makes for the editor: whether its opening failed and why. Its failure is
@@ -10,10 +10,4 @@ export interface BindingOpeningRead {
   readonly error: unknown;
   /** Read it again; absent where the door reads it once. */
   readonly refetch?: () => Promise<unknown>;
-}
-
-/** The Retry of a failed read, where the door can read it again. */
-export function retryOf(read: BindingOpeningRead): (() => void) | undefined {
-  const { refetch } = read;
-  return refetch === undefined ? undefined : () => void refetch();
 }

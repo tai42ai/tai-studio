@@ -5,11 +5,6 @@
  * `[]`, a cleared schema or map / removed binding an explicit `null`). Submit is
  * disabled until at least one field is dirty. The seed/dirty/mutation logic lives in
  * {@link useSaveVersionDraft}; this composes the fields.
- *
- * The active binding is not on the RECORD; it rides the current version body, so the
- * dialog reads the version list and prefills from the `is_current` row. A failed
- * version read withholds the binding editor behind a loud error rather than showing it
- * empty (which would read as "no binding").
  */
 import type { PresetDetail } from '@tai42/api-client';
 import {
@@ -19,7 +14,6 @@ import {
   ErrorState,
   Field,
   type OwedEnd,
-  Spinner,
   StateBindingSection,
   TextInput,
   type WriteLineEnds,
@@ -59,8 +53,7 @@ export function SaveVersionDialog({
   // The dialog only opens for an existing preset (a base is always in play), so the
   // env-key read runs immediately; it fails closed to a bare variable input.
   const envKeys = usePresetEnvKeys(true);
-  const { save, validate, versionsQuery, bindingSeeded, dirty, descriptionInvalid, canValidate } =
-    draft;
+  const { save, validate, dirty, descriptionInvalid, canValidate } = draft;
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
@@ -70,7 +63,7 @@ export function SaveVersionDialog({
   return (
     <Dialog
       title={`Save version — ${detail.name}`}
-      refreshReads={[versionsQuery, envKeys.read, ...bindingReads]}
+      refreshReads={[envKeys.read, ...bindingReads]}
       description="Author a new version. Only the fields you change are sent; the rest carry forward."
       open
       onOpenChange={(next) => {
@@ -127,26 +120,13 @@ export function SaveVersionDialog({
           idPrefix="save-version"
         />
 
-        {/* The active binding rides the current version body; a failed version read
-            leaves it unseedable, so the editor is withheld behind a loud error with
-            retry rather than shown empty. The section mounts only once seeded, so its
-            disclosure opens correctly when the active binding is non-empty. */}
-        {versionsQuery.isLoadingError ? (
-          <ErrorState
-            message={errorMessage(versionsQuery.error)}
-            onRetry={() => void versionsQuery.refetch()}
-          />
-        ) : bindingSeeded ? (
-          <StateBindingSection
-            inputInjections
-            outcomeOnlyOnTurn
-            value={draft.stateBinding}
-            onChange={draft.setStateBinding}
-            {...binding}
-          />
-        ) : (
-          <Spinner label="Loading state binding" />
-        )}
+        <StateBindingSection
+          inputInjections
+          outcomeOnlyOnTurn
+          value={draft.stateBinding}
+          onChange={draft.setStateBinding}
+          {...binding}
+        />
 
         {save.isError ? <ErrorState message={errorMessage(save.error)} /> : null}
 

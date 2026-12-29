@@ -3,7 +3,6 @@
  * `getMarketplacePlugin`, `listMarketplaceCategories`,
  * `listInstalledMarketplacePlugins`, `installMarketplacePlugin`,
  * `uninstallMarketplacePlugin`, `updateMarketplacePlugin`,
- * `lookUpMarketplaceAddress`, the vendor-app methods,
  * `upgradeAllMarketplacePlugins`, and
  * `getMarketplaceAdvisories` — URL (incl. REPEATED `tags` params and
  * percent-encoded path segments), HTTP method, request-body shaping, the
@@ -389,36 +388,6 @@ describe('marketplace client transport', () => {
     expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox' });
   });
 
-  it('installMarketplacePlugin installs from an address with the fields of that form', async () => {
-    const { client, captured } = harness(() =>
-      jsonResponse({
-        data: {
-          ref: 'notes',
-          version: '1.0.0',
-          advisories: [],
-          notes: [],
-          routes: [],
-          package: null,
-          pip_output: null,
-          reload: {
-            status: 'reloaded',
-            env_keys: 0,
-            fanout: { mode: 'local-only', note: 'only this worker reloaded' },
-          },
-        },
-      }),
-    );
-    const body = {
-      address: 'https://mcp.example.com/mcp',
-      name: 'notes',
-      display_name: 'Notes',
-      scopes: ['read'],
-    };
-    const out = await client.installMarketplacePlugin(body);
-    expect(captured[0]).toEqual({ method: 'POST', url: '/api/marketplace/install', body });
-    expect(out.ref).toBe('notes');
-  });
-
   it('installMarketplacePlugin carries env + secret_keys through to the request body', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
@@ -577,6 +546,12 @@ describe('marketplace client transport', () => {
   });
 
   it('uninstallMarketplacePlugin POSTs to /api/marketplace/uninstall and parses the receipt', async () => {
+    const ended = {
+      connector_id: 'toolbox',
+      display_name: 'Toolbox',
+      noun: { one: 'account', many: 'accounts' },
+      revoked_connections: 2,
+    };
     const { client, captured } = harness(() =>
       jsonResponse({
         data: {
@@ -585,6 +560,7 @@ describe('marketplace client transport', () => {
           reload: null,
           notes: [],
           manifest_written: false,
+          connectors_ended: [ended],
         },
       }),
     );
@@ -593,6 +569,7 @@ describe('marketplace client transport', () => {
     expect(captured[0]?.url).toBe('/api/marketplace/uninstall');
     expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox' });
     expect(out.uninstalled).toBe(true);
+    expect(out.connectors_ended).toEqual([ended]);
   });
 
   it('updateMarketplacePlugin POSTs to /api/marketplace/update and parses the receipt', async () => {
@@ -619,67 +596,6 @@ describe('marketplace client transport', () => {
     expect(captured[0]?.url).toBe('/api/marketplace/update');
     expect(captured[0]?.body).toEqual({ ref: 'tai42/toolbox', version: '0.2.0' });
     expect(out.version).toBe('0.2.0');
-  });
-
-  it('lookUpMarketplaceAddress POSTs the address and parses what the look-up found', async () => {
-    const found = {
-      url: 'https://mcp.example.com/mcp',
-      resource: 'https://mcp.example.com',
-      resource_name: null,
-      issuer: 'https://auth.example.com',
-      authorization_servers: ['https://auth.example.com'],
-      registration_supported: true,
-      automatic_client: true,
-      scopes_supported: ['read'],
-      suggested_id: 'example',
-      suggested_display_name: 'Example',
-      redirect_uri: 'https://studio.example.com/connections/callback',
-    };
-    const { client, captured } = harness(() => jsonResponse({ data: found }));
-    expect(await client.lookUpMarketplaceAddress('https://mcp.example.com/mcp')).toEqual(found);
-    expect(captured[0]).toEqual({
-      method: 'POST',
-      url: '/api/marketplace/discover',
-      body: { address: 'https://mcp.example.com/mcp' },
-    });
-  });
-
-  const VENDOR_APP = {
-    client_id: 'app-1',
-    issuer: 'https://auth.example.com',
-    secret_set: true,
-    token_endpoint_auth_method: 'client_secret_post',
-  };
-  const VENDOR_APP_URL = '/api/marketplace/items/acme%2Fnotes/connectors/notes/vendor-app';
-
-  it('getVendorApp GETs the vendor app by its encoded item and connector', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
-    expect(await client.getVendorApp('acme/notes', 'notes')).toEqual(VENDOR_APP);
-    expect(captured[0]).toMatchObject({ method: 'GET', url: VENDOR_APP_URL });
-  });
-
-  it('setVendorApp PUTs the credentials and answers whether a secret is set', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
-    const body = { client_id: 'app-1', client_secret: 'hush', issuer: 'https://auth.example.com' };
-    expect(await client.setVendorApp('acme/notes', 'notes', body)).toEqual(VENDOR_APP);
-    expect(captured[0]).toEqual({ method: 'PUT', url: VENDOR_APP_URL, body });
-  });
-
-  it('deleteVendorApp DELETEs the vendor app and answers the one removed', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: VENDOR_APP }));
-    expect(await client.deleteVendorApp('acme/notes', 'notes')).toEqual(VENDOR_APP);
-    expect(captured[0]).toMatchObject({ method: 'DELETE', url: VENDOR_APP_URL });
-  });
-
-  it('getVendorAppDiscovery GETs the sign-in services the connector lists', async () => {
-    const discovery = {
-      authorization_servers: ['https://auth.example.com'],
-      client_set: false,
-      redirect_uri: null,
-    };
-    const { client, captured } = harness(() => jsonResponse({ data: discovery }));
-    expect(await client.getVendorAppDiscovery('acme/notes', 'notes')).toEqual(discovery);
-    expect(captured[0]).toMatchObject({ method: 'GET', url: `${VENDOR_APP_URL}/discovery` });
   });
 
   it('getMarketplaceAdvisories GETs the advisory state and parses { advisories, fetched_at }', async () => {

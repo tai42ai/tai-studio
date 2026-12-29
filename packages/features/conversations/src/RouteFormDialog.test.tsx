@@ -16,7 +16,7 @@ import {
 } from '@tai42/studio-sdk';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,6 +26,7 @@ import {
   agentListing,
   apiKey,
   channelListing,
+  fullProjection,
   gateOffProjection,
   keySessionProjection,
   makeRoute,
@@ -454,6 +455,12 @@ describe('RouteFormDialog — create', () => {
         our_identity: '+15550000000',
         callback_url: null,
         turns_per_hour_override: null,
+        answer_retention_ttl_seconds: null,
+        sync_wait_max_seconds: null,
+        working_signal_max_seconds: null,
+        max_outbound_chunks: null,
+        pair_code_ttl_seconds: null,
+        owed_greeting_ttl_seconds: null,
         reply_texts: null,
         locale: null,
       });
@@ -751,6 +758,50 @@ describe('RouteFormDialog — create', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('RouteFormDialog — a name in use', () => {
+  const REPLACES = 'A route named chat already exists. Saving will replace its settings.';
+  const routes = (...items: ReturnType<typeof makeRoute>[]): StubApiClient => ({
+    listConversationRoutes: vi
+      .fn()
+      .mockResolvedValue({ items, total: items.length, unreadable: 0 }),
+  });
+
+  it("says saving replaces the caller's route of the typed name, and only of that name", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderDialog({ client: routes(makeRoute()), projection: fullProjection() });
+
+    const name = screen.getByRole('textbox', { name: 'Route name' });
+    await user.type(name, 'cha');
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+    await user.type(name, 't');
+    expect(await screen.findByText(REPLACES)).toHaveRole('status');
+    await user.type(name, '-2');
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of another person's route, which the caller may not edit", async () => {
+    const user = userEvent.setup({ delay: null });
+    const client = routes(makeRoute({ owner: 'u-other' }), makeRoute({ route_name: 'mine' }));
+    renderDialog({ client, projection: fullProjection() });
+
+    const name = screen.getByRole('textbox', { name: 'Route name' });
+    await user.type(name, 'mine');
+    expect(await screen.findByText(/A route named mine already exists/)).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'chat');
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+  });
+
+  it('says nothing on an edit, whose save is that replacement', async () => {
+    const client = routes(makeRoute());
+    renderDialog({ initial: makeRoute(), client, projection: fullProjection() });
+
+    expect(await screen.findByRole('combobox', { name: 'Agent' })).toHaveTextContent('assistant');
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+    expect(client.listConversationRoutes).not.toHaveBeenCalled();
   });
 });
 
@@ -1136,6 +1187,25 @@ describe('RouteFormDialog — edit', () => {
     });
     // An api-door save rotates the secret — the reveal shows the new one.
     expect(await screen.findByText('rotated-secret')).toBeInTheDocument();
+  });
+
+  it('sends nothing while a number is unfinished, and says so at its field', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = vi.fn();
+    renderDialog({ initial: existing, client: { createOrReplaceConversationRoute } });
+
+    const settle = screen.getByRole('spinbutton', { name: /^Settle window/ });
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(save).not.toHaveAttribute('aria-disabled', 'true');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(settle, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(settle, { target: { value: '' } });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(settle);
+    await user.keyboard('{Enter}');
+    expect(settle).toHaveAccessibleDescription(/Enter a number$/);
+    await user.click(save);
+    expect(createOrReplaceConversationRoute).not.toHaveBeenCalled();
   });
 
   it('edits a stored agent route with its start and reply programs drawn and kept on save', async () => {

@@ -5,7 +5,8 @@
  *
  * The Name cell carries the tool's overlay DISPLAY NAME (from `listToolMeta`) as a
  * muted sub-line, and the Tags column renders the tool's OVERLAY tags. A conflicted
- * preset adds the danger badge and the server's `conflicted_reason`.
+ * preset adds the danger badge and the server's `conflicted_reason`; the overlay lists
+ * bound tools alone, so its display name and tags are unknown and neither is drawn.
  *
  * SAFETY: a preset carries arbitrary server-supplied strings, so every cell renders
  * them as ESCAPED text through the DS components, never an HTML sink.
@@ -52,6 +53,9 @@ export const PRESET_COLUMNS: readonly ExplorerColumn[] = [
   { key: 'extensions', header: 'Extensions' },
   { key: 'visibility', header: 'Visibility' },
 ];
+
+/** The conflicted table's columns, in cell order. */
+export const CONFLICTED_PRESET_COLUMNS = PRESET_COLUMNS.filter(({ key }) => key !== 'tags');
 
 const linkStyle: CSSProperties = {
   color: 'var(--tai-color-accent)',
@@ -115,7 +119,8 @@ function PresetName({ preset, overlay, selected, filter }: PresetEntryProps): Re
   );
 }
 
-/** The preset's table cells, one per {@link PRESET_COLUMNS} entry. */
+/** The preset's table cells, one per {@link PRESET_COLUMNS} entry; a conflicted preset's,
+ *  one per {@link CONFLICTED_PRESET_COLUMNS} entry. */
 export function PresetCells(props: PresetEntryProps): ReactNode {
   const { preset, overlay } = props;
   const tags = overlay?.tags ?? [];
@@ -127,7 +132,7 @@ export function PresetCells(props: PresetEntryProps): ReactNode {
       <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{preset.base_tool}</TD>
       <TD>{preset.description || '—'}</TD>
       <TD>{preset.active_version}</TD>
-      <TD>{tags.length > 0 ? <TagChips tags={tags} /> : '—'}</TD>
+      {preset.conflicted ? null : <TD>{tags.length > 0 ? <TagChips tags={tags} /> : '—'}</TD>}
       <TD>{preset.extensions.length}</TD>
       <TD>
         <OwnershipBadges sharedWith={preset.shared_with} enabled={preset.enabled} />

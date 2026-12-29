@@ -14,6 +14,22 @@ export const conversationConfigsKey = ['conversations', 'configs'] as const;
 /** Key for the failed-delivery listing (spans every route the session reads). */
 export const conversationFailedMessagesKey = ['conversations', 'failed-messages'] as const;
 
+/** Prefix over every route's thread listings. */
+export const conversationThreadListingsKey = ['conversations', 'threads'] as const;
+
+/** Prefix over every read of any thread's transcript. */
+export const conversationTranscriptsKey = ['conversations', 'transcript'] as const;
+
+/** Prefix over every route's message searches. */
+export const conversationMessageSearchesKey = ['conversations', 'message-search'] as const;
+
+/** Prefix over EVERY thread listing of one route (any filter, any page size). */
+export function conversationThreadsPrefix(
+  routeName: string,
+): readonly ['conversations', 'threads', string] {
+  return [...conversationThreadListingsKey, routeName];
+}
+
 /** Key for one route's thread listing. The status/address filters are part of the
  * key: a different filter is a different listing, never this one re-paged. */
 export function conversationThreadsKey(
@@ -22,7 +38,7 @@ export function conversationThreadsKey(
   status: string | undefined,
   address: string | undefined,
 ): readonly ['conversations', 'threads', string, number, string | null, string | null] {
-  return ['conversations', 'threads', routeName, pageSize, status ?? null, address ?? null];
+  return [...conversationThreadsPrefix(routeName), pageSize, status ?? null, address ?? null];
 }
 
 /** Prefix over EVERY read of one thread's transcript (any page size, any `q`
@@ -31,7 +47,7 @@ export function conversationTranscriptPrefix(
   routeName: string,
   threadId: string,
 ): readonly ['conversations', 'transcript', string, string] {
-  return ['conversations', 'transcript', routeName, threadId];
+  return [...conversationTranscriptsKey, routeName, threadId];
 }
 
 /** Key for one thread's transcript. The `q` text filter is part of the key: a
@@ -42,7 +58,7 @@ export function conversationTranscriptKey(
   pageSize: number,
   q: string | undefined,
 ): readonly ['conversations', 'transcript', string, string, number, string | null] {
-  return ['conversations', 'transcript', routeName, threadId, pageSize, q ?? null];
+  return [...conversationTranscriptPrefix(routeName, threadId), pageSize, q ?? null];
 }
 
 /** Key for one route's message search (`?q=`, across threads). */
@@ -51,7 +67,7 @@ export function conversationMessageSearchKey(
   pageSize: number,
   q: string,
 ): readonly ['conversations', 'message-search', string, number, string] {
-  return ['conversations', 'message-search', routeName, pageSize, q];
+  return [...conversationMessageSearchesKey, routeName, pageSize, q];
 }
 
 /** Key for one thread's reply mode (agent vs. manual). */

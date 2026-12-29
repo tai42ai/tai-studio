@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { SchemaForm } from './SchemaForm';
 import { ATTACHMENT_FORM_SCHEMA, png, renderAttachmentForm } from './test-attachment-form';
 import type { JsonSchema } from './types';
@@ -66,9 +67,15 @@ describe('SchemaForm — an array field', () => {
       properties: { tags: { type: 'array', title: 'Tags', items: { type: 'string' } } },
     };
     const onChange = (): void => undefined;
-    const view = render(<SchemaForm schema={tags} value={{ tags: ['a'] }} onChange={onChange} />);
+    const view = render(
+      <FormReadyHost>
+        <SchemaForm schema={tags} value={{ tags: ['a'] }} onChange={onChange} />
+      </FormReadyHost>,
+    );
     view.rerender(
-      <SchemaForm schema={tags} value={{ tags: ['a', 'b', 'c'] }} onChange={onChange} />,
+      <FormReadyHost>
+        <SchemaForm schema={tags} value={{ tags: ['a', 'b', 'c'] }} onChange={onChange} />
+      </FormReadyHost>,
     );
     expect(screen.getAllByRole('button', { name: /^Remove Item/ })).toHaveLength(3);
     expect(screen.getAllByRole('textbox').map((box) => (box as HTMLInputElement).value)).toEqual([
@@ -96,12 +103,14 @@ describe('SchemaForm — an array field', () => {
       },
     };
     render(
-      <SchemaForm
-        schema={points}
-        value={{ points: [{ x: 'a' }, { x: 'b' }] }}
-        onChange={() => undefined}
-        fieldWording={fieldWording}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={points}
+          value={{ points: [{ x: 'a' }, { x: 'b' }] }}
+          onChange={() => undefined}
+          fieldWording={fieldWording}
+        />
+      </FormReadyHost>,
     );
     for (const heading of headings) {
       expect(screen.getByRole('group', { name: heading })).toBeInTheDocument();

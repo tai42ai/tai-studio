@@ -46,3 +46,20 @@ export function schemaHasFields(schema: JsonSchema): boolean {
   if (properties === undefined) return false;
   return Object.keys(properties).length > 0;
 }
+
+/** `schema` without the fields `names`, for a form that leaves them to other controls. */
+export function schemaWithout(schema: JsonSchema, names: readonly string[]): JsonSchema {
+  const kept = Object.entries(schema.properties ?? {}).filter(([name]) => !names.includes(name));
+  return {
+    ...schema,
+    properties: Object.fromEntries(kept),
+    required: (schema.required ?? []).filter((name) => !names.includes(name)),
+  };
+}
+
+/** The form value as the record an invoke's input is (a no-input action is `{}`). */
+export function asInput(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}

@@ -143,6 +143,7 @@ export function schedulableTags(...names: string[]): ToolTagEntry[] {
     tags: [],
     hidden: false,
     badges: [],
+    owner: null,
     schedulable: true,
   }));
 }

@@ -28,7 +28,7 @@ import {
   useAppNavigate,
   useSearchCommit,
   useSearchDraft,
-  useToolMetaWriteAccess,
+  useToolEditAccess,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
@@ -104,7 +104,8 @@ export function PresetExplorer({
   lineEnds,
 }: PresetExplorerProps): ReactNode {
   const navigate = useAppNavigate();
-  const { editTool: canFilePresets } = useToolMetaWriteAccess();
+  const mayEdit = useToolEditAccess();
+  const canFilePresets = presets.some((preset) => mayEdit(preset.owner));
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
 
   const selected = search.preset;

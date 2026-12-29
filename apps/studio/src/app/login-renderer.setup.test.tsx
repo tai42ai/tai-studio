@@ -276,7 +276,7 @@ describe('login renderer setup mode', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.type(await screen.findByLabelText('Display name'), 'Owner');
     await user.type(screen.getByLabelText('Email'), 'a@b.co');
-    await user.click(screen.getByRole('radio', { name: 'Send me an invite link' }));
+    await user.click(screen.getByRole('radio', { name: 'Create an invite link to copy' }));
     await user.click(screen.getByRole('button', { name: 'Create owner and key' }));
 
     expect(await screen.findByText('sk-invite')).toBeInTheDocument();
@@ -286,6 +286,7 @@ describe('login renderer setup mode', () => {
       login: { kind: 'invite', email: 'a@b.co' },
     });
     expect(screen.getByText(`${window.location.origin}/login?invite=inv-9`)).toBeInTheDocument();
+    expect(screen.getByText(/^Shown once — copy it now\./)).toBeInTheDocument();
   });
 
   it('setup errors: 403 token copy, 429 throttle, 409 reload, 501 unsupported, 400/422 generic', async () => {

@@ -5,6 +5,7 @@
  * a failed test surfaces the verbatim message and reports `onTestFailedChange(true)`
  * (a non-blocking Save warning), but never blocks the save.
  */
+import type { TemplatedText } from '@tai42/api-client';
 import { JqField } from '@tai42/jq-studio';
 import { Badge, Button, errorMessage, ErrorState, Textarea, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import {
 
 import {
   CONDITION_SHAPE,
+  inlineCondition,
   JQ_CONTEXT_HINTS,
   liveSampleInput,
   makeConditionServerValidate,
@@ -71,13 +73,9 @@ function ContextHints(): ReactNode {
   );
 }
 
-function OutcomeBadge({
-  outcome,
-}: {
-  readonly outcome: 'allows' | 'denies' | 'compiles';
-}): ReactNode {
-  if (outcome === 'allows') return <Badge variant="success">allows sample</Badge>;
-  if (outcome === 'denies') return <Badge variant="warning">denies sample</Badge>;
+function OutcomeBadge({ result }: { readonly result: boolean | null }): ReactNode {
+  if (result === true) return <Badge variant="success">allows sample</Badge>;
+  if (result === false) return <Badge variant="warning">denies sample</Badge>;
   return <Badge variant="neutral">compiles (no sample evaluated)</Badge>;
 }
 
@@ -85,6 +83,7 @@ export function ConditionInlineEditor({
   idPrefix,
   label,
   value,
+  kwargs,
   hideLabel,
   disabled,
   onChange,
@@ -93,6 +92,8 @@ export function ConditionInlineEditor({
   readonly idPrefix: string;
   readonly label: string;
   readonly value: string;
+  /** The render parameters the condition is tested with. */
+  readonly kwargs: TemplatedText['kwargs'];
   readonly hideLabel: boolean;
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
@@ -102,38 +103,29 @@ export function ConditionInlineEditor({
   const api = useApi();
   const [sampleContext, setSampleContext] = useState(SAMPLE_CONTEXT_SKELETON);
   const [sampleError, setSampleError] = useState<string | null>(null);
-  // The known-broken condition message from the last Test (a 400 the guard threw);
-  // surfaced verbatim, reported as a non-blocking Save warning, cleared on edit.
-  const [conditionError, setConditionError] = useState<string | null>(null);
-  const [validateOutcome, setValidateOutcome] = useState<'allows' | 'denies' | 'compiles' | null>(
-    null,
-  );
 
   const validate = useMutation({
     mutationFn: ({
       content,
+      kwargs: parameters,
       sample,
     }: {
       content: string;
+      kwargs: TemplatedText['kwargs'];
       sample: Record<string, unknown> | undefined;
-    }) =>
-      api.validateCondition(
-        sample === undefined
-          ? { condition: content }
-          : { condition: content, sample_context: sample },
-      ),
-    onSuccess: (result) => {
-      setConditionError(null);
-      setValidateOutcome(
-        result.result === true ? 'allows' : result.result === false ? 'denies' : 'compiles',
+    }) => {
+      const condition = inlineCondition(content, parameters);
+      return api.validateCondition(
+        sample === undefined ? { condition } : { condition, sample_context: sample },
       );
     },
-    onError: (error) => {
-      // A 400 is the guard's verbatim compile/render/eval message — surfaced exactly.
-      setValidateOutcome(null);
-      setConditionError(errorMessage(error));
-    },
   });
+  // A Test speaks only for the condition it was sent with: any edit since retires its result.
+  const tested = validate.variables;
+  const testStands = tested?.content === value && tested.kwargs === kwargs;
+  const conditionError =
+    testStands && validate.error !== null ? errorMessage(validate.error) : null;
+  const testResult = testStands ? validate.data : undefined;
 
   const runTest = (content: string): void => {
     setSampleError(null);
@@ -146,10 +138,13 @@ export function ConditionInlineEditor({
       setSampleError(errorMessage(error));
       return;
     }
-    validate.mutate({ content, sample });
+    validate.mutate({ content, kwargs, sample });
   };
 
-  const conditionServerValidate = useMemo(() => makeConditionServerValidate(api), [api]);
+  const conditionServerValidate = useMemo(
+    () => makeConditionServerValidate(api, kwargs),
+    [api, kwargs],
+  );
   const provideSampleInput = useCallback(() => liveSampleInput(sampleContext), [sampleContext]);
 
   useEffect(() => {
@@ -169,12 +164,7 @@ export function ConditionInlineEditor({
         multiline
         value={value}
         readOnly={disabled}
-        onChange={(next) => {
-          onChange(next);
-          // Editing invalidates the last Test result, clearing the Save warning.
-          setConditionError(null);
-          setValidateOutcome(null);
-        }}
+        onChange={onChange}
       />
       <ContextHints />
       <div>
@@ -217,9 +207,9 @@ export function ConditionInlineEditor({
         </Button>
       </div>
       {conditionError !== null ? <ErrorState message={conditionError} /> : null}
-      {validateOutcome !== null ? (
+      {testResult !== undefined ? (
         <div role="status">
-          <OutcomeBadge outcome={validateOutcome} />
+          <OutcomeBadge result={testResult.result} />
         </div>
       ) : null}
     </div>

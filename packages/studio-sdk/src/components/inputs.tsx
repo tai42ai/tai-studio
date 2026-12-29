@@ -37,21 +37,25 @@
  * its route inputs, where several identical fields sit in one form and only the
  * caller knows which scope a row belongs to.
  */
+import { useComposedRefs } from '@radix-ui/react-compose-refs';
 import type {
   AriaAttributes,
+  ChangeEvent,
   CSSProperties,
   InputHTMLAttributes,
   Ref,
   TextareaHTMLAttributes,
 } from 'react';
 
+import type { FieldWords } from '../schema-form/types';
+import { useUnfinishedInput } from '../schema-form/unfinished-input';
 import {
   controlClassName,
   GROWING_TEXTAREA_CLASS,
   INPUT_CLASS,
   TEXTAREA_CLASS,
 } from './control-styles';
-import { type FieldControlProps, useFieldControl } from './field';
+import { type FieldControlProps, useFieldControl, useOwnFault } from './field';
 
 /** The three attributes a `Field` and its control can both want to own. */
 interface WiredControlAttributes {
@@ -193,14 +197,65 @@ const copyStyle: CSSProperties = {
 export type NumberInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> &
   ControlRefProps<HTMLInputElement>;
 
-export function NumberInput({ className, ...props }: NumberInputProps) {
+/**
+ * A number box. A text that is no number yet (`1e`, `-`) is handed on to nobody: the value stands
+ * and the Field says what is missing. The box is drawn inside a `FormReadyScope`, which that text
+ * holds not ready, and whose host saves only while it reads ready. A value set from outside, the
+ * empty one too, replaces the text; a host that sets the value the box already holds, and wants
+ * the text gone, draws the box anew (a `key`).
+ */
+export function NumberInput(props: NumberInputProps) {
+  return <WordedNumberInput {...props} words={undefined} />;
+}
+
+/** The number box, its field's own words in place of the control's. */
+export function WordedNumberInput({
+  words,
+  className,
+  ref,
+  value,
+  onChange,
+  onInput,
+  onBlur,
+  onKeyDown,
+  onKeyUp,
+  ...props
+}: NumberInputProps & { readonly words: FieldWords | undefined }) {
+  const { error, unfinished, watch } = useUnfinishedInput('number', value, words, undefined);
+  const setBox = useComposedRefs(watch.ref, ref);
+  useOwnFault(error);
   const field = useFieldControl();
   return (
     <input
       {...props}
       {...wireToField(field, props)}
+      ref={setBox}
       type="number"
       className={controlClassName(INPUT_CLASS, className)}
+      value={unfinished && value !== undefined ? '' : value}
+      onChange={(event) => {
+        if (!event.target.validity.badInput) onChange?.(event);
+      }}
+      onInput={(event) => {
+        watch.onInput(event);
+        onInput?.(event);
+        // Emptied again: the browser read the text before as empty too, so no change is told.
+        const { validity, value: text } = event.currentTarget;
+        if (!unfinished || validity.badInput || text !== '') return;
+        onChange?.(event as unknown as ChangeEvent<HTMLInputElement>);
+      }}
+      onBlur={(event) => {
+        watch.onBlur(event);
+        onBlur?.(event);
+      }}
+      onKeyDown={(event) => {
+        watch.onKeyDown(event);
+        onKeyDown?.(event);
+      }}
+      onKeyUp={(event) => {
+        watch.onKeyUp(event);
+        onKeyUp?.(event);
+      }}
     />
   );
 }

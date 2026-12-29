@@ -60,7 +60,7 @@ async function createLink(
     const paramsField = dialog.getByLabel('Tool params (JSON)');
     // The params reach a hook's tool target alone, and the field's line says so.
     await expect(paramsField).toHaveAccessibleDescription(
-      'Merged into the arguments of each tool this link fires. A hook that targets an agent or a session takes none of them.',
+      "Merged into the arguments of each tool this link fires, under the hook's own arguments of the same names. A hook that targets an agent or a session takes none of them.",
     );
     await paramsField.fill(params);
   }

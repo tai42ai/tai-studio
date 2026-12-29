@@ -1,6 +1,7 @@
 /**
  * A person on the Members page: the "Limits…" dialog (each deployment default as its
- * row's placeholder, the save of the changed members alone, a refusal under the rows it
+ * row's placeholder, the save of the changed members alone, sharing with everyone among
+ * them, a refusal under the row it
  * names) and the "Team things…" dialog (its listing, and its three acts — Transfer…,
  * Disable and Enable — each behind its confirm). The reads and writes each case asserts
  * are served through `page.route`; the session is the live one.
@@ -40,20 +41,18 @@ const NO_OVERRIDE = {
   max_open_sessions: null,
   max_agents: null,
   max_lifetime_seconds: null,
-  idle_shutdown_seconds: null,
   network_reach: null,
   environment_reach: null,
-  disk_class: null,
+  share_with_everyone: null,
 };
 
 const DEFAULTS = {
   max_open_sessions: 5,
   max_agents: 30,
   max_lifetime_seconds: 604800,
-  idle_shutdown_seconds: 1800,
   network_reach: 'open',
   environment_reach: 'custom',
-  disk_class: null,
+  share_with_everyone: true,
 };
 
 const LIMITS_PATH = '/api/limits/m-e2e';
@@ -101,6 +100,17 @@ async function openTeamThings(
   return page.getByRole('dialog', { name: 'Team things of member@example.com' });
 }
 
+/** Press the mouse on the middle of `button` for as long as a person's click takes. */
+async function pressAsAPerson(page: Page, button: Locator): Promise<void> {
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (box === null) throw new Error('The button is not drawn.');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(90);
+  await page.mouse.up();
+}
+
 /** Open the act `act` of the team thing `name` from its row's menu. */
 async function chooseAct(page: Page, dialog: Locator, name: string, act: string): Promise<void> {
   await dialog.getByRole('button', { name: `Actions for ${name}` }).click();
@@ -118,7 +128,6 @@ test.describe('', { tag: needs('kind:identity') }, () => {
         ['Open sessions', 'Default: 5'],
         ['Agents', 'Default: 30'],
         ['Longest session days', 'Default: 7 days'],
-        ['Idle shutdown', 'Default: 30 min'],
       ] as const) {
         await expect(dialog.getByRole('spinbutton', { name })).toHaveAttribute(
           'placeholder',
@@ -131,25 +140,20 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await expect(dialog.getByRole('combobox', { name: 'Environment' })).toHaveText(
         'Default: Packages and images',
       );
-      await expect(dialog.getByRole('textbox', { name: 'Disk class' })).toHaveAttribute(
-        'placeholder',
-        "Default: the provider's own",
-      );
     });
 
-    test('saves a picked environment reach and a typed disk class, trimmed', async ({ page }) => {
+    test('saves a picked environment reach', async ({ page }) => {
       await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, {
-        data: personLimits({ environment_reach: 'base', disk_class: 'fast-disk' }),
+        data: personLimits({ environment_reach: 'base' }),
       });
       const dialog = await openLimits(page);
 
       await dialog.getByRole('combobox', { name: 'Environment' }).click();
       await page.getByRole('option', { name: 'Base image only' }).click();
-      await dialog.getByRole('textbox', { name: 'Disk class' }).fill(' fast-disk ');
       const saved = nextRequest(page, 'PUT', (path) => path === LIMITS_PATH);
       await dialog.getByRole('button', { name: 'Save' }).click();
 
-      expect(bodyOf(await saved)).toEqual({ environment_reach: 'base', disk_class: 'fast-disk' });
+      expect(bodyOf(await saved)).toEqual({ environment_reach: 'base' });
       await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
     });
 
@@ -167,21 +171,65 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
     });
 
-    test('shows a refused save under the two rows its text names', async ({ page }) => {
-      const refusal = 'idle_shutdown_seconds cannot exceed max_lifetime_seconds';
+    test('turns sharing with everyone off, on by default', async ({ page }) => {
+      await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, {
+        data: personLimits({ share_with_everyone: false }),
+      });
+      const dialog = await openLimits(page);
+
+      const row = dialog.getByRole('group', { name: 'Share with everyone' });
+      await expect(row.getByText('Default: on')).toBeVisible();
+      const share = row.getByRole('checkbox', { name: 'Share with everyone' });
+      await expect(share).toBeChecked();
+      await share.click();
+      await expect(share).not.toBeChecked();
+      const saved = nextRequest(page, 'PUT', (path) => path === LIMITS_PATH);
+      await dialog.getByRole('button', { name: 'Save' }).click();
+
+      expect(bodyOf(await saved)).toEqual({ share_with_everyone: false });
+      await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
+    });
+
+    test('shows a refused save under the row its text names', async ({ page }) => {
+      const refusal = 'max_lifetime_seconds must be at most 3153600000';
       await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, {
         status: 400,
         error: refusal,
       });
       const dialog = await openLimits(page);
 
-      await dialog.getByRole('spinbutton', { name: 'Idle shutdown' }).fill('99999');
+      await dialog.getByRole('spinbutton', { name: 'Longest session days' }).fill('99999');
       await dialog.getByRole('button', { name: 'Save' }).click();
 
-      for (const row of ['Idle shutdown', 'Longest session']) {
-        await expect(dialog.getByRole('group', { name: row })).toHaveAccessibleDescription(refusal);
-      }
-      await expect(dialog.getByText(refusal)).toHaveCount(2);
+      await expect(
+        dialog.getByRole('group', { name: 'Longest session' }),
+      ).toHaveAccessibleDescription(refusal);
+      await expect(dialog.getByText(refusal)).toHaveCount(1);
+    });
+
+    test('takes a press on Use default straight from a box holding no number', async ({ page }) => {
+      const dialog = await openLimits(page);
+      const agents = dialog.getByRole('spinbutton', { name: 'Agents' });
+      await agents.click();
+      await page.keyboard.type('1 week');
+
+      await pressAsAPerson(page, dialog.getByRole('button', { name: 'Use default Agents' }));
+
+      await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      expect(
+        await agents.evaluate((box: HTMLInputElement) => [box.value, box.validity.badInput]),
+      ).toEqual(['', false]);
+    });
+
+    test('takes a press on Cancel straight from a box holding no number', async ({ page }) => {
+      const dialog = await openLimits(page);
+      await dialog.getByRole('spinbutton', { name: 'Agents' }).click();
+      await page.keyboard.type('1 week');
+
+      await pressAsAPerson(page, dialog.getByRole('button', { name: 'Cancel' }));
+
+      await expect(dialog).toHaveCount(0);
     });
   });
 
@@ -279,7 +327,7 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       const confirm = page.getByRole('dialog', { name: 'Transfer nightly' });
       await expect(
         confirm.getByText(
-          'The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. Its owner is told.',
+          'The thing keeps its sharing; it fires again when its new owner sets a key of their own. Its owner is told.',
         ),
       ).toBeVisible();
       await confirm.getByRole('combobox', { name: 'New owner' }).click();
@@ -288,6 +336,17 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await confirm.getByRole('button', { name: 'Transfer' }).click();
 
       expect(bodyOf(await sent)).toEqual({ to: 'p-alice' });
+    });
+
+    test('the transfer of a custom connector says that it keeps its sharing', async ({ page }) => {
+      const connector = { kind: 'connectors', name: 'acme_tools', owner: 'p-e2e', enabled: true };
+      const dialog = await openTeamThings(page, [connector]);
+
+      await chooseAct(page, dialog, 'acme_tools', 'Transfer…');
+      const confirm = page.getByRole('dialog', { name: 'Transfer acme_tools' });
+      await expect(
+        confirm.getByText('The thing keeps its sharing. Its owner is told.', { exact: true }),
+      ).toBeVisible();
     });
   });
 });

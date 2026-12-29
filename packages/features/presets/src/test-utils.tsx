@@ -166,11 +166,13 @@ export const record = {
   input_map: null,
   output_schema: null,
   output_map: null,
+  state_binding: null,
   conflicted: false,
   owner: 'u-test',
   shared_with: null,
   enabled: true,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
 };
@@ -295,11 +297,13 @@ export const detail = {
   input_map: null,
   output_schema: null,
   output_map: null,
+  state_binding: null,
   conflicted: false,
   owner: 'u-test',
   shared_with: null,
   enabled: true,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
   fixed_kwargs: { city: 'Paris' },
@@ -308,7 +312,7 @@ export const detail = {
 /** An empty overlay map — the default for tests that don't exercise overlay details. */
 export const emptyMeta = { folders: [], meta: [] };
 
-/** The current-version list a detail panel reads to seed the save-version binding. */
+/** The version list a detail panel's version history reads. */
 export const versions = [
   {
     version: 2,

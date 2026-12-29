@@ -1,7 +1,8 @@
 /**
  * One conversation-route row: its name (a link that drills into the route's
- * threads), the door it listens on, the identity that medium reaches us at, its
- * target, its visibility, and — for its owner — the write-gated Edit / Share… /
+ * threads), the door it listens on, the identity that medium reaches us at (badged
+ * where its owner cannot use the connection behind it), its target, the key it runs as,
+ * its overlap policy, its visibility, and — for its owner — the write-gated Edit / Share… /
  * Delete actions. Every server-supplied value renders as escaped React text; no route
  * field is interpreted as markup.
  */
@@ -9,12 +10,15 @@ import { apiRoutes, type ConversationRouteView, doorChannel } from '@tai42/api-c
 import {
   AppLink,
   Badge,
+  badgeTriggerStyle,
   Button,
   coversOwnerAct,
   OwnershipBadges,
   RecordTarget,
+  RunsAs,
   type SessionTargetView,
   TD,
+  Tooltip,
   TR,
   useCapabilities,
 } from '@tai42/studio-sdk';
@@ -62,6 +66,8 @@ export function RouteRow({
   const { state } = useCapabilities();
   const mayAct = (act: Parameters<typeof coversOwnerAct>[2]): boolean =>
     coversOwnerAct(state, route.owner, act);
+  // Served on the owner's view alone.
+  const refusal = route.connection?.refusal ?? null;
   return (
     <TR>
       <TD>
@@ -78,10 +84,22 @@ export function RouteRow({
         <Badge>{doorChannel(route.door) ?? 'api'}</Badge>
       </TD>
       <TD>
-        <span className="tai-mono">{route.our_identity ?? EMPTY_PLACEHOLDER}</span>
+        <span className="tai-row">
+          <span className="tai-mono">{route.our_identity ?? EMPTY_PLACEHOLDER}</span>
+          {refusal !== null ? (
+            <Tooltip content={refusal}>
+              <button type="button" style={badgeTriggerStyle}>
+                <Badge variant="warning">Needs your connection</Badge>
+              </button>
+            </Tooltip>
+          ) : null}
+        </span>
       </TD>
       <TD>
         <RecordTarget record={route} session={session} />
+      </TD>
+      <TD>
+        <RunsAs runsAs={route.runs_as} owner={route.owner} />
       </TD>
       <TD>
         <span className="tai-mono">{routeOverlapSummary(route.overlap) ?? EMPTY_PLACEHOLDER}</span>

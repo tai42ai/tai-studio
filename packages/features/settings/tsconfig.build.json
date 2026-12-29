@@ -15,6 +15,7 @@
     "**/*.test.tsx",
     "**/*.spec.ts",
     "**/*.spec.tsx",
+    "src/test-settings-page.ts",
     "src/test-setup.ts",
     "**/test-utils.ts",
     "**/test-utils.tsx"

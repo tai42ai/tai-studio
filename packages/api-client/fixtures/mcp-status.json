@@ -1,5 +1,7 @@
 {
   "bound": {},
   "failed": [],
-  "health": {}
+  "health": {},
+  "skipped": {},
+  "custom_connectors": {}
 }

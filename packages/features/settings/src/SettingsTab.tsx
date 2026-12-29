@@ -21,8 +21,10 @@ import {
   errorMessage,
   ErrorState,
   FleetOutcomeReport,
+  FormReadyScope,
   Spinner,
   useApi,
+  useFormReadiness,
   useRegisterRefreshableRead,
   useToldOnceGone,
   WriteFailure,
@@ -31,6 +33,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { headingStyle } from './card-styles';
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { SettingsField } from './SettingsField';
 
@@ -38,12 +41,6 @@ const listStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 'var(--tai-space-4)',
-};
-
-const groupHeadingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
 };
 
 const groupSubtitleStyle: CSSProperties = {
@@ -91,6 +88,7 @@ export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode
   // Pending edits, keyed by env var. A value present here overrides the field's
   // reported value in the input and is what Save posts.
   const [pending, setPending] = useState<Record<string, string>>({});
+  const readiness = useFormReadiness();
 
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
@@ -144,23 +142,25 @@ export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode
 
   return (
     <div style={listStyle}>
-      {groups.map((group) => (
-        <Card key={group.qualname}>
-          <h3 style={groupHeadingStyle}>{group.name}</h3>
-          <p style={groupSubtitleStyle}>{group.module}</p>
-          <div style={fieldsStyle}>
-            {group.fields.map((field) => (
-              <SettingsField
-                key={field.name}
-                field={field}
-                pending={pending}
-                readOnly={readOnly}
-                onChange={setValue}
-              />
-            ))}
-          </div>
-        </Card>
-      ))}
+      <FormReadyScope value={readiness.hold}>
+        {groups.map((group) => (
+          <Card key={group.qualname}>
+            <h3 style={headingStyle}>{group.name}</h3>
+            <p style={groupSubtitleStyle}>{group.module}</p>
+            <div style={fieldsStyle}>
+              {group.fields.map((field) => (
+                <SettingsField
+                  key={field.name}
+                  field={field}
+                  pending={pending}
+                  readOnly={readOnly}
+                  onChange={setValue}
+                />
+              ))}
+            </div>
+          </Card>
+        ))}
+      </FormReadyScope>
 
       {mutation.isError ? (
         <div>
@@ -186,6 +186,7 @@ export function SettingsTab({ readOnly, lineEnds }: SettingsTabProps): ReactNode
             type="button"
             variant="primary"
             disabled={!hasEdits}
+            aria-disabled={!readiness.ready}
             onClick={() => {
               lineEnds.opened();
               mutation.mutate(pending);

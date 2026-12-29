@@ -1,13 +1,14 @@
 /**
  * The platform state store, driven end to end through the Studio against the LIVE boot
  * skeleton (the `states` router + the packaged states chain the boot recipe now serves).
- * One composed scenario, several serial legs: declare a state through the Declare dialog;
- * upload a template document and attach it (the Attach dialog's Declarations group); look up a
- * subject and CREATE its record through the schema form; EDIT it and read the `api:states`-door
- * write back off the Writes audit with the platform-stamped actor; FOLD the subject into
- * another behind its danger confirm; see a hook bind the state on the Consumers tab with its
- * Open link; confirm the 409 Replace on a duplicate template upload; and ERASE the record
- * behind its danger confirm.
+ * One composed scenario, several serial legs: declare a state through the Declare dialog; upload a
+ * template document and attach it (the Attach dialog's Declarations group and its two places);
+ * read whose the state and the template are, with their owner's acts and without them as another
+ * person; look up a subject and CREATE its record through the schema form; EDIT it and read the
+ * `api:states`-door write back off the Writes audit with the platform-stamped actor; FOLD the
+ * subject into another behind its danger confirm; see the hook that binds the state on the
+ * Consumers tab, linked to it; confirm the 409 Replace on a duplicate template upload; and ERASE
+ * the record behind its danger confirm.
  *
  * Serial: each leg builds on the state the previous one left on the shared skeleton, so a
  * failing leg skips the rest (the composed scenario's own semantics). `afterAll` removes what
@@ -18,6 +19,7 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import { withBootApi } from './boot-api';
 import { API_KEY, EXECUTION_KEY_ID, gone, ok, seedCredential } from './helpers';
+import { actingAsSession, stubSession } from './session-stubs';
 import { removeStateFixtures } from './state-fixtures';
 
 /** This run's own names, so a record the stack already holds is never written over. */
@@ -30,6 +32,8 @@ const TARGET_NAME = 'assistant';
 const SUBJECT_KEY = 'e2e-t-1';
 const FOLD_INTO_KEY = 'e2e-t-2';
 const CONSUMER_HOOK = `e2e-notes-updater-${STAMP}`;
+/** A hook whose subject is of the state's kind and that binds no state. */
+const SUBJECT_KIND_HOOK = `e2e-notes-watcher-${STAMP}`;
 
 /** The base schema the Declare dialog authors: one `note` string, so the record form is a
  * single simple field over the effective schema the attached template composes into. */
@@ -64,6 +68,13 @@ const RECORD_PATH = `/states?state=${STATE}&subject=thread:${SUBJECT_KEY}&target
  * master list's own hidden upload input, which is also on the page in split mode. */
 function catalogUploadInput(page: Page) {
   return page.getByTestId('template-upload-input');
+}
+
+/** The uploaded template's row of the catalog. */
+function catalogRow(page: Page) {
+  return page
+    .getByRole('row')
+    .filter({ has: page.getByRole('link', { name: `Open template ${TEMPLATE}`, exact: true }) });
 }
 
 /** A template document as a Playwright upload payload. */
@@ -123,6 +134,11 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
     // The declared kinds badge the header.
     await expect(detail.getByText('thread', { exact: true }).first()).toBeVisible();
     await expect(detail.getByText('person', { exact: true }).first()).toBeVisible();
+    // The state is its declarer's, shared with nobody.
+    await expect(detail.locator('header').getByText('Private', { exact: true })).toBeVisible();
+    const row = page.getByTestId(`state-row-${STATE}`);
+    await expect(row.getByText('You', { exact: true })).toBeVisible();
+    await expect(row.getByText('Private', { exact: true })).toBeVisible();
   });
 
   test('uploads a template document and attaches it with its declarations group', async ({
@@ -145,8 +161,12 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
 
     await dialog.getByLabel('Template').click();
     await page.getByRole('option', { name: new RegExp(`^${TEMPLATE}\\b`) }).click();
-    // Attach at the document root in place of the template's own name, where the picker starts.
-    await dialog.getByLabel('Attachment path').click();
+    // Attach at the document root in place of the template's own name, where the picker starts:
+    // the two places it lists.
+    const place = dialog.getByLabel('Attachment path');
+    await expect(place).toHaveText(TEMPLATE);
+    await place.click();
+    await expect(page.getByRole('option')).toHaveText(['(root)', TEMPLATE]);
     await page.getByRole('option', { name: '(root)', exact: true }).click();
     // The template's declaration schema renders as its own group.
     await expect(dialog.getByText('Declarations', { exact: true })).toBeVisible();
@@ -159,6 +179,71 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
     const attachments = detail.getByRole('table').first();
     await expect(attachments.getByText(TEMPLATE)).toBeVisible();
     await expect(attachments.getByText('(root)')).toBeVisible();
+
+    // The catalog counts the state among the reader's own, and keeps the template it holds.
+    const entry = catalogRow(page);
+    await expect(entry.getByText('You', { exact: true })).toBeVisible();
+    await expect(entry.getByText('Private', { exact: true })).toBeVisible();
+    await expect(entry.getByText("1 of your states, 0 of others'", { exact: true })).toBeVisible();
+    const remove = entry.getByRole('button', { name: 'Delete', exact: true });
+    await expect(remove).toBeDisabled();
+    await expect(remove).toHaveAttribute(
+      'title',
+      `state template ${TEMPLATE} is attached on your state(s) ${STATE} — detach yours`,
+    );
+  });
+
+  test('its owner opens the share dialog of the state and of the template', async ({ page }) => {
+    await seedCredential(page);
+    for (const [path, kind, name, lead] of [
+      [
+        `/states?state=${STATE}`,
+        'state',
+        STATE,
+        'Sharing a state lets others read it and read and write its records.',
+      ],
+      [
+        `/states?template=${TEMPLATE}`,
+        'state template',
+        TEMPLATE,
+        'Sharing a state template lets others attach it on their states; it cannot be deleted while one holds it.',
+      ],
+    ] as const) {
+      await page.goto(path);
+      const share = page.getByRole('button', { name: `Share ${kind} ${name}`, exact: true });
+      await share.click();
+      const dialog = page.getByRole('dialog', { name: `Share ${name}`, exact: true });
+      await expect(dialog).toContainText(lead);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(share).toBeFocused();
+    }
+  });
+
+  test('another person reads whose the state is and is offered no act on it', async ({ page }) => {
+    await stubSession(page, actingAsSession('p-other'));
+    await seedCredential(page);
+    await page.goto(`/states?state=${STATE}&tab=templates`);
+
+    const detail = page.getByTestId('state-detail');
+    await expect(
+      detail.getByRole('table').first().getByText(TEMPLATE, { exact: true }),
+    ).toBeVisible();
+    const row = page.getByTestId(`state-row-${STATE}`);
+    await expect(row.getByText('Private', { exact: true })).toBeVisible();
+    await expect(row.getByText('You', { exact: true })).toHaveCount(0);
+    for (const act of [
+      `Share state ${STATE}`,
+      'Delete state',
+      'Attach template',
+      'Edit declarations',
+      'Detach',
+    ]) {
+      await expect(detail.getByRole('button', { name: act, exact: true })).toHaveCount(0);
+    }
+    const entry = catalogRow(page);
+    await expect(entry).toBeVisible();
+    await expect(entry.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
   });
 
   test('looks up a subject and creates its record through the schema form', async ({ page }) => {
@@ -252,42 +337,51 @@ test.describe.serial('the platform state store, end to end', { tag: declared }, 
   });
 
   test.describe('', { tag: needs('setting:hooks') }, () => {
-    test('shows the hook consumer with an Open link on the Consumers tab', async ({ page }) => {
-      // Register a hook whose subject kind the state declares, so the platform's hook
-      // consumer-lister binds it to this state. Registered through the real authed door.
-      const registered = await page.request.post('/api/hooks', {
-        headers: { 'x-api-key': API_KEY, 'content-type': 'application/json' },
-        data: {
-          name: CONSUMER_HOOK,
-          topic: STATE,
+    test('lists the hook that binds the state, linked to it, and not one of its subject kind', async ({
+      page,
+    }) => {
+      const hook = {
+        topic: STATE,
+        target_kind: 'tool',
+        target_name: 'studio_demo_echo',
+        runs_as: EXECUTION_KEY_ID,
+        subject: {
           target_kind: 'tool',
           target_name: 'studio_demo_echo',
-          runs_as: EXECUTION_KEY_ID,
-          subject: {
-            target_kind: 'tool',
-            target_name: 'studio_demo_echo',
-            kind: 'thread',
-            key_expr: { content: '.thread_id' },
-          },
+          kind: 'thread',
+          key_expr: { content: '.thread_id' },
         },
-      });
-      expect(registered.status()).toBe(200);
+      };
+      const binding = { state_binding: { states: [{ state: STATE }] } };
 
       try {
+        await withBootApi(async (api) => {
+          await ok(
+            await api.post('/api/hooks', { data: { ...hook, ...binding, name: CONSUMER_HOOK } }),
+            'register the hook that binds the state',
+          );
+          await ok(
+            await api.post('/api/hooks', { data: { ...hook, name: SUBJECT_KIND_HOOK } }),
+            "register the hook of the state's subject kind",
+          );
+        });
+
         await seedCredential(page);
         await page.goto(`/states?state=${STATE}&tab=consumers`);
 
-        // The hook binds the state, shown as a bound row with an Open link to the Hooks screen.
-        const row = page.getByRole('row', { name: new RegExp(CONSUMER_HOOK) });
-        await expect(row).toBeVisible();
-        // Exact: the Actions cell's "Open hook …" button also carries the substring `hook`.
-        await expect(row.getByRole('cell', { name: 'hook', exact: true })).toBeVisible();
-        await row.getByRole('button', { name: new RegExp(`Open hook ${CONSUMER_HOOK}`) }).click();
-        await page.waitForURL('**/hooks');
+        const holders = page.getByRole('list', { name: `Holders of ${STATE}` });
+        await expect(holders.getByRole('listitem')).toHaveText([
+          `hook '${CONSUMER_HOOK}' binds state '${STATE}'`,
+        ]);
+        await holders.getByRole('link').click();
+        await page.waitForURL((url) => url.pathname === '/hooks');
+        expect(new URL(page.url()).searchParams.get('hook')).toBe(CONSUMER_HOOK);
       } finally {
-        // A bound consumer refuses the state's delete.
+        // A state refuses its delete while a hook binds it.
         await withBootApi(async (api) => {
-          await gone(await api.delete(`/api/hooks/${CONSUMER_HOOK}`), 'remove the consumer hook');
+          for (const name of [CONSUMER_HOOK, SUBJECT_KIND_HOOK]) {
+            await gone(await api.delete(`/api/hooks/${name}`), `remove the hook ${name}`);
+          }
         });
       }
     });

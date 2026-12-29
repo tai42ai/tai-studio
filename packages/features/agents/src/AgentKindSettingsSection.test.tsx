@@ -1,10 +1,11 @@
-/** Work a kind's settings form holds and its value does not carry leaves with the kind. */
+/** The *Kind settings* section: the settings its schema declares, and what leaves with the kind. */
+import type { AgentTemplateBody } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { AgentsPage } from './agents';
-import { kind, renderWithProviders, stubClient } from './test-utils';
+import { fullProjection, kind, renderWithProviders, stubClient, template } from './test-utils';
 
 const settings = { type: 'object', properties: { extra: { type: 'object', title: 'Extra' } } };
 
@@ -31,4 +32,49 @@ it('drops half-typed kind settings JSON when another kind is picked', async () =
   await user.paste('{"a"');
   await pickKind('beta');
   expect(screen.getByRole('textbox', { name: 'Extra JSON' })).toHaveValue('');
+});
+
+it('draws the turn timeout after the max cost and saves the number typed', async () => {
+  const user = userEvent.setup({ delay: null });
+  const saveAgentVersion = vi.fn((name: string, body: AgentTemplateBody) =>
+    Promise.resolve(template({ name, kind_settings: body.kind_settings ?? {} })),
+  );
+  const positive = (type: string, title: string, description: string) => ({
+    anyOf: [{ type, exclusiveMinimum: 0 }, { type: 'null' }],
+    default: null,
+    title,
+    description,
+  });
+  const timeoutLine =
+    "The longest Claude Code runs in one turn before it is stopped. Leave empty for the deployment's default.";
+  const schema = {
+    type: 'object',
+    properties: {
+      max_budget_usd: positive('number', 'Max cost per run of Claude Code (USD)', 'The most.'),
+      turn_timeout_seconds: positive('integer', 'Turn timeout (seconds)', timeoutLine),
+    },
+  };
+  renderWithProviders(
+    <AgentsPage search={{ agent: 'writer' }} />,
+    stubClient({
+      listAgentKinds: () =>
+        Promise.resolve({ items: [kind({ kind_settings_schema: schema })], total: 1 }),
+      saveAgentVersion,
+    }),
+    { projection: fullProjection() },
+  );
+  const timeout = await screen.findByRole('spinbutton', { name: 'Turn timeout (seconds)' });
+  expect(timeout).toHaveAccessibleDescription(timeoutLine);
+  const cost = screen.getByRole('spinbutton', { name: 'Max cost per run of Claude Code (USD)' });
+  expect(cost.compareDocumentPosition(timeout)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  const save = screen.getByRole('button', { name: 'Save as v3' });
+  await user.type(timeout, '120');
+  await user.click(save);
+  await waitFor(() => {
+    expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+  });
+  expect(saveAgentVersion.mock.calls[0]?.[1].kind_settings).toMatchObject({
+    turn_timeout_seconds: 120,
+  });
 });

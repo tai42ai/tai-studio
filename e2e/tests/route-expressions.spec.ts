@@ -46,6 +46,8 @@ const ROUTE = {
   runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
   our_identity: '+10000000000',
+  connection_id: null,
+  connection: null,
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,
@@ -74,7 +76,11 @@ async function stubRouteDialog(page: Page, routes: readonly unknown[]): Promise<
   });
   await stubRead(page, '/api/tools', { data: [TOOL] });
   await stubRead(page, '/api/channels', {
-    data: { channels: [{ name: CHANNEL, identity_hint: 'The address visitors message.' }] },
+    data: {
+      channels: [
+        { name: CHANNEL, identity_hint: 'The address visitors message.', connector_id: null },
+      ],
+    },
   });
   await stubRead(page, '/api/storage', {
     data: { present: true, provider: 'demo', module: 'demo', surfaces: ['storage', 'templates'] },
@@ -119,7 +125,10 @@ test.describe('', { tag: needs() }, () => {
     await pick(page, dialog, 'Tool', TOOL);
     await pick(page, dialog, 'Door', 'Channel');
     await pick(page, dialog, 'Channel', CHANNEL);
-    await dialog.getByLabel('Our identity').fill(ROUTE.our_identity);
+    await expect(dialog.getByRole('combobox', { name: 'Connection', exact: true })).toHaveCount(0);
+    const identity = dialog.getByRole('textbox', { name: 'Our identity' });
+    await expect(identity).toHaveAccessibleDescription(/The address visitors message\./);
+    await identity.fill(ROUTE.our_identity);
 
     await startSource(dialog, 'Stored template').click();
     await pick(page, dialog, START, STORED_START.id);

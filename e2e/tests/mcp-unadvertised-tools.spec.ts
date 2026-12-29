@@ -41,6 +41,8 @@ const ADVERTISED_PATH = `/api/mcp-status/${SERVER}/advertised-tools`;
 const ADVERTISED_READ = {
   data: {
     title: SERVER,
+    display_name: null,
+    owner_display_name: null,
     include: ENTRY.include,
     exclude: ENTRY.exclude,
     unadvertised: ['ghost', 'gone'],
@@ -73,7 +75,13 @@ async function stubMcpEditor(page: Page): Promise<void> {
   });
   await stubRead(page, '/api/mcp-config/schema', { data: { type: 'object', properties: {} } });
   await stubRead(page, '/api/mcp-status', {
-    data: { bound: { [SERVER]: ['search'] }, failed: [], health: {} },
+    data: {
+      bound: { [SERVER]: ['search'] },
+      failed: [],
+      health: {},
+      skipped: {},
+      custom_connectors: {},
+    },
   });
   await stubRead(page, '/api/extensions', { data: [] });
 }

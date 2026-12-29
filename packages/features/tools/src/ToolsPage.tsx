@@ -18,7 +18,7 @@
  * declaration`) is excluded from the list outright — there is no screen affordance
  * to reveal it. Unhiding is a CLI/API operation (`tai tool-meta … --visibility
  * shown`, which writes `overlay.hidden = false`); once shown, the tool appears and
- * writers edit its overlay through the per-tool edit dialog. Hiding is a visibility
+ * whoever may edit it does so through the per-tool edit dialog. Hiding is a visibility
  * choice, never a security boundary — a hidden tool stays callable on the server.
  *
  * Server state flows through TanStack Query: loading → `Skeleton`, empty →
@@ -60,7 +60,7 @@ import {
   useReportToolMetaRefusal,
   useSearchCommit,
   useSearchDraft,
-  useToolMetaWriteAccess,
+  useToolEditAccess,
   useWriteLine,
   WriteFailure,
   type WriteLineEnds,
@@ -97,13 +97,14 @@ function ToolList({
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  // The per-tool edit needs its own route and a live tool_meta store: once the store is
-  // known off (the kind-status table, or any overlay write's 501 anywhere in the app)
-  // the edit is withdrawn — a write it can only refuse is never offered. It also waits
-  // for the overlay read: the dialog seeds from the tool's overlay row, so an edit
-  // opened before that row is read would save blanks over the stored values.
-  const { editTool } = useToolMetaWriteAccess();
-  const canWrite = editTool && catalog.overlayLoaded;
+  // The per-tool edit is its owner's (a tool nobody owns: whoever reaches the write), and
+  // needs its own route and a live tool_meta store: once the store is known off (the
+  // kind-status table, or any overlay write's 501 anywhere in the app) the edit is
+  // withdrawn — a write it can only refuse is never offered. It also waits for the overlay
+  // read: the dialog seeds from the tool's overlay row, so an edit opened before that row
+  // is read would save blanks over the stored values.
+  const mayEdit = useToolEditAccess();
+  const canEdit = (view: ToolView): boolean => catalog.overlayLoaded && mayEdit(view.owner);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
 
   // The live search box holds a local draft; the committed `?q=` is written only on an
@@ -156,7 +157,7 @@ function ToolList({
         selected={selected}
         selectedTags={selectedTags}
         preserveQuery={preserveQuery}
-        canWrite={canWrite}
+        canEdit={canEdit}
         currentFolderId={currentFolderId}
         onNavigateFolder={setCurrentFolderId}
         query={query}

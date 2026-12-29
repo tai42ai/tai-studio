@@ -165,11 +165,11 @@ describe('the failures', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('leads an unresolved credential to the connections', () => {
+  it('leads an unresolved credential to the connectors', () => {
     renderTimeline([sessionFrame('error', { code: 'credential_unresolved', message: 'gone' })]);
-    expect(screen.getByRole('link', { name: 'Open Connections' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open Connectors' })).toHaveAttribute(
       'href',
-      '/connections',
+      '/connectors',
     );
   });
 

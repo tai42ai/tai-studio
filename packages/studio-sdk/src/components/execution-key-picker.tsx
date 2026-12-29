@@ -1,5 +1,5 @@
 /**
- * Picks the api key a stored record (a route, a hook, a trigger link, a schedule)
+ * Picks the api key a stored record (a route, a hook, a trigger link, a schedule, a connector)
  * RUNS AS. Presentational and prop-driven — the host feature owns the api-key list
  * query and hands it in, so this component (and the SDK) stay free of a
  * data-fetching library, exactly as {@link ToolPicker} does.
@@ -11,7 +11,7 @@
  * the list does not hold. A stored key those keys do not hold is flagged with what the
  * server will make of it, compared with the session's identity. The server decides
  * authorization; the host form shows the server's refusal of `runs_as` under the picker,
- * verbatim.
+ * verbatim. A record that may run as no key offers `None`, the empty value.
  */
 import type { ServerOwnedPolicyClaim, TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
@@ -88,7 +88,7 @@ function holdsNoOwnKey(query: ExecutionKeyQuery, principal: string): boolean {
  * projection is pending, and otherwise once the list read has answered (loaded, or
  * refused with a 403) and the picker holds a value, lists a key, or offers a key
  * session's own identity. Under a checked binding the picker renders its `Select`
- * exactly while the list read is pending or this holds.
+ * exactly while the list read is pending, this holds, or the record may run as no key.
  */
 export function canHoldExecutionKey(
   query: ExecutionKeyQuery,
@@ -134,7 +134,7 @@ function unlistedKeyNote(
 }
 
 /** The records a key picker binds: each fires as the key it names. */
-export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route';
+export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route' | 'connector';
 
 /** The field's label, as every form that binds a record's key reads it. */
 export const RUNS_AS_LABEL = 'Runs as';
@@ -149,6 +149,10 @@ const KEY_EMPTY_NOTE =
   'No api keys of yours are listed. Mint one on the settings API-keys tab to run as a narrower key.';
 const ACCOUNT_EMPTY_NOTE =
   'No api keys of yours are listed. You are signed in as an account, not an api key, so your own identity cannot be picked here. Mint a key on the settings API-keys tab first.';
+
+/** `None`'s value in the list, which draws an empty one as its placeholder; an id holds no space. */
+const NO_KEY = ' ';
+
 const MUTED_LINE = { margin: 0, color: 'var(--tai-color-text-muted)' } as const;
 
 function MutedLine({ text }: { readonly text: string }): ReactNode {
@@ -170,6 +174,8 @@ export interface ExecutionKeyPickerProps {
   readonly error?: string | undefined;
   /** The record the key is bound to, named in the line under the field. */
   readonly recordKind: RunsAsRecordKind;
+  /** The record may run as no key: `None` is a choice, picked while `value` is empty. */
+  readonly optional?: boolean;
 }
 
 /** What the checked picker draws, derived from the list read, the value and the session's identity. */
@@ -296,6 +302,37 @@ function describedByIds(
   return ids.length === 0 ? undefined : ids.join(' ');
 }
 
+/** The `Select` itself, `None` before the keys of a record that may run as no key. */
+function KeySelect({
+  options,
+  value,
+  optional,
+  loading,
+  describedBy,
+  onValueChange,
+}: {
+  readonly options: readonly SelectOption[];
+  readonly value: string;
+  readonly optional: boolean;
+  readonly loading: boolean;
+  readonly describedBy: string | undefined;
+  readonly onValueChange: (value: string) => void;
+}): ReactNode {
+  const offersNone = optional && !loading;
+  return (
+    <Select
+      options={offersNone ? [{ value: NO_KEY, label: 'None' }, ...options] : options}
+      value={offersNone && value === '' ? NO_KEY : value}
+      placeholder={loading ? 'Loading keys…' : 'Select a key'}
+      disabled={loading}
+      onValueChange={(next) => {
+        onValueChange(next === NO_KEY ? '' : next);
+      }}
+      aria-describedby={describedBy}
+    />
+  );
+}
+
 export function ExecutionKeyPicker({
   query,
   binding,
@@ -303,6 +340,7 @@ export function ExecutionKeyPicker({
   onValueChange,
   error,
   recordKind,
+  optional = false,
 }: ExecutionKeyPickerProps): ReactNode {
   const description = runsAsDescription(recordKind);
   const hintId = useId();
@@ -326,6 +364,7 @@ export function ExecutionKeyPicker({
   const own = binding.mode === 'checked' ? binding.own : undefined;
   const view = own === undefined ? PENDING_VIEW : checkedView(query, own, value);
   const loading = own === undefined || query.isPending;
+  const selectRenders = view.selectRenders || (optional && !loading);
 
   return (
     <Field
@@ -334,16 +373,16 @@ export function ExecutionKeyPicker({
       error={error}
       // Only the Select claims the field's control id; with nothing to hold no
       // labelable element renders, so `for` would dangle.
-      group={!view.selectRenders}
+      group={!selectRenders}
     >
-      {view.selectRenders ? (
-        <Select
+      {selectRenders ? (
+        <KeySelect
           options={view.options}
           value={value}
-          placeholder={loading ? 'Loading keys…' : 'Select a key'}
-          disabled={loading}
+          optional={optional}
+          loading={loading}
+          describedBy={describedByIds(own, view, value, hintId, noteId)}
           onValueChange={onValueChange}
-          aria-describedby={describedByIds(own, view, value, hintId, noteId)}
         />
       ) : null}
       {view.note !== undefined ? <MutedLine text={view.note} /> : null}

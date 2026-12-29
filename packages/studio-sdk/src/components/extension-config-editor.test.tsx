@@ -4,18 +4,21 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { JSON_SCHEMA_META_URI } from '../schema-form/json-schema-meta';
 import type { JsonSchema } from '../schema-form/types';
+import { FormReadyHost } from '../testing';
 import { type ExtensionConfigChange, ExtensionConfigEditor } from './extension-config-editor';
 
 function renderEditor(schema: JsonSchema, value?: Record<string, unknown>) {
   const onChange = vi.fn<(next: ExtensionConfigChange) => void>();
   render(
-    <ExtensionConfigEditor
-      name="demo_ext"
-      schema={schema}
-      value={value}
-      onChange={onChange}
-      idPrefix="demo"
-    />,
+    <FormReadyHost>
+      <ExtensionConfigEditor
+        name="demo_ext"
+        schema={schema}
+        value={value}
+        onChange={onChange}
+        idPrefix="demo"
+      />
+    </FormReadyHost>,
   );
   const last = (): ExtensionConfigChange | undefined => onChange.mock.calls.at(-1)?.[0];
   return { onChange, last };

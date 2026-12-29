@@ -7,6 +7,7 @@
  */
 import { ApiError, apiRoutes } from '@tai42/api-client';
 import { toolMetaKey, toolsListKey } from '@tai42/studio-sdk';
+import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { pressHeld, unheldLineEnds } from '@tai42/test-support';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -53,7 +54,7 @@ describe('PresetDetail — rename preflight + delete', () => {
 
   it('after a refused rename, a rename blocked by a blank name shows the name error and no refusal', async () => {
     const user = userEvent.setup({ delay: null });
-    const refusal = "a tool named 'london_weather' already exists";
+    const refusal = 'london_weather is taken by preset london_weather';
     const renamePreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
     const client: StubApiClient = {
       getPreset: vi.fn().mockResolvedValue(detail),
@@ -85,7 +86,7 @@ describe('PresetDetail — rename preflight + delete', () => {
     expect(renamePreset).toHaveBeenCalledOnce();
   });
 
-  it('shows the server conflicted_reason verbatim on a conflicted record', async () => {
+  it('shows why a preset whose base is gone is conflicted, and offers Delete alone', async () => {
     const client: StubApiClient = {
       getPreset: vi.fn().mockResolvedValue({
         ...detail,
@@ -93,7 +94,7 @@ describe('PresetDetail — rename preflight + delete', () => {
         owner: 'u-test',
         shared_with: null,
         enabled: true,
-        conflicted_reason: 'name shadowed by manifest tool weather at boot',
+        conflicted_reason: 'tool weather does not exist (deleted)',
       }),
       listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
     };
@@ -105,9 +106,70 @@ describe('PresetDetail — rename preflight + delete', () => {
       },
     );
 
+    expect(await screen.findByText('tool weather does not exist (deleted)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete preset paris_weather' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rename preset paris_weather' })).toBeNull();
+  });
+
+  it('a displaced preset offers Rename before Delete, and its rename moves it off its key', async () => {
+    const user = userEvent.setup({ delay: null });
+    const renamePreset = vi.fn().mockResolvedValue({
+      name: 'london_weather',
+      renamed_from: 'paris_weather~1',
+      active_version: 7,
+    });
+    const client: StubApiClient = {
+      getPreset: vi.fn().mockResolvedValue({
+        ...detail,
+        name: 'paris_weather~1',
+        conflicted: true,
+        conflicted_reason: "its name 'paris_weather' is taken",
+        displaced_from: 'paris_weather',
+      }),
+      listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+      getPresetReferees: vi.fn().mockResolvedValue({ action: 'rename', holders: [] }),
+      renamePreset,
+    };
+    const { navigate } = renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather~1" />,
+      { projection: fullProjection(), client },
+    );
+
+    expect(await screen.findByText("its name 'paris_weather' is taken")).toBeInTheDocument();
     expect(
-      await screen.findByText('name shadowed by manifest tool weather at boot'),
-    ).toBeInTheDocument();
+      screen.getAllByRole('button', { name: / preset | version/i }).map((b) => b.textContent),
+    ).toEqual(['Rename', 'Delete']);
+
+    await user.click(screen.getByRole('button', { name: 'Rename preset paris_weather~1' }));
+    await user.type(screen.getByRole('textbox'), 'london_weather');
+    await user.click(screen.getByRole('button', { name: 'Rename' }));
+
+    expect(renamePreset).toHaveBeenCalledWith('paris_weather~1', 'london_weather');
+    expect(navigate).toHaveBeenCalledWith('presets', { preset: 'london_weather' });
+  });
+
+  it('a displaced preset another person owns offers no Rename', async () => {
+    const client: StubApiClient = {
+      getPreset: vi.fn().mockResolvedValue({
+        ...detail,
+        name: 'paris_weather~1',
+        owner: 'u-other',
+        conflicted: true,
+        conflicted_reason: "its name 'paris_weather' is taken",
+        displaced_from: 'paris_weather',
+      }),
+      listToolMeta: vi.fn().mockResolvedValue(emptyMeta),
+    };
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather~1" />,
+      {
+        projection: fullProjection(),
+        client,
+      },
+    );
+
+    expect(await screen.findByText("its name 'paris_weather' is taken")).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rename preset paris_weather~1' })).toBeNull();
   });
 
   it('preflight: a non-empty holder list blocks the rename and links each holder', async () => {
@@ -188,8 +250,9 @@ describe('PresetDetail — rename preflight + delete', () => {
     expect(remove).toHaveBeenCalledWith({ queryKey: presetRefereesKey('paris_weather') });
   });
 
-  it('refreshes the shared tool overlay after a rename, so every screen re-keys the rows', async () => {
+  it('refreshes the shared tool overlay and every picker’s display names after a rename', async () => {
     const user = userEvent.setup({ delay: null });
+    const reload = vi.fn();
     const renamePreset = vi.fn().mockResolvedValue({
       name: 'london_weather',
       renamed_from: 'paris_weather',
@@ -203,7 +266,9 @@ describe('PresetDetail — rename preflight + delete', () => {
       renamePreset,
     };
     const { navigate, queryClient } = renderWithProviders(
-      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      <StaticToolDisplayNamesProvider names={{}} reload={reload}>
+        <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />
+      </StaticToolDisplayNamesProvider>,
       {
         client,
         projection: fullProjection(),
@@ -218,6 +283,7 @@ describe('PresetDetail — rename preflight + delete', () => {
     expect(navigate).toHaveBeenCalledWith('presets', { preset: 'london_weather' });
     // The overlay rows (folder, tags, display name) move to the new name.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: toolMetaKey });
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('preflight: a failed holder read degrades to advisory (submit stays enabled)', async () => {

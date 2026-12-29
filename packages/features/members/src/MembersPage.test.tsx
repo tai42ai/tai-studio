@@ -24,6 +24,7 @@ function stubClient(overrides: Partial<ApiClient>): ApiClient {
     listMembers: vi.fn().mockResolvedValue({ members: [], invites: [] }),
     listMemberActions: vi.fn().mockResolvedValue({ actions: [] }),
     invokeMemberAction: vi.fn().mockResolvedValue({ result: {} }),
+    getPrincipalEnd: vi.fn().mockResolvedValue({ owns: [], used_by_others: [] }),
     ...overrides,
   } as unknown as ApiClient;
 }
@@ -267,6 +268,7 @@ describe('MembersPage listing', () => {
             provider_name: 'Alpha',
             scope: 'member_row',
             destructive: true,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -386,6 +388,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: {
               type: 'object',
@@ -427,6 +430,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -436,6 +440,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Beta',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -495,6 +500,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'member_row',
             destructive: true,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -505,6 +511,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -539,6 +546,50 @@ describe('MembersPage actions', () => {
     });
   });
 
+  it("asks what becomes of the row's person's things for an action that ends the account", async () => {
+    const invokeMemberAction = vi.fn().mockResolvedValue({ result: {} });
+    const getPrincipalEnd = vi.fn().mockResolvedValue({
+      owns: [{ kind: 'presets', noun: 'presets', names: ['digest'] }],
+      used_by_others: [],
+    });
+    renderPage(
+      stubClient({
+        listMembers: vi
+          .fn()
+          .mockResolvedValue({ members: [{ ...member, action_keys: ['act-end'] }], invites: [] }),
+        listMemberActions: vi.fn().mockResolvedValue({
+          actions: [
+            {
+              key: 'act-end',
+              label: 'Remove user',
+              provider_name: 'Alpha',
+              scope: 'member_row',
+              destructive: true,
+              ends_account: 'member',
+              input_schema: { type: 'object', properties: { owned: { type: 'string' } } },
+              result_schema: emptySchema,
+            },
+          ],
+        }),
+        invokeMemberAction,
+        getPrincipalEnd,
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Remove user' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove alice@example.com?' }));
+    await user.click(await dialog.findByRole('radio', { name: 'Keep them as mine' }));
+    await user.click(dialog.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(invokeMemberAction).toHaveBeenCalledWith({
+        action_key: 'act-end',
+        target_handle: 'handle-m-1',
+        input: { owned: 'keep' },
+      });
+    });
+    expect(getPrincipalEnd).toHaveBeenCalledWith('p-1', expect.any(AbortSignal));
+  });
+
   it('renders a destructive page action as a danger button and confirms before invoking', async () => {
     const invokeMemberAction = vi.fn().mockResolvedValue({ result: {} });
     const client = stubClient({
@@ -551,6 +602,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: true,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -585,6 +637,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'member_row',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -624,6 +677,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'invite_row',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -658,6 +712,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: {
               type: 'object',
               properties: { note: { type: 'string', title: 'Note' } },
@@ -688,6 +743,7 @@ describe('MembersPage actions', () => {
             provider_name: 'Alpha',
             scope: 'page',
             destructive: false,
+            ends_account: null,
             input_schema: emptySchema,
             result_schema: emptySchema,
           },
@@ -717,28 +773,25 @@ describe('MembersPage person actions', () => {
         max_open_sessions: null,
         max_agents: null,
         max_lifetime_seconds: null,
-        idle_shutdown_seconds: null,
         network_reach: null,
         environment_reach: null,
-        disk_class: null,
+        share_with_everyone: null,
       },
       defaults: {
         max_open_sessions: 5,
         max_agents: 20,
         max_lifetime_seconds: 86400,
-        idle_shutdown_seconds: 600,
         network_reach: 'open',
         environment_reach: 'custom',
-        disk_class: null,
+        share_with_everyone: true,
       },
       effective: {
         max_open_sessions: 5,
         max_agents: 20,
         max_lifetime_seconds: 86400,
-        idle_shutdown_seconds: 600,
         network_reach: 'open',
         environment_reach: 'custom',
-        disk_class: null,
+        share_with_everyone: true,
       },
     };
     const setLimits = vi.fn().mockResolvedValue(limits);
@@ -825,6 +878,37 @@ describe('MembersPage person actions', () => {
     expect(screen.queryByText(text)).toBeNull();
   });
 
+  it('shows the stored role after a change that answered an error though it landed', async () => {
+    const held = (role: string) => ({
+      ...member,
+      id: 'p-hand',
+      email: null,
+      handle: null,
+      provider_name: null,
+      role,
+      principals: [{ user_id: 'p-hand', display_name: 'Ada', disabled: false, role }],
+    });
+    const listMembers = vi
+      .fn()
+      .mockResolvedValueOnce({ members: [held('viewer')], invites: [] })
+      .mockResolvedValue({ members: [held('editor')], invites: [] });
+    const updatePrincipal = vi.fn().mockRejectedValue(new ApiError('the answer was lost', 502));
+    const listRoles = vi.fn().mockResolvedValue([{ name: 'editor' }, { name: 'viewer' }]);
+    renderPage(stubClient({ listMembers, updatePrincipal, listRoles }));
+    const user = userEvent.setup();
+    const group = await screen.findByRole('group', { name: 'Actions for Ada' });
+    await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Change role…' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('the answer was lost')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    const people = within(await screen.findByTestId('members-table'));
+    expect(await people.findByText('editor')).toBeInTheDocument();
+    expect(people.queryByText('viewer')).toBeNull();
+  });
+
   it("shows the server's owed-completion text over the empty state when the last person's removal answers 503", async () => {
     const text = 'the principal was removed; its enforcement was not refreshed';
     const held = {
@@ -845,13 +929,14 @@ describe('MembersPage person actions', () => {
     const group = await screen.findByRole('group', { name: 'Actions for Ada' });
     await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
     await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await screen.findByText('Owns nothing.');
     await user.click(
-      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+      within(screen.getByRole('dialog', { name: 'Remove Ada?' })).getByRole('button', {
         name: 'Remove',
       }),
     );
     expect(await screen.findByText('No people yet')).toBeInTheDocument();
-    expect(deletePrincipal).toHaveBeenCalledWith('p-hand');
+    expect(deletePrincipal).toHaveBeenCalledWith('p-hand', { owned: null });
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
   });
 
@@ -903,8 +988,9 @@ describe('MembersPage person actions', () => {
 
     await openMenu();
     await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    await screen.findByText('Owns nothing.');
     await user.click(
-      within(screen.getByRole('dialog', { name: 'Remove Ada' })).getByRole('button', {
+      within(screen.getByRole('dialog', { name: 'Remove Ada?' })).getByRole('button', {
         name: 'Remove',
       }),
     );
@@ -1033,10 +1119,9 @@ describe('MembersPage: a write refused after its dialog was cancelled', () => {
     max_open_sessions: null,
     max_agents: null,
     max_lifetime_seconds: null,
-    idle_shutdown_seconds: null,
     network_reach: null,
     environment_reach: null,
-    disk_class: null,
+    share_with_everyone: null,
   };
   const held = {
     ...member,
@@ -1052,6 +1137,7 @@ describe('MembersPage: a write refused after its dialog was cancelled', () => {
     provider_name: 'Alpha',
     scope: 'page',
     destructive: false,
+    ends_account: null,
     input_schema: emptySchema,
     result_schema: emptySchema,
   };
@@ -1136,10 +1222,9 @@ describe('MembersPage: a write refused after its dialog was cancelled', () => {
     max_open_sessions: 5,
     max_agents: 20,
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: null,
+    share_with_everyone: true,
   };
 
   it.each(DOORS)(
@@ -1241,6 +1326,7 @@ describe('MembersPage: the completion an act owes', () => {
           provider_name: 'Alpha',
           scope: 'member_row',
           destructive: false,
+          ends_account: null,
           input_schema: emptySchema,
           result_schema: emptySchema,
         },

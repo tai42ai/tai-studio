@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AlertTriangleIcon, XCircleIcon } from '../components/icons';
+import { FormReadyHost } from '../testing';
 import { type RecordEntryRenderer, RecordEntryRendererContext } from './context';
 import { defaultValueForSchema } from './default-value';
 import { type CompletionProvider, SchemaForm } from './SchemaForm';
@@ -27,12 +28,14 @@ function Harness({
   const [value, setValue] = useState<unknown>(initial);
   return (
     <>
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={setValue}
-        completionProvider={completionProvider}
-      />
+      <FormReadyHost>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={setValue}
+          completionProvider={completionProvider}
+        />
+      </FormReadyHost>
       <output data-testid="value">{JSON.stringify(value)}</output>
     </>
   );
@@ -474,13 +477,33 @@ describe('SchemaForm — record (additionalProperties map)', () => {
     expect(emitted()).toBe('{"env":{"A":"1"}}');
   });
 
+  it('tells a host-supplied renderer the map and the key of an entry whose key holds a dot, and a duplicate', async () => {
+    const user = userEvent.setup();
+    const renderer: RecordEntryRenderer = ({ mapPath, keyName, duplicateKey }) => (
+      <span data-testid="entry">{JSON.stringify([mapPath, keyName, duplicateKey])}</span>
+    );
+    render(
+      <RecordEntryRendererContext.Provider value={renderer}>
+        <Harness schema={recordSchema} initial={{ env: { 'a.b': 'x' } }} />
+      </RecordEntryRendererContext.Provider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    await user.type(screen.getByRole('textbox', { name: 'Key 2' }), 'a.b');
+    expect(screen.getAllByTestId('entry').map((entry) => entry.textContent)).toEqual([
+      '["env","a.b",false]',
+      '["env","a.b",true]',
+    ]);
+  });
+
   it('mounts a host-supplied value renderer in the entry slot', () => {
     const renderer: RecordEntryRenderer = (entry) => (
       <span data-testid="adornment">{`secret:${entry.keyName}`}</span>
     );
     render(
       <RecordEntryRendererContext.Provider value={renderer}>
-        <SchemaForm schema={recordSchema} value={{ env: { TOKEN: 'x' } }} onChange={vi.fn()} />
+        <FormReadyHost>
+          <SchemaForm schema={recordSchema} value={{ env: { TOKEN: 'x' } }} onChange={vi.fn()} />
+        </FormReadyHost>
       </RecordEntryRendererContext.Provider>,
     );
     // The injected renderer replaces the default value editor for the entry.
@@ -980,7 +1003,14 @@ describe('SchemaForm — media upload', () => {
       const [value, setValue] = useState<unknown>({});
       return (
         <>
-          <SchemaForm schema={avatarSchema} value={value} onChange={setValue} maxUploadBytes={4} />
+          <FormReadyHost>
+            <SchemaForm
+              schema={avatarSchema}
+              value={value}
+              onChange={setValue}
+              maxUploadBytes={4}
+            />
+          </FormReadyHost>
           <output data-testid="value">{JSON.stringify(value)}</output>
         </>
       );
@@ -1046,12 +1076,14 @@ describe('SchemaForm — media upload', () => {
       const [value, setValue] = useState<unknown>({});
       return (
         <>
-          <SchemaForm
-            schema={cappedAvatarSchema}
-            value={value}
-            onChange={setValue}
-            maxUploadBytes={1000}
-          />
+          <FormReadyHost>
+            <SchemaForm
+              schema={cappedAvatarSchema}
+              value={value}
+              onChange={setValue}
+              maxUploadBytes={1000}
+            />
+          </FormReadyHost>
           <output data-testid="value">{JSON.stringify(value)}</output>
         </>
       );
@@ -1073,7 +1105,14 @@ describe('SchemaForm — media upload', () => {
       const [value, setValue] = useState<unknown>({});
       return (
         <>
-          <SchemaForm schema={avatarSchema} value={value} onChange={setValue} maxUploadBytes={4} />
+          <FormReadyHost>
+            <SchemaForm
+              schema={avatarSchema}
+              value={value}
+              onChange={setValue}
+              maxUploadBytes={4}
+            />
+          </FormReadyHost>
           <output data-testid="value">{JSON.stringify(value)}</output>
         </>
       );
@@ -1128,7 +1167,9 @@ describe('SchemaForm — media upload', () => {
       const [value, setValue] = useState<unknown>({});
       return (
         <>
-          <SchemaForm schema={avatarSchema} value={value} onChange={setValue} />
+          <FormReadyHost>
+            <SchemaForm schema={avatarSchema} value={value} onChange={setValue} />
+          </FormReadyHost>
           <button
             type="button"
             onClick={() => {
@@ -1169,7 +1210,9 @@ describe('SchemaForm — media upload', () => {
             setSubmitted(JSON.stringify(value));
           }}
         >
-          <SchemaForm schema={avatarSchema} value={value} onChange={setValue} />
+          <FormReadyHost>
+            <SchemaForm schema={avatarSchema} value={value} onChange={setValue} />
+          </FormReadyHost>
           <button type="submit">Run</button>
           <output data-testid="submitted">{submitted}</output>
         </form>
@@ -1284,7 +1327,9 @@ describe('SchemaForm — safety', () => {
       const [value, setValue] = useState<unknown>({ config: { a: 1 } });
       return (
         <>
-          <SchemaForm schema={schema} value={value} onChange={setValue} />
+          <FormReadyHost>
+            <SchemaForm schema={schema} value={value} onChange={setValue} />
+          </FormReadyHost>
           <button
             type="button"
             onClick={() => {
@@ -1372,7 +1417,9 @@ describe('SchemaForm — safety', () => {
     const payload = '<script>alert(1)</script>';
     const schema: JsonSchema = { type: 'string', title: payload, description: payload };
     const { container } = render(
-      <SchemaForm schema={schema} value="" onChange={() => undefined} />,
+      <FormReadyHost>
+        <SchemaForm schema={schema} value="" onChange={() => undefined} />
+      </FormReadyHost>,
     );
 
     // The literal text is present (React escaped it into text nodes)…
@@ -1414,12 +1461,14 @@ describe('SchemaForm — design system', () => {
 
   it('pairs a group-level error with an icon AND the message, never a hue alone', () => {
     render(
-      <SchemaForm
-        schema={nestedSchema}
-        value={{}}
-        onChange={() => undefined}
-        errors={{ user: 'User is incomplete' }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={nestedSchema}
+          value={{}}
+          onChange={() => undefined}
+          errors={{ user: 'User is incomplete' }}
+        />
+      </FormReadyHost>,
     );
 
     const alert = screen.getByRole('alert');
@@ -1439,12 +1488,14 @@ describe('SchemaForm — design system', () => {
     expect(error).not.toBe(warning);
 
     const { container } = render(
-      <SchemaForm
-        schema={nestedSchema}
-        value={{}}
-        onChange={() => undefined}
-        errors={{ user: 'User is incomplete', 'user.name': 'Full name is required' }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={nestedSchema}
+          value={{}}
+          onChange={() => undefined}
+          errors={{ user: 'User is incomplete', 'user.name': 'Full name is required' }}
+        />
+      </FormReadyHost>,
     );
 
     const marks = [...container.querySelectorAll('.tai-field-error')].map(
@@ -1670,12 +1721,14 @@ describe('SchemaForm — design system', () => {
 
   it('describes the nested group from its own description AND its error', () => {
     render(
-      <SchemaForm
-        schema={nestedSchema}
-        value={{}}
-        onChange={() => undefined}
-        errors={{ user: 'User is incomplete' }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={nestedSchema}
+          value={{}}
+          onChange={() => undefined}
+          errors={{ user: 'User is incomplete' }}
+        />
+      </FormReadyHost>,
     );
 
     // Read as a consumer does: resolve the IDREF list to the elements it names
@@ -1989,12 +2042,14 @@ describe('SchemaForm — a date range with a time on each end', () => {
   it("shows the order error under the end time's own control", () => {
     const value = { from: '2026-03-01', to: '2026-03-01', from_time: '10:00', to_time: '09:00' };
     render(
-      <SchemaForm
-        schema={timed}
-        value={value}
-        onChange={vi.fn()}
-        errors={validateAgainstSchema(timed, value)}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={timed}
+          value={value}
+          onChange={vi.fn()}
+          errors={validateAgainstSchema(timed, value)}
+        />
+      </FormReadyHost>,
     );
     expect(screen.getByLabelText('To time')).toHaveAccessibleDescription(
       'must be on or after the start time',
@@ -2034,7 +2089,11 @@ describe("SchemaForm — fieldWording (a list field's words)", () => {
 
   function ListHarness({ initial }: { readonly initial: unknown }) {
     const [value, setValue] = useState<unknown>(initial);
-    return <SchemaForm schema={schema} value={value} onChange={setValue} fieldWording={words} />;
+    return (
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} fieldWording={words} />
+      </FormReadyHost>
+    );
   }
 
   it("draws the list's add, remove, item and empty words", async () => {
@@ -2062,12 +2121,14 @@ describe("SchemaForm — fieldWording (a list field's words)", () => {
       },
     };
     render(
-      <SchemaForm
-        schema={nested}
-        value={{ group: { tags: ['a'] } }}
-        onChange={vi.fn()}
-        fieldWording={words}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={nested}
+          value={{ group: { tags: ['a'] } }}
+          onChange={vi.fn()}
+          fieldWording={words}
+        />
+      </FormReadyHost>,
     );
     expect(screen.getByRole('textbox', { name: 'Item 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove Item 1' })).toBeInTheDocument();
@@ -2084,12 +2145,14 @@ describe('SchemaForm — fieldWording (per-field select placeholder)', () => {
 
   it("draws a top-level enum select's placeholder from fieldWording[name].choiceLabel", () => {
     render(
-      <SchemaForm
-        schema={laneSchema}
-        value={{}}
-        onChange={vi.fn()}
-        fieldWording={{ lane: { choiceLabel: 'Pick a lane' } }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={laneSchema}
+          value={{}}
+          onChange={vi.fn()}
+          fieldWording={{ lane: { choiceLabel: 'Pick a lane' } }}
+        />
+      </FormReadyHost>,
     );
     // Nothing chosen, so the caller's placeholder shows in place of the default `Select…`.
     expect(screen.getByRole('combobox', { name: 'Lane' })).toHaveTextContent('Pick a lane');
@@ -2097,7 +2160,11 @@ describe('SchemaForm — fieldWording (per-field select placeholder)', () => {
   });
 
   it("falls back to the select's own default when no fieldWording entry applies", () => {
-    render(<SchemaForm schema={laneSchema} value={{}} onChange={vi.fn()} />);
+    render(
+      <FormReadyHost>
+        <SchemaForm schema={laneSchema} value={{}} onChange={vi.fn()} />
+      </FormReadyHost>,
+    );
     expect(screen.getByRole('combobox', { name: 'Lane' })).toHaveTextContent('Select…');
   });
 
@@ -2113,12 +2180,14 @@ describe('SchemaForm — fieldWording (per-field select placeholder)', () => {
       },
     };
     render(
-      <SchemaForm
-        schema={nested}
-        value={{}}
-        onChange={vi.fn()}
-        fieldWording={{ lane: { choiceLabel: 'Pick a lane' } }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={nested}
+          value={{}}
+          onChange={vi.fn()}
+          fieldWording={{ lane: { choiceLabel: 'Pick a lane' } }}
+        />
+      </FormReadyHost>,
     );
     // The entry is keyed by a ROOT property name; a same-named property one level down is
     // not the root field, so its select keeps the default `Select…`.
@@ -2139,16 +2208,18 @@ describe('SchemaForm — fieldWording (per-field select placeholder)', () => {
       fieldWording: { code: { invalid: 'Use three capital letters' } },
     });
     render(
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={vi.fn()}
-        errors={errors}
-        fieldWording={{
-          lane: { choiceLabel: 'Pick a lane' },
-          code: { invalid: 'Use three capital letters' },
-        }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={vi.fn()}
+          errors={errors}
+          fieldWording={{
+            lane: { choiceLabel: 'Pick a lane' },
+            code: { invalid: 'Use three capital letters' },
+          }}
+        />
+      </FormReadyHost>,
     );
     expect(screen.getByRole('combobox', { name: 'Lane' })).toHaveTextContent('Pick a lane');
     expect(screen.getByLabelText('Code')).toHaveAccessibleDescription('Use three capital letters');
@@ -2161,12 +2232,14 @@ describe('SchemaForm — a property named like a built-in object member', () => 
 
   it('shows no error on a field named toString when the error bag has none', () => {
     render(
-      <SchemaForm
-        schema={{ type: 'object', properties: { toString: name } }}
-        value={{ toString: 'x' }}
-        onChange={() => undefined}
-        errors={{}}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={{ type: 'object', properties: { toString: name } }}
+          value={{ toString: 'x' }}
+          onChange={() => undefined}
+          errors={{}}
+        />
+      </FormReadyHost>,
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Name' })).not.toHaveAttribute(
@@ -2177,30 +2250,34 @@ describe('SchemaForm — a property named like a built-in object member', () => 
 
   it('shows no error on a date range whose end is named constructor when the error bag has none', () => {
     render(
-      <SchemaForm
-        schema={{
-          type: 'object',
-          properties: {
-            from: { type: 'string', format: 'date', title: 'From' },
-            constructor: end,
-          },
-        }}
-        value={{}}
-        onChange={() => undefined}
-        errors={{}}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              from: { type: 'string', format: 'date', title: 'From' },
+              constructor: end,
+            },
+          }}
+          value={{}}
+          onChange={() => undefined}
+          errors={{}}
+        />
+      </FormReadyHost>,
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('draws a blank field named toString empty, with no error', () => {
     render(
-      <SchemaForm
-        schema={{ type: 'object', properties: { toString: name } }}
-        value={{}}
-        onChange={() => undefined}
-        errors={{}}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={{ type: 'object', properties: { toString: name } }}
+          value={{}}
+          onChange={() => undefined}
+          errors={{}}
+        />
+      </FormReadyHost>,
     );
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -2208,21 +2285,23 @@ describe('SchemaForm — a property named like a built-in object member', () => 
 
   it('hides a field whose visibleWhen reads a blank field named toString', () => {
     render(
-      <SchemaForm
-        schema={{
-          type: 'object',
-          properties: {
-            toString: name,
-            extra: {
-              type: 'string',
-              title: 'Extra',
-              visibleWhen: { field: 'toString', notEmpty: true },
+      <FormReadyHost>
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              toString: name,
+              extra: {
+                type: 'string',
+                title: 'Extra',
+                visibleWhen: { field: 'toString', notEmpty: true },
+              },
             },
-          },
-        }}
-        value={{}}
-        onChange={() => undefined}
-      />,
+          }}
+          value={{}}
+          onChange={() => undefined}
+        />
+      </FormReadyHost>,
     );
     expect(screen.queryByRole('textbox', { name: 'Extra' })).not.toBeInTheDocument();
   });
@@ -2230,18 +2309,20 @@ describe('SchemaForm — a property named like a built-in object member', () => 
   it('shows no error on a date range whose start is named toString when the error bag has none', () => {
     const start: JsonSchema = { type: 'string', format: 'date', title: 'From' };
     render(
-      <SchemaForm
-        schema={{
-          type: 'object',
-          properties: {
-            toString: start,
-            to: { type: 'string', format: 'date', title: 'To', rangeStart: 'toString' },
-          },
-        }}
-        value={{}}
-        onChange={() => undefined}
-        errors={{}}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={{
+            type: 'object',
+            properties: {
+              toString: start,
+              to: { type: 'string', format: 'date', title: 'To', rangeStart: 'toString' },
+            },
+          }}
+          value={{}}
+          onChange={() => undefined}
+          errors={{}}
+        />
+      </FormReadyHost>,
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -2322,12 +2403,14 @@ describe('SchemaForm — a property named like a built-in object member', () => 
 
   it('shows the error the bag carries for a field named toString', () => {
     render(
-      <SchemaForm
-        schema={{ type: 'object', properties: { toString: name } }}
-        value={{ toString: 'x' }}
-        onChange={() => undefined}
-        errors={{ toString: 'Too short' }}
-      />,
+      <FormReadyHost>
+        <SchemaForm
+          schema={{ type: 'object', properties: { toString: name } }}
+          value={{ toString: 'x' }}
+          onChange={() => undefined}
+          errors={{ toString: 'Too short' }}
+        />
+      </FormReadyHost>,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Too short');
   });
@@ -2368,10 +2451,18 @@ describe('SchemaForm — an argument of several kinds', () => {
   it('opens a value another owner sets on the kind that takes it', async () => {
     const user = userEvent.setup();
     const schema = textOrNumber([]);
-    const view = render(<SchemaForm schema={schema} value={{ size: 'ab' }} onChange={vi.fn()} />);
+    const view = render(
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={{ size: 'ab' }} onChange={vi.fn()} />
+      </FormReadyHost>,
+    );
     await user.type(screen.getByRole('textbox'), 'c');
 
-    view.rerender(<SchemaForm schema={schema} value={{ size: 7 }} onChange={vi.fn()} />);
+    view.rerender(
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={{ size: 7 }} onChange={vi.fn()} />
+      </FormReadyHost>,
+    );
     expect(screen.getByRole('spinbutton')).toHaveValue(7);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });

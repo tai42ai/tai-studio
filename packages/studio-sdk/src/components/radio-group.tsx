@@ -23,16 +23,25 @@
  */
 import * as RadixRadioGroup from '@radix-ui/react-radio-group';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { drawnDirection } from './drawn-direction';
 import { useFieldControl } from './field';
+import { refusePress } from './primitives';
+import { Tooltip } from './tooltip';
 
 export interface RadioOption {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
+  /** What a `list` option is, under its label: the option is then a card. */
+  readonly description?: ReactNode;
+  /**
+   * Why a `list` option cannot be picked: it takes no press, says why in a tooltip and as its
+   * description, and stays reachable by the arrow keys, where `disabled` would hide the reason.
+   */
+  readonly refusal?: string | undefined;
   /** Mark rendered alongside the label. Decorative — the label carries the name. */
   readonly icon?: ReactNode;
   /** Render the label for screen readers only; it stays the option's accessible name. */
@@ -144,19 +153,49 @@ export function RadioGroup({
             );
           }
           const itemId = `${baseId}-${option.value}`;
-          return (
+          const { refusal, description } = option;
+          const refusalId = `${itemId}-refusal`;
+          const descriptionId = `${itemId}-description`;
+          const describedBy = [
+            description === undefined ? undefined : descriptionId,
+            refusal === undefined ? undefined : refusalId,
+          ].filter((id) => id !== undefined);
+          const choice = (
             <label key={option.value} htmlFor={itemId} className="tai-choice">
               <RadixRadioGroup.Item
                 id={itemId}
                 className="tai-radio"
                 value={option.value}
                 disabled={option.disabled}
+                aria-disabled={refusal === undefined ? undefined : true}
+                aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(' ')}
+                onClick={refusal === undefined ? undefined : refusePress}
               >
                 <RadixRadioGroup.Indicator className="tai-radio-indicator" />
               </RadixRadioGroup.Item>
               {option.icon}
               <OptionLabel option={option} />
             </label>
+          );
+          const row =
+            description === undefined ? (
+              choice
+            ) : (
+              <div key={option.value} className="tai-card">
+                {choice}
+                <div id={descriptionId} className="tai-field-hint">
+                  {description}
+                </div>
+              </div>
+            );
+          if (refusal === undefined) return row;
+          return (
+            <Fragment key={option.value}>
+              <Tooltip content={refusal}>{row}</Tooltip>
+              <span id={refusalId} className="tai-visually-hidden">
+                {refusal}
+              </span>
+            </Fragment>
           );
         })}
       </div>

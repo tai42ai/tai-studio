@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { checkFormAnswer } from './form-answer-check';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema, SchemaFormErrors } from './types';
@@ -39,14 +40,16 @@ function TextHost({
   const value: unknown = JSON.parse(text);
   return (
     <>
-      <SchemaForm
-        schema={schema}
-        value={value}
-        errors={errors}
-        onChange={(next) => {
-          setText(JSON.stringify(next));
-        }}
-      />
+      <FormReadyHost>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          errors={errors}
+          onChange={(next) => {
+            setText(JSON.stringify(next));
+          }}
+        />
+      </FormReadyHost>
       <button
         type="button"
         onClick={() => {

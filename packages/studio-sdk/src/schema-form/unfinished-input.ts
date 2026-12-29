@@ -3,8 +3,8 @@
  * hour without its minutes, `1e`). The browser reads such a control as empty, so the form is held
  * not ready meanwhile, and the field says what is missing.
  */
-import type { FocusEvent, KeyboardEvent } from 'react';
-import { useState } from 'react';
+import type { FocusEvent, KeyboardEvent, RefCallback, SyntheticEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useFormReadyHold } from './form-readiness';
 import type { FieldWords } from './types';
@@ -23,9 +23,14 @@ type PartialInputType = keyof typeof UNFINISHED;
 export interface UnfinishedInput {
   /** The field's own error, else the one it was given. */
   readonly error: string | undefined;
+  /** The control holds a part of a value. */
+  readonly unfinished: boolean;
   /** What the control is given to be judged by. */
   readonly watch: {
+    readonly ref: RefCallback<HTMLInputElement>;
+    readonly onInput: (event: SyntheticEvent<HTMLInputElement>) => void;
     readonly onBlur: (event: FocusEvent<HTMLInputElement>) => void;
+    readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
     readonly onKeyUp: (event: KeyboardEvent<HTMLInputElement>) => void;
   };
 }
@@ -35,30 +40,58 @@ function isPartialInputType(type: string): type is PartialInputType {
 }
 
 /**
- * Judges the control of input `type`, whose value is `given` or not. A part of a value is judged
- * once the control is left; its keys then say when it is emptied again, which changes no value.
- * A control of any other type is never unfinished.
+ * Judges the control of input `type`, given `value`. A part of a value holds the form not ready
+ * from the moment it is there until it is whole, emptied by hand, or the value given changes, when
+ * the control shows that value; the field says so only once the control is left, or Enter is
+ * pressed in it. A control of any other type is never unfinished.
  */
 export function useUnfinishedInput(
   type: string,
-  given: boolean,
+  value: unknown,
   words: FieldWords | undefined,
   error: string | undefined,
 ): UnfinishedInput {
-  const [unfinished, setUnfinished] = useState(false);
-  if (unfinished && given) setUnfinished(false);
-  useFormReadyHold(!unfinished);
-  const judge = (input: HTMLInputElement): void => {
-    setUnfinished(isPartialInputType(type) && input.validity.badInput);
+  const [state, setState] = useState<'whole' | 'unfinished' | 'told'>('whole');
+  const box = useRef<HTMLInputElement>(null);
+  const ref = useCallback((input: HTMLInputElement | null) => {
+    box.current = input;
+  }, []);
+  // The value the part of a value stands over.
+  const over = useRef<{ readonly value: unknown }>(null);
+  useLayoutEffect(() => {
+    if (state === 'whole') {
+      over.current = null;
+    } else if (over.current === null) {
+      over.current = { value };
+    } else if (!Object.is(over.current.value, value)) {
+      // React writes no empty value into a control the browser reads as empty already.
+      if (box.current?.validity.badInput === true) box.current.value = '';
+      setState('whole');
+    }
+  }, [state, value]);
+  useFormReadyHold(state === 'whole');
+  const judge = (input: HTMLInputElement, tell: boolean): void => {
+    const unfinished = isPartialInputType(type) && input.validity.badInput;
+    setState((held) =>
+      unfinished ? (tell ? 'told' : held === 'whole' ? 'unfinished' : held) : 'whole',
+    );
+  };
+  const reread = (event: SyntheticEvent<HTMLInputElement>): void => {
+    judge(event.currentTarget, false);
   };
   return {
-    error: unfinished && isPartialInputType(type) ? (words?.invalid ?? UNFINISHED[type]) : error,
+    error:
+      state === 'told' && isPartialInputType(type) ? (words?.invalid ?? UNFINISHED[type]) : error,
+    unfinished: state !== 'whole',
     watch: {
-      onBlur: (event) => {
-        judge(event.currentTarget);
+      ref,
+      onInput: reread,
+      onKeyUp: reread,
+      onKeyDown: (event) => {
+        if (event.key === 'Enter') judge(event.currentTarget, true);
       },
-      onKeyUp: (event) => {
-        if (unfinished) judge(event.currentTarget);
+      onBlur: (event) => {
+        judge(event.currentTarget, true);
       },
     },
   };

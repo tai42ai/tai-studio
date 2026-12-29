@@ -119,11 +119,9 @@ export function rowError(rows: readonly KwargRow[], index: number): string | und
     if (row.reference.key.trim() === '') return 'Environment variable is required';
     // A `{`, `}` or `:` in the name breaks the `${VAR:default}` marker grammar.
     if (/[{}:]/.test(row.reference.key)) return 'Environment variable must not contain {, } or :';
-    // A `{`/`}` in the default breaks out of the `${VAR:default}` marker, so the leaf
-    // no longer round-trips as a reference (and the server rejects it) — a loud row error.
-    if (row.reference.default !== undefined && /[{}]/.test(row.reference.default)) {
-      return 'Default must not contain { or }';
-    }
+    // A `}` in the default ends the `${VAR:default}` marker early, so the leaf no longer
+    // round-trips as a reference (and the server rejects it) — a loud row error.
+    if (row.reference.default?.includes('}') === true) return 'Default must not contain }';
   }
   return undefined;
 }

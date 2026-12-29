@@ -13,6 +13,7 @@
  */
 import { type KeyboardEvent, type ReactNode, useId, useState } from 'react';
 
+import { isInputMethodKey } from '../input-method';
 import { useFieldControl } from './field';
 import { TextInput } from './inputs';
 
@@ -48,7 +49,7 @@ export function TypedNameEntry({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || isInputMethodKey(event.nativeEvent)) return;
     event.preventDefault();
     commit();
   };

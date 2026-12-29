@@ -600,7 +600,7 @@ test.describe('', { tag: needs() }, () => {
       await expect(main.getByText('Turn 2 ended · 1.2s', { exact: true })).toBeVisible();
       await expect(main.getByText('Index notes', { exact: true })).toBeVisible();
       await expect(main.getByRole('button', { name: '.results/w-1.txt' })).toBeVisible();
-      await expect(main.getByRole('link', { name: 'Open Connections' })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'Open Connectors' })).toBeVisible();
       await expect(main.getByText('Unknown event', { exact: true })).toBeVisible();
 
       for (const [label, value] of [
@@ -610,8 +610,10 @@ test.describe('', { tag: needs() }, () => {
         ['Origin', '+15550000001 via route line-1'],
         ['Forked from', 'ses-notes before turn 3'],
         ['Sign-in', 'Not signed in Sign in'],
-        ['Network', 'egress (allow-list)'],
-        ['Idle shutdown', '30 minutes'],
+        [
+          'Sandbox profile',
+          'default — egress · default cpu · default MiB · default disk class · idle 1800 s',
+        ],
         ['Turns', '2'],
         ['Input tokens', '2,468'],
         ['Cost', '$0.024'],

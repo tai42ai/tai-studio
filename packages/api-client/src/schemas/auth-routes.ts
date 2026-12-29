@@ -7,7 +7,7 @@ import * as openapi from '../generated/openapi-schemas';
 export const authScopes = openapi.scopeUrlMap;
 
 export const addUrlToScopeResult = openapi.scopeUrlAck;
-export const removeUrlFromScopeResult = openapi.urlAck;
+export const removeUrlFromScopeResult = openapi.routeWriteAck;
 export const removeScopeResult = openapi.scopeDeleteResult;
 
 /**
@@ -51,7 +51,10 @@ export type RouteRoleReach = z.infer<typeof routeRoleReach>;
 /** `GET /api/auth/public-routes` — the sorted urls pinned to the public marker. */
 export const publicRoutes = openapi.stringList;
 
-/** `POST /api/auth/public-routes` — the pinned url. */
-export const pinPublicResult = openapi.urlAck;
+/**
+ * `POST /api/auth/public-routes` — the pinned url, the scope the pin left with no url
+ * (`null` when none) and the number of keys that scope was removed from.
+ */
+export const pinPublicResult = openapi.routeWriteAck;
 /** `DELETE /api/auth/public-routes` — the unpinned url (404 when not pinned). */
 export const unpinPublicResult = openapi.urlAck;

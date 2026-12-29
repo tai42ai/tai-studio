@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { RunCallsCell } from './RunCallsCell';
 
-function call(name: string, rest: Partial<Pick<RunCall, 'attempts' | 'cost_usd' | 'connection'>>) {
+function call(
+  name: string,
+  rest: Partial<Pick<RunCall, 'attempts' | 'cost_usd' | 'connection' | 'principal'>>,
+) {
   return {
     known: true as const,
     entry: {
@@ -66,6 +69,22 @@ describe('RunCallsCell', () => {
       ['ask', '0', '—', 'setting MODEL_TOKEN'],
       ['echo', '0', '—', '—'],
     ]);
+  });
+
+  it('says who acted under the name of a call that carries a principal, and of no other', async () => {
+    const user = userEvent.setup();
+    renderCell([
+      call('search', { principal: 'Alice' }),
+      call('fetch', { principal: null }),
+      call('echo', {}),
+    ]);
+
+    await user.click(screen.getByText('3 calls'));
+    expect(screen.getByText('as Alice')).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'search as Alice' })).toContainElement(
+      screen.getByText('search'),
+    );
+    expect(screen.getAllByText(/^as /)).toHaveLength(1);
   });
 
   it('counts a call it cannot read and shows it as served', async () => {

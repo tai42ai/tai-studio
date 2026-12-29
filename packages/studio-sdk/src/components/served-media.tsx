@@ -122,6 +122,24 @@ const blockedUrlStyle: CSSProperties = {
   wordBreak: 'break-all',
 };
 
+// -- caption -----------------------------------------------------------------
+
+export interface CaptionedMediaProps {
+  /** The sender's words for the item; no line is drawn without one. */
+  readonly caption?: string;
+  readonly children: ReactNode;
+}
+
+/** A media item with its caption under it. */
+export function CaptionedMedia({ caption, children }: CaptionedMediaProps): ReactNode {
+  return (
+    <div style={itemStyle}>
+      {children}
+      {caption !== undefined ? <span style={captionStyle}>{caption}</span> : null}
+    </div>
+  );
+}
+
 // -- image item --------------------------------------------------------------
 
 export interface MediaImageProps {
@@ -187,7 +205,7 @@ export function MediaImage({
   }
 
   return (
-    <div style={itemStyle}>
+    <CaptionedMedia caption={caption}>
       <img
         src={resolveMediaSrc(url, baseUrl, constants)}
         alt={caption ?? altFallback}
@@ -197,8 +215,7 @@ export function MediaImage({
           setFailedUrl(url);
         }}
       />
-      {caption !== undefined ? <span style={captionStyle}>{caption}</span> : null}
-    </div>
+    </CaptionedMedia>
   );
 }
 

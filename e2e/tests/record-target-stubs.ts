@@ -6,6 +6,19 @@ import type { Page } from '@playwright/test';
 
 import { stubRead } from './session-stubs';
 
+/** The connection a route on a channel with a connector names, one its owner can use. */
+export function routeConnection(connectionId: string, accountIdentity: string) {
+  return {
+    connection_id: connectionId,
+    connection: {
+      connection_id: connectionId,
+      account_identity: accountIdentity,
+      refusal: null,
+    },
+    our_identity: accountIdentity,
+  };
+}
+
 /** One of `owner`'s routes on a channel door, targeting the session `ses-e2e` unless overridden. */
 export function callerRoute(
   owner: string,
@@ -15,7 +28,7 @@ export function callerRoute(
     route_name: 'line-1',
     door: 'channel:whatsapp',
     owner,
-    our_identity: '+10000000000',
+    ...routeConnection('conn-line-1', '+10000000000'),
     target_kind: 'session',
     target_name: 'ses-e2e',
     runs_as: 'p-e2e-key',

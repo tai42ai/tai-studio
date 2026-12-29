@@ -24,10 +24,9 @@ const LIMITS = {
   max_open_sessions: { limit: 5, used: 1 },
   max_agents: { limit: 20, used: 12 },
   max_lifetime_seconds: 86400,
-  idle_shutdown_seconds: 600,
   network_reach: 'open',
   environment_reach: 'base',
-  disk_class: null,
+  share_with_everyone: true,
 };
 
 describe('limits client transport', () => {
@@ -37,7 +36,13 @@ describe('limits client transport', () => {
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/me/limits');
     expect(out.max_agents).toEqual({ limit: 20, used: 12 });
     expect(out.environment_reach).toBe('base');
-    expect(out.disk_class).toBeNull();
+    expect(out.share_with_everyone).toBe(true);
+  });
+
+  it('throws ApiSchemaError LOUDLY on limits that do not say whether the caller shares with everyone', async () => {
+    const { share_with_everyone: _omitted, ...withoutSwitch } = LIMITS;
+    const { client } = clientAnswering({ data: withoutSwitch });
+    await expect(client.getMyLimits()).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   it('throws ApiSchemaError LOUDLY on limits with no environment reach', async () => {
@@ -54,24 +59,26 @@ describe('limits client transport', () => {
 
 const PERSON = {
   person: 'm-1',
-  override: { max_agents: 30, environment_reach: 'custom', disk_class: 'large' },
+  override: {
+    max_agents: 30,
+    environment_reach: 'custom',
+    share_with_everyone: false,
+  },
   defaults: {
     max_open_sessions: 5,
     max_agents: 20,
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'base',
-    disk_class: null,
+    share_with_everyone: true,
   },
   effective: {
     max_open_sessions: 5,
     max_agents: 30,
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: 'large',
+    share_with_everyone: false,
   },
 };
 
@@ -84,10 +91,10 @@ describe('person limits client transport', () => {
     expect(out.override.max_open_sessions).toBeNull();
     expect(out.defaults.max_agents).toBe(20);
     expect(out.override.environment_reach).toBe('custom');
-    expect(out.override.disk_class).toBe('large');
     expect(out.override.network_reach).toBeNull();
-    expect(out.effective.disk_class).toBe('large');
-    expect(out.defaults.disk_class).toBeNull();
+    expect(out.override.share_with_everyone).toBe(false);
+    expect(out.defaults.share_with_everyone).toBe(true);
+    expect(out.effective.share_with_everyone).toBe(false);
   });
 
   it('setLimits PUTs the whole override, its nulls clearing a member', async () => {
@@ -96,10 +103,9 @@ describe('person limits client transport', () => {
       max_open_sessions: null,
       max_agents: 30,
       max_lifetime_seconds: null,
-      idle_shutdown_seconds: null,
       network_reach: 'tools-only' as const,
       environment_reach: 'custom' as const,
-      disk_class: null,
+      share_with_everyone: false,
     };
     await client.setLimits('m-1', override);
     const init = fetchImpl.mock.calls[0]?.[1];

@@ -2,7 +2,8 @@
  * A people row's administrator actions: "Limits…" and, for a person who holds a principal,
  * "Team things…", each opening its dialog over the person, and, on a row the platform holds (no
  * accounts provider), the principal's own acts in the design system's `PrincipalActionMenu`. A
- * saved limits write shows "Limits saved" on the row for three seconds. The Team things dialog's
+ * saved limits write shows "Limits saved" on the row for three seconds, and is read again by a
+ * limits dialog opened since. The Team things dialog's
  * two reads and the menu's roles listing are made here, on the Studio's one query client. A write
  * refused once its dialog is gone is said on the page's line.
  */
@@ -12,6 +13,7 @@ import {
   membersQuery,
   ownsRecord,
   PrincipalActionMenu,
+  readAgain,
   rolesQuery,
   TeamThingsDialog,
   teamThingsQuery,
@@ -20,9 +22,10 @@ import {
   useOpenDialog,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { personLimitsKey } from './keys';
 import { LimitsDialog } from './LimitsDialog';
 import { personName } from './person-name';
 
@@ -64,11 +67,13 @@ function PersonPrincipalActs({
   member,
   isOwn,
   onLanded,
+  onRefused,
   lineEnds,
 }: {
   readonly member: MemberRow;
   readonly isOwn: boolean;
   readonly onLanded: (owed: string | null) => void;
+  readonly onRefused: () => void;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
@@ -86,6 +91,7 @@ function PersonPrincipalActs({
       roles={roles}
       onRolesNeeded={setRolesNeeded}
       onLanded={onLanded}
+      onRefused={onRefused}
       lineEnds={lineEnds}
     />
   );
@@ -94,6 +100,7 @@ function PersonPrincipalActs({
 export function PersonAdminActions({
   member,
   onPrincipalActLanded,
+  onPrincipalActRefused,
   lineEnds,
 }: {
   readonly member: MemberRow;
@@ -102,10 +109,13 @@ export function PersonAdminActions({
    * is owed.
    */
   readonly onPrincipalActLanded: (owed: string | null) => void;
+  /** A principal's own act on this row was refused; it may have landed all the same. */
+  readonly onPrincipalActRefused: () => void;
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const { state } = useCapabilities();
+  const queryClient = useQueryClient();
   const dialogs = useOpenDialog<{ readonly kind: 'limits' | 'team-things' }>();
   const { dialog } = dialogs;
   const open = (kind: 'limits' | 'team-things'): void => {
@@ -155,6 +165,7 @@ export function PersonAdminActions({
           member={member}
           isOwn={isOwn}
           onLanded={onPrincipalActLanded}
+          onRefused={onPrincipalActRefused}
           lineEnds={lineEnds}
         />
       ) : null}
@@ -169,7 +180,7 @@ export function PersonAdminActions({
           person={member.id}
           name={name}
           onSaved={() => {
-            close();
+            if (!dialogs.close(dialog)) void readAgain(queryClient, personLimitsKey(member.id));
             setSaved(true);
           }}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}

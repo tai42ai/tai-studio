@@ -18,7 +18,13 @@ import type { ChipData, ZoneRef } from './ScopeItemChip';
 const SERVED_URL = '/served/y';
 const SERVED_PATTERN = '^/served/y/.*$';
 const MOUNTS: SubMcpMounts = {
-  y: { tools: ['t'], transport: 'http', mount_url: SERVED_URL, access_pattern: SERVED_PATTERN },
+  y: {
+    tools: ['t'],
+    transport: 'http',
+    mount_url: SERVED_URL,
+    endpoint_url: SERVED_URL,
+    access_pattern: SERVED_PATTERN,
+  },
 };
 
 describe('resolveDrop', () => {

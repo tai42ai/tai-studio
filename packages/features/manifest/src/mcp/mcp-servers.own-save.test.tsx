@@ -1,7 +1,7 @@
 /** Whether a server move under unsaved edits is the editor's own save, or another's change. */
 import { ApiError } from '@tai42/api-client';
 import { heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -140,6 +140,35 @@ describe("the editor's own save is no conflict", () => {
     await serve('srvA');
     expect(title()).toHaveValue('srvAZ');
     expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+  });
+
+  it('where the server reads its keys back in another order', async () => {
+    const user = userEvent.setup();
+    const read = vi.fn().mockResolvedValue(storing('srv'));
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue(status()),
+        getManifestPreserved: read,
+        getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        setMcpConfig: vi.fn().mockResolvedValue(reload(0)),
+      },
+    });
+    await screen.findByTestId('mcp-entry-0');
+    await user.click(screen.getByRole('button', { name: 'JSON' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'MCP config' }), {
+      target: { value: '[{"title":"typed","config":{"command":"run"},"managed":null}]' },
+    });
+    read.mockResolvedValue({
+      ...MANIFEST_CONFIGURED,
+      mcp: [{ managed: null, title: 'typed', config: { command: 'run' } }],
+    });
+    await user.click(screen.getByRole('button', { name: 'Save config' }));
+    expect(await screen.findByText(/^Saved \(/)).toBeInTheDocument();
+    expect(screen.queryByText(CONFLICT)).not.toBeInTheDocument();
+    // No unsaved draft is left: the view switches with no confirm.
+    await user.click(screen.getByRole('button', { name: 'Form' }));
+    expect(await screen.findByTestId('mcp-entry-0')).toBeInTheDocument();
   });
 
   it('where its manifest write landed and the delete of a generated key was then refused', async () => {

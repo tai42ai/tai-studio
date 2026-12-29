@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { describe, expect, it } from 'vitest';
 
-import { Field } from './field';
+import { Field, useOwnFault } from './field';
 import { TextInput } from './inputs';
 
 describe('Field', () => {
@@ -93,4 +95,141 @@ describe('Field', () => {
 
     expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-invalid');
   });
+});
+
+describe("a Field's message and a press", () => {
+  const form = (error?: string) => (
+    <>
+      <Field label="Agents" {...(error === undefined ? {} : { error })}>
+        <TextInput />
+      </Field>
+      <button type="button">Cancel</button>
+    </>
+  );
+  const elsewhere = () => screen.getByRole('button', { name: 'Cancel' });
+
+  function expectSaid(message: string): void {
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    const control = screen.getByRole('textbox');
+    expect(control).toHaveAccessibleDescription(message);
+    expect(control).toHaveAttribute('aria-invalid', 'true');
+  }
+
+  function expectNothingSaid(): void {
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const control = screen.getByRole('textbox');
+    expect(control).not.toHaveAttribute('aria-describedby');
+    expect(control).not.toHaveAttribute('aria-invalid');
+  }
+
+  it('says a message given while nothing is pressed at once', () => {
+    const { rerender } = render(form());
+    rerender(form('Enter a number'));
+    expectSaid('Enter a number');
+  });
+
+  it.each([
+    ['pointerup', fireEvent.pointerUp],
+    ['pointercancel', fireEvent.pointerCancel],
+    ['contextmenu', fireEvent.contextMenu],
+  ])('says a message given during a press of the main button at its %s', (_name, end) => {
+    const { rerender } = render(form());
+    fireEvent.pointerDown(elsewhere(), { button: 0 });
+    rerender(form('Enter a number'));
+    expectNothingSaid();
+
+    end(elsewhere());
+    expectSaid('Enter a number');
+  });
+
+  it.each([
+    ['middle', 1],
+    ['right', 2],
+  ])('says a message given after a press of the %s button at once', (_name, button) => {
+    const { rerender } = render(form());
+    fireEvent.pointerDown(elsewhere(), { button });
+    rerender(form('Enter a number'));
+    expectSaid('Enter a number');
+  });
+
+  it('keeps a message withdrawn during a press until the release', () => {
+    const { rerender } = render(form('Enter a number'));
+    fireEvent.pointerDown(elsewhere(), { button: 0 });
+    rerender(form());
+    expectSaid('Enter a number');
+
+    fireEvent.pointerUp(elsewhere());
+    expectNothingSaid();
+  });
+
+  it('says nothing of a message given and withdrawn during one press', () => {
+    const { rerender } = render(form());
+    fireEvent.pointerDown(elsewhere(), { button: 0 });
+    rerender(form('Enter a number'));
+    rerender(form());
+    fireEvent.pointerUp(elsewhere());
+    expectNothingSaid();
+  });
+
+  it('says a message given after the release at once, as a tap leaves its box', () => {
+    const { rerender } = render(form());
+    fireEvent.pointerDown(elsewhere(), { button: 0 });
+    fireEvent.pointerUp(elsewhere());
+    rerender(form('Enter a number'));
+    expectSaid('Enter a number');
+  });
+
+  it('counts no press made while no Field is mounted', () => {
+    const first = render(form());
+    fireEvent.pointerDown(elsewhere(), { button: 0 });
+    first.unmount();
+    fireEvent.pointerDown(document.body, { button: 0 });
+
+    const { rerender } = render(form());
+    rerender(form('Enter a number'));
+    expectSaid('Enter a number');
+  });
+});
+
+it("says and withdraws a control's own fault in the update that brings it, before a frame is painted", () => {
+  function Control({ fault }: { readonly fault: string | undefined }) {
+    useOwnFault(fault);
+    return <TextInput />;
+  }
+  const form = (fault?: string) => (
+    <Field label="Agents">
+      <Control fault={fault} />
+    </Field>
+  );
+  const { rerender } = render(form());
+
+  // Inside `act`, what is left for a later task has not run yet.
+  act(() => {
+    flushSync(() => {
+      rerender(form('Enter a number'));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+    flushSync(() => {
+      rerender(form());
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+it("has marked its control invalid by the time a host's effect looks for it", () => {
+  const seen: boolean[] = [];
+  function Host({ refusal }: { readonly refusal?: string }) {
+    useEffect(() => {
+      if (refusal !== undefined)
+        seen.push(document.querySelector('[aria-invalid="true"]') !== null);
+    }, [refusal]);
+    return (
+      <Field label="Name" {...(refusal === undefined ? {} : { error: refusal })}>
+        <TextInput />
+      </Field>
+    );
+  }
+  const { rerender } = render(<Host />);
+  rerender(<Host refusal="Name taken" />);
+  expect(seen).toEqual([true]);
 });

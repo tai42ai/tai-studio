@@ -39,6 +39,7 @@ function record(name: string): PresetRecord {
     runs_as_fingerprint: null,
     transferred_at: null,
     transferred_by: null,
+    seeded_as: null,
     base_tool: 'weather',
     description: 'A preset',
     active_version: 1,
@@ -47,8 +48,10 @@ function record(name: string): PresetRecord {
     input_schema: null,
     input_map: null,
     output_map: null,
+    state_binding: null,
     conflicted: false,
     conflicted_reason: null,
+    displaced_from: null,
     uses: [],
     used_by: [],
   };
@@ -156,6 +159,7 @@ describe('PresetsPage — a share refused after its dialog is gone', () => {
       {
         ...detailClient(['paris']),
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
         sharePreset: vi.fn(() => refused.promise),
       },
       { preset: 'paris' },
@@ -347,6 +351,40 @@ describe('PresetsPage — a write that ends after its dialog was cancelled', () 
     await create.refuse(new ApiError('the store is read-only', 409));
     expect(
       screen.getByText('Could not create preset paris_weather: the store is read-only'),
+    ).toBeInTheDocument();
+  });
+
+  it('lists a created preset whose tags were not saved, and says so under the header', async () => {
+    const created = record('paris_weather');
+    const tags = heldWrite();
+    const { user } = openPage(
+      {
+        ...baseClient(),
+        listPresets: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([created]),
+        createPreset: vi.fn().mockResolvedValue(created),
+        upsertToolMeta: tags.write,
+      },
+      null,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Create preset' }));
+    const form = within(screen.getByRole('dialog'));
+    await fillCreatable(user);
+    await user.type(form.getByLabelText('Tags'), 'geo');
+    await user.click(form.getByRole('button', { name: 'Add tag' }));
+    await user.click(form.getByRole('button', { name: 'Create preset' }));
+    await waitFor(() => {
+      expect(tags.write).toHaveBeenCalledTimes(1);
+    });
+
+    await tags.refuse(new ApiError('the overlay store is down', 500));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByText(
+        'Could not save the tags of preset paris_weather, which was created: the overlay store is down',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Open preset paris_weather' }),
     ).toBeInTheDocument();
   });
 

@@ -1821,10 +1821,9 @@
           ],
           "default": null
         },
-        "network": {
+        "sandbox_profile": {
           "anyOf": [
             {
-              "enum": ["none", "internal", "egress"],
               "type": "string"
             },
             {
@@ -3454,7 +3453,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "A snapshot of the live MCP binding status."
+    "description": "A snapshot of the live MCP binding status.\n\nA connector's mounted server is listed by its title, as an entry of the manifest is, to a caller\nwhose reach holds its connector."
   },
   "get_metrics": {
     "input": {
@@ -3522,9 +3521,6 @@
         "max_lifetime_seconds": {
           "type": "integer"
         },
-        "idle_shutdown_seconds": {
-          "type": "integer"
-        },
         "network_reach": {
           "enum": ["open", "tools-only"],
           "type": "string"
@@ -3533,25 +3529,17 @@
           "enum": ["base", "custom"],
           "type": "string"
         },
-        "disk_class": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "share_with_everyone": {
+          "type": "boolean"
         }
       },
       "required": [
         "max_open_sessions",
         "max_agents",
         "max_lifetime_seconds",
-        "idle_shutdown_seconds",
         "network_reach",
         "environment_reach",
-        "disk_class"
+        "share_with_everyone"
       ],
       "type": "object"
     },
@@ -3771,7 +3759,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "One template's attachment on the state — its path, resolved parameters and declarations.\n\nThe same row the list serves. A template not attached on the state is a 404."
+    "description": "One template's attachment on the state — its path, its parameters as given, and its declarations.\n\nThe same row the list serves. A template not attached on the state is a 404."
   },
   "get_state_template": {
     "input": {
@@ -3788,7 +3776,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "One state template by name with its jq file, in the shape the upload takes.\n\n``document`` is the template document and ``jq`` the stored text of its jq file, ``None`` when it has none."
+    "description": "One state template by name with its jq file, in the shape the upload takes.\n\n``document`` is the template document and ``jq`` the text of its jq file, ``None`` when it has none: as its owner\ntyped it to the owner, the rendered copy the library runs to everyone else."
   },
   "get_template": {
     "input": {
@@ -4100,7 +4088,7 @@
       "type": "object"
     },
     "output": null,
-    "description": "List MCP servers skipped due to a failed viability check (server down or slow).\n\nSkipped at boot or last reload. Use ``reload_mcp`` to re-attach one once healthy.\n\nEach entry is ``{\"title\", \"status\", \"category\", \"message\", \"http_status\"}`` — the\ntitle plus the coarse status and a credential-free failure detail (``category`` one\nof ``preset_store`` / ``auth`` / ``unreachable`` / ``starting`` / ``error``, the redacted ``message``, and the\n``http_status`` when the failure carried one). A query op rides the same fan-out primitive as a mutation:\nevery worker's list arrives as its per-worker ``payload`` in the fleet report\n(this worker's list on its own self entry); ``targets`` optionally restricts the\nquery to specific workers."
+    "description": "List MCP servers skipped due to a failed viability check (server down or slow).\n\nSkipped at boot or last reload. Use ``reload_mcp`` to re-attach one once healthy.\n\nEach entry is ``{\"title\", \"status\", \"category\", \"message\", \"http_status\"}`` — the\ntitle plus the coarse status and a credential-free failure detail (``category`` one\nof ``auth`` / ``unreachable`` / ``starting`` / ``error``, the redacted ``message``, and the\n``http_status`` when the failure carried one). A query op rides the same fan-out primitive as a mutation:\nevery worker's list arrives as its per-worker ``payload`` in the fleet report\n(this worker's list on its own self entry); ``targets`` optionally restricts the\nquery to specific workers. A connector's mounted server is listed to a caller whose reach\nholds its connector."
   },
   "list_hook_runs": {
     "input": {
@@ -4209,7 +4197,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "Every tool MCP server ``title`` advertised at its bind on this worker, with the entry's lists.\n\nThe rows cover the whole listing, before the selection. ``unadvertised`` names the entries of\nthe set list (``include`` when non-empty, else ``exclude``) that no advertised tool carries, in\nstored order. The read answers from the listing this worker bound the server from and never\nstarts the server. Unknown title → 404; a server whose start is\nin progress → 503 with ``code`` ``mcp-server-starting``; a server this worker has not loaded →\n503 with ``code`` ``mcp-server-not-loaded``; a server this worker holds no listing for, whose\nlast start or bind failed → 502 with the recorded cause."
+    "description": "Every tool MCP server ``title`` advertised at its bind on this worker, with the entry's lists.\n\nThe rows cover the whole listing, before the selection. ``unadvertised`` names the entries of\nthe set list (``include`` when non-empty, else ``exclude``) that no advertised tool carries, in\nstored order. The read answers from the listing this worker bound the server from and never\nstarts the server. A connector's mounted server answers as an entry does, with its own lists.\nUnknown title, or a mounted server of a connector out of the caller's reach → 404; a server whose start is\nin progress → 503 with ``code`` ``mcp-server-starting``; a server this worker has not loaded →\n503 with ``code`` ``mcp-server-not-loaded``; a server this worker holds no listing for, whose\nlast start or bind failed → 502 with the recorded cause."
   },
   "list_pending_interactions": {
     "input": {
@@ -4553,7 +4541,7 @@
       "type": "object",
       "x-fastmcp-wrap-result": true
     },
-    "description": "Every template attached on the state — its path, resolved parameters and declarations."
+    "description": "Every template attached on the state — its path, its parameters as given, and its declarations.\n\n``attached`` is what the attached template declares of its programs and inputs, never a program's text, and\n``null`` where no template stands under the name."
   },
   "list_state_migrations": {
     "input": {
@@ -5248,7 +5236,9 @@
         },
         "env": {
           "additionalProperties": {
-            "type": "string"
+            "format": "password",
+            "type": "string",
+            "writeOnly": true
           },
           "type": "object"
         },
@@ -5478,7 +5468,9 @@
           "anyOf": [
             {
               "additionalProperties": {
-                "type": "string"
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
               },
               "type": "object"
             },
@@ -5621,7 +5613,7 @@
       "type": "object"
     },
     "output": null,
-    "description": "Re-probe a single MCP server by ``title`` (unknown title → loud 404) and reattach it.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report. A worker's outcome has\n``status`` ``ok``, or ``unavailable`` when the probe failed. A failed probe, or a bind that\nfails after a good probe, is recorded as the server's failure and reads back from\n``GET /api/mcp-status/failed``; the failed bind raises, and if the local reload raises\nnothing is broadcast. A connector's managed entry is asked with no credential, its listing\nkept or not: an answer replaces the kept listing; any failure leaves a kept listing bound,\nand with none kept a refusal records the entry as needing a connection."
+    "description": "Re-probe a single MCP server by ``title`` (unknown title → loud 404) and reattach it.\n\nA connector's mounted server has a title too; one of a connector out of the caller's reach is unknown.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report. A worker's outcome has\n``status`` ``ok``, or ``unavailable`` when the probe failed. A failed probe, or a bind that\nfails after a good probe, is recorded as the server's failure and reads back from\n``GET /api/mcp-status/failed``; the failed bind raises, and if the local reload raises\nnothing is broadcast. A connector's managed entry is asked with no credential, its listing\nkept or not: an answer replaces the kept listing; any failure leaves a kept listing bound,\nand with none kept a refusal records the entry as needing a connection."
   },
   "reload_tool": {
     "input": {
@@ -5652,7 +5644,7 @@
       "type": "object"
     },
     "output": null,
-    "description": "Re-register one app tool (e.g. kind \"example_tool\") from its current stored definition.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); each worker re-reads the definition itself, so the op carries only\nthe kind and name. The response embeds the per-worker fleet report."
+    "description": "Re-register one app tool (e.g. kind \"preset\") from its current stored definition.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); each worker re-reads the definition itself, so the op carries only\nthe kind and name. The response embeds the per-worker fleet report."
   },
   "remove_agents_entry": {
     "input": {
@@ -5717,7 +5709,7 @@
       "type": "object"
     },
     "output": null,
-    "description": "Remove one app tool (e.g. kind \"example_tool\") from the live registry.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report."
+    "description": "Remove one app tool (e.g. kind \"preset\") from the live registry.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report."
   },
   "remove_tools_entry": {
     "input": {
@@ -6187,10 +6179,9 @@
           ],
           "default": null
         },
-        "network": {
+        "sandbox_profile": {
           "anyOf": [
             {
-              "enum": ["none", "internal", "egress"],
               "type": "string"
             },
             {
@@ -7948,7 +7939,9 @@
       "additionalProperties": false,
       "properties": {
         "value": {
-          "type": "string"
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
         },
         "manifest_pointer": {
           "type": "string"
@@ -8030,7 +8023,7 @@
       "additionalProperties": true,
       "type": "object"
     },
-    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807, the network reach ``open``\nor ``tools-only``, the environment reach ``base`` or ``custom`` and the disk class a non-empty\nname; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's."
+    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer up to its field's maximum, the network reach ``open`` or\n``tools-only``, the environment reach ``base`` or ``custom`` and sharing with everyone ``true``\nor ``false``. Two writes of one person land one after the other, each over the override the\nother left. The answer is the read's."
   },
   "set_preset_version_tags": {
     "input": {
@@ -8514,7 +8507,9 @@
           "anyOf": [
             {
               "additionalProperties": {
-                "type": "string"
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
               },
               "type": "object"
             },
@@ -8581,7 +8576,7 @@
       "type": "object",
       "x-fastmcp-wrap-result": true
     },
-    "description": "Everything that binds the state — every registered consumer family — as the Consumers tab reads it.\n\nA consumer that is a record the caller may not open is counted with the others of its kind,\nnever named. A consumer family the deployment cannot list is a labelled, muted row."
+    "description": "Every holder of the state: the records whose binding names it or that run a state tool on it.\n\nThe holders the caller may not read are one count holder per kind, never named."
   },
   "state_stats": {
     "input": {
@@ -9271,10 +9266,9 @@
           ],
           "default": null
         },
-        "network": {
+        "sandbox_profile": {
           "anyOf": [
             {
-              "enum": ["none", "internal", "egress"],
               "type": "string"
             },
             {
@@ -9553,7 +9547,9 @@
       "properties": {
         "env": {
           "additionalProperties": {
-            "type": "string"
+            "format": "password",
+            "type": "string",
+            "writeOnly": true
           },
           "type": "object"
         },

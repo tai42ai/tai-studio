@@ -36,6 +36,7 @@ describe('MembersPage — two acts that land with their completion owed', () => 
         listMembers: vi.fn(() => ready.then(() => ({ members: [ada], invites: [] }))),
         listMemberActions: vi.fn().mockResolvedValue({ actions: [] }),
         updatePrincipal: vi.fn().mockRejectedValue(completionOwed(DISABLED)),
+        getPrincipalEnd: vi.fn().mockResolvedValue({ owns: [], used_by_others: [] }),
         deletePrincipal: vi.fn().mockRejectedValue(completionOwed(REMOVED)),
       } as unknown as ApiClient;
       render(<MembersPage search={{}} />, { wrapper: wrapper(client) });
@@ -44,9 +45,13 @@ describe('MembersPage — two acts that land with their completion owed', () => 
         const group = await screen.findByRole('group', { name: 'Actions for Ada' });
         await user.click(within(group).getByRole('button', { name: 'Actions for Ada' }));
         await user.click(screen.getByRole('menuitem', { name: item }));
-        await user.click(
-          within(screen.getByRole('dialog', { name })).getByRole('button', { name: button }),
-        );
+        const act = within(screen.getByRole('dialog', { name })).getByRole('button', {
+          name: button,
+        });
+        await waitFor(() => {
+          expect(act).toBeEnabled();
+        });
+        await user.click(act);
         await waitFor(() => {
           expect(screen.queryByRole('dialog')).toBeNull();
         });
@@ -55,7 +60,7 @@ describe('MembersPage — two acts that land with their completion owed', () => 
 
       if (reads !== 'answered at once') ready = held;
       await actOnAda('Disable', 'Disable Ada', 'Disable');
-      await actOnAda('Remove…', 'Remove Ada', 'Remove');
+      await actOnAda('Remove…', 'Remove Ada?', 'Remove');
       release();
 
       expect(await screen.findByText(REMOVED)).toBeInTheDocument();

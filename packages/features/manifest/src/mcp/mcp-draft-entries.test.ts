@@ -10,6 +10,7 @@ function renderEntries(...initial: unknown[]) {
   return {
     entries: () => result.current.items.map((item) => item.entry),
     ids: () => result.current.items.map((item) => item.id),
+    savedTitles: () => result.current.items.map((item) => item.savedTitle),
     run: (step: (draft: ReturnType<typeof useDraftEntries>) => void) => {
       act(() => {
         step(result.current);
@@ -64,9 +65,32 @@ describe('useDraftEntries', () => {
     const { entries, ids, run } = renderEntries(titled('one'), titled('two'));
     const held = ids();
     run((draft) => {
-      draft.replace([titled('one'), titled('two')]);
+      draft.replace([titled('one'), titled('two')], []);
     });
     expect(entries()).toEqual([titled('one'), titled('two')]);
     expect(ids().some((id) => held.includes(id))).toBe(false);
+  });
+
+  it('keeps the saved title of an entry whose title is typed on, and gives an added one none', () => {
+    const { ids, run, savedTitles } = renderEntries(titled('one'));
+    const [one] = ids();
+    if (one === undefined) throw new Error('one entry expected');
+    run((draft) => {
+      draft.change(one, titled('other'));
+      draft.add(titled('one'));
+    });
+    expect(savedTitles()).toEqual(['one', undefined]);
+    run((draft) => {
+      draft.follow([titled('other'), titled('one')]);
+    });
+    expect(savedTitles()).toEqual(['other', 'one']);
+  });
+
+  it('gives a saved title to the first replaced entry that carries it', () => {
+    const { run, savedTitles } = renderEntries(titled('one'));
+    run((draft) => {
+      draft.replace([titled('new'), titled('one'), titled('one')], [titled('one')]);
+    });
+    expect(savedTitles()).toEqual([undefined, 'one', undefined]);
   });
 });

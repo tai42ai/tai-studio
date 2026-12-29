@@ -14,9 +14,18 @@ import { TextInput } from '../components/inputs';
 import { Button, ErrorState, Skeleton } from '../components/primitives';
 import { Select } from '../components/select';
 import { errorMessage } from '../errors';
-import { type FieldRoot, type MappingRow, type MappingSource, rowValueJq } from './adapter';
+import { retryOf } from '../retry-of';
+import {
+  type FieldRoot,
+  type MappingRow,
+  type MappingSource,
+  readFieldPath,
+  rowValueJq,
+  typedFieldPath,
+} from './adapter';
 import { BindingJqField, type TemplateJqSuggestion } from './BindingJqField';
-import { type BindingOpeningRead, retryOf } from './opening-read';
+import type { BindingOpeningRead } from './opening-read';
+import { withStoredOption } from './select-options';
 import type { BindingSourceSchemas, SchemaFieldPath } from './types';
 
 const ROOT_OPTIONS: readonly { value: FieldRoot; label: string }[] = [
@@ -45,6 +54,7 @@ function FieldSourceControl({
   onRootChange,
   onPathChange,
   fields,
+  error,
   loading = false,
   reads = [],
 }: {
@@ -53,21 +63,12 @@ function FieldSourceControl({
   readonly onRootChange: (root: FieldRoot) => void;
   readonly onPathChange: (path: readonly string[]) => void;
   readonly fields: readonly SchemaFieldPath[];
+  readonly error: string | undefined;
   readonly loading?: boolean;
   readonly reads?: readonly BindingOpeningRead[] | undefined;
 }): ReactNode {
-  const failed = loading ? undefined : reads.find((read) => read.isLoadingError);
-  const pathInput = (
-    <TextInput
-      aria-label="Field path"
-      placeholder="path.into.value"
-      value={path.join('.')}
-      onChange={(event) => {
-        const text = event.target.value.trim();
-        onPathChange(text === '' ? [] : text.split('.'));
-      }}
-    />
-  );
+  const failed = loading ? [] : reads.filter((read) => read.isLoadingError);
+  const names = readFieldPath(path) ?? path;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}>
       <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
@@ -83,28 +84,40 @@ function FieldSourceControl({
         {loading ? (
           <Skeleton height={32} width={220} />
         ) : fields.length > 0 ? (
-          <Field label="Field" hideLabel>
+          <Field label="Field" hideLabel error={error}>
             <Select
-              value={JSON.stringify(path)}
+              value={JSON.stringify(names)}
               onValueChange={(next) => {
                 onPathChange(JSON.parse(next) as string[]);
               }}
-              options={[
-                { value: JSON.stringify([]), label: '(whole value)' },
-                ...fields.map((field) => ({
-                  value: JSON.stringify(field.path),
-                  label: field.label,
-                })),
-              ]}
+              options={withStoredOption(
+                [
+                  { value: JSON.stringify([]), label: '(whole value)' },
+                  ...fields.map((field) => ({
+                    value: JSON.stringify(field.path),
+                    label: field.label,
+                  })),
+                ],
+                JSON.stringify(names),
+                names.join('.'),
+              )}
             />
           </Field>
         ) : (
-          pathInput
+          <Field label="Field path" hideLabel error={error}>
+            <TextInput
+              placeholder="path.into.value"
+              value={path.join('.')}
+              onChange={(event) => {
+                onPathChange(typedFieldPath(event.target.value));
+              }}
+            />
+          </Field>
         )}
       </div>
-      {failed === undefined ? null : (
+      {failed[0] === undefined ? null : (
         <ErrorState
-          message={`Could not load the fields to pick from: ${errorMessage(failed.error)}`}
+          message={`Could not load the fields to pick from: ${errorMessage(failed[0].error)}`}
           onRetry={retryOf(failed)}
         />
       )}
@@ -193,6 +206,7 @@ export function MappingRowEditor({
           root={source.root}
           path={source.path}
           fields={fieldsFor(source.root, sources)}
+          error={preview.ok ? undefined : preview.error}
           loading={sources?.loading}
           reads={sources?.reads}
           onRootChange={(nextRoot) => {

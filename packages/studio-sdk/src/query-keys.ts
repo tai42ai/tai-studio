@@ -71,8 +71,26 @@ export const agentKindsKey = ['agents', 'kinds'] as const;
 export const connectionsKey = ['connections'] as const;
 
 /**
- * The sandbox's resolved policy, the network ceiling among it (`GET /api/sandbox`): the agents
- * feature's editor and the sessions feature's screen of one session.
+ * The connectors in the caller's reach. A write that adds, changes or removes a connector
+ * invalidates it, whichever screen makes the write.
+ */
+export const connectorsKey = ['connectors'] as const;
+
+/**
+ * The variables in the caller's reach (`GET /api/variables`): the variables feature's page, and
+ * the connectors feature's picker of what a custom connector reads.
+ */
+export const variablesKey = ['variables'] as const;
+
+/**
+ * Everything the caller owns (`GET /api/ownership/my-things`), the whole listing; one of a kind
+ * sits under this key, so invalidating it reaches both.
+ */
+export const myThingsKey = ['my-things'] as const;
+
+/**
+ * The sandbox's identity with its resolved policy, the network ceiling among it
+ * (`GET /api/sandbox`).
  */
 export const sandboxKey = ['sandbox'] as const;
 

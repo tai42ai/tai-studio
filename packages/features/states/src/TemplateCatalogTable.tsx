@@ -1,12 +1,14 @@
 /**
- * The state-template catalog table: name, description, attach count, shipped flag, and a delete
- * drawn only for a caller who may delete a template.
+ * The state-template catalog table: name, description, whose it is and whom it is shared with, how
+ * many states use it, shipped flag, and a delete drawn on the caller's own templates where their
+ * access reaches it, held with the platform's reason while a state holds the template.
  */
 import { apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
 import {
   AppLink,
   Badge,
   Button,
+  coversOwnerAct,
   ScrollRegion,
   Table,
   TBody,
@@ -14,9 +16,11 @@ import {
   TH,
   THead,
   TR,
-  useCanWrite,
+  useCapabilities,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
+
+import { OwnershipCells, OwnershipHeaders } from './OwnershipCells';
 
 export interface TemplateCatalogTableProps {
   readonly templates: readonly StateTemplateListItem[];
@@ -27,7 +31,10 @@ export function TemplateCatalogTable({
   templates,
   onDelete,
 }: TemplateCatalogTableProps): ReactNode {
-  const canDelete = useCanWrite(apiRoutes.delete_api_state_templates_name.path, 'DELETE');
+  const { state: access } = useCapabilities();
+  const canDelete = ({ owner }: StateTemplateListItem): boolean =>
+    coversOwnerAct(access, owner, apiRoutes.delete_api_state_templates_name);
+  const hasActions = templates.some(canDelete);
   return (
     <ScrollRegion label="State templates">
       <Table>
@@ -35,9 +42,10 @@ export function TemplateCatalogTable({
           <TR>
             <TH>Name</TH>
             <TH>Description</TH>
-            <TH>Attached to</TH>
+            <OwnershipHeaders />
+            <TH>Used by</TH>
             <TH>Shipped</TH>
-            {canDelete ? <TH>Actions</TH> : null}
+            {hasActions ? <TH>Actions</TH> : null}
           </TR>
         </THead>
         <TBody>
@@ -53,27 +61,28 @@ export function TemplateCatalogTable({
                 </AppLink>
               </TD>
               <TD>{template.description || '—'}</TD>
-              <TD>{template.attached_to}</TD>
+              <OwnershipCells record={template} />
+              <TD>
+                {`${String(template.attached_to_own)} of your states, ${String(template.attached_to_others)} of others'`}
+              </TD>
               <TD>
                 {template.shipped_default ? <Badge variant="neutral">shipped default</Badge> : '—'}
               </TD>
-              {canDelete ? (
+              {hasActions ? (
                 <TD>
-                  <Button
-                    type="button"
-                    variant="danger"
-                    disabled={template.attached_to > 0}
-                    title={
-                      template.attached_to > 0
-                        ? 'Detach this template from every state before deleting it.'
-                        : undefined
-                    }
-                    onClick={() => {
-                      onDelete(template.name);
-                    }}
-                  >
-                    Delete
-                  </Button>
+                  {canDelete(template) ? (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={template.delete_refusal !== null}
+                      title={template.delete_refusal ?? undefined}
+                      onClick={() => {
+                        onDelete(template.name);
+                      }}
+                    >
+                      Delete
+                    </Button>
+                  ) : null}
                 </TD>
               ) : null}
             </TR>

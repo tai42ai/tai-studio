@@ -30,7 +30,8 @@ describe('saveRefusalOf', () => {
     ['instructions', 'instructions'],
     ['skills', 'skills'],
     ['tools', 'tools'],
-    ['network', 'network'],
+    ['sandbox_profile', 'sandboxProfile'],
+    ['retention_seconds', 'retentionSeconds'],
     ['kind_settings', 'kindSettings'],
   ] as const)('a refusal naming %j sits under its control', (member, field) => {
     expect(refusalOf(refusal('refused', member))).toEqual({
@@ -145,19 +146,19 @@ describe('saveRefusalOf', () => {
 });
 
 describe('saveRefusalOf placing', () => {
-  const network = refusal('network egress is above', 'network');
+  const settings = refusal('model is not known', 'kind_settings');
 
   it('keeps a refusal under its field while that field is on screen', () => {
-    expect(refusalOf(network)).toEqual({
-      message: 'network egress is above',
-      field: 'network',
+    expect(refusalOf(settings)).toEqual({
+      message: 'model is not known',
+      field: 'kindSettings',
       conflict: false,
     });
   });
 
   it('moves a refusal under the footer when its field is not on screen', () => {
-    expect(refusalOf(network, (field) => field !== 'network')).toEqual({
-      message: 'network egress is above',
+    expect(refusalOf(settings, (field) => field !== 'kindSettings')).toEqual({
+      message: 'model is not known',
       field: null,
       conflict: false,
     });

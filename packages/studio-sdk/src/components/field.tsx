@@ -4,10 +4,20 @@
  * the invalid flag) through a context; a nested control reads them via
  * `useFieldControl` and spreads them, so the label's `htmlFor`, the control's
  * `aria-describedby`, and its `aria-invalid` stay wired without the caller
- * threading ids by hand.
+ * threading ids by hand. An error's arrival, departure or change is drawn only
+ * while no press of the main button waits for its click, so a button being pressed
+ * is not moved from under it.
  */
 import type { CSSProperties, ReactNode } from 'react';
-import { createContext, useContext, useId } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useState,
+} from 'react';
 
 import { XCircleIcon } from './icons';
 
@@ -17,6 +27,8 @@ interface FieldContextValue {
   readonly labelId: string | undefined;
   readonly describedBy: string | undefined;
   readonly invalid: boolean;
+  /** Tells the Field what its control finds wrong with itself; `undefined` for nothing. */
+  readonly tell: (fault: string | undefined) => void;
 }
 
 const FieldContext = createContext<FieldContextValue | null>(null);
@@ -48,6 +60,79 @@ export function useFieldControl(): FieldControlProps {
  */
 export function useFieldLabelId(): string | undefined {
   return useContext(FieldContext)?.labelId;
+}
+
+/** Has the enclosing Field say what a control finds wrong with itself, before the Field's own error. */
+export function useOwnFault(fault: string | undefined): void {
+  const tell = useContext(FieldContext)?.tell;
+  useLayoutEffect(() => {
+    if (fault === undefined || tell === undefined) return undefined;
+    tell(fault);
+    return () => {
+      tell(undefined);
+    };
+  }, [fault, tell]);
+}
+
+/**
+ * A click may still come from a press of the main button, known while a Field is mounted. The
+ * press ends at its release, at its cancel, or as the browser's own menu opens, which takes the
+ * release. A touch's `pointerup` comes before the blur its tap causes, so a tap holds nothing.
+ */
+let clickPending = false;
+/** What runs, once, as the press ends. */
+const onEnd = new Set<() => void>();
+let mountedFields = 0;
+
+function notePress(event: PointerEvent): void {
+  if (event.button === 0) clickPending = true;
+}
+
+function noteEnd(): void {
+  clickPending = false;
+  const waiting = [...onEnd];
+  onEnd.clear();
+  for (const run of waiting) run();
+}
+
+/** Follows the window's presses from the first mounted Field to the last. */
+function trackPresses(): () => void {
+  mountedFields += 1;
+  if (mountedFields === 1) {
+    globalThis.addEventListener('pointerdown', notePress, true);
+    globalThis.addEventListener('pointerup', noteEnd, true);
+    globalThis.addEventListener('pointercancel', noteEnd, true);
+    globalThis.addEventListener('contextmenu', noteEnd, true);
+  }
+  return () => {
+    mountedFields -= 1;
+    if (mountedFields > 0) return;
+    globalThis.removeEventListener('pointerdown', notePress, true);
+    globalThis.removeEventListener('pointerup', noteEnd, true);
+    globalThis.removeEventListener('pointercancel', noteEnd, true);
+    globalThis.removeEventListener('contextmenu', noteEnd, true);
+    clickPending = false;
+    onEnd.clear();
+  };
+}
+
+function onPressEnded(run: () => void): () => void {
+  onEnd.add(run);
+  return () => {
+    onEnd.delete(run);
+  };
+}
+
+/** The error last drawn, while a press waits for its click; the error itself otherwise. */
+function useErrorHeldWhilePressed(error: string | undefined): string | undefined {
+  const [drawn, setDrawn] = useState(error);
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
+  const held = clickPending && error !== drawn;
+  const shown = held ? drawn : error;
+  if (shown !== drawn) setDrawn(shown);
+  useEffect(trackPresses, []);
+  useLayoutEffect(() => (held ? onPressEnded(renderAgain) : undefined), [held]);
+  return shown;
 }
 
 export interface FieldProps {
@@ -93,30 +178,34 @@ function usePublishedWiring({
   labelId,
   describedBy,
   error,
+  tell,
 }: {
   readonly group: boolean;
   readonly controlId: string;
   readonly labelId: string;
   readonly describedBy: string | undefined;
   readonly error: string | undefined;
+  readonly tell: FieldContextValue['tell'];
 }): FieldContextValue {
   const enclosing = useContext(FieldContext);
   const invalid = error !== undefined || (enclosing?.invalid ?? false);
   return group
-    ? { controlId: undefined, labelId: undefined, describedBy: undefined, invalid }
-    : { controlId, labelId, describedBy, invalid };
+    ? { controlId: undefined, labelId: undefined, describedBy: undefined, invalid, tell }
+    : { controlId, labelId, describedBy, invalid, tell };
 }
 
 export function Field({
   label,
   description,
-  error,
+  error: given,
   children,
   style,
   className,
   group = false,
   hideLabel = false,
 }: FieldProps) {
+  const [fault, setFault] = useState<string>();
+  const error = useErrorHeldWhilePressed(fault ?? given);
   const controlId = useId();
   const labelId = `${controlId}-label`;
   const descriptionId = `${controlId}-desc`;
@@ -127,7 +216,14 @@ export function Field({
   if (error !== undefined) describedByIds.push(errorId);
   const describedBy = describedByIds.length > 0 ? describedByIds.join(' ') : undefined;
 
-  const value = usePublishedWiring({ group, controlId, labelId, describedBy, error });
+  const value = usePublishedWiring({
+    group,
+    controlId,
+    labelId,
+    describedBy,
+    error,
+    tell: setFault,
+  });
 
   // The label keeps its `htmlFor`/`id` wiring either way — `hideLabel` only drops
   // its PAINT, so the accessible name it gives the control is unchanged.

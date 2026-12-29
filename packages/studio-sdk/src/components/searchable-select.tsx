@@ -43,6 +43,7 @@ import {
   useState,
 } from 'react';
 
+import { isInputMethodKey } from '../input-method';
 import { SELECT_TRIGGER_CLASS } from './control-styles';
 import { useFieldControl, useFieldLabelId } from './field';
 import { useFocusReturnOnLeave } from './focus-return';
@@ -269,6 +270,7 @@ function useSearchSelection(
   };
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (isInputMethodKey(event.nativeEvent)) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       move(stepEntry(live.entries, highlightedEntry, event.key === 'ArrowDown' ? 1 : -1));

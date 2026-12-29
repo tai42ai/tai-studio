@@ -22,7 +22,7 @@ export type AgentTemplate = z.infer<typeof agentTemplate>;
 /**
  * The body a new version posts and a validation checks: a version's fields
  * less the `files` its save pins. `tools` absent follows the deployment default;
- * `network` absent is the opener's reach.
+ * `sandbox_profile` absent is the deployment's `default` profile.
  */
 export const agentTemplateBody = openapi.agentTemplateBodyInput;
 export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
@@ -41,9 +41,6 @@ export type AgentTemplateTags = z.input<typeof agentTemplateTags>;
 
 /** A template's `tools`: tool names and trailing-`*` patterns, or every tool its owner reads. */
 export type AgentTemplateTools = NonNullable<AgentTemplate['tools']>;
-
-/** A network tier a template may ask for. */
-export type AgentNetworkTier = NonNullable<AgentTemplate['network']>;
 
 /** Who reads a template: its owner alone, or whom it is shared with too. */
 export type AgentVisibility = AgentSummary['visibility'];

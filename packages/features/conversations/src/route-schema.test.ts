@@ -26,6 +26,7 @@ const NO_REPLY_TEXTS = {
   slow_down: null,
   pairing_code: null,
   pairing_code_invalid: null,
+  pairing_code_own_conversation: null,
   pairing_linked: null,
   pairing_unlinked: null,
   pairing_not_linked: null,
@@ -205,6 +206,34 @@ describe('routeToFormValue', () => {
   });
 });
 
+describe("a channel route's connection", () => {
+  it('sends the connection a stored route names, and not the identity it gives', () => {
+    const value = routeToFormValue(
+      makeRoute({
+        door: 'channel:sms',
+        our_identity: '+1555',
+        connection_id: 'conn-1',
+        connection: { connection_id: 'conn-1', account_identity: '+1555', refusal: null },
+      }),
+    );
+    expect(value.delivery).toEqual({
+      door: 'channel',
+      channel: 'sms',
+      our_identity: '+1555',
+      connection_id: 'conn-1',
+    });
+    const body = formValueToBody(value);
+    expect(body).toMatchObject({ door: 'channel:sms', connection_id: 'conn-1' });
+    expect(body).not.toHaveProperty('our_identity');
+  });
+
+  it('sends the identity alone where the route names no connection', () => {
+    const body = formValueToBody(routeToFormValue(makeRoute({ our_identity: '+1555' })));
+    expect(body).toMatchObject({ our_identity: '+1555' });
+    expect(body).not.toHaveProperty('connection_id');
+  });
+});
+
 describe('stored door expressions', () => {
   it('round-trips a stored-template expression and its kwargs through an edit unchanged', () => {
     const stored = { id: 'route-start', kwargs: { greeting: 'hi' } };
@@ -280,6 +309,12 @@ describe('formValueToBody', () => {
       our_identity: '+1',
       callback_url: null,
       turns_per_hour_override: 12,
+      answer_retention_ttl_seconds: null,
+      sync_wait_max_seconds: null,
+      working_signal_max_seconds: null,
+      max_outbound_chunks: null,
+      pair_code_ttl_seconds: null,
+      owed_greeting_ttl_seconds: null,
       reply_texts: {
         error: { en: 'oops', de: 'hoppla' },
         pairing_code: { en: 'Your code: {pairing_code}' },
@@ -336,6 +371,12 @@ describe('formValueToBody', () => {
       our_identity: null,
       callback_url: null,
       turns_per_hour_override: null,
+      answer_retention_ttl_seconds: null,
+      sync_wait_max_seconds: null,
+      working_signal_max_seconds: null,
+      max_outbound_chunks: null,
+      pair_code_ttl_seconds: null,
+      owed_greeting_ttl_seconds: null,
       reply_texts: null,
       locale: null,
     });
@@ -495,7 +536,17 @@ describe('reply texts', () => {
     expect(field?.description).toContain('{expires_at}');
   });
 
-  it('places the group last, after the turn-rate override', () => {
+  it("words the reply to a person's own code after the refused code's", () => {
+    const members = routeFormSchema().properties?.reply_texts?.properties ?? {};
+    const names = Object.keys(members);
+    expect(names[names.indexOf('pairing_code_invalid') + 1]).toBe('pairing_code_own_conversation');
+    expect(members.pairing_code_own_conversation).toMatchObject({
+      title: 'Own code',
+      description: 'Sent when a pairing code is sent back in the conversation it was minted for.',
+    });
+  });
+
+  it("places the group last, after the route's own settings", () => {
     const keys = Object.keys(routeFormSchema().properties ?? {});
     expect(keys.at(-1)).toBe('reply_texts');
   });
@@ -540,12 +591,65 @@ describe('reply texts', () => {
   });
 });
 
+describe("the route's own settings", () => {
+  const OWN = {
+    answer_retention_ttl_seconds: 86400,
+    sync_wait_max_seconds: 20,
+    working_signal_max_seconds: 0,
+    max_outbound_chunks: 3,
+    pair_code_ttl_seconds: 600,
+    owed_greeting_ttl_seconds: 120,
+  };
+
+  it.each([
+    ['channel', {}],
+    ['api', { door: 'api:conversations-messages', our_identity: null }],
+  ] as const)(
+    "prefills a(n) %s route's own values and sends them back, the 0 among them",
+    (_, door) => {
+      const value = routeToFormValue(makeRoute({ ...door, ...OWN }));
+      expect(value).toMatchObject(OWN);
+      expect(formValueToBody(value)).toMatchObject(OWN);
+    },
+  );
+
+  it('leaves an unset value blank and sends it as null', () => {
+    const value = routeToFormValue(makeRoute());
+    for (const name of Object.keys(OWN)) expect(value).not.toHaveProperty(name);
+    expect(formValueToBody(value)).toMatchObject(
+      Object.fromEntries(Object.keys(OWN).map((name) => [name, null])),
+    );
+  });
+
+  it('draws each as the validation schema holds it, titled and described', () => {
+    const drawn = routeSettingsSchema('agent').properties;
+    const held = routeFormSchema().properties;
+    for (const name of Object.keys(OWN)) expect(drawn?.[name]).toEqual(held?.[name]);
+    expect(drawn?.answer_retention_ttl_seconds).toMatchObject({
+      title: 'Answer retention (seconds)',
+      description:
+        'How long a finished answer record of this route is kept, or blank for the global value.',
+    });
+    expect(drawn?.working_signal_max_seconds).toMatchObject({
+      title: 'Typing indicator limit (seconds)',
+      description:
+        'The longest stretch the typing indicator is shown on this route while a reply is prepared; 0 turns it off. Blank uses the global value.',
+    });
+  });
+});
+
 describe('routeSettingsSchema', () => {
   it('holds the route-level settings alone while no target kind is picked', () => {
     expect(Object.keys(routeSettingsSchema(undefined).properties ?? {})).toEqual([
       'overlap',
       'initial_mode',
       'turns_per_hour_override',
+      'answer_retention_ttl_seconds',
+      'sync_wait_max_seconds',
+      'working_signal_max_seconds',
+      'max_outbound_chunks',
+      'pair_code_ttl_seconds',
+      'owed_greeting_ttl_seconds',
       'reply_texts',
     ]);
   });
@@ -571,6 +675,12 @@ describe('routeSettingsSchema', () => {
       'overlap',
       'initial_mode',
       'turns_per_hour_override',
+      'answer_retention_ttl_seconds',
+      'sync_wait_max_seconds',
+      'working_signal_max_seconds',
+      'max_outbound_chunks',
+      'pair_code_ttl_seconds',
+      'owed_greeting_ttl_seconds',
       'reply_texts',
     ]);
     const target = schema.properties?.target;

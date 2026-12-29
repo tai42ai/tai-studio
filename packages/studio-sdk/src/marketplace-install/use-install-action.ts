@@ -18,38 +18,18 @@ export type InstallActionState =
   | { readonly status: 'done'; readonly result: MarketplaceInstallResult }
   | { readonly status: 'failed'; readonly error: unknown };
 
-/** `Body` is the verb's route body less the closed-over `ref`. */
-export interface InstallAction<Body> {
+export interface InstallAction {
   readonly state: InstallActionState;
   /** Resolves with the receipt; rejects with the server error after recording `failed`. */
-  readonly run: (body: Body) => Promise<MarketplaceInstallResult>;
+  readonly run: (body: SharedInstallBody) => Promise<MarketplaceInstallResult>;
   /** Back to `idle`. */
   readonly reset: () => void;
 }
 
-/** The fields both routes' bodies have, less `ref`. */
-export type SharedInstallBody = Pick<
-  MarketplaceInstallBody,
-  Exclude<keyof MarketplaceInstallBody & keyof MarketplaceUpdateBody, 'ref'>
->;
+/** The fields either verb's route body has, less `ref`. */
+export type SharedInstallBody = Omit<MarketplaceInstallBody & MarketplaceUpdateBody, 'ref'>;
 
-export function useInstallAction(
-  refValue: string,
-  verb: 'Install',
-): InstallAction<Omit<MarketplaceInstallBody, 'ref'>>;
-export function useInstallAction(
-  refValue: string,
-  verb: 'Update',
-): InstallAction<Omit<MarketplaceUpdateBody, 'ref'>>;
-/** A verb known only at run time. */
-export function useInstallAction(
-  refValue: string,
-  verb: 'Install' | 'Update',
-): InstallAction<SharedInstallBody>;
-export function useInstallAction(
-  refValue: string,
-  verb: 'Install' | 'Update',
-): InstallAction<SharedInstallBody> {
+export function useInstallAction(refValue: string, verb: 'Install' | 'Update'): InstallAction {
   const api = useApi();
   const [state, setState] = useState<InstallActionState>({ status: 'idle' });
   // A reply landing after unmount must not set state.

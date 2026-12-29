@@ -18,11 +18,13 @@ const normal = {
   active_version: 3,
   extensions: [['chain']],
   output_schema: null,
+  state_binding: null,
   conflicted: false,
   owner: 'u-test',
   shared_with: null,
   enabled: true,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
 };
@@ -34,11 +36,13 @@ const conflicted = {
   active_version: 1,
   extensions: [],
   output_schema: null,
+  state_binding: null,
   conflicted: true,
   owner: 'u-test',
   shared_with: null,
   enabled: true,
-  conflicted_reason: 'name collided with an existing tool at startup',
+  conflicted_reason: "its name 'stale_preset' is taken",
+  displaced_from: 'stale_preset',
   uses: [],
   used_by: [],
 };
@@ -194,9 +198,7 @@ describe('PresetsList', () => {
     const stale = await screen.findByTestId('preset-conflicted-stale_preset');
     expect(within(stale).getByText('Conflicted')).toBeInTheDocument();
     // The server's conflicted_reason renders verbatim (Item 3).
-    expect(
-      within(stale).getByText('name collided with an existing tool at startup'),
-    ).toBeInTheDocument();
+    expect(within(stale).getByText("its name 'stale_preset' is taken")).toBeInTheDocument();
 
     // The normal row carries no conflicted marker.
     expect(screen.queryByTestId('preset-conflicted-paris_weather')).toBeNull();
@@ -224,6 +226,28 @@ describe('PresetsList', () => {
     // …and the active row lives outside it.
     expect(within(section).queryByRole('link', { name: 'Open preset paris_weather' })).toBeNull();
     expect(await findPresetRow('paris_weather')).toBeInTheDocument();
+  });
+
+  it("draws no tags in the Conflicted table, and an active preset's dash where it has none", async () => {
+    renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
+      projection: fullProjection(),
+      client: listClient([normal, { ...conflicted, description: 'Stale weather' }]),
+    });
+
+    const section = await screen.findByTestId('presets-conflicted-section');
+    const headers = within(section).getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Name',
+      'Base tool',
+      'Description',
+      'Active version',
+      'Extensions',
+      'Visibility',
+    ]);
+    const row = within(section).getByTestId('preset-row-stale_preset');
+    expect(within(row).getAllByRole('cell')).toHaveLength(headers.length);
+    expect(within(row).queryByText('—')).toBeNull();
+    expect(within(await findPresetRow('paris_weather')).getByText('—')).toBeInTheDocument();
   });
 
   it('renders no Conflicted section when every preset is active', async () => {
@@ -526,6 +550,20 @@ describe('PresetsList', () => {
       await user.click(await screen.findByRole('button', { name: 'Fresh' }));
       expect(await screen.findByText('This folder is empty')).toBeInTheDocument();
       expect(screen.queryByText(hint)).toBeNull();
+    });
+
+    it("does not name the Edit dialog where every listed preset is another person's", async () => {
+      const user = userEvent.setup({ delay: null });
+      renderWithProviders(<PresetsList lineEnds={unheldLineEnds} search={{}} />, {
+        projection: fullProjection(),
+        client: {
+          ...folderClient(),
+          listPresets: vi.fn().mockResolvedValue([{ ...normal, owner: 'u-other' }]),
+        },
+      });
+      await user.click(await screen.findByRole('button', { name: 'Fresh' }));
+      expect(await screen.findByText('This folder is empty')).toBeInTheDocument();
+      expect(screen.queryByText('File a preset here from its Edit dialog.')).toBeNull();
     });
 
     it('shows the no-active-presets state above the folders when no preset is active', async () => {

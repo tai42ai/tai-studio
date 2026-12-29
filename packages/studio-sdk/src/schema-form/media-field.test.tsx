@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { FormReadyScope, useFormReadiness } from './form-readiness';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
@@ -312,7 +313,9 @@ describe('the types the file field takes', () => {
     const [value, setValue] = useState<unknown>(initial);
     return (
       <>
-        <SchemaForm schema={schemaOf(accepts)} value={value} onChange={setValue} />
+        <FormReadyHost>
+          <SchemaForm schema={schemaOf(accepts)} value={value} onChange={setValue} />
+        </FormReadyHost>
         <output data-testid="value">{JSON.stringify(value)}</output>
       </>
     );

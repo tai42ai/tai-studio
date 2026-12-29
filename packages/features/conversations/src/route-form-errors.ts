@@ -16,6 +16,8 @@ import { isBlank, type RouteFormValue } from './route-schema';
 /** The form path of the API door's callback URL. */
 const CALLBACK_URL_PATH = 'delivery.callback_url';
 
+const IDENTITY_REQUIRED = 'An identity is required.';
+
 /**
  * The display text a field shows when its value breaks the document's constraint, in
  * place of the SDK validator's generic message ("must match the required pattern").
@@ -24,7 +26,7 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   route_name: 'Use lowercase letters, digits and hyphens.',
   [CALLBACK_URL_PATH]: 'Must be an absolute https URL with no user name or password.',
   'delivery.channel': 'Use a ":"-free channel name.',
-  'delivery.our_identity': 'An identity is required.',
+  'delivery.our_identity': IDENTITY_REQUIRED,
 };
 
 /** The path prefix of every reply text: `reply_texts.<member>.<language tag>`. */
@@ -52,14 +54,19 @@ function constraintErrors(schema: JsonSchema, value: RouteFormValue): SchemaForm
 
 /**
  * Every in-form error of a route value: the document's constraints, then the blank checks
- * of the required text fields and the overlap cross-field rule.
+ * of the required text fields and the overlap cross-field rule. `connectorId` is the picked
+ * channel's connector, absent where it has none or is not known.
  */
 export function routeFormErrors(
   schema: JsonSchema,
   value: RouteFormValue,
   editing: boolean,
+  connectorId?: string | null,
 ): SchemaFormErrors {
-  return { ...constraintErrors(schema, value), ...requiredFieldErrors(value, editing) };
+  return {
+    ...constraintErrors(schema, value),
+    ...requiredFieldErrors(value, editing, connectorId),
+  };
 }
 
 /** The create-only route-name blank check (edit pins it read-only). */
@@ -74,12 +81,24 @@ function targetNameError(target: NonNullable<RouteFormValue['target']>): Record<
   return { 'target.target_name': TARGET_NAME_REQUIRED[target.target_kind] };
 }
 
-/** The channel-door blank checks: a channel and an identity are required. */
-function deliveryErrors(delivery: NonNullable<RouteFormValue['delivery']>): Record<string, string> {
+/**
+ * The channel-door blank checks: a channel and its account are required, the account a
+ * connection where the channel names a connector and an identity where it does not.
+ */
+function deliveryErrors(
+  delivery: NonNullable<RouteFormValue['delivery']>,
+  connectorId: string | null | undefined,
+): Record<string, string> {
   if (delivery.door !== 'channel') return {};
   const errors: Record<string, string> = {};
   if (isBlank(delivery.channel)) errors['delivery.channel'] = 'A channel is required.';
-  if (isBlank(delivery.our_identity)) errors['delivery.our_identity'] = 'An identity is required.';
+  if (typeof connectorId === 'string') {
+    if (isBlank(delivery.connection_id)) {
+      errors['delivery.connection_id'] = 'A connection is required.';
+    }
+  } else if (isBlank(delivery.our_identity)) {
+    errors['delivery.our_identity'] = IDENTITY_REQUIRED;
+  }
   return errors;
 }
 
@@ -108,11 +127,15 @@ function overlapError(overlap: NonNullable<RouteFormValue['overlap']>): Record<s
  * not only by the server's 400. Scoped to the active variant (an unselected variant is the
  * schema's own required-union error, not a field error here).
  */
-export function requiredFieldErrors(value: RouteFormValue, editing: boolean): SchemaFormErrors {
+export function requiredFieldErrors(
+  value: RouteFormValue,
+  editing: boolean,
+  connectorId?: string | null,
+): SchemaFormErrors {
   return {
     ...routeNameError(value, editing),
     ...targetNameError(value.target ?? {}),
-    ...deliveryErrors(value.delivery ?? {}),
+    ...deliveryErrors(value.delivery ?? {}, connectorId),
     ...overlapError(value.overlap ?? {}),
   };
 }

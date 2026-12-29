@@ -294,9 +294,38 @@ describe('ApiKeysTab — create key', () => {
     const body = validateCondition.mock.calls[0]?.[0] as Record<string, unknown>;
     // The Test compiles the inline jq the author typed, with the sample context so an
     // enforcement-faithful allow/deny is evaluated — and carries nothing else.
-    expect(body.condition).toBe('.policy.limit > 0');
+    expect(body.condition).toEqual({ content: '.policy.limit > 0' });
     expect(body.sample_context).toMatchObject({ sub: 'anon', scopes: [] });
     expect(Object.keys(body).sort()).toEqual(['condition', 'sample_context']);
+  });
+
+  it('the Test sends the render parameters, and its result stands for the condition it tested', async () => {
+    const user = userEvent.setup({ delay: null });
+    const validateCondition = vi.fn().mockResolvedValue({ ok: true, result: true });
+    renderTab(<ApiKeysTab onOwed={vi.fn()} lineEnds={unheldLineEnds} publicId="public" />, {
+      client: baseStub({ validateCondition }),
+    });
+
+    await screen.findByText('alice');
+    await user.click(screen.getByRole('button', { name: 'Create key' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Condition' }),
+      '.policy.limit > {{{{ floor }}',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add render parameters' }));
+    await user.type(screen.getByLabelText('Condition render parameters key 1'), 'floor');
+    await user.type(screen.getByLabelText('Condition render parameters value 1'), '3');
+    await user.click(screen.getByRole('button', { name: 'Test condition' }));
+
+    expect(await screen.findByText('allows sample')).toBeInTheDocument();
+    expect(validateCondition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        condition: { content: '.policy.limit > {{ floor }}', kwargs: { floor: 3 } },
+      }),
+    );
+
+    await user.type(screen.getByLabelText('Condition render parameters value 1'), '0');
+    expect(screen.queryByText('allows sample')).not.toBeInTheDocument();
   });
 
   it('keeps the focus on Test condition while the Test runs, and sends it once', async () => {
@@ -345,7 +374,7 @@ describe('ApiKeysTab — create key', () => {
 
     expect(await screen.findByText('compiles (no sample evaluated)')).toBeInTheDocument();
     const body = validateCondition.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(body.condition).toBe('.policy.limit > 0');
+    expect(body.condition).toEqual({ content: '.policy.limit > 0' });
     // A blank sample editor sends NO sample_context — the guard compiles only.
     expect(body).not.toHaveProperty('sample_context');
   });

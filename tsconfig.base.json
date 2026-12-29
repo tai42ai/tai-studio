@@ -36,7 +36,7 @@
       "@tai42/feature-agents": ["./packages/features/agents/src/index.ts"],
       "@tai42/feature-presets": ["./packages/features/presets/src/index.ts"],
       "@tai42/feature-interactions": ["./packages/features/interactions/src/index.ts"],
-      "@tai42/feature-connections": ["./packages/features/connections/src/index.ts"],
+      "@tai42/feature-connectors": ["./packages/features/connectors/src/index.ts"],
       "@tai42/feature-conversations": ["./packages/features/conversations/src/index.ts"],
       "@tai42/feature-doors": ["./packages/features/doors/src/index.ts"],
       "@tai42/feature-hooks": ["./packages/features/hooks/src/index.ts"],
@@ -48,9 +48,11 @@
       "@tai42/feature-sessions": ["./packages/features/sessions/src/index.ts"],
       "@tai42/feature-system": ["./packages/features/system/src/index.ts"],
       "@tai42/feature-members": ["./packages/features/members/src/index.ts"],
+      "@tai42/feature-my-things": ["./packages/features/my-things/src/index.ts"],
       "@tai42/feature-notifications": ["./packages/features/notifications/src/index.ts"],
       "@tai42/feature-states": ["./packages/features/states/src/index.ts"],
-      "@tai42/feature-storage": ["./packages/features/storage/src/index.ts"]
+      "@tai42/feature-storage": ["./packages/features/storage/src/index.ts"],
+      "@tai42/feature-variables": ["./packages/features/variables/src/index.ts"]
     }
   }
 }

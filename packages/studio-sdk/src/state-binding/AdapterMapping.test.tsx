@@ -186,8 +186,9 @@ describe('AdapterMapping — input keys the platform sets', () => {
       value: '{ total: .total } | .',
     });
     expect(screen.getByLabelText('Adapter')).toHaveAccessibleDescription(
-      `Maps the run's output into what this update expects as .input. ${LEAVE_STATUS_OUT}`,
+      `Maps the tool's output into what this update expects. . is the tool's output, $input the run's input. ${LEAVE_STATUS_OUT}`,
     );
+    expect(screen.getByLabelText('Adapter')).toHaveAttribute('placeholder', '{ total: .total }');
   });
 
   it('adds no leave-out line while the declared keys are mapped as fields', () => {
@@ -265,6 +266,65 @@ describe('AdapterMapping — no schema', () => {
     const onChange = renderMapping({ sources: undefined });
     await user.type(screen.getByLabelText('Field path'), 'a.b');
     expect(onChange).toHaveBeenLastCalledWith('{ total: (.a.b) }');
+  });
+
+  it('keeps a space typed inside a name, letter by letter', async () => {
+    const user = userEvent.setup();
+    const onChange = renderMapping({ sources: undefined });
+    await user.type(screen.getByLabelText('Field path'), 'odd key');
+    expect(screen.getByLabelText('Field path')).toHaveValue('odd key');
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.["odd key"]) }');
+  });
+
+  it('reads a leading dot as the same field', async () => {
+    const user = userEvent.setup();
+    const onChange = renderMapping({ sources: undefined });
+    await user.type(screen.getByLabelText('Field path'), '.total');
+    expect(screen.getByLabelText('Field path')).toHaveValue('.total');
+    expect(screen.getByLabelText('Field path')).toBeValid();
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.total) }');
+  });
+
+  it.each(['a..b', 'a.', '.'])('refuses the path %s in its row and stores null', async (path) => {
+    const user = userEvent.setup();
+    const onChange = renderMapping({ sources: undefined });
+    await user.type(screen.getByLabelText('Field path'), path);
+    const box = screen.getByLabelText('Field path');
+    expect(box).toHaveValue(path);
+    expect(box).toBeInvalid();
+    expect(box).toHaveAccessibleDescription(
+      'A field path is names joined by dots, like user.name.',
+    );
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('AdapterMapping — a stored field the tool does not list', () => {
+  it('shows it as the first option, marked, until another field is chosen', async () => {
+    const user = userEvent.setup();
+    const onChange = renderMapping({ value: '{ total: (.user.name) }' });
+    const select = screen.getByRole('combobox', { name: 'Field' });
+    expect(select).toHaveTextContent('user.name (not listed)');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(select);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'user.name (not listed)',
+      '(whole value)',
+      'total',
+      'label',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'label' }));
+    expect(onChange).toHaveBeenLastCalledWith('{ total: (.label) }');
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    expect(screen.queryByRole('option', { name: /not listed/ })).toBeNull();
+  });
+
+  it('reaches the marked option by keyboard', async () => {
+    const user = userEvent.setup();
+    renderMapping({ value: '{ total: (.user.name) }' });
+    screen.getByRole('combobox', { name: 'Field' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('option', { name: 'user.name (not listed)' })).toHaveFocus();
   });
 });
 
@@ -369,6 +429,28 @@ describe('AdapterMapping — toggle back to fields re-derives from the current j
       screen.getByText('This adapter jq cannot be shown as fields. Edit it here.'),
     ).toBeInTheDocument();
     expect(seen.length).toBe(before);
+  });
+
+  it('keeps an unfinished row through Write jq and back', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initial="{ total: (1) }" onEmit={vi.fn()} />);
+    await user.clear(screen.getByLabelText('Literal for total'));
+    await user.type(screen.getByLabelText('Literal for total'), '"half');
+    await user.click(screen.getByRole('button', { name: 'Write jq' }));
+    expect(screen.getByLabelText('Adapter')).toHaveValue('');
+    await user.click(screen.getByRole('button', { name: 'Map fields' }));
+    expect(screen.getByLabelText('Literal for total')).toHaveValue('"half');
+    expect(screen.getAllByText(/This is not valid JSON\./)).not.toHaveLength(0);
+  });
+
+  it('keeps a stored jq byte for byte when it was not edited', async () => {
+    const user = userEvent.setup();
+    const onEmit = vi.fn();
+    render(<Controlled initial="{total:(.total)}" onEmit={onEmit} />);
+    await user.click(screen.getByRole('button', { name: 'Write jq' }));
+    await user.click(screen.getByRole('button', { name: 'Map fields' }));
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('total');
+    expect(onEmit).not.toHaveBeenCalled();
   });
 });
 

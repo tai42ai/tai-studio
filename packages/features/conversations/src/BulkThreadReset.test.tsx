@@ -404,6 +404,28 @@ describe('ThreadList — multi-select bulk reset', () => {
     expect(within(result).queryByRole('button', { name: /with force/ })).toBeNull();
   });
 
+  it('holds its confirm open until the run ends', async () => {
+    const run = deferred<unknown>();
+    const user = userEvent.setup();
+    renderList(listClient({ deleteConversationThread: vi.fn(() => run.promise) as never }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Select thread chat/+1' }));
+    await user.click(screen.getByRole('button', { name: 'Reset selected (1)' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Reset 1 thread' }));
+
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBe(dialog);
+
+    run.resolve({ removed: 1 });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(screen.getByTestId('conversation-bulk-reset-result')).toHaveTextContent(
+      '1 thread reset.',
+    );
+  });
+
   it('calls no delete when the confirm is cancelled', async () => {
     const deleteConversationThread = vi.fn();
     const user = userEvent.setup();

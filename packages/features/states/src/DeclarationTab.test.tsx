@@ -5,7 +5,7 @@
  * records it rewrote or which record it failed on. Any other refusal shows by Save.
  */
 import { ApiError, type StateDetail } from '@tai42/api-client';
-import { heldWrite, unheldLineEnds } from '@tai42/test-support';
+import { heldWrite, settleReads, unheldLineEnds } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
@@ -21,7 +21,13 @@ import {
   PROGRAM_MESSAGE,
 } from './migration-refusals-fixtures';
 import { seedSchemaViews } from './schema-views-fixtures';
-import { fullProjection, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  fullProjection,
+  renderWithProviders,
+  sharedByAnother,
+  type StubApiClient,
+  unsharedOwnership,
+} from './test-utils';
 
 function detail(over: Record<string, unknown> = {}): StateDetail {
   return {
@@ -35,6 +41,7 @@ function detail(over: Record<string, unknown> = {}): StateDetail {
     regimes: [],
     attachments: [],
     updated_at: null,
+    ...unsharedOwnership,
     ...over,
   };
 }
@@ -117,6 +124,32 @@ describe('DeclareStateDialog', () => {
   });
 });
 
+describe('DeclareStateDialog name', () => {
+  const RULE = 'Lowercase letters, digits, `_` and `-` only.';
+
+  it.each([
+    ['0-a_b', true],
+    ['a', true],
+    ['_a', false],
+    ['-a', false],
+    ['Ab', false],
+    ['a b', false],
+    ['a.b', false],
+  ])('takes %s as the platform does: %s', async (name, taken) => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={vi.fn()} onCreated={vi.fn()} />,
+      { client: withStorage({}) },
+    );
+    await user.type(screen.getByLabelText('Name'), name);
+    await user.type(screen.getByLabelText('Subject kinds'), 'person{Enter}');
+    expect(screen.queryByText(RULE) === null).toBe(taken);
+    const declare = screen.getByRole('button', { name: 'Declare' });
+    if (taken) expect(declare).toBeEnabled();
+    else expect(declare).toBeDisabled();
+  });
+});
+
 describe('DeclareStateDialog on a name in use', () => {
   async function declareProfile(client: StubApiClient) {
     const user = userEvent.setup({ delay: null });
@@ -147,6 +180,15 @@ describe('DeclareStateDialog on a name in use', () => {
       expect(onCreated).toHaveBeenCalledWith('profile2');
     });
     expect(putState).toHaveBeenCalledOnce();
+  });
+
+  it("shows the platform's own words on a name another person holds", async () => {
+    const refusal = 'state profile is not yours or does not exist';
+    const { onCreated } = await declareProfile({
+      putState: vi.fn().mockRejectedValue(new ApiError(refusal, 404)),
+    });
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it('writes nothing while it cannot read the names in use', async () => {
@@ -197,6 +239,25 @@ describe('DeclarationTab', () => {
     await waitFor(() => {
       expect(putState).toHaveBeenCalled();
     });
+  });
+
+  it('sends nothing while the retention is no number, and says so at its field', async () => {
+    const user = userEvent.setup({ delay: null });
+    const putState = vi.fn().mockResolvedValue(saved());
+    renderWithProviders(<DeclarationTab state={detail()} writeEnds={unheldLineEnds} />, {
+      client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }), putState }),
+      projection: fullProjection(),
+    });
+    const days = await screen.findByLabelText('Retention (days)');
+    await user.type(days, '30');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(days, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(days, { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(days).toHaveAccessibleDescription(/Enter a number$/);
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
+    expect(putState).not.toHaveBeenCalled();
   });
 
   it('keeps the focus on Save once a landed save leaves nothing changed, and takes no second press', async () => {
@@ -390,6 +451,20 @@ describe('DeclarationTab', () => {
     for (const role of ['textbox', 'combobox', 'spinbutton', 'radio']) {
       expect(screen.queryByRole(role)).not.toBeInTheDocument();
     }
+  });
+
+  it("shows another person's declaration as content to a caller with the write", async () => {
+    renderWithProviders(
+      <DeclarationTab state={{ ...DECLARED, ...sharedByAnother }} writeEnds={unheldLineEnds} />,
+      {
+        client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
+        projection: fullProjection(),
+      },
+    );
+    await settleReads();
+    expect(screen.getByText('Saving a declaration is outside your access.')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Base schema' })).toHaveTextContent('nickname');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('says so where the declaration has no base schema and keeps its records', async () => {

@@ -11,6 +11,9 @@ import { asRecord } from './mcp-config-parse';
 export interface DraftEntry {
   readonly id: number;
   readonly entry: unknown;
+  /** The title the server holds this entry under, whatever is typed since; none for an
+   *  entry the server does not hold. */
+  readonly savedTitle: string | undefined;
 }
 
 export interface DraftEntries {
@@ -18,8 +21,11 @@ export interface DraftEntries {
   readonly add: (entry: unknown) => void;
   readonly change: (id: number, entry: unknown) => void;
   readonly remove: (id: number) => void;
-  /** Take other entries: every id is new, so every card starts afresh. */
-  readonly replace: (entries: readonly unknown[]) => void;
+  /**
+   * Take other entries: every id is new, so every card starts afresh. Each title of
+   * `saved`, the entries the server holds, goes to the first entry that carries it.
+   */
+  readonly replace: (entries: readonly unknown[], saved: readonly unknown[]) => void;
   /**
    * Take the entries the server holds now: each keeps the id of the held entry of the same
    * title, a held id going to one entry only; any other gets a new id.
@@ -27,33 +33,52 @@ export interface DraftEntries {
   readonly follow: (entries: readonly unknown[]) => void;
 }
 
+function titleOf(entry: unknown): string | undefined {
+  const { title } = asRecord(entry);
+  return typeof title === 'string' ? title : undefined;
+}
+
 export function useDraftEntries(initial: readonly unknown[]): DraftEntries {
   const nextId = useRef(0);
-  const withNewId = (entry: unknown): DraftEntry => ({ id: nextId.current++, entry });
-  const [items, setItems] = useState<readonly DraftEntry[]>(() => initial.map(withNewId));
+  const withNewId = (entry: unknown, savedTitle: string | undefined): DraftEntry => ({
+    id: nextId.current++,
+    entry,
+    savedTitle,
+  });
+  const [items, setItems] = useState<readonly DraftEntry[]>(() =>
+    initial.map((entry) => withNewId(entry, titleOf(entry))),
+  );
   return {
     items,
     add: (entry) => {
-      const added = withNewId(entry);
+      const added = withNewId(entry, undefined);
       setItems((current) => [...current, added]);
     },
     change: (id, entry) => {
-      setItems((current) => current.map((item) => (item.id === id ? { id, entry } : item)));
+      setItems((current) => current.map((item) => (item.id === id ? { ...item, entry } : item)));
     },
     remove: (id) => {
       setItems((current) => current.filter((item) => item.id !== id));
     },
-    replace: (entries) => {
-      setItems(entries.map(withNewId));
+    replace: (entries, saved) => {
+      const unclaimed = new Set(saved.map(titleOf));
+      setItems(
+        entries.map((entry) => {
+          const title = titleOf(entry);
+          return withNewId(entry, unclaimed.delete(title) ? title : undefined);
+        }),
+      );
     },
     follow: (entries) => {
       const unclaimed = [...items];
       setItems(
         entries.map((entry) => {
-          const { title } = asRecord(entry);
-          const at = unclaimed.findIndex((item) => asRecord(item.entry).title === title);
+          const savedTitle = titleOf(entry);
+          const at = unclaimed.findIndex((item) => titleOf(item.entry) === savedTitle);
           const [held] = at === -1 ? [] : unclaimed.splice(at, 1);
-          return held === undefined ? withNewId(entry) : { id: held.id, entry };
+          return held === undefined
+            ? withNewId(entry, savedTitle)
+            : { id: held.id, entry, savedTitle };
         }),
       );
     },

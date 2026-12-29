@@ -18,7 +18,11 @@ import {
   SchemaForm,
   STUDIO_PLUGIN_API_VERSION,
 } from '@tai42/studio-sdk';
-import { __resetContributions, __resetPluginHostState } from '@tai42/studio-sdk/testing';
+import {
+  __resetContributions,
+  __resetPluginHostState,
+  FormReadyHost,
+} from '@tai42/studio-sdk/testing';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -63,13 +67,21 @@ const TEMPLATED_SCHEMA: JsonSchema = {
 /** A plugin page whose form carries a jq-typed templated-text field set to a stored id. */
 function TemplatedPage(): ReactNode {
   const [value, setValue] = useState<unknown>({ gate: { id: 'checks/ready' } });
-  return <SchemaForm schema={TEMPLATED_SCHEMA} value={value} onChange={setValue} />;
+  return (
+    <FormReadyHost>
+      <SchemaForm schema={TEMPLATED_SCHEMA} value={value} onChange={setValue} />
+    </FormReadyHost>
+  );
 }
 
 /** A plugin page whose form carries an expression-annotated field. */
 function ExpressionPage(): ReactNode {
   const [value, setValue] = useState<unknown>({ condition: '.meta' });
-  return <SchemaForm schema={ANNOTATED_SCHEMA} value={value} onChange={setValue} />;
+  return (
+    <FormReadyHost>
+      <SchemaForm schema={ANNOTATED_SCHEMA} value={value} onChange={setValue} />
+    </FormReadyHost>
+  );
 }
 
 function serveShell(...extra: Parameters<typeof server.use>): void {

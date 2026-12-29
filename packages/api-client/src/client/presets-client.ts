@@ -14,8 +14,7 @@ import type { Transport } from './transport';
  * Body for creating a preset (POST `/api/presets`). `description` is the bound
  * tool's LLM-facing docstring — REQUIRED non-empty on every create path (the door
  * rejects an empty one with a 422); it is never the tool_meta `display_name`.
- * `extensions` is the combos list — the create flow OMITS it when there are no
- * combos (the route rejects an explicit `extensions: []`). `output_schema` is the
+ * `extensions` is the combos list, none when omitted or empty. `output_schema` is the
  * optional author-set output JSON Schema; `input_schema` is the optional author-set
  * input JSON Schema, read by the router as a top-level version field. `input_map` is
  * the optional jq program that turns the caller's input into the base tool's
@@ -62,29 +61,6 @@ export interface SavePresetVersionBody {
   readonly input_schema?: Record<string, unknown> | null;
   readonly input_map?: TemplatedText | string | null;
   readonly output_map?: TemplatedText | string | null;
-  readonly state_binding?: StateBinding | null;
-}
-
-/**
- * Body for the dry-run validate door (POST `/api/presets/validate`). `name` is
- * required and selects the verdict mode server-side: CREATE when no preset named
- * `name` exists (then `base_tool` is required), VERSION when one does (the version
- * fields are read under save-version semantics). The draft is sent exactly as the
- * matching write would send it.
- */
-export interface ValidatePresetBody {
-  readonly name: string;
-  readonly base_tool?: string;
-  readonly description?: string;
-  readonly fixed_kwargs?: Record<string, unknown>;
-  readonly extensions?: readonly PresetExtensionElement[][];
-  readonly output_schema?: Record<string, unknown> | null;
-  readonly input_schema?: Record<string, unknown> | null;
-  readonly input_map?: TemplatedText | string | null;
-  readonly output_map?: TemplatedText | string | null;
-  // The optional door-layer state binding to dry-run — validated (never mounted) by the
-  // same checks the write would run. In VERSION mode it follows the save-version sentinel:
-  // omitted carries the active binding forward, an explicit `null` clears it.
   readonly state_binding?: StateBinding | null;
 }
 
@@ -142,10 +118,17 @@ export function presetsClient(t: Transport) {
         query: { action },
         signal,
       }),
-    // The dry-run verdict for a draft (create OR version, mode-resolved server-side):
-    // `valid` plus the server's verbatim `error` message. Both verdicts are HTTP 200.
-    validatePreset: (body: ValidatePresetBody) =>
+    // The dry-run verdict of a create: `valid` plus the server's verbatim `error` message.
+    // Both verdicts are HTTP 200.
+    validatePreset: (body: CreatePresetBody) =>
       req(apiRoutes.post_api_presets_validate.path, s.presetValidation, { method: 'POST', body }),
+    // The dry-run verdict of a new version of `name`, a body naming no field included.
+    validatePresetVersion: (name: string, body: SavePresetVersionBody) =>
+      req(
+        buildPath(apiRoutes.post_api_presets_name_versions_validate.path, { name }),
+        s.presetValidation,
+        { method: 'POST', body },
+      ),
     // Replace one version's `tags` annotation — labels on an immutable body, so no
     // rebind. Returns the re-annotated identity + new tag list.
     setPresetVersionTags: (name: string, version: number, tags: readonly string[]) =>

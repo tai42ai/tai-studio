@@ -36,6 +36,7 @@ export { appendTjq, BindingJqField } from './BindingJqField';
 export type { BindingTemplatedJqFieldProps } from './BindingTemplatedJqField';
 export { BindingTemplatedJqField } from './BindingTemplatedJqField';
 export {
+  attachedTemplatesFromList,
   fieldPathsFromSchema,
   statesCatalogFromList,
   templatesCatalogFromList,

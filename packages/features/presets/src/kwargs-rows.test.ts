@@ -97,12 +97,21 @@ describe('kwargs-rows model', () => {
     expect(rowsValid(rows)).toBe(false);
   });
 
-  it('flags a reference default containing a brace (it cannot round-trip as a marker)', () => {
+  it('flags a reference default containing a closing brace (it cannot round-trip as a marker)', () => {
     const rows = [
-      row({ key: 'token', kind: 'reference', reference: { key: 'API_TOKEN', default: 'a{b' } }),
+      row({ key: 'token', kind: 'reference', reference: { key: 'API_TOKEN', default: 'a}b' } }),
     ];
-    expect(rowError(rows, 0)).toBe('Default must not contain { or }');
+    expect(rowError(rows, 0)).toBe('Default must not contain }');
     expect(rowsValid(rows)).toBe(false);
+  });
+
+  it('accepts a stored reference whose default holds an opening brace, and writes it back unchanged', () => {
+    const text = JSON.stringify({ token: '!ENV ${API_TOKEN:x{y}' }, null, 2);
+    const parsed = parseRows(text);
+    if (!('rows' in parsed)) throw new Error(parsed.error);
+    expect(parsed.rows[0]?.reference).toEqual({ key: 'API_TOKEN', default: 'x{y' });
+    expect(rowsValid(parsed.rows)).toBe(true);
+    expect(serializeRows(parsed.rows)).toBe(text);
   });
 
   it.each(['A:B', 'A{B', 'A}B'])(

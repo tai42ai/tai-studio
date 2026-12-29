@@ -25,11 +25,16 @@ afterEach(() => {
 describe('PinPublicDialog', () => {
   it('pins a plain url on confirm and states the enforcement effect', async () => {
     const user = userEvent.setup();
-    const pinRoutePublic = vi.fn().mockResolvedValue({ url: '/c' });
+    const pinRoutePublic = vi
+      .fn()
+      .mockResolvedValue({ url: '/c', emptied_scope: null, rewritten_keys: 0 });
     const onClose = vi.fn();
-    renderWithProviders(<PinPublicDialog url="/c" onFailed={vi.fn()} onClose={onClose} />, {
-      client: stubClient({ pinRoutePublic }),
-    });
+    renderWithProviders(
+      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={vi.fn()} onClose={onClose} />,
+      {
+        client: stubClient({ pinRoutePublic }),
+      },
+    );
 
     expect(screen.getByText(/without API-key authentication/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pin public' }));
@@ -40,9 +45,17 @@ describe('PinPublicDialog', () => {
 
   it('carries the sub-MCP pattern into the pin', async () => {
     const user = userEvent.setup();
-    const pinRoutePublic = vi.fn().mockResolvedValue({ url: '/app/y' });
+    const pinRoutePublic = vi
+      .fn()
+      .mockResolvedValue({ url: '/app/y', emptied_scope: null, rewritten_keys: 0 });
     renderWithProviders(
-      <PinPublicDialog url="/app/y" pattern="^/app/y/.*$" onFailed={vi.fn()} onClose={vi.fn()} />,
+      <PinPublicDialog
+        url="/app/y"
+        pattern="^/app/y/.*$"
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onClose={vi.fn()}
+      />,
       {
         client: stubClient({ pinRoutePublic }),
       },
@@ -54,12 +67,56 @@ describe('PinPublicDialog', () => {
     });
   });
 
+  it.each([
+    [
+      'notes the scope the pin emptied',
+      { url: '/c', emptied_scope: 's1', rewritten_keys: 1 },
+      [
+        [
+          {
+            scope: 'pin route public',
+            lines: ["Scope 's1' has no address left and was removed from 1 key(s)."],
+          },
+        ],
+      ],
+    ],
+    [
+      'notes nothing where it emptied none',
+      { url: '/c', emptied_scope: null, rewritten_keys: 0 },
+      [],
+    ],
+  ])('%s, and reads the API keys again', async (_c, answer, noted) => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const onNoted = vi.fn();
+    const onClose = vi.fn();
+    renderWithProviders(
+      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={onNoted} onClose={onClose} />,
+      {
+        client: stubClient({ pinRoutePublic: vi.fn().mockResolvedValue(answer) }),
+        queryClient,
+      },
+    );
+    await user.click(screen.getByRole('button', { name: 'Pin public' }));
+    await waitFor(() => {
+      expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
+        tokensPayloadKey,
+      );
+    });
+    expect(onNoted.mock.calls).toEqual(noted);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('does not pin when cancelled', async () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi.fn();
-    renderWithProviders(<PinPublicDialog url="/c" onFailed={vi.fn()} onClose={vi.fn()} />, {
-      client: stubClient({ pinRoutePublic }),
-    });
+    renderWithProviders(
+      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={vi.fn()} onClose={vi.fn()} />,
+      {
+        client: stubClient({ pinRoutePublic }),
+      },
+    );
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(pinRoutePublic).not.toHaveBeenCalled();
@@ -100,7 +157,13 @@ describe('a refused write', () => {
   const LISTS = [scopesKey, authRoutesKey, publicRoutesKey];
 
   it.each([
-    ['pin', 'Pin public', 'pinRoutePublic', <PinPublicDialog key="d" url="/c" {...ends} />, LISTS],
+    [
+      'pin',
+      'Pin public',
+      'pinRoutePublic',
+      <PinPublicDialog key="d" url="/c" onNoted={vi.fn()} {...ends} />,
+      [...LISTS, tokensPayloadKey],
+    ],
     ['unpin', 'Unpin', 'unpinPublicRoute', <UnpinPublicDialog key="d" url="/c" {...ends} />, LISTS],
     [
       'last-url removal',

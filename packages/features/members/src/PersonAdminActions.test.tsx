@@ -26,20 +26,18 @@ const NONE = {
   max_open_sessions: null,
   max_agents: null,
   max_lifetime_seconds: null,
-  idle_shutdown_seconds: null,
   network_reach: null,
   environment_reach: null,
-  disk_class: null,
+  share_with_everyone: null,
 } as const;
 
 const DEFAULTS = {
   max_open_sessions: 5,
   max_agents: 20,
   max_lifetime_seconds: 86400,
-  idle_shutdown_seconds: 600,
   network_reach: 'open',
   environment_reach: 'custom',
-  disk_class: null,
+  share_with_everyone: true,
 } as const;
 
 const LIMITS: PersonLimits = {
@@ -61,6 +59,7 @@ function renderActions(overrides: Partial<ApiClient> = {}) {
     <PersonAdminActions
       member={MEMBER}
       onPrincipalActLanded={vi.fn()}
+      onPrincipalActRefused={vi.fn()}
       lineEnds={{ opened: vi.fn(), failed: vi.fn(), noted: vi.fn() }}
     />,
     {
@@ -130,5 +129,37 @@ describe('PersonAdminActions — a limits save that lands after its dialog was c
       screen.getByRole('dialog', { name: 'Team things of alice@example.com' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Limits saved')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['once its own read is shown', false],
+    ['while its own first read is on its way', true],
+  ])('shows the stored limits in the dialog opened again since, %s', async (_when, reading) => {
+    const save = heldWrite();
+    const agentsAt = (max_agents: number): PersonLimits => ({
+      ...LIMITS,
+      override: { ...NONE, max_agents },
+    });
+    const getLimits = vi.fn().mockResolvedValueOnce(agentsAt(30));
+    if (reading) getLimits.mockReturnValueOnce(new Promise<never>(() => undefined));
+    else getLimits.mockResolvedValueOnce(agentsAt(30));
+    getLimits.mockResolvedValue(agentsAt(7));
+    const client = renderActions({ getLimits, setLimits: save.write });
+    const user = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+    await user.click(screen.getByRole('button', { name: 'Limits…' }));
+    const agents = await screen.findByRole('spinbutton', { name: 'Agents' });
+    await user.clear(agents);
+    await user.type(agents, '7{Enter}');
+    await cancelDialog(screen.getByRole('dialog'));
+    await user.click(screen.getByRole('button', { name: 'Limits…' }));
+    if (!reading) {
+      expect(await screen.findByRole('spinbutton', { name: 'Agents' })).toHaveValue(30);
+    }
+
+    await save.land(agentsAt(7));
+    await waitFor(() => {
+      expect(screen.getByRole('spinbutton', { name: 'Agents' })).toHaveValue(7);
+    });
+    expect(client.getLimits).toHaveBeenCalledTimes(3);
   });
 });

@@ -132,9 +132,16 @@ export function Transcript({
     },
   });
   const { items } = pager;
-  // The thread id is the addressable identity; the address it belongs to is the
-  // friendlier name, and every record in a thread carries the same one.
-  const heading = items[0]?.client_address ?? threadId;
+  // The thread id is the addressable identity; the address it belongs to is the friendlier
+  // name. A linked person's records carry the address each was written from, so that thread
+  // is named by the person's own addresses, which every page carries alike.
+  const personAddresses = new Set(
+    query.data?.pages[0]?.person_addresses?.map((entry) => entry.address),
+  );
+  const heading =
+    personAddresses.size > 0
+      ? [...personAddresses].join(' · ')
+      : (items[0]?.client_address ?? threadId);
 
   return (
     <Card>
@@ -142,7 +149,7 @@ export function Transcript({
         <h2 className="tai-card-title" tabIndex={-1} ref={headingRef}>
           {heading}
         </h2>
-        {pager.truncated ? <TruncatedNotice noun="messages" /> : null}
+        {pager.truncated ? <TruncatedNotice noun="messages" examined={pager.examined} /> : null}
         <TranscriptBody
           isPending={query.isPending}
           isLoadingError={query.isLoadingError}
@@ -151,6 +158,8 @@ export function Transcript({
           items={items}
           q={q}
           now={now}
+          examined={pager.examined}
+          truncated={pager.truncated}
           hasOlder={pager.hasMore}
           loadingOlder={pager.loadingMore}
           pageFailed={pager.pageFailed}

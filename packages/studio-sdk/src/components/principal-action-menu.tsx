@@ -2,19 +2,23 @@
  * `PrincipalActionMenu` — a principal's own acts on its row: one `ActionMenu` "Actions for
  * <name>" — "Rename…", "Disable" or "Enable" by the principal's status, "Change role…",
  * "Remove…" — each opening its dialog, each a principals route (`PUT`/`DELETE
- * /api/auth/principals/{user_id}`). It is PRESENTATIONAL over its one read: the host makes the
- * roles listing (`rolesQuery`) on its query client and hands it in; the writes are the
- * menu's own over the API client, their in-flight state and refusal in the dialog, which
- * stays open on a refusal; a refusal whose dialog is no longer open stands on the page's
- * line. A landed act closes its dialog and is handed back; one the server
- * answers as landed with its completion owed is handed back with the server's text.
+ * /api/auth/principals/{user_id}`). The host makes the roles listing (`rolesQuery`) on its query
+ * client and hands it in; "Remove…" reads what the principal's end would do as it opens; the
+ * writes are the menu's own over the API client, their in-flight state and refusal in the
+ * dialog, which stays open on a refusal; a refusal whose dialog is no longer open stands on the
+ * page's line. A refusal does not prove the stored values unchanged (the answer may be lost after the
+ * write landed): the host is told to read the principal again, and the dialog then saves any
+ * value, the one shown before included. A landed act closes its dialog and is handed back; one
+ * the server answers as landed with its completion owed is handed back with the server's text.
  */
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { errorMessage } from '../errors';
+import { useAccountEnd } from '../hooks/useAccountEnd';
 import { useApi } from '../hooks/useApi';
 import { useOpenDialog } from '../hooks/useOpenDialog';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
+import { AccountEndChoice, accountEndSettled, type OwnedChoice } from './account-end-choice';
 import { ActionMenu } from './action-menu';
 import { ConfirmDialog } from './confirm-dialog';
 import { Dialog } from './dialog';
@@ -51,6 +55,8 @@ export interface PrincipalActionMenuProps {
    * completion is owed.
    */
   readonly onLanded: (owed: string | null) => void;
+  /** An act was refused, its dialog open or not: the host reads the principal again. */
+  readonly onRefused: () => void;
   /** The page's line: a dialog's opening ends it, and an act refused once its dialog is no
    *  longer open stands on it. */
   readonly lineEnds: WriteLineEnds;
@@ -72,7 +78,7 @@ type PrincipalWrite =
   | { readonly display_name: string }
   | { readonly disabled: boolean }
   | { readonly role: string }
-  | 'remove';
+  | { readonly remove: { readonly owned: OwnedChoice | null } };
 
 export const disablePrincipalLine = (name: string, isOwn: boolean): string =>
   isOwn
@@ -81,11 +87,6 @@ export const disablePrincipalLine = (name: string, isOwn: boolean): string =>
 
 export const enablePrincipalLine = (name: string): string =>
   `API keys authenticate again and new sessions may open. What passed to an administrator when ${name} was disabled stays where it went.`;
-
-export const removePrincipalLine = (name: string, isOwn: boolean): string =>
-  isOwn
-    ? 'This cannot be undone. Every API key of yours is revoked, open sessions stop, and personal connections are revoked.'
-    : `This cannot be undone. Every API key of ${name} is revoked, open sessions stop, personal connections are revoked, and shared connections and team things pass to you.`;
 
 function SaveButtons({
   isPending,
@@ -158,7 +159,7 @@ function RenameDialog({
         {failure === null ? null : <WriteFailure error={failure} scope={title} />}
         <SaveButtons
           isPending={isPending}
-          canSave={next.length > 0 && next !== subject.name}
+          canSave={next.length > 0 && (next !== subject.name || failure !== null)}
           onClose={onClose}
         />
       </form>
@@ -221,11 +222,47 @@ function ChangeRoleDialog({
         {failure === null ? null : <WriteFailure error={failure} scope={title} />}
         <SaveButtons
           isPending={isPending}
-          canSave={role !== '' && role !== subject.role}
+          canSave={role !== '' && (role !== subject.role || failure !== null)}
           onClose={onClose}
         />
       </form>
     </Dialog>
+  );
+}
+
+function RemoveDialog({
+  title,
+  userId,
+  isPending,
+  failure,
+  onRemove,
+  onClose,
+}: {
+  readonly title: string;
+  readonly userId: string;
+  readonly isPending: boolean;
+  readonly failure: unknown;
+  readonly onRemove: (owned: OwnedChoice | null) => void;
+  readonly onClose: () => void;
+}): ReactNode {
+  const end = useAccountEnd(useMemo(() => [userId], [userId]));
+  const [choice, setChoice] = useState<OwnedChoice | null>(null);
+  return (
+    <ConfirmDialog
+      title={`${title}?`}
+      confirmLabel="Remove"
+      pendingLabel="Removing"
+      confirmVariant="danger"
+      confirmDisabled={!accountEndSettled(end, choice)}
+      isPending={isPending}
+      failure={{ error: failure, scope: title }}
+      onConfirm={() => {
+        onRemove(choice);
+      }}
+      onClose={onClose}
+    >
+      <AccountEndChoice end={end} choice={choice} onChoose={setChoice} disabled={isPending} />
+    </ConfirmDialog>
   );
 }
 
@@ -250,7 +287,7 @@ function usePrincipalWrite(
     setIsPending(true);
     setFailure(null);
     try {
-      if (change === 'remove') await api.deletePrincipal(userId);
+      if ('remove' in change) await api.deletePrincipal(userId, change.remove);
       else await api.updatePrincipal(userId, change);
       onLanded(null);
     } catch (error) {
@@ -273,9 +310,10 @@ function PrincipalActDialog({
   subject,
   roles,
   onLanded,
+  onRefused,
   onFailed,
   onClose,
-}: Pick<PrincipalActionMenuProps, 'subject' | 'roles' | 'onLanded'> & {
+}: Pick<PrincipalActionMenuProps, 'subject' | 'roles' | 'onLanded' | 'onRefused'> & {
   readonly act: PrincipalAct;
   readonly onFailed: WriteLineEnds['failed'];
   readonly onClose: () => void;
@@ -284,6 +322,7 @@ function PrincipalActDialog({
   const words = ACT_WORDS[act];
   const title = `${words.title} ${name}`;
   const { write, isPending, failure } = usePrincipalWrite(subject.userId, onLanded, (error) => {
+    onRefused();
     onFailed({ error, scope: title, about: `${words.about} ${name}` });
   });
   switch (act) {
@@ -342,18 +381,14 @@ function PrincipalActDialog({
       );
     case 'remove':
       return (
-        <ConfirmDialog
+        <RemoveDialog
           title={title}
-          confirmLabel="Remove"
-          pendingLabel="Removing"
-          confirmVariant="danger"
+          userId={subject.userId}
           isPending={isPending}
-          failure={{ error: failure, scope: title }}
-          onConfirm={() => void write('remove')}
+          failure={failure}
+          onRemove={(owned) => void write({ remove: { owned } })}
           onClose={onClose}
-        >
-          <p>{removePrincipalLine(name, subject.isOwn)}</p>
-        </ConfirmDialog>
+        />
       );
   }
 }
@@ -363,6 +398,7 @@ export function PrincipalActionMenu({
   roles,
   onRolesNeeded,
   onLanded,
+  onRefused,
   lineEnds,
 }: PrincipalActionMenuProps): ReactNode {
   const dialogs = useOpenDialog<{ readonly act: PrincipalAct }>();
@@ -432,6 +468,7 @@ export function PrincipalActionMenu({
             close();
             onLanded(owed);
           }}
+          onRefused={onRefused}
           onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
           onClose={close}
         />

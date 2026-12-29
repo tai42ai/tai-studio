@@ -40,6 +40,8 @@ const ROUTE = {
   runs_as_fingerprint: 'fp-demo',
   initial_mode: 'agent',
   our_identity: '+10000000000',
+  connection_id: null,
+  connection: null,
   callback_url: null,
   turns_per_hour_override: null,
   reply_texts: null,

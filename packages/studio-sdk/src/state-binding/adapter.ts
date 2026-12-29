@@ -22,7 +22,10 @@ import { inexactNumberError, inexactNumbers } from '../exact-json';
 /** Which value a picked field reads: the tool output (the program's `.`) or the run input (`$input`). */
 export type FieldRoot = 'output' | 'input';
 
-/** A picked field: a path into the tool output or the run input. */
+/**
+ * A field: a path into the tool output or the run input, picked from a schema or typed
+ * (`typedFieldPath`), when it may hold an empty part (`readFieldPath`).
+ */
 export interface FieldSource {
   readonly kind: 'field';
   readonly root: FieldRoot;
@@ -76,11 +79,29 @@ export function fieldPathToJq(root: FieldRoot, path: readonly string[]): string 
   return out === '' ? '.' : out;
 }
 
+/** A path as typed, one part per dot; `join('.')` gives the typed text back. */
+export function typedFieldPath(text: string): readonly string[] {
+  return text === '' ? [] : text.split('.');
+}
+
+/**
+ * The names a path reads, a leading dot naming the same field, or `null` for a path with an
+ * empty part.
+ */
+export function readFieldPath(path: readonly string[]): readonly string[] | null {
+  const names = path.length > 1 && path[0] === '' ? path.slice(1) : path;
+  return names.includes('') ? null : names;
+}
+
 /** The jq fragment ONE row's value compiles to — the row's "show jq". */
 export function rowValueJq(source: MappingSource): AdapterCompileResult {
   switch (source.kind) {
-    case 'field':
-      return { ok: true, jq: fieldPathToJq(source.root, source.path) };
+    case 'field': {
+      const names = readFieldPath(source.path);
+      if (names === null)
+        return { ok: false, error: 'A field path is names joined by dots, like user.name.' };
+      return { ok: true, jq: fieldPathToJq(source.root, names) };
+    }
     case 'literal': {
       const text = source.json.trim();
       if (text === '') return { ok: false, error: 'Enter a value.' };
@@ -140,7 +161,7 @@ export function defaultRowsForInput(params: readonly string[]): MappingRow[] {
 // `{ <key>: (<value>), … }` where `<key>` is a bare identifier or a JSON string and
 // `<value>` is one of — a field path `.…` (output) / `$input…` (input), a JSON literal, or a raw
 // jq expression. `parseAdapter` inverts it; `parse(compileAdapter(rows).jq) === rows`
-// for every row kind whose literal is already canonical JSON. A shape it does not
+// where a literal is already canonical JSON and a path has no leading dot. A shape it does not
 // recognise returns `null` — the editor falls back to the raw-jq escape hatch.
 
 const IDENTIFIER_HEAD = /^([A-Za-z_][A-Za-z0-9_]*)/;
@@ -179,7 +200,8 @@ export function parseFieldPath(value: string): FieldSource | null {
       return null;
     }
   }
-  return { kind: 'field', root, path };
+  // An empty name is jq, but no path a person can type.
+  return path.includes('') ? null : { kind: 'field', root, path };
 }
 
 /**

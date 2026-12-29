@@ -59,7 +59,11 @@ export function renderWithProviders(
   } else {
     globalThis.sessionStorage.removeItem(SESSION_KEY);
   }
-  const readingClient = { ...refusalReaders, ...client };
+  // No connector is in reach unless the test stubs the read.
+  const listConnectors = vi
+    .fn()
+    .mockResolvedValue({ connectors: [], categories: [], types: [], redirect_uris: [] });
+  const readingClient = { ...refusalReaders, listConnectors, ...client };
   const resolvedClient = (
     projection !== undefined
       ? { ...readingClient, getMe: () => Promise.resolve(projection) }

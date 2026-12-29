@@ -2,18 +2,29 @@
   "connectors": [
     {
       "id": "github",
-      "item": "tai42/mcp-github",
+      "name": "github",
       "display_name": "GitHub",
       "description": "Connect a GitHub account to expose repository tools.",
       "icon_url": "https://cdn.example.com/icons/github.svg",
       "category": "developer",
+      "source": {
+        "kind": "marketplace",
+        "item": "github",
+        "plugin": "tai42/mcp-github"
+      },
       "cardinality": "one",
+      "noun": {
+        "one": "account",
+        "many": "accounts"
+      },
       "ways": [
         {
           "id": "oauth",
           "label": "Sign in with GitHub",
           "kind": "oauth",
-          "fields": []
+          "fields": [],
+          "issuer": "https://github.com",
+          "automatic_client": "none"
         },
         {
           "id": "token",
@@ -21,13 +32,16 @@
           "kind": "form",
           "fields": [
             {
-              "key": "GITHUB_TOKEN",
+              "key": "github_token",
               "label": "Personal access token",
-              "target": "env",
               "required": true,
-              "secret": true
+              "secret": true,
+              "name": "GITHUB_TOKEN",
+              "prefix": ""
             }
-          ]
+          ],
+          "issuer": null,
+          "automatic_client": null
         }
       ],
       "sub_services": [
@@ -35,9 +49,130 @@
           "id": "issues",
           "display_name": "Issues",
           "description": "Read and write repository issues.",
-          "scopes": ["repo:issues"]
+          "scopes": ["repo:issues"],
+          "title": "github_issues",
+          "launch": {
+            "type": "stdio",
+            "url": null
+          }
         }
-      ]
+      ],
+      "details_labels": [
+        {
+          "key": "email",
+          "label": "Email"
+        }
+      ],
+      "connection_settings_schema": null,
+      "client_credentials": "set",
+      "exclude_tools": null,
+      "others_connected": 3
+    },
+    {
+      "id": "shared_docs_1b2c3d4e",
+      "name": "shared_docs",
+      "display_name": "Shared docs",
+      "description": "",
+      "icon_url": null,
+      "category": "other",
+      "source": {
+        "kind": "custom",
+        "owner_display_name": "Bob"
+      },
+      "cardinality": "one",
+      "noun": {
+        "one": "account",
+        "many": "accounts"
+      },
+      "ways": [
+        {
+          "id": "credentials",
+          "label": "Enter credentials",
+          "kind": "form",
+          "fields": [
+            {
+              "key": "x_api_key",
+              "name": "X-Api-Key",
+              "label": "API key",
+              "secret": true,
+              "required": true,
+              "prefix": ""
+            }
+          ],
+          "issuer": null,
+          "automatic_client": null
+        }
+      ],
+      "sub_services": [
+        {
+          "id": "default",
+          "title": "shared_docs",
+          "display_name": "Shared docs",
+          "description": "",
+          "scopes": []
+        }
+      ],
+      "lines": {
+        "about": null,
+        "connect": null
+      },
+      "listing": "connect",
+      "client_credentials": null,
+      "connectable": true
+    },
+    {
+      "id": "team_notes_0a1b2c3d",
+      "name": "team_notes",
+      "display_name": "Team notes",
+      "description": "",
+      "icon_url": null,
+      "category": "other",
+      "source": {
+        "kind": "custom",
+        "type": "mcp-url",
+        "owner": "alice",
+        "owner_display_name": "Alice",
+        "visibility": "private",
+        "shared_with": null,
+        "enabled": true,
+        "mine": true,
+        "sandbox_profile": null,
+        "runs_as": null,
+        "session_ttl_seconds": null
+      },
+      "cardinality": "one",
+      "noun": {
+        "one": "account",
+        "many": "accounts"
+      },
+      "ways": [
+        {
+          "id": "connect",
+          "label": "Connect",
+          "kind": "none",
+          "fields": [],
+          "issuer": null,
+          "automatic_client": null
+        }
+      ],
+      "sub_services": [
+        {
+          "id": "default",
+          "title": "team_notes",
+          "display_name": "Team notes",
+          "description": "",
+          "scopes": [],
+          "launch": {
+            "type": "http",
+            "url": "https://mcp.example.com/mcp"
+          }
+        }
+      ],
+      "details_labels": [],
+      "connection_settings_schema": null,
+      "client_credentials": null,
+      "exclude_tools": [],
+      "others_connected": 0
     }
   ],
   "categories": [
@@ -46,5 +181,51 @@
       "display_name": "Developer tools",
       "sort_order": 1
     }
-  ]
+  ],
+  "types": [
+    {
+      "id": "mcp-url",
+      "label": "MCP server by URL",
+      "description": "A server you reach over https. Sign in, a key, or no credential.",
+      "launch": "http",
+      "session": "connection",
+      "runs_as": "none",
+      "lines": {
+        "about": null,
+        "connect": null
+      },
+      "listing": "connect",
+      "definition": [
+        {
+          "field": "url",
+          "label": "URL",
+          "kind": "url",
+          "language": null,
+          "required": true,
+          "help": "The server's MCP endpoint.",
+          "example": null,
+          "ends_connections": true,
+          "starts": false
+        },
+        {
+          "field": "headers",
+          "label": "Headers",
+          "kind": "pairs",
+          "language": null,
+          "required": false,
+          "help": "Sent on every request, the same for everyone who connects.",
+          "example": null,
+          "ends_connections": false,
+          "starts": false
+        }
+      ],
+      "credential": {
+        "kinds": ["none", "oauth", "form"],
+        "field_name": "^[A-Za-z][A-Za-z0-9-]*$",
+        "prefix": true
+      },
+      "unavailable_reason": null
+    }
+  ],
+  "redirect_uris": ["https://studio.example.com/oauth-callback.html"]
 }

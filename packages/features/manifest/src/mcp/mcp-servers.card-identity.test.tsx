@@ -26,9 +26,28 @@ const server = (title: string, apiKey = '') => ({ title, config: { env: { API_KE
 const ONE = server('one');
 const TWO = server('two', '!ENV ${B_KEY}');
 const THREE = server('three');
-const MANAGED = { ...server('hub'), managed: { connector_id: 'acme', sub_service: null } };
+/** The entry an install wrote: `renderServers` lists its item as installed. */
+const INSTALLED = server('hub');
 
 const manifestOf = (mcp: readonly unknown[]) => ({ ...MANIFEST, mcp });
+
+/** The installed listing whose `ref` wrote the `mcp-server` item `name`. */
+const installedListing = (ref: string, name: string) => ({
+  installed: [
+    {
+      ref,
+      version: '1.0.0',
+      source: 'marketplace',
+      installed_at: '2026-07-01T00:00:00Z',
+      latest: null,
+      update_available: false,
+      incompatible_newer: null,
+      missing_upstream: false,
+      compat: { status: 'unknown', reason: null },
+      items: [{ kind: 'mcp-server', name }],
+    },
+  ],
+});
 
 async function renderServers(...mcp: unknown[]) {
   const queryClient = new QueryClient({
@@ -47,6 +66,9 @@ async function renderServers(...mcp: unknown[]) {
       getManifestPreserved,
       getMcpConfigSchema: vi.fn().mockResolvedValue(SCHEMA),
       listExtensions: vi.fn().mockResolvedValue([]),
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValue(installedListing('acme/hub', 'hub')),
       getEnvConfig: vi
         .fn()
         .mockResolvedValue({ env: {}, secret_keys: ['B_KEY'], deployment_keys: [] }),
@@ -166,14 +188,37 @@ describe('McpServersSection — what is typed in a card stays with its server', 
   });
 });
 
+it('keeps a server being added editable and removable while its name passes an installed one', async () => {
+  const user = userEvent.setup({ delay: null });
+  renderWithProviders(<McpServersSection />, {
+    client: {
+      getMcpStatus: vi.fn().mockResolvedValue(status()),
+      getManifestPreserved: vi.fn().mockResolvedValue(manifestOf([server('git')])),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      listInstalledMarketplacePlugins: vi
+        .fn()
+        .mockResolvedValue(installedListing('acme/git-mcp', 'git')),
+    },
+  });
+  expect(await screen.findByText(/^Installed from acme\/git-mcp/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Add server' }));
+  await user.type(titleBox(1), 'git');
+  expect(titleBox(1)).toHaveValue('git');
+  expect(removeButton(2)).toBeEnabled();
+  await user.type(titleBox(1), 'hub');
+  expect(titleBox(1)).toHaveValue('github');
+  expect(removeButton(1)).toBeDisabled();
+});
+
 describe('McpServersSection — focus after a server is removed by keyboard', () => {
   it.each([
     ['first', [ONE, TWO, THREE], 1, 'Remove server 1'],
     ['last', [ONE, TWO, THREE], 3, 'Remove server 2'],
     ['only', [ONE], 1, 'Add server'],
-    ['one before a read-only', [ONE, MANAGED, THREE], 1, 'Remove server 2'],
-    ['last editable', [ONE, THREE, MANAGED], 2, 'Remove server 1'],
-    ['only editable', [MANAGED, ONE], 2, 'Add server'],
+    ['one before a read-only', [ONE, INSTALLED, THREE], 1, 'Remove server 2'],
+    ['last editable', [ONE, THREE, INSTALLED], 2, 'Remove server 1'],
+    ['only editable', [INSTALLED, ONE], 2, 'Add server'],
   ])('moves on from the %s card', async (_place, servers, position, focused) => {
     const { user } = await renderServers(...servers);
     removeButton(position).focus();

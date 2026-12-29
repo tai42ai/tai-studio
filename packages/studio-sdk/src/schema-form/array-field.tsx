@@ -7,14 +7,17 @@
  * `words` carries the field's own list words (a root field's only): `noItems` the
  * empty-list line, `itemLabel` each item's label (`{n}` the item's number), `removeItem`
  * each remove button, `addItem` the add button. A word not set draws the default
- * (`No items`, `Item {n}`, `Remove`, `Add item`). Each remove button's screen-reader name
+ * (`No items`, `Item {n}`, `Remove`, `Add item`); a list held with no item says the form's
+ * `emptyListWord` first. Each remove button's screen-reader name
  * is the drawn remove word followed by the drawn item label.
  */
 import type { ReactNode } from 'react';
+import { useContext } from 'react';
 
 import { CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
 import { classifySchema } from './classify';
+import { EmptyListWordContext } from './context';
 import { defaultValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
@@ -52,6 +55,9 @@ export function ArrayField({
   const itemLabel = (index: number): string =>
     (words?.itemLabel ?? 'Item {n}').split('{n}').join(String(index + 1));
   const list = listOf(value);
+  const emptyListWord = useContext(EmptyListWordContext);
+  const noItems =
+    (Array.isArray(value) ? emptyListWord : undefined) ?? words?.noItems ?? 'No items';
   const listRows = useListRows<unknown>(list, onChange);
 
   const add = useSeedingAction(items);
@@ -71,9 +77,7 @@ export function ArrayField({
       error={add.failure ?? error}
       atRoot={false}
     >
-      {list.length === 0 ? (
-        <span className="tai-field-hint">{words?.noItems ?? 'No items'}</span>
-      ) : null}
+      {list.length === 0 ? <span className="tai-field-hint">{noItems}</span> : null}
       {listRows.rows.map(({ id, item }, index) => (
         <div key={id} className="tai-row">
           {/* The item takes the row's spare width; the Remove button keeps its own. */}

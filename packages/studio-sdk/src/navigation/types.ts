@@ -51,6 +51,8 @@ export interface RouteSearchByToken {
   // `preset` opens one preset; `version` marks one row of its version history;
   // `tags` and `q` filter the presets explorer, as on tools.
   presets: { preset?: string; version?: number; tags?: string[]; q?: string };
+  // The named values a member's code reads. No search parameters.
+  variables: Record<string, never>;
   // The states surface: `state` opens one state, `tab` picks its section, and
   // `subject` (`<kind>:<key>`, split on the FIRST `:`, key URL-encoded) with `target`
   // (`<target_kind>:<target_name>`, same split rule) together address one subject's
@@ -82,14 +84,16 @@ export interface RouteSearchByToken {
     // per-target configs tab and marks that config's row.
     config?: string;
   };
-  // `connection` opens one connection's detail. `connect` opens the connect dialog for
-  // that connector id (the connect page), `ask` the session's connect ask it completes.
-  connections: { connection?: string; connect?: string; ask?: string };
+  // `connector` opens one connector's detail by its id; `connect` opens the connect dialog on
+  // it instead (the connect page), `ask` the session's connect ask that completes.
+  connectors: { connector?: string; connect?: 1; ask?: string };
   // The door registry, read-only. No search parameters.
   doors: Record<string, never>;
   // The Served Endpoints surface (the promoted sub-MCP servers): a curated subset
   // of tools served on a transport. No search parameters — a flat list + create form.
   servedEndpoints: Record<string, never>;
+  // Everything the caller owns, and whom each is shared with. No search parameters.
+  myThings: Record<string, never>;
   // `hook` marks one hook's row.
   hooks: { hook?: string };
   // `id` opens one stored object's detail.

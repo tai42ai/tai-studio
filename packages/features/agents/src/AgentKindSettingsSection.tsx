@@ -4,18 +4,14 @@
  * no such section.
  */
 import type { AgentKind } from '@tai42/api-client';
-import { Field, type JsonSchema, SchemaForm } from '@tai42/studio-sdk';
+import { Field, type JsonSchema, SchemaForm, settingsSchemaOf } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { EditorSection } from './EditorSection';
 
 /** The kind's settings schema, or `null` where it declares no setting. */
 export function kindSettingsSchema(kind: AgentKind | undefined): JsonSchema | null {
-  const schema = kind?.kind_settings_schema;
-  if (schema === null || typeof schema !== 'object' || Array.isArray(schema)) return null;
-  const properties = (schema as { properties?: unknown }).properties;
-  if (properties === null || typeof properties !== 'object') return null;
-  return Object.keys(properties).length === 0 ? null : (schema as JsonSchema);
+  return settingsSchemaOf(kind?.kind_settings_schema);
 }
 
 export interface AgentKindSettingsSectionProps {

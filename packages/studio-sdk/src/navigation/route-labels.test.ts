@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { isPageToken, noPageLabel, ROUTE_LABELS } from './route-labels';
 
 describe('the route labels', () => {
-  it('labels the Sessions, Connections and Doors pages', () => {
+  it('labels the Sessions, Connectors, My things and Doors pages', () => {
     expect(ROUTE_LABELS.sessions).toBe('Sessions');
-    expect(ROUTE_LABELS.connections).toBe('Connections');
+    expect(ROUTE_LABELS.connectors).toBe('Connectors');
+    expect(ROUTE_LABELS.myThings).toBe('My things');
     expect(ROUTE_LABELS.doors).toBe('Doors');
   });
 

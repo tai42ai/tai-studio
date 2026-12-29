@@ -11,6 +11,7 @@ import {
   EMPTY_PLACEHOLDER,
   ownConnectionOf,
   Skeleton,
+  useCapabilities,
   useFocusReturnOnLeave,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useRef } from 'react';
@@ -30,7 +31,7 @@ function SignInLink({
   useFocusReturnOnLeave(root);
   return (
     <span ref={root}>
-      <AppLink to="connections" search={{ connect: connector }} className="tai-link">
+      <AppLink to="connectors" search={{ connector, connect: 1 }} className="tai-link">
         {children}
       </AppLink>
     </span>
@@ -59,7 +60,8 @@ function SignInState({
   readonly connector: string;
   readonly connections: readonly ConnectionView[];
 }): ReactNode {
-  const connection = ownConnectionOf(connections, connector);
+  const { state } = useCapabilities();
+  const connection = ownConnectionOf(state, connections, connector);
   if (connection === null) {
     return (
       <>

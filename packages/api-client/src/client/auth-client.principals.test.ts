@@ -1,7 +1,7 @@
 /**
  * Transport-level tests for the auth-client surfaces that carry principal
  * identity: the principals catalog + CRUD (`listPrincipals`,
- * `createPrincipal`, `updatePrincipal`, `deletePrincipal`) and the principal
+ * `createPrincipal`, `updatePrincipal`, `getPrincipalEnd`, `deletePrincipal`) and the principal
  * fields on api-key rows and mints — the `principal`/`orphaned` join a key row
  * reports and the `owner_user_id` an admin mint sends. A fake `fetch` records
  * each request.
@@ -235,7 +235,49 @@ describe('auth principals client transport', () => {
     const out = await client.deletePrincipal('svc-ci');
     expect(captured[0]?.method).toBe('DELETE');
     expect(captured[0]?.url).toBe('/api/auth/principals/svc-ci');
+    expect(captured[0]?.body).toEqual({});
     expect(out.deleted).toBe(true);
+  });
+
+  it('deletePrincipal sends whether the things it owns are kept or deleted', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { user_id: 'svc-ci', deleted: true } }),
+    );
+    await client.deletePrincipal('svc-ci', { owned: 'keep' });
+    expect(captured[0]?.body).toEqual({ owned: 'keep' });
+  });
+
+  it('getPrincipalEnd GETs what the end would remove and who else uses it', async () => {
+    const end = {
+      owns: [{ kind: 'presets', noun: 'presets', names: ['digest'] }],
+      used_by_others: [
+        {
+          kind: 'presets',
+          noun: 'preset',
+          name: 'digest',
+          holders: [
+            {
+              kind: 'hook',
+              name: 'nightly',
+              summary: 'hook nightly',
+              tag: 'hooks',
+              owned_kind: 'hooks',
+              locator: { name: 'nightly' },
+            },
+          ],
+        },
+      ],
+    };
+    const { client, captured } = harness(() => jsonResponse({ data: end }));
+    const out = await client.getPrincipalEnd('svc ci');
+    expect(captured[0]?.method).toBe('GET');
+    expect(captured[0]?.url).toBe('/api/auth/principals/svc%20ci/end');
+    expect(out).toEqual(end);
+  });
+
+  it('throws ApiSchemaError LOUDLY on an end that does not say who else uses what goes', async () => {
+    const { client } = harness(() => jsonResponse({ data: { owns: [] } }));
+    await expect(client.getPrincipalEnd('svc-ci')).rejects.toBeInstanceOf(ApiSchemaError);
   });
 
   // A `.`/`..`/absolute/empty user id would be collapsed by the browser URL parser
@@ -246,6 +288,7 @@ describe('auth principals client transport', () => {
     expect(() => client.updatePrincipal('..', { disabled: true })).toThrow(rule);
     expect(() => client.deletePrincipal('.')).toThrow(rule);
     expect(() => client.deletePrincipal('')).toThrow(rule);
+    expect(() => client.getPrincipalEnd('..')).toThrow(rule);
     expect(captured).toHaveLength(0);
   });
 });

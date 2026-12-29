@@ -2,9 +2,9 @@
  * The adapter mapping form for a NAMED update. It renders one row per declared
  * input key of the update jq; each row picks ONE of three value sources — a picked
  * field (from the run's output / input schema, when a schema is known), a hardcoded
- * literal, or a jq expression — and the whole form compiles into ONE adapter jq over
- * `{ output, input }` that constructs the update jq's declared input object. Each
- * row shows its own jq on demand, and the whole compiled adapter is shown on demand.
+ * literal, or a jq expression — and the whole form compiles into ONE adapter jq over the
+ * tool's output (its `.`), with the run's input bound as `$input`, that constructs the update
+ * jq's declared input object. Each row shows its own jq on demand, and so does the whole form.
  *
  * A raw-jq escape hatch (`Write jq`) authors the adapter directly when the mapping needs
  * more than the row form expresses. An update that declares NO input needs no adapter, so
@@ -13,20 +13,25 @@
  * A declared key the platform sets itself (`platformInput`) gets no row: it shows read-only,
  * the compiled adapter leaves it out, and the `Write jq` box tells the operator to leave it out.
  * The rows stay fitted to the declared input, when it changes under the open form too: a
- * platform-set key is dropped, a mapped key without a row gets a default one, and a row whose
+ * platform-set key shows none, a mapped key without a row gets a default one, and a row whose
  * key the update does not declare says so and can be removed.
  *
+ * The rows stand through every change of view, an unfinished one too; they are read from the
+ * stored jq only where nobody wrote them in the form, or the jq was edited since.
+ *
  * The stored value always equals what the form shows (WYSIWYG): an accepted default is
- * emitted at once, so it is never left as the empty string the platform's save refuses.
+ * emitted at once, so it is never left as the empty string the platform's save refuses, and
+ * the form stores no adapter while a row is unfinished.
  * The emitted adapter is a non-empty jq or `null`, never `''`.
  */
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '../components/primitives';
-import { compileAdapter, defaultRowsForInput, type MappingRow, parseAdapter } from './adapter';
+import type { AdapterCompileResult, MappingRow } from './adapter';
 import { MappingRowEditor } from './adapter-mapping-row';
 import { BindingJqField, type TemplateJqSuggestion } from './BindingJqField';
 import type { BindingSourceSchemas } from './types';
+import { type HeldRows, type MappingRowsHolder, useMappingRows } from './use-mapping-rows';
 
 /** A declared input key the platform sets itself, and what it sets it to. */
 export interface PlatformSetInput {
@@ -59,120 +64,84 @@ export interface AdapterMappingProps {
   readonly suggestions?: readonly TemplateJqSuggestion[];
 }
 
-/**
- * Fit rows to the keys the form maps: a platform-set key is dropped, and a mapped key with
- * no row gets the default row. A row of an undeclared key is kept, for the person to remove.
- */
-function fitRows(
-  held: readonly MappingRow[],
-  mapped: readonly string[],
-  platformKeys: ReadonlySet<string>,
-): MappingRow[] {
-  const kept = held.filter((row) => !platformKeys.has(row.target.trim()));
-  const present = new Set(kept.map((row) => row.target.trim()));
-  return [...kept, ...defaultRowsForInput(mapped.filter((key) => !present.has(key)))];
-}
-
 const NO_PLATFORM_INPUT: readonly PlatformSetInput[] = [];
 
-export function AdapterMapping({
+/** The mapping form over rows of its own, which last as long as it is mounted. */
+export function AdapterMapping(props: AdapterMappingProps): ReactNode {
+  const [held, setHeld] = useState<HeldRows>(null);
+  return <HeldAdapterMapping {...props} holder={{ held, onHold: setHeld }} />;
+}
+
+/** The mapping form over rows its host holds, so they outlast the form. */
+export function HeldAdapterMapping({
   declaredInput,
   platformInput = NO_PLATFORM_INPUT,
   value,
   onChange,
   sources,
   suggestions,
-}: AdapterMappingProps): ReactNode {
+  holder,
+}: AdapterMappingProps & { readonly holder: MappingRowsHolder }): ReactNode {
   const canMap = declaredInput.length > 0;
   const platformKeys = new Set(platformInput.map((entry) => entry.key));
   const mapped = declaredInput.filter((key) => !platformKeys.has(key));
-  const parseStored = (jq: string): MappingRow[] | null => {
-    const parsed = jq.trim() === '' ? null : parseAdapter(jq);
-    return parsed === null ? null : fitRows(parsed, mapped, platformKeys);
-  };
-  // Rebuild the form from STORED data: a stored adapter that parses back to rows reopens
-  // as the mapping form; anything else opens in the raw-jq escape hatch. With no declared
-  // input the update needs no adapter, so it opens on the run-input passthrough (a
-  // stored jq still reopens the escape hatch).
-  const recovered = parseStored(value);
+  const { rows, compiled, unreadable, change, store } = useMappingRows({
+    mapped,
+    platformKeys,
+    value,
+    holder,
+    onChange,
+  });
+  // Rows open as the form, a jq the form cannot represent in the raw-jq escape hatch. With
+  // no declared input the update needs no adapter, so it opens on the run-input passthrough.
   const [chosenMode, setMode] = useState<'fields' | 'jq'>(() =>
-    value.trim() === '' || (canMap && recovered !== null) ? 'fields' : 'jq',
+    value.trim() === '' || (canMap && !unreadable) ? 'fields' : 'jq',
   );
   // A stored adapter of an update that declares no input shows as the jq it is.
   const mode = !canMap && value.trim() !== '' ? 'jq' : chosenMode;
-  const [heldRows, setRows] = useState<readonly MappingRow[]>(() => recovered ?? []);
-  const rows = fitRows(heldRows, mapped, platformKeys);
-  const compiled = compileAdapter(rows);
   // Set when a toggle to fields mode finds a jq the row form cannot represent: the
   // note explains why the view stayed on the raw jq (see `toFields`).
   const [unmappable, setUnmappable] = useState(false);
 
-  const emit = (nextRows: readonly MappingRow[]): void => {
-    // WYSIWYG: store exactly what the form shows. A compile failure has no valid adapter,
-    // so emit `null` (no adapter) — never the empty string the platform's save refuses.
-    const compiled = compileAdapter(nextRows);
-    onChange(compiled.ok ? compiled.jq : null);
-  };
+  // The jq was edited in the raw box since the rows were last stored, so it stands as written.
+  const [jqEdited, setJqEdited] = useState(false);
 
-  // WYSIWYG: the form shows a default — the compiled mapped rows when mappable, else the
-  // run-input passthrough — or a stored adapter fitted to the mapped keys, so store what it
-  // shows AT ONCE, on mount and when the mapped keys change. An operator who accepts the
-  // shown default must not leave an empty adapter the platform's save-time compile check
-  // refuses. A stored adapter the fit leaves whole is kept byte for byte.
+  // The rows are stored AT ONCE, on mount and when the mapped keys change, in either view: an
+  // operator who accepts the shown default must not leave an empty adapter the platform's
+  // save-time compile check refuses. A jq that was edited, or that no rows say, is left alone.
   const mappedKey = [...mapped, '', ...platformKeys].join('\u0000');
   useEffect(() => {
-    if (mode !== 'fields') return;
-    if (value.trim() === '') {
-      if (canMap) emit(rows);
-      else onChange(null);
-      return;
-    }
-    const stored = parseAdapter(value);
-    const asStored = stored === null ? null : compileAdapter(stored);
-    const whole = asStored?.ok === true && compiled.ok && asStored.jq === compiled.jq;
-    if (compiled.ok && !whole) onChange(compiled.jq);
+    if (canMap) {
+      if (!jqEdited && !unreadable) store();
+    } else if (mode === 'fields') onChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mappedKey]);
 
-  // Toggle to the row form by re-deriving rows from the CURRENT stored jq, never from
-  // the rows held since mount (those go stale while the user edits the raw jq, so
-  // compiling them would silently overwrite the authored jq). A non-empty jq the row
-  // form cannot represent keeps the raw view and surfaces a note instead of clobbering
-  // it; a clean round-trip re-emits nothing, so an authored jq is preserved byte-for-byte.
-  // With no declared input there is nothing to map — the toggle returns to the passthrough.
+  // A jq the row form cannot represent keeps the raw view and surfaces a note instead of
+  // clobbering it. With no declared input there is nothing to map — the toggle returns to
+  // the passthrough.
   const toFields = (): void => {
-    if (!canMap) {
-      setMode('fields');
-      setUnmappable(false);
-      onChange(null);
-      return;
-    }
-    const parsed = parseStored(value);
-    if (value.trim() !== '' && parsed === null) {
+    if (canMap && unreadable) {
       setUnmappable(true);
       return;
     }
-    const nextRows = parsed ?? defaultRowsForInput(mapped);
-    setRows(nextRows);
     setMode('fields');
     setUnmappable(false);
-    const compiled = compileAdapter(nextRows);
-    if (compiled.ok && compiled.jq !== value) onChange(compiled.jq);
+    setJqEdited(false);
+    if (canMap) store();
+    else onChange(null);
   };
 
-  // The raw-jq edit path clears a stale unmappable note so a re-mapping attempt sees the
-  // edited jq, and chooses the raw view, so inputs declared later never write the held rows
-  // over the edit. It then forwards the edit — normalizing an empty/whitespace box to `null` (no
-  // adapter) so the empty string is never stored.
+  // An edit of the raw jq clears a stale unmappable note, so a re-mapping attempt sees the
+  // edited jq, chooses the raw view, so inputs declared later never write the rows over the
+  // edit, and lets the held rows go, so the edited jq says the rows. An empty/whitespace box
+  // is no adapter: `null`, never the empty string.
   const onJqChange = (next: string): void => {
     if (unmappable) setUnmappable(false);
     setMode('jq');
+    setJqEdited(true);
+    holder.onHold(null);
     onChange(next.trim() === '' ? null : next);
-  };
-
-  const changeRows = (nextRows: readonly MappingRow[]): void => {
-    setRows(nextRows);
-    emit(nextRows);
   };
 
   const [showCompiled, setShowCompiled] = useState(false);
@@ -239,22 +208,23 @@ export function AdapterMapping({
           onToggleCompiled={() => {
             setShowCompiled((open) => !open);
           }}
-          onRowsChange={changeRows}
+          onRowChange={change}
         />
       ) : (
         <BindingJqField
           label="Adapter"
           description={
             <>
-              Maps the run&apos;s output into what this update expects as{' '}
-              <code className="tai-mono">.input</code>.
+              Maps the tool&apos;s output into what this update expects.{' '}
+              <code className="tai-mono">.</code> is the tool&apos;s output,{' '}
+              <code className="tai-mono">$input</code> the run&apos;s input.
               {platformInput.map((entry) => ` ${platformInputAdapterHelp(entry)}`)}
             </>
           }
           value={value}
           onChange={onJqChange}
           suggestions={suggestions}
-          placeholder="{ total: .output.total }"
+          placeholder="{ total: .total }"
           error={rawError}
         />
       )}
@@ -310,17 +280,17 @@ function MappingRowsBody({
   compiled,
   showCompiled,
   onToggleCompiled,
-  onRowsChange,
+  onRowChange,
 }: {
   readonly canMap: boolean;
   readonly rows: readonly MappingRow[];
   readonly declaredInput: readonly string[];
   readonly sources?: BindingSourceSchemas;
   readonly suggestions?: readonly TemplateJqSuggestion[];
-  readonly compiled: ReturnType<typeof compileAdapter>;
+  readonly compiled: AdapterCompileResult;
   readonly showCompiled: boolean;
   readonly onToggleCompiled: () => void;
-  readonly onRowsChange: (rows: readonly MappingRow[]) => void;
+  readonly onRowChange: (row: MappingRow, next: MappingRow | null) => void;
 }): ReactNode {
   if (!canMap) {
     return (
@@ -334,20 +304,20 @@ function MappingRowsBody({
   }
   return (
     <>
-      {rows.map((row, index) => (
+      {rows.map((row) => (
         <MappingRowEditor
           key={row.target}
           row={row}
           sources={sources}
           suggestions={suggestions}
           onChange={(next) => {
-            onRowsChange(rows.map((current, position) => (position === index ? next : current)));
+            onRowChange(row, next);
           }}
           onRemove={
             declaredInput.includes(row.target.trim())
               ? undefined
               : () => {
-                  onRowsChange(rows.filter((_, position) => position !== index));
+                  onRowChange(row, null);
                 }
           }
         />

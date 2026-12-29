@@ -1,26 +1,21 @@
 /**
  * The agents feature's reads beyond the list: one template and its history, the installed
  * kinds and skills, the folders of the caller's stored files, the template defaults, the
- * caller's limits and the sandbox's network ceiling — each one TanStack query under its key,
- * so every screen of the feature shares one fetch.
+ * caller's limits and the sandbox profiles in their reach — each one TanStack query under its
+ * key, so every screen of the feature shares one fetch.
  */
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   agentVersionsQuery,
   myLimitsQuery,
+  sandboxProfilesQuery,
   storedFileIds,
   storedFilesQuery,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 
-import {
-  agentDefaultsKey,
-  agentKindsKey,
-  agentTemplateKey,
-  installedSkillsKey,
-  sandboxKey,
-} from './keys';
+import { agentDefaultsKey, agentKindsKey, agentTemplateKey, installedSkillsKey } from './keys';
 import { storedFolders } from './stored-folders';
 
 export function useAgentTemplate(name: string | null) {
@@ -77,7 +72,7 @@ export function useMyLimits() {
   return useQuery(myLimitsQuery(api));
 }
 
-export function useSandbox() {
+export function useSandboxProfiles() {
   const api = useApi();
-  return useQuery({ queryKey: sandboxKey, queryFn: ({ signal }) => api.getSandbox(signal) });
+  return useQuery(sandboxProfilesQuery(api));
 }

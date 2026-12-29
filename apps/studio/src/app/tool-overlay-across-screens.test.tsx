@@ -31,7 +31,7 @@ const SESSION_KEY = 'tai-studio.apiKey';
 
 const PROJECTION: MeProjection = {
   access_control_enabled: true,
-  user_id: 'u-admin',
+  user_id: 'u-test',
   owner_user_id: null,
   principal: null,
   admin: true,
@@ -54,11 +54,13 @@ const PRESET = {
   input_schema: null,
   input_map: null,
   output_map: null,
+  state_binding: null,
   conflicted: false,
   owner: 'u-test',
   shared_with: null,
   enabled: true,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
 };
@@ -71,7 +73,17 @@ function overlayClient(): Partial<ApiClient> {
   };
   return {
     listTools: vi.fn().mockResolvedValue(['paris_weather']),
-    listToolTags: vi.fn().mockResolvedValue([]),
+    listToolTags: vi.fn().mockResolvedValue([
+      {
+        name: 'paris_weather',
+        owner: PRESET.owner,
+        description: null,
+        tags: [],
+        badges: [],
+        hidden: false,
+        schedulable: false,
+      },
+    ]),
     listPresets: vi.fn().mockResolvedValue([PRESET]),
     listToolMeta: vi.fn(() => Promise.resolve(overlay)),
     upsertToolMeta: vi.fn((toolName: string, patch: ToolMetaPatch) => {

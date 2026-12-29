@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { presetVersionsKey } from './keys';
+import { presetDetailKey } from './keys';
 import { PresetsPage } from './PresetsPage';
 import {
   baseClient,
@@ -254,23 +254,19 @@ describe('PresetsPage — a save the server answers with an error', () => {
   );
 
   it('the binding another writer changed meanwhile is not sent after a refused save', async () => {
-    const [current] = versions;
     const bound = (state: string) => ({
-      ...current,
-      body: {
-        ...current?.body,
-        state_binding: {
-          states: [
-            {
-              state,
-              templates: [],
-              subject_expr: { content: '.subject' },
-              scope_expr: null,
-              input_injections: [],
-              updates: [],
-            },
-          ],
-        },
+      ...detail,
+      state_binding: {
+        states: [
+          {
+            state,
+            templates: [],
+            subject_expr: { content: '.subject' },
+            scope_expr: null,
+            input_injections: [],
+            updates: [],
+          },
+        ],
       },
     });
     const savePresetVersion = vi
@@ -280,14 +276,14 @@ describe('PresetsPage — a save the server answers with an error', () => {
     const { queryClient } = renderWithProviders(<PresetsPage search={{ preset: detail.name }} />, {
       client: baseClient({
         listPresets: vi.fn().mockResolvedValue([detail]),
-        getPreset: vi.fn().mockResolvedValue(detail),
-        listPresetVersions: vi
+        getPreset: vi
           .fn()
           .mockImplementation(() =>
-            Promise.resolve([
+            Promise.resolve(
               bound(savePresetVersion.mock.calls.length === 0 ? 'counters' : 'ledger'),
-            ]),
+            ),
           ),
+        listPresetVersions: vi.fn().mockResolvedValue(versions),
         listStates: vi.fn().mockResolvedValue([{ name: 'counters' }, { name: 'ledger' }]),
         listStateTemplates: vi.fn().mockResolvedValue([]),
         savePresetVersion,
@@ -301,7 +297,7 @@ describe('PresetsPage — a save the server answers with an error', () => {
     await user.click(screen.getByRole('button', { name: 'Save as new version' }));
     await within(screen.getByRole('dialog')).findByText(/the save failed/);
     await waitFor(() => {
-      expect(queryClient.getQueryData(presetVersionsKey(detail.name))).toEqual([bound('ledger')]);
+      expect(queryClient.getQueryData(presetDetailKey(detail.name))).toEqual(bound('ledger'));
     });
 
     await user.type(screen.getByLabelText('Description'), '!');

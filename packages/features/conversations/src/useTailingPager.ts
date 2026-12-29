@@ -11,13 +11,19 @@ import { useEffect, useRef } from 'react';
 import type { FocusHandoff } from './focus';
 import type { LiveRegion } from './live-region';
 import { useStandingNotice } from './live-region';
-import { dedupeBy, withinRefreshWindow } from './paging';
+import { dedupeBy, scanReach, withinRefreshWindow } from './paging';
 import { staleReadMessage } from './read-states';
 
 /** The infinite-query surface the pager reads, narrowed to what it uses. */
 interface TailQuery<Item> {
   readonly data:
-    | { readonly pages: readonly { readonly items: Item[]; readonly truncated: boolean }[] }
+    | {
+        readonly pages: readonly {
+          readonly items: Item[];
+          readonly examined: number;
+          readonly truncated: boolean;
+        }[];
+      }
     | undefined;
   readonly hasNextPage: boolean;
   readonly isFetchNextPageError: boolean;
@@ -40,6 +46,9 @@ export interface TailMessages {
 export interface TailingPager<Item> {
   readonly items: Item[];
   readonly paused: boolean;
+  /** How many candidates the held pages looked at. */
+  readonly examined: number;
+  /** The last page held stopped short of the end. */
   readonly truncated: boolean;
   readonly count: number;
   readonly hasMore: boolean;
@@ -74,8 +83,7 @@ export function useTailingPager<Item>({
   // keeps the newest-first order the door returns.
   const items = reverse ? deduped.reverse() : deduped;
   const paused = !withinRefreshWindow(query.data?.pages.length, maxPages);
-  // Any capped page means the read is partial — surfaced, never a silent cut.
-  const truncated = query.data?.pages.some((page) => page.truncated) ?? false;
+  const { examined, truncated } = scanReach(query.data?.pages);
   const count = items.length;
   const hasMore = query.hasNextPage;
   const pageFailed = query.isFetchNextPageError;
@@ -94,9 +102,11 @@ export function useTailingPager<Item>({
     loadFocus.settle();
   });
 
+  // A read dropped to be read anew holds no page to speak of until its first one is back.
+  const held = query.data !== undefined;
   const wasPaused = useRef(paused);
   useEffect(() => {
-    if (paused === wasPaused.current) return;
+    if (!held || paused === wasPaused.current) return;
     wasPaused.current = paused;
     if (paused) {
       announce(messages.paused);
@@ -104,7 +114,7 @@ export function useTailingPager<Item>({
     }
     announce(messages.resumed(count));
     resumeFocus.settle();
-  }, [paused, count, announce, resumeFocus, messages]);
+  }, [held, paused, count, announce, resumeFocus, messages]);
 
   // Said only in the state the pane actually shows it in: paused wins over stale.
   const staleMessage = !paused && query.isRefetchError ? staleReadMessage(query.error) : undefined;
@@ -116,5 +126,15 @@ export function useTailingPager<Item>({
     void query.fetchNextPage();
   };
 
-  return { items, paused, truncated, count, hasMore, pageFailed, loadingMore, onLoadMore };
+  return {
+    items,
+    paused,
+    examined,
+    truncated,
+    count,
+    hasMore,
+    pageFailed,
+    loadingMore,
+    onLoadMore,
+  };
 }
