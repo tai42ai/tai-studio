@@ -5,10 +5,12 @@
 import type { DisplayBlock, FormPage, FormUpdate } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
+import { ownValue } from '../../guards';
 import { pageElementRuns } from '../../schema-form/page-elements';
 import { schemaWithRangeFloors } from '../../schema-form/range-floor';
 import { SchemaForm } from '../../schema-form/SchemaForm';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from '../../schema-form/types';
+import { isFieldVisible } from '../../schema-form/visibility';
 import { Button } from '../primitives';
 import { AnswerButton } from './answer-button';
 import { DisplayBlocks, ReviewReadback } from './form-display';
@@ -132,11 +134,24 @@ export function SteppedForm({
       <FormStepStatus pages={pages} step={step} label={stepProgressLabel} />
       <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
       <fieldset style={heldFieldsStyle} disabled={submitting || checking}>
-        {pageStretches(currentPage, schema).map((stretch, index) =>
-          stretch.kind === 'fields' ? (
+        {pageStretches(currentPage, schema).map((stretch, index) => {
+          if (stretch.kind === 'display') {
+            return (
+              <DisplayBlocks
+                key={`display-${String(index)}`}
+                blocks={stretch.blocks}
+                reactionDisplay={reactionDisplay}
+              />
+            );
+          }
+          const names = stretch.names.filter(
+            (name) => !isHiddenByController(name, schema, objectValue),
+          );
+          if (names.length === 0) return null;
+          return (
             <SchemaForm
               key={`fields-${String(index)}`}
-              schema={fieldsInputSchema(drawnSchema, stretch.names)}
+              schema={fieldsInputSchema(drawnSchema, names)}
               value={value}
               onChange={(next) => {
                 onChange(next, stretch.names);
@@ -144,14 +159,8 @@ export function SteppedForm({
               errors={errors}
               fieldWording={fieldWording}
             />
-          ) : (
-            <DisplayBlocks
-              key={`display-${String(index)}`}
-              blocks={stretch.blocks}
-              reactionDisplay={reactionDisplay}
-            />
-          ),
-        )}
+          );
+        })}
         {currentPage.kind === 'review' ? (
           <ReviewReadback schema={schema} value={objectValue} fieldWording={fieldWording} />
         ) : null}
@@ -205,6 +214,26 @@ function pageStretches(page: FormPage, schema: JsonSchema): PageStretch[] {
     }
   }
   return stretches;
+}
+
+/**
+ * Whether the field `name` of the form is hidden with the field its condition names. A
+ * schema narrowed to a few fields cannot tell, so it is asked of the whole one; a field
+ * whose own condition fails stays with the narrowed form, which hides it itself and still
+ * keeps a date it reads apart from its range.
+ */
+function isHiddenByController(
+  name: string,
+  schema: JsonSchema,
+  value: Record<string, unknown>,
+): boolean {
+  const properties = schema.properties ?? {};
+  const controller = ownValue(properties, name)?.visibleWhen?.field;
+  return (
+    controller !== undefined &&
+    !isFieldVisible(name, properties, value) &&
+    !isFieldVisible(controller, properties, value)
+  );
 }
 
 /**

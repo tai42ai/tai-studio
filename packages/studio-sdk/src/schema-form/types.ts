@@ -144,7 +144,8 @@ export interface JsonSchema {
 /**
  * A field-visibility predicate ({@link JsonSchema.visibleWhen}): the field is visible
  * only when the referenced sibling `field` satisfies exactly one operator — `equals` a
- * value, `in` a list of values, or `notEmpty` (a non-blank scalar / a non-empty array).
+ * value, `in` a list of values, or `notEmpty` (answered, and not an empty string, list or
+ * object). Values compare as JSON: a boolean equals only a boolean.
  * A malformed predicate (none or several operators) degrades to VISIBLE: the send-time
  * server validation rejects a malformed predicate loudly, so one never reaches a well-
  * formed render, and showing a field is the safe non-hiding default.

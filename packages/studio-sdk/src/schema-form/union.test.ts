@@ -477,6 +477,18 @@ describe('activeVariantIndex', () => {
       expect(picked({ how: 'mail', box: {} }, [plain, boxed])).toBe(plain);
     });
 
+    it('does not count as missing a field hidden with the field that shows it', () => {
+      const by = (field: string, equals: string): JsonSchema => ({
+        ...TEXT,
+        visibleWhen: { field, equals },
+      });
+      const deep = object({ how: TEXT, via: by('how', 'mail'), box: by('via', 'x') }, ['box']);
+      const flat = object({ how: TEXT, via: TEXT, number: TEXT }, ['number']);
+
+      expect(picked({ how: 'visit', via: 'x' }, [flat, deep])).toBe(deep);
+      expect(picked({ how: 'mail', via: 'x' }, [flat, deep])).toBe(flat);
+    });
+
     it('counts a required field no property declares', () => {
       const undeclared = object({ how: TEXT }, ['number']);
       const complete = object({ how: TEXT }, []);

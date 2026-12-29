@@ -56,7 +56,7 @@ function isObjectUnfilled(
     const fields = shapes
       .map((shape) => ownValue(shape, name))
       .filter((field) => field !== undefined);
-    if (fields.some((field) => !isFieldVisible(field, value))) return true;
+    if (shapes.some((shape) => !isFieldVisible(name, shape ?? {}, value))) return true;
     if (fields.length > 0) return isUnfilledBy(held, fields, reading);
     return !reading.keyFills && isUnfilledBy(held, entries, reading);
   });

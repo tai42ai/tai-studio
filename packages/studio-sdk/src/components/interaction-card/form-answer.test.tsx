@@ -808,7 +808,7 @@ describe('Form answer — reactions, conditionals, dates, bounds', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Submit' }));
     expect(await screen.findByText('too short')).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Submit' });
+    const submit = await screen.findByRole('button', { name: 'Submit' });
     expect(submit).toHaveFocus();
     expect(submit).not.toHaveAttribute('aria-disabled');
   });
@@ -2614,7 +2614,9 @@ describe('Form answer — its fields while a press runs', () => {
 
       reactions[0].resolve(refusal);
       expect(await screen.findByText('the note is not allowed')).toBeInTheDocument();
-      expect(note).toBeEnabled();
+      await waitFor(() => {
+        expect(note).toBeEnabled();
+      });
 
       await user.type(note, 'z');
       await user.click(submit);
@@ -2647,7 +2649,9 @@ describe('Form answer — its fields while a press runs', () => {
     expect(note).toBeDisabled();
     reaction.resolve(refusal);
     expect(await screen.findByText('the note is not allowed')).toBeInTheDocument();
-    expect(note).toBeEnabled();
+    await waitFor(() => {
+      expect(note).toBeEnabled();
+    });
   });
 
   it.each([

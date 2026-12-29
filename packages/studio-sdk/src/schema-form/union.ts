@@ -153,8 +153,7 @@ function readFit(value: unknown, schema: JsonSchema, choice: Choice): Fit {
   if (Array.isArray(value)) {
     value.forEach((entry, at) => fits.push(childFit(entrySchema(node, at), entry, choice)));
   } else if (isRecord(value)) {
-    const isShown = (name: string): boolean =>
-      isFieldVisible(ownValue(node.properties, name) ?? {}, value);
+    const isShown = (name: string): boolean => isFieldVisible(name, node.properties ?? {}, value);
     const missing = (node.required ?? []).filter(
       (name) => !Object.hasOwn(value, name) && isShown(name),
     ).length;

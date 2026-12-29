@@ -272,7 +272,7 @@ function validateObject(
     // it is not required and not validated, whatever value is left on it. Evaluated on
     // the current values, so a field that was hidden by the predicate is skipped even if
     // it still carries a stale value.
-    if (!isFieldVisible(propSchema, value)) continue;
+    if (!isFieldVisible(name, model.shape, value)) continue;
     const childPath = joinPath(path, name);
     const childValue = ownValue(value, name);
     const inside = childCtx(ctx, path, name);
@@ -348,7 +348,7 @@ function validateDateRanges(
 ): void {
   const propMap = new Map(model.properties);
   for (const [name, propSchema] of model.properties) {
-    if (!isFieldVisible(propSchema, value)) continue;
+    if (!isFieldVisible(name, model.shape, value)) continue;
     const resolved = resolveRef(propSchema, ctx.root);
     const start = rangeStartOf(resolved, propMap, value, ctx.root);
     if (start === undefined) continue;
