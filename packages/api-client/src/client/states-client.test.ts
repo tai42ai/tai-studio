@@ -11,11 +11,11 @@
  * per_kind, consumers}`; the paged reads key on `subjects` / `matches`; a fold returns
  * a report; attach/patch/detach return acknowledgements; prune returns per-state counts.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { type ApiConfig, ApiSchemaError } from '../index';
 import * as schemas from '../schemas';
-import { createApiClient, type StateTemplateBody } from './index';
+import { type ApiClient, createApiClient, type StateTemplateBody } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -360,6 +360,11 @@ describe('states client transport', () => {
     });
     expect(captured[0]?.method).toBe('PATCH');
     expect(out.updated).toBe(true);
+  });
+
+  it('patchStateAttachment() takes the fields the platform changes, not where the template sits', () => {
+    type UpdateBody = Parameters<ApiClient['patchStateAttachment']>[2];
+    expectTypeOf<keyof UpdateBody>().toEqualTypeOf<'declarations' | 'options'>();
   });
 
   it('detachStateTemplate() DELETEs the attachment and parses the acknowledgement', async () => {

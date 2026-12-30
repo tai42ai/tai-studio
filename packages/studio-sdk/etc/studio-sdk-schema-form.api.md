@@ -76,6 +76,7 @@ export interface ExpressionFieldProps {
     readonly multiline?: boolean;
     // (undocumented)
     readonly onChange: (value: string) => void;
+    readonly readOnly?: boolean;
     // (undocumented)
     readonly shape?: ExpressionInputShape;
     // (undocumented)

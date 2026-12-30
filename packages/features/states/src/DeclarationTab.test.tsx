@@ -78,6 +78,16 @@ describe('DeclareStateDialog', () => {
     expect(screen.getByLabelText('Retention (days)')).toBeEnabled();
   });
 
+  it('says what a blank retention does', async () => {
+    renderWithProviders(
+      <DeclareStateDialog onFailed={vi.fn()} onClose={vi.fn()} onCreated={vi.fn()} />,
+      { client: withStorage({}), projection: fullProjection() },
+    );
+    expect(await screen.findByLabelText('Retention (days)')).toHaveAccessibleDescription(
+      "Records older than this are pruned. Blank uses the deployment's default retention; with no default, records are kept forever.",
+    );
+  });
+
   it('PUTs a new state and reports the created name', async () => {
     const user = userEvent.setup({ delay: null });
     const putState = vi.fn().mockResolvedValue(saved());
@@ -467,7 +477,7 @@ describe('DeclarationTab', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
-  it('says so where the declaration has no base schema and keeps its records', async () => {
+  it('says so where the declaration has no base schema and no retention of its own', async () => {
     const state = detail({ schema: {}, retention_days: null });
     renderWithProviders(<DeclarationTab state={state} writeEnds={unheldLineEnds} />, {
       client: withStorage({ getStateStats: vi.fn().mockResolvedValue({ records: 0 }) }),
@@ -475,7 +485,7 @@ describe('DeclarationTab', () => {
     });
     expect(await screen.findByRole('group', { name: 'Base schema' })).toHaveTextContent('—');
     expect(screen.getByRole('group', { name: 'Retention' })).toHaveTextContent(
-      'Records are kept forever.',
+      "The deployment's default retention; with no default, records are kept forever.",
     );
   });
 

@@ -9,7 +9,9 @@
  * no step content: the caller renders the current step's body.
  *
  * At the narrow breakpoint the list collapses to one line, "Step 2 of 3: Pick
- * tools", with the other steps visually hidden (still in the list).
+ * tools", with the other steps visually hidden (still in the list). The line is
+ * the step the list stands on: the current one, else the failed one, else the
+ * first not started, else the last.
  */
 import type { ReactNode } from 'react';
 
@@ -65,8 +67,20 @@ function Marker({ status, index }: { status: StepperStatus; index: number }): Re
   );
 }
 
+/**
+ * The index of the step the list stands on: the current one, else the failed one,
+ * else the first not started, else (all done) the last.
+ */
+function standingIndex(steps: readonly StepperStep[]): number {
+  for (const status of ['current', 'error', 'upcoming'] as const) {
+    const index = steps.findIndex((step) => step.status === status);
+    if (index !== -1) return index;
+  }
+  return steps.length - 1;
+}
+
 export function Stepper({ steps, 'aria-label': label, onStepSelect }: StepperProps): ReactNode {
-  const currentIndex = steps.findIndex((step) => step.status === 'current');
+  const standing = standingIndex(steps);
   return (
     <nav aria-label={label}>
       <ol className="tai-stepper">
@@ -75,7 +89,7 @@ export function Stepper({ steps, 'aria-label': label, onStepSelect }: StepperPro
             <>
               <Marker status={step.status} index={index} />
               <span className="tai-stepper-label">
-                {currentIndex === index ? (
+                {standing === index ? (
                   <span className="tai-stepper-position">{`Step ${String(index + 1)} of ${String(steps.length)}: `}</span>
                 ) : null}
                 {step.label}
@@ -86,7 +100,11 @@ export function Stepper({ steps, 'aria-label': label, onStepSelect }: StepperPro
           return (
             <li
               key={step.id}
-              className={STEP_CLASS[step.status]}
+              className={
+                standing === index
+                  ? `${STEP_CLASS[step.status]} tai-stepper-step-standing`
+                  : STEP_CLASS[step.status]
+              }
               aria-current={step.status === 'current' ? 'step' : undefined}
             >
               {step.status === 'done' && onStepSelect !== undefined ? (

@@ -453,6 +453,7 @@ export function BindingJqField(input: BindingJqFieldProps): ReactNode;
 export interface BindingJqFieldProps {
     // (undocumented)
     readonly description?: ReactNode;
+    readonly disabled?: boolean;
     // (undocumented)
     readonly error?: string;
     readonly hideLabel?: boolean;
@@ -1516,6 +1517,7 @@ export interface ExpressionFieldProps {
     readonly multiline?: boolean;
     // (undocumented)
     readonly onChange: (value: string) => void;
+    readonly readOnly?: boolean;
     // (undocumented)
     readonly shape?: ExpressionInputShape;
     // (undocumented)
