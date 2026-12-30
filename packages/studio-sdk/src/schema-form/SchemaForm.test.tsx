@@ -2578,3 +2578,294 @@ describe('SchemaForm — an optional group with a fixed value', () => {
     expect(validateAgainstSchema(schema, JSON.parse(emitted()))).toEqual({});
   });
 });
+
+describe('SchemaForm — a value that may be left unset', () => {
+  /** An object of one field, `x`, that takes `shape` or `null`. */
+  const orNull = (shape: JsonSchema, required: readonly string[] = []): JsonSchema => ({
+    type: 'object',
+    properties: { x: { anyOf: [shape, { type: 'null' }], title: 'Field', default: null } },
+    required,
+  });
+  const names = (role: string): (string | null)[] =>
+    screen
+      .getAllByRole(role)
+      .map((control) => control.closest('label')?.textContent ?? control.textContent);
+  const BOOLEAN: JsonSchema = { type: 'boolean' };
+  const COLOURS: JsonSchema = {
+    type: 'array',
+    items: { type: 'string', enum: ['red', 'green', 'blue'] },
+  };
+  const TEXTS: JsonSchema = { type: 'array', items: { type: 'string' } };
+  const TEXT_MAP: JsonSchema = { type: 'object', additionalProperties: { type: 'string' } };
+  /** A group whose required `kind` is fixed, beside a number. */
+  const GROUP: JsonSchema = {
+    type: 'object',
+    properties: { kind: { const: 'box' }, size: { type: 'integer', title: 'Size' } },
+    required: ['kind', 'size'],
+  };
+  const TEXT_OR_LIST: readonly JsonSchema[] = [{ type: 'string' }, TEXTS];
+
+  it.each([
+    ['absent', {}],
+    ['null', { x: null }],
+  ])('draws a yes/no as Not set, Yes and No, Not set marked while %s', (_state, initial) => {
+    render(<Harness schema={orNull(BOOLEAN)} initial={initial} />);
+
+    const group = screen.getByRole('group', { name: 'Field' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(3);
+    expect(names('radio')).toEqual(['Not set', 'Yes', 'No']);
+    expect(screen.getByRole('radio', { name: 'Not set' })).toBeChecked();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('sets a yes/no and unsets it from the keyboard', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={orNull(BOOLEAN)} initial={{}} />);
+
+    await user.tab();
+    expect(screen.getByRole('radio', { name: 'Not set' })).toHaveFocus();
+    // The group checks the option its arrow moves to while the key is still down.
+    await user.keyboard('{ArrowUp>}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'No' })).toBeChecked());
+    await user.keyboard('{/ArrowUp}');
+    expect(emitted()).toBe('{"x":false}');
+
+    await user.keyboard('{ArrowDown>}');
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Not set' })).toBeChecked());
+    await user.keyboard('{/ArrowDown}');
+    expect(emitted()).toBe('{}');
+  });
+
+  it("draws a yes/no's own words after Not set", () => {
+    render(
+      <FormReadyHost>
+        <SchemaForm
+          schema={orNull(BOOLEAN)}
+          value={{ x: true }}
+          onChange={vi.fn()}
+          fieldWording={{ x: { trueLabel: 'Keep', falseLabel: 'Drop' } }}
+        />
+      </FormReadyHost>,
+    );
+    expect(names('radio')).toEqual(['Not set', 'Keep', 'Drop']);
+    expect(screen.getByRole('radio', { name: 'Keep' })).toBeChecked();
+  });
+
+  it.each([
+    ['a required yes/no', { type: 'object', properties: { x: BOOLEAN }, required: ['x'] }],
+    ['a required yes/no that takes null', orNull(BOOLEAN, ['x'])],
+    ['an optional yes/no that takes no null', { type: 'object', properties: { x: BOOLEAN } }],
+  ] satisfies [string, JsonSchema][])('keeps the checkbox of %s', (_name, schema) => {
+    render(<Harness schema={schema} initial={{}} />);
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
+    expect(screen.queryByText('Not set')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['radios', undefined],
+    ['chips', 'chips'],
+  ] as const)('returns a choice drawn as %s to Not set', async (_name, control) => {
+    const user = userEvent.setup();
+    render(<Harness schema={orNull({ enum: ['first', 'last'], control })} initial={{ x: null }} />);
+    expect(names('radio')).toEqual(['Not set', 'first', 'last']);
+    expect(screen.getByRole('radio', { name: 'Not set' })).toBeChecked();
+
+    await user.click(screen.getByRole('radio', { name: 'last' }));
+    expect(emitted()).toBe('{"x":"last"}');
+    expect(screen.getByRole('radio', { name: 'Not set' })).not.toBeChecked();
+
+    await user.click(screen.getByRole('radio', { name: 'Not set' }));
+    expect(emitted()).toBe('{}');
+  });
+
+  it('returns a choice drawn as a select to Not set', async () => {
+    const user = userEvent.setup();
+    const schema = orNull({ enum: ['a', 'b', 'c', 'd', 'e', 'f'] });
+    render(<Harness schema={schema} initial={{ x: 'b' }} />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Field' }));
+    expect(names('option')).toEqual(['Not set', 'a', 'b', 'c', 'd', 'e', 'f']);
+    await user.click(screen.getByRole('option', { name: 'Not set' }));
+
+    expect(emitted()).toBe('{}');
+    expect(screen.getByRole('combobox', { name: 'Field' })).toHaveTextContent('Not set');
+  });
+
+  it('marks a null the choice itself lists, and Not set while the choice is absent', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        x: { oneOf: [{ const: 'a' }, { const: null, title: 'Nothing' }], title: 'Field' },
+      },
+    };
+    render(<Harness schema={schema} initial={{}} />);
+    expect(screen.getByRole('radio', { name: 'Not set' })).toBeChecked();
+
+    await user.click(screen.getByRole('radio', { name: 'Nothing' }));
+    expect(emitted()).toBe('{"x":null}');
+    expect(screen.getByRole('radio', { name: 'Nothing' })).toBeChecked();
+  });
+
+  it.each([
+    ['checkboxes', undefined, 'checkbox', 'aria-checked'],
+    ['chips', 'chips', 'button', 'aria-pressed'],
+  ] as const)(
+    'tells an empty multi-choice drawn as %s from one not set',
+    async (_name, control, role, mark) => {
+      const user = userEvent.setup();
+      render(<Harness schema={orNull({ ...COLOURS, control })} initial={{ x: null }} />);
+      const option = (name: string): HTMLElement => screen.getByRole(role, { name });
+      expect(names(role)).toEqual(['Not set', 'red', 'green', 'blue']);
+      expect(option('Not set')).toHaveAttribute(mark, 'true');
+
+      await user.click(option('green'));
+      expect(emitted()).toBe('{"x":["green"]}');
+      expect(option('Not set')).toHaveAttribute(mark, 'false');
+
+      await user.click(option('green'));
+      expect(emitted()).toBe('{"x":[]}');
+      expect(option('Not set')).toHaveAttribute(mark, 'false');
+
+      await user.click(option('Not set'));
+      expect(emitted()).toBe('{}');
+      expect(option('Not set')).toHaveAttribute(mark, 'true');
+
+      await user.click(option('Not set'));
+      expect(emitted()).toBe('{"x":[]}');
+    },
+  );
+
+  it('tells an empty list from one not set', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={orNull(TEXTS)} initial={{}} />);
+    const notSet = screen.getByRole('checkbox', { name: 'Not set' });
+    expect(notSet).toBeChecked();
+    expect(screen.queryByText('No items')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(emitted()).toBe('{"x":[""]}');
+    expect(notSet).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Item 1' }));
+    expect(emitted()).toBe('{"x":[]}');
+    expect(screen.getByText('No items')).toBeInTheDocument();
+    expect(notSet).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Add item' }));
+    await user.click(notSet);
+    expect(emitted()).toBe('{}');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('No items')).not.toBeInTheDocument();
+  });
+
+  it('tells an empty map from one not set', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={orNull(TEXT_MAP)} initial={{ x: null }} />);
+    const notSet = screen.getByRole('checkbox', { name: 'Not set' });
+    expect(notSet).toBeChecked();
+    expect(screen.queryByText('No entries')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    await user.type(screen.getByRole('textbox', { name: 'Key 1' }), 'a');
+    expect(emitted()).toBe('{"x":{"a":""}}');
+    expect(notSet).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Remove entry 1' }));
+    expect(emitted()).toBe('{"x":{}}');
+    expect(screen.getByText('No entries')).toBeInTheDocument();
+    expect(notSet).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    await user.click(notSet);
+    expect(emitted()).toBe('{}');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('No entries')).not.toBeInTheDocument();
+
+    await user.click(notSet);
+    expect(emitted()).toBe('{"x":{}}');
+    expect(screen.getByText('No entries')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['absent', {}],
+    ['null', { x: null }],
+  ])(
+    'draws the fields of a group that is %s under Not set, and returns to it',
+    async (_state, initial) => {
+      const user = userEvent.setup();
+      const schema = orNull(GROUP);
+      render(<Harness schema={schema} initial={initial} />);
+      const group = within(screen.getByRole('group', { name: 'Field' }));
+      const notSet = group.getByRole('checkbox', { name: 'Not set' });
+      const size = group.getByRole('spinbutton', { name: 'Size' });
+      expect(notSet).toBeChecked();
+
+      await user.type(size, '3');
+      expect(emitted()).toBe('{"x":{"kind":"box","size":3}}');
+      expect(notSet).not.toBeChecked();
+
+      await user.clear(size);
+      expect(emitted()).toBe('{"x":{"kind":"box"}}');
+      expect(notSet).not.toBeChecked();
+      expect(validateAgainstSchema(schema, { x: { kind: 'box' } })).not.toEqual({});
+
+      await user.click(notSet);
+      expect(emitted()).toBe('{}');
+      expect(notSet).toBeChecked();
+      expect(size).toBeInTheDocument();
+      expect(validateAgainstSchema(schema, {})).toEqual({});
+    },
+  );
+
+  it('sets a group with its fixed values once Not set is unticked', async () => {
+    const user = userEvent.setup();
+    render(<Harness schema={orNull(GROUP)} initial={{}} />);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Not set' }));
+    expect(emitted()).toBe('{"x":{"kind":"box"}}');
+  });
+
+  it('offers no Not set for a group at the root of the form', () => {
+    render(<Harness schema={{ anyOf: [GROUP, { type: 'null' }] }} initial={undefined} />);
+    expect(screen.getByRole('spinbutton', { name: 'Size' })).toBeInTheDocument();
+    expect(screen.queryByText('Not set')).not.toBeInTheDocument();
+  });
+
+  it('returns a value of several kinds to Not set', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: { x: { anyOf: [...TEXT_OR_LIST, { type: 'null' }], title: 'Field' } },
+    };
+    render(<Harness schema={schema} initial={{ x: null }} />);
+    const picker = screen.getByRole('combobox', { name: 'Variant' });
+    expect(picker).toHaveTextContent('Not set');
+
+    await user.click(picker);
+    expect(names('option')).toEqual(['Not set', 'Text', 'List of text']);
+    await user.click(screen.getByRole('option', { name: 'List of text' }));
+    expect(emitted()).toBe('{"x":[]}');
+
+    await user.click(picker);
+    await user.click(screen.getByRole('option', { name: 'Not set' }));
+    expect(emitted()).toBe('{}');
+    expect(picker).toHaveTextContent('Not set');
+    expect(screen.queryByRole('button', { name: 'Add item' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a choice', { enum: ['first', 'last'] }],
+    ['a multi-choice', COLOURS],
+    ['a list', TEXTS],
+    ['a map', TEXT_MAP],
+    ['a group', GROUP],
+    ['a value of several kinds', { anyOf: TEXT_OR_LIST }],
+  ] satisfies [string, JsonSchema][])(
+    'offers no Not set for %s that is required',
+    (_name, shape) => {
+      render(<Harness schema={orNull(shape, ['x'])} initial={{}} />);
+      expect(screen.queryByText('Not set')).not.toBeInTheDocument();
+    },
+  );
+});

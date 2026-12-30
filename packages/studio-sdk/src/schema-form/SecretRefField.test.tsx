@@ -189,6 +189,7 @@ describe('SecretRefField', () => {
           description={undefined}
           error={undefined}
           values={valueSchema}
+          mayBeUnset={false}
           root={root}
           value={{ Authorization: '!ENV ${OPENAI_API_KEY}' }}
           onChange={(next) => {

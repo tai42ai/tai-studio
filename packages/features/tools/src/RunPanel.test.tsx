@@ -142,6 +142,67 @@ describe('AutoFormRunPanel — validation + run', () => {
     expect(screen.getByText('"name" is required')).toBeInTheDocument();
   });
 
+  it('runs with an argument set to No, then without it once it is Not set again', async () => {
+    const user = userEvent.setup();
+    const runTool = vi.fn().mockResolvedValue({ kind: 'result', result: 'done' });
+    const client: StubApiClient = { runTool, listToolRuns: vi.fn().mockResolvedValue([]) };
+    const schema = {
+      type: 'object',
+      properties: { loud: { anyOf: [{ type: 'boolean' }, { type: 'null' }], title: 'Loud' } },
+    } as const;
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={schema} />, {
+      client,
+      projection: fullProjection(),
+    });
+    const run = await findEnabled('Run');
+    const loud = within(screen.getByRole('group', { name: 'Loud' }));
+    expect(loud.getByRole('radio', { name: 'Not set' })).toBeChecked();
+
+    await user.click(loud.getByRole('radio', { name: 'No' }));
+    await user.click(run);
+    expect(runTool).toHaveBeenLastCalledWith(
+      { tool: 'echo', kwargs: { loud: false } },
+      expect.any(AbortSignal),
+    );
+
+    await waitFor(() => expect(run).toBeEnabled());
+    await user.click(loud.getByRole('radio', { name: 'Not set' }));
+    await user.click(run);
+    expect(runTool).toHaveBeenLastCalledWith({ tool: 'echo', kwargs: {} }, expect.any(AbortSignal));
+  });
+
+  it('refuses a group cleared of its required field, and runs without the group once it is Not set', async () => {
+    const user = userEvent.setup();
+    const runTool = vi.fn().mockResolvedValue({ kind: 'result', result: 'done' });
+    const client: StubApiClient = { runTool, listToolRuns: vi.fn().mockResolvedValue([]) };
+    const box = {
+      type: 'object',
+      properties: { size: { type: 'integer', title: 'Size' } },
+      required: ['size'],
+    } as const;
+    const schema = {
+      type: 'object',
+      properties: { box: { anyOf: [box, { type: 'null' }], title: 'Box', default: null } },
+    } as const;
+    renderWithProviders(<AutoFormRunPanel toolName="echo" schema={schema} />, {
+      client,
+      projection: fullProjection(),
+    });
+    const run = await findEnabled('Run');
+    const group = within(screen.getByRole('group', { name: 'Box' }));
+    const size = group.getByRole('spinbutton', { name: 'Size' });
+
+    await user.type(size, '3');
+    await user.clear(size);
+    await user.click(run);
+    expect(runTool).not.toHaveBeenCalled();
+    expect(size).toBeInvalid();
+
+    await user.click(group.getByRole('checkbox', { name: 'Not set' }));
+    await user.click(run);
+    expect(runTool).toHaveBeenCalledWith({ tool: 'echo', kwargs: {} }, expect.any(AbortSignal));
+  });
+
   it('runs the tool and renders an object result in the JSON tree', async () => {
     const user = userEvent.setup();
     const runTool = vi.fn().mockResolvedValue({ kind: 'result', result: { greeting: 'hello' } });

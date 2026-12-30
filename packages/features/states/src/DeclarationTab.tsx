@@ -168,7 +168,7 @@ function SubjectSection({
   );
 }
 
-/** The retention field: an optional positive day count; blank keeps records forever. */
+/** The retention field: an optional positive day count; blank uses the deployment's default. */
 function RetentionField({
   value,
   onChange,
@@ -179,7 +179,7 @@ function RetentionField({
   return (
     <Field
       label="Retention (days)"
-      description="Records older than this are pruned. Blank keeps them forever."
+      description="Records older than this are pruned. Blank uses the deployment's default retention; with no default, records are kept forever."
     >
       <NumberInput
         value={value}

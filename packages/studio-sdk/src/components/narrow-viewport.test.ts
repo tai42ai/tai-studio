@@ -698,8 +698,8 @@ describe('narrow-viewport contract', () => {
         'the same clip pattern applied to a grouped jq field label — never painted, so it cannot push anything',
       '.tai-brand-label':
         'the product name, a constant this repo owns and deliberately keeps on one line',
-      '.tai-stepper-step:not(.tai-stepper-step-current)':
-        'the same clip pattern applied below 640 px to every stepper step but the current one — never painted, so it cannot push anything',
+      '.tai-stepper-step:not(.tai-stepper-step-standing)':
+        'the same clip pattern applied below 640 px to every stepper step but the one the list stands on — never painted, so it cannot push anything',
       '.tai-table .tai-chip':
         'a tag chip inside a table stays one token — the cell wraps between chips, never inside one, so a hyphenated tag does not split across two lines; outside a table the chip keeps overflow-wrap: anywhere so it cannot push the document at 320 px',
     };

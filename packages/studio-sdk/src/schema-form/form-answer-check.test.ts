@@ -50,16 +50,65 @@ describe('checkFormAnswer', () => {
     });
   });
 
-  it('takes a list of no item as given where it is told to, a list of blank items not', () => {
+  it('takes what a field that may be left unset holds for given, at any depth', () => {
+    const orNull = (schema: JsonSchema): JsonSchema => ({ anyOf: [schema, { type: 'null' }] });
     const list: JsonSchema = { type: 'array', items: line };
-    const lists = form({ none: list, blank: list, unset: list }, ['none']);
-    const schema = form({ lists }, ['lists']);
-    const value = { lists: { none: [], blank: [''] } };
-    expect(checkFormAnswer(schema, value, { emptyListIsGiven: true })).toEqual({
-      answer: { lists: { none: [] } },
+    const map: JsonSchema = { type: 'object', additionalProperties: line };
+    const none = { list: [], map: {}, group: {}, either: [] };
+    const fieldsOf = form({
+      list: orNull(list),
+      map: orNull(map),
+      group: orNull(form({ n: line })),
+      either: { anyOf: [list, map, { type: 'null' }] },
+    });
+    for (const [schema, value] of [
+      [fieldsOf, none],
+      [form({ home: fieldsOf }), { home: none }],
+      [form({ home: fieldsOf }, ['home']), { home: none }],
+    ] as const) {
+      expect(checkFormAnswer(schema, value)).toEqual({ answer: value, errors: {} });
+    }
+    const required = form({ list: orNull(list) }, ['list']);
+    expect(checkFormAnswer(required, { list: [] }).errors).toEqual({
+      list: '"list" is required',
+    });
+    const typed = form({ text: orNull(line), any: orNull({ type: 'object' }) });
+    expect(checkFormAnswer(typed, { text: '', any: {} })).toEqual({ answer: {}, errors: {} });
+  });
+
+  it('takes a list of no item as given where it may be left unset, a list of blank items not', () => {
+    const list: JsonSchema = { type: ['array', 'null'], items: line };
+    const lists = form({ none: list, blank: list, some: list, unset: list });
+    const value = { none: [], blank: ['', ' '], some: ['', 'a'] };
+    const left = { none: [], some: ['', 'a'] };
+    for (const required of [[], ['lists']]) {
+      expect(checkFormAnswer(form({ lists }, required), { lists: value })).toEqual({
+        answer: { lists: left },
+        errors: {},
+      });
+    }
+    expect(checkFormAnswer(form({ lists }), { lists: { blank: [''] } })).toEqual({
+      answer: {},
       errors: {},
     });
-    expect(checkFormAnswer(schema, value).errors).toEqual({ 'lists.none': '"none" is required' });
+    const group = { type: ['object', 'null'], properties: { blank: list } } as const;
+    const map = { type: ['object', 'null'], additionalProperties: line } as const;
+    const set = { group: { blank: [''] }, map: { b: '' } };
+    expect(checkFormAnswer(form({ group, map }), set)).toEqual({
+      answer: { group: {}, map: { b: '' } },
+      errors: {},
+    });
+  });
+
+  it('demands what a group that is set demands', () => {
+    const home: JsonSchema = { anyOf: [form({ street: line }, ['street']), { type: 'null' }] };
+    expect(checkFormAnswer(form({ home }), { home: {} }).errors).toEqual({
+      'home.street': '"street" is required',
+    });
+    expect(checkFormAnswer(form({ home }), { home: { street: '' } }).errors).toEqual({
+      'home.street': '"street" is required',
+    });
+    expect(checkFormAnswer(form({ home }), {})).toEqual({ answer: {}, errors: {} });
   });
 
   it('reads a required field left empty as missing, a no and a zero as answers', () => {

@@ -2709,10 +2709,10 @@
     color: var(--tai-color-err-text);
   }
 
-  /* <640: the stepper collapses to its current step, "Step 2 of 3: Pick tools";
+  /* <640: the stepper collapses to the step it stands on, "Step 2 of 3: Pick tools";
      the other steps stay in the list for assistive technology. */
   @media (max-width: 639px) {
-    .tai-stepper-step:not(.tai-stepper-step-current) {
+    .tai-stepper-step:not(.tai-stepper-step-standing) {
       position: absolute;
       width: 1px;
       height: 1px;

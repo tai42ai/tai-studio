@@ -51,8 +51,8 @@
     {
       "name": "api:conversations",
       "identity": "caller",
-      "thread": "none",
-      "may_start": [],
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
       "studio_page": "conversations",
       "owner": "tai42_skeleton.routers.conversations.routes"
     },
@@ -83,16 +83,16 @@
     {
       "name": "api:hooks",
       "identity": "caller",
-      "thread": "none",
-      "may_start": [],
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
       "studio_page": null,
       "owner": "tai42_skeleton.routers.hooks"
     },
     {
       "name": "api:interactions",
       "identity": "caller",
-      "thread": "none",
-      "may_start": [],
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
       "studio_page": null,
       "owner": "tai42_skeleton.routers.interactions.family_door"
     },
@@ -132,7 +132,7 @@
       "name": "api:model-call",
       "identity": "caller",
       "thread": "one-shot",
-      "may_start": ["model-call"],
+      "may_start": ["tool-run", "model-call"],
       "studio_page": null,
       "owner": "tai42_skeleton.operations.model_call.operation"
     },
@@ -163,8 +163,8 @@
     {
       "name": "api:principals",
       "identity": "caller",
-      "thread": "none",
-      "may_start": [],
+      "thread": "one-shot",
+      "may_start": ["tool-run"],
       "studio_page": null,
       "owner": "tai42_skeleton.routers.principals"
     },
@@ -196,7 +196,7 @@
       "name": "api:sessions",
       "identity": "caller",
       "thread": "session",
-      "may_start": [],
+      "may_start": ["tool-run"],
       "studio_page": "sessions",
       "owner": "tai42_skeleton.operations.sessions.doors"
     },

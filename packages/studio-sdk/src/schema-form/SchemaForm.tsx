@@ -115,7 +115,8 @@ export interface SchemaFormProps {
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
   /**
    * Optional. What a list the value holds with no item says, at any depth, where that is not
-   * the same as a list not set; omitted, both say `No items`.
+   * the same as a list not set; omitted, both say `No items`. A list that may be left unset
+   * says nothing while it is not set: its "Not set" is marked.
    */
   readonly emptyListWord?: string;
 }

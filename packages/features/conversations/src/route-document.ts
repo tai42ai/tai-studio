@@ -49,14 +49,11 @@ function formType(property: DocumentProperty): JsonSchema {
   return { type: nullable ? [type, 'null'] : type };
 }
 
-/** The numeric bounds, an integer's `exclusiveMinimum` read as its `minimum`. */
+/** The numeric bounds. */
 function numberBounds(schema: DocumentProperty): JsonSchema {
-  const minimum =
-    schema.exclusiveMinimum !== undefined && schema.type === 'integer'
-      ? schema.exclusiveMinimum + 1
-      : schema.minimum;
   return {
-    ...(minimum !== undefined ? { minimum } : {}),
+    ...(schema.minimum !== undefined ? { minimum: schema.minimum } : {}),
+    ...(schema.exclusiveMinimum !== undefined ? { exclusiveMinimum: schema.exclusiveMinimum } : {}),
     ...(schema.maximum !== undefined ? { maximum: schema.maximum } : {}),
   };
 }
@@ -75,7 +72,7 @@ function valueConstraints(schema: DocumentProperty): JsonSchema {
 /**
  * The validation constraints of a document property, in the form the SDK validator reads:
  * an optional (`anyOf` with `null`) property becomes its schema with `null` added to its
- * type, and an integer's `exclusiveMinimum` its `minimum`.
+ * type.
  */
 export function documentConstraints(property: DocumentProperty): JsonSchema {
   const schema = valueSchema(property);

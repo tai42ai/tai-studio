@@ -2,7 +2,8 @@
  * A field of the platform's attachment type: the attach control with no text box, and
  * the typed entry under it. Each file uploads as it is chosen and enters the value as
  * its media id once attached; each typed entry follows the ids as `{url}` or `{file}`.
- * An upload in flight or failed holds the form not ready.
+ * An upload in flight or failed holds the form not ready. One that may be left unset offers
+ * "Not set" first, apart from the empty list.
  */
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
@@ -17,6 +18,7 @@ import { attachedIds, attachmentList, settleUploads, shownUploads } from './atta
 import { FieldGroup } from './field-group';
 import { useFormReadyHold } from './form-readiness';
 import { useNewestValue } from './newest-value';
+import { NotSetCheckbox } from './not-set';
 import { isTypedAttachment, typedAttachmentWords } from './typed-attachment';
 
 /** A value item the field draws as a chip of its own: a media id no upload here made, or a typed entry. */
@@ -60,6 +62,7 @@ export interface AttachmentsFieldProps {
   readonly heading: string;
   readonly description: string | undefined;
   readonly error: string | undefined;
+  readonly mayBeUnset: boolean;
   readonly value: unknown;
   readonly onChange: (value: unknown) => void;
 }
@@ -68,6 +71,7 @@ export function AttachmentsField({
   heading,
   description,
   error,
+  mayBeUnset,
   value,
   onChange,
 }: AttachmentsFieldProps): ReactNode {
@@ -115,6 +119,7 @@ export function AttachmentsField({
 
   return (
     <FieldGroup heading={heading} description={description} error={error} atRoot={false}>
+      {mayBeUnset ? <NotSetCheckbox value={value} empty={[]} onChange={newest.emit} /> : null}
       <div ref={rootRef} className="tai-stack tai-stack-2">
         <AttachmentPicker items={shown} onItemsChange={onItemsChange}>
           {chips.map((chip, position) => (

@@ -21,7 +21,7 @@ const OPEN_EVENT_BLURB =
 const PARKED_VARIABLE: JqVariableDescriptor = {
   name: 'parked',
   blurb:
-    "The run's currently parked interactions on the hook's subject — each with its id, status, to, asked_by, question and answer-format fields.",
+    "The run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone.",
   keys: [],
   sample: [
     {
@@ -83,7 +83,7 @@ export const HOOK_RESUME_EXPR_DECLARATION: JqFieldDeclaration = {
     blurb: OPEN_EVENT_BLURB,
     keys: [],
     returns:
-      'null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these',
+      'null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome',
     variables: [PARKED_VARIABLE],
   },
 };

@@ -15,14 +15,16 @@ import { useApiIfProvided } from '../hooks/useApi';
 import { jsonEqual } from '../json-equal';
 import { ArrayField } from './array-field';
 import { AttachmentsField } from './attachments-field';
-import { classifySchema } from './classify';
+import { classifySchema, offersNotSet } from './classify';
 import { CollapsedObjectField } from './collapsed-object-field';
 import { ExpandedShapesContext } from './context';
+import { requiredFixedValues } from './default-value';
 import { EnumField } from './enum-field';
 import { FieldGroup } from './field-group';
 import type { FieldModel } from './field-model';
 import { JsonField } from './json-field';
 import { MultiSelectField } from './multiselect-field';
+import { NOT_SET_OPTION, NotSetCheckbox, unsetKey } from './not-set';
 import { ObjectFields } from './object-fields';
 import { RecordField } from './record-field';
 import { scalarLabel } from './resolve';
@@ -90,6 +92,7 @@ function FieldNodeImpl(props: FieldNodeProps): ReactNode {
     expanded,
     canUpload,
     nullable: classified.nullable,
+    mayBeUnset: offersNotSet(classified, required),
     heading,
     description,
     error: ownValue(errors, path),
@@ -116,6 +119,8 @@ interface RenderFieldArgs {
   /** Whether an API client is provided for the attach control to upload through. */
   readonly canUpload: boolean;
   readonly nullable: boolean;
+  /** Whether the field offers "Not set". */
+  readonly mayBeUnset: boolean;
   readonly heading: string;
   readonly description: string | undefined;
   readonly error: string | undefined;
@@ -165,6 +170,7 @@ function renderField(args: RenderFieldArgs): ReactNode {
           heading={heading}
           description={description}
           error={error}
+          mayBeUnset={args.mayBeUnset}
           model={model}
           value={value}
           onChange={onChange}
@@ -210,6 +216,7 @@ function renderField(args: RenderFieldArgs): ReactNode {
           heading={heading}
           description={description}
           error={error}
+          mayBeUnset={args.mayBeUnset}
           radio={model.control === 'radio'}
           words={args.words}
           value={value}
@@ -235,6 +242,7 @@ function renderField(args: RenderFieldArgs): ReactNode {
           heading={heading}
           description={description}
           error={error}
+          mayBeUnset={args.mayBeUnset}
           model={model}
           value={value}
           onChange={onChange}
@@ -260,6 +268,7 @@ function renderCompositeField(
             heading={heading}
             description={description}
             error={error}
+            mayBeUnset={args.mayBeUnset}
             value={value}
             onChange={onChange}
           />
@@ -270,6 +279,7 @@ function renderCompositeField(
           heading={heading}
           description={description}
           error={error}
+          mayBeUnset={args.mayBeUnset}
           items={model.items}
           root={root}
           value={value}
@@ -280,7 +290,14 @@ function renderCompositeField(
           words={args.words}
         />
       );
-    case 'object':
+    case 'object': {
+      const notSet = args.mayBeUnset ? (
+        <NotSetCheckbox
+          value={value}
+          empty={requiredFixedValues(model.shape, model.required, root)}
+          onChange={onChange}
+        />
+      ) : null;
       // A definition nested inside itself draws its fields only for a level the
       // value holds; an absent level is one Add button, so the nesting stops at the data.
       if (args.expanded.has(model.shape) && !isRecord(value)) {
@@ -292,12 +309,14 @@ function renderCompositeField(
             definition={args.definition}
             shape={model.shape}
             root={root}
+            notSet={notSet}
             onChange={onChange}
           />
         );
       }
       return (
         <FieldGroup heading={heading} description={description} error={error} atRoot={path === ''}>
+          {notSet}
           <ObjectFields
             properties={model.properties}
             shape={model.shape}
@@ -313,6 +332,7 @@ function renderCompositeField(
           />
         </FieldGroup>
       );
+    }
     case 'record':
       return (
         <RecordField
@@ -321,6 +341,7 @@ function renderCompositeField(
           error={error}
           values={model.values}
           keyExample={model.keyExample}
+          mayBeUnset={args.mayBeUnset}
           root={root}
           value={value}
           onChange={onChange}
@@ -335,6 +356,7 @@ function renderCompositeField(
           heading={heading}
           description={description}
           error={error}
+          mayBeUnset={args.mayBeUnset}
           model={model}
           root={root}
           value={value}
@@ -425,32 +447,38 @@ function NumberField({
   );
 }
 
-/** A boolean field: a checkbox, or with `radio` its two words as a radio group. */
+/**
+ * A boolean field: a checkbox, or with `radio` its two words as a radio group. One that may be
+ * left unset is the radio group with "Not set" first.
+ */
 function BooleanField({
   heading,
   description,
   error,
+  mayBeUnset,
   radio,
   words,
   value,
   onChange,
 }: ScalarFieldChrome & {
+  mayBeUnset: boolean;
   radio: boolean;
   words: FieldWords | undefined;
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
-  if (radio) {
+  if (radio || mayBeUnset) {
     return (
       <Field label={heading} description={description} error={error} group>
         <RadioGroup
           options={[
+            ...(mayBeUnset ? [NOT_SET_OPTION] : []),
             { value: 'true', label: words?.trueLabel ?? BOOLEAN_WORDS[0] },
             { value: 'false', label: words?.falseLabel ?? BOOLEAN_WORDS[1] },
           ]}
-          value={typeof value === 'boolean' ? String(value) : ''}
+          value={typeof value === 'boolean' ? String(value) : unsetKey(mayBeUnset, value)}
           onValueChange={(next) => {
-            onChange(next === 'true');
+            onChange(next === NOT_SET_OPTION.value ? undefined : next === 'true');
           }}
         />
       </Field>

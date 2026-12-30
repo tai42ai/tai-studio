@@ -3,7 +3,8 @@
  * as a checkbox group, one checkbox per option, emitting a `string[]`. Classification
  * lands an array here only when its items carry a choice list, so there is always a definite set of boxes to draw; an array of
  * free strings stays the add/remove `array` field. The design system has no dropdown that
- * takes several choices, so `control: dropdown` keeps the checkbox group.
+ * takes several choices, so `control: dropdown` keeps the checkbox group. One that may be left
+ * unset offers "Not set" first, apart from the empty selection.
  */
 import type { ReactNode } from 'react';
 
@@ -11,6 +12,7 @@ import { Checkbox } from '../components/checkbox';
 import { ChipGroup } from '../components/chip-group';
 import { Field } from '../components/field';
 import type { FieldModel } from './field-model';
+import { isNotSet, NOT_SET_OPTION, NotSetCheckbox } from './not-set';
 import { choiceText } from './resolve';
 
 export function MultiSelectField({
@@ -18,6 +20,7 @@ export function MultiSelectField({
   description,
   error,
   model,
+  mayBeUnset,
   value,
   onChange,
 }: {
@@ -25,6 +28,7 @@ export function MultiSelectField({
   description: string | undefined;
   error: string | undefined;
   model: Extract<FieldModel, { kind: 'multiselect' }>;
+  mayBeUnset: boolean;
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
@@ -44,17 +48,30 @@ export function MultiSelectField({
   // `control: chips` draws the multi-select as a toggle-chip grid in place of the
   // checkbox group. The chips emit the selection in the OPTIONS' declared order.
   if (model.control === 'chips') {
+    const chips = model.options.map((option, index) => ({
+      value: String(index),
+      label: choiceText(option),
+    }));
+    const notSet = mayBeUnset && isNotSet(value);
+    const pressed = chips
+      .map((chip) => chip.value)
+      .filter((_, index) => selected.includes(String(model.options[index]?.value)));
     return (
       <Field label={heading} description={description} error={error} group>
         <ChipGroup
           mode="multi"
-          options={model.options.map((option) => ({
-            value: String(option.value),
-            label: choiceText(option),
-          }))}
-          value={selected}
+          options={mayBeUnset ? [NOT_SET_OPTION, ...chips] : chips}
+          value={notSet ? [NOT_SET_OPTION.value] : pressed}
           onValueChange={(next) => {
-            onChange([...next]);
+            if (!notSet && next.includes(NOT_SET_OPTION.value)) {
+              onChange(undefined);
+              return;
+            }
+            onChange(
+              model.options
+                .filter((_, index) => next.includes(String(index)))
+                .map((option) => String(option.value)),
+            );
           }}
         />
       </Field>
@@ -62,6 +79,7 @@ export function MultiSelectField({
   }
   return (
     <Field label={heading} description={description} error={error} group>
+      {mayBeUnset ? <NotSetCheckbox value={value} empty={[]} onChange={onChange} /> : null}
       {model.options.map((option, index) => {
         const optionValue = String(option.value);
         return (
