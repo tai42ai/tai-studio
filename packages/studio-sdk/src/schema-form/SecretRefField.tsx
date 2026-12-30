@@ -36,8 +36,11 @@ export type SecretRef =
   | { readonly source: 'paste'; readonly secret: string };
 
 export interface SecretRefFieldProps {
-  /** The current value, or `undefined` when nothing has been provided yet. */
-  readonly value: SecretRef | undefined;
+  /**
+   * The current value, or `undefined` when nothing has been provided yet. `plain` is a
+   * value the host holds that is no reference: the field says it is set and masks it.
+   */
+  readonly value: SecretRef | { readonly source: 'plain' } | undefined;
   /** Fired once when a value is provided (a key picked, or a paste committed). */
   readonly onChange: (value: SecretRef) => void;
   /** Env key NAMES the host supplies (e.g. envConfig.secret_keys). Never fetched here. */
@@ -71,6 +74,12 @@ export interface SecretRefFieldProps {
 
 /** A fixed-width mask that never encodes the masked value's length. */
 const MASK = '••••••••';
+
+const REPLACE_LABELS = {
+  key: 'Change reference',
+  paste: 'Replace secret',
+  plain: 'Replace value',
+} as const;
 
 export function SecretRefField({
   value,
@@ -106,7 +115,7 @@ export function SecretRefField({
   // value rather than its object identity, so a host that re-creates an equal
   // `value` object each render never collapses an open reveal.
   const valueSignature =
-    value === undefined ? '' : value.source === 'key' ? `key:${value.key}` : 'paste';
+    value === undefined ? '' : value.source === 'key' ? `key:${value.key}` : value.source;
   useEffect(() => {
     setRevealed(false);
   }, [valueSignature]);
@@ -148,7 +157,7 @@ export function SecretRefField({
           }}
         />
         <Button type="button" variant="secondary" onClick={startEditing}>
-          {value.source === 'key' ? 'Change reference' : 'Replace secret'}
+          {REPLACE_LABELS[value.source]}
         </Button>
       </div>
     );
@@ -282,22 +291,23 @@ function SecretEditorBody({
 
 /**
  * The committed masked chip. A `key` ref names the key, revealable on click; a
- * `paste` secret shows only that a new secret is staged — the plaintext is never
- * a child of this tree.
+ * `paste` secret shows only that a new secret is staged and a `plain` value only that
+ * it is set — neither text is ever a child of this tree.
  */
 function SecretChip({
   value,
   revealed,
   onToggleReveal,
 }: {
-  value: SecretRef;
+  value: NonNullable<SecretRefFieldProps['value']>;
   revealed: boolean;
   onToggleReveal: () => void;
 }): ReactNode {
-  if (value.source === 'paste') {
+  if (value.source !== 'key') {
     return (
       <span className="tai-chip tai-chip-static">
-        New secret <span aria-hidden="true">{MASK}</span>
+        {value.source === 'paste' ? 'New secret' : 'Value set'}{' '}
+        <span aria-hidden="true">{MASK}</span>
       </span>
     );
   }

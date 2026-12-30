@@ -79,6 +79,7 @@ describe('RoutesTable — ownership', () => {
       listConversationRoutes,
       shareRoute,
       listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Share route mine' }));
@@ -93,6 +94,37 @@ describe('RoutesTable — ownership', () => {
     });
   });
 
+  it('reads a route as shared after a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderRoutes({
+      listConversationRoutes: vi.fn(() =>
+        Promise.resolve({
+          items: [makeRoute({ route_name: 'mine', shared_with: landed ? '*' : null })],
+          total: 1,
+          unreadable: 0,
+        }),
+      ),
+      shareRoute: vi.fn(() => {
+        landed = true;
+        return Promise.reject(new ApiError('the gateway timed out', 504));
+      }),
+      listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share route mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(within(await rowOf('mine')).getByText('Shared')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Share route mine' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Share mine' });
+    expect(within(reopened).getByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared route through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareRoute = vi.fn().mockResolvedValue({});
@@ -100,6 +132,7 @@ describe('RoutesTable — ownership', () => {
       listConversationRoutes: listing(makeRoute({ route_name: 'mine', shared_with: '*' })),
       unshareRoute,
       listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Share route mine' }));

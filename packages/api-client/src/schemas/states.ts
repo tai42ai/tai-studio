@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
 import * as served from '../generated/served-schemas';
-import { stateDeclaration, stateTemplateDocument } from './served';
+import { stateTemplateDocument } from './served';
 
 // The state response schemas — list rows and detail, attachments, per-subject records and
 // subjects, stats and consumers. The served DOCUMENT schemas (`stateDeclaration`/
@@ -17,12 +17,11 @@ export type StateSubject = z.infer<typeof stateSubject>;
 export const stateRegime = served.stateRegimeRule;
 
 /**
- * One row of `GET /api/states` — a served declaration (`list_states` dumps every
- * `StateDeclaration`) plus `updated_at` (the row's last-write timestamp, ISO or
- * `null`). The list carries no record count; the `Records` column reads
- * `getStateStats` lazily per row.
+ * One row of `GET /api/states` — a served declaration with `updated_at` (the row's
+ * last-write timestamp, ISO or `null`), whose the state is and whom it is shared with. The
+ * list carries no record count; the `Records` column reads `getStateStats` lazily per row.
  */
-export const stateListItem = stateDeclaration;
+export const stateListItem = openapi.stateView;
 export type StateListItem = z.infer<typeof stateListItem>;
 export const stateList = openapi.stateDeclarationList;
 
@@ -35,15 +34,23 @@ export const stateList = openapi.stateDeclarationList;
 export const heldPendingSave = openapi.heldPendingSave;
 export type HeldPendingSave = z.infer<typeof heldPendingSave>;
 
-/** One template attachment on a state: where the fragment lands + its param/declaration values. */
+/** One template attachment on a state's detail: where the fragment lands + its param/declaration values. */
 export const stateAttachment = openapi.stateAttachmentView;
 export type StateAttachment = z.infer<typeof stateAttachment>;
+
+/**
+ * One row of the attachments read (`GET /api/states/{name}/attachments`, and one alone under
+ * its template): the attachment and, in `attached`, what of its template a binding reads
+ * (`null` where no template stands under the name).
+ */
+export const stateAttachmentRow = openapi.stateAttachmentRow;
+export type StateAttachmentRow = z.infer<typeof stateAttachmentRow>;
 export const stateAttachmentList = openapi.stateAttachmentList;
 
-/** `GET /api/states/{name}` — the declaration (with effective schema + regimes) plus attachments. */
-// Built on the declaration document: the spec publishes the served view's `schema` and
+/** `GET /api/states/{name}` — the list's row (with effective schema + regimes) plus attachments. */
+// Built on the list's row: the spec publishes the served view's `schema` and
 // `regimes` as open objects, the document types them.
-export const stateDetail = stateDeclaration.extend({ attachments: z.array(stateAttachment) });
+export const stateDetail = stateListItem.extend({ attachments: z.array(stateAttachment) });
 export type StateDetail = z.infer<typeof stateDetail>;
 
 /**
@@ -85,23 +92,37 @@ export const stateStats = openapi.stateStats;
 export type StateStats = z.infer<typeof stateStats>;
 
 /**
- * One row of `GET /api/state-templates`. The template document plus the two derived columns
- * the Templates tab shows: `attached_to` (how many states attach it — a delete is refused
- * while > 0) and `shipped_default` (a platform-shipped template). Both are server-derived
+ * One row of `GET /api/state-templates`. The template document, whose the template is and whom
+ * it is shared with, plus the derived columns the Templates tab shows: `attached_to_own` and
+ * `attached_to_others` (how many of the reader's states and of others' attach it),
+ * `delete_refusal` (why the reader's delete of it is refused: it is not theirs, or it is attached;
+ * else `null`) and `shipped_default` (a platform-shipped template). These are server-derived
  * columns; the document fields are verbatim.
  */
 // Built on the template document: the spec publishes a served template's jq programs as open
 // objects, the document types them.
-export const stateTemplateListItem = stateTemplateDocument.extend({
-  attached_to: openapi.stateTemplateCatalogEntry.shape.attached_to,
-  shipped_default: openapi.stateTemplateCatalogEntry.shape.shipped_default,
-});
+export const stateTemplateListItem = stateTemplateDocument.extend(
+  openapi.stateTemplateCatalogEntry.pick({
+    owner: true,
+    owner_display_name: true,
+    enabled: true,
+    transferred_by: true,
+    transferred_at: true,
+    visibility: true,
+    shared_with: true,
+    attached_to_own: true,
+    attached_to_others: true,
+    delete_refusal: true,
+    shipped_default: true,
+  }).shape,
+);
 export type StateTemplateListItem = z.infer<typeof stateTemplateListItem>;
 export const stateTemplateList = z.array(stateTemplateListItem);
 
 /**
  * `GET /api/state-templates/{name}` — one template in the shape the upload takes: the typed
- * template `document` and `jq`, the stored text of its jq file (`null` when it has none).
+ * template `document` and `jq`, the text of its jq file (`null` when it has none): as typed to
+ * the template's owner, the rendered copy the library runs to everyone else.
  */
 export const stateTemplateInstall = z.object({
   document: stateTemplateDocument,
@@ -212,22 +233,10 @@ export type WriteEntry = z.infer<typeof writeEntry>;
 export const writesPage = openapi.writesPage;
 export type WritesPage = z.infer<typeof writesPage>;
 
-/** Where the Studio opens a consumer (mirrors ConsumerLink): a token+search OR plugin path. */
-export const consumerLink = openapi.consumerLink;
-export type ConsumerLink = z.infer<typeof consumerLink>;
-
 /**
- * One thing that binds a state (mirrors ConsumerRow): its `kind` (hook / schedule / preset
- * / a consumer plugin's own kind), `name`, human `detail` and optional `link`.
- * `unavailable` marks a consumer family that cannot be listed on this deployment (e.g.
- * no scheduling backend), surfaced as a muted line — never swallowed. `owned_kind` is the
- * owned kind whose record `name` is; `withheld` marks a count row: it stands for that many
- * consumers of the kind whose records the caller may not open, `detail` saying so.
+ * `GET /api/states/{name}/consumers` — every holder of the state, each a `referenceHolder`; the
+ * holders of a kind the caller may not read are one count holder.
  */
-export const consumerRow = openapi.consumerRow;
-export type ConsumerRow = z.infer<typeof consumerRow>;
-
-/** `GET /api/states/{name}/consumers` — the union of every registered lister's rows. */
 export const stateConsumers = openapi.stateConsumerList;
 export type StateConsumers = z.infer<typeof stateConsumers>;
 

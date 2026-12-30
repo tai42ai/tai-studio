@@ -1,7 +1,6 @@
-/** The tool-list editor for one MCP entry (`include` or `exclude`): removable token
- *  chips, each flagged when the server does not advertise its tool, plus an add row
- *  that picks an advertised tool and, for `include`, stacks extensions into a composed
- *  `tool:ext[:ext]` token. */
+/** The editor of one tool list of an MCP server (`include` or `exclude`): removable chips,
+ *  each flagged when the server does not advertise its tool, plus an add row that picks an
+ *  advertised tool and, where the host composes, stacks extensions onto it. */
 import type { Extension } from '@tai42/api-client';
 import {
   Badge,
@@ -17,13 +16,8 @@ import {
 import type { ReactNode, Ref } from 'react';
 import { useState } from 'react';
 
-import { baseToolOf } from './mcp-config-parse';
 import { type ServerTools, unlistedNote } from './mcp-server-tools';
-import {
-  type McpToolList,
-  unadvertisedTokens,
-  unadvertisedWarning,
-} from './mcp-unadvertised-tools';
+import { type McpToolList, unadvertisedNames, unadvertisedWarning } from './mcp-unadvertised-tools';
 
 const MUTED_TEXT = {
   margin: 0,
@@ -31,20 +25,38 @@ const MUTED_TEXT = {
   color: 'var(--tai-color-text-muted)',
 } as const;
 
-/** The entry token the add row would add: the base tool, with its extension stack on a composer list. */
-function composedToken(base: string | null, exts: readonly string[], composer: boolean): string {
-  if (base === null || base === '') return '';
-  return composer && exts.length > 0 ? [base, ...exts].join(':') : base;
+/** What a list that also stacks extensions onto its tools works with. */
+export interface ToolComposer {
+  /** The extension catalog, with why it could not be read. */
+  readonly extensions: readonly Extension[];
+  readonly error: string | undefined;
+  /** Whether `tool` carries `combo` already. */
+  readonly holds: (tool: string, combo: readonly string[]) => boolean;
+  /** Include `tool` and give it `combo`, its extensions in stacking order. */
+  readonly onStack: (tool: string, combo: readonly string[]) => void;
 }
 
-/** One removable token chip (a composed `tool:ext[:ext]` string). */
+/** Whether what the add row would add is there: the tool in the list and, with a combo,
+ *  that combo on it. */
+function isListed(
+  tool: string,
+  combo: readonly string[],
+  values: readonly string[],
+  composer: ToolComposer | undefined,
+): boolean {
+  const listed = values.includes(tool);
+  if (composer === undefined || combo.length === 0) return listed;
+  return listed && composer.holds(tool, combo);
+}
+
+/** One removable tool chip. */
 function ToolChip({
-  token,
+  tool,
   unadvertised,
   onRemove,
   removeRef,
 }: {
-  readonly token: string;
+  readonly tool: string;
   readonly unadvertised: boolean;
   readonly removeRef: Ref<HTMLButtonElement>;
   readonly onRemove: () => void;
@@ -52,13 +64,13 @@ function ToolChip({
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--tai-space-1)' }}>
       <Badge variant={unadvertised ? 'warning' : 'neutral'}>
-        {unadvertised ? `${token} (not advertised)` : token}
+        {unadvertised ? `${tool} (not advertised)` : tool}
       </Badge>
       <Button
         ref={removeRef}
         type="button"
         variant="secondary"
-        aria-label={`Remove ${token}`}
+        aria-label={`Remove ${tool}`}
         onClick={onRemove}
         style={{ padding: '0 var(--tai-space-2)' }}
       >
@@ -68,14 +80,12 @@ function ToolChip({
   );
 }
 
-/** The add row: select an advertised tool, optionally stack extensions (composer lists),
- *  and add the composed token. Owns the in-progress base/extension selection. */
+/** The add row: select an advertised tool, optionally stack extensions (with a composer),
+ *  and add it. Owns the in-progress tool/extension selection. */
 function ToolAddRow({
   legend,
   values,
   serverTools,
-  extensions,
-  extensionsError,
   composer,
   idPrefix,
   onAdd,
@@ -83,11 +93,9 @@ function ToolAddRow({
   readonly legend: string;
   readonly values: readonly string[];
   readonly serverTools: ServerTools;
-  readonly extensions: readonly Extension[];
-  readonly extensionsError: string | undefined;
-  readonly composer: boolean;
+  readonly composer: ToolComposer | undefined;
   readonly idPrefix: string;
-  readonly onAdd: (token: string) => void;
+  readonly onAdd: (tool: string) => void;
 }): ReactNode {
   const [base, setBase] = useState<string | null>(null);
   const [exts, setExts] = useState<readonly string[]>([]);
@@ -95,12 +103,13 @@ function ToolAddRow({
   // the bare raw name; a mapped one shows its human display name.
   const displayNames = useToolDisplayNames();
 
-  const token = composedToken(base, exts, composer);
-  const duplicate = token !== '' && values.includes(token);
+  const chosen = base !== null && base !== '';
+  const duplicate = chosen && isListed(base, exts, values, composer);
 
   const add = (): void => {
-    if (token === '' || duplicate) return;
-    onAdd(token);
+    if (!chosen || duplicate) return;
+    if (composer !== undefined && exts.length > 0) composer.onStack(base, exts);
+    else onAdd(base);
     setBase(null);
     setExts([]);
   };
@@ -132,9 +141,9 @@ function ToolAddRow({
     );
   }
 
-  // `exclude` cannot list the same tool twice; `include` can (a base tool with
-  // different extension stacks), so only the non-composer list excludes its picks.
-  const excludeNames = composer ? undefined : values.map(baseToolOf);
+  // A listed tool can still take an extension stack, so only a list without a composer
+  // leaves its picks out.
+  const excludeNames = composer === undefined ? values : undefined;
 
   return (
     <>
@@ -151,31 +160,29 @@ function ToolAddRow({
         emptyNote="Every tool this server advertises is already in this list."
         errorNote={`This server's tools could not be read: ${errorMessage(query.error)}. Existing entries above stay editable.`}
       />
-      {composer ? (
+      {composer !== undefined ? (
         <>
-          {extensionsError !== undefined ? (
-            <ErrorState message={extensionsError} />
+          {composer.error !== undefined ? (
+            <ErrorState message={composer.error} />
           ) : (
             <ExtensionPicker
-              available={extensions}
+              available={composer.extensions}
               value={[...exts]}
               onChange={setExts}
-              disabled={base === null || base === ''}
+              disabled={!chosen}
               idPrefix={`${idPrefix}-extensions`}
             />
           )}
           <p style={MUTED_TEXT}>
-            New entry: <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{token || '—'}</span>
+            New entry:{' '}
+            <span style={{ fontFamily: 'var(--tai-font-mono)' }}>
+              {chosen ? [base, ...exts].join(' + ') : '—'}
+            </span>
           </p>
         </>
       ) : null}
       <div>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={add}
-          disabled={token === '' || duplicate}
-        >
+        <Button type="button" variant="secondary" onClick={add} disabled={!chosen || duplicate}>
           Add to {legend.toLowerCase()}
         </Button>
         {duplicate ? (
@@ -189,21 +196,19 @@ function ToolAddRow({
 }
 
 /**
- * Editor for one tool list on an MCP entry (`include` or `exclude`). Existing
- * tokens render as removable chips — even ones the server does not advertise, so the
+ * Editor for one tool list of an MCP server (`include` or `exclude`). Existing
+ * names render as removable chips — even ones the server does not advertise, so the
  * operator is never locked out of removing their own config. Once the server's tools
  * are read, a chip whose tool the server does not advertise is flagged, and a warning
- * names every such token and what saving it does on this `list`. The add row selects
- * an advertised tool; the `include` list adds an extension COMPOSER on top, stacking
- * extensions into a `tool:ext[:ext]` token.
+ * names every such tool and what saving it does on this `list`. The add row selects
+ * an advertised tool; with a `composer` it also stacks extensions onto it.
  */
 export function ToolListEditor({
   legend,
   description,
   values,
   serverTools,
-  extensions,
-  extensionsError,
+  composer,
   list,
   idPrefix,
   onChange,
@@ -212,8 +217,7 @@ export function ToolListEditor({
   readonly description: string;
   readonly values: readonly string[];
   readonly serverTools: ServerTools;
-  readonly extensions: readonly Extension[];
-  readonly extensionsError: string | undefined;
+  readonly composer?: ToolComposer;
   readonly list: McpToolList;
   readonly idPrefix: string;
   readonly onChange: (next: string[]) => void;
@@ -223,7 +227,7 @@ export function ToolListEditor({
     onChange(values.filter((value) => value !== target));
   };
   const unadvertised =
-    serverTools.advertised === undefined ? [] : unadvertisedTokens(values, serverTools.advertised);
+    serverTools.advertised === undefined ? [] : unadvertisedNames(values, serverTools.advertised);
 
   return (
     <fieldset
@@ -247,7 +251,7 @@ export function ToolListEditor({
           {values.map((value, position) => (
             <ToolChip
               key={value}
-              token={value}
+              tool={value}
               unadvertised={unadvertised.includes(value)}
               onRemove={() => {
                 focus.removed(position);
@@ -268,12 +272,10 @@ export function ToolListEditor({
         legend={legend}
         values={values}
         serverTools={serverTools}
-        extensions={extensions}
-        extensionsError={extensionsError}
-        composer={list === 'include'}
+        composer={composer}
         idPrefix={idPrefix}
-        onAdd={(token) => {
-          onChange([...values, token]);
+        onAdd={(tool) => {
+          onChange([...values, tool]);
         }}
       />
     </fieldset>

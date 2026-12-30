@@ -17,7 +17,9 @@ import {
   fileInput,
   grantedProjection,
   renderWithFullAccess,
+  sharedByAnother,
   type StubApiClient,
+  unsharedOwnership,
 } from './test-utils';
 
 function stateRow(over: Record<string, unknown> = {}) {
@@ -29,9 +31,20 @@ function stateRow(over: Record<string, unknown> = {}) {
     retention_days: null,
     records: 4,
     updated_at: '2026-01-02T00:00:00Z',
+    ...unsharedOwnership,
     ...over,
   };
 }
+
+/** One hook that holds the state, as `/consumers` answers it. */
+const hookHolder = {
+  kind: 'hook',
+  tag: 'hooks',
+  name: 'h1',
+  locator: {},
+  summary: "hook 'h1' binds state 'profile'",
+  owned_kind: null,
+};
 
 function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {}): StubApiClient {
   return {
@@ -45,17 +58,7 @@ function listClient(rows: readonly unknown[], over: Partial<StubApiClient> = {})
       { template: 'notes', path: [], parameters: {}, declarations: {} },
       { template: 'flags', path: ['meta'], parameters: {}, declarations: {} },
     ]),
-    stateConsumers: vi.fn().mockResolvedValue([
-      {
-        kind: 'hook',
-        name: 'h1',
-        detail: null,
-        link: null,
-        unavailable: null,
-        owned_kind: null,
-        withheld: null,
-      },
-    ]),
+    stateConsumers: vi.fn().mockResolvedValue([hookHolder]),
     ...over,
   };
 }
@@ -78,15 +81,6 @@ describe('StatesList', () => {
 
   it('Refresh reads the list and every count on screen again', async () => {
     const user = userEvent.setup({ delay: null });
-    const consumer = {
-      kind: 'hook',
-      name: 'h1',
-      detail: null,
-      link: null,
-      unavailable: null,
-      owned_kind: null,
-      withheld: null,
-    };
     const attached = { template: 'notes', path: [], parameters: {}, declarations: {} };
     renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([], {
@@ -104,22 +98,22 @@ describe('StatesList', () => {
           .mockResolvedValue([attached, attached]),
         stateConsumers: vi
           .fn()
-          .mockResolvedValueOnce([consumer])
-          .mockResolvedValue([consumer, consumer, consumer]),
+          .mockResolvedValueOnce([hookHolder])
+          .mockResolvedValue([hookHolder, hookHolder, hookHolder]),
       }),
     });
     const row = await screen.findByTestId('state-row-profile');
     const cells = (): (string | null)[] =>
       within(row)
         .getAllByRole('cell')
-        .slice(1, 5)
+        .slice(1, 7)
         .map((cell) => cell.textContent);
     await waitFor(() => {
-      expect(cells()).toEqual(['personthread', '4', '0', '1']);
+      expect(cells()).toEqual(['personthread', 'You', 'Private', '4', '0', '1']);
     });
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => {
-      expect(cells()).toEqual(['team', '41', '2', '3']);
+      expect(cells()).toEqual(['team', 'You', 'Private', '41', '2', '3']);
     });
   });
 
@@ -366,33 +360,19 @@ describe('StatesList', () => {
     expect(putStateTemplate.mock.calls[0]?.[0]).toBe('notes');
   });
 
-  it("the consumers count excludes families that can't be listed", async () => {
+  it('the consumers count includes the holders a count row stands for', async () => {
     renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
       client: listClient([stateRow()], {
         stateConsumers: vi.fn().mockResolvedValue([
           {
-            kind: 'schedule',
-            name: null,
-            detail: null,
-            link: null,
-            unavailable: 'no scheduling backend',
+            kind: 'preset',
+            tag: 'presets',
+            name: 'presets',
+            locator: { count: 4 },
+            summary: 'preset: 4 you may not read',
             owned_kind: null,
-            withheld: null,
           },
-        ]),
-      }),
-    });
-    const row = await screen.findByTestId('state-row-profile');
-    expect(await within(row).findByText('0')).toBeInTheDocument();
-  });
-
-  it('the consumers count includes the consumers a count row stands for', async () => {
-    const consumer = { name: null, detail: null, link: null, unavailable: null, owned_kind: null };
-    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={undefined} />, {
-      client: listClient([stateRow()], {
-        stateConsumers: vi.fn().mockResolvedValue([
-          { ...consumer, kind: 'preset', detail: '4 you may not read', withheld: 4 },
-          { ...consumer, kind: 'hook', name: 'notify', withheld: null },
+          hookHolder,
         ]),
       }),
     });
@@ -558,6 +538,38 @@ describe('StatesList', () => {
       await screen.findByRole('button', { name: 'Replace template' }),
     );
     expect(await screen.findByText('replace denied')).toBeInTheDocument();
+  });
+});
+
+describe('StatesList ownership', () => {
+  const rows = [
+    stateRow(),
+    stateRow({ name: 'team-log', ...sharedByAnother }),
+    stateRow({ name: 'held', ...sharedByAnother, shared_with: '*', enabled: false }),
+  ];
+
+  async function ownership(name: string): Promise<(string | null)[]> {
+    const row = await screen.findByTestId(`state-row-${name}`);
+    return within(row)
+      .getAllByRole('cell')
+      .slice(2, 4)
+      .map((cell) => cell.textContent);
+  }
+
+  it.each([
+    ['the whole table', undefined],
+    ['the table beside an open state', 'profile'],
+  ])('says whose each state is and whom it is shared with, on %s', async (_what, selected) => {
+    renderWithFullAccess(<StatesList writeEnds={unheldLineEnds} selected={selected} />, {
+      client: listClient(rows),
+    });
+    expect(await screen.findByRole('columnheader', { name: 'Owner' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Visibility' })).toBeInTheDocument();
+    await waitFor(async () => {
+      expect(await ownership('profile')).toEqual(['You', 'Private']);
+    });
+    expect(await ownership('team-log')).toEqual(['Bob', 'Shared with 1']);
+    expect(await ownership('held')).toEqual(['Bob', 'SharedDisabled']);
   });
 });
 

@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { TemplatedTextCatalog } from '../state-binding/types';
+import { FormReadyHost } from '../testing';
 import type { ExpressionFieldProps } from './context';
 import { ExpressionFieldContext, TemplatedTextCatalogContext } from './context';
 import { SchemaForm } from './SchemaForm';
@@ -108,7 +109,11 @@ function Harness({
   catalog?: boolean;
 }) {
   const [value, setValue] = useState<unknown>(initial);
-  const form = <SchemaForm schema={schema} value={value} onChange={setValue} />;
+  const form = (
+    <FormReadyHost>
+      <SchemaForm schema={schema} value={value} onChange={setValue} />
+    </FormReadyHost>
+  );
   return (
     <ExpressionFieldContext.Provider value={DoorDouble}>
       {catalog ? (
@@ -209,7 +214,9 @@ describe('SchemaForm — templated-text fields', () => {
       const [value, setValue] = useState<unknown>({ jq_expression: { content: '.a' } });
       return (
         <ExpressionFieldContext.Provider value={DoorDouble}>
-          <SchemaForm schema={CHAIN_SCHEMA} value={value} onChange={setValue} />
+          <FormReadyHost>
+            <SchemaForm schema={CHAIN_SCHEMA} value={value} onChange={setValue} />
+          </FormReadyHost>
           <button
             type="button"
             onClick={() => {

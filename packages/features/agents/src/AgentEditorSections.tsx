@@ -15,7 +15,7 @@ import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentInstructionsSection } from './AgentInstructionsSection';
 import { AgentKindFoldersSection } from './AgentKindFoldersSection';
 import { AgentKindSettingsSection } from './AgentKindSettingsSection';
-import { AgentNetworkSection } from './AgentNetworkSection';
+import { AgentSandboxProfileSection } from './AgentSandboxProfileSection';
 import { AgentSessionsSection } from './AgentSessionsSection';
 import { AgentSkillsSection } from './AgentSkillsSection';
 import { AgentToolsSection } from './AgentToolsSection';
@@ -28,7 +28,7 @@ export function editorSections(showKindSettings: boolean): FormPageSection[] {
     { id: 'agent-environment', title: 'Environment' },
     { id: 'agent-skills', title: 'Skills' },
     { id: 'agent-tools', title: 'Tools' },
-    { id: 'agent-network', title: 'Network' },
+    { id: 'agent-sandbox-profile', title: 'Sandbox profile' },
     { id: 'agent-sessions', title: 'Sessions' },
     { id: 'agent-kind-folders', title: 'Kind folders' },
   ];
@@ -116,19 +116,24 @@ export function AgentEditorSections({
         error={fieldError(refusal, 'tools')}
         disabled={disabled}
       />
-      <AgentNetworkSection
-        network={draft.network}
-        onChange={(network) => {
-          change({ network });
+      <AgentSandboxProfileSection
+        sandboxProfile={draft.sandboxProfile}
+        onChange={(sandboxProfile) => {
+          change({ sandboxProfile });
         }}
-        error={fieldError(refusal, 'network')}
+        error={fieldError(refusal, 'sandboxProfile')}
         disabled={disabled}
       />
       <AgentSessionsSection
         keepRunning={draft.keepRunning}
-        onChange={(keepRunning) => {
+        onKeepRunningChange={(keepRunning) => {
           change({ keepRunning });
         }}
+        retentionSeconds={draft.retentionSeconds}
+        onRetentionSecondsChange={(retentionSeconds) => {
+          change({ retentionSeconds });
+        }}
+        retentionError={fieldError(refusal, 'retentionSeconds')}
         disabled={disabled}
       />
       <AgentKindFoldersSection

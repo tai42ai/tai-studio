@@ -10,6 +10,7 @@ import {
   Button,
   coversOwnerAct,
   OwnershipBadges,
+  RunsAs,
   TD,
   TR,
   useCapabilities,
@@ -48,7 +49,7 @@ export function TriggerLinkRow({ record, onShare, onRevoke }: TriggerLinkRowProp
       <TD>{record.name}</TD>
       <TD>{record.topic}</TD>
       <TD>
-        <code style={{ fontSize: 'var(--tai-text-sm)' }}>{record.runs_as ?? record.owner}</code>
+        <RunsAs runsAs={record.runs_as} owner={record.owner} />
       </TD>
       <TD>
         <Badge variant="neutral">{describeTriggerAuth(record.trigger_auth)}</Badge>

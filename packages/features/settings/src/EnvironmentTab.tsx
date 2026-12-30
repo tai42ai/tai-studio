@@ -55,6 +55,7 @@ import {
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { cardHeaderStyle, headingStyle } from './card-styles';
 import {
   type EnvVarRow,
   EnvVarRows,
@@ -66,21 +67,7 @@ import {
 import { envConfigKey, settingsSchemaKey } from './keys';
 import { ownedSecretMap, type OwnedSecrets, SECRET_MARKS_ENV_VAR } from './settings-secrets';
 
-const headerStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
 const heldRowsStyle: CSSProperties = { border: 'none', margin: 0, padding: 0, minWidth: 0 };
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
-};
 
 const noticeStyle: CSSProperties = {
   margin: '0 0 var(--tai-space-4)',
@@ -281,7 +268,7 @@ function EnvironmentEditor({
   return (
     <Card>
       <fieldset disabled={mutation.isPending || awaitingCopy} style={heldRowsStyle}>
-        <div style={headerStyle}>
+        <div style={cardHeaderStyle}>
           <h3 style={headingStyle}>Environment variables</h3>
           {readOnly ? null : (
             <Button type="button" onClick={editor.addRow}>

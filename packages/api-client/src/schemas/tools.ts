@@ -83,7 +83,8 @@ export type ToolMediaResult = z.infer<typeof toolMediaResult>;
  * `badges` are the tool's plugin-DECLARED capability labels — purely INFORMATIONAL
  * (e.g. `network`, `filesystem`), never a gate the server enforces. The overlay's
  * own badges are merged on top client-side; this read exposes only the declaration.
- * `schedulable` is whether the tool can be scheduled. `description` is the tool's own
+ * `owner` is who owns the preset or custom connector behind the tool, `null` for a tool
+ * nobody owns. `schedulable` is whether the tool can be scheduled. `description` is the tool's own
  * declared description, `null` when it declares none; tool pickers draw it under the
  * tool's option and search it with the tool's label.
  */

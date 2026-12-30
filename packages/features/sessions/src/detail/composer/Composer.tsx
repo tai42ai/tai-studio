@@ -11,6 +11,7 @@ import {
   Button,
   Card,
   Field,
+  isInputMethodKey,
   Textarea,
   useApi,
   useFocusReturnOnLeave,
@@ -27,13 +28,6 @@ const controlsStyle: CSSProperties = {
 };
 
 const attachStyle: CSSProperties = { flex: 1, minWidth: 0 };
-
-/** The code of a key the input method took, which Safari sends once the composition has ended. */
-const INPUT_METHOD_KEY = 229;
-
-const ofInputMethod = (event: globalThis.KeyboardEvent): boolean =>
-  // eslint-disable-next-line @typescript-eslint/no-deprecated -- no other member tells this key
-  event.isComposing || event.keyCode === INPUT_METHOD_KEY;
 
 export interface ComposerProps {
   readonly sessionId: string;
@@ -101,7 +95,7 @@ export function Composer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     // An Enter that ends an input method's composition is the text's own.
-    if (event.key !== 'Enter' || event.shiftKey || ofInputMethod(event.nativeEvent)) return;
+    if (event.key !== 'Enter' || event.shiftKey || isInputMethodKey(event.nativeEvent)) return;
     event.preventDefault();
     send();
   };

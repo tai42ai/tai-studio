@@ -64,6 +64,7 @@ export const HOOK_TOOL_TAGS: readonly ToolTagEntry[] = HOOK_TOOLS.map((name) => 
   tags: [],
   badges: [],
   hidden: false,
+  owner: null,
   schedulable: false,
 }));
 
@@ -144,6 +145,7 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
     transferred_by: null,
     tool_kwargs: {},
     input: null,
+    run_max_attempts: null,
     subject: null,
     condition: null,
     start_expr: null,

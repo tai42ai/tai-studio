@@ -585,8 +585,7 @@ test.describe('', { tag: needs() }, () => {
     await expect(card.getByLabel('notes')).toHaveCount(0);
 
     // Block 2 — the re-optioned `choice`: a choice of the send's values (two options render
-    // as radios; SchemaForm falls back to a select above three), never a free text input
-    // an operator could type an out-of-list value into.
+    // as radios), never a free text input an operator could type an out-of-list value into.
     await expect(card.getByRole('radio', { name: 'Option A' })).toBeVisible();
     await expect(card.getByRole('radio', { name: 'Option B' })).toBeVisible();
     await expect(card.getByRole('textbox', { name: 'choice' })).toHaveCount(0);

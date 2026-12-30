@@ -70,6 +70,7 @@ async function stubThreads(page: Page): Promise<void> {
         last_delivery_status: 'delivered',
       })),
       total: THREADS.length,
+      examined: THREADS.length,
       page_size: 50,
       next_cursor: null,
       truncated: false,
@@ -77,17 +78,27 @@ async function stubThreads(page: Page): Promise<void> {
     },
   });
   await stubRead(page, `/api/conversations/${ROUTE}/thread/mode`, {
-    data: { mode: 'agent', source: 'route' },
+    data: { mode: 'agent', source: 'route', thread_id: THREADS[0] },
   });
   await stubRead(page, `/api/conversations/${ROUTE}/transcript`, {
     data: {
       items: [],
       total: 0,
+      examined: 0,
       page_size: 100,
       next_cursor: null,
       truncated: false,
       order: 'desc',
       person_id: PERSON,
+      person_addresses: [
+        {
+          door: 'channel:whatsapp',
+          address: '+15550000001',
+          our_identity: '+10000000000',
+          linked_at: '2026-12-01T09:00:00Z',
+          routes: [ROUTE],
+        },
+      ],
     },
   });
 }

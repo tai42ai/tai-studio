@@ -40,3 +40,19 @@ export type PrincipalList = z.infer<typeof principalList>;
 /** The delete result (`DELETE /api/auth/principals/{user_id}`). */
 export const principalDeleted = openapi.principalDeleted;
 export type PrincipalDeleted = z.infer<typeof principalDeleted>;
+
+/** The delete's body: what becomes of the things the principal owns, `null` or absent where it owns none to decide on. */
+export const principalDelete = openapi.principalDelete;
+export type PrincipalDelete = z.input<typeof principalDelete>;
+
+/** The names of one kind's things the principal owns; `noun` is the kind's word for several. */
+export const ownedNames = openapi.ownedNames;
+export type OwnedNames = z.infer<typeof ownedNames>;
+
+/** One thing of the principal's that others use, with its holders; `noun` is the kind's word for one. */
+export const usedThing = openapi.usedThing;
+export type UsedThing = z.infer<typeof usedThing>;
+
+/** What the principal's end would do (`GET /api/auth/principals/{user_id}/end`): what it owns, and what others use of it. */
+export const principalEnd = openapi.principalEndView;
+export type PrincipalEnd = z.infer<typeof principalEnd>;

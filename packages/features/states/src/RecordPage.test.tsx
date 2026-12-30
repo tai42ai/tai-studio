@@ -20,6 +20,7 @@ import {
   heldWrite,
   renderWithFullAccess,
   type StubApiClient,
+  unsharedOwnership,
 } from './test-utils';
 
 const subject = { target_kind: 'agent', target_name: 'assistant', kind: 'person', key: 'p-1' };
@@ -37,6 +38,7 @@ function detail(): StateDetail {
     regimes: [],
     attachments: [],
     updated_at: null,
+    ...unsharedOwnership,
   };
 }
 

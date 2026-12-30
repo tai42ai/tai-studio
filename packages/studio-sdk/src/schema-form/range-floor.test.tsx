@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { schemaWithRangeFloors } from './range-floor';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
@@ -102,7 +103,11 @@ describe('schemaWithRangeFloors', () => {
 
 function Harness({ schema, initial }: { schema: JsonSchema; initial: unknown }) {
   const [value, setValue] = useState<unknown>(initial);
-  return <SchemaForm schema={schema} value={value} onChange={setValue} />;
+  return (
+    <FormReadyHost>
+      <SchemaForm schema={schema} value={value} onChange={setValue} />
+    </FormReadyHost>
+  );
 }
 
 describe('SchemaForm — a range END bounded by its START', () => {

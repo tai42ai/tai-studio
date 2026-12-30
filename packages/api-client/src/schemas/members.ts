@@ -74,10 +74,12 @@ export type MemberDirectory = z.infer<typeof memberDirectory>;
  * /api/auth/member-actions` → `actions[]`). `key` is the opaque catalog key a caller
  * joins and echoes, never parses. `label` is the resolved wording. `provider_name` is
  * the owning accounts provider's declared display name. `scope` places the action;
- * `destructive` asks for a confirm before invoking. `input_schema` and `result_schema`
+ * `destructive` asks for a confirm before invoking. `ends_account` is `member` where the
+ * action ends the row's every principal, the name of the input field whose value is the one
+ * principal it ends, or `null` where it ends none. `input_schema` and `result_schema`
  * are the declared models' JSON Schema — a caller renders an input form and a
  * read-only result view from them generically, with no provider field name known to
- * Studio.
+ * Studio but the one `ends_account` gives.
  */
 export const memberActionDescriptor = openapi.memberActionDescriptor;
 export type MemberActionDescriptor = z.infer<typeof memberActionDescriptor>;

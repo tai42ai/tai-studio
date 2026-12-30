@@ -132,6 +132,7 @@ function PolicyConditionField({
               idPrefix={idPrefix}
               label={label}
               value={value}
+              kwargs={condition?.kwargs}
               hideLabel={hideLabel}
               disabled={disabled}
               onChange={onInline}

@@ -179,11 +179,22 @@ The door itself is `JqField` from
 directly by whoever wants it:
 
 ```tsx
-import { SchemaForm } from '@tai42/studio-sdk';
+import { Button, FormReadyScope, SchemaForm, useFormReadiness } from '@tai42/studio-sdk';
 import { JqField } from '@tai42/jq-studio';
 
-<SchemaForm schema={schema} value={value} onChange={onChange} expressionField={JqField} />;
+const { ready, hold } = useFormReadiness();
+
+<FormReadyScope value={hold}>
+  <SchemaForm schema={schema} value={value} onChange={onChange} expressionField={JqField} />
+  <Button aria-disabled={!ready} onClick={save}>
+    Save
+  </Button>
+</FormReadyScope>;
 ```
+
+The host that saves a form opens a `FormReadyScope` around its fields and saves only
+while `ready` is true. A field that can hold its form, as a number or a date typed
+in part does, throws outside every scope.
 
 A host that wants the editor everywhere mounts the door once at its root
 (`ExpressionFieldContext.Provider`), injects its design system into the editor
@@ -485,7 +496,7 @@ takes a pattern per tab.
 - **Registry.** Tables or lists of records in cards. Create and the row actions
   open a dialog built on `Dialog` (`FormDialog` or the screen's own); edit opens
   one too or happens in place; a destructive action is confirmed before it runs.
-  Scheduling, Members, Connections (its services in a card grid above the records),
+  Scheduling, Members, Connectors (its services in a card grid above the records),
   the Conversations routes and per-target configs, the Marketplace Installed tab,
   and the Profiles, API keys and Roles tabs of Settings.
 - **Registry with inline create.** The records list first, then the create forms
@@ -551,7 +562,8 @@ for an outcome and `role="alert"` (or an `ErrorState`) for a failure.
 label. It reads a structural query interface
 (`{ data, isPending, isError, isLoadingError, isRefetchError, error, refetch }`, the
 shape `ExecutionKeyPicker` takes) and names no query library. Pending is the control
-disabled with the placeholder "Loading <plural noun>…"; error is an `ErrorState`
+disabled with the placeholder "Loading <plural noun>…" (`SandboxProfilePicker`, whose
+empty value is the deployment's default, shows the stored choice instead); error is an `ErrorState`
 with retry inside the field (`group` set); empty is a muted `role="status"` line
 naming where to create one; no grant to read the list is the no-grant line in
 place of the control. `ToolPicker`, `AgentPicker` and `ChannelPicker` differ on a
@@ -628,7 +640,9 @@ Who may make each overlay write is `useToolMetaWriteAccess`: one flag per write
 (`editTool` for `PATCH /api/tool-meta/tools/{tool_name}`, and `createFolder`,
 `renameFolder`, `moveFolder`, `deleteFolder` for the folder routes), each true
 only when the caller's projection reaches that route and method and the
-`tool_meta` store is not known off. `FolderActionsMenu` shows only the actions the
+`tool_meta` store is not known off. A tool somebody owns is edited by its owner
+alone, so a control that writes one tool's row asks `useToolEditAccess` with that
+tool's owner (`null` when nobody owns it). `FolderActionsMenu` shows only the actions the
 caller has, and nothing when it has none, so a screen mounts it on every folder
 once its overlay read has loaded. `useCreateFolder` returns `undefined` when the
 caller may not create a folder; a `FolderPicker` without `onCreateFolder` offers

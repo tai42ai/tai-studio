@@ -1,6 +1,6 @@
 /** Auth scopes, routes, roles and API-key sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import type { GrantLevel, PrincipalKind, TemplatedText } from '../schemas';
+import type { GrantLevel, PrincipalDelete, PrincipalKind, TemplatedText } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
@@ -256,14 +256,21 @@ function principalMethods(t: Transport) {
         s.principal,
         { method: 'PUT', body },
       ),
-    // Delete a principal — revokes every key it owns and its policy row.
-    deletePrincipal: (userId: string) =>
+    // What deleting the principal would do: the things it owns and what others use of them.
+    getPrincipalEnd: (userId: string, signal?: AbortSignal) =>
+      req(
+        buildPath(apiRoutes.get_api_auth_principals_user_id_end.path, { user_id: userId }),
+        s.principalEnd,
+        { signal },
+      ),
+    // Delete a principal — revokes every key it owns and its policy row. `owned` keeps its
+    // things as the caller's or deletes them; a principal that owns something the choice
+    // decides is a loud 409 without it.
+    deletePrincipal: (userId: string, body: PrincipalDelete = {}) =>
       req(
         buildPath(apiRoutes.delete_api_auth_principals_user_id.path, { user_id: userId }),
         s.principalDeleted,
-        {
-          method: 'DELETE',
-        },
+        { method: 'DELETE', body },
       ),
   };
 }

@@ -8,8 +8,7 @@
     "used": 0
   },
   "max_lifetime_seconds": 604800,
-  "idle_shutdown_seconds": 1800,
   "network_reach": "open",
   "environment_reach": "custom",
-  "disk_class": null
+  "share_with_everyone": true
 }

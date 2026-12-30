@@ -96,9 +96,9 @@ function UnboundServerRow({
         <TD style={unboundServerCellStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-2)' }}>
             <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{entry.title}</span>
-            {/* The coarse, credential-free category (`preset_store` / `auth` /
-              `unreachable` / `starting` / `error`) in the row's tint; absent on a server
-              that omits it, which leaves the row unchanged. */}
+            {/* The coarse, credential-free category (`auth` / `unreachable` /
+              `starting` / `error`) in the row's tint; absent on a server that omits it,
+              which leaves the row unchanged. */}
             {entry.category !== undefined ? <Badge variant={tint}>{entry.category}</Badge> : null}
           </div>
           {/* The record's redacted message (a failure's cause, or a start's progress) as a

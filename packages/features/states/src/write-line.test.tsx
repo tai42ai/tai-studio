@@ -20,6 +20,7 @@ import {
   lastFileInput,
   renderWithFullAccess,
   type StubApiClient,
+  unsharedOwnership,
 } from './test-utils';
 
 type Search = RouteSearch<'states'>;
@@ -33,8 +34,11 @@ const TEMPLATE = {
   regimes: [],
   declarations: null,
   trace: {},
-  attached_to: 0,
+  attached_to_own: 0,
+  attached_to_others: 0,
+  delete_refusal: null,
   shipped_default: false,
+  ...unsharedOwnership,
 };
 
 const SAVE = {
@@ -63,10 +67,27 @@ function stateDetail(attachments: readonly unknown[]) {
     effective_schema: {},
     regimes: [],
     attachments,
+    ...unsharedOwnership,
   };
 }
 
-const ATTACHED = [{ template: 'notes', path: [], parameters: {}, declarations: {} }];
+const ATTACHED = [
+  {
+    template: 'notes',
+    path: [],
+    parameters: {},
+    declarations: {},
+    attached: {
+      owner: 'u-test',
+      enabled: true,
+      description: 'A notes fragment',
+      reads: 'free',
+      programs: [],
+      declarations_schema: null,
+      close_input_schema: null,
+    },
+  },
+];
 
 function pageClient(over: StubApiClient, attachments: readonly unknown[] = []): StubApiClient {
   return {
@@ -75,6 +96,14 @@ function pageClient(over: StubApiClient, attachments: readonly unknown[] = []): 
     getState: vi.fn().mockResolvedValue(stateDetail(attachments)),
     getStateStats: vi.fn().mockResolvedValue({ records: 0 }),
     listStateTemplates: vi.fn().mockResolvedValue([TEMPLATE]),
+    listStateAttachments: vi.fn().mockResolvedValue(attachments),
+    checkStateAttach: vi
+      .fn()
+      .mockResolvedValue({ state: 'profile', template: 'notes', admitted: true }),
+    getStateTemplate: vi.fn().mockResolvedValue({
+      document: { ...TEMPLATE, reads: 'free', template_jq: null },
+      jq: null,
+    }),
     getStorageInfo: vi.fn().mockResolvedValue({ present: false, provider: null, module: null }),
     listPendingSaves: vi.fn().mockImplementation(({ status }: { status: string }) =>
       Promise.resolve({
@@ -146,6 +175,11 @@ async function startDiscard(): Promise<void> {
   await press('Discard save');
 }
 
+async function startShare(opener: string): Promise<void> {
+  await press(opener);
+  await press('Share');
+}
+
 interface Door {
   readonly door: string;
   readonly method: keyof StubApiClient;
@@ -189,6 +223,22 @@ const DOORS: readonly Door[] = [
     attachments: [],
     start: startDiscard,
     said: 'Could not discard pending save 17: the store is locked',
+  },
+  {
+    door: 'share of a state',
+    method: 'shareState',
+    search: { state: 'profile' },
+    attachments: [],
+    start: () => startShare('Share state profile'),
+    said: 'Could not share state profile: the store is locked',
+  },
+  {
+    door: 'share of a template',
+    method: 'shareStateTemplate',
+    search: { template: 'notes' },
+    attachments: [],
+    start: () => startShare('Share state template notes'),
+    said: 'Could not share state template notes: the store is locked',
   },
 ];
 

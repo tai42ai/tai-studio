@@ -20,7 +20,8 @@ export type AgentField =
   | 'environment'
   | 'skills'
   | 'tools'
-  | 'network'
+  | 'sandboxProfile'
+  | 'retentionSeconds'
   | 'kindFolders'
   | 'kindSettings';
 
@@ -39,8 +40,9 @@ const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentFiel
   environment: 'environment',
   skills: 'skills',
   tools: 'tools',
-  network: 'network',
+  sandbox_profile: 'sandboxProfile',
   keep_running: null,
+  retention_seconds: 'retentionSeconds',
   kind_folders: 'kindFolders',
   kind_settings: 'kindSettings',
 };

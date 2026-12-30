@@ -1,16 +1,31 @@
-import { screen, within } from '@testing-library/react';
+import { heldWrite } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { McpServersSection } from './mcp-servers';
-import { MCP_SCHEMA, renderWithProviders, status } from './test-utils-mcp-servers';
+import { MCP_SCHEMA, reload, renderWithProviders, status } from './test-utils-mcp-servers';
 
 describe('McpServersSection — installed mcp-server entry + env-refs checklist', () => {
   // Entry 0 is installer-written (its title matches an installed mcp-server item
   // name); entry 1 is hand-authored.
   const PRESERVED = {
     mcp: [
-      { title: 'postgres', config: { command: 'run' } },
-      { title: 'handmade', config: { command: 'x' } },
+      {
+        title: 'postgres',
+        config: {
+          command: 'run',
+          env: {
+            DATABASE_URL: '!ENV ${DATABASE_URL}',
+            API_KEY: '!ENV ${API_KEY}',
+            REGION: '!ENV ${REGION:eu}',
+          },
+        },
+      },
+      {
+        title: 'handmade',
+        config: { command: 'x', env: { MANUAL_TOKEN: '!ENV ${MANUAL_TOKEN}' } },
+      },
     ],
     user_tools: [],
     extension_settings: {
@@ -125,5 +140,45 @@ describe('McpServersSection — installed mcp-server entry + env-refs checklist'
     // Entry 1 is editable; its `!ENV` marker still gets the names-only checklist.
     expect(await screen.findByTestId('mcp-entry-1')).toBeInTheDocument();
     expect(screen.getByText('MANUAL_TOKEN')).toBeInTheDocument();
+  });
+
+  it("shows each server its own variables through the removal of one before it, up to 'Saved'", async () => {
+    const user = userEvent.setup();
+    const [, second] = PRESERVED.mcp;
+    const entries = [{ title: 'first', config: { env: { FIRST: '!ENV ${FIRST}' } } }, second];
+    const ref = (index: number, name: string) => ({
+      var: name,
+      pointer: `/mcp/${String(index)}/config/env/${name}`,
+      has_default: false,
+      set: true,
+    });
+    const getManifestPreserved = vi.fn().mockResolvedValue({ ...PRESERVED, mcp: entries });
+    const getMcpEnvRefs = vi.fn().mockResolvedValue([ref(0, 'FIRST'), ref(1, 'MANUAL_TOKEN')]);
+    const save = heldWrite();
+    renderWithProviders(<McpServersSection />, {
+      client: { ...client(), getManifestPreserved, getMcpEnvRefs, setMcpConfig: save.write },
+    });
+    expect(await screen.findByText('FIRST')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Remove server 1' }));
+    await user.click(screen.getByRole('button', { name: 'Save config' }));
+
+    // The entries are read again first: the refs still index the list as it was.
+    getManifestPreserved.mockResolvedValue({ ...PRESERVED, mcp: [second] });
+    let answerRefs = (_refs: unknown): void => undefined;
+    getMcpEnvRefs.mockReturnValue(
+      new Promise((resolve) => {
+        answerRefs = resolve;
+      }),
+    );
+    await save.land(reload(0));
+    await waitFor(() => {
+      expect(getMcpEnvRefs).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByText('FIRST')).toBeNull();
+
+    answerRefs([ref(0, 'MANUAL_TOKEN')]);
+    await screen.findByText(/^Saved \(/);
+    expect(screen.getByText('MANUAL_TOKEN')).toBeInTheDocument();
+    expect(screen.queryByText('FIRST')).toBeNull();
   });
 });

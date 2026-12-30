@@ -60,17 +60,17 @@ const versions = [version1];
 describe('policy client transport', () => {
   it('validateCondition POSTs the body and parses {ok,result}', async () => {
     const { client, captured } = harness(() => jsonResponse({ data: { ok: true, result: null } }));
-    const out = await client.validateCondition({ condition: '.policy.limit > 0' });
+    const out = await client.validateCondition({ condition: { content: '.policy.limit > 0' } });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/auth/validate-condition');
-    expect(captured[0]?.body).toEqual({ condition: '.policy.limit > 0' });
+    expect(captured[0]?.body).toEqual({ condition: { content: '.policy.limit > 0' } });
     expect(out).toEqual({ ok: true, result: null });
   });
 
   it('validateCondition returns the boolean result on a sample evaluation', async () => {
     const { client } = harness(() => jsonResponse({ data: { ok: true, result: true } }));
     const out = await client.validateCondition({
-      condition: '.policy.limit > .context.used',
+      condition: { content: '.policy.limit > .context.used' },
       sample_context: { policy: { limit: 5 }, context: { used: 3 } },
     });
     expect(out.result).toBe(true);
@@ -107,7 +107,7 @@ describe('policy client transport', () => {
 
   it('throws ApiSchemaError LOUDLY when validate-condition drifts', async () => {
     const { client } = harness(() => jsonResponse({ data: { ok: true } }));
-    await expect(client.validateCondition({ condition: '.x' })).rejects.toBeInstanceOf(
+    await expect(client.validateCondition({ condition: { content: '.x' } })).rejects.toBeInstanceOf(
       ApiSchemaError,
     );
   });

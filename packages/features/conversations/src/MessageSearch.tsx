@@ -4,8 +4,8 @@
  * but no thread is picked — the same `q` that filters an OPEN thread's transcript
  * searches the whole route when none is.
  *
- * Each hit renders as its exchange with a link into the thread it belongs to. A
- * capped result set surfaces a LOUD partial-set notice — never a silent cut.
+ * Each hit renders as its exchange with a link into the thread it belongs to. A scan that
+ * stopped before the route's end says how far it looked — never a silent cut.
  */
 import {
   AppLink,
@@ -22,8 +22,8 @@ import type { ReactNode } from 'react';
 import { RELATIVE_TICK_MS, useNow } from './clock';
 import { Exchange } from './Exchange';
 import { conversationMessageSearchKey } from './keys';
-import { dedupeBy } from './paging';
-import { ReadFailure, TruncatedNotice } from './read-states';
+import { dedupeBy, scanReach } from './paging';
+import { NoMatchYet, ReadFailure, TruncatedNotice } from './read-states';
 
 /** Matches per request. The server caps a page at 200 whatever is asked for. */
 export const MESSAGE_SEARCH_PAGE_SIZE = 25;
@@ -53,7 +53,7 @@ export function MessageSearch({
     query.data?.pages.flatMap((page) => page.items) ?? [],
     (record) => record.message_id,
   );
-  const truncated = query.data?.pages.some((page) => page.truncated) ?? false;
+  const { examined, truncated } = scanReach(query.data?.pages);
 
   let body: ReactNode;
   if (query.isPending) {
@@ -67,34 +67,44 @@ export function MessageSearch({
         notFoundDescription="This route does not exist, or it is not yours or shared with you."
       />
     );
-  } else if (items.length === 0) {
-    body = (
-      <EmptyState
-        title="No matching messages"
-        description="No record on this route matches the search text."
-      />
-    );
   } else {
-    // Each hit is a labelled card: the thread link, then the exchange itself. The
-    // `Exchange` is an `<li>`, so it sits in a minimal single-item list wrapper —
-    // never bare, never nested inside another list item.
+    let found: ReactNode;
+    if (items.length > 0) {
+      // Each hit is a labelled card: the thread link, then the exchange itself. The
+      // `Exchange` is an `<li>`, so it sits in a minimal single-item list wrapper —
+      // never bare, never nested inside another list item.
+      found = (
+        <div className="tai-stack tai-stack-3" data-testid="conversation-message-search">
+          {items.map((record) => (
+            <div key={record.message_id} className="tai-stack tai-stack-2">
+              <AppLink
+                to="conversations"
+                search={{ route, thread: record.thread_id, q }}
+                className="tai-table-id"
+                aria-label={`Open thread ${record.thread_id}`}
+              >
+                {record.client_address}
+              </AppLink>
+              <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                <Exchange record={record} now={now} />
+              </ol>
+            </div>
+          ))}
+        </div>
+      );
+    } else if (truncated) {
+      found = <NoMatchYet noun="messages" examined={examined} />;
+    } else {
+      found = (
+        <EmptyState
+          title="No matching messages"
+          description="No record on this route matches the search text."
+        />
+      );
+    }
     body = (
-      <div className="tai-stack tai-stack-3" data-testid="conversation-message-search">
-        {items.map((record) => (
-          <div key={record.message_id} className="tai-stack tai-stack-2">
-            <AppLink
-              to="conversations"
-              search={{ route, thread: record.thread_id, q }}
-              className="tai-table-id"
-              aria-label={`Open thread ${record.thread_id}`}
-            >
-              {record.client_address}
-            </AppLink>
-            <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              <Exchange record={record} now={now} />
-            </ol>
-          </div>
-        ))}
+      <div className="tai-stack tai-stack-3">
+        {found}
         {query.hasNextPage ? (
           <Button onClick={() => void query.fetchNextPage()} disabled={query.isFetchingNextPage}>
             {query.isFetchingNextPage ? 'Loading…' : 'Load more matches'}
@@ -116,7 +126,7 @@ export function MessageSearch({
     <Card>
       <div className="tai-stack tai-stack-3">
         <h2 className="tai-card-title">Search results for “{q}”</h2>
-        {truncated ? <TruncatedNotice noun="messages" /> : null}
+        {truncated ? <TruncatedNotice noun="messages" examined={examined} /> : null}
         {body}
       </div>
     </Card>

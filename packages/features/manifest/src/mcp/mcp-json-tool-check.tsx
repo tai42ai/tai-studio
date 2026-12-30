@@ -14,11 +14,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { asRecord, parseEntries, stringArray } from './mcp-config-parse';
 import { type McpStatusRead, unlistedNote, useAdvertisedByTitle } from './mcp-server-tools';
-import {
-  type McpToolList,
-  unadvertisedTokens,
-  unadvertisedWarning,
-} from './mcp-unadvertised-tools';
+import { type McpToolList, unadvertisedNames, unadvertisedWarning } from './mcp-unadvertised-tools';
 
 /** One titled entry of the buffer and the tool names it lists. */
 interface ListedEntry {
@@ -86,7 +82,7 @@ export function JsonToolNamesCheck({
       return;
     }
     for (const list of TOOL_LISTS) {
-      const unadvertised = unadvertisedTokens(entry.lists[list], read.advertised);
+      const unadvertised = unadvertisedNames(entry.lists[list], read.advertised);
       if (unadvertised.length === 0) continue;
       lines.push(
         <p key={`${String(index)}-${list}`} role="alert" className="tai-field-error">

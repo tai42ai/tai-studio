@@ -10,6 +10,7 @@ import { buildToolViews } from './toolView';
 
 const tagEntry = (overrides: Partial<ToolTagEntry> & { name: string }): ToolTagEntry => ({
   description: null,
+  owner: null,
   tags: [],
   badges: [],
   hidden: false,
@@ -59,5 +60,16 @@ describe('buildToolViews — badges', () => {
       [overlayRow({ tool_name: 'echo', badges: ['audited'] })],
     );
     expect(view?.badges).toEqual(['audited']);
+  });
+});
+
+describe('buildToolViews — owner', () => {
+  it("carries the tag row's owner, and tells an unowned tool from one whose row is not read", () => {
+    const views = buildToolViews(
+      ['relay', 'echo', 'unread'],
+      [tagEntry({ name: 'relay', owner: 'u-test' }), tagEntry({ name: 'echo' })],
+      [],
+    );
+    expect(views.map((view) => view.owner)).toEqual(['u-test', null, undefined]);
   });
 });

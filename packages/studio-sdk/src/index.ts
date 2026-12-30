@@ -71,6 +71,7 @@ export { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './plugin/versi
 // -- Hooks -------------------------------------------------------------------
 export type { ResumableFrame, ResumableStreamDeps } from './hooks/resumable-stream';
 export { startResumableStream } from './hooks/resumable-stream';
+export { useAccountEnd } from './hooks/useAccountEnd';
 export type { AnswerInteraction } from './hooks/useAnswerInteraction';
 export { useAnswerInteraction } from './hooks/useAnswerInteraction';
 export type { ApiClient } from './hooks/useApi';
@@ -98,8 +99,10 @@ export {
   useCapabilities,
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
+export type { ClientRead } from './hooks/useClientRead';
 export type { DetailFocus } from './hooks/useDetailFocus';
 export { useDetailFocus } from './hooks/useDetailFocus';
+export { useEveryoneRefusal } from './hooks/useEveryoneRefusal';
 export type { FocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFollowCopy } from './hooks/useFollowCopy';
@@ -110,6 +113,7 @@ export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
 export { useOpenDialog } from './hooks/useOpenDialog';
 export type { OwedEnd } from './hooks/useOwedCompletion';
 export { useOwedCompletion } from './hooks/useOwedCompletion';
+export { usePrincipalsRead } from './hooks/usePrincipalsRead';
 export type {
   InteractionsStreamOptions,
   InteractionsStreamState,
@@ -155,6 +159,9 @@ export {
   formatTokenCount,
 } from './format';
 export { formatInstant } from './format-instant';
+export { formatRelativeTime } from './format-relative-time';
+export { isInputMethodKey } from './input-method';
+export { jsonPointerPath } from './json-pointer';
 export type { PlacedRefusal } from './refusal-placement';
 export { placeRefusal, refusalUnder } from './refusal-placement';
 
@@ -170,6 +177,7 @@ export {
   callerSessionsKey,
   channelsListKey,
   connectionsKey,
+  connectorsKey,
   doorsListKey,
   envConfigKey,
   extensionsQueryKey,
@@ -183,6 +191,7 @@ export {
   mcpStatusKey,
   membersKey,
   myLimitsKey,
+  myThingsKey,
   preservedManifestKey,
   presetsListKey,
   presetVersionsKey,
@@ -204,6 +213,7 @@ export {
   toolSchemaKey,
   toolsListKey,
   toolTagsKey,
+  variablesKey,
 } from './query-keys';
 export {
   agentPickerQuery,
@@ -220,10 +230,29 @@ export {
   storedFileIds,
   storedFilesQuery,
   teamThingsQuery,
+  variablesQuery,
 } from './shared-reads';
 
 // -- The caller's own connection of a connector ------------------------------
 export { ownConnectionOf } from './own-connection';
+
+// -- What a connection reads as ----------------------------------------------
+export type { ConnectionFact, ConnectorNoun } from './connection-label';
+export {
+  CONNECTION_STATE_LABEL,
+  connectorNounOf,
+  detailFactsOf,
+  valueFactsOf,
+} from './connection-label';
+
+// -- The connections an act ending their connector would revoke --------------
+export type { StandingConnections } from './standing-connections';
+export {
+  countedNoun,
+  othersNote,
+  othersToldNote,
+  standingConnectionsOf,
+} from './standing-connections';
 
 // -- Reading a key again after an event --------------------------------------
 export type { QueryReads } from './read-again';
@@ -342,6 +371,7 @@ export type {
 export {
   AdapterMapping,
   appendTjq,
+  attachedTemplatesFromList,
   BindingJqField,
   BindingTemplatedJqField,
   boundStateNames,

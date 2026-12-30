@@ -1,3 +1,5 @@
 {
-  "url": "https://api.example.com/runs"
+  "url": "https://api.example.com/runs",
+  "emptied_scope": "read:runs",
+  "rewritten_keys": 2
 }

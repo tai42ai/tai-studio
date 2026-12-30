@@ -21,6 +21,14 @@ export interface FormAnswerCheck {
   readonly errors: SchemaFormErrors;
 }
 
+/** What one reading of a form's value shares. */
+interface Reading {
+  /** The document root, for `$ref` resolution. */
+  readonly root: JsonSchema;
+  /** Whether a list of no item is given (see {@link ValidateOptions}). */
+  readonly emptyListIsGiven: boolean;
+}
+
 type ModelOf<K extends FieldModel['kind']> = Extract<FieldModel, { kind: K }>;
 
 /** Whether the object `value` shows the same fields when its field `name` holds `given`. */
@@ -42,13 +50,14 @@ function showsAlikeWith(
 function givenFields(
   value: Record<string, unknown>,
   model: ModelOf<'object'>,
-  root: JsonSchema,
+  reading: Reading,
 ): Record<string, unknown> {
   const given = Object.entries(value).flatMap(([name, held]): [string, unknown][] => {
     const field = ownValue(model.shape, name);
     if (field === undefined || !isFieldVisible(name, model.shape, value)) return [[name, held]];
-    const leftOut = !model.required.has(name) && isLeftEmpty(held, field, root);
-    const sent = leftOut ? undefined : givenIn(held, field, root);
+    const leftOut =
+      !model.required.has(name) && isLeftEmpty(held, field, reading.root, reading.emptyListIsGiven);
+    const sent = leftOut ? undefined : givenIn(held, field, reading);
     if (!showsAlikeWith(name, sent, value, model)) return [[name, held]];
     return leftOut ? [] : [[name, sent]];
   });
@@ -56,14 +65,15 @@ function givenFields(
 }
 
 /** The `value` of `schema` without the optional fields nothing is filled in. */
-function givenIn(value: unknown, schema: JsonSchema, root: JsonSchema): unknown {
+function givenIn(value: unknown, schema: JsonSchema, reading: Reading): unknown {
+  const { root } = reading;
   const { model } = classifySchema(schema, root);
   if (model.kind === 'union') {
     const { variants, discriminator, members } = model;
     const shown = shownVariantIndex(value, model, root);
     const variant = variants[shown];
     if (variant === undefined) return value;
-    const given = givenIn(value, variant.schema, root);
+    const given = givenIn(value, variant.schema, reading);
     const readsAs = (held: unknown): number =>
       activeVariantIndex(held, variants, discriminator, root);
     if (readsAs(given) !== readsAs(value)) return value;
@@ -71,15 +81,15 @@ function givenIn(value: unknown, schema: JsonSchema, root: JsonSchema): unknown 
     return given;
   }
   if (model.kind === 'array' && Array.isArray(value)) {
-    return value.map((item: unknown) => givenIn(item, model.items, root));
+    return value.map((item: unknown) => givenIn(item, model.items, reading));
   }
   if (!isRecord(value)) return value;
   if (model.kind === 'record') {
     return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, givenIn(entry, model.values, root)]),
+      Object.entries(value).map(([key, entry]) => [key, givenIn(entry, model.values, reading)]),
     );
   }
-  return model.kind === 'object' ? givenFields(value, model, root) : value;
+  return model.kind === 'object' ? givenFields(value, model, reading) : value;
 }
 
 /**
@@ -93,7 +103,10 @@ export function checkFormAnswer(
   value: unknown,
   options?: ValidateOptions,
 ): FormAnswerCheck {
-  const answer = givenIn(value, schema, schema);
+  const answer = givenIn(value, schema, {
+    root: schema,
+    emptyListIsGiven: options?.emptyListIsGiven === true,
+  });
   return {
     answer,
     errors: validateAgainstSchema(schema, answer, { ...options, emptyIsMissing: true }),

@@ -31,6 +31,11 @@ export function flushResizeObservers(): void;
 export function flushResizeObserversFor(target: Element): void;
 
 // @public
+export function FormReadyHost(input: {
+    readonly children?: ReactNode;
+}): ReactNode;
+
+// @public
 export function installJsdomStubs(): void;
 
 // @public

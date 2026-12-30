@@ -40,6 +40,18 @@ describe('McpServersSection — the include/exclude tool pickers follow the stat
     expect(screen.queryByText(/This server advertises no tools/)).toBeNull();
   });
 
+  it('says that an empty include list binds every tool that is not excluded', async () => {
+    renderWithProviders(<McpServersSection />, {
+      client: editorClient(vi.fn(() => new Promise<never>(() => undefined))),
+    });
+    await screen.findByTestId('mcp-entry-0');
+    expect(
+      screen.getByText(
+        /^Bind only these tools from this server\. An empty list binds every tool that is not excluded\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('states the failed status read in place of each picker, not the empty line', async () => {
     renderWithProviders(<McpServersSection />, {
       client: editorClient(vi.fn(() => Promise.reject(new ApiError('status down', 500)))),

@@ -28,6 +28,7 @@ import {
   renderWithProviders,
   scopedProjection,
   type StubApiClient,
+  tagRow,
 } from './test-utils';
 import { ToolsPage } from './ToolsPage';
 
@@ -58,7 +59,8 @@ const emptyOverlay = { listToolMeta: vi.fn().mockResolvedValue({ folders: [], me
 function detailClient(names: readonly string[] = ['echo']): StubApiClient {
   return {
     listTools: vi.fn().mockResolvedValue([...names]),
-    ...emptyTags,
+    listToolTags: vi.fn().mockResolvedValue(names.map((name) => tagRow(name))),
+    ...emptyOverlay,
     getToolSchema: vi.fn().mockResolvedValue({
       input: { type: 'object', properties: {}, required: [] },
       output: null,
@@ -307,11 +309,36 @@ const toolTags: ToolTagEntry[] = [
     tags: ['x', 'y'],
     badges: [],
     hidden: false,
+    owner: null,
     schedulable: false,
   },
-  { name: 'beta', description: null, tags: ['x'], badges: [], hidden: false, schedulable: false },
-  { name: 'gamma', description: null, tags: ['y'], badges: [], hidden: false, schedulable: false },
-  { name: 'solo', description: null, tags: [], badges: [], hidden: false, schedulable: false },
+  {
+    name: 'beta',
+    description: null,
+    tags: ['x'],
+    badges: [],
+    hidden: false,
+    owner: null,
+    schedulable: false,
+  },
+  {
+    name: 'gamma',
+    description: null,
+    tags: ['y'],
+    badges: [],
+    hidden: false,
+    owner: null,
+    schedulable: false,
+  },
+  {
+    name: 'solo',
+    description: null,
+    tags: [],
+    badges: [],
+    hidden: false,
+    owner: null,
+    schedulable: false,
+  },
 ];
 
 function taggedClient(overrides: StubApiClient = {}): StubApiClient {
@@ -429,6 +456,7 @@ describe('ToolsPage — tag chip overflow', () => {
     tags: [`t${String(i)}`],
     badges: [],
     hidden: false,
+    owner: null,
     schedulable: false,
   }));
   function manyTagsClient(): StubApiClient {
@@ -601,6 +629,7 @@ describe('ToolsPage — tool_meta overlay merge', () => {
           tags: [],
           badges: ['network'],
           hidden: false,
+          owner: null,
           schedulable: false,
         },
       ]),
@@ -817,9 +846,7 @@ describe('ToolsPage — row/card open selects the tool', () => {
     const user = userEvent.setup();
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi
-        .fn()
-        .mockResolvedValue([{ name: 'echo', description: null, tags: ['x'], hidden: false }]),
+      listToolTags: vi.fn().mockResolvedValue([{ ...tagRow('echo'), tags: ['x'] }]),
       ...emptyOverlay,
       getToolSchema: vi.fn().mockResolvedValue({
         input: { type: 'object', properties: {}, required: [] },
@@ -864,7 +891,7 @@ describe('ToolsPage — overlay edit affordance', () => {
     });
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi.fn().mockResolvedValue([]),
+      listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
       listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
       upsertToolMeta,
     };
@@ -907,7 +934,7 @@ describe('ToolsPage — overlay edit affordance', () => {
     });
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi.fn().mockResolvedValue([]),
+      listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
       listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
       upsertToolMeta,
     };
@@ -941,7 +968,7 @@ describe('ToolsPage — overlay edit affordance', () => {
     });
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi.fn().mockResolvedValue([]),
+      listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
       listToolMeta: vi
         .fn()
         .mockImplementation(() => Promise.resolve({ folders: [...folders], meta: [] })),
@@ -984,7 +1011,7 @@ describe('ToolsPage — overlay edit affordance', () => {
       );
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi.fn().mockResolvedValue([]),
+      listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
       listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
       upsertToolMeta,
     };
@@ -1011,7 +1038,7 @@ describe('ToolsPage — overlay edit affordance', () => {
   it('offers no Edit affordance to a read-only (scoped) caller', async () => {
     const client: StubApiClient = {
       listTools: vi.fn().mockResolvedValue(['echo']),
-      listToolTags: vi.fn().mockResolvedValue([]),
+      listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
       listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
     };
     renderWithProviders(<ToolsPage search={{}} />, {
@@ -1027,7 +1054,7 @@ describe('ToolsPage — overlay edit affordance', () => {
 describe('ToolsPage — the Edit gate reads the overlay write route', () => {
   const client = (): StubApiClient => ({
     listTools: vi.fn().mockResolvedValue(['echo', 'ping']),
-    listToolTags: vi.fn().mockResolvedValue([]),
+    listToolTags: vi.fn().mockResolvedValue([tagRow('echo'), tagRow('ping')]),
     listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
   });
 
@@ -1058,10 +1085,61 @@ describe('ToolsPage — the Edit gate reads the overlay write route', () => {
   });
 });
 
+describe('ToolsPage — the Edit gate reads the tool owner', () => {
+  const EDITOR = scopedProjection({
+    tools: ['echo', 'relay', 'digest'],
+    routes: [{ path: '/api/tool-meta/tools/{tool_name}', methods: ['PATCH'] }],
+  });
+  const client = (over: StubApiClient = {}): StubApiClient => ({
+    listTools: vi.fn().mockResolvedValue(['echo', 'relay', 'digest']),
+    listToolTags: vi
+      .fn()
+      .mockResolvedValue([tagRow('echo'), tagRow('relay', 'u-test'), tagRow('digest', 'u-other')]),
+    listToolMeta: vi.fn().mockResolvedValue({ folders: [], meta: [] }),
+    ...over,
+  });
+
+  it.each([
+    ['a scoped editor', EDITOR],
+    ['an administrator', fullProjection()],
+  ])(
+    "shows %s the Edit of their own tool and of an unowned one, not of another person's",
+    async (_who, projection) => {
+      renderWithProviders(<ToolsPage search={{}} />, { client: client(), projection });
+
+      expect(await screen.findByRole('button', { name: 'Edit tool relay' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Edit tool echo' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Open tool digest' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Edit tool digest' })).toBeNull();
+    },
+  );
+
+  it('shows no Edit while the owners are not read', async () => {
+    renderWithProviders(<ToolsPage search={{}} />, {
+      client: client({
+        listToolTags: vi.fn().mockRejectedValue(new Error('boom: tags failed')),
+        listToolMeta: vi.fn().mockResolvedValue({
+          folders: [{ id: 'f1', name: 'Weather', parent_id: null }],
+          meta: [],
+        }),
+      }),
+      projection: fullProjection(),
+    });
+
+    expect(await screen.findByText('boom: tags failed')).toBeInTheDocument();
+    // The overlay is read and the session may write it: the owners alone are missing.
+    expect(
+      await screen.findByRole('button', { name: 'Rename folder Weather' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open tool relay' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit tool / })).toBeNull();
+  });
+});
+
 describe('ToolsPage — folder actions and the tool_meta store', () => {
   const folderClient = (over: StubApiClient = {}): StubApiClient => ({
     listTools: vi.fn().mockResolvedValue(['echo']),
-    listToolTags: vi.fn().mockResolvedValue([]),
+    listToolTags: vi.fn().mockResolvedValue([tagRow('echo')]),
     listToolMeta: vi.fn().mockResolvedValue({
       folders: [{ id: 'f1', name: 'Weather', parent_id: null }],
       meta: [],

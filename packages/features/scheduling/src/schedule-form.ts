@@ -62,7 +62,7 @@ export interface ScheduleValidation {
 
 /** The field error a cron expression of the wrong length shows. */
 export const CRON_FIELDS_MESSAGE =
-  'Use 5 fields (minute hour day-of-month month day-of-week), or 6 with a leading seconds field.';
+  'Use 5 fields (minute hour day-of-month month day-of-week). For a pace in seconds, choose Interval.';
 
 /** The five crontab fields the typed cadence carries. */
 export interface CronFields {
@@ -75,17 +75,16 @@ export interface CronFields {
 
 /**
  * Split a typed cron expression into the five crontab fields: 5 whitespace-separated
- * fields map in order; 6 drop the leading seconds field; any other count is the field error.
+ * fields map in order; any other count is the field error.
  * The served `CrontabCadence` carries the fields only, so the expression is split here.
  */
 export function splitCronExpression(
   expr: string,
 ): { ok: true; fields: CronFields } | { ok: false; message: string } {
-  let parts = expr
+  const parts = expr
     .trim()
     .split(/\s+/)
     .filter((part) => part !== '');
-  if (parts.length === 6) parts = parts.slice(1);
   const [minute, hour, dayOfMonth, monthOfYear, dayOfWeek] = parts;
   if (
     parts.length !== 5 ||

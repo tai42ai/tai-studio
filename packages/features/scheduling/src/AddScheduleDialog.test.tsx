@@ -16,7 +16,7 @@
 import { type ApiClient, ApiError } from '@tai42/api-client';
 import { deferred, StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -371,7 +371,7 @@ describe('AddScheduleDialog — required-field guards', () => {
 
     expect(
       within(dialog).getByText(
-        'Use 5 fields (minute hour day-of-month month day-of-week), or 6 with a leading seconds field.',
+        'Use 5 fields (minute hour day-of-month month day-of-week). For a pace in seconds, choose Interval.',
       ),
     ).toBeInTheDocument();
     expect(addSchedule).not.toHaveBeenCalled();
@@ -395,6 +395,31 @@ describe('AddScheduleDialog — required-field guards', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
 
     expect(within(dialog).getByText('Enter a positive number of seconds.')).toBeInTheDocument();
+    expect(addSchedule).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing while the interval is no number, and says so at its field', async () => {
+    const user = userEvent.setup({ delay: null });
+    const addSchedule = vi.fn();
+    const client = makeClient({
+      listToolTags: vi.fn().mockResolvedValue(schedulableTags('sync')),
+      addSchedule,
+    });
+    renderWithProviders(<AddScheduleDialog onFailed={vi.fn()} onClose={vi.fn()} />, { client });
+
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Name'), 'hourly-sync');
+    await pickTool(user, dialog, 'sync');
+    await user.click(within(dialog).getByRole('radio', { name: 'Interval' }));
+    const interval = within(dialog).getByRole('spinbutton');
+    await user.type(interval, '3600');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(interval, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(interval, { target: { value: '' } });
+    const create = within(dialog).getByRole('button', { name: 'Create schedule' });
+    expect(create).toHaveAttribute('aria-disabled', 'true');
+    await user.click(create);
+    expect(interval).toHaveAccessibleDescription(/Enter a number$/);
     expect(addSchedule).not.toHaveBeenCalled();
   });
 });
@@ -491,6 +516,7 @@ describe('AddScheduleDialog — hidden-tool exclusion', () => {
           tags: [],
           hidden: false,
           badges: [],
+          owner: null,
           schedulable: true,
         },
         {
@@ -499,6 +525,7 @@ describe('AddScheduleDialog — hidden-tool exclusion', () => {
           tags: [],
           hidden: true,
           badges: [],
+          owner: null,
           schedulable: true,
         },
         {
@@ -507,6 +534,7 @@ describe('AddScheduleDialog — hidden-tool exclusion', () => {
           tags: [],
           hidden: true,
           badges: [],
+          owner: null,
           schedulable: true,
         },
       ]),
@@ -541,6 +569,7 @@ describe('AddScheduleDialog — nothing schedulable', () => {
           tags: [],
           hidden: false,
           badges: [],
+          owner: null,
           schedulable: false,
         },
       ]),
@@ -555,7 +584,7 @@ describe('AddScheduleDialog — nothing schedulable', () => {
     expect(within(dialog).queryByRole('combobox', { name: 'Tool' })).toBeNull();
     expect(
       within(dialog).getByText(
-        "A tool can be scheduled when the manifest names schedule_task in the tool's extensions map.",
+        'A tool can be scheduled once it carries the schedule_task extension: set it under Edit extension sets on the Tools page.',
       ),
     ).toBeInTheDocument();
   });
@@ -592,6 +621,7 @@ describe('AddScheduleDialog — tool descriptions', () => {
           tags: [],
           badges: [],
           hidden: false,
+          owner: null,
           schedulable: true,
         },
       ]),
@@ -622,6 +652,7 @@ describe('AddScheduleDialog — declared badges', () => {
           tags: [],
           badges: ['network'],
           hidden: false,
+          owner: null,
           schedulable: true,
         },
       ]),

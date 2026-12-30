@@ -1,7 +1,7 @@
 /**
- * The per-state detail pane: the header (name, description, subject-kind badges, and a
- * Delete-state danger action, drawn only for a caller who may delete one) over the five tabs — Declaration, Templates, Records,
- * Consumers, History — driven by `?tab=`. The composite read (`GET /api/states/{name}`) feeds
+ * The per-state detail pane: the header (name, whom it is shared with, description,
+ * subject-kind badges, and its owner's `Share…` and Delete-state danger action) over the five
+ * tabs — Declaration, Templates, Records, Consumers, History — driven by `?tab=`. The composite read (`GET /api/states/{name}`) feeds
  * every tab, so a feature that is OFF surfaces once here as the muted `FeatureDisabled`
  * note; a name that does not resolve shows a not-found empty state.
  */
@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
+  coversOwnerAct,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -24,7 +25,7 @@ import {
   Tabs,
   useApi,
   useAppNavigate,
-  useCanWrite,
+  useCapabilities,
   useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
@@ -35,6 +36,7 @@ import { ConsumersTab } from './ConsumersTab';
 import { DeclarationTab } from './DeclarationTab';
 import { HistoryTab } from './HistoryTab';
 import { stateDetailKey, statesListKey } from './keys';
+import { RecordHeader } from './RecordHeader';
 import { RecordsTab } from './RecordsTab';
 import { TemplatesTab } from './TemplatesTab';
 import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
@@ -67,7 +69,7 @@ export function StateDetail({
 
   const notFound = isMissingStatesRecord(query.error);
   useRegisterStatesRecordRead(query);
-  const canDelete = useCanWrite(apiRoutes.delete_api_states_name.path, 'DELETE');
+  const { state: access } = useCapabilities();
 
   const tellOnceGone = useToldOnceGone(writeEnds.failed);
   const deleteMutation = useMutation({
@@ -113,6 +115,7 @@ export function StateDetail({
   }
 
   const state = query.data;
+  const canDelete = coversOwnerAct(access, state.owner, apiRoutes.delete_api_states_name);
 
   return (
     <div
@@ -131,17 +134,14 @@ export function StateDetail({
         </AppLink>
       </div>
 
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--tai-space-2)',
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: 'var(--tai-text-lg)' }}>{state.name}</h2>
-          {canDelete ? (
+      <RecordHeader
+        kind="state"
+        name={state.name}
+        description={state.description}
+        record={state}
+        writeEnds={writeEnds}
+        acts={
+          canDelete ? (
             <DeleteStateButton
               name={state.name}
               pending={deleteMutation.isPending}
@@ -156,11 +156,9 @@ export function StateDetail({
                 });
               }}
             />
-          ) : null}
-        </div>
-        {state.description !== '' ? (
-          <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{state.description}</p>
-        ) : null}
+          ) : null
+        }
+      >
         <div style={{ display: 'flex', gap: 'var(--tai-space-1)', flexWrap: 'wrap' }}>
           {state.subject_kinds.map((kind) => (
             <Badge key={kind} variant={kind === PERSON_KIND ? 'primary' : 'neutral'}>
@@ -168,7 +166,7 @@ export function StateDetail({
             </Badge>
           ))}
         </div>
-      </header>
+      </RecordHeader>
 
       <Tabs
         value={activeTab}

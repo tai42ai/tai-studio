@@ -157,6 +157,19 @@ describe('failedMcpsFromReport', () => {
     expect(out.find((entry) => entry.title === 'db')?.http_status).toBeNull();
   });
 
+  it("carries a custom connector's name and its owner's, and none on any other server", () => {
+    const row = { title: 'team_notes', status: 'unavailable' };
+    const named = { ...row, display_name: 'Team notes', owner_display_name: 'Alice' };
+    const payload = [named, { title: 'weather', status: 'unavailable' }];
+    const out = failedMcpsFromReport(
+      result({
+        op: 'list_failed_mcps',
+        results: [{ name: 'serve-a', outcome: 'applied', payload, error: null, detail: null }],
+      }),
+    );
+    expect(out).toEqual(payload);
+  });
+
   it('omits the detail fields (never coerces them) when a payload entry lacks them', () => {
     const out = failedMcpsFromReport(
       result({

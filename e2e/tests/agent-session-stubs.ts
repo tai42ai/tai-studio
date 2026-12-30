@@ -71,12 +71,13 @@ export function callerSession(
     built_version: 2,
     closed_at: null,
     compute: 'running',
+    cpu: null,
     disk_class: null,
     expires_at: '2999-01-01T00:00:00Z',
     expiry_cause: 'lifetime',
     forked_from: null,
     holder: null,
-    idle_shutdown_seconds: 1800,
+    idle_seconds: 1800,
     keep_running: false,
     key: null,
     kind: 'demo',
@@ -85,12 +86,14 @@ export function callerSession(
     last_turn_at: null,
     last_work_at: null,
     lease_until: null,
+    memory_mb: null,
     network: 'egress',
     open_work: {},
     opened_at: '2026-12-01T09:00:00Z',
     origin: null,
     owner,
     removal_at: null,
+    sandbox_profile: 'default',
     sandbox_session_id: null,
     started_builds: [],
     state: 'idle',
@@ -117,10 +120,9 @@ export async function stubOpenSessionsLimit(
       max_open_sessions: { limit, used },
       max_agents: { limit: 20, used: 1 },
       max_lifetime_seconds: 86400,
-      idle_shutdown_seconds: 1800,
       network_reach: 'open',
       environment_reach: 'custom',
-      disk_class: null,
+      share_with_everyone: true,
     },
   });
 }
@@ -376,7 +378,7 @@ export interface SessionPageStubs {
 
 /**
  * Serve every read the page of `session` makes: its record, its log, its workspace's root, the
- * caller's questions, and what words its kind, its sign-in, its network and its agent's versions.
+ * caller's questions, and what words its kind, its sign-in and its agent's versions.
  */
 export async function stubSessionPage(
   page: Page,
@@ -411,23 +413,6 @@ export async function stubSessionPage(
     },
   });
   await stubRead(page, '/api/connections', { data: { items: [], total: 0, unhealthy: 0 } });
-  await stubRead(page, '/api/sandbox', {
-    data: {
-      present: true,
-      provider: 'local',
-      module: null,
-      sessions: 1,
-      policy: {
-        egress: 'egress',
-        isolation: 'container',
-        scrub_transcript: true,
-        durable: false,
-      },
-      tiers_enforced: ['none', 'internal', 'egress'],
-      egress_allow_list: true,
-      prepared_environments: 0,
-    },
-  });
   return stubSessionLog(page, id, [openedEntry(session), ...entries]);
 }
 

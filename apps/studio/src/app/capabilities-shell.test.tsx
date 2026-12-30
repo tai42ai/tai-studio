@@ -47,10 +47,20 @@ describe('TOKEN_REQUIREMENTS map', () => {
     expect(tokenCovered(projection, 'settings')).toBe(true);
   });
 
-  it('tokenCovered: connections is reachable via either of the page’s reads', () => {
-    expect(tokenCovered(scoped(['/api/connections']), 'connections')).toBe(true);
-    expect(tokenCovered(scoped(['/api/connections/connectors']), 'connections')).toBe(true);
-    expect(tokenCovered(scoped(['/api/tools']), 'connections')).toBe(false);
+  it('tokenCovered: connectors is reachable via either of the page’s reads', () => {
+    expect(tokenCovered(scoped(['/api/connections']), 'connectors')).toBe(true);
+    expect(tokenCovered(scoped(['/api/connectors']), 'connectors')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'connectors')).toBe(false);
+  });
+
+  it('tokenCovered: Variables is reachable via its own read', () => {
+    expect(tokenCovered(scoped(['/api/variables']), 'variables')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'variables')).toBe(false);
+  });
+
+  it('tokenCovered: My things is reachable via its own read, not the team view', () => {
+    expect(tokenCovered(scoped(['/api/ownership/my-things']), 'myThings')).toBe(true);
+    expect(tokenCovered(scoped(['/api/ownership/team-things']), 'myThings')).toBe(false);
   });
 
   it('tokenCovered: the Dashboard is reachable via its metrics or the runs index', () => {
@@ -110,11 +120,11 @@ describe('capability-gated nav', () => {
     expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull();
   });
 
-  it('renders Connections for a session reaching the services read alone', async () => {
-    server.use(meHandler(scoped(['/api/connections/connectors'])), okPlugins, okChannels);
+  it('renders Connectors for a session reaching the services read alone', async () => {
+    server.use(meHandler(scoped(['/api/connectors'])), okPlugins, okChannels);
     renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
 
-    expect(await screen.findByRole('link', { name: 'Connections' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Connectors' })).toBeInTheDocument();
   });
 
   it('a minimal projection renders only always-on settings', async () => {
@@ -163,8 +173,8 @@ describe('grouped nav structure', () => {
   const SECTIONS = ['Capabilities', 'Connections', 'Doors', 'Activity', 'Administration'] as const;
 
   const SECTION_LINKS: Record<(typeof SECTIONS)[number], readonly string[]> = {
-    Capabilities: ['Tools', 'Agents', 'Sessions', 'Presets'],
-    Connections: ['Connections'],
+    Capabilities: ['Tools', 'Agents', 'Sessions', 'Presets', 'Variables', 'My things'],
+    Connections: ['Connectors'],
     Doors: ['Doors', 'Conversations', 'Scheduling', 'Served endpoints', 'Hooks'],
     Activity: ['Interactions', 'Notifications', 'States'],
     Administration: ['Members', 'Settings', 'Storage', 'Marketplace', 'Manifest', 'System'],

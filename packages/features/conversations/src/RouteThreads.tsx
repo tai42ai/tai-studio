@@ -1,7 +1,8 @@
 /**
  * Levels 2 and 3 as one master/detail surface: the route's thread list on the
- * leading edge, the selected thread's transcript beside it. Below 1024 the split
- * collapses to whichever pane the selection names, so the detail pane grows a
+ * leading edge, the selected thread's transcript — or, with no thread selected, the
+ * route's message search — beside it. Below 1024 the split collapses to the detail pane
+ * while a thread or a search text is set and to the list otherwise, so that pane grows a
  * Back link there — above it both panes are on screen and Back would be a control
  * that undoes nothing visible.
  *
@@ -54,7 +55,7 @@ export function RouteThreads({
 }): ReactNode {
   const { isSinglePane } = useBreakpoint();
   const focus = useDetailFocus(thread, (id) => `[aria-label="${CSS.escape(threadRowLabel(id))}"]`);
-  const pane = thread !== undefined ? 'detail' : 'list';
+  const pane = thread !== undefined || q !== undefined ? 'detail' : 'list';
 
   return (
     <div className="tai-stack">
@@ -97,7 +98,7 @@ export function RouteThreads({
         </div>
 
         <div className="tai-split-detail tai-stack tai-stack-3">
-          {isSinglePane && thread !== undefined ? (
+          {isSinglePane && pane === 'detail' ? (
             <div>
               <AppLink
                 to="conversations"

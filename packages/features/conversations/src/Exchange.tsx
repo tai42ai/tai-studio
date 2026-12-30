@@ -1,16 +1,18 @@
 /**
- * One EXCHANGE of a transcript — the visitor's message, the agent's answer, and
- * where that answer's delivery stands — or one send record: a message the
- * platform sent on its own, with the participant's reply when it was an ask.
+ * One EXCHANGE of a transcript — the visitor's message or the event that started the
+ * turn, the agent's answer, and where that answer's delivery stands — or one send
+ * record: a message the platform sent on its own, with the participant's reply when it
+ * was an ask.
  *
  * SAFETY CONTRACT. The visitor's `inbound_text`, an ask's reply and the quoted
  * text of the message either one replies to are verbatim untrusted values: a
  * string renders as ESCAPED React text with its own whitespace preserved, never
- * as markdown, and a structured reply renders as its JSON through `CodeBlock`, so
- * a message can neither restyle the operator's screen nor become an HTML sink. The agent's `answer` is prose the platform
- * authored and renders through the SDK `Markdown`, which is escaped by
- * construction. The route owner's internal detail (`error`) goes through `CodeBlock`,
- * also text-only. Nothing here ever reaches `dangerouslySetInnerHTML`.
+ * as markdown, and a structured reply or an event's payload renders as its JSON through
+ * `CodeBlock`, so a message can neither restyle the operator's screen nor become an HTML
+ * sink. The agent's `answer` is prose the platform authored and renders through the SDK
+ * `Markdown`, which is escaped by construction; the media of its parts goes through
+ * `MediaAttachments`, as a visitor's does. The route owner's internal detail (`error`)
+ * goes through `CodeBlock`, also text-only. Nothing here ever reaches `dangerouslySetInnerHTML`.
  *
  * A send bubble's label never names an author the record does not prove. Only a
  * send made during a turn to that turn's participant (`turn_message_id` set) is
@@ -236,16 +238,74 @@ function AskReplyBubble({ record }: { readonly record: ConversationMessage }): R
   );
 }
 
+/** Every media item of the answer's parts, each part's header included, in part order. */
+function answerMedia(record: ConversationMessage): unknown[] {
+  return (record.answer_parts ?? []).flatMap((part) => [
+    ...(part.media ?? []),
+    ...(part.header === null ? [] : [part.header]),
+  ]);
+}
+
+/** What the record sent: its text, then its parts' media. Nothing when it carries neither. */
+function AnswerBubble({
+  record,
+  speaker,
+  label,
+}: {
+  readonly record: ConversationMessage;
+  readonly speaker: Speaker;
+  readonly label: string;
+}): ReactNode {
+  const text = record.answer ?? '';
+  const media = answerMedia(record);
+  if (text === '' && media.length === 0) return null;
+  return (
+    <Bubble speaker={speaker} label={label}>
+      {text === '' ? null : <Markdown markdown={text} />}
+      {media.length === 0 ? null : <MediaAttachments items={media} />}
+    </Bubble>
+  );
+}
+
+type InboundEvent = NonNullable<ConversationMessage['inbound_event']>;
+
+/** The event that started the turn. No person wrote it, so it carries no author's colour. */
+function EventBubble({ event }: { readonly event: InboundEvent }): ReactNode {
+  return (
+    <Bubble speaker="send" label={`Event · ${String(event.kind)}`}>
+      <CodeBlock code={JSON.stringify(event.payload, null, 2)} language="json" />
+    </Bubble>
+  );
+}
+
+/** The visitor's own message: what it quotes, its text and its attachments. */
+function VisitorBubble({ record }: { readonly record: ConversationMessage }): ReactNode {
+  return (
+    <Bubble speaker="visitor" label="Visitor">
+      {record.inbound_reply_to === null ? null : <QuoteBlock quote={record.inbound_reply_to} />}
+      <p style={verbatimStyle}>{record.inbound_text}</p>
+      {record.inbound_attachments && record.inbound_attachments.length > 0 ? (
+        <MediaAttachments items={record.inbound_attachments} />
+      ) : null}
+    </Bubble>
+  );
+}
+
+/** What started the turn: an event, or the visitor's message. */
+function InboundBubble({ record }: { readonly record: ConversationMessage }): ReactNode {
+  return record.inbound_event === null ? (
+    <VisitorBubble record={record} />
+  ) : (
+    <EventBubble event={record.inbound_event} />
+  );
+}
+
 /** A send record's bubbles: what was sent, then the reply over the channel, if any. */
 function SendBubbles({ record }: { readonly record: ConversationMessage }): ReactNode {
   const { speaker, label } = sendBubble(record);
   return (
     <>
-      {record.answer === null ? null : (
-        <Bubble speaker={speaker} label={label}>
-          <Markdown markdown={record.answer} />
-        </Bubble>
-      )}
+      <AnswerBubble record={record} speaker={speaker} label={label} />
       <AskReplyBubble record={record} />
     </>
   );
@@ -361,7 +421,7 @@ export function Exchange({
   readonly record: ConversationMessage;
   /** The pane's ticking clock, so the relative label stays true while it is open. */
   readonly now?: number;
-  /** The sends made during this turn, drawn between the visitor's message and the answer. */
+  /** The sends made during this turn, drawn between what started it and the answer. */
   readonly midTurn?: readonly ConversationMessage[];
 }): ReactNode {
   const failed = isLoudDelivery(record.delivery_status);
@@ -380,28 +440,15 @@ export function Exchange({
         <SendBubbles record={record} />
       ) : (
         <>
-          {operator ? null : (
-            <Bubble speaker="visitor" label="Visitor">
-              {record.inbound_reply_to === null ? null : (
-                <QuoteBlock quote={record.inbound_reply_to} />
-              )}
-              <p style={verbatimStyle}>{record.inbound_text}</p>
-              {record.inbound_attachments && record.inbound_attachments.length > 0 ? (
-                <MediaAttachments items={record.inbound_attachments} />
-              ) : null}
-            </Bubble>
-          )}
+          {operator ? null : <InboundBubble record={record} />}
           {midTurn.map((sent) => (
             <MidTurnSend key={sent.message_id} record={sent} now={now} />
           ))}
-          {record.answer === null ? null : (
-            <Bubble
-              speaker={operator ? 'operator' : 'agent'}
-              label={operator ? 'Operator' : 'Agent'}
-            >
-              <Markdown markdown={record.answer} />
-            </Bubble>
-          )}
+          <AnswerBubble
+            record={record}
+            speaker={operator ? 'operator' : 'agent'}
+            label={operator ? 'Operator' : 'Agent'}
+          />
         </>
       )}
       <MetaRow record={record} now={now} />

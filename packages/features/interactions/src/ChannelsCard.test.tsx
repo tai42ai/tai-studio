@@ -17,8 +17,8 @@ describe('ChannelsCard', () => {
     renderCard(
       vi.fn().mockResolvedValue({
         channels: [
-          { name: 'telegram', identity_hint: null },
-          { name: 'slack', identity_hint: null },
+          { name: 'telegram', connector_id: null, identity_hint: null },
+          { name: 'slack', connector_id: null, identity_hint: null },
         ],
       }),
     );
@@ -37,7 +37,9 @@ describe('ChannelsCard', () => {
       client,
       seed: (queryClient) => {
         queryClient.setQueryData(channelsListKey, {
-          channels: [{ name: 'signal', identity_hint: 'The account phone number.' }],
+          channels: [
+            { name: 'signal', connector_id: null, identity_hint: 'The account phone number.' },
+          ],
         });
       },
     });

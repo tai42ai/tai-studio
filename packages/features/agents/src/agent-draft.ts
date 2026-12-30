@@ -9,12 +9,11 @@
  *
  * Two fields store nothing when left as they read: `tools` on a template that stores none
  * shows the deployment default, and a save with that default unchanged stores no `tools`
- * so the agent keeps following it; `network` "Not set" stores no `network`.
+ * so the agent keeps following it; the deployment's default sandbox profile stores no name.
  */
 import type {
   AgentDefaults,
   AgentKind,
-  AgentNetworkTier,
   AgentTemplate,
   AgentTemplateBody,
   AgentTemplateTools,
@@ -86,8 +85,11 @@ export interface AgentDraft {
   readonly tools: AgentTemplateTools;
   /** The deployment default this copy follows while its tools are unchanged; `null` where the copy pins its tools. */
   readonly defaultTools: AgentTemplateTools | null;
-  readonly network: AgentNetworkTier | null;
+  /** The sandbox profile's name; `null` for the deployment's default. */
+  readonly sandboxProfile: string | null;
   readonly keepRunning: boolean;
+  /** Seconds an ended session is kept, as typed; empty for the deployment's retention. */
+  readonly retentionSeconds: string;
   readonly kindFolders: readonly DraftStoredFolder[];
   readonly kindSettings: Readonly<Record<string, unknown>>;
 }
@@ -105,8 +107,9 @@ export function newAgentDraft(defaults: AgentDefaults): AgentDraft {
     skills: [],
     tools: defaults.tools,
     defaultTools: defaults.tools,
-    network: null,
+    sandboxProfile: null,
     keepRunning: false,
+    retentionSeconds: '',
     kindFolders: [],
     kindSettings: {},
   };
@@ -127,8 +130,9 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
     skills: template.skills.map(draftSkill),
     tools: template.tools ?? defaults.tools,
     defaultTools: template.tools === null ? defaults.tools : null,
-    network: template.network,
+    sandboxProfile: template.sandbox_profile,
     keepRunning: template.keep_running,
+    retentionSeconds: template.retention_seconds === null ? '' : String(template.retention_seconds),
     kindFolders: template.kind_folders.map(draftKindFolder),
     kindSettings: template.kind_settings,
   };
@@ -177,8 +181,9 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
       : typeof draft.tools === 'string'
         ? draft.tools
         : [...draft.tools],
-    network: draft.network,
+    sandbox_profile: draft.sandboxProfile,
     keep_running: draft.keepRunning,
+    retention_seconds: draft.retentionSeconds === '' ? null : Number(draft.retentionSeconds),
     kind_settings: { ...draft.kindSettings },
   };
 }

@@ -4,8 +4,8 @@
  * (`/api/sub-mcp`), each a slug mapped to a curated subset of tool names served on a
  * transport.
  *
- *  - LIST every entry with its transport and its served endpoint URL
- *    (`mount_url`, copy-to-clipboard) plus a DELETE control guarded by a confirm
+ *  - LIST every entry with its transport and the URL an MCP client connects to
+ *    (`endpoint_url`, copy-to-clipboard) plus a DELETE control guarded by a confirm
  *    `<Dialog>`.
  *  - CREATE a new entry from a slug + a multi-select of tool names
  *    (`GET /api/tools`) + a transport, posted with `POST /api/sub-mcp`. Register is
@@ -55,11 +55,10 @@ import { subMcpKey } from './keys';
 import { SubMcpToolsField } from './SubMcpToolsField';
 import { useCreateSubMcp } from './use-create-sub-mcp';
 
-/** The transports the sub-MCP build path supports end to end (`http` default). */
+/** The transports that serve a sub-MCP over HTTP (`http` default). */
 const TRANSPORT_OPTIONS: readonly RadioOption[] = [
   { value: 'http', label: 'HTTP' },
   { value: 'sse', label: 'SSE' },
-  { value: 'stdio', label: 'stdio' },
 ];
 
 function DeleteSubMcpDialog({
@@ -137,7 +136,7 @@ function SubMcpList({
               </TD>
               <TD>
                 <CopyField
-                  value={mount.mount_url}
+                  value={mount.endpoint_url}
                   label={`Endpoint for ${slug}`}
                   idPrefix={`sub-mcp-endpoint-${slug}`}
                 />

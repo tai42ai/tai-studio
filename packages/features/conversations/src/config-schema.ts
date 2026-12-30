@@ -89,7 +89,7 @@ export function configFormSchema(fixedKey?: ConfigKey): JsonSchema {
         type: ['string', 'null'],
         title: 'Greeting template',
         description:
-          'The first-contact greeting. It may reference the {pairing_code} placeholder and nothing else; leave it blank for no greeting.',
+          'The first-contact greeting, sent when a participant first writes to this target with Multichannel on; it may reference the {pairing_code} placeholder and nothing else. Leave it blank for no greeting. With Multichannel off no greeting is sent.',
       },
     },
   };

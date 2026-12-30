@@ -24,6 +24,8 @@ export interface HookFormValues {
   readonly toolKwargs: string;
   /** An agent or a session target's input, as typed. */
   readonly input: string;
+  /** The hook's own attempts, as typed; empty sends `null`. */
+  readonly maxAttempts: string;
   readonly subjectTarget: string;
   readonly subjectKind: string;
   readonly subjectKeyExpr: TemplatedText | null;
@@ -116,6 +118,7 @@ export function buildHookParams(values: HookFormValues): HookParamsResult {
       target_name: values.targetName,
       ...(values.executionKey !== undefined ? { runs_as: values.executionKey } : {}),
       ...fire.members,
+      run_max_attempts: values.maxAttempts === '' ? null : Number(values.maxAttempts),
       subject,
       condition: values.condition,
       state_binding: values.stateBinding,

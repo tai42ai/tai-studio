@@ -183,6 +183,28 @@ describe('ServicePrincipalsTab', () => {
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
   });
 
+  it('shows the stored role after a change that answered an error though it landed', async () => {
+    const listPrincipals = vi
+      .fn()
+      .mockResolvedValueOnce(LISTING)
+      .mockResolvedValue([principal({ role: 'editor' })]);
+    renderTab({
+      listPrincipals,
+      updatePrincipal: vi.fn().mockRejectedValue(new ApiError('the answer was lost', 502)),
+    });
+    const user = userEvent.setup();
+    await screen.findByRole('rowheader', { name: 'Robot' });
+    await user.click(screen.getByRole('button', { name: 'Actions for Robot' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Change role…' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Role' }));
+    await user.click(await screen.findByRole('option', { name: 'editor' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('the answer was lost')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('editor')).toBeInTheDocument();
+    expect(screen.queryByText('viewer')).toBeNull();
+  });
+
   it('leaves the create opened since, and what is typed there, where a cancelled one lands', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const create = heldWrite();
@@ -200,5 +222,26 @@ describe('ServicePrincipalsTab', () => {
     await create.land(principal({ user_id: 'p-new' }));
     expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Relay');
     expect(api.listPrincipals).toHaveBeenCalledTimes(2);
+  });
+
+  it('removes a service principal with the choice over what it owns, and reads the listing again', async () => {
+    const user = userEvent.setup();
+    const { deletePrincipal, listPrincipals } = renderTab({
+      getPrincipalEnd: vi.fn().mockResolvedValue({
+        owns: [{ kind: 'schedules', noun: 'schedules', names: ['nightly'] }],
+        used_by_others: [],
+      }),
+      deletePrincipal: vi.fn().mockResolvedValue({}),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions for Robot' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove Robot?' }));
+    expect(await dialog.findByText('Owns 1 schedules')).toBeInTheDocument();
+    await user.click(dialog.getByRole('radio', { name: 'Keep them as mine' }));
+    await user.click(dialog.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(listPrincipals).toHaveBeenCalledTimes(2);
+    });
+    expect(deletePrincipal).toHaveBeenCalledWith('p-robot', { owned: 'keep' });
   });
 });

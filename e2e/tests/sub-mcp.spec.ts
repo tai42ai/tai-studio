@@ -4,7 +4,7 @@
  * the create form see a known slug. The surface moved off the manifest page's
  * Sub-MCP tab onto its own `/served-endpoints` page under Connections.
  *
- * Legs: a registered sub-MCP shows its served connect URL (`mount_url`) with a copy
+ * Legs: a registered sub-MCP shows its served connect URL (`endpoint_url`) with a copy
  * control; typing an already-registered slug into the create form warns that
  * registering will REPLACE it (register is a silent-swap upsert server-side); the
  * create form's "Filter tools" box narrows the tool checklist by display name or raw
@@ -30,8 +30,9 @@ async function stubSubMcp(page: Page): Promise<void> {
           data: {
             existing: {
               tools: ['echo'],
-              transport: 'http',
+              transport: 'sse',
               mount_url: '/app/existing',
+              endpoint_url: '/app/existing/sse',
               access_pattern: '^/app/existing/.*$',
             },
           },
@@ -60,7 +61,7 @@ test.describe('', { tag: needs() }, () => {
     const row = page.getByRole('row', { name: /existing/ });
     await expect(row).toBeVisible();
     // The endpoint the sub-MCP is served under is shown, ready to copy.
-    await expect(row.getByText('/app/existing')).toBeVisible();
+    await expect(row.getByText('/app/existing/sse')).toBeVisible();
     await expect(row.getByRole('button', { name: 'Copy' })).toBeVisible();
   });
 

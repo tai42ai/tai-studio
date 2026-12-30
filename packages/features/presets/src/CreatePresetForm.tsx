@@ -17,15 +17,14 @@
  *     server's; its verdict shows through the submit feedback and Validate.
  *
  * On success it invalidates the presets list AND the tools master list (a create
- * binds a live tool), closes, and navigates the detail to the new preset.
+ * binds a live tool), closes, and navigates the detail to the new preset. Where only the
+ * tag write failed it closes without navigating, and the page says the tags were not saved.
  */
-import { apiRoutes } from '@tai42/api-client';
 import {
   Dialog,
   Field,
   StateBindingSection,
-  useCanWrite,
-  useFeatureOff,
+  useToolMetaWriteAccess,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
@@ -51,18 +50,15 @@ export function CreatePresetForm({
   onFailed,
 }: {
   readonly onClose: () => void;
-  /** The preset was created: the host closes the dialog. */
+  /** The preset and its tags were saved: the host closes the dialog. */
   readonly onCreated: (name: string) => void;
-  /** Told each refusal, for the page's seat once the dialog is gone. */
+  /** Told each refusal, the tag write's included, for the page's seat once the dialog is gone. */
   readonly onFailed: WriteLineEnds['failed'];
 }): ReactNode {
-  // The overlay tags input is HIDDEN when the tool_meta store is OFF: an author must
-  // not type categorization tags that the OFF overlay would silently drop.
-  const toolMetaOff = useFeatureOff('tool_meta');
-  // The tags land through the overlay write after the create; a caller without that
-  // grant is not offered the field, and the create sends no tags.
-  const canWriteTags = useCanWrite(apiRoutes.patch_api_tool_meta_tools_tool_name.path, 'PATCH');
-  const showTags = !toolMetaOff && canWriteTags;
+  // The tags land through the overlay write after the create, whose preset is its creator's
+  // own. A caller without that write, or over an OFF store that would drop the tags, is not
+  // offered the field, and the create sends no tags.
+  const { editTool: showTags } = useToolMetaWriteAccess();
 
   const fields = useCreatePresetDraft();
   const { draft } = fields;
@@ -88,6 +84,7 @@ export function CreatePresetForm({
   } = usePresetMutations({
     draft,
     tags: showTags ? fields.tags : [],
+    onClose,
     onCreated,
     onFailed,
     setKwargsError: fields.setKwargsError,

@@ -91,6 +91,7 @@ describe('the route of an add', () => {
     const { user, add } = await pressAdd();
     await add.refuse(new ApiError('refused', 400));
     expect(screen.getByText('refused')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pattern (regex) for route added to s1')).toBeValid();
     expect(screen.getByLabelText('Add route to s1')).toHaveValue('/x');
     expect(screen.getByRole('checkbox', { name: 'Dynamic pattern' })).toBeChecked();
     expect(screen.getByLabelText('Pattern (regex) for route added to s1')).toHaveValue('^/x/');
@@ -100,10 +101,51 @@ describe('the route of an add', () => {
     expect(add.write).toHaveBeenLastCalledWith({ scope_id: 's1', url: '/xy', pattern: '^/x/' });
   });
 
+  describe('refused for its pattern', () => {
+    const REFUSAL = "pattern '^/x/' does not compile: missing )";
+    const refusal = new ApiError(REFUSAL, 400, undefined, undefined, {
+      error: REFUSAL,
+      field: 'pattern',
+    });
+
+    async function pressRefusedAdd() {
+      const { user, add } = await pressAdd();
+      await add.refuse(refusal);
+      const pattern = screen.getByLabelText('Pattern (regex) for route added to s1');
+      return { user, add, pattern };
+    }
+
+    it('stands as typed, the refusal said once, under the pattern', async () => {
+      const { pattern } = await pressRefusedAdd();
+      expect(screen.getAllByText(REFUSAL)).toHaveLength(1);
+      expect(pattern).toHaveAccessibleDescription(REFUSAL);
+      expect(pattern).toBeInvalid();
+      expect(pattern).toHaveValue('^/x/');
+      expect(screen.getByLabelText('Add route to s1')).toHaveValue('/x');
+      expect(screen.getByRole('checkbox', { name: 'Dynamic pattern' })).toBeChecked();
+      expect(addButton('s1')).toBeEnabled();
+      expect(addButton('s1')).toHaveFocus();
+    });
+
+    it('drops the refusal when the pattern is typed in', async () => {
+      const { user, pattern } = await pressRefusedAdd();
+      await user.type(pattern, '.');
+      expect(screen.queryByText(REFUSAL)).toBeNull();
+      expect(pattern).toBeValid();
+    });
+
+    it('drops the refusal when the row is sent again', async () => {
+      const { user, add } = await pressRefusedAdd();
+      await user.click(addButton('s1'));
+      expect(add.write).toHaveBeenCalledTimes(2);
+      expect(screen.queryByText(REFUSAL)).toBeNull();
+    });
+  });
+
   it('leaves the row once it is added', async () => {
     const { add } = await pressAdd();
     expect(screen.getByLabelText('Add route to s1')).toHaveValue('/x');
-    await add.land({ scope_id: 's1', url: '/x' });
+    await add.land({ scope_id: 's1', url: '/x', emptied_scope: null, rewritten_keys: 0 });
     expect(screen.getByLabelText('Add route to s1')).toHaveValue('');
     expect(screen.getByRole('checkbox', { name: 'Dynamic pattern' })).not.toBeChecked();
     expect(addButton('s1')).toBeEnabled();
@@ -111,7 +153,7 @@ describe('the route of an add', () => {
 
   it('leaves no pattern behind for the next route', async () => {
     const { user, add } = await pressAdd();
-    await add.land({ scope_id: 's1', url: '/x' });
+    await add.land({ scope_id: 's1', url: '/x', emptied_scope: null, rewritten_keys: 0 });
     await user.click(screen.getByRole('checkbox', { name: 'Dynamic pattern' }));
     expect(screen.getByLabelText('Pattern (regex) for route added to s1')).toHaveValue('');
   });

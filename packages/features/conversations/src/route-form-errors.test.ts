@@ -57,6 +57,27 @@ describe('requiredFieldErrors', () => {
     expect(agentApi['target.target_name']).toBe('An agent is required.');
   });
 
+  it("asks for a connection on a connector's channel, and for an identity on any other", () => {
+    const value: RouteFormValue = {
+      route_name: 'ok',
+      target: { target_kind: 'agent', target_name: 'assistant' },
+      delivery: { door: 'channel', channel: 'chat' },
+    };
+    expect(routeFormErrors(routeFormSchema(), value, false, 'acme_chat')).toEqual({
+      'delivery.connection_id': 'A connection is required.',
+    });
+    for (const none of [null, undefined]) {
+      expect(routeFormErrors(routeFormSchema(), value, false, none)).toEqual({
+        'delivery.our_identity': 'An identity is required.',
+      });
+    }
+    const picked = {
+      ...value,
+      delivery: { ...value.delivery, connection_id: 'conn-1', our_identity: '+1' },
+    };
+    expect(routeFormErrors(routeFormSchema(), picked, false, 'acme_chat')).toEqual({});
+  });
+
   it('asks for a session where the Session target has none picked', () => {
     const errors = requiredFieldErrors(
       { route_name: 'ok', runs_as: 'svc', target: { target_kind: 'session', target_name: '' } },
@@ -132,15 +153,48 @@ describe('routeFormErrors', () => {
     expect(replyErrors({})).toEqual({});
   });
 
+  it("shows an own setting out of its bounds under its field, and takes the typing indicator's 0", () => {
+    const withSettings = (settings: Partial<RouteFormValue>): string[] =>
+      Object.keys(routeFormErrors(routeFormSchema(), { ...apiRoute(''), ...settings }, false));
+    for (const name of [
+      'answer_retention_ttl_seconds',
+      'sync_wait_max_seconds',
+      'max_outbound_chunks',
+      'pair_code_ttl_seconds',
+      'owed_greeting_ttl_seconds',
+    ] as const) {
+      expect(withSettings({ [name]: 0 })).toEqual([name]);
+      expect(withSettings({ [name]: 1 })).toEqual([]);
+    }
+    expect(withSettings({ working_signal_max_seconds: -1 })).toEqual([
+      'working_signal_max_seconds',
+    ]);
+    expect(withSettings({ working_signal_max_seconds: 0 })).toEqual([]);
+    expect(withSettings({ working_signal_max_seconds: 2.5 })).toEqual([]);
+  });
+
   it('reads the route-name slug and the door rules from the contract document', () => {
     const props = routeFormSchema().properties;
     expect(props?.route_name?.pattern).toBe('^[a-z0-9-]+$');
     const [api, channel] = props?.delivery?.oneOf ?? [];
     expect(api?.required).toEqual(['door']);
-    expect(channel?.required).toEqual(['door', 'our_identity', 'channel']);
+    expect(channel?.required).toEqual(['door', 'channel']);
     // The channel name's rule is the channel door's, read without its `channel:` prefix.
     expect(channel?.properties?.channel?.pattern).toBe('^[^:]*[^:\\s][^:]*$');
-    expect(props?.turns_per_hour_override).toMatchObject({ type: ['integer', 'null'], minimum: 1 });
+    for (const name of [
+      'turns_per_hour_override',
+      'answer_retention_ttl_seconds',
+      'sync_wait_max_seconds',
+      'max_outbound_chunks',
+      'pair_code_ttl_seconds',
+      'owed_greeting_ttl_seconds',
+    ]) {
+      expect(props?.[name]).toMatchObject({ type: ['integer', 'null'], minimum: 1 });
+    }
+    expect(props?.working_signal_max_seconds).toMatchObject({
+      type: ['number', 'null'],
+      minimum: 0,
+    });
   });
 
   it('returns no errors for a complete, valid value', () => {

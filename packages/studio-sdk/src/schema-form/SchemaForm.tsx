@@ -55,6 +55,7 @@ import { useContext } from 'react';
 import type { ExpressionFieldComponent } from './context';
 import {
   CompletionProviderContext,
+  EmptyListWordContext,
   ExpressionFieldContext,
   MaxUploadBytesContext,
 } from './context';
@@ -107,11 +108,16 @@ export interface SchemaFormProps {
    * entry's `addItem`, `removeItem`, `itemLabel` (`{n}` the item's number) and `noItems`
    * (in place of `Add item`, `Remove`, `Item {n}` and `No items`). Nested fields and
    * other controls are unaffected, and a field with no entry draws the defaults. The
-   * entry's `invalid` sentence is told of a date and time typed in part; every other error's
-   * sentence, `invalid` or `required`, is not read here: pass the same record to
+   * entry's `invalid` sentence is told of a date, a time or a number typed in part; every other
+   * error's sentence, `invalid` or `required`, is not read here: pass the same record to
    * `validateAgainstSchema` as `fieldWording`, and the errors it returns carry them.
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
+  /**
+   * Optional. What a list the value holds with no item says, at any depth, where that is not
+   * the same as a list not set; omitted, both say `No items`.
+   */
+  readonly emptyListWord?: string;
 }
 
 /**
@@ -128,6 +134,7 @@ export function SchemaForm({
   maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
   expressionField,
   fieldWording,
+  emptyListWord,
 }: SchemaFormProps): ReactNode {
   // The prop overrides the ambient door for this form only; omitted, the
   // enclosing one flows through unchanged (providing `undefined` would BLIND the
@@ -137,20 +144,22 @@ export function SchemaForm({
     <CompletionProviderContext.Provider value={completionProvider}>
       <MaxUploadBytesContext.Provider value={maxUploadBytes}>
         <ExpressionFieldContext.Provider value={expressionField ?? ambientExpressionField}>
-          <div dir="auto" className={stackClass} data-testid={idPrefix}>
-            <FieldNode
-              schema={schema}
-              root={schema}
-              value={value}
-              onChange={onChange}
-              path=""
-              label={undefined}
-              required
-              errors={errors}
-              idPrefix={idPrefix}
-              fieldWording={fieldWording}
-            />
-          </div>
+          <EmptyListWordContext.Provider value={emptyListWord}>
+            <div dir="auto" className={stackClass} data-testid={idPrefix}>
+              <FieldNode
+                schema={schema}
+                root={schema}
+                value={value}
+                onChange={onChange}
+                path=""
+                label={undefined}
+                required
+                errors={errors}
+                idPrefix={idPrefix}
+                fieldWording={fieldWording}
+              />
+            </div>
+          </EmptyListWordContext.Provider>
         </ExpressionFieldContext.Provider>
       </MaxUploadBytesContext.Provider>
     </CompletionProviderContext.Provider>

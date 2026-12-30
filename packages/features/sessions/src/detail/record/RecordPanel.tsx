@@ -1,22 +1,21 @@
 /**
  * The record panel: what the session's record says of it, a row per fact, over the reads that
- * word its kind, its sign-in and its network.
+ * word its kind and its sign-in.
  *
  * SAFETY: ids, names, keys and details are server-supplied strings, rendered as ESCAPED text
  * through the DS components, never an HTML sink.
  */
 import type { SessionDetail } from '@tai42/api-client';
-import { AppLink, Badge, CopyField, formatTimestamp } from '@tai42/studio-sdk';
+import { AppLink, Badge, CopyField, formatTimestamp, sandboxLimitsLine } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { sessionComputeWord, sessionStateVariant, sessionStateWord } from '../../session-words';
 import type { DetailReads } from '../reads/use-detail-reads';
 import { ForkedFrom } from './ForkedFrom';
-import { idleShutdownWords } from './idle-shutdown';
 import { OpeningFailure, PanelCard, PanelRow } from './PanelCard';
 import { SignInRow } from './SignInRow';
 
-export interface RecordPanelProps extends Pick<DetailReads, 'kinds' | 'connections' | 'sandbox'> {
+export interface RecordPanelProps extends Pick<DetailReads, 'kinds' | 'connections'> {
   readonly session: SessionDetail;
   /** The words of an expired session's state line, said after its State; `null` in any other state. */
   readonly expiredLine: string | null;
@@ -60,27 +59,20 @@ function OpenedAs({ sessionKey }: { readonly sessionKey: string | null }): React
   );
 }
 
-function NetworkRow({
-  network,
-  sandbox,
-}: Pick<DetailReads, 'sandbox'> & Pick<SessionDetail, 'network'>): ReactNode {
+/** The profile the session was opened from, with the limits it holds as the session took them. */
+function SandboxProfileRow({ session }: { readonly session: SessionDetail }): ReactNode {
+  const { sandbox_profile: name, network, cpu, memory_mb, disk_class, idle_seconds } = session;
+  const diskClass = `${disk_class ?? 'default'} disk class`;
   return (
-    <PanelRow label="Network">
-      {network}
-      {network === 'egress' && sandbox.data?.egress_allow_list === true ? ' (allow-list)' : null}
-      <OpeningFailure read={sandbox} />
+    <PanelRow label="Sandbox profile">
+      <span className="tai-mono">{name}</span>
+      {` — ${sandboxLimitsLine({ network, cpu, memory_mb, diskClass, idle_seconds })}`}
     </PanelRow>
   );
 }
 
 /** Who and what the session is: its state, its agent, where it came from and what it runs on. */
-function IdentityRows({
-  session,
-  kinds,
-  connections,
-  sandbox,
-  expiredLine,
-}: RecordPanelProps): ReactNode {
+function IdentityRows({ session, kinds, connections, expiredLine }: RecordPanelProps): ReactNode {
   return (
     <>
       <PanelRow label="Id">
@@ -116,7 +108,7 @@ function IdentityRows({
         <OpeningFailure read={kinds} />
       </PanelRow>
       <SignInRow kind={session.kind} kinds={kinds} connections={connections} />
-      <NetworkRow network={session.network} sandbox={sandbox} />
+      <SandboxProfileRow session={session} />
     </>
   );
 }
@@ -138,7 +130,6 @@ function LifeRows({ session }: Pick<RecordPanelProps, 'session'>): ReactNode {
         {session.last_turn_at === null ? 'No turn yet' : formatTimestamp(session.last_turn_at)}
       </PanelRow>
       <PanelRow label="Runs until">{runsUntil(session)}</PanelRow>
-      <PanelRow label="Idle shutdown">{idleShutdownWords(session.idle_shutdown_seconds)}</PanelRow>
       <PanelRow label="Keep running">{session.keep_running ? 'On' : 'Off'}</PanelRow>
       <PanelRow label="Opened as">
         <OpenedAs sessionKey={session.key} />

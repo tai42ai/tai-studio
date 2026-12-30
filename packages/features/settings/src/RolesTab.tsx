@@ -40,6 +40,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { cardHeaderStyle, headingStyle } from './card-styles';
 import { CreateRoleDialog } from './CreateRoleDialog';
 import { authRoutesKey, rolesKey } from './keys';
 import { baseTierLabel, featureGroupsOf, RESERVED_ADMIN_ROLE } from './role-grants';
@@ -50,20 +51,6 @@ const stackStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 'var(--tai-space-4)',
-};
-
-const cardHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
 };
 
 const layoutStyle: CSSProperties = {

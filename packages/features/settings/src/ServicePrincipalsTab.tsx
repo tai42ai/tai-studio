@@ -2,8 +2,8 @@
  * The Settings "Service principals" tab: the deployment's principals no person is behind,
  * one row per `kind: service` principal of the shared principals listing, in display-name
  * order. Each row opens its "Team things…" dialog and carries the principal's own acts; the
- * header creates one. A landed act or create reads the listing again, and a completion it owes
- * is the page's to say; one refused once its dialog is gone is said on the page's line.
+ * header creates one. An act landed or refused, and a landed create, reads the listing again; a
+ * completion owed is the page's to say, and a write refused once its dialog is gone is said on the page's line.
  */
 import type { ListedPrincipal, Principal } from '@tai42/api-client';
 import {
@@ -24,15 +24,11 @@ import {
   readAgainAfterPrincipalCreated,
   RoleBadge,
   rolesQuery,
-  ScrollRegion,
   Skeleton,
-  Table,
-  TBody,
   TD,
   TeamThingsDialog,
   teamThingsQuery,
   TH,
-  THead,
   TR,
   useApi,
   useOpenDialog,
@@ -41,14 +37,15 @@ import {
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { headingStyle } from './card-styles';
+import { TableFrame } from './TableFrame';
+
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: 'var(--tai-space-3)',
 };
-
-const headingStyle: CSSProperties = { margin: 0, fontSize: 'var(--tai-text-lg)' };
 
 const actionsStyle: CSSProperties = {
   display: 'flex',
@@ -57,24 +54,6 @@ const actionsStyle: CSSProperties = {
 };
 
 const COLUMNS = ['Name', 'ID', 'Role', 'Status', 'Created', 'Actions'] as const;
-
-/** The table's frame: its column headers over `children`. */
-function PrincipalsFrame({ children }: { readonly children: ReactNode }): ReactNode {
-  return (
-    <ScrollRegion label="Service principals">
-      <Table>
-        <THead>
-          <TR>
-            {COLUMNS.map((column) => (
-              <TH key={column}>{column}</TH>
-            ))}
-          </TR>
-        </THead>
-        <TBody>{children}</TBody>
-      </Table>
-    </ScrollRegion>
-  );
-}
 
 /** The "Team things…" dialog over one service principal, with its two reads. */
 function PrincipalTeamThings({
@@ -104,10 +83,12 @@ function PrincipalTeamThings({
 function PrincipalRow({
   principal,
   onLanded,
+  onRefused,
   lineEnds,
 }: {
   readonly principal: ListedPrincipal;
   readonly onLanded: (owed: string | null) => void;
+  readonly onRefused: () => void;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
@@ -155,6 +136,7 @@ function PrincipalRow({
             roles={roles}
             onRolesNeeded={setRolesNeeded}
             onLanded={onLanded}
+            onRefused={onRefused}
             lineEnds={lineEnds}
           />
         </div>
@@ -227,13 +209,13 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
     body = listing.isError ? (
       <ErrorState message={errorMessage(listing.error)} onRetry={() => void listing.refetch()} />
     ) : (
-      <PrincipalsFrame>
+      <TableFrame label="Service principals" columns={COLUMNS}>
         <TR>
           <TD colSpan={COLUMNS.length}>
             <Skeleton height={120} />
           </TD>
         </TR>
-      </PrincipalsFrame>
+      </TableFrame>
     );
   } else {
     const rows = listing.data
@@ -246,16 +228,17 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
           description="Create one here, or when minting a key on the API keys tab."
         />
       ) : (
-        <PrincipalsFrame>
+        <TableFrame label="Service principals" columns={COLUMNS}>
           {rows.map((principal) => (
             <PrincipalRow
               key={principal.user_id}
               principal={principal}
               onLanded={(text) => void onLanded(text)}
+              onRefused={() => void readAgain()}
               lineEnds={lineEnds}
             />
           ))}
-        </PrincipalsFrame>
+        </TableFrame>
       );
   }
 

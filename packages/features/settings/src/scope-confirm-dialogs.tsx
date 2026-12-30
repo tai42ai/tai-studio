@@ -6,7 +6,7 @@
 import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { useMapperWrite } from './use-mapper-write';
+import { useMapperWrite, useRouteWrite } from './use-mapper-write';
 
 export function DeleteScopeDialog({
   scopeId,
@@ -102,19 +102,23 @@ export function PinPublicDialog({
   url,
   pattern,
   onFailed,
+  onNoted,
   onClose,
 }: {
   readonly url: string;
   readonly pattern?: string;
   /** Told every refusal of the write. */
   readonly onFailed: WriteLineEnds['failed'];
+  /** Told the scope the pin left with no url. */
+  readonly onNoted: WriteLineEnds['noted'];
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
   const scope = 'pin route public';
-  const mutation = useMapperWrite({
+  const mutation = useRouteWrite({
     mutationFn: () => api.pinRoutePublic(pattern === undefined ? { url } : { url, pattern }),
-    rewritesPolicies: false,
+    scope,
+    onNoted,
     onSuccess: () => {
       onClose();
     },
@@ -193,7 +197,7 @@ export type MapperDialog =
   | { readonly kind: 'delete'; readonly scopeId: string; readonly itemCount: number };
 
 /** The confirm the mapper holds open, and where its refusal lands: in the confirm while it is
- *  open, on the page's line once it is gone. */
+ *  open, on the page's line once it is gone. A pin's note lands on the page's line. */
 export function MapperConfirmDialog({
   dialogs,
   lineEnds,
@@ -215,6 +219,7 @@ export function MapperConfirmDialog({
           url={dialog.url}
           pattern={dialog.pattern}
           onFailed={onFailed}
+          onNoted={lineEnds.noted}
           onClose={close}
         />
       );

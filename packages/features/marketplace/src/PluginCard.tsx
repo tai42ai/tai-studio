@@ -1,9 +1,9 @@
 import type { MarketplaceSearchRow } from '@tai42/api-client';
-import { AppLink, Badge, Card } from '@tai42/studio-sdk';
+import { AppLink, Badge, Card, IconTile } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { listingBadges } from './badges';
-import { formatUpdatedAt, ListingIcon, listingTitle } from './display';
+import { formatUpdatedAt, listingTitle } from './display';
 import { type MarketplaceSearch, mergeSearch } from './filters';
 
 /**
@@ -26,7 +26,7 @@ export function PluginCard({
   return (
     <Card interactive>
       <div style={{ display: 'flex', gap: 'var(--tai-space-3)', alignItems: 'flex-start' }}>
-        <ListingIcon iconUrl={row.icon_url} title={title} />
+        <IconTile iconUrl={row.icon_url} title={title} />
         <div className="tai-stack tai-stack-2" style={{ minWidth: 0, flex: '1 1 auto' }}>
           {/* Content order: the name, the machine reference in mono, the human
               description, the tier/price badges, then the download count. */}

@@ -3,6 +3,8 @@
  * and report components every feature and plugin builds on, the token names, the
  * icon set and the MCP context widgets.
  */
+export type { AccountEndChoiceProps, AccountEndQuery, OwnedChoice } from './account-end-choice';
+export { AccountEndChoice, accountEndSettled } from './account-end-choice';
 export type { ActionMenuItem, ActionMenuProps } from './action-menu';
 export { ActionMenu } from './action-menu';
 export type { AgentListQuery, AgentPickerProps } from './agent-picker';
@@ -24,6 +26,8 @@ export type { ChipGroupProps, ChipOption } from './chip-group';
 export { ChipGroup } from './chip-group';
 export type { CodeBlockProps } from './code-block';
 export { CodeBlock } from './code-block';
+export type { CodeEditorProps } from './code-editor';
+export { CodeEditor } from './code-editor';
 export type { ConfirmDialogProps } from './confirm-dialog';
 export { ConfirmDialog } from './confirm-dialog';
 export type { CopyFieldProps } from './copy-field';
@@ -103,6 +107,7 @@ export { FleetReport } from './fleet-report';
 export { useFocusReturnOnLeave } from './focus-return';
 export type { DialogFormProps, FormDialogProps } from './form-dialog';
 export { DialogForm, FormDialog, useCloseOnce } from './form-dialog';
+export { isCountHolder } from './holder-kinds';
 export type {
   HolderHref,
   HolderListProps,
@@ -187,7 +192,6 @@ export {
   disablePrincipalLine,
   enablePrincipalLine,
   PrincipalActionMenu,
-  removePrincipalLine,
 } from './principal-action-menu';
 export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
@@ -204,6 +208,19 @@ export { RevealInput } from './reveal-input';
 export { badgeTriggerStyle, NO_ROLE_LABEL, RoleBadge } from './role-badge';
 export type { RunIdCellProps } from './run-id-cell';
 export { RunIdCell } from './run-id-cell';
+export { RunsAs } from './runs-as';
+export type {
+  SandboxLimits,
+  SandboxProfileListQuery,
+  SandboxProfilePickerProps,
+} from './sandbox-profile-picker';
+export {
+  sandboxLimitsLine,
+  sandboxNetworkLabel,
+  SandboxProfilePicker,
+  sandboxProfilesKey,
+  sandboxProfilesQuery,
+} from './sandbox-profile-picker';
 export type {
   OverflowAxis,
   OverflowRegionAttributes,
@@ -231,12 +248,14 @@ export type {
 } from './select';
 export { Select } from './select';
 export type {
+  CaptionedMediaProps,
   MediaDocumentProps,
   MediaImageProps,
   MediaPlayerProps,
   ServedMediaGrammar,
 } from './served-media';
 export {
+  CaptionedMedia,
   isRenderableMediaSrc,
   isServedMediaUrl,
   MediaDocument,
@@ -325,6 +344,7 @@ export type { WriteNotesProps } from './write-notes';
 export { WriteNotes } from './write-notes';
 
 // -- Iconography (the only sanctioned marks; Unicode glyphs are banned) -------
+export { IconTile } from './icon-tile';
 export type { IconComponent, IconProps } from './icons';
 export {
   AgentsIcon,
@@ -359,6 +379,7 @@ export {
   MinusIcon,
   MonitorIcon,
   MoonIcon,
+  MyThingsIcon,
   NAV_ICONS,
   NotificationsIcon,
   PendingIcon,

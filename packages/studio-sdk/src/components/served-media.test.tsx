@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiProvider } from '../hooks/useApi';
 import {
+  CaptionedMedia,
   isRenderableMediaSrc,
   isServedMediaUrl,
   MediaDocument,
@@ -158,6 +159,23 @@ describe('MediaImage', () => {
     expect(calls).toEqual([['failed', SERVED]]);
     expect(screen.getByTestId('custom-notice')).toBeInTheDocument();
     expect(screen.queryByTestId('media-image-error')).toBeNull();
+  });
+});
+
+describe('CaptionedMedia', () => {
+  it('draws the caption under the item, and no line without one', () => {
+    const { container, rerender } = render(
+      <CaptionedMedia caption="The recording">
+        <i>item</i>
+      </CaptionedMedia>,
+    );
+    expect(container).toHaveTextContent('itemThe recording');
+    rerender(
+      <CaptionedMedia>
+        <i>item</i>
+      </CaptionedMedia>,
+    );
+    expect(container.querySelector('span')).toBeNull();
   });
 });
 

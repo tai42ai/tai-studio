@@ -7,6 +7,7 @@ import type { RoleBody } from '@tai42/api-client';
 import { Badge, Button, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
+import { cardHeaderStyle, headingStyle } from './card-styles';
 import { EffectiveAccessView } from './EffectiveAccessView';
 import { baseTierLabel, type FeatureGroup } from './role-grants';
 import { RoleGrantEditor } from './RoleGrantEditor';
@@ -17,20 +18,6 @@ const detailStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 'var(--tai-space-4)',
-};
-
-const cardHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
 };
 
 const groupHeaderStyle: CSSProperties = {

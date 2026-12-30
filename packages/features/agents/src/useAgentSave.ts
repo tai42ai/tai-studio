@@ -16,7 +16,6 @@ import { useAgentKinds } from './agent-reads';
 import { type SaveRefusal, saveRefusalOf } from './agent-save-refusal';
 import { showsKindControl } from './AgentIdentitySection';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
-import { showsNetworkControl, useNetworkCeiling } from './AgentNetworkSection';
 import { agentTemplateKey } from './keys';
 
 export interface AgentSaveOptions {
@@ -45,7 +44,6 @@ export function useAgentSave({ isNew, kind, lineEnds, onLanded }: AgentSaveOptio
   const api = useApi();
   const queryClient = useQueryClient();
   const kinds = useAgentKinds();
-  const ceiling = useNetworkCeiling();
   const tellOnceGone = useToldOnceGone(lineEnds.failed);
   const mutation = useMutation({
     onMutate: lineEnds.opened,
@@ -65,17 +63,15 @@ export function useAgentSave({ isNew, kind, lineEnds, onLanded }: AgentSaveOptio
   });
   const { error } = mutation;
   const kindShown = showsKindControl(kinds);
-  const networkShown = showsNetworkControl(ceiling);
   const kindSettingsShown = kindSettingsSchema(kind) !== null;
   const refusal = useMemo(
     () =>
       saveRefusalOf(error, (field) => {
         if (field === 'kind') return kindShown;
-        if (field === 'network') return networkShown;
         if (field === 'kindSettings') return kindSettingsShown;
         return true;
       }),
-    [error, kindShown, networkShown, kindSettingsShown],
+    [error, kindShown, kindSettingsShown],
   );
   return {
     save: (draft) => {

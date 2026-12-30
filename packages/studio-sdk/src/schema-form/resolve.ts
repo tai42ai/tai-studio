@@ -5,6 +5,7 @@
  */
 import { ownValue } from '../guards';
 import { jsonEqual } from '../json-equal';
+import { jsonPointerPath } from '../json-pointer';
 import type { JsonSchema, JsonSchemaType } from './types';
 
 /**
@@ -13,10 +14,7 @@ import type { JsonSchema, JsonSchemaType } from './types';
  * (`~1`→`/`, `~0`→`~`).
  */
 export function pointerTokens(fragment: string): string[] {
-  return decodeURIComponent(fragment.replace(/%(?![0-9a-f]{2})/gi, '%25'))
-    .split('/')
-    .slice(1)
-    .map((token) => token.replace(/~1/g, '/').replace(/~0/g, '~'));
+  return jsonPointerPath(decodeURIComponent(fragment.replace(/%(?![0-9a-f]{2})/gi, '%25')));
 }
 
 /**
@@ -51,25 +49,30 @@ function pointedNode(root: JsonSchema, tokens: readonly string[]): unknown {
   return node;
 }
 
-/** What a same-document `ref` names: `#`, a pointer (`#/…`), or an anchor (`#Name`). */
-function referencedNode(ref: string, root: JsonSchema): unknown {
+/**
+ * The node a same-document `ref` names: `#`, a pointer (`#/…`), or an anchor (`#Name`).
+ * `undefined` for an external one and for one that names no schema.
+ */
+export function referencedNode(ref: string, root: JsonSchema): JsonSchema | undefined {
+  if (!ref.startsWith('#')) return undefined;
   const fragment = ref.slice(1);
-  if (fragment === '' || fragment.startsWith('/')) {
-    return pointedNode(root, pointerTokens(fragment));
-  }
-  return anchoredNode(root, fragment);
+  const node =
+    fragment === '' || fragment.startsWith('/')
+      ? pointedNode(root, pointerTokens(fragment))
+      : anchoredNode(root, fragment);
+  if (node === null || (typeof node !== 'object' && typeof node !== 'boolean')) return undefined;
+  return schemaNode(node as JsonSchema);
 }
 
 /** The node a `$ref` of this document names; an external or unresolvable one throws. */
 function referenced(ref: string, root: JsonSchema): JsonSchema {
-  if (!ref.startsWith('#')) {
-    throw new Error(`SchemaForm: only same-document $ref is supported, got "${ref}"`);
-  }
   const node = referencedNode(ref, root);
-  if (node === null || (typeof node !== 'object' && typeof node !== 'boolean')) {
-    throw new Error(`SchemaForm: unresolvable $ref "${ref}"`);
-  }
-  return schemaNode(node as JsonSchema);
+  if (node !== undefined) return node;
+  throw new Error(
+    ref.startsWith('#')
+      ? `SchemaForm: unresolvable $ref "${ref}"`
+      : `SchemaForm: only same-document $ref is supported, got "${ref}"`,
+  );
 }
 
 /**

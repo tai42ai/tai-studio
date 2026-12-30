@@ -1,11 +1,10 @@
 /**
- * The per-entry cards of the MCP config form view: connector-managed and
- * marketplace-installed entries render READ-ONLY with their provenance; a
- * hand-authored entry is editable (transport config + include/exclude composer +
- * masked secret fields for its `env` map), or read whole by a session that may not save
- * the config.
+ * The per-entry cards of the MCP config form view: marketplace-installed entries render
+ * READ-ONLY with their provenance; a hand-authored entry is editable (transport config +
+ * include/exclude composer + masked secret fields for its `env` map), or read whole by a
+ * session that may not save the config. An entry that uses a connector names it.
  */
-import { apiRoutes, type ConnectorRef, type Extension, type McpEnvRef } from '@tai42/api-client';
+import { apiRoutes, type Extension, type McpEnvRef } from '@tai42/api-client';
 import type { JsonSchema, RecordEntryContext, RecordEntryRenderer } from '@tai42/studio-sdk';
 import {
   AppLink,
@@ -22,19 +21,25 @@ import {
   SecretRefField,
   useCanWrite,
 } from '@tai42/studio-sdk';
+import { hashKey } from '@tanstack/react-query';
 import type { ReactNode, Ref } from 'react';
 
-import { asRecord, stringArray } from './mcp-config-parse';
+import { asRecord, connectorRefOf, stringArray } from './mcp-config-parse';
 import { isEnvEntry } from './mcp-env-markers';
 import { type McpStatusRead, useServerTools } from './mcp-server-tools';
 import { ToolListEditor } from './mcp-tool-list-editor';
+import { UsesConnector } from './uses-connector';
+
+/** Whether an `env`-map value is there: an entry just added holds the empty text. */
+const isSet = (value: unknown): boolean => value !== undefined && value !== null && value !== '';
 
 /**
  * The masked secret field for one `env`-map entry: it maps a `key` reference to the
- * `!ENV ${KEY}` leaf and a pasted secret to the combined env+manifest op targeted at
- * this entry's manifest pointer (head `mcp`). Pasting a NEW secret is safe only when
- * the editor index matches the saved manifest (no unsaved edits) and the entry already
- * has a key to hint the generated name; referencing an existing key stays available.
+ * `!ENV ${KEY}` leaf, says that any other value is set without showing it, and maps a
+ * pasted secret to the combined env+manifest op targeted at this entry's manifest pointer
+ * (head `mcp`). Pasting a NEW secret is safe only when the editor index matches the saved
+ * manifest (no unsaved edits) and the entry has a key of its own: it hints the generated
+ * name and addresses the leaf. Referencing an existing key stays available.
  * A session that may not store a secret reads the referenced key's name alone: the
  * environment read behind the key picker is an administrator's as well.
  */
@@ -62,9 +67,11 @@ function McpSecretField({
   if (!canStore) {
     return (
       <Field label={label} group>
-        {referenced === null ? null : (
+        {referenced !== null ? (
           <code style={{ fontFamily: 'var(--tai-font-mono)' }}>{referenced.key}</code>
-        )}
+        ) : isSet(recordEntry.value) ? (
+          <span>Value set</span>
+        ) : null}
         <OutsideAccessNote>
           Setting a secret is outside your access — it needs an administrator.
         </OutsideAccessNote>
@@ -77,10 +84,13 @@ function McpSecretField({
       ? 'Save changes before adding a secret'
       : recordEntry.keyName.trim() === ''
         ? 'Name this variable before adding a secret'
-        : undefined);
+        : recordEntry.duplicateKey
+          ? 'Rename this duplicate variable before adding a secret'
+          : undefined);
+  const plain = isSet(recordEntry.value) ? ({ source: 'plain' } as const) : undefined;
   return (
     <SecretRefField
-      value={referenced === null ? undefined : { source: 'key', key: referenced.key }}
+      value={referenced === null ? plain : { source: 'key', key: referenced.key }}
       availableKeys={availableSecretKeys}
       keyPickingAvailable={keyPickingAvailable}
       pasteDisabledReason={pasteDisabledReason}
@@ -92,7 +102,7 @@ function McpSecretField({
           return;
         }
         onPasteSecret(
-          `mcp/${String(index)}/${recordEntry.path.replaceAll('.', '/')}`,
+          `mcp/${String(index)}/${recordEntry.mapPath.replaceAll('.', '/')}/${recordEntry.keyName}`,
           recordEntry.keyName,
           ref.secret,
         );
@@ -186,6 +196,12 @@ function entryTitle(record: Record<string, unknown>, index: number): string {
   return typeof rawTitle === 'string' && rawTitle !== '' ? rawTitle : `Server ${String(index + 1)}`;
 }
 
+/** The line of an entry that uses a connector; nothing for any other. */
+function ConnectorLine({ entry }: { readonly entry: unknown }): ReactNode {
+  const managed = connectorRefOf(entry);
+  return managed === null ? null : <UsesConnector managed={managed} />;
+}
+
 /** The header of a read-only card: the title, the badge of an entry an install wrote, and,
  *  for a session that may save the config, a disabled Remove. */
 function ReadOnlyEntryHeader({
@@ -234,10 +250,10 @@ function IncludeBadges({ include }: { readonly include: readonly string[] }): Re
 }
 
 /**
- * A marketplace-installed MCP entry with no `managed` marker, rendered READ-ONLY. Its
- * `title` matches an installed mcp-server item name (the installer refuses title
- * collisions, so a match IS that install), so edit + delete are disabled — uninstalling
- * the plugin is the only way to remove it.
+ * A marketplace-installed MCP entry, rendered READ-ONLY. Its `title` matches an installed
+ * mcp-server item name (the installer refuses title collisions, so a match IS that
+ * install), so edit + delete are disabled — uninstalling the plugin is the only way to
+ * remove it.
  */
 export function InstalledEntryCard({
   entry,
@@ -264,51 +280,7 @@ export function InstalledEntryCard({
       <p role="note" style={NOTE_TEXT}>
         Installed from {installedRef} — uninstall to remove
       </p>
-      <IncludeBadges include={stringArray(record.include)} />
-      <EnvRefsChecklist refs={refs} />
-    </Card>
-  );
-}
-
-/**
- * A connector-managed MCP entry, rendered READ-ONLY: a connector item's sub-service entry
- * or an mcp-server item's own entry that uses a connector. The install that wrote it keeps
- * it and only that item's uninstall removes it, so the card names the install where the
- * installed listing identifies it (`installedRef`), the connector, and the env checklist.
- */
-export function ManagedEntryCard({
-  entry,
-  index,
-  managed,
-  installedRef,
-  refs,
-  canSave,
-}: {
-  readonly entry: unknown;
-  readonly index: number;
-  readonly managed: ConnectorRef;
-  readonly installedRef: string | undefined;
-  readonly refs: readonly McpEnvRef[];
-  readonly canSave: boolean;
-}): ReactNode {
-  const record = asRecord(entry);
-  const connector =
-    managed.sub_service === null
-      ? `connector ${managed.connector_id}`
-      : `connector ${managed.connector_id} (sub-service ${managed.sub_service})`;
-  return (
-    <Card style={READ_ONLY_CARD}>
-      <ReadOnlyEntryHeader
-        title={entryTitle(record, index)}
-        badge="Managed"
-        index={index}
-        canSave={canSave}
-      />
-      <p role="note" style={NOTE_TEXT}>
-        {installedRef === undefined
-          ? `Uses ${connector} — uninstall the item that installed this entry to remove`
-          : `Installed from ${installedRef}, uses ${connector} — uninstall to remove`}
-      </p>
+      <ConnectorLine entry={entry} />
       <IncludeBadges include={stringArray(record.include)} />
       <EnvRefsChecklist refs={refs} />
     </Card>
@@ -329,10 +301,65 @@ export function ReadOnlyEntryCard({
   return (
     <Card style={READ_ONLY_CARD}>
       <ReadOnlyEntryHeader title={title} index={index} canSave={false} />
+      <ConnectorLine entry={entry} />
       <JsonTree data={entry} label={`Configuration of ${title}`} />
       <EnvRefsChecklist refs={refs} />
     </Card>
   );
+}
+
+/** The extension combos of `tool` in the entry's `extensions` map; one written flat is one combo. */
+function combosOf(record: Record<string, unknown>, tool: string): readonly unknown[] {
+  const held = asRecord(record.extensions)[tool];
+  if (!Array.isArray(held) || held.length === 0) return [];
+  return held.every((combo) => Array.isArray(combo)) ? held : [held];
+}
+
+/** Whether `tool` carries `combo` among its extension combos. */
+function holdsCombo(
+  record: Record<string, unknown>,
+  tool: string,
+  combo: readonly string[],
+): boolean {
+  return combosOf(record, tool).some((held) => hashKey([held]) === hashKey([combo]));
+}
+
+/** The entry with `tool` included and `combo` among its extension combos: each written
+ *  where it is missing, neither twice. */
+function withStackedTool(
+  record: Record<string, unknown>,
+  tool: string,
+  combo: readonly string[],
+): Record<string, unknown> {
+  const listed = stringArray(record.include);
+  const include = listed.includes(tool) ? listed : [...listed, tool];
+  if (holdsCombo(record, tool, combo)) return { ...record, include };
+  return {
+    ...record,
+    include,
+    extensions: {
+      ...asRecord(record.extensions),
+      [tool]: [...combosOf(record, tool), combo],
+    },
+  };
+}
+
+/** The entry with `include` as its included tools: a tool that leaves the list takes its
+ *  extension combos with it, and a map that empties leaves the entry. */
+function withIncludedTools(
+  record: Record<string, unknown>,
+  include: readonly string[],
+): Record<string, unknown> {
+  const { extensions, ...rest } = record;
+  const combos = asRecord(extensions);
+  const removed = stringArray(record.include).filter(
+    (tool) => !include.includes(tool) && Object.hasOwn(combos, tool),
+  );
+  if (removed.length === 0) return { ...record, include };
+  const kept = Object.entries(combos).filter(([tool]) => !removed.includes(tool));
+  return kept.length === 0
+    ? { ...rest, include }
+    : { ...rest, include, extensions: Object.fromEntries(kept) };
 }
 
 /** An editable, hand-authored MCP entry: transport config + include/exclude composer. */
@@ -415,6 +442,7 @@ export function EditableEntryCard({
         </Button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
+        <ConnectorLine entry={entry} />
         {/* The transport config (title/config/extensions) rides the generic form; the
             unknown-to-the-form `include`/`exclude`/`managed` keys are preserved by
             ObjectFields' merge and edited through the dedicated surfaces below. The
@@ -429,15 +457,21 @@ export function EditableEntryCard({
         </RecordEntryRendererContext.Provider>
         <ToolListEditor
           legend="Included tools"
-          description="Bind only these tools from this server. Optionally stack extensions onto a tool."
+          description="Bind only these tools from this server. An empty list binds every tool that is not excluded. Optionally stack extensions onto a tool."
+          composer={{
+            extensions,
+            error: extensionsError,
+            holds: (tool, combo) => holdsCombo(record, tool, combo),
+            onStack: (tool, combo) => {
+              onChange(withStackedTool(record, tool, combo));
+            },
+          }}
           values={stringArray(record.include)}
           serverTools={serverTools}
-          extensions={extensions}
-          extensionsError={extensionsError}
           list="include"
           idPrefix={`mcp-entry-${String(index)}-include`}
           onChange={(next) => {
-            onChange({ ...record, include: next });
+            onChange(withIncludedTools(record, next));
           }}
         />
         <ToolListEditor
@@ -445,8 +479,6 @@ export function EditableEntryCard({
           description="Suppress these tools from this server."
           values={stringArray(record.exclude)}
           serverTools={serverTools}
-          extensions={extensions}
-          extensionsError={extensionsError}
           list="exclude"
           idPrefix={`mcp-entry-${String(index)}-exclude`}
           onChange={(next) => {

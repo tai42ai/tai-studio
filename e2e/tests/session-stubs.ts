@@ -54,6 +54,11 @@ export function actingAsSession(owner: string): () => SessionFields {
   });
 }
 
+/** An access-checked session signed in as the member `userId`, with no key between them. */
+export function signedInSession(userId: string): (live: LiveSession) => SessionFields {
+  return (live) => ({ ...accountSession({ ...live, user_id: userId }), user_id: userId });
+}
+
 /** A deployment with access control off: every session is the deployment's own principal. */
 export function gateOffSession(): SessionFields {
   return { access_control_enabled: false, user_id: 'deployment' };

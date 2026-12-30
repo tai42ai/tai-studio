@@ -57,9 +57,16 @@ describe('auth scopes client transport', () => {
     expect(out).toEqual({ 'https://api.test/a': 'scope_1' });
   });
 
-  it('addUrlToScope POSTs the body and parses { scope_id, url }', async () => {
+  it('addUrlToScope POSTs the body and parses the scope the write emptied and its rewritten-keys count', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { scope_id: 'scope_1', url: 'https://api.test/a' } }),
+      jsonResponse({
+        data: {
+          scope_id: 'scope_1',
+          url: 'https://api.test/a',
+          emptied_scope: 'scope_2',
+          rewritten_keys: 2,
+        },
+      }),
     );
     const out = await client.addUrlToScope({
       scope_id: 'scope_1',
@@ -73,28 +80,39 @@ describe('auth scopes client transport', () => {
       url: 'https://api.test/a',
       pattern: '.*',
     });
-    expect(out.scope_id).toBe('scope_1');
+    expect(out).toEqual({
+      scope_id: 'scope_1',
+      url: 'https://api.test/a',
+      emptied_scope: 'scope_2',
+      rewritten_keys: 2,
+    });
   });
 
-  it('removeUrlFromScope DELETEs the urls route with the { url } body', async () => {
+  it('removeUrlFromScope DELETEs the urls route with { url } and parses the emptied scope', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { url: 'https://api.test/a' } }),
+      jsonResponse({
+        data: { url: 'https://api.test/a', emptied_scope: 'scope_1', rewritten_keys: 1 },
+      }),
     );
     const out = await client.removeUrlFromScope({ url: 'https://api.test/a' });
     expect(captured[0]?.method).toBe('DELETE');
     expect(captured[0]?.url).toBe('/api/auth/scopes/urls');
     expect(captured[0]?.body).toEqual({ url: 'https://api.test/a' });
-    expect(out.url).toBe('https://api.test/a');
+    expect(out).toEqual({
+      url: 'https://api.test/a',
+      emptied_scope: 'scope_1',
+      rewritten_keys: 1,
+    });
   });
 
-  it('removeScope DELETEs the id-encoded scope route and parses the deleted-keys count', async () => {
+  it('removeScope DELETEs the id-encoded scope route and parses the rewritten-keys count', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { scope_id: 'scope 1', deleted_keys: 2 } }),
+      jsonResponse({ data: { scope_id: 'scope 1', rewritten_keys: 2 } }),
     );
     const out = await client.removeScope('scope 1');
     expect(captured[0]?.method).toBe('DELETE');
     expect(captured[0]?.url).toBe('/api/auth/scopes/scope%201');
-    expect(out.deleted_keys).toBe(2);
+    expect(out.rewritten_keys).toBe(2);
   });
 
   // A `.`/`..`/absolute/empty scope id would be collapsed by the browser URL parser
@@ -103,7 +121,7 @@ describe('auth scopes client transport', () => {
   it('rejects an unsafe scope id before any request, still encodes a legit one', async () => {
     const rule = /path segment must not be/;
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { scope_id: 'scope 1', deleted_keys: 0 } }),
+      jsonResponse({ data: { scope_id: 'scope 1', rewritten_keys: 0 } }),
     );
     expect(() => client.removeScope('..')).toThrow(rule);
     expect(() => client.removeScope('.')).toThrow(rule);
@@ -162,13 +180,15 @@ describe('auth route-catalog client transport', () => {
     expect(out).toEqual(['/api/health', '/metrics']);
   });
 
-  it('pinRoutePublic POSTs { url, pattern } to the public-routes route', async () => {
-    const { client, captured } = harness(() => jsonResponse({ data: { url: '/api/health' } }));
+  it('pinRoutePublic POSTs { url, pattern } and parses an answer that emptied no scope', async () => {
+    const { client, captured } = harness(() =>
+      jsonResponse({ data: { url: '/api/health', emptied_scope: null, rewritten_keys: 0 } }),
+    );
     const out = await client.pinRoutePublic({ url: '/api/health', pattern: '/api/health.*' });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/auth/public-routes');
     expect(captured[0]?.body).toEqual({ url: '/api/health', pattern: '/api/health.*' });
-    expect(out.url).toBe('/api/health');
+    expect(out).toEqual({ url: '/api/health', emptied_scope: null, rewritten_keys: 0 });
   });
 
   it('unpinPublicRoute DELETEs the public-routes route with the { url } body', async () => {
@@ -551,6 +571,7 @@ describe('auth members client transport', () => {
               provider_name: 'Alpha',
               scope: 'member_row',
               destructive: true,
+              ends_account: null,
               input_schema: { type: 'object', properties: {} },
               result_schema: { type: 'object' },
             },
@@ -577,6 +598,7 @@ describe('auth members client transport', () => {
               label: 'x',
               scope: 'sidebar',
               destructive: false,
+              ends_account: null,
               input_schema: {},
               result_schema: {},
             },

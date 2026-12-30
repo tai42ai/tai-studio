@@ -89,7 +89,12 @@ describe('SchedulingPage — ownership', () => {
     const user = userEvent.setup();
     const shareSchedule = vi.fn().mockResolvedValue({});
     const listSchedules = vi.fn().mockResolvedValue([schedule({ name: 'mine' })]);
-    renderPage({ listSchedules, shareSchedule, listPrincipals: vi.fn().mockResolvedValue([]) });
+    renderPage({
+      listSchedules,
+      shareSchedule,
+      listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+    });
 
     await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
     const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
@@ -103,6 +108,33 @@ describe('SchedulingPage — ownership', () => {
     });
   });
 
+  it('reads a schedule as shared after a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderPage({
+      listSchedules: vi.fn(() =>
+        Promise.resolve([schedule({ name: 'mine', shared_with: landed ? '*' : null })]),
+      ),
+      shareSchedule: vi.fn(() => {
+        landed = true;
+        return Promise.reject(new ApiError('the gateway timed out', 504));
+      }),
+      listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(within(await rowOf('mine')).getByText('Shared')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Share schedule mine' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Share mine' });
+    expect(within(reopened).getByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared schedule through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareSchedule = vi.fn().mockResolvedValue({});
@@ -110,6 +142,7 @@ describe('SchedulingPage — ownership', () => {
       listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine', shared_with: '*' })]),
       unshareSchedule,
       listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
     });
 
     await user.click(await screen.findByRole('button', { name: 'Share schedule mine' }));
@@ -128,6 +161,7 @@ describe('SchedulingPage — a share refused after its dialog is gone', () => {
     renderPage({
       listSchedules: vi.fn().mockResolvedValue([schedule({ name: 'mine' })]),
       listPrincipals: vi.fn().mockResolvedValue([]),
+      getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       shareSchedule: vi.fn(() => refused.promise),
     });
     const user = userEvent.setup();

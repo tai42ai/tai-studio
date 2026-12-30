@@ -17,7 +17,12 @@ const inlineFormStyle: CSSProperties = {
 /** Send one route's add, and tell the row how it ended. */
 export type AddRoute = (
   body: AddUrlToScopeBody,
-  ends: { readonly onSuccess: () => void; readonly onSettled: () => void },
+  ends: {
+    readonly onSuccess: () => void;
+    /** The server refused the pattern, in these words. */
+    readonly onPatternRefused: (refusal: string) => void;
+    readonly onSettled: () => void;
+  },
 ) => void;
 
 export function AddRouteRow({
@@ -36,11 +41,13 @@ export function AddRouteRow({
   const [usePattern, setUsePattern] = useState(false);
   const [pattern, setPattern] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [patternError, setPatternError] = useState<string | null>(null);
   /** This row's own add is in flight; `disabled` covers every write of the mapper. */
   const [adding, setAdding] = useState(false);
 
   const submit = (): void => {
     onSubmitStart();
+    setPatternError(null);
     const trimmed = url.trim();
     if (!trimmed.startsWith('/')) {
       setError('A route path must start with "/".');
@@ -59,6 +66,7 @@ export function AddRouteRow({
         setPattern('');
         setUsePattern(false);
       },
+      onPatternRefused: setPatternError,
       onSettled: () => {
         setAdding(false);
       },
@@ -87,7 +95,7 @@ export function AddRouteRow({
         disabled={disabled}
       />
       {usePattern ? (
-        <Field label="Pattern (regex)" style={{ flex: 1 }}>
+        <Field label="Pattern (regex)" error={patternError ?? undefined} style={{ flex: 1 }}>
           <TextInput
             aria-label={`Pattern (regex) for route added to ${scopeId}`}
             value={pattern}
@@ -95,6 +103,7 @@ export function AddRouteRow({
             disabled={disabled}
             onChange={(event) => {
               setPattern(event.target.value);
+              setPatternError(null);
             }}
           />
         </Field>

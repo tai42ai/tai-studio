@@ -5,7 +5,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "add_mcp_entries",
@@ -13,7 +14,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "add_tools_entries",
@@ -21,7 +23,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "answer_interaction",
@@ -29,7 +32,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "apply_state_record",
@@ -37,7 +41,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "apply_state_template_jq",
@@ -45,7 +50,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "ask",
@@ -53,7 +59,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "attach_state_template",
@@ -61,7 +68,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_active_tasks",
@@ -69,7 +77,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_cancel_task",
@@ -77,7 +86,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_delete_schedule",
@@ -85,7 +95,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_export_schedules",
@@ -93,7 +104,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_get_schedule",
@@ -101,7 +113,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_import_schedules",
@@ -109,7 +122,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_list_active_workers",
@@ -117,7 +131,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_list_failed_tasks",
@@ -125,7 +140,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_list_schedules",
@@ -133,7 +149,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_pause_schedule",
@@ -141,7 +158,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_ping_worker",
@@ -149,7 +167,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_registered_tasks",
@@ -157,7 +176,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_reserved_tasks",
@@ -165,7 +185,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_resume_schedule",
@@ -173,7 +194,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_run_schedule_now",
@@ -181,7 +203,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_schedule_exists",
@@ -189,7 +212,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_scheduled_tasks",
@@ -197,7 +221,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_share_schedule",
@@ -205,7 +230,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_task_result",
@@ -213,7 +239,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_task_status",
@@ -221,7 +248,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_unshare_schedule",
@@ -229,7 +257,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_update_schedule",
@@ -237,7 +266,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_worker_queues",
@@ -245,7 +275,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_worker_stats",
@@ -253,7 +284,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "backend_write_input_schedule",
@@ -261,7 +293,8 @@
     "tags": ["backend"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "cancel_interaction",
@@ -269,7 +302,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "cancel_parked",
@@ -277,7 +311,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "check_state_records",
@@ -285,7 +320,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "clear_templates_cache",
@@ -293,7 +329,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "close_session",
@@ -301,7 +338,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "create_agent",
@@ -309,7 +347,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "create_folder",
@@ -317,7 +356,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "create_preset",
@@ -325,7 +365,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_agent",
@@ -333,7 +374,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_conversation_config",
@@ -341,7 +383,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_conversation_person",
@@ -349,7 +392,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_conversation_route",
@@ -357,7 +401,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_conversation_thread",
@@ -365,7 +410,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_folder",
@@ -373,7 +419,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_preset",
@@ -381,7 +428,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_profile",
@@ -389,7 +437,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_schedule",
@@ -397,7 +446,8 @@
     "tags": ["schedules"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_state",
@@ -405,7 +455,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_state_template",
@@ -413,7 +464,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_template",
@@ -421,7 +473,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_template_dir",
@@ -429,7 +482,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "delete_tool_meta",
@@ -437,7 +491,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "deliver_tool_completion",
@@ -445,7 +500,8 @@
     "tags": ["conversations"],
     "hidden": true,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "deregister_mcp",
@@ -453,7 +509,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "detach_state_template",
@@ -461,7 +518,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "diff_profile",
@@ -469,7 +527,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "discard_hook_run",
@@ -477,7 +536,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "discard_state_pending_save",
@@ -485,7 +545,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "disconnect",
@@ -493,7 +554,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "erase_state_record",
@@ -501,7 +563,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "eval_state_template_jq",
@@ -509,7 +572,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "fold_state_record",
@@ -517,7 +581,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "fork_session",
@@ -525,7 +590,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_agent",
@@ -533,7 +599,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_agent_defaults",
@@ -541,7 +608,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_agent_version",
@@ -549,7 +617,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_connection",
@@ -557,7 +626,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_config",
@@ -565,7 +635,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_message",
@@ -573,7 +644,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_person",
@@ -581,7 +653,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_route",
@@ -589,7 +662,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_thread",
@@ -597,7 +671,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_conversation_thread_mode",
@@ -605,7 +680,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_manifest",
@@ -613,7 +689,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_manifest_preserved",
@@ -621,7 +698,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_mcp_config_schema",
@@ -629,7 +707,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_mcp_env_refs",
@@ -637,15 +716,17 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_mcp_status",
-    "description": "A snapshot of the live MCP binding status.",
+    "description": "A snapshot of the live MCP binding status.\n\nA connector's mounted server is listed by its title, as an entry of the manifest is, to a caller\nwhose reach holds its connector.",
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_metrics",
@@ -653,7 +734,8 @@
     "tags": ["observability"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_my_limits",
@@ -661,7 +743,8 @@
     "tags": ["limits"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_observability_capabilities",
@@ -669,7 +752,8 @@
     "tags": ["observability"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_person_limits",
@@ -677,7 +761,8 @@
     "tags": ["limits"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_preset",
@@ -685,7 +770,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_profile",
@@ -693,7 +779,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_profile_version",
@@ -701,7 +788,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_resolved_span_value",
@@ -709,7 +797,8 @@
     "tags": ["observability"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_run",
@@ -717,7 +806,8 @@
     "tags": ["tool-runs"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_run_trace",
@@ -725,7 +815,8 @@
     "tags": ["observability"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_run_trace_outline",
@@ -733,7 +824,8 @@
     "tags": ["observability"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_session",
@@ -741,7 +833,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_state",
@@ -749,23 +842,26 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_state_attachment",
-    "description": "One template's attachment on the state — its path, resolved parameters and declarations.\n\nThe same row the list serves. A template not attached on the state is a 404.",
+    "description": "One template's attachment on the state — its path, its parameters as given, and its declarations.\n\nThe same row the list serves. A template not attached on the state is a 404.",
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_state_template",
-    "description": "One state template by name with its jq file, in the shape the upload takes.\n\n``document`` is the template document and ``jq`` the stored text of its jq file, ``None`` when it has none.",
+    "description": "One state template by name with its jq file, in the shape the upload takes.\n\n``document`` is the template document and ``jq`` the text of its jq file, ``None`` when it has none: as its owner\ntyped it to the owner, the rendered copy the library runs to everyone else.",
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_template",
@@ -773,7 +869,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_tool_extensions",
@@ -781,7 +878,8 @@
     "tags": ["extensions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "get_version",
@@ -789,7 +887,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "interaction_answer",
@@ -797,7 +896,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_agent_kinds",
@@ -805,7 +905,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_agent_versions",
@@ -813,7 +914,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_agents",
@@ -821,7 +923,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_channels",
@@ -829,7 +932,8 @@
     "tags": ["channels"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_connections",
@@ -837,7 +941,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_connectors_directory",
@@ -845,7 +950,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_conversation_configs",
@@ -853,7 +959,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_conversation_routes",
@@ -861,7 +968,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_conversation_threads",
@@ -869,7 +977,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_doors",
@@ -877,7 +986,8 @@
     "tags": ["doors"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_extensions",
@@ -885,7 +995,8 @@
     "tags": ["extensions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_failed_conversations",
@@ -893,15 +1004,17 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_failed_mcps",
-    "description": "List MCP servers skipped due to a failed viability check (server down or slow).\n\nSkipped at boot or last reload. Use ``reload_mcp`` to re-attach one once healthy.\n\nEach entry is ``{\"title\", \"status\", \"category\", \"message\", \"http_status\"}`` — the\ntitle plus the coarse status and a credential-free failure detail (``category`` one\nof ``preset_store`` / ``auth`` / ``unreachable`` / ``starting`` / ``error``, the redacted ``message``, and the\n``http_status`` when the failure carried one). A query op rides the same fan-out primitive as a mutation:\nevery worker's list arrives as its per-worker ``payload`` in the fleet report\n(this worker's list on its own self entry); ``targets`` optionally restricts the\nquery to specific workers.",
+    "description": "List MCP servers skipped due to a failed viability check (server down or slow).\n\nSkipped at boot or last reload. Use ``reload_mcp`` to re-attach one once healthy.\n\nEach entry is ``{\"title\", \"status\", \"category\", \"message\", \"http_status\"}`` — the\ntitle plus the coarse status and a credential-free failure detail (``category`` one\nof ``auth`` / ``unreachable`` / ``starting`` / ``error``, the redacted ``message``, and the\n``http_status`` when the failure carried one). A query op rides the same fan-out primitive as a mutation:\nevery worker's list arrives as its per-worker ``payload`` in the fleet report\n(this worker's list on its own self entry); ``targets`` optionally restricts the\nquery to specific workers. A connector's mounted server is listed to a caller whose reach\nholds its connector.",
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_hook_runs",
@@ -909,7 +1022,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_hooks",
@@ -917,7 +1031,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_interactions",
@@ -925,15 +1040,17 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_mcp_advertised_tools",
-    "description": "Every tool MCP server ``title`` advertised at its bind on this worker, with the entry's lists.\n\nThe rows cover the whole listing, before the selection. ``unadvertised`` names the entries of\nthe set list (``include`` when non-empty, else ``exclude``) that no advertised tool carries, in\nstored order. The read answers from the listing this worker bound the server from and never\nstarts the server. Unknown title → 404; a server whose start is\nin progress → 503 with ``code`` ``mcp-server-starting``; a server this worker has not loaded →\n503 with ``code`` ``mcp-server-not-loaded``; a server this worker holds no listing for, whose\nlast start or bind failed → 502 with the recorded cause.",
+    "description": "Every tool MCP server ``title`` advertised at its bind on this worker, with the entry's lists.\n\nThe rows cover the whole listing, before the selection. ``unadvertised`` names the entries of\nthe set list (``include`` when non-empty, else ``exclude``) that no advertised tool carries, in\nstored order. The read answers from the listing this worker bound the server from and never\nstarts the server. A connector's mounted server answers as an entry does, with its own lists.\nUnknown title, or a mounted server of a connector out of the caller's reach → 404; a server whose start is\nin progress → 503 with ``code`` ``mcp-server-starting``; a server this worker has not loaded →\n503 with ``code`` ``mcp-server-not-loaded``; a server this worker holds no listing for, whose\nlast start or bind failed → 502 with the recorded cause.",
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_parked",
@@ -941,7 +1058,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_pending_interactions",
@@ -949,7 +1067,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_presets",
@@ -957,7 +1076,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_profile_versions",
@@ -965,7 +1085,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_profiles",
@@ -973,7 +1094,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_runs",
@@ -981,7 +1103,8 @@
     "tags": ["runs"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_schedules",
@@ -989,7 +1112,8 @@
     "tags": ["schedules"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_sections",
@@ -997,7 +1121,8 @@
     "tags": ["backup"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_sessions",
@@ -1005,7 +1130,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_skills",
@@ -1013,15 +1139,17 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_attachments",
-    "description": "Every template attached on the state — its path, resolved parameters and declarations.",
+    "description": "Every template attached on the state — its path, its parameters as given, and its declarations.\n\n``attached`` is what the attached template declares of its programs and inputs, never a program's text, and\n``null`` where no template stands under the name.",
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_migrations",
@@ -1029,7 +1157,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_pending_saves",
@@ -1037,7 +1166,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_subjects",
@@ -1045,7 +1175,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_templates",
@@ -1053,7 +1184,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_state_writes",
@@ -1061,7 +1193,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_states",
@@ -1069,7 +1202,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_studio_plugins",
@@ -1077,7 +1211,8 @@
     "tags": ["plugins"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_sub_mcp",
@@ -1085,7 +1220,8 @@
     "tags": ["sub-mcp"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_system_kinds",
@@ -1093,7 +1229,8 @@
     "tags": ["system"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_templates",
@@ -1101,7 +1238,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_tool_meta",
@@ -1109,7 +1247,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_tool_runs",
@@ -1117,7 +1256,8 @@
     "tags": ["tool-runs"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_tools",
@@ -1125,7 +1265,8 @@
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_trigger_links",
@@ -1133,7 +1274,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_verifiers",
@@ -1141,7 +1283,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "list_versions",
@@ -1149,7 +1292,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "login_methods",
@@ -1157,7 +1301,8 @@
     "tags": ["login"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "merge_state_record",
@@ -1165,7 +1310,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "model_call_deliver_chained",
@@ -1173,7 +1319,8 @@
     "tags": ["model-call"],
     "hidden": true,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "model_call_resume",
@@ -1181,7 +1328,8 @@
     "tags": ["model-call"],
     "hidden": true,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "modify_tool_extension_combos",
@@ -1189,7 +1337,8 @@
     "tags": ["extensions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "move_folder",
@@ -1197,7 +1346,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "move_session_version",
@@ -1205,7 +1355,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "open_session",
@@ -1213,7 +1364,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "parking_ask",
@@ -1221,7 +1373,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "parking_ask_resume",
@@ -1229,7 +1382,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "patch_sub_services",
@@ -1237,7 +1391,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "preset_referees",
@@ -1245,7 +1400,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "prune_runs",
@@ -1253,7 +1409,8 @@
     "tags": ["runs"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "prune_state_retention",
@@ -1261,7 +1418,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "put_profile",
@@ -1269,7 +1427,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "put_state",
@@ -1277,7 +1436,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "put_state_template",
@@ -1285,7 +1445,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "react_interaction",
@@ -1293,7 +1454,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "read_env",
@@ -1301,7 +1463,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "read_mode",
@@ -1309,7 +1472,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "read_settings_schema",
@@ -1317,7 +1481,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "read_state_record",
@@ -1325,7 +1490,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "reconnect",
@@ -1333,7 +1499,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "register_sub_mcp",
@@ -1341,7 +1508,8 @@
     "tags": ["sub-mcp"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "reload_config",
@@ -1349,7 +1517,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "reload_failed_mcps",
@@ -1357,23 +1526,26 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "reload_mcp",
-    "description": "Re-probe a single MCP server by ``title`` (unknown title → loud 404) and reattach it.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report. A worker's outcome has\n``status`` ``ok``, or ``unavailable`` when the probe failed. A failed probe, or a bind that\nfails after a good probe, is recorded as the server's failure and reads back from\n``GET /api/mcp-status/failed``; the failed bind raises, and if the local reload raises\nnothing is broadcast. A connector's managed entry is asked with no credential, its listing\nkept or not: an answer replaces the kept listing; any failure leaves a kept listing bound,\nand with none kept a refusal records the entry as needing a connection.",
+    "description": "Re-probe a single MCP server by ``title`` (unknown title → loud 404) and reattach it.\n\nA connector's mounted server has a title too; one of a connector out of the caller's reach is unknown.\n\nApplied on this worker through the gate and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report. A worker's outcome has\n``status`` ``ok``, or ``unavailable`` when the probe failed. A failed probe, or a bind that\nfails after a good probe, is recorded as the server's failure and reads back from\n``GET /api/mcp-status/failed``; the failed bind raises, and if the local reload raises\nnothing is broadcast. A connector's managed entry is asked with no credential, its listing\nkept or not: an answer replaces the kept listing; any failure leaves a kept listing bound,\nand with none kept a refusal records the entry as needing a connection.",
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "reload_tool",
-    "description": "Re-register one app tool (e.g. kind \"example_tool\") from its current stored definition.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); each worker re-reads the definition itself, so the op carries only\nthe kind and name. The response embeds the per-worker fleet report.",
+    "description": "Re-register one app tool (e.g. kind \"preset\") from its current stored definition.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); each worker re-reads the definition itself, so the op carries only\nthe kind and name. The response embeds the per-worker fleet report.",
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "remove_agents_entry",
@@ -1381,7 +1553,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "remove_mcp_entry",
@@ -1389,15 +1562,17 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "remove_tool",
-    "description": "Remove one app tool (e.g. kind \"example_tool\") from the live registry.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report.",
+    "description": "Remove one app tool (e.g. kind \"preset\") from the live registry.\n\nApplied on this worker and broadcast to the fleet (all workers, or only\n``targets``); the response embeds the per-worker fleet report.",
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "remove_tools_entry",
@@ -1405,7 +1580,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rename_agent",
@@ -1413,7 +1589,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rename_folder",
@@ -1421,7 +1598,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rename_preset",
@@ -1429,7 +1607,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "render_template",
@@ -1437,7 +1616,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "replace_state_record",
@@ -1445,7 +1625,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "resume_parked",
@@ -1453,7 +1634,8 @@
     "tags": ["interactions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "retry_hook_run",
@@ -1461,7 +1643,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "retry_state_pending_save",
@@ -1469,7 +1652,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rewind_session",
@@ -1477,7 +1661,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rollback_agent",
@@ -1485,7 +1670,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rollback_preset",
@@ -1493,7 +1679,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "rollback_profile",
@@ -1501,7 +1688,8 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "sandbox_info",
@@ -1509,7 +1697,8 @@
     "tags": ["sandbox"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "save_agent_version",
@@ -1517,7 +1706,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "save_version",
@@ -1525,7 +1715,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "search_conversation_messages",
@@ -1533,7 +1724,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "search_state_records",
@@ -1541,7 +1733,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "send_conversation_thread_message",
@@ -1549,7 +1742,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "server_datetime",
@@ -1557,7 +1751,8 @@
     "tags": ["schedules"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "session_answer",
@@ -1565,7 +1760,8 @@
     "tags": ["sessions"],
     "hidden": true,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "session_input",
@@ -1573,7 +1769,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_agent_version_tags",
@@ -1581,7 +1778,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_conversation_config",
@@ -1589,7 +1787,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_conversation_person_locale",
@@ -1597,7 +1796,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_conversation_thread_mode",
@@ -1605,7 +1805,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_mcp_config",
@@ -1613,7 +1814,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_mcp_secret_env",
@@ -1621,7 +1823,8 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_mcp_tool_filter",
@@ -1629,15 +1832,17 @@
     "tags": ["manifest"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_person_limits",
-    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer of at most 9223372036854775807, the network reach ``open``\nor ``tools-only``, the environment reach ``base`` or ``custom`` and the disk class a non-empty\nname; the idle shutdown in effect may not exceed the lifetime in effect.\nTwo writes of one person land one after the other, each checked against the override the\nother left. The answer is the read's.",
+    "description": "Write a person's override (admin only): a field present sets it, ``null`` clears it, an absent one stays.\n\nEach limit is a positive integer up to its field's maximum, the network reach ``open`` or\n``tools-only``, the environment reach ``base`` or ``custom`` and sharing with everyone ``true``\nor ``false``. Two writes of one person land one after the other, each over the override the\nother left. The answer is the read's.",
     "tags": ["limits"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_preset_version_tags",
@@ -1645,7 +1850,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "set_tool_extensions",
@@ -1653,7 +1859,8 @@
     "tags": ["extensions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_agent",
@@ -1661,7 +1868,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_connection",
@@ -1669,7 +1877,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_conversation_route",
@@ -1677,7 +1886,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_hook",
@@ -1685,7 +1895,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_preset",
@@ -1693,7 +1904,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_schedule",
@@ -1701,7 +1913,8 @@
     "tags": ["schedules"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "share_trigger_link",
@@ -1709,7 +1922,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "start_connect",
@@ -1717,15 +1931,17 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "state_consumers",
-    "description": "Everything that binds the state — every registered consumer family — as the Consumers tab reads it.\n\nA consumer that is a record the caller may not open is counted with the others of its kind,\nnever named. A consumer family the deployment cannot list is a labelled, muted row.",
+    "description": "Every holder of the state: the records whose binding names it or that run a state tool on it.\n\nThe holders the caller may not read are one count holder per kind, never named.",
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "state_stats",
@@ -1733,7 +1949,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "state_template_referees",
@@ -1741,7 +1958,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "stop_session",
@@ -1749,7 +1967,8 @@
     "tags": ["sessions"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "storage_info",
@@ -1757,7 +1976,8 @@
     "tags": ["storage", "templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "studio_demo_echo",
@@ -1765,7 +1985,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": true
+    "schedulable": true,
+    "owner": null
   },
   {
     "name": "studio_demo_echo_schedule_task",
@@ -1773,7 +1994,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "studio_demo_empty",
@@ -1781,7 +2003,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "studio_demo_fail",
@@ -1789,7 +2012,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "studio_demo_form",
@@ -1797,7 +2021,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": true
+    "schedulable": true,
+    "owner": null
   },
   {
     "name": "studio_demo_form_schedule_task",
@@ -1805,7 +2030,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "studio_demo_union",
@@ -1813,7 +2039,8 @@
     "tags": [],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "tool_schema",
@@ -1821,7 +2048,8 @@
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "tool_tags",
@@ -1829,7 +2057,8 @@
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "tools_schema",
@@ -1837,7 +2066,8 @@
     "tags": ["tools"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unregister_hook",
@@ -1845,7 +2075,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unregister_sub_mcp",
@@ -1853,7 +2084,8 @@
     "tags": ["sub-mcp"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_agent",
@@ -1861,7 +2093,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_connection",
@@ -1869,7 +2102,8 @@
     "tags": ["connections"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_conversation_route",
@@ -1877,7 +2111,8 @@
     "tags": ["conversations"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_hook",
@@ -1885,7 +2120,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_preset",
@@ -1893,7 +2129,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_schedule",
@@ -1901,7 +2138,8 @@
     "tags": ["schedules"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "unshare_trigger_link",
@@ -1909,7 +2147,8 @@
     "tags": ["hooks"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "update_state_attachment",
@@ -1917,7 +2156,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "upload_template",
@@ -1925,7 +2165,8 @@
     "tags": ["templates"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "upsert_tool_meta",
@@ -1933,7 +2174,8 @@
     "tags": ["tool_meta"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "validate_agent",
@@ -1941,7 +2183,8 @@
     "tags": ["agents"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "validate_preset",
@@ -1949,7 +2192,8 @@
     "tags": ["presets"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "validate_state_record",
@@ -1957,7 +2201,8 @@
     "tags": ["states"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   },
   {
     "name": "write_env",
@@ -1965,6 +2210,7 @@
     "tags": ["config"],
     "hidden": false,
     "badges": [],
-    "schedulable": false
+    "schedulable": false,
+    "owner": null
   }
 ]

@@ -48,6 +48,8 @@ const runCallFields = {
   attempts: entriesOf(runAttempt),
   cost_usd: z.number().nullable(),
   connection: runConnection.nullable(),
+  /** The display name of who the call acted as, set only where that is not the row's principal. */
+  principal: z.string().nullish(),
 };
 
 /** One tool call nested in a run: its result, absent where the row could not hold it, or its error. */

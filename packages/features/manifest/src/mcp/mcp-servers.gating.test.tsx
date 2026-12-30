@@ -114,11 +114,11 @@ describe('McpServersSection — the config a session may read, save or store a s
     include: ['a_tool'],
   };
   const INSTALLED = { title: 'relay', config: {}, include: ['relay_tool'] };
-  const MANAGED = {
-    title: 'tracker_issues',
+  const USES_CONNECTOR = {
+    title: 'tracker',
     config: {},
     include: ['create_issue'],
-    managed: { connector_id: 'tracker-oauth', sub_service: 'issues' },
+    managed: { connector_id: 'tracker-oauth' },
   };
 
   function configClient(mcp: readonly unknown[]) {
@@ -188,29 +188,31 @@ describe('McpServersSection — the config a session may read, save or store a s
     }
   });
 
-  it('shows a reader an installed and a managed entry without a Remove', async () => {
+  it('shows a reader an installed entry and one that uses a connector without a Remove', async () => {
     renderWithProviders(<McpServersSection />, {
-      client: configClient([INSTALLED, MANAGED]),
+      client: configClient([INSTALLED, USES_CONNECTOR]),
       projection: scopedProjection(),
     });
     expect(
       await screen.findByText('Installed from acme/relay-mcp — uninstall to remove'),
     ).toBeInTheDocument();
     expect(screen.getByText('relay_tool')).toBeInTheDocument();
-    expect(screen.getByText('Managed')).toBeInTheDocument();
-    expect(screen.getByText('create_issue')).toBeInTheDocument();
+    expect(screen.getByText('Uses connector tracker-oauth')).toBeInTheDocument();
+    expect(screen.queryByTestId('mcp-entry-1')).not.toBeInTheDocument();
     expect(await screen.findByText(SAVE_LINE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove server/ })).not.toBeInTheDocument();
   });
 
-  it('shows an administrator the disabled Remove of an installed and a managed entry', async () => {
-    renderWithProviders(<McpServersSection />, { client: configClient([INSTALLED, MANAGED]) });
+  it('shows an administrator the disabled Remove of an installed entry, and an enabled one beside it', async () => {
+    renderWithProviders(<McpServersSection />, {
+      client: configClient([INSTALLED, USES_CONNECTOR]),
+    });
     expect(await screen.findByRole('button', { name: 'Save config' })).toBeEnabled();
     expect(
       await screen.findByText('Installed from acme/relay-mcp — uninstall to remove'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Remove server 2' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Remove server 2' })).toBeEnabled();
   });
 
   it('names the referenced key to an editor who may store no secret, and offers no way to set one', async () => {

@@ -92,7 +92,7 @@ async function renderPanel(record: Fields = {}) {
   }
   const unread = () => new Promise<never>(() => undefined);
   const view = renderWithProviders(<Host />, {
-    client: { ...api, getSession: unread, listConnections: unread, getSandbox: unread },
+    client: { ...api, getSession: unread, listConnections: unread },
   });
   await settleReads();
   return {

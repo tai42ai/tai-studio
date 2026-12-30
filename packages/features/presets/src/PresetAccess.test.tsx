@@ -172,6 +172,24 @@ describe('PresetDetail access', () => {
     expect(screen.queryByText(READ_ONLY_LINE)).not.toBeInTheDocument();
   });
 
+  it("a sharee whose role reaches the overlay write gets no Edit details on another's preset", async () => {
+    renderWithProviders(
+      <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,
+      {
+        client: detailClient({
+          getPreset: vi
+            .fn()
+            .mockResolvedValue({ ...detail, owner: 'u-other', shared_with: ['u-test'] }),
+        }),
+        projection: scoped([...EDITOR_ROUTES, META_ROUTE]),
+      },
+    );
+    expect(await screen.findByText(READ_ONLY_LINE)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit details for paris_weather' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('draws the input schema, input map and output map cards when the body sets them', async () => {
     const { container } = renderWithProviders(
       <PresetDetail lineEnds={unheldLineEnds} onOwed={vi.fn()} name="paris_weather" />,

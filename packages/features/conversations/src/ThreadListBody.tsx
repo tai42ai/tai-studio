@@ -1,8 +1,8 @@
 /**
  * The thread-list body: the loading skeleton, the initial-load failure (a 403 is the
- * role's refusal), the empty states (filtered vs none yet), or the table of thread rows with
- * its "Load more threads" control and per-page error. Each row's whole surface opens
- * the thread; the address-cell link stays the accessible activation path.
+ * role's refusal), the empty states (none matched yet, filtered, none yet), or the table
+ * of thread rows, with its "Load more threads" control and per-page error. Each row's whole
+ * surface opens the thread; the address-cell link stays the accessible activation path.
  */
 import type { ConversationThread } from '@tai42/api-client';
 import {
@@ -26,7 +26,7 @@ import {
 import type { ReactNode, RefObject } from 'react';
 
 import { formatAbsoluteEpoch, formatRelativeEpoch } from './format';
-import { ReadFailure } from './read-states';
+import { NoMatchYet, ReadFailure } from './read-states';
 import { DELIVERY_LABEL, DELIVERY_VARIANT } from './status';
 
 /** The accessible name of a thread row's link; the return-focus target after Back. */
@@ -122,6 +122,8 @@ export function ThreadListBody({
   onRetry,
   items,
   filtered,
+  examined,
+  truncated,
   hasMore,
   loadingMore,
   pageFailed,
@@ -139,6 +141,10 @@ export function ThreadListBody({
   readonly onRetry: () => void;
   readonly items: ConversationThread[];
   readonly filtered: boolean;
+  /** How many threads the pages held looked at. */
+  readonly examined: number;
+  /** The last page held stopped short of the listing's end. */
+  readonly truncated: boolean;
   readonly hasMore: boolean;
   readonly loadingMore: boolean;
   readonly pageFailed: boolean;
@@ -161,21 +167,9 @@ export function ThreadListBody({
       />
     );
   }
-  if (items.length === 0) {
-    return filtered ? (
-      <EmptyState
-        title="No matching threads"
-        description="No thread on this route matches the current status or address filter."
-      />
-    ) : (
-      <EmptyState
-        title="No threads yet"
-        description="Threads appear here once this route has answered its first message."
-      />
-    );
-  }
-  return (
-    <div className="tai-stack tai-stack-3">
+  let listed: ReactNode;
+  if (items.length > 0) {
+    listed = (
       <ScrollRegion label={`Threads on ${route}`}>
         <Table data-testid="conversation-threads-table">
           <THead>
@@ -217,6 +211,25 @@ export function ThreadListBody({
           </TBody>
         </Table>
       </ScrollRegion>
+    );
+  } else if (truncated) {
+    listed = <NoMatchYet noun="threads" examined={examined} />;
+  } else {
+    listed = filtered ? (
+      <EmptyState
+        title="No matching threads"
+        description="No thread on this route matches the current status or address filter."
+      />
+    ) : (
+      <EmptyState
+        title="No threads yet"
+        description="Threads appear here once this route has answered its first message."
+      />
+    );
+  }
+  return (
+    <div className="tai-stack tai-stack-3">
+      {listed}
       {hasMore ? (
         <Button ref={loadMoreRef} onClick={onLoadMore} disabled={loadingMore}>
           {loadingMore ? 'Loading…' : 'Load more threads'}

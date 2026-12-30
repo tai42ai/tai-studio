@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
+import { isInputMethodKey } from '../input-method';
 import { useAppNavigate } from './context';
 import type { RouteSearch, RouteToken } from './types';
 
@@ -68,7 +69,7 @@ export function useSearchCommit<T extends RouteToken>({
     const isSearchInput = (target: EventTarget | null): boolean =>
       target instanceof HTMLElement && target.getAttribute('aria-label') === searchLabel;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Enter' || !isSearchInput(event.target)) return;
+      if (event.key !== 'Enter' || isInputMethodKey(event) || !isSearchInput(event.target)) return;
       commit(commitState.current.draft);
     };
     const onFocusOut = ({ target }: FocusEvent): void => {

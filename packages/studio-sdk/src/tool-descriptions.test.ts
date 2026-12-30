@@ -5,7 +5,15 @@ import { toolDescriptionsByName } from './tool-descriptions';
 
 /** A native tag entry carrying only the declared description under test. */
 function tag(name: string, description: string | null): ToolTagEntry {
-  return { name, description, tags: [], badges: [], hidden: false, schedulable: false };
+  return {
+    name,
+    description,
+    tags: [],
+    badges: [],
+    hidden: false,
+    owner: null,
+    schedulable: false,
+  };
 }
 
 describe('toolDescriptionsByName', () => {

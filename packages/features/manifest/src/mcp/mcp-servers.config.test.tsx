@@ -2,17 +2,53 @@ import { ApiError, type MarketplaceInstalled } from '@tai42/api-client';
 import { StaticToolDisplayNamesProvider } from '@tai42/studio-sdk/testing';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { McpServersSection } from './mcp-servers';
 import {
+  connector,
+  connectorsAnswer,
   MANIFEST,
   MANIFEST_CONFIGURED,
   MCP_SCHEMA,
+  reload,
   renderWithProviders,
   status,
 } from './test-utils-mcp-servers';
+
+/** Render the section over the saved entry `srv` with `lists` beside its config: the server
+ *  advertises tools a and b, and the catalog holds the extension `chain`. */
+function renderStackable(lists: Record<string, unknown>) {
+  const setMcpConfig = vi.fn().mockResolvedValue(reload(0));
+  const client = {
+    getMcpStatus: vi.fn().mockResolvedValue(status()),
+    getManifestPreserved: vi.fn().mockResolvedValue({
+      ...MANIFEST_CONFIGURED,
+      mcp: [{ title: 'srv', config: { command: 'run' }, ...lists }],
+    }),
+    getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+    listExtensions: vi
+      .fn()
+      .mockResolvedValue([{ name: 'chain', kind: 'wrapper', multiple: true, config_schema: null }]),
+    setMcpConfig,
+  };
+  renderWithProviders(<McpServersSection />, { client });
+  return setMcpConfig;
+}
+
+/** Pick `tool` in the add row of the included tools and tick `chain` for it. */
+async function pickWithChain(user: UserEvent, tool: string): Promise<void> {
+  await user.click(screen.getByRole('combobox', { name: 'Included tools: choose a tool' }));
+  await user.click(await screen.findByRole('option', { name: tool }));
+  await user.click(screen.getByRole('checkbox', { name: 'chain' }));
+}
+
+/** Include `tool` through the add row with `chain` stacked onto it. */
+async function stackChain(user: UserEvent, tool: string): Promise<void> {
+  await pickWithChain(user, tool);
+  await user.click(screen.getByRole('button', { name: 'Add to included tools' }));
+}
 
 describe('McpServersSection — config editor', () => {
   it('renders a schema-driven form per entry from the fetched schema', async () => {
@@ -436,15 +472,8 @@ describe('McpServersSection — config editor', () => {
     expect(screen.getByRole('textbox', { name: 'MCP config' })).toHaveValue('[{"title":"docs"}]');
   });
 
-  // The shapes the install writes: a connector item's sub-service entry, titled
-  // `<item>_<sub_service>`, and an `mcp-server` item's own entry, titled by the item,
-  // whose marker names the connector it uses and no sub-service.
-  const SUB_SERVICE_ENTRY = {
-    title: 'tracker_issues',
-    config: {},
-    include: ['create_issue'],
-    managed: { connector_id: 'tracker-oauth', sub_service: 'issues' },
-  };
+  // The entry an install writes for an `mcp-server` item that uses a connector: titled by the
+  // item, its marker names the connector.
   const USES_CONNECTOR_ENTRY = {
     title: 'relay',
     config: { command: 'relay-server', env: { RELAY_REGION: '!ENV ${RELAY_REGION}' } },
@@ -471,8 +500,15 @@ describe('McpServersSection — config editor', () => {
     };
   }
 
-  function renderManaged(mcp: unknown[], listInstalled: () => Promise<MarketplaceInstalled>): void {
+  function renderManaged(mcp: unknown[], listInstalled: () => Promise<MarketplaceInstalled>) {
+    const setMcpConfig = vi.fn().mockResolvedValue(reload(0));
     const client = {
+      setMcpConfig,
+      listConnectors: vi
+        .fn()
+        .mockResolvedValue(
+          connectorsAnswer([connector({ id: 'tracker-oauth', display_name: 'Tracker' })]),
+        ),
       getMcpStatus: vi.fn().mockResolvedValue(status()),
       getManifestPreserved: vi.fn().mockResolvedValue({ ...MANIFEST, mcp }),
       getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
@@ -487,66 +523,51 @@ describe('McpServersSection — config editor', () => {
         },
       ]),
     };
-    renderWithProviders(<McpServersSection />, { client });
+    const { navigate } = renderWithProviders(<McpServersSection />, { client });
+    return { navigate, setMcpConfig };
   }
-
-  it("renders a connector item's sub-service entry read-only, naming the install that removes it", async () => {
-    renderManaged([SUB_SERVICE_ENTRY], () =>
-      Promise.resolve({
-        installed: [installedRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }])],
-      }),
-    );
-
-    // The provenance is surfaced and removal is disabled — the installed item owns it.
-    expect(
-      await screen.findByText(
-        'Installed from acme/tracker-connector, uses connector tracker-oauth (sub-service issues) — uninstall to remove',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Managed')).toBeInTheDocument();
-    const managedRemove = screen.getByRole('button', { name: 'Remove server 1' });
-    expect(managedRemove).toBeDisabled();
-    // The per-entry Remove is a routine list-item control across every entry-card
-    // variant (editable/installed/managed): low-emphasis, never filled danger.
-    expect(managedRemove).toHaveClass('tai-btn-ghost');
-    expect(managedRemove).not.toHaveClass('tai-btn-danger');
-    // No schema-driven editor is rendered for a managed entry (it is read-only)…
-    expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
-    // …but its bound tool is shown.
-    expect(screen.getByText('create_issue')).toBeInTheDocument();
-  });
 
   it("renders an mcp-server item's entry that uses a connector with its install and env checklist", async () => {
     renderManaged([USES_CONNECTOR_ENTRY], () =>
       Promise.resolve({
-        installed: [
-          installedRow('acme/tracker-connector', [{ kind: 'tool', name: 'tracker' }]),
-          installedRow('acme/relay-mcp', [{ kind: 'mcp-server', name: 'relay' }]),
-        ],
+        installed: [installedRow('acme/relay-mcp', [{ kind: 'mcp-server', name: 'relay' }])],
       }),
     );
 
-    // Its own uninstall removes it — never the connector item's.
     expect(
-      await screen.findByText(
-        'Installed from acme/relay-mcp, uses connector tracker-oauth — uninstall to remove',
-      ),
+      await screen.findByText('Installed from acme/relay-mcp — uninstall to remove'),
     ).toBeInTheDocument();
+    const name = await screen.findByRole('link', { name: 'Tracker' });
+    expect(name.parentElement).toHaveTextContent('Uses connector Tracker');
     expect(await screen.findByText('RELAY_REGION')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
     expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
   });
 
-  it('renders a managed entry read-only without an install ref when the installed listing fails', async () => {
-    renderManaged([SUB_SERVICE_ENTRY], () => Promise.reject(new Error('listing down')));
+  it('edits an entry that uses a connector and that no install wrote, keeping its marker', async () => {
+    const user = userEvent.setup();
+    const { navigate, setMcpConfig } = renderManaged([USES_CONNECTOR_ENTRY], () =>
+      Promise.resolve({ installed: [] }),
+    );
 
-    expect(
-      await screen.findByText(
-        'Uses connector tracker-oauth (sub-service issues) — uninstall the item that installed this entry to remove',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
-    expect(screen.queryByTestId('mcp-entry-0')).toBeNull();
+    const entry = await screen.findByTestId('mcp-entry-0');
+    await user.click(await screen.findByRole('link', { name: 'Tracker' }));
+    expect(navigate).toHaveBeenCalledWith('connectors', { connector: 'tracker-oauth' });
+
+    const title = within(entry).getByRole('textbox', { name: /^Title/ });
+    await user.type(title, 's');
+    await user.click(screen.getByRole('button', { name: 'Save config' }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([{ ...USES_CONNECTOR_ENTRY, title: 'relays' }]);
+    });
+  });
+
+  it('names a connector out of reach by its id, with no link', async () => {
+    renderManaged([{ ...USES_CONNECTOR_ENTRY, managed: { connector_id: 'gone' } }], () =>
+      Promise.resolve({ installed: [] }),
+    );
+    expect(await screen.findByText('Uses connector gone')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'gone' })).toBeNull();
   });
 
   it('refuses a malformed managed marker from the JSON view, loudly, and sends no request', async () => {
@@ -581,45 +602,165 @@ describe('McpServersSection — config editor', () => {
     expect(setMcpConfig).not.toHaveBeenCalled();
   });
 
-  it('composes a discovered tool with an extension into the include list', async () => {
+  it('includes a discovered tool and stacks an extension onto it', async () => {
     const user = userEvent.setup();
-    const setMcpConfig = vi.fn().mockResolvedValue({
-      status: 'ok',
-      env_keys: 0,
-      awaiting_respawn: [],
-      recycle: null,
-      span_release_error: null,
-      fanout: { mode: 'local-only', note: 'lone worker' },
-    });
-    const client = {
-      // The status query mounts `srv`, which advertises tools a, b — the set the picker draws from.
-      getMcpStatus: vi.fn().mockResolvedValue(status()),
-      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST_CONFIGURED),
-      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
-      listExtensions: vi
-        .fn()
-        .mockResolvedValue([
-          { name: 'chain', kind: 'wrapper', multiple: true, config_schema: null },
-        ]),
-      setMcpConfig,
-    };
-    renderWithProviders(<McpServersSection />, { client });
+    const setMcpConfig = renderStackable({});
 
     await screen.findByTestId('mcp-entry-0');
+    await stackChain(user, 'a');
 
-    // Pick a discovered tool, stack an extension onto it, and add the composed token.
-    await user.click(screen.getByRole('combobox', { name: 'Included tools: choose a tool' }));
-    await user.click(await screen.findByRole('option', { name: 'a' }));
-    await user.click(screen.getByRole('checkbox', { name: 'chain' }));
-    await user.click(screen.getByRole('button', { name: 'Add to included tools' }));
-
-    // The composed `tool:ext` token lands as a removable chip.
-    expect(screen.getByText('a:chain')).toBeInTheDocument();
+    // The tool lands as a removable chip under its own name, the one the server binds.
+    expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Save config/ }));
     await waitFor(() => {
       expect(setMcpConfig).toHaveBeenCalledWith([
-        { title: 'srv', config: { command: 'run' }, include: ['a:chain'] },
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['a'],
+          extensions: { a: [['chain']] },
+        },
+      ]);
+    });
+  });
+
+  it('takes the extensions of a removed tool out of the entry with it', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({ include: ['b'] });
+
+    await screen.findByTestId('mcp-entry-0');
+    await stackChain(user, 'a');
+    await user.click(screen.getByRole('button', { name: 'Remove a' }));
+
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        { title: 'srv', config: { command: 'run' }, include: ['b'] },
+      ]);
+    });
+  });
+
+  it('keeps the extensions of the other tools when one is removed', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({});
+
+    await screen.findByTestId('mcp-entry-0');
+    await stackChain(user, 'a');
+    await stackChain(user, 'b');
+    await user.click(screen.getByRole('button', { name: 'Remove a' }));
+
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['b'],
+          extensions: { b: [['chain']] },
+        },
+      ]);
+    });
+  });
+
+  it('adds a removed tool back with the same extension', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({ include: ['a'], extensions: { a: [['chain']] } });
+
+    await user.click(await screen.findByRole('button', { name: 'Remove a' }));
+    await stackChain(user, 'a');
+
+    expect(screen.getByRole('button', { name: 'Remove a' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['a'],
+          extensions: { a: [['chain']] },
+        },
+      ]);
+    });
+  });
+
+  it('includes an unlisted tool that carries the picked extension already', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({ extensions: { a: [['chain']] } });
+
+    await screen.findByTestId('mcp-entry-0');
+    await pickWithChain(user, 'a');
+
+    const included = within(screen.getByTestId('mcp-entry-0-include'));
+    const add = included.getByRole('button', { name: 'Add to included tools' });
+    expect(add).toBeEnabled();
+    expect(included.queryByText('Already in the list.')).toBeNull();
+    await user.click(add);
+
+    expect(included.getByRole('button', { name: 'Remove a' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['a'],
+          extensions: { a: [['chain']] },
+        },
+      ]);
+    });
+  });
+
+  it('stacks an extension onto a tool that is listed without it', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({ include: ['a'] });
+
+    await screen.findByTestId('mcp-entry-0');
+    await stackChain(user, 'a');
+
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['a'],
+          extensions: { a: [['chain']] },
+        },
+      ]);
+    });
+  });
+
+  it('refuses a listed tool with an extension it carries already', async () => {
+    const user = userEvent.setup();
+    renderStackable({ include: ['a'], extensions: { a: [['chain']] } });
+
+    await screen.findByTestId('mcp-entry-0');
+    await pickWithChain(user, 'a');
+
+    const included = within(screen.getByTestId('mcp-entry-0-include'));
+    expect(included.getByRole('button', { name: 'Add to included tools' })).toBeDisabled();
+    expect(included.getByText('Already in the list.')).toBeInTheDocument();
+  });
+
+  it('keeps the extensions an unlisted tool carries when it is included alone', async () => {
+    const user = userEvent.setup();
+    const setMcpConfig = renderStackable({ extensions: { a: [['chain']] } });
+
+    await screen.findByTestId('mcp-entry-0');
+    await user.click(screen.getByRole('combobox', { name: 'Included tools: choose a tool' }));
+    await user.click(await screen.findByRole('option', { name: 'a' }));
+    await user.click(screen.getByRole('button', { name: 'Add to included tools' }));
+
+    await user.click(screen.getByRole('button', { name: /Save config/ }));
+    await waitFor(() => {
+      expect(setMcpConfig).toHaveBeenCalledWith([
+        {
+          title: 'srv',
+          config: { command: 'run' },
+          include: ['a'],
+          extensions: { a: [['chain']] },
+        },
       ]);
     });
   });

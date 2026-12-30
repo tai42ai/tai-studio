@@ -2,7 +2,7 @@
  * The record panel over the detail's reads: each row in each of its forms, the Sign-in row's
  * readings, each opening failure with its Retry, and how often each read is made.
  */
-import { ApiError, type schemas } from '@tai42/api-client';
+import { ApiError, type MeProjection, type schemas } from '@tai42/api-client';
 import { FailedRefreshBoundary, formatTimestamp } from '@tai42/studio-sdk';
 import { refocusWindow, settleReads } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -10,20 +10,13 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { agentVersion, renderWithProviders } from '../../test-utils';
-import {
-  connectionListing,
-  kindListing,
-  makeDetail,
-  sandboxInfo,
-  signInConnection,
-} from '../reads/test-utils';
+import { agentVersion, renderWithProviders, sessionsProjection } from '../../test-utils';
+import { connectionListing, kindListing, makeDetail, signInConnection } from '../reads/test-utils';
 import { useDetailReads } from '../reads/use-detail-reads';
 import { RecordPanel } from './RecordPanel';
 import { rowLabels, rowValue } from './test-utils';
 
-type Reads =
-  'getSession' | 'listAgentKinds' | 'listConnections' | 'getSandbox' | 'listAgentVersions';
+type Reads = 'getSession' | 'listAgentKinds' | 'listConnections' | 'listAgentVersions';
 
 let api: Record<Reads, Mock>;
 
@@ -32,7 +25,6 @@ beforeEach(() => {
     getSession: vi.fn(() => Promise.resolve(makeDetail())),
     listAgentKinds: vi.fn(() => Promise.resolve(kindListing())),
     listConnections: vi.fn(() => Promise.resolve(connectionListing(signInConnection()))),
-    getSandbox: vi.fn(() => Promise.resolve(sandboxInfo())),
     listAgentVersions: vi.fn(() => Promise.resolve([agentVersion(3, { active: true })])),
   };
 });
@@ -49,7 +41,6 @@ function Panel({ expiredLine }: { readonly expiredLine: string | null }): ReactN
           session={reads.session.data}
           kinds={reads.kinds}
           connections={reads.connections}
-          sandbox={reads.sandbox}
           expiredLine={expiredLine}
         />
       )}
@@ -60,9 +51,13 @@ function Panel({ expiredLine }: { readonly expiredLine: string | null }): ReactN
 async function renderPanel(
   session: Partial<schemas.Session> = {},
   expiredLine: string | null = null,
+  options: { readonly projection?: MeProjection } = {},
 ) {
   api.getSession.mockImplementation(() => Promise.resolve(makeDetail(session)));
-  const view = renderWithProviders(<Panel expiredLine={expiredLine} />, { client: api });
+  const view = renderWithProviders(<Panel expiredLine={expiredLine} />, {
+    client: api,
+    ...options,
+  });
   await screen.findByRole('heading', { name: 'Session' });
   await settleReads();
   return { ...view, user: userEvent.setup() };
@@ -82,11 +77,10 @@ describe("the record's rows", () => {
       'Agent',
       'Kind',
       'Sign-in',
-      'Network',
+      'Sandbox profile',
       'Opened',
       'Last turn',
       'Runs until',
-      'Idle shutdown',
       'Keep running',
       'Opened as',
       'Open work',
@@ -104,7 +98,6 @@ describe("the record's rows", () => {
     expect(rowValue('Opened')).toHaveTextContent(formatTimestamp('2026-12-01T09:00:00Z'));
     expect(rowValue('Last turn')).toHaveTextContent(/^No turn yet$/);
     expect(rowValue('Runs until').textContent).toBe(formatTimestamp('2999-01-01T00:00:00Z'));
-    expect(rowValue('Idle shutdown')).toHaveTextContent(/^10 minutes$/);
     expect(rowValue('Keep running')).toHaveTextContent(/^Off$/);
     expect(rowValue('Opened as')).toHaveTextContent(/^Your account$/);
     expect(rowValue('Open work')).toHaveTextContent(/^None$/);
@@ -183,19 +176,29 @@ describe('the Origin row', () => {
   });
 });
 
-describe('the Network row', () => {
+describe('the Sandbox profile row', () => {
   it.each([
-    ['none', 'none'],
-    ['internal', 'internal'],
-    ['egress', 'egress (allow-list)'],
-  ] as const)(
-    "says the deployment's allow-list beside the egress tier alone: %s",
-    async (network, words) => {
-      api.getSandbox.mockResolvedValue(sandboxInfo(true));
-      await renderPanel({ network });
-      expect(rowValue('Network').textContent).toBe(words);
-    },
-  );
+    [
+      'every limit set',
+      {
+        sandbox_profile: 'large',
+        network: 'egress',
+        cpu: 1.5,
+        memory_mb: 4096,
+        disk_class: 'fast',
+        idle_seconds: 900,
+      },
+      'large — egress · 1.5 cpu · 4096 MiB · fast disk class · idle 900 s',
+    ],
+    [
+      'the limits left to the provider',
+      { cpu: null, memory_mb: null, disk_class: null },
+      'default — internal · default cpu · default MiB · default disk class · idle 600 s',
+    ],
+  ] as const)('names the profile and its values: %s', async (_case, session, words) => {
+    await renderPanel(session);
+    expect(rowValue('Sandbox profile').textContent).toBe(words);
+  });
 });
 
 describe('the Forked from row', () => {
@@ -238,15 +241,21 @@ describe('the Sign-in row', () => {
     const { user, navigate } = await renderPanel();
     expect(signIn().textContent).toBe(`${words} Sign in again`);
     await user.click(screen.getByRole('link', { name: 'Sign in again' }));
-    expect(navigate).toHaveBeenCalledWith('connections', { connect: 'acme_account' });
+    expect(navigate).toHaveBeenCalledWith('connectors', { connector: 'acme_account', connect: 1 });
   });
 
   it('offers to sign in where the caller holds none of their own', async () => {
-    held(signInConnection({ visibility: 'shared' }));
+    held(signInConnection({ visibility: 'shared', owner: 'u-other' }));
     const { user, navigate } = await renderPanel();
     expect(signIn().textContent).toBe('Not signed in Sign in');
     await user.click(screen.getByRole('link', { name: 'Sign in' }));
-    expect(navigate).toHaveBeenCalledWith('connections', { connect: 'acme_account' });
+    expect(navigate).toHaveBeenCalledWith('connectors', { connector: 'acme_account', connect: 1 });
+  });
+
+  it('shows the connection the caller shared as their own', async () => {
+    held(signInConnection({ visibility: 'shared' }));
+    await renderPanel({}, null, { projection: sessionsProjection('GET') });
+    expect(signIn().textContent).toBe('Signed in as alice@acme.example');
   });
 
   it('keeps the focus in the row when "Sign in" leaves with the connection made', async () => {
@@ -303,28 +312,17 @@ describe("a read's opening failure", () => {
     });
     expect(rowValue('Kind').textContent).toBe('demo');
   });
-
-  it('of the sandbox leaves the tier alone, with the text and its Retry', async () => {
-    api.getSandbox.mockRejectedValueOnce(away('policies')).mockResolvedValue(sandboxInfo(true));
-    const { user } = await renderPanel({ network: 'egress' });
-    expect(rowValue('Network')).toHaveTextContent(/^egress.*policies are away/);
-    expect(rowValue('Network')).not.toHaveTextContent('(allow-list)');
-    await user.click(retryIn('Network'));
-    await waitFor(() => {
-      expect(rowValue('Network').textContent).toBe('egress (allow-list)');
-    });
-  });
 });
 
 describe('the reads', () => {
   it('are made once as the detail opens and once more as the window regains focus', async () => {
     await renderPanel();
-    expect(callCounts()).toEqual([1, 1, 1, 1, 1]);
+    expect(callCounts()).toEqual([1, 1, 1, 1]);
     expect(api.getSession).toHaveBeenCalledWith('ses-1', expect.any(AbortSignal));
     expect(api.listAgentVersions).toHaveBeenCalledWith('writer', expect.any(AbortSignal));
     refocusWindow();
     await settleReads();
-    expect(callCounts()).toEqual([2, 2, 2, 2, 2]);
+    expect(callCounts()).toEqual([2, 2, 2, 2]);
   });
 
   it('failing again keep the rows and say so in the one line', async () => {
@@ -335,7 +333,6 @@ describe('the reads', () => {
     await settleReads();
     expect(signIn().textContent).toBe('Signed in as alice@acme.example');
     expect(rowValue('Kind').textContent).toBe('demo');
-    expect(rowValue('Network').textContent).toBe('internal');
   });
 
   it("leave the versions unread until the record names the session's agent", async () => {

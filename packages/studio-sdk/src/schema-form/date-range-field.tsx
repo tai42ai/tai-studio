@@ -130,7 +130,7 @@ function RangeEnd({
   time: ReactNode;
 }): ReactNode {
   const current = typeof value === 'string' ? value : '';
-  const unfinished = useUnfinishedInput('date', current !== '', words, error);
+  const unfinished = useUnfinishedInput('date', current, words, error);
   return (
     <div className="tai-stack tai-stack-3">
       <Field label={heading} description={filledText(schema.description)} error={unfinished.error}>

@@ -16,6 +16,8 @@ interface Reading {
   readonly root: JsonSchema;
   /** Whether a key typed into a map fills it in, its value blank or not. */
   readonly keyFills: boolean;
+  /** Whether a list of no item is filled in. */
+  readonly emptyListFills: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ function isListUnfilled(
   parts: readonly JsonSchema[],
   reading: Reading,
 ): boolean {
+  if (value.length === 0) return !reading.emptyListFills;
   const items = parts.filter((part) => !('prefixItems' in part)).map((part) => part.items);
   return value.every((item) => isUnfilledBy(item, items, reading));
 }
@@ -78,11 +81,17 @@ export function isUnfilled(
   value: unknown,
   schema: JsonSchema | undefined,
   root: JsonSchema,
+  emptyListFills = false,
 ): boolean {
-  return isUnfilledBy(value, [schema], { root, keyFills: false });
+  return isUnfilledBy(value, [schema], { root, keyFills: false, emptyListFills });
 }
 
 /** Whether `value` can be left out unnoticed: nothing is filled in it, and no key is typed. */
-export function isLeftEmpty(value: unknown, schema: JsonSchema, root: JsonSchema): boolean {
-  return isUnfilledBy(value, [schema], { root, keyFills: true });
+export function isLeftEmpty(
+  value: unknown,
+  schema: JsonSchema,
+  root: JsonSchema,
+  emptyListFills = false,
+): boolean {
+  return isUnfilledBy(value, [schema], { root, keyFills: true, emptyListFills });
 }

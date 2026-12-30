@@ -1,23 +1,27 @@
 /**
  * The attachments section: a table of this state's attached templates (template, path,
- * parameter and declaration counts) with per-attachment Edit-declarations and Detach
- * actions, plus an `Attach template` button. Detach runs behind {@link DetachTemplateDialog}.
- * Each control is drawn only when the caller's access admits the route it calls; a line says so
- * in place of `Attach template`.
+ * parameter and declaration counts), as the attachments read answers them, with per-attachment
+ * Edit-declarations and Detach actions, plus an `Attach template` button. Detach runs behind
+ * {@link DetachTemplateDialog}. Each control is drawn only for the state's owner whose access
+ * admits the route it calls; a line says so in place of `Attach template`.
  */
 import {
   apiRoutes,
-  type StateAttachment,
+  type StateAttachmentRow,
   type StateDetached,
   type StateDetail,
 } from '@tai42/api-client';
 import {
   Badge,
   Button,
+  coversOwnerAct,
   EditIcon,
   EmptyState,
+  errorMessage,
+  ErrorState,
   OutsideAccessNote,
   ScrollRegion,
+  Skeleton,
   Table,
   TBody,
   TD,
@@ -25,17 +29,20 @@ import {
   THead,
   TR,
   UnplugIcon,
-  useCanWrite,
+  useCapabilities,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { DetachTemplateDialog } from './DetachTemplateDialog';
 
 export interface AttachmentsTableProps {
   readonly state: StateDetail;
+  /** The read of the state's attachments. */
+  readonly attachments: UseQueryResult<StateAttachmentRow[]>;
   readonly onAttach: () => void;
-  readonly onEdit: (attachment: StateAttachment) => void;
+  readonly onEdit: (attachment: StateAttachmentRow) => void;
   /** Runs as each detach starts, before its answer. */
   readonly onDetachAttempt: () => void;
   readonly onDetached: (detached: StateDetached) => void;
@@ -45,17 +52,28 @@ export interface AttachmentsTableProps {
 
 /** The attachment rows, each with its Edit-declarations and Detach actions. */
 function AttachmentRows({
+  owner,
   attachments,
   onEdit,
   onDetach,
 }: {
-  readonly attachments: StateDetail['attachments'];
-  readonly onEdit: (attachment: StateAttachment) => void;
+  /** The state's owner. */
+  readonly owner: string;
+  readonly attachments: readonly StateAttachmentRow[];
+  readonly onEdit: (attachment: StateAttachmentRow) => void;
   readonly onDetach: (template: string) => void;
 }): ReactNode {
-  const attachmentPath = apiRoutes.patch_api_states_name_attachments_template.path;
-  const canEdit = useCanWrite(attachmentPath, 'PATCH');
-  const canDetach = useCanWrite(attachmentPath, 'DELETE');
+  const { state: access } = useCapabilities();
+  const canEdit = coversOwnerAct(
+    access,
+    owner,
+    apiRoutes.patch_api_states_name_attachments_template,
+  );
+  const canDetach = coversOwnerAct(
+    access,
+    owner,
+    apiRoutes.delete_api_states_name_attachments_template,
+  );
   const hasActions = canEdit || canDetach;
   return (
     <Table>
@@ -128,6 +146,7 @@ function AttachmentRows({
 
 export function AttachmentsTable({
   state,
+  attachments,
   onAttach,
   onEdit,
   onDetachAttempt,
@@ -135,7 +154,11 @@ export function AttachmentsTable({
   writeEnds,
 }: AttachmentsTableProps): ReactNode {
   const [detach, setDetach] = useState<string | null>(null);
-  const canAttach = useCanWrite(apiRoutes.put_api_states_name_attachments_template.path, 'PUT');
+  const canAttach = coversOwnerAct(
+    useCapabilities().state,
+    state.owner,
+    apiRoutes.put_api_states_name_attachments_template,
+  );
   const attachButton = canAttach ? (
     <Button type="button" variant="primary" onClick={onAttach}>
       Attach template
@@ -158,7 +181,14 @@ export function AttachmentsTable({
       {canAttach ? null : (
         <OutsideAccessNote>Attaching a template is outside your access.</OutsideAccessNote>
       )}
-      {state.attachments.length === 0 ? (
+      {attachments.isPending ? (
+        <Skeleton height={120} />
+      ) : attachments.isLoadingError ? (
+        <ErrorState
+          message={errorMessage(attachments.error)}
+          onRetry={() => void attachments.refetch()}
+        />
+      ) : attachments.data.length === 0 ? (
         <EmptyState
           title="No templates attached"
           description={
@@ -170,7 +200,12 @@ export function AttachmentsTable({
         />
       ) : (
         <ScrollRegion label="Attachments">
-          <AttachmentRows attachments={state.attachments} onEdit={onEdit} onDetach={setDetach} />
+          <AttachmentRows
+            owner={state.owner}
+            attachments={attachments.data}
+            onEdit={onEdit}
+            onDetach={setDetach}
+          />
         </ScrollRegion>
       )}
 

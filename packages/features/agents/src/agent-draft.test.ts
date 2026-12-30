@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { agentBody, draftChanged, newAgentDraft, sameTools, templateDraft } from './agent-draft';
 import { kindSettingsSchema } from './AgentKindSettingsSection';
-import { networkOptions } from './AgentNetworkSection';
 import { defaults, kind, template } from './test-utils';
 
 const imaged = kind({
@@ -15,7 +14,7 @@ describe('the agent draft', () => {
     expect(draft.instructions).toBe(defaults().instructions);
     expect(draft.tools).toEqual(['docs_search']);
     expect(draft.defaultTools).toEqual(['docs_search']);
-    expect(draft.network).toBeNull();
+    expect(draft.sandboxProfile).toBeNull();
   });
 
   it('opens a template that stores no tools on the default it follows, and a pinning one on its own', () => {
@@ -126,6 +125,26 @@ describe('the agent draft', () => {
     }
   });
 
+  it.each([null, 'small'])('sends the sandbox profile %j back as held', (stored) => {
+    const draft = templateDraft(template({ sandbox_profile: stored }), defaults());
+    expect(draft.sandboxProfile).toBe(stored);
+    expect(agentBody(draft, { kind: kind() }).sandbox_profile).toBe(stored);
+  });
+
+  it.each([
+    { stored: null, held: '' },
+    { stored: 600, held: '600' },
+  ])('holds a retention of $stored as typed text and sends it back', ({ stored, held }) => {
+    const draft = templateDraft(template({ retention_seconds: stored }), defaults());
+    expect(draft.retentionSeconds).toBe(held);
+    expect(agentBody(draft, { kind: kind() }).retention_seconds).toBe(stored);
+  });
+
+  it('opens a new agent on no retention of its own', () => {
+    const draft = newAgentDraft(defaults());
+    expect(agentBody(draft, { kind: kind() }).retention_seconds).toBeNull();
+  });
+
   it('stores no tools while they are the default the draft follows', () => {
     const draft = newAgentDraft(defaults());
     const context = { kind: kind() };
@@ -179,19 +198,5 @@ describe('the editor helpers', () => {
       ),
     ).not.toBeNull();
     expect(kindSettingsSchema(undefined)).toBeNull();
-  });
-
-  it('the network options stop at the ceiling, and keep a stored tier above it marked', () => {
-    expect(networkOptions('egress', null).map((option) => option.label)).toEqual([
-      'Not set',
-      'none',
-      'internal',
-      'egress (deployment ceiling)',
-    ]);
-    expect(networkOptions('none', 'egress').map((option) => option.label)).toEqual([
-      'Not set',
-      'none (deployment ceiling)',
-      'egress (above the deployment ceiling)',
-    ]);
   });
 });

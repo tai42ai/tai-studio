@@ -366,34 +366,15 @@ export type MarketplaceInstallPreview = z.infer<typeof marketplaceInstallPreview
  * The receipt of an uninstall. `notes` carries operator warnings (e.g. a config
  * provider still selected by its env var); render them like the install
  * receipt's notes. `reload` is `null` when the plugin wrote no manifest entry to remove.
+ * `connectors_ended` names each connector whose connections it revoked, with how many.
  */
 export const marketplaceUninstallResult = openapi.uninstallResult.extend({
   reload: reloadConfigResult.nullable(),
 });
 export type MarketplaceUninstallResult = z.infer<typeof marketplaceUninstallResult>;
 
-/**
- * What a look-up of an MCP server's address found (`POST /api/marketplace/discover`): the
- * server's protected resource, the sign-in services it lists and the `issuer` a new login
- * would use. `automatic_client` says a login needs no client credentials from anyone.
- */
-export const discoveredServer = openapi.discoveredServerView;
-export type DiscoveredServer = z.infer<typeof discoveredServer>;
-
-/** A connector's vendor app: its client id, method and issuer, and whether a secret is set. */
-export const vendorApp = openapi.vendorAppView;
-export type VendorApp = z.infer<typeof vendorApp>;
-
-/**
- * The sign-in services a connector lists, the redirect URI an app registered by hand must
- * allow (`null` when no sign-in can start from this origin), and whether a client is set.
- */
-export const vendorAppDiscovery = openapi.vendorAppDiscoveryView;
-export type VendorAppDiscovery = z.infer<typeof vendorAppDiscovery>;
-
 /** The bodies the marketplace's acts take. */
 export const marketplaceInstall = openapi.marketplaceInstall;
 export const marketplaceInstallPreviewRequest = openapi.marketplaceInstallPreview;
 export const marketplaceUpdate = openapi.marketplaceUpdate;
 export const marketplaceUninstall = openapi.marketplaceUninstall;
-export const vendorAppRequest = openapi.vendorAppRequest;

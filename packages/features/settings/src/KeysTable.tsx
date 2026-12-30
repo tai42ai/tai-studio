@@ -22,21 +22,8 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { FULL_ACCESS_SCOPE } from './api-keys-gating';
 import { badgeRowStyle } from './api-keys-styles';
+import { cardHeaderStyle, headingStyle } from './card-styles';
 import type { KeyPayload } from './key-owner';
-
-const cardHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
-};
 
 const actionsStyle: CSSProperties = {
   display: 'flex',

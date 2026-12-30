@@ -53,8 +53,10 @@ const record = {
   input_schema: null,
   input_map: null,
   output_map: null,
+  state_binding: null,
   conflicted: false,
   conflicted_reason: null,
+  displaced_from: null,
   uses: [],
   used_by: [],
 };
@@ -435,10 +437,18 @@ describe('preset client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { valid: false, error: 'base tool missing' } }),
     );
-    const out = await client.validatePreset({ name: 'paris_weather', base_tool: 'weather' });
+    const out = await client.validatePreset({
+      name: 'paris_weather',
+      base_tool: 'weather',
+      description: 'Paris weather',
+    });
     expect(captured[0]?.method).toBe('POST');
     expect(captured[0]?.url).toBe('/api/presets/validate');
-    expect(captured[0]?.body).toEqual({ name: 'paris_weather', base_tool: 'weather' });
+    expect(captured[0]?.body).toEqual({
+      name: 'paris_weather',
+      base_tool: 'weather',
+      description: 'Paris weather',
+    });
     expect(out).toEqual({ valid: false, error: 'base tool missing' });
   });
 
@@ -461,11 +471,13 @@ describe('preset client transport', () => {
     await client.validatePreset({
       name: 'paris_weather',
       base_tool: 'weather',
+      description: 'Paris weather',
       state_binding: binding,
     });
     expect(captured[0]?.body).toEqual({
       name: 'paris_weather',
       base_tool: 'weather',
+      description: 'Paris weather',
       state_binding: binding,
     });
   });
@@ -474,19 +486,23 @@ describe('preset client transport', () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { valid: true, error: null } }),
     );
-    await client.validatePreset({ name: 'paris_weather', base_tool: 'weather' });
+    await client.validatePreset({
+      name: 'paris_weather',
+      base_tool: 'weather',
+      description: 'Paris weather',
+    });
     expect(captured[0]?.body).not.toHaveProperty('state_binding');
   });
 
-  it('validatePreset sends an explicit null state_binding when clearing (version mode)', async () => {
+  it('validatePresetVersion POSTs the draft to the version validate route, an explicit null kept', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({ data: { valid: true, error: null } }),
     );
-    await client.validatePreset({ name: 'paris_weather', state_binding: null });
-    expect(captured[0]?.body).toEqual({ name: 'paris_weather', state_binding: null });
-    expect(Object.prototype.hasOwnProperty.call(captured[0]?.body as object, 'state_binding')).toBe(
-      true,
-    );
+    const out = await client.validatePresetVersion('paris_weather', { state_binding: null });
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.url).toBe('/api/presets/paris_weather/versions/validate');
+    expect(captured[0]?.body).toEqual({ state_binding: null });
+    expect(out).toEqual({ valid: true, error: null });
   });
 
   it('setPresetVersionTags PUTs {tags} to the version-tags route', async () => {
@@ -510,6 +526,7 @@ describe('preset client transport', () => {
             tags: [],
             badges: [],
             hidden: false,
+            owner: null,
             schedulable: false,
           },
         ],

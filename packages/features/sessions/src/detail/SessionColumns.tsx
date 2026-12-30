@@ -115,7 +115,6 @@ export function SessionColumns({
           session={session}
           kinds={reads.kinds}
           connections={reads.connections}
-          sandbox={reads.sandbox}
           expiredLine={expiredLine(session)}
         />
         <UsagePanel usage={session.usage} />

@@ -95,6 +95,8 @@ describe('Back while a one-time secret is on its way', () => {
       initial_mode: 'agent',
       runs_as: 'svc-chat',
       our_identity: 'line-1',
+      connection: null,
+      connection_id: null,
       callback_url: null,
       turns_per_hour_override: null,
       reply_texts: null,

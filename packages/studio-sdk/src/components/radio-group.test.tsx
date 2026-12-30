@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +34,39 @@ describe('RadioGroup', () => {
     await user.click(screen.getByRole('radio', { name: 'Banana' }));
     expect(onValueChange).toHaveBeenCalledWith('b');
     expect(screen.getByRole('radio', { name: 'Banana' })).toBeChecked();
+  });
+
+  it('an option with a description is named by its label and described under it', () => {
+    render(<RadioGroup options={[{ value: 'a', label: 'Apple', description: 'A red fruit.' }]} />);
+    expect(screen.getByRole('radio', { name: 'Apple' })).toHaveAccessibleDescription(
+      'A red fruit.',
+    );
+  });
+
+  it('a refused option takes no press, by pointer or by arrow key, and says why in its tooltip', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <RadioGroup
+        options={[{ value: 'a', label: 'Apple', refusal: 'out of season' }, ...OPTIONS.slice(1)]}
+        value="b"
+        onValueChange={onValueChange}
+      />,
+    );
+    const apple = screen.getByRole('radio', { name: 'Apple' });
+    expect(apple).toHaveAccessibleDescription('out of season');
+    await user.click(screen.getByText('Apple'));
+    expect(onValueChange).not.toHaveBeenCalled();
+
+    act(() => {
+      screen.getByRole('radio', { name: 'Banana' }).focus();
+    });
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() => {
+      expect(apple).toHaveFocus();
+    });
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('out of season');
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 
   it('emits one naming attribute, never both', () => {

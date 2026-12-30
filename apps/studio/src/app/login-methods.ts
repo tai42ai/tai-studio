@@ -34,7 +34,7 @@ export const SETUP_COPY = {
   emailLabel: 'Email',
   ownerLoginLabel: 'Owner login',
   passwordOption: 'Set a password now',
-  inviteOption: 'Send me an invite link',
+  inviteOption: 'Create an invite link to copy',
   passwordLabel: 'Password',
   passwordHelp: 'At least 10 characters.',
   noProviderNote: 'This deployment has no accounts provider; sign in with the key you receive.',
@@ -46,7 +46,7 @@ export const SETUP_COPY = {
   keyLabel: 'Owner API key',
   keyWarning: 'Shown once — store it now. It cannot be retrieved again.',
   inviteLinkLabel: 'Invite link',
-  inviteLinkHelp: "One-time link to set the owner's password later.",
+  inviteLinkHelp: "Shown once — copy it now. One-time link to set the owner's password later.",
   continueToStudio: 'Continue to the Studio',
   reload: 'Reload',
   errorBadToken:

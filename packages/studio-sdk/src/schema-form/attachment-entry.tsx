@@ -8,6 +8,7 @@ import { type KeyboardEvent, type ReactNode, type Ref, useId, useState } from 'r
 
 import { XCircleIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
+import { isInputMethodKey } from '../input-method';
 import { useFormReadyHold } from './form-readiness';
 import { readTypedAttachment, type TypedAttachment } from './typed-attachment';
 
@@ -43,7 +44,7 @@ export function AttachmentEntry({ onAdd, ref }: AttachmentEntryProps): ReactNode
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || isInputMethodKey(event.nativeEvent)) return;
     event.preventDefault();
     add();
   };

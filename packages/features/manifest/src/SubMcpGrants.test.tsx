@@ -16,6 +16,7 @@ const ALPHA = {
   tools: ['echo'],
   transport: 'http',
   mount_url: '/mounted/alpha',
+  endpoint_url: '/mounted/alpha',
   access_pattern: '^/mounted/alpha/.*$',
 };
 

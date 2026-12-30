@@ -124,6 +124,19 @@ export function parseSessionsSearch(search: Record<string, unknown>): RouteSearc
 }
 
 /**
+ * Parse the `/connectors` URL search into its typed shape: the connector named, whether its
+ * connect dialog opens, and the ask that connect completes. A value of the wrong shape is
+ * dropped.
+ */
+export function parseConnectorsSearch(search: Record<string, unknown>): RouteSearch<'connectors'> {
+  return {
+    connector: parseName(search.connector),
+    connect: search.connect === 1 ? 1 : undefined,
+    ask: parseName(search.ask),
+  };
+}
+
+/**
  * Parse the `/marketplace` URL search into its typed shape. Every field is
  * optional (a bare `/marketplace` is valid); malformed user-typed values are
  * dropped rather than thrown so a hand-edited URL never breaks navigation.

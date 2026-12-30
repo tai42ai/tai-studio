@@ -16,6 +16,7 @@ function served(transport: string) {
     tools: ['echo'],
     transport,
     mount_url: '/mounted/alpha',
+    endpoint_url: '/mounted/alpha/connect',
     access_pattern: '^/mounted/alpha/.*$',
   };
 }
@@ -57,9 +58,9 @@ describe('ServedEndpointsPage', () => {
     // The hidden Actions header wears the published clip class, not a partial
     // hand-rolled copy of it that stays selectable and readable to a magnifier.
     expect(screen.getByText('Actions')).toHaveClass('tai-visually-hidden');
-    // Transport and the served endpoint URL are surfaced per row.
+    // The transport and the URL a client connects to are surfaced per row.
     expect(screen.getByText('sse')).toBeInTheDocument();
-    expect(screen.getByText('/mounted/alpha')).toBeInTheDocument();
+    expect(screen.getByText('/mounted/alpha/connect')).toBeInTheDocument();
     // The tool badge in the list row.
     expect(screen.getAllByText('echo').length).toBeGreaterThan(0);
   });
@@ -156,6 +157,24 @@ describe('ServedEndpointsPage', () => {
     await waitFor(() => {
       expect(createSubMcp).toHaveBeenCalledWith('beta', ['sum'], 'sse');
     });
+  });
+
+  it('offers only the transports a served endpoint is reached over', async () => {
+    renderWithProviders(<ServedEndpointsPage search={{}} />, {
+      client: {
+        listSubMcp: vi.fn().mockResolvedValue({}),
+        listTools: vi.fn().mockResolvedValue(TOOLS),
+      },
+      projection: fullProjection(),
+    });
+
+    await screen.findByRole('checkbox', { name: 'sum' });
+    const transports = screen.getByRole('radiogroup', { name: 'Transport' });
+    expect(
+      within(transports)
+        .getAllByRole('radio')
+        .map((radio) => radio.getAttribute('value')),
+    ).toEqual(['http', 'sse']);
   });
 
   it('warns and confirms before replacing an existing slug', async () => {

@@ -148,6 +148,41 @@ describe('CreatePresetForm', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('where only the tag write fails, closes and says the created preset has no tags, with the list read again', async () => {
+    const user = userEvent.setup({ delay: null });
+    const refusal = new ApiError('the overlay store is down', 500);
+    const upsertToolMeta = vi.fn().mockRejectedValue(refusal);
+    const onClose = vi.fn();
+    const onCreated = vi.fn();
+    const onFailed = vi.fn();
+    const { queryClient } = renderWithProviders(
+      <CreatePresetForm onClose={onClose} onCreated={onCreated} onFailed={onFailed} />,
+      {
+        projection: fullProjection(),
+        client: baseClient({ createPreset: vi.fn().mockResolvedValue(record), upsertToolMeta }),
+      },
+    );
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    await fillCreatable(user);
+    await user.type(screen.getByLabelText('Tags'), 'geo');
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    await user.click(screen.getByRole('button', { name: 'Create preset' }));
+
+    await waitFor(() => {
+      expect(onFailed).toHaveBeenCalledExactlyOnceWith({
+        error: refusal,
+        scope: 'save preset tags',
+        about: 'save the tags of preset paris_weather, which was created',
+      });
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: presetsListKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: toolsListKey });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('does NOT write the overlay when no tags were entered', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);
@@ -465,7 +500,7 @@ describe('CreatePresetForm', () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi
       .fn()
-      .mockRejectedValue(new Error("preset 'paris_weather' already exists"));
+      .mockRejectedValue(new Error('paris_weather is taken by preset paris_weather'));
     const client = baseClient({ createPreset });
     renderWithProviders(
       <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
@@ -479,13 +514,13 @@ describe('CreatePresetForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create preset' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "preset 'paris_weather' already exists",
+      'paris_weather is taken by preset paris_weather',
     );
   });
 
   it('after a refused create, a create blocked by a blank description shows the description error and no refusal', async () => {
     const user = userEvent.setup({ delay: null });
-    const refusal = "preset 'paris_weather' already exists";
+    const refusal = 'paris_weather is taken by preset paris_weather';
     const createPreset = vi.fn().mockRejectedValue(new ApiError(refusal, 409));
     renderWithProviders(
       <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,

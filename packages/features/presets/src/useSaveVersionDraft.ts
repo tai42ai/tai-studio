@@ -1,14 +1,11 @@
 /**
- * The save-new-version draft: it seeds every field from the preset's ACTIVE body,
- * tracks which fields the user changed, and sends ONLY those (an untouched field is
- * omitted so the route carries it forward; a cleared extensions list, schema, map or
- * state binding is sent as an explicit `[]` / `null`). The seed is the body the dialog
- * opened on: a field is changed when it differs from that seed, not from a later read
- * of the preset, so a value another writer changed meanwhile is omitted and carried
- * forward. The dialog closes on a save the server answers as landed, its activation
- * cascades owed or not. The active binding is not on the record — it rides the current
- * version body, so it seeds asynchronously from the version list and its dirtiness is
- * gated on the seed so a pre-seed `null` never reads as a user clear.
+ * The save-new-version draft: it seeds every field from the preset's ACTIVE body as it
+ * is when the dialog opens, tracks which fields the user changed, and sends ONLY those
+ * (an untouched field is omitted so the route carries it forward; a cleared extensions
+ * list, schema, map or state binding is sent as an explicit `[]` / `null`). A field is
+ * changed when it differs from that seed, not from a later read of the preset, so a value
+ * another writer changed meanwhile is omitted and carried forward. The dialog closes on a
+ * save the server answers as landed, its activation cascades owed or not.
  */
 import type {
   PresetDetail,
@@ -16,7 +13,6 @@ import type {
   SavePresetVersionBody,
   StateBinding,
   TemplatedText,
-  ValidatePresetBody,
 } from '@tai42/api-client';
 import {
   errorMessage,
@@ -26,11 +22,10 @@ import {
   useApi,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 import { invalidateActiveVersionReads } from './active-version-reads';
-import { presetVersionsKey } from './keys';
 import { jsonEqual, parseJsonObject } from './parse';
 
 /** A stored map in the editor's shape: a plain string is the inline jq program. */
@@ -76,19 +71,8 @@ function useIoDraftState(seed: PresetDetail) {
 
 /** The seeded field state plus the per-field dirtiness the save/validate bodies read. */
 function useVersionDraftState(seed: PresetDetail) {
-  const api = useApi();
   const name = seed.name;
 
-  // The active binding rides the current version body, so read the version list
-  // (already cached by the version-history panel) and seed from the `is_current` row.
-  const versionsQuery = useQuery({
-    queryKey: presetVersionsKey(name),
-    queryFn: ({ signal }) => api.listPresetVersions(name, signal),
-  });
-  const seedBinding = useMemo<StateBinding | null>(
-    () => (versionsQuery.data ?? []).find((row) => row.is_current)?.body.state_binding ?? null,
-    [versionsQuery.data],
-  );
   const seedKwargsText = useMemo(() => JSON.stringify(seed.fixed_kwargs, null, 2), [seed]);
   const seedCombos = useMemo(() => seed.extensions.map((combo) => [...combo]), [seed]);
   const io = useIoDraftState(seed);
@@ -96,19 +80,10 @@ function useVersionDraftState(seed: PresetDetail) {
   const [kwargsText, setKwargsText] = useState(seedKwargsText);
   const [description, setDescription] = useState(seed.description);
   const [combos, setCombos] = useState<PresetExtensionElement[][]>(seedCombos);
-  const [stateBinding, setStateBinding] = useState<StateBinding | null>(null);
-  const [openedBinding, setOpenedBinding] = useState<{
-    readonly value: StateBinding | null;
-  } | null>(null);
+  const [stateBinding, setStateBinding] = useState<StateBinding | null>(seed.state_binding);
   const [kwargsError, setKwargsError] = useState<string | undefined>(undefined);
   const [extensionsValid, setExtensionsValid] = useState(true);
   const [kwargsRowsValid, setKwargsRowsValid] = useState(true);
-  useEffect(() => {
-    if (versionsQuery.isSuccess && openedBinding === null) {
-      setStateBinding(seedBinding);
-      setOpenedBinding({ value: seedBinding });
-    }
-  }, [versionsQuery.isSuccess, openedBinding, seedBinding]);
 
   const parsed = parseJsonObject(kwargsText);
   const kwargsChanged = 'error' in parsed ? true : !jsonEqual(parsed.value, seed.fixed_kwargs);
@@ -117,10 +92,7 @@ function useVersionDraftState(seed: PresetDetail) {
   // client-side. An UNTOUCHED description is never validated — it carries forward.
   const descriptionInvalid = descriptionChanged && description.trim() === '';
   const extensionsChanged = !jsonEqual(combos, seed.extensions);
-  // Compared only once the binding has seeded, against the binding it seeded with — a
-  // pre-seed `null` is not a clear.
-  const stateBindingChanged =
-    openedBinding !== null && !jsonEqual(stateBinding, openedBinding.value);
+  const stateBindingChanged = !jsonEqual(stateBinding, seed.state_binding);
   const dirty =
     kwargsChanged || descriptionChanged || extensionsChanged || io.ioChanged || stateBindingChanged;
   const canValidate =
@@ -128,7 +100,6 @@ function useVersionDraftState(seed: PresetDetail) {
 
   return {
     name,
-    versionsQuery,
     kwargsText,
     setKwargsText,
     description,
@@ -138,7 +109,6 @@ function useVersionDraftState(seed: PresetDetail) {
     ...io,
     stateBinding,
     setStateBinding,
-    bindingSeeded: openedBinding !== null,
     kwargsError,
     setKwargsError,
     extensionsValid,
@@ -160,10 +130,10 @@ function useVersionDraftState(seed: PresetDetail) {
 function useVersionValidation(draft: ReturnType<typeof useVersionDraftState>) {
   const api = useApi();
   const { name, parsed } = draft;
-  // The dry-run validate door in VERSION mode: the server carries base_tool +
-  // description forward, so the draft sends only the MERGED editable fields plus name.
+  // The server carries every omitted field forward as the save does, so the dry run sends
+  // the save's own body.
   const validate = useMutation({
-    mutationFn: (body: ValidatePresetBody) => api.validatePreset(body),
+    mutationFn: (body: SavePresetVersionBody) => api.validatePresetVersion(name, body),
   });
   const resetValidate = validate.reset;
 
@@ -188,20 +158,7 @@ function useVersionValidation(draft: ReturnType<typeof useVersionDraftState>) {
       return;
     }
     draft.setKwargsError(undefined);
-    validate.mutate({
-      name,
-      fixed_kwargs: parsed.value,
-      // Mirror the write: a changed description is sent, an untouched one omitted.
-      ...(draft.descriptionChanged ? { description: draft.description.trim() } : {}),
-      // An empty list means "no combos", read under save-version (edit) semantics.
-      extensions: draft.combos,
-      input_schema: draft.inputSchema.schema,
-      input_map: draft.inputMap,
-      output_schema: draft.outputSchema.schema,
-      output_map: draft.outputMap,
-      // Send the edited binding (null when cleared) only when it changed.
-      ...(draft.stateBindingChanged ? { state_binding: draft.stateBinding } : {}),
-    });
+    validate.mutate(changedFields(draft));
   };
 
   return { validate, runValidate };

@@ -20,8 +20,8 @@ export function stringArray(value: unknown): string[] {
 /** The manifest entry's `managed` marker schema. */
 const managedMarker = schemas.manifestMcpEntry.shape.managed;
 
-/** The connector back-reference on a managed entry, or `null` for a hand-authored one (no
- *  marker, or `null`). A present marker that is not a `ConnectorRef` throws: entries reach
+/** The connector back-reference on a managed entry, or `null` for one that uses no connector
+ *  (no marker, or `null`). A present marker that is not a `ConnectorRef` throws: entries reach
  *  here from the validated manifest read or through `parseEntries`, which refuses one. */
 export function connectorRefOf(entry: unknown): ConnectorRef | null {
   return managedMarker.parse(asRecord(entry).managed) ?? null;
@@ -37,27 +37,6 @@ function managedMarkerProblem(entry: unknown): string | undefined {
       issue.path.length === 0 ? issue.message : `${issue.path.join('.')}: ${issue.message}`,
     )
     .join('; ');
-}
-
-/**
- * The name of the installed item that wrote a managed entry: an `mcp-server` item's own
- * entry (no sub-service) is titled by the item, a connector item's sub-service entry
- * `<item>_<sub_service>`. `undefined` where the title does not follow that rule.
- */
-export function managedItemName(entry: unknown, managed: ConnectorRef): string | undefined {
-  const title = asRecord(entry).title;
-  if (typeof title !== 'string') return undefined;
-  if (managed.sub_service === null) return title;
-  const suffix = `_${managed.sub_service}`;
-  return title.endsWith(suffix) && title.length > suffix.length
-    ? title.slice(0, -suffix.length)
-    : undefined;
-}
-
-/** The base tool name a composed `tool:ext[:ext]` token was built from. */
-export function baseToolOf(token: string): string {
-  const separator = token.indexOf(':');
-  return separator === -1 ? token : token.slice(0, separator);
 }
 
 export const STRIPPED_FIELDS = ['include', 'exclude', 'managed'] as const;

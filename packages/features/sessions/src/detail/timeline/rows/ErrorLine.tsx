@@ -42,8 +42,8 @@ export function ErrorLine({
       ) : null}
       {error.code === 'credential_unresolved' ? (
         <span>
-          <AppLink to="connections" className="tai-link">
-            Open Connections
+          <AppLink to="connectors" className="tai-link">
+            Open Connectors
           </AppLink>
         </span>
       ) : null}

@@ -1,16 +1,27 @@
 import {
   ApiError,
+  apiRoutes,
   schemas,
   type StateTemplateDocument,
   type StateTemplateInstall,
 } from '@tai42/api-client';
-import { refocusWindow } from '@tai42/test-support';
-import { screen, waitFor } from '@testing-library/react';
+import { refocusWindow, settleReads, unheldLineEnds } from '@tai42/test-support';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import { StateTemplateDetail } from './StateTemplateDetail';
-import { expectInScrollRegion, renderWithProviders, type StubApiClient } from './test-utils';
+import {
+  clickWhenInteractable,
+  expectInScrollRegion,
+  fullProjection,
+  grantedProjection,
+  renderWithFullAccess,
+  renderWithProviders,
+  sharedByAnother,
+  type StubApiClient,
+  unsharedOwnership,
+} from './test-utils';
 
 function doc(overrides: Partial<StateTemplateDocument> = {}): StateTemplateDocument {
   return {
@@ -60,10 +71,30 @@ function stored(overrides: Partial<StateTemplateDocument> = {}): StateTemplateIn
   return { document: doc(overrides), jq: null };
 }
 
+/** The template's catalog row, where its ownership is served. */
+function catalogRow(over: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ...doc(),
+    attached_to_own: 0,
+    attached_to_others: 0,
+    delete_refusal: null,
+    shipped_default: false,
+    ...unsharedOwnership,
+    ...over,
+  };
+}
+
+/** The screen's two reads: the document, and the catalog. */
+function reads(getStateTemplate: Mock, row = catalogRow()): StubApiClient {
+  return { getStateTemplate, listStateTemplates: vi.fn().mockResolvedValue([row]) };
+}
+
 describe('StateTemplateDetail', () => {
   it('renders the Template tab: fields, write policies, check and parameters', async () => {
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored()));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByText('Fields')).toBeInTheDocument();
     expect(screen.getByText('Write policies')).toBeInTheDocument();
@@ -84,8 +115,10 @@ describe('StateTemplateDetail', () => {
   });
 
   it('scrolls each table of the Template tab in its own named region', async () => {
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored()));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     const regime = await screen.findByRole('columnheader', { name: 'Regime' });
     expectInScrollRegion(regime.closest('table') as HTMLElement, 'Write policies');
     const schema = screen.getByRole('columnheader', { name: 'Schema' });
@@ -93,15 +126,17 @@ describe('StateTemplateDetail', () => {
   });
 
   it('joins a nested regime path and shows traced writes', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockResolvedValue(
+    const client = reads(
+      vi.fn().mockResolvedValue(
         stored({
           regimes: [{ path: ['a', '*', 'b'], regime: 'composing' }],
           trace: { enabled: true },
         }),
       ),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    );
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByText('a / * / b')).toBeInTheDocument();
     expect(screen.getByText('composing')).toBeInTheDocument();
@@ -109,8 +144,10 @@ describe('StateTemplateDetail', () => {
   });
 
   it('shows a free read policy and what it allows', async () => {
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored()));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByRole('heading', { name: 'Read policy' })).toBeInTheDocument();
     expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: free');
@@ -122,10 +159,10 @@ describe('StateTemplateDetail', () => {
   });
 
   it('shows a programs read policy and that custom binding jq is refused', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockResolvedValue(stored({ reads: 'programs' })),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored({ reads: 'programs' })));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: programs');
     expect(
@@ -136,10 +173,10 @@ describe('StateTemplateDetail', () => {
   });
 
   it('shows the read policy when the template declares no write policies', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockResolvedValue(stored({ regimes: [], reads: 'programs' })),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored({ regimes: [], reads: 'programs' })));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.queryByText('Write policies')).not.toBeInTheDocument();
     expect(screen.getByTestId('template-reads')).toHaveTextContent('Reads: programs');
@@ -157,12 +194,14 @@ describe('StateTemplateDetail', () => {
   });
 
   it('renders a stored-reference fragment schema as a read-only reference', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi
+    const client = reads(
+      vi
         .fn()
         .mockResolvedValue(stored({ schema: { id: 'prefs-schema', kwargs: { locale: 'en' } } })),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    );
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByText('Stored template')).toBeInTheDocument();
     expect(screen.getByText('prefs-schema')).toBeInTheDocument();
@@ -174,12 +213,12 @@ describe('StateTemplateDetail', () => {
 
   it('renders a fragment schema written as template text', async () => {
     const content = '{"type":"object","properties":{{ fields | tojson }}}';
-    const client: StubApiClient = {
-      getStateTemplate: vi
-        .fn()
-        .mockResolvedValue(stored({ schema: { content, kwargs: { locale: 'en' } } })),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(
+      vi.fn().mockResolvedValue(stored({ schema: { content, kwargs: { locale: 'en' } } })),
+    );
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     expect(screen.getByRole('heading', { name: 'Fields' })).toBeInTheDocument();
     expect(screen.getByText('Template text')).toBeInTheDocument();
@@ -189,8 +228,10 @@ describe('StateTemplateDetail', () => {
 
   it('lists template jq by name, purpose, description and params/writes on the Jq tab', async () => {
     const user = userEvent.setup({ delay: null });
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored()));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     await user.click(screen.getByRole('tab', { name: 'Jq' }));
     expect(screen.getByText('current')).toBeInTheDocument();
@@ -205,8 +246,10 @@ describe('StateTemplateDetail', () => {
 
   it('scrolls the Jq tab table in its own named region', async () => {
     const user = userEvent.setup({ delay: null });
-    const client: StubApiClient = { getStateTemplate: vi.fn().mockResolvedValue(stored()) };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored()));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     await user.click(screen.getByRole('tab', { name: 'Jq' }));
     expectInScrollRegion(screen.getByRole('table'), 'Template jq');
@@ -214,33 +257,32 @@ describe('StateTemplateDetail', () => {
 
   it('shows the empty jq state when the template declares none', async () => {
     const user = userEvent.setup({ delay: null });
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockResolvedValue(stored({ template_jq: null })),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockResolvedValue(stored({ template_jq: null })));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     await user.click(screen.getByRole('tab', { name: 'Jq' }));
     expect(screen.getByText('No template jq')).toBeInTheDocument();
   });
 
   it('shows a not-found empty state on a 404', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockRejectedValue(new ApiError('nope', 404)),
-    };
-    renderWithProviders(<StateTemplateDetail name="ghost" />, { client });
+    const client = reads(vi.fn().mockRejectedValue(new ApiError('nope', 404)));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="ghost" />, {
+      client,
+    });
     await waitFor(() => {
       expect(screen.getByText("No template named 'ghost'")).toBeInTheDocument();
     });
   });
 
   it("says a template gone missing on a re-read by its own state, never on the screen's line", async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi
-        .fn()
-        .mockResolvedValueOnce(stored())
-        .mockRejectedValue(new ApiError('nope', 404)),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(
+      vi.fn().mockResolvedValueOnce(stored()).mockRejectedValue(new ApiError('nope', 404)),
+    );
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await screen.findByTestId('state-template-detail');
     refocusWindow();
     expect(await screen.findByText("No template named 'tally'")).toBeInTheDocument();
@@ -248,12 +290,99 @@ describe('StateTemplateDetail', () => {
   });
 
   it('shows the error state on a non-404 failure', async () => {
-    const client: StubApiClient = {
-      getStateTemplate: vi.fn().mockRejectedValue(new Error('boom')),
-    };
-    renderWithProviders(<StateTemplateDetail name="tally" />, { client });
+    const client = reads(vi.fn().mockRejectedValue(new Error('boom')));
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client,
+    });
     await waitFor(() => {
       expect(screen.getByText("Couldn't load this template.")).toBeInTheDocument();
     });
+  });
+});
+
+describe('StateTemplateDetail ownership', () => {
+  const SHARE = 'Share state template tally';
+  const canShare = grantedProjection(apiRoutes.post_api_state_templates_name_share);
+
+  it.each([
+    ['its owner', canShare, unsharedOwnership, true],
+    ['a sharee', canShare, sharedByAnother, false],
+    ['an administrator who does not own it', fullProjection(), sharedByAnother, false],
+    ['an owner whose role only reads', fullProjection({ admin: false }), unsharedOwnership, false],
+  ])('offers %s Share… only where they may share it', async (_who, projection, owned, offered) => {
+    renderWithProviders(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client: reads(vi.fn().mockResolvedValue(stored()), catalogRow(owned)),
+      projection,
+    });
+    expect(
+      await screen.findByText(owned.shared_with === null ? 'Private' : 'Shared with 1'),
+    ).toBeInTheDocument();
+    await settleReads();
+    expect(screen.queryByRole('button', { name: SHARE }) !== null).toBe(offered);
+  });
+
+  it('shares the template from its header and says what a share gives', async () => {
+    const user = userEvent.setup({ delay: null });
+    const shareStateTemplate = vi.fn().mockResolvedValue({});
+    renderWithFullAccess(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client: {
+        getStateTemplate: vi.fn().mockResolvedValue(stored()),
+        listStateTemplates: vi
+          .fn()
+          .mockResolvedValueOnce([catalogRow()])
+          .mockResolvedValue([catalogRow({ visibility: 'shared', shared_with: '*' })]),
+        shareStateTemplate,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: SHARE }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(
+      dialog.getByText(
+        /^Sharing a state template lets others attach it on their states; it cannot be deleted while one holds it\./,
+      ),
+    ).toBeInTheDocument();
+    await clickWhenInteractable(user, dialog.getByRole('button', { name: 'Share' }));
+    await waitFor(() => {
+      expect(shareStateTemplate).toHaveBeenCalledWith('tally', { with: '*' });
+    });
+    expect(await screen.findByText('Shared')).toBeInTheDocument();
+  });
+
+  it('unshares the template', async () => {
+    const user = userEvent.setup({ delay: null });
+    const unshareStateTemplate = vi.fn().mockResolvedValue({});
+    renderWithFullAccess(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client: {
+        ...reads(
+          vi.fn().mockResolvedValue(stored()),
+          catalogRow({ visibility: 'shared', shared_with: '*' }),
+        ),
+        unshareStateTemplate,
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: SHARE }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await clickWhenInteractable(user, dialog.getByRole('button', { name: 'Unshare' }));
+    await waitFor(() => {
+      expect(unshareStateTemplate).toHaveBeenCalledWith('tally');
+    });
+  });
+
+  it('shows the document over a failed catalog read, says it, and reads it again on Retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithFullAccess(<StateTemplateDetail writeEnds={unheldLineEnds} name="tally" />, {
+      client: {
+        getStateTemplate: vi.fn().mockResolvedValue(stored()),
+        listStateTemplates: vi
+          .fn()
+          .mockRejectedValueOnce(new ApiError('catalog down', 502))
+          .mockResolvedValue([catalogRow()]),
+      },
+    });
+    expect(await screen.findByText('catalog down')).toBeInTheDocument();
+    expect(screen.getByText('Fields')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Private')).toBeInTheDocument();
+    expect(screen.queryByText('catalog down')).toBeNull();
   });
 });

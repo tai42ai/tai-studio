@@ -38,7 +38,7 @@ export const KWARGS_SECRET_REFERENCE_HELP =
   'credential as a default.';
 
 /** The disabled-paste reason surfaced on a reference row: existing keys only. */
-const PASTE_DISABLED_REASON = 'Add the secret on System › Environment, then reference it here.';
+const PASTE_DISABLED_REASON = 'Add the secret on Settings › Environment, then reference it here.';
 
 /** A row carrying a stable id, so React keys and focus survive edits. */
 interface EditorRow extends KwargRow {
@@ -149,10 +149,11 @@ export function PresetKwargsEditor({
   };
 
   // A view switch never silently drops an invalid state: fields → JSON is refused while a
-  // row is broken; JSON → fields is refused while the text is malformed. Switching to
-  // fields reparses the current text so the rows reflect any raw JSON edit.
+  // row is broken; JSON → fields is refused while the text is malformed. The open view's own
+  // button changes nothing, since a switch rewrites that view from the other's state.
+  // Switching to fields reparses the current text so the rows reflect any raw JSON edit.
   const showJson = (): void => {
-    if (!allRowsValid) return;
+    if (view === 'json' || !allRowsValid) return;
     // Serialise the rows to pretty JSON on the way out, so the raw view shows the
     // canonical form rather than whatever compact text last seeded the editor.
     const text = serializeRows(rows);
@@ -161,7 +162,7 @@ export function PresetKwargsEditor({
     setView('json');
   };
   const showFields = (): void => {
-    if (jsonMalformed) return;
+    if (view === 'fields' || jsonMalformed) return;
     if ('rows' in parsedValue) setRows(parsedValue.rows.map(withId));
     setView('fields');
   };

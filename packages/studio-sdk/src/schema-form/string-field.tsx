@@ -79,7 +79,7 @@ export function StringField({
   const expressionField = useContext(ExpressionFieldContext);
   const current = typeof value === 'string' ? value : '';
   const manyLine = useHeldLineBreaks(control.type === 'text' ? current : '');
-  const unfinished = useUnfinishedInput(control.type, current !== '', words, error);
+  const unfinished = useUnfinishedInput(control.type, current, words, error);
   const completes = completionProvider !== undefined && !manyLine;
   // An empty optional field emits `undefined` (drops the key); a required one
   // keeps the empty string so validation can flag it.
@@ -213,6 +213,7 @@ function DateTimeInput({
   const { clock, step } = typed?.value === value ? typed : drawnClock(clockOfInstant(value));
   return (
     <TextInput
+      ref={watch.ref}
       type={DATE_TIME_TYPE}
       min={date?.min === undefined ? undefined : `${date.min}T00:00`}
       max={date?.max === undefined ? undefined : `${date.max}T23:59`}
@@ -227,6 +228,8 @@ function DateTimeInput({
         setTyped(undefined);
         watch.onBlur(event);
       }}
+      onInput={watch.onInput}
+      onKeyDown={watch.onKeyDown}
       onKeyUp={watch.onKeyUp}
     />
   );

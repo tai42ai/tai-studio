@@ -3,7 +3,7 @@
  * a refusal, and where the focus stands after each.
  */
 import { ApiError } from '@tai42/api-client';
-import { unheldLineEnds } from '@tai42/test-support';
+import { COMPOSITION_ENTERS, unheldLineEnds } from '@tai42/test-support';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -83,20 +83,19 @@ describe('the message', () => {
     expect(api.sendSessionInput).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['within it', { isComposing: true }],
-    // Safari's order: the key comes after `compositionend`.
-    ['after it', { isComposing: false, keyCode: 229 }],
-  ])('leaves the Enter that ends a composition, sent %s, to the text', (_, sent) => {
-    renderComposer();
-    fireEvent.compositionStart(message());
-    fireEvent.change(message(), { target: { value: 'にほん' } });
-    if (!sent.isComposing) fireEvent.compositionEnd(message());
-    const untouched = fireEvent.keyDown(message(), { key: 'Enter', ...sent });
-    expect(untouched).toBe(true);
-    expect(api.sendSessionInput).not.toHaveBeenCalled();
-    expect(message()).toHaveValue('にほん');
-  });
+  it.each(COMPOSITION_ENTERS)(
+    'leaves the Enter that ends a composition, sent %s, to the text',
+    (_, sent) => {
+      renderComposer();
+      fireEvent.compositionStart(message());
+      fireEvent.change(message(), { target: { value: 'にほん' } });
+      if (!sent.isComposing) fireEvent.compositionEnd(message());
+      const untouched = fireEvent.keyDown(message(), { key: 'Enter', ...sent });
+      expect(untouched).toBe(true);
+      expect(api.sendSessionInput).not.toHaveBeenCalled();
+      expect(message()).toHaveValue('にほん');
+    },
+  );
 
   it('sends once for two Enters in a row', async () => {
     renderComposer();

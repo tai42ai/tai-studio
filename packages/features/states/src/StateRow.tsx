@@ -1,16 +1,25 @@
 /**
  * One states-table row, opening `?state=` to drive the detail pane. In split mode
- * (a state open) the master pane is narrow, so the numeric/time columns drop and only
- * Name + Subject kinds stay. The Records/Templates/Consumers columns load lazily per
- * row via {@link LazyCountCell}.
+ * (a state open) the master pane is narrow, so the numeric/time columns drop and Name,
+ * Subject kinds, Owner and Visibility stay. The Records/Templates/Consumers columns load
+ * lazily per row via {@link LazyCountCell}.
  */
 import type { StateListItem } from '@tai42/api-client';
 import { servedConstants } from '@tai42/api-client';
-import { AppLink, Badge, openTargetProps, TD, TR, useAppNavigate } from '@tai42/studio-sdk';
+import {
+  AppLink,
+  Badge,
+  isCountHolder,
+  openTargetProps,
+  TD,
+  TR,
+  useAppNavigate,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { stateAttachmentsKey, stateConsumersKey, stateStatsKey } from './keys';
 import { LazyCountCell } from './LazyCountCell';
+import { OwnershipCells } from './OwnershipCells';
 
 /** The one platform-validated subject kind; rendered as a primary badge. */
 const PERSON_KIND = servedConstants.PERSON_KIND;
@@ -77,6 +86,7 @@ export function StateRow({ state, selected, compact }: StateRowProps): ReactNode
           ))}
         </span>
       </TD>
+      <OwnershipCells record={state} />
       {compact ? null : (
         <>
           <TD>
@@ -98,9 +108,10 @@ export function StateRow({ state, selected, compact }: StateRowProps): ReactNode
               queryKey={stateConsumersKey(state.name)}
               queryFn={(api, signal) => api.stateConsumers(state.name, signal)}
               count={(data) =>
-                data
-                  .filter((row) => row.unavailable === null)
-                  .reduce((total, row) => total + (row.withheld ?? 1), 0)
+                data.reduce(
+                  (total, holder) => total + (isCountHolder(holder) ? holder.locator.count : 1),
+                  0,
+                )
               }
             />
           </TD>

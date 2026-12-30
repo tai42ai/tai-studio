@@ -308,6 +308,36 @@ export const MUTATION_FIXTURES = [
     file: 'mutations/delete-schedule.json',
     schema: 'jsonValue',
   },
+  {
+    name: 'create-variable',
+    path: '/api/variables',
+    file: 'mutations/create-variable.json',
+    schema: 'variable',
+  },
+  {
+    name: 'replace-variable',
+    path: '/api/variables/{name}',
+    file: 'mutations/replace-variable.json',
+    schema: 'variable',
+  },
+  {
+    name: 'delete-variable',
+    path: '/api/variables/{name}',
+    file: 'mutations/delete-variable.json',
+    schema: 'variableDeleted',
+  },
+  {
+    name: 'share-variable',
+    path: '/api/variables/{name}/share',
+    file: 'mutations/share-variable.json',
+    schema: 'sharedRecord',
+  },
+  {
+    name: 'unshare-variable',
+    path: '/api/variables/{name}/unshare',
+    file: 'mutations/unshare-variable.json',
+    schema: 'sharedRecord',
+  },
   // Storage is dead by default in the capture skeleton (no provider plugin), so its
   // reads AND mutations are hand-authored rather than auto-captured. Ids and
   // provider names carry no secret; each fixture still pins its response shape.
@@ -402,7 +432,7 @@ export const REDACTED_FIXTURES = [
   },
   {
     name: 'connectors',
-    path: '/api/connections/connectors',
+    path: '/api/connectors',
     file: 'redacted/connectors.json',
     schema: 'connectors',
   },
@@ -509,6 +539,12 @@ export const REDACTED_FIXTURES = [
     schema: 'presetVersionList',
   },
   {
+    name: 'variables',
+    path: '/api/variables',
+    file: 'redacted/variables.json',
+    schema: 'variableList',
+  },
+  {
     name: 'observability-metrics',
     path: '/api/observability/metrics',
     file: 'redacted/observability-metrics.json',
@@ -571,6 +607,7 @@ export const EXCLUDED_FROM_CAPTURE = [
   '/api/mcp-config', // mcp-config (+ /schema) — audited class
   '/api/sub-mcp', // sub-MCP configs can embed MCP tokens/credentials — excluded outright
   '/api/connections', // every connection endpoint — excluded outright
+  '/api/connectors', // a custom connector's definition and its vendor app — excluded outright
   '/api/hooks', // hook tool_kwargs can carry secrets — excluded outright
   '/api/auth', // scopes / tokens / api-keys — secret-bearing, excluded outright
   '/api/backup', // backup sections/export — secret-bearing, excluded outright
@@ -578,6 +615,7 @@ export const EXCLUDED_FROM_CAPTURE = [
   // backend exception text — either can carry secrets, so excluded outright
   '/api/schedules',
   '/api/presets', // preset fixed_kwargs can embed credentials — excluded outright
+  '/api/variables', // a variable's value is free text its owner typed — excluded outright
   '/api/observability', // run inputs/outputs can carry secrets — excluded outright
   '/api/runs', // a turn row's calls carry each tool's result or error — excluded outright
   '/api/tool-runs', // background run records embed tool arguments/output — secret-bearing

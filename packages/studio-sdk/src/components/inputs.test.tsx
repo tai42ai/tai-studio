@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { TextareaProps } from '../index';
+import { FormReadyScope, useFormReadiness } from '../schema-form/form-readiness';
+import { FormReadyHost } from '../testing';
 import { Field } from './field';
 import { NumberInput, Textarea, TextInput } from './inputs';
 
@@ -100,11 +102,141 @@ describe('TextareaProps', () => {
 describe('NumberInput', () => {
   it('renders a spinbutton and accepts a number', async () => {
     const user = userEvent.setup();
-    render(<NumberInput aria-label="count" />);
+    render(<NumberInput aria-label="count" />, { wrapper: FormReadyHost });
     const input = screen.getByRole('spinbutton', { name: 'count' });
     await user.type(input, '42');
     expect(input).toHaveValue(42);
     expect(input).toHaveClass('tai-input');
+  });
+
+  /**
+   * Types `text` as a browser reads it: one that is no number is read as empty, and is told so
+   * until a value is written into the box.
+   */
+  function type(box: HTMLElement, text: string): void {
+    const number = text === '' || !Number.isNaN(Number(text));
+    const validity = { badInput: !number };
+    Object.defineProperty(box, 'validity', { configurable: true, value: validity });
+    const written = Object.getOwnPropertyDescriptor(box, 'value');
+    if (written === undefined) throw new Error('React watches no value of the box');
+    Object.defineProperty(box, 'value', {
+      ...written,
+      set(next: string) {
+        validity.badInput = false;
+        written.set?.call(box, next);
+      },
+    });
+    fireEvent.input(box, { target: { value: number ? text : '' } });
+  }
+
+  function Held({ stored }: { readonly stored: string }) {
+    const [days, setDays] = useState(stored);
+    const readiness = useFormReadiness();
+    return (
+      <FormReadyScope value={readiness.hold}>
+        <Field label="Days" description="How many." error={days === '9' ? 'Too many' : undefined}>
+          <NumberInput
+            value={days}
+            onChange={(event) => {
+              setDays(event.target.value);
+            }}
+          />
+        </Field>
+        {['', '7'].map((next) => (
+          <button
+            key={next}
+            onClick={() => {
+              setDays(next);
+            }}
+          >
+            {`Set to "${next}"`}
+          </button>
+        ))}
+        <output>{`${days} ${readiness.ready ? 'ready' : 'held'}`}</output>
+      </FormReadyScope>
+    );
+  }
+
+  it.each([
+    ['is left', fireEvent.blur],
+    ['is submitted by Enter', (box: HTMLElement) => fireEvent.keyDown(box, { key: 'Enter' })],
+  ])(
+    'keeps its value under a text that is no number, holds the form at once and says so once it %s',
+    (_when, end) => {
+      render(<Held stored="30" />);
+      const box = screen.getByRole('spinbutton', { name: 'Days' });
+      type(box, '1e');
+      expect(box).toHaveValue(null);
+      expect(screen.getByRole('status')).toHaveTextContent('30 held');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      end(box);
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+      expect(box).toHaveAccessibleDescription('How many. Enter a number');
+      expect(box).toBeInvalid();
+      expect(screen.getByRole('status')).toHaveTextContent('30 held');
+      type(box, '1e1');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('1e1 ready');
+    },
+  );
+
+  it('holds the form at once for a text that is no number typed into an empty box', () => {
+    render(<Held stored="" />);
+    const box = screen.getByRole('spinbutton', { name: 'Days' });
+    type(box, '-');
+    expect(screen.getByRole('status')).toHaveTextContent(/^held$/);
+    type(box, '');
+    expect(screen.getByRole('status')).toHaveTextContent(/^ready$/);
+  });
+
+  it('hands on the empty value once a text that is no number is taken away', () => {
+    render(<Held stored="30" />);
+    const box = screen.getByRole('spinbutton', { name: 'Days' });
+    type(box, '1e');
+    fireEvent.blur(box);
+    type(box, '');
+    fireEvent.keyUp(box);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/^ready$/);
+  });
+
+  it.each([
+    ['', null, /^ready$/],
+    ['7', 7, /^7 ready$/],
+  ])(
+    'shows the value "%s" set from outside in place of a text that is no number',
+    (next, shown, status) => {
+      render(<Held stored="30" />);
+      const box = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Days' });
+      type(box, '1e');
+      fireEvent.blur(box);
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+      fireEvent.click(screen.getByRole('button', { name: `Set to "${next}"` }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(status);
+      expect(box).toHaveValue(shown);
+      expect(box.validity.badInput).toBe(false);
+    },
+  );
+
+  it('says its own fault before the one its field was given, which returns after it', () => {
+    render(<Held stored="9" />);
+    const box = screen.getByRole('spinbutton', { name: 'Days' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many');
+    type(box, '-');
+    fireEvent.blur(box);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+    type(box, '9');
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many');
+  });
+
+  it('throws outside every scope', () => {
+    // React reports the throw to the console too.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => render(<NumberInput aria-label="count" />)).toThrow(
+      /outside every FormReadyScope/,
+    );
+    consoleError.mockRestore();
   });
 });
 
@@ -122,6 +254,7 @@ describe('control refs', () => {
         <Textarea ref={area} aria-label="Notes" />
         <NumberInput ref={number} aria-label="Count" />
       </>,
+      { wrapper: FormReadyHost },
     );
 
     expect(text.current).toBe(screen.getByRole('textbox', { name: 'Name' }));

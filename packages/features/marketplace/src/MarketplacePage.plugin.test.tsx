@@ -4,12 +4,18 @@
  */
 import { ApiError } from '@tai42/api-client';
 import { heldWrite } from '@tai42/test-support';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MarketplacePage } from './MarketplacePage';
-import { detailFixture, installedRow, reads, renderWithProviders } from './test-utils';
+import {
+  detailFixture,
+  installedRow,
+  reads,
+  readyConfirm,
+  renderWithProviders,
+} from './test-utils';
 
 const OTHER = 'tai42/other';
 const TOOLBOX = 'tai42/toolbox';
@@ -35,7 +41,7 @@ async function openUninstall() {
   await user.click(await screen.findByRole('button', { name: 'Uninstall' }));
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(`Uninstall ${TOOLBOX}?`);
-  return { ...held, go, user, dialog };
+  return { ...held, go, user };
 }
 
 describe('MarketplacePage: a move from one plugin to another', () => {
@@ -48,8 +54,8 @@ describe('MarketplacePage: a move from one plugin to another', () => {
   });
 
   it('has a refused uninstall name the plugin it was sent for', async () => {
-    const { go, refuse, write, user, dialog } = await openUninstall();
-    await user.click(within(dialog).getByRole('button', { name: 'Uninstall' }));
+    const { go, refuse, write, user } = await openUninstall();
+    await user.click(await readyConfirm('Uninstall'));
     await waitFor(() => {
       expect(write).toHaveBeenCalledOnce();
     });

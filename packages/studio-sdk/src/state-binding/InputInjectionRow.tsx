@@ -16,13 +16,8 @@ import { Select } from '../components/select';
 import { useListRows } from '../schema-form/list-rows';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
+import { programOptions } from './select-options';
 import type { TemplatedTextCatalog } from './types';
-
-function optionLabel(entry: ResolvedTemplateJq): string {
-  return entry.description !== undefined && entry.description !== ''
-    ? `${entry.ref} — ${entry.description}`
-    : entry.ref;
-}
 
 const CUSTOM = '__custom__';
 
@@ -76,9 +71,9 @@ function InjectionRow({
   readonly removeRef: Ref<HTMLButtonElement>;
 }): ReactNode {
   const isCustom = injection.jq !== null;
-  const selectValue = isCustom ? CUSTOM : (injection.template_jq ?? '');
   const program =
     injection.template_jq !== null ? findByRef(injection.template_jq, inputJq) : undefined;
+  const chosen = program?.ref ?? injection.template_jq;
   const takesParams = !isCustom && paramsFor(program, injection.params) !== null;
   // A stored params its program no longer declares stays visible with the error the
   // save would meet, so the user sees what is sent and can clear it.
@@ -97,7 +92,7 @@ function InjectionRow({
       <Field label={`Injection source ${String(index + 1)}`} hideLabel>
         <Select
           placeholder="Choose a template jq"
-          value={selectValue}
+          value={isCustom ? CUSTOM : (chosen ?? '')}
           onValueChange={(next) => {
             if (next === CUSTOM)
               onChange({
@@ -117,14 +112,16 @@ function InjectionRow({
           groups={[
             {
               label: 'Template jq',
-              options: inputJq.map((entry) => ({ value: entry.ref, label: optionLabel(entry) })),
+              options: programOptions(inputJq, chosen),
             },
             { label: 'Custom', options: [{ value: CUSTOM, label: 'Custom jq' }] },
           ]}
         />
       </Field>
+      {/* The field seeds its text once, so each source has a field of its own. */}
       {isCustom ? (
         <BindingTemplatedJqField
+          key="custom"
           label={`Custom injection jq ${String(index + 1)}`}
           required
           value={injection.jq}
@@ -135,6 +132,7 @@ function InjectionRow({
         />
       ) : takesParams ? (
         <BindingTemplatedJqField
+          key="params"
           label={`${INJECTION_PARAMS_LABEL} ${String(index + 1)}`}
           required
           description={paramsDescription(program)}
@@ -146,6 +144,7 @@ function InjectionRow({
         />
       ) : staleParams ? (
         <BindingTemplatedJqField
+          key="stale-params"
           label={`${INJECTION_PARAMS_LABEL} ${String(index + 1)}`}
           error="This template jq declares no params. Clear this params jq to save."
           value={injection.params}

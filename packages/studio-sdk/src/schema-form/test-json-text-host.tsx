@@ -6,6 +6,7 @@
 import { render, screen } from '@testing-library/react';
 import { type ReactNode, StrictMode, useState } from 'react';
 
+import { FormReadyHost } from '../testing';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
 
@@ -35,13 +36,15 @@ function JsonTextHost({
   const [text, setText] = useState(() => JSON.stringify(initial));
   return (
     <>
-      <SchemaForm
-        schema={schema}
-        value={JSON.parse(text) as unknown}
-        onChange={(next) => {
-          setText(JSON.stringify(owner(next as Record<string, unknown>)));
-        }}
-      />
+      <FormReadyHost>
+        <SchemaForm
+          schema={schema}
+          value={JSON.parse(text) as unknown}
+          onChange={(next) => {
+            setText(JSON.stringify(owner(next as Record<string, unknown>)));
+          }}
+        />
+      </FormReadyHost>
       <output data-testid="text">{text}</output>
     </>
   );

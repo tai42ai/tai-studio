@@ -10,9 +10,10 @@
  * runs a `PointerSensor` and a `KeyboardSensor` so every assignment is fully
  * keyboard-operable, with screen-reader announcements on drag start/over/end/cancel.
  *
- * Every mutation error renders VERBATIM in the error strip (drag/add-row/remove) or
- * inside its confirm dialog (delete-scope/last-url/pin/unpin), and on the page's line once
- * the mapper or that confirm is gone — never swallowed.
+ * Every mutation error renders VERBATIM in the error strip (drag/add-row/remove), under the
+ * add-row's pattern where the server refuses that pattern, or inside its confirm dialog
+ * (delete-scope/last-url/pin/unpin), and on the page's line once the mapper or that confirm
+ * is gone — never swallowed.
  * Every server-supplied string renders as escaped text through the design system.
  */
 import {
@@ -23,7 +24,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import type { AddUrlToScopeBody } from '@tai42/api-client';
+import { type AddUrlToScopeBody, refusedFieldFromError } from '@tai42/api-client';
 import {
   Card,
   errorMessage,
@@ -39,6 +40,7 @@ import { useQuery } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import type { AddRoute } from './AddRouteRow';
+import { cardHeaderStyle, headingStyle } from './card-styles';
 import { CreateScopeRow } from './CreateScopeRow';
 import { authRoutesKey, publicRoutesKey, subMcpKey } from './keys';
 import { MapperZones } from './MapperZones';
@@ -46,21 +48,7 @@ import { announcements } from './scope-announcements';
 import { MapperConfirmDialog, type MapperDialog } from './scope-confirm-dialogs';
 import { deriveMapperChips, dispatchDrop, dropFromDragEvent } from './scope-mapping';
 import type { ChipData } from './ScopeItemChip';
-import { useMapperWrite } from './use-mapper-write';
-
-const cardHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
-};
-
-const headingStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 'var(--tai-text-lg)',
-  color: 'var(--tai-color-text)',
-};
+import { useMapperWrite, useRouteWrite } from './use-mapper-write';
 
 const mapperBodyStyle: CSSProperties = { position: 'relative' };
 
@@ -94,15 +82,17 @@ function useMapperActions(
 
   const failedOnceGone = useToldOnceGone(lineEnds.failed);
 
-  const assignMutation = useMapperWrite({
+  const assignScope = 'assign URL';
+  const assignMutation = useRouteWrite({
     mutationFn: (body: AddUrlToScopeBody) => api.addUrlToScope(body),
-    rewritesPolicies: false,
+    scope: assignScope,
+    onNoted: lineEnds.noted,
     onSuccess: (_data, body) => {
       // A first assignment persists a pending scope — drop it from the pending set.
       setters.onScopePersisted(body.scope_id);
     },
     onError: (error, { url, scope_id }) => {
-      failedOnceGone({ error, scope: 'assign URL', about: `assign ${url} to scope ${scope_id}` });
+      failedOnceGone({ error, scope: assignScope, about: `assign ${url} to scope ${scope_id}` });
     },
   });
   const removeUrlMutation = useMapperWrite({
@@ -144,8 +134,16 @@ function useMapperActions(
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
   const mutationError = assignMutation.error ?? removeUrlMutation.error ?? null;
-  const assign: AddRoute = (body, ends) => {
-    assignMutation.mutate(body, ends);
+  const assign: AddRoute = (body, { onPatternRefused, ...ends }) => {
+    assignMutation.mutate(body, {
+      ...ends,
+      onError: (error) => {
+        if (refusedFieldFromError(error) !== 'pattern') return;
+        // The row says it under its pattern, so the strip does not.
+        onPatternRefused(errorMessage(error));
+        assignMutation.reset();
+      },
+    });
   };
 
   return { anyPending, mutationError, clearVerdict, assign, onDragEnd, onRemoveScopeChip };

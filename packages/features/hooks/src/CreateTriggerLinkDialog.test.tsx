@@ -360,7 +360,7 @@ describe('CreateTriggerLinkDialog — params editor', () => {
     const params = screen.getByLabelText('Tool params (JSON)');
     // The params reach a tool target alone; the line says so.
     expect(params).toHaveAccessibleDescription(
-      'Merged into the arguments of each tool this link fires. A hook that targets an agent or a session takes none of them.',
+      "Merged into the arguments of each tool this link fires, under the hook's own arguments of the same names. A hook that targets an agent or a session takes none of them.",
     );
     await user.type(params, '{{"priority": "high"}');
     await user.click(screen.getByRole('button', { name: 'Create link' }));

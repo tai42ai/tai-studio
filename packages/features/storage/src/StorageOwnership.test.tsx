@@ -199,6 +199,7 @@ describe('Storage — ownership', () => {
         readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
         shareFile,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
       'mine.md',
     );
@@ -215,6 +216,35 @@ describe('Storage — ownership', () => {
     });
   });
 
+  it('offers Unshare beside the error of a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderStorage(
+      {
+        listStorageResources: vi.fn(() =>
+          Promise.resolve({
+            resources: [storedFile('mine.md', { shared_with: landed ? '*' : null })],
+          }),
+        ),
+        readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
+        shareFile: vi.fn(() => {
+          landed = true;
+          return Promise.reject(new ApiError('the gateway timed out', 504));
+        }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
+      'mine.md',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Share mine.md' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine.md' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared stored file through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareFile = vi.fn().mockResolvedValue({});
@@ -226,6 +256,7 @@ describe('Storage — ownership', () => {
         readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
         unshareFile,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
       'mine.md',
     );
@@ -248,6 +279,7 @@ describe('Storage — a share refused after its dialog is gone', () => {
         listStorageResources: vi.fn().mockResolvedValue({ resources: [storedFile('mine.md')] }),
         readStorageResource: vi.fn().mockResolvedValue(entry('mine.md')),
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
         shareFile: vi.fn(() => refused.promise),
       },
       'mine.md',

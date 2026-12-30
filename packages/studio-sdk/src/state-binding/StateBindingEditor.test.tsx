@@ -1,21 +1,25 @@
 import type { StateBinding, StateUpdate } from '@tai42/api-client';
-import { render, screen, within } from '@testing-library/react';
+import { render as renderBare, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { FULL_PROJECTION, writeSession } from '../hooks/test-write-session';
 import type { StateBindingBase } from './binding-value';
 import type { TemplateCallNaming } from './catalog';
 import { StateBindingEditor } from './StateBindingEditor';
 import type { BindingStateOption, BindingTemplateOption } from './types';
 
-const STATES: BindingStateOption[] = [
-  { name: 'counters', attachments: { status: 'ready', templates: ['tally'] } },
-  { name: 'notes' },
-];
 const TEMPLATES: BindingTemplateOption[] = [
   { name: 'tally', templateJq: [{ name: 'current', purpose: 'input' }] },
 ];
+const OWNER = FULL_PROJECTION.user_id;
+const STATES: BindingStateOption[] = [
+  { name: 'counters', owner: OWNER, attachments: { status: 'ready', templates: TEMPLATES } },
+  { name: 'notes', owner: OWNER },
+];
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: writeSession({}) });
 
 function Harness({
   onChange = vi.fn(),
@@ -86,6 +90,46 @@ describe('StateBindingEditor', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads every failed catalog read again on one Retry, and opens', async () => {
+    const user = userEvent.setup();
+    const held = vi.fn(() => Promise.resolve());
+    const refetches = [vi.fn(), vi.fn()];
+    function Door(): ReactElement {
+      const [answered, setAnswered] = useState<readonly number[]>([]);
+      return (
+        <StateBindingEditor
+          inputInjections
+          outcomeOnlyOnTurn={false}
+          value={null}
+          statesCatalog={STATES}
+          templatesCatalog={TEMPLATES}
+          onChange={vi.fn()}
+          catalogReads={[
+            { isLoadingError: false, error: null, refetch: held },
+            ...refetches.map((refetch, index) => ({
+              isLoadingError: !answered.includes(index),
+              error: new Error(`read ${String(index)} refused`),
+              refetch: () => {
+                refetch();
+                setAnswered((before) => [...before, index]);
+                return Promise.resolve();
+              },
+            })),
+          ]}
+        />
+      );
+    }
+    render(<Door />);
+    expect(
+      screen.getByText('Could not load the states and templates: read 0 refused'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    for (const refetch of refetches) expect(refetch).toHaveBeenCalledTimes(1);
+    expect(held).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.getByText('No state bound')).toBeInTheDocument();
   });
 
   it("says a failed read of the target's own binding with its text, and reads it again on Retry", async () => {
@@ -350,7 +394,10 @@ function openStored(stored: StateBindingBase, opening: BindingTemplateOption[]) 
         inputInjections={false}
         outcomeOnlyOnTurn
         value={value}
-        statesCatalog={STATES}
+        statesCatalog={STATES.map((state) => ({
+          ...state,
+          attachments: { status: 'ready', templates },
+        }))}
         templatesCatalog={templates}
         onChange={(next) => {
           setValue(next);

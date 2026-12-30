@@ -23,6 +23,7 @@ import {
   type ConversationMessage,
   type ConversationRouteView,
   type ConversationThread,
+  type ConversationTranscriptPage,
   type MeProjection,
   schemas,
   servedConstants,
@@ -40,7 +41,7 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refusalReaders } from '@tai42/test-support';
+import { refusalReaders, toolTagRow } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
@@ -291,8 +292,16 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     initial_mode: 'agent',
     runs_as: 'svc-chat',
     our_identity: '+15550000000',
+    connection: null,
+    connection_id: null,
     callback_url: null,
     turns_per_hour_override: null,
+    answer_retention_ttl_seconds: null,
+    sync_wait_max_seconds: null,
+    working_signal_max_seconds: null,
+    max_outbound_chunks: null,
+    pair_code_ttl_seconds: null,
+    owed_greeting_ttl_seconds: null,
     reply_texts: null,
     runs_as_fingerprint: 'fp-1',
     locale: null,
@@ -300,6 +309,9 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     ...overrides,
   } as ConversationRouteView;
 }
+
+/** One of the caller's connections, private and connected. */
+export { connectionView as makeConnection } from '@tai42/test-support';
 
 /** One of the caller's sessions, open until 2999: only the fields the route surfaces read. */
 export function makeSession(overrides: Partial<Session> = {}): Session {
@@ -367,12 +379,18 @@ export function makeMessage(
 }
 
 /** One page of results, shaped as the paged read doors return it. */
-export function page<T>(items: T[], nextCursor: string | null = null, truncated = false) {
+export function page<T>(
+  items: T[],
+  nextCursor: string | null = null,
+  truncated = false,
+  examined = items.length,
+) {
   return {
     items,
     total: items.length,
     page_size: 50,
     next_cursor: nextCursor,
+    examined,
     truncated,
     unreadable: 0,
   };
@@ -397,15 +415,24 @@ export function transcriptPage<T>(
     nextCursor = null,
     order = 'desc',
     truncated = false,
+    examined,
     personId = null,
+    personAddresses = null,
   }: {
     nextCursor?: string | null;
     order?: 'asc' | 'desc';
     truncated?: boolean;
+    examined?: number;
     personId?: string | null;
+    personAddresses?: ConversationTranscriptPage['person_addresses'];
   } = {},
 ) {
-  return { ...page(items, nextCursor, truncated), order, person_id: personId };
+  return {
+    ...page(items, nextCursor, truncated, examined),
+    order,
+    person_id: personId,
+    person_addresses: personAddresses,
+  };
 }
 
 // -- execution-key sessions and picker reads ---------------------------------
@@ -489,14 +516,23 @@ export function agentListing(names: readonly string[]): AgentListing {
 
 /** One tool's declaration row (`listToolTags`), carrying only the description under test. */
 export function toolTag(name: string, description: string | null): ToolTagEntry {
-  return { name, description, tags: [], badges: [], hidden: false, schedulable: false };
+  return toolTagRow(name, { description });
 }
 
-/** The installed-channel list: each entry a name and its declared identity hint. */
+/**
+ * The installed-channel list: each entry a name, its declared identity hint, and the connector
+ * its accounts are connected with (none by default).
+ */
 export function channelListing(
-  entries: readonly (readonly [name: string, hint: string | null])[],
+  entries: readonly (readonly [name: string, hint: string | null, connectorId?: string | null])[],
 ): Channels {
-  return { channels: entries.map(([name, hint]) => ({ name, identity_hint: hint })) };
+  return {
+    channels: entries.map(([name, hint, connectorId = null]) => ({
+      name,
+      connector_id: connectorId,
+      identity_hint: hint,
+    })),
+  };
 }
 
 /**

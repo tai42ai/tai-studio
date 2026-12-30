@@ -157,6 +157,7 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
           tags: [],
           badges: [],
           hidden: false,
+          owner: null,
           schedulable: false,
         },
         {
@@ -165,6 +166,7 @@ describe('CreatePresetForm — validate + base labelling + enrichment', () => {
           tags: [],
           badges: [],
           hidden: false,
+          owner: null,
           schedulable: false,
         },
       ]),

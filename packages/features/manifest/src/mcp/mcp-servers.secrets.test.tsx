@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +33,72 @@ describe('McpServersSection — secret env op', () => {
     expect(await screen.findByTestId('mcp-secret-0-API_KEY')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change reference' })).toBeInTheDocument();
     expect(screen.queryByText('SECRET_1')).toBeNull();
+  });
+
+  /** The editor over one server whose env map is `env`. */
+  async function renderEnv(env: Record<string, string>, ...later: Record<string, string>[]) {
+    const holding = (held: Record<string, string>) => ({
+      ...withEnvBlank,
+      mcp: [{ title: 'srv', config: { env: held } }],
+    });
+    const getManifestPreserved = vi.fn().mockResolvedValue(holding(later.at(-1) ?? env));
+    getManifestPreserved.mockResolvedValueOnce(holding(env));
+    const setMcpSecretEnv = vi.fn().mockResolvedValue(reload(1));
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue(status()),
+        getManifestPreserved,
+        getMcpConfigSchema: vi.fn().mockResolvedValue(SECRET_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        getEnvConfig: vi.fn().mockResolvedValue({ env: {}, secret_keys: [], deployment_keys: [] }),
+        setMcpSecretEnv,
+      },
+    });
+    await screen.findByTestId('mcp-entry-0');
+    return { user: userEvent.setup(), setMcpSecretEnv };
+  }
+
+  it('shows a variable with a plain value as set, without the value', async () => {
+    const { user } = await renderEnv({ LOG_LEVEL: 'debug' });
+    const field = within(screen.getByTestId('mcp-secret-0-LOG_LEVEL'));
+    expect(field.getByText('Value set')).toBeInTheDocument();
+    expect(screen.queryByLabelText('LOG_LEVEL')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('debug');
+    await user.click(field.getByRole('button', { name: 'Replace value' }));
+    expect(screen.getByLabelText('LOG_LEVEL')).toHaveAttribute('type', 'password');
+  });
+
+  it('masks a variable whose name holds a dot and stores its secret on that variable', async () => {
+    const { user, setMcpSecretEnv } = await renderEnv(
+      { 'app.api.key': '' },
+      { 'app.api.key': '!ENV ${APP_API_KEY}' },
+    );
+    const input = screen.getByLabelText('app.api.key');
+    expect(input).toHaveAttribute('type', 'password');
+    await user.type(input, 'plaintext');
+    await user.click(screen.getByRole('button', { name: 'Use secret' }));
+    expect(await screen.findByRole('button', { name: 'Change reference' })).toBeInTheDocument();
+    expect(setMcpSecretEnv).toHaveBeenCalledExactlyOnceWith({
+      value: 'plaintext',
+      key_hint: 'app.api.key',
+      manifest_pointer: 'mcp/0/config/env/app.api.key',
+    });
+  });
+
+  it('stores no secret in a row marked as a duplicate', async () => {
+    const { user, setMcpSecretEnv } = await renderEnv({ API_KEY: '!ENV ${SECRET_1}' });
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    await user.type(screen.getByLabelText('Key 2'), 'API_KEY');
+    expect(screen.getByText('Duplicate key')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('API_KEY'), 'plaintext');
+    expect(
+      screen.getByText('Rename this duplicate variable before adding a secret'),
+    ).toBeInTheDocument();
+    const useSecret = screen.getByRole('button', { name: 'Use secret' });
+    expect(useSecret).toBeDisabled();
+    await user.click(useSecret);
+    expect(setMcpSecretEnv).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Change reference' })).toBeInTheDocument();
   });
 
   it('reveals the real key of a reference that carries a default', async () => {

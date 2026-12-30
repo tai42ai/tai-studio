@@ -3,8 +3,9 @@
  * share dialog and the delete. The lean boot seeds no agent and installs no skill, so the kinds,
  * the installed skills, the stored files the pickers read, the served templates and the
  * template writes are answered through `page.route`, and the
- * session is the live one as a key of the templates' owner; the deployment's defaults
- * (`GET /api/agent-defaults`) and the sandbox's ceiling are the live server's own, so the
+ * session is the live one as a key of the templates' owner, or that owner signed in for the
+ * share with everyone; the deployment's defaults
+ * (`GET /api/agent-defaults`) and the sandbox profiles are the live server's own, so the
  * editor's prefill is read against the route's answer.
  *
  * Legs: the explorer's rows with their kind, version and sharing, and its kind filter
@@ -17,8 +18,9 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
+import { stubOpenSessionsLimit } from './agent-session-stubs';
 import { API_KEY, seedCredential } from './helpers';
-import { stubRead, stubSession } from './session-stubs';
+import { signedInSession, stubRead, stubSession } from './session-stubs';
 
 const KINDS = [
   {
@@ -71,7 +73,7 @@ const TEMPLATE_BODY = {
   skills: [],
   kind_folders: [],
   tools: null,
-  network: null,
+  sandbox_profile: null,
   keep_running: false,
   kind_settings: {},
 };
@@ -108,7 +110,7 @@ const SECTIONS = [
   'Environment',
   'Skills',
   'Tools',
-  'Network',
+  'Sandbox profile',
   'Sessions',
   'Kind folders',
 ];
@@ -374,6 +376,9 @@ test.describe('', { tag: needs() }, () => {
 
   test('the share dialog shares the agent with everyone', async ({ page }) => {
     await stubAgentsScreen(page);
+    // A member shares with everyone signed in, never with a key.
+    await stubSession(page, signedInSession('alice'));
+    await stubOpenSessionsLimit(page, 0, 5);
     let shared: unknown = null;
     await page.route(
       (url) => url.pathname === '/api/agents/status-digest/share',
@@ -389,7 +394,7 @@ test.describe('', { tag: needs() }, () => {
     await page.getByRole('button', { name: 'Share…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Share status-digest' });
     await expect(dialog).toContainText(
-      'People you share with can open their own sessions from this agent. Your sessions, files and connections are never shared.',
+      'People you share with can open their own sessions from this agent. Your sessions and connections are never shared.',
     );
     await dialog.getByRole('button', { name: 'Share', exact: true }).click();
     await expect(dialog).toHaveCount(0);

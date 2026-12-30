@@ -352,9 +352,9 @@ export function renderInbox(
   const client = stubClient({
     channel,
     answerInteraction: answer,
-    listChannels: vi
-      .fn()
-      .mockResolvedValue({ channels: [{ name: 'telegram', identity_hint: null }] }),
+    listChannels: vi.fn().mockResolvedValue({
+      channels: [{ name: 'telegram', connector_id: null, identity_hint: null }],
+    }),
   });
   renderWithProviders(<InteractionsPageComponent search={{}} />, { client, projection });
   return { channel };

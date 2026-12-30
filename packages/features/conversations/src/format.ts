@@ -5,21 +5,10 @@
  * title beside it. A non-finite value is shown verbatim rather than swallowed
  * into a placeholder that hides bad data.
  */
+import { formatRelativeTime } from '@tai42/studio-sdk';
 
 /** Shown where a value is genuinely absent (an unanswered exchange, no address). */
 export const EMPTY_PLACEHOLDER = '—';
-
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-
-/** Largest-first, so the first unit whose span the gap reaches is the one used. */
-const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
-  ['year', 31_536_000],
-  ['month', 2_592_000],
-  ['week', 604_800],
-  ['day', 86_400],
-  ['hour', 3600],
-  ['minute', 60],
-];
 
 /**
  * "3 minutes ago" / "in 2 hours" / "now" for an epoch-seconds instant. `nowMs`
@@ -27,15 +16,11 @@ const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
  */
 export function formatRelativeEpoch(seconds: number, nowMs: number = Date.now()): string {
   if (!Number.isFinite(seconds)) return String(seconds);
-  const delta = seconds - nowMs / 1000;
-  for (const [unit, span] of UNITS) {
-    if (Math.abs(delta) >= span) return RELATIVE.format(Math.round(delta / span), unit);
-  }
-  return RELATIVE.format(0, 'second');
+  return formatRelativeTime(seconds * 1000, nowMs);
 }
 
 /**
- * Pinned to `en`, unlike the relative formatter above: the nouns handed to
+ * Pinned to `en`, unlike the relative label above: the nouns handed to
  * {@link countOf} are English literals written in the calling component, so the
  * category must be chosen by English's rules whatever locale the browser runs in.
  */

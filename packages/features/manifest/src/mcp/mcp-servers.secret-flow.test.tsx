@@ -3,6 +3,7 @@
 // chain — so userEvent runs without its inter-key delay; correctness stays gated by the
 // real assertions and awaited signals below.
 import { ApiError } from '@tai42/api-client';
+import { heldWrite, refocusWindow, settleReads } from '@tai42/test-support';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -670,5 +671,119 @@ describe('McpServersSection — secret op lifecycle + blocking', () => {
     // key-reference mode toggle (key picking is unavailable).
     expect(screen.getByLabelText('API_KEY')).toHaveAttribute('type', 'password');
     expect(screen.queryByRole('button', { name: 'Reference existing key' })).toBeNull();
+  });
+
+  /** The editor over `srv` with a blank API_KEY; `serve` sets what every later read holds. */
+  async function renderBlank(over: Readonly<Record<string, ReturnType<typeof vi.fn>>>) {
+    const user = userEvent.setup({ delay: null });
+    const read = vi.fn().mockResolvedValue(withEnvBlank);
+    const setMcpConfig = vi.fn().mockImplementation((sent: unknown[]) => {
+      read.mockResolvedValue({ ...withEnvBlank, mcp: structuredClone(sent) });
+      return Promise.resolve(reload(0));
+    });
+    const setEnvConfig = vi.fn().mockResolvedValue(reload(0));
+    renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue(status()),
+        getManifestPreserved: read,
+        getMcpConfigSchema: vi.fn().mockResolvedValue(SECRET_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+        getEnvConfig: vi.fn().mockResolvedValue({ env: {}, secret_keys: [], deployment_keys: [] }),
+        setMcpConfig,
+        setEnvConfig,
+        ...over,
+      },
+    });
+    await screen.findByTestId('mcp-entry-0');
+    const serve = (apiKey: string, title = 'srv'): void => {
+      read.mockResolvedValue({
+        ...withEnvBlank,
+        mcp: [{ title, config: { env: { API_KEY: apiKey } } }],
+      });
+    };
+    const paste = async (secret: string): Promise<void> => {
+      await user.type(screen.getByLabelText('API_KEY'), secret);
+      await user.click(screen.getByRole('button', { name: 'Use secret' }));
+    };
+    const save = (): Promise<void> =>
+      user.click(screen.getByRole('button', { name: /Save config/ }));
+    return { user, serve, paste, save, setMcpConfig, setEnvConfig };
+  }
+
+  it('sweeps a stored secret that another paste replaced, once', async () => {
+    const { user, serve, paste, save, setEnvConfig } = await renderBlank({
+      setMcpSecretEnv: vi.fn().mockResolvedValue(reload(1)),
+    });
+    serve('!ENV ${SECRET_1}');
+    await paste('one');
+    await user.click(await screen.findByRole('button', { name: 'Change reference' }));
+    await user.click(screen.getByRole('button', { name: 'Paste new secret' }));
+    serve('!ENV ${SECRET_2}');
+    await paste('two');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Save config/ })).toBeEnabled();
+    });
+    await save();
+    await screen.findByText(/^Saved \(/);
+    expect(setEnvConfig).toHaveBeenCalledExactlyOnceWith({ env: { SECRET_1: '' } });
+    await save();
+    await screen.findByText(/^Saved \(/);
+    expect(setEnvConfig).toHaveBeenCalledOnce();
+  });
+
+  it('sends a refused delete again with the next save, the config read again between them', async () => {
+    const setEnvConfig = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('delete refused', 400))
+      .mockResolvedValue(reload(0));
+    const { user, serve, paste, save } = await renderBlank({
+      setMcpSecretEnv: vi.fn().mockResolvedValue(reload(1)),
+      setEnvConfig,
+    });
+    serve('!ENV ${SECRET_1}');
+    await paste('one');
+    await screen.findByRole('button', { name: 'Change reference' });
+    await user.click(screen.getByRole('button', { name: 'Remove entry 1' }));
+    await save();
+    expect(await screen.findByText(/delete refused/)).toBeInTheDocument();
+    refocusWindow();
+    await settleReads();
+    await save();
+    await screen.findByText(/^Saved \(/);
+    expect(setEnvConfig).toHaveBeenCalledTimes(2);
+    expect(setEnvConfig).toHaveBeenLastCalledWith({ env: { SECRET_1: '' } });
+  });
+
+  const CONFLICT = /changed on the server while you had unsaved edits/;
+
+  it('keeps a secret stored while the form is edited, beside the edits', async () => {
+    const op = heldWrite();
+    const { user, serve, paste, save, setMcpConfig, setEnvConfig } = await renderBlank({
+      setMcpSecretEnv: op.write,
+    });
+    await paste('one');
+    await user.type(screen.getByLabelText(/^Title/), 'X');
+    serve('!ENV ${SECRET_1}');
+    await op.land(reload(1));
+    expect(await screen.findByRole('button', { name: 'Change reference' })).toBeInTheDocument();
+    expect(screen.queryByText(CONFLICT)).toBeNull();
+    await save();
+    await screen.findByText(/^Saved \(/);
+    expect(setMcpConfig).toHaveBeenCalledExactlyOnceWith([
+      { title: 'srvX', config: { env: { API_KEY: '!ENV ${SECRET_1}' } } },
+    ]);
+    expect(setEnvConfig).not.toHaveBeenCalled();
+  });
+
+  it("says another's change that comes with the stored secret, keeping both the secret and the edits", async () => {
+    const op = heldWrite();
+    const { user, serve, paste } = await renderBlank({ setMcpSecretEnv: op.write });
+    await paste('one');
+    await user.type(screen.getByLabelText(/^Title/), 'X');
+    serve('!ENV ${SECRET_1}', 'other');
+    await op.land(reload(1));
+    expect(await screen.findByText(CONFLICT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change reference' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Title/)).toHaveValue('srvX');
   });
 });

@@ -55,7 +55,9 @@ const CORE_ROUTES: Readonly<Record<string, (holder: ReferenceHolder) => CoreHold
  * read: its name is the tag and its locator carries only the count. It names no holder,
  * so it has no page to link to.
  */
-export function isCountHolder(holder: ReferenceHolder): boolean {
+export function isCountHolder(
+  holder: ReferenceHolder,
+): holder is ReferenceHolder & { readonly locator: { readonly count: number } } {
   const keys = Object.keys(holder.locator);
   return (
     holder.name === holder.tag &&

@@ -26,7 +26,9 @@ function renderThread(route: { readonly method: string; readonly path: string })
     </PageWriteEnds>,
     {
       client: {
-        getConversationThreadMode: vi.fn().mockResolvedValue({ mode: 'agent', source: 'route' }),
+        getConversationThreadMode: vi
+          .fn()
+          .mockResolvedValue({ mode: 'agent', source: 'route', thread_id: 'svc-chat/u1' }),
       },
       projection: scopedProjection({ routes: [{ path: route.path, methods: [route.method] }] }),
     },

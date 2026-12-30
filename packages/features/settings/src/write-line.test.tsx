@@ -34,6 +34,12 @@ async function pick(label: string, option: string): Promise<void> {
   await user.click(await screen.findByRole('option', { name: option }));
 }
 
+/** Open the row menu of the sandbox profile `small` on `item`. */
+async function pickSandboxAct(item: string): Promise<void> {
+  await press('Actions for small');
+  await user.click(screen.getByRole('menuitem', { name: item }));
+}
+
 async function fillPrincipal(name: string): Promise<void> {
   await user.type(screen.getByRole('textbox', { name: 'Display name' }), name);
   await pick('Role', 'viewer');
@@ -113,6 +119,41 @@ const DOORS: readonly Door[] = [
     open: () => press('Revoke key alice'),
     send: () => press('Revoke'),
     said: 'revoke the API key of alice',
+  },
+  {
+    door: 'sandbox profile create',
+    tab: 'Sandbox profiles',
+    method: 'createSandboxProfile',
+    open: () => press('Add profile…'),
+    send: async () => {
+      await user.type(screen.getByRole('textbox', { name: 'Name' }), 'large');
+      await press('Create');
+    },
+    said: 'add sandbox profile large',
+  },
+  {
+    door: 'sandbox profile edit',
+    tab: 'Sandbox profiles',
+    method: 'editSandboxProfile',
+    open: () => pickSandboxAct('Edit…'),
+    send: () => press('Save'),
+    said: 'save sandbox profile small',
+  },
+  {
+    door: 'sandbox profile share',
+    tab: 'Sandbox profiles',
+    method: 'shareSandboxProfile',
+    open: () => pickSandboxAct('Share…'),
+    send: () => press('Share'),
+    said: 'share sandbox profile small',
+  },
+  {
+    door: 'sandbox profile delete',
+    tab: 'Sandbox profiles',
+    method: 'deleteSandboxProfile',
+    open: () => pickSandboxAct('Delete'),
+    send: () => press('Delete'),
+    said: 'delete sandbox profile small',
   },
   {
     door: 'service principal create',

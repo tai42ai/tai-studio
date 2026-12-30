@@ -1,16 +1,20 @@
 /**
  * The transcript body's grouping: a send made during a turn is drawn inside that turn's
- * exchange when the turn is on the page, and as an exchange of its own otherwise.
+ * exchange when the turn is on the page, and as an exchange of its own otherwise. And its
+ * empty states: nothing matched yet, nothing matches.
  */
 import type { ConversationMessage } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
-import { createRef } from 'react';
+import { type ComponentProps, createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { makeMessage, renderWithProviders } from './test-utils';
 import { TranscriptBody } from './TranscriptBody';
 
-function renderBody(items: ConversationMessage[]): void {
+function renderBody(
+  items: ConversationMessage[],
+  scan: Partial<ComponentProps<typeof TranscriptBody>> = {},
+): void {
   renderWithProviders(
     <TranscriptBody
       isPending={false}
@@ -20,12 +24,15 @@ function renderBody(items: ConversationMessage[]): void {
       items={items}
       q={undefined}
       now={1_800_000_100_000}
+      examined={items.length}
+      truncated={false}
       hasOlder={false}
       loadingOlder={false}
       pageFailed={false}
       loadOlderRef={createRef<HTMLButtonElement>()}
       onLoadOlder={() => undefined}
       onRetryOlder={() => undefined}
+      {...scan}
     />,
     { client: {} },
   );
@@ -88,5 +95,26 @@ describe('TranscriptBody — sends made during a turn', () => {
     renderBody([makeMessage(), outOfTurn]);
 
     expect(screen.getAllByTestId('conversation-exchange')).toHaveLength(2);
+  });
+});
+
+describe('TranscriptBody — an empty text filter', () => {
+  it('says nothing matched yet over its paging control while the scan stopped short', () => {
+    renderBody([], { q: 'widget', examined: 600, truncated: true, hasOlder: true });
+
+    const title = screen.getByText('No match yet');
+    expect(
+      screen.getByText('No messages among the 600 looked at matches. Load more to look further.'),
+    ).toBeInTheDocument();
+    const more = screen.getByRole('button', { name: 'Load older messages' });
+    expect(title.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText('No matching messages')).toBeNull();
+  });
+
+  it('says nothing matches once the scan reached the end', () => {
+    renderBody([], { q: 'widget', examined: 600 });
+
+    expect(screen.getByText('No matching messages')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load older messages' })).toBeNull();
   });
 });

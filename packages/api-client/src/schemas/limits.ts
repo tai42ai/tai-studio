@@ -3,6 +3,7 @@ import type { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
 
+/** `share_with_everyone` is whether the caller may share a thing with every principal. */
 export const meLimits = openapi.myLimits;
 export type MeLimits = z.infer<typeof meLimits>;
 

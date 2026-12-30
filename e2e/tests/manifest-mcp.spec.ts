@@ -1,7 +1,8 @@
 /**
  * MCP-config dirty-edit guard on the Manifest screen, against the LIVE boot skeleton
  * with the MCP config endpoints stubbed via `page.route` so the editor renders a
- * known config; and a connector-managed entry rendered read-only in that editor.
+ * known config; an installed entry that uses a connector rendered read-only in that editor; and
+ * the servers connectors mount, each linking to its connector.
  *
  * The MCP config editor lives in the Manifest screen's "MCP servers" block; the guard
  * is the ROUTE one: an unsaved edit in the config editor must
@@ -13,10 +14,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { seedCredential } from './helpers';
+import { seedCredential, serveConnector } from './helpers';
+import { stubRead } from './session-stubs';
 
 /** The dirty-guard discard prompt (the shared ConfirmDialog's body copy). */
 const DISCARD_PROMPT = 'This editor has unsaved changes. Leaving now discards them.';
+
+/** The status read of a deployment that mounts no server. */
+const NO_SERVERS = { bound: {}, failed: [], health: {}, skipped: {}, custom_connectors: {} };
 
 async function stubMcp(page: Page): Promise<void> {
   await seedCredential(page);
@@ -50,7 +55,7 @@ async function stubMcp(page: Page): Promise<void> {
   await page.route(
     (url) => url.pathname === '/api/mcp-status',
     async (route) => {
-      await route.fulfill({ json: { data: { bound: {}, failed: [], health: {} } } });
+      await route.fulfill({ json: { data: NO_SERVERS } });
     },
   );
   await page.route(
@@ -108,17 +113,18 @@ test.describe('', { tag: needs() }, () => {
     await expect(page).toHaveURL(/\/tools/);
   });
 
-  test('a connector-managed MCP entry renders read-only in the config form', async ({ page }) => {
-    // The managed entry renders read-only in the Manifest screen's MCP editor.
+  test('an installed MCP entry that uses a connector renders read-only in the config form', async ({
+    page,
+  }) => {
     await seedCredential(page);
     const manifestBody = {
       data: {
         mcp: [
           {
-            title: 'acme_search',
+            title: 'acme-search',
             config: { type: 'http', url: 'https://mcp.example.com/mcp' },
             include: ['acme.search'],
-            managed: { connector_id: 'acme-oauth', sub_service: 'search' },
+            managed: { connector_id: 'acme-oauth' },
           },
         ],
         user_tools: [],
@@ -138,7 +144,7 @@ test.describe('', { tag: needs() }, () => {
       },
     );
     // The MCP config editor seeds from the PRESERVED read, a distinct endpoint from
-    // the resolved `/api/manifest`; the managed entry must be present in both.
+    // the resolved `/api/manifest`; the entry must be present in both.
     await page.route(
       (url) => url.pathname === '/api/manifest/preserved',
       async (route) => {
@@ -151,7 +157,7 @@ test.describe('', { tag: needs() }, () => {
         await route.fulfill({ json: { data: { type: 'object', properties: {} } } });
       },
     );
-    // The connector item `acme` wrote the entry `acme_search` at its install.
+    // The `mcp-server` item `acme-search` wrote the entry of its name at its install.
     await page.route(
       (url) => url.pathname === '/api/marketplace/installed',
       async (route) => {
@@ -160,12 +166,12 @@ test.describe('', { tag: needs() }, () => {
             data: {
               installed: [
                 {
-                  ref: 'acme/acme-connector',
+                  ref: 'acme/acme-search',
                   version: '1.0.0',
                   source: 'marketplace',
                   delivery: 'package',
                   installed_at: '2026-08-01T00:00:00Z',
-                  items: [{ kind: 'tool', name: 'acme' }],
+                  items: [{ kind: 'mcp-server', name: 'acme-search' }],
                   route_mounts: {},
                   compat: { status: 'compatible', reason: null },
                   latest: null,
@@ -182,7 +188,7 @@ test.describe('', { tag: needs() }, () => {
     await page.route(
       (url) => url.pathname === '/api/mcp-status',
       async (route) => {
-        await route.fulfill({ json: { data: { bound: {}, failed: [], health: {} } } });
+        await route.fulfill({ json: { data: NO_SERVERS } });
       },
     );
     await page.route(
@@ -194,16 +200,66 @@ test.describe('', { tag: needs() }, () => {
 
     await page.goto('/manifest');
 
-    // The managed entry is labelled Managed, names its install and its connector, and its
-    // Remove control is disabled — the whole entry is read-only (uninstall to remove it).
-    await expect(page.getByText('acme_search')).toBeVisible();
-    await expect(page.getByText('Managed', { exact: true })).toBeVisible();
+    // The entry names its install and its connector, and its Remove control is disabled — the
+    // whole entry is read-only (uninstall to remove it).
+    await expect(page.getByText('acme-search', { exact: true })).toBeVisible();
+    await expect(page.getByText('Uses connector acme-oauth')).toBeVisible();
     await expect(
       page.getByRole('note').filter({
-        hasText:
-          'Installed from acme/acme-connector, uses connector acme-oauth (sub-service search) — uninstall to remove',
+        hasText: 'Installed from acme/acme-search — uninstall to remove',
       }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Remove server 1' })).toBeDisabled();
+  });
+
+  test('a server a connector mounts stands beside the config entries, its tools picked there', async ({
+    page,
+  }) => {
+    await stubMcp(page);
+    await serveConnector(page);
+    await stubRead(page, '/api/mcp-status', {
+      data: { ...NO_SERVERS, bound: { acme_files: ['find'] } },
+    });
+    await stubRead(page, '/api/mcp-status/acme_files/advertised-tools', {
+      data: {
+        title: 'acme_files',
+        display_name: 'Acme files',
+        owner_display_name: null,
+        tools: ['find', 'erase'].map((name) => ({
+          name,
+          title: null,
+          description: null,
+          bound: name === 'find',
+          selected: name === 'find',
+          unbound_reason: null,
+        })),
+        include: ['find'],
+        exclude: [],
+        unadvertised: [],
+      },
+    });
+    await page.goto('/manifest');
+
+    const card = page.getByRole('group', { name: /^Connector Acme files/ });
+    await expect(card.getByText('acme_files', { exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Remove find' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Save tools' })).toBeDisabled();
+    await card.getByRole('link', { name: 'Connector Acme files' }).click();
+    await expect(page).toHaveURL(/\/connectors\?connector=acme_files$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Acme files' })).toBeVisible();
+  });
+
+  test('the block says where a server of one person or a team is added', async ({ page }) => {
+    await stubMcp(page);
+    await stubRead(page, '/api/connectors', {
+      data: { connectors: [], categories: [], types: [], redirect_uris: [] },
+    });
+    await page.goto('/manifest');
+    const block = page.getByRole('region', { name: 'MCP servers' });
+    await expect(block.getByText('No connector servers')).toBeVisible();
+    await expect(block.getByRole('link', { name: 'custom connector' })).toHaveAttribute(
+      'href',
+      '/connectors',
+    );
   });
 });

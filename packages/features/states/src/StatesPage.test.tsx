@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PENDING_SAVES_CARD_ID } from './PendingSavesCard';
 import { StatesPage } from './StatesPage';
-import { renderWithProviders, type StubApiClient } from './test-utils';
+import { renderWithProviders, type StubApiClient, unsharedOwnership } from './test-utils';
 
 function client(over: Partial<StubApiClient> = {}): StubApiClient {
   return {
@@ -24,6 +24,7 @@ function client(over: Partial<StubApiClient> = {}): StubApiClient {
       effective_schema: {},
       regimes: [],
       attachments: [],
+      ...unsharedOwnership,
     }),
     getStateStats: vi.fn().mockResolvedValue({ records: 0 }),
     getStateRecord: vi.fn().mockResolvedValue({

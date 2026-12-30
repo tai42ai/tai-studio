@@ -25,13 +25,12 @@
  * `Mixed roles` with each principal's own role. A write refused once its dialog is gone is
  * said under the page's header.
  */
-import type { InviteRow, MemberActionDescriptor, MemberRow, Principal } from '@tai42/api-client';
+import type { InviteRow, MemberActionDescriptor, MemberRow } from '@tai42/api-client';
 import {
   Badge,
   badgeTriggerStyle,
   Button,
   Card,
-  CreatePrincipalDialog,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -43,9 +42,7 @@ import {
   OwedCompletionLine,
   PageHeader,
   type PageProps,
-  readAgainAfterPrincipalCreated,
   RoleBadge,
-  rolesQuery,
   ScrollRegion,
   Skeleton,
   Stack,
@@ -68,6 +65,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
 
 import { ActionDialog } from './ActionDialog';
+import { AddPersonDialog } from './AddPersonDialog';
 import { memberActionsKey } from './keys';
 import { catalogByKey, pageActions, rowActions } from './member-actions';
 import { personName } from './person-name';
@@ -77,6 +75,8 @@ import { PersonAdminActions } from './PersonAdminActions';
 interface ActiveAction {
   readonly descriptor: MemberActionDescriptor;
   readonly targetHandle: string | null;
+  /** The person of a people row's action, `null` on any other. */
+  readonly member: MemberRow | null;
 }
 
 /** A row's applicable actions resolved from the catalog, each wired to run on click. */
@@ -221,14 +221,16 @@ function RowActionButtons({
 function PeopleTable({
   members,
   byKey,
-  onInvoke,
+  onInvokeOnMember,
   onPrincipalActLanded,
+  onPrincipalActRefused,
   lineEnds,
 }: {
   readonly members: readonly MemberRow[];
   readonly byKey: ReadonlyMap<string, MemberActionDescriptor>;
-  readonly onInvoke: OnInvoke;
+  readonly onInvokeOnMember: (descriptor: MemberActionDescriptor, member: MemberRow) => void;
   readonly onPrincipalActLanded: (owed: string | null) => void;
+  readonly onPrincipalActRefused: () => void;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   if (members.length === 0) {
@@ -274,11 +276,14 @@ function PeopleTable({
                   label={`Actions for ${personName(member)}`}
                   actions={actions}
                   targetHandle={member.handle}
-                  onInvoke={onInvoke}
+                  onInvoke={(descriptor) => {
+                    onInvokeOnMember(descriptor, member);
+                  }}
                   leading={
                     <PersonAdminActions
                       member={member}
                       onPrincipalActLanded={onPrincipalActLanded}
+                      onPrincipalActRefused={onPrincipalActRefused}
                       lineEnds={lineEnds}
                     />
                   }
@@ -394,34 +399,6 @@ function PageActionButtons({
   );
 }
 
-/** The header's "Add a person": the create dialog over a `human`, with its roles read. */
-function AddPersonDialog({
-  onCreated,
-  onOwed,
-  onFailed,
-  onClose,
-}: {
-  readonly onCreated: (principal: Principal) => void;
-  readonly onOwed: (text: string) => void;
-  readonly onFailed: WriteLineEnds['failed'];
-  readonly onClose: () => void;
-}): ReactNode {
-  const api = useApi();
-  const roles = useQuery(rolesQuery(api));
-  return (
-    <CreatePrincipalDialog
-      title="Add a person"
-      description="A person added here has a principal and a role before any sign-in: how they sign in is their accounts provider's; their API keys are minted on the API keys tab."
-      kind="human"
-      roles={roles}
-      onCreated={onCreated}
-      onOwed={onOwed}
-      onFailed={onFailed}
-      onClose={onClose}
-    />
-  );
-}
-
 /**
  * The members page. The `members` route carries no search parameters
  * ({@link PageProps}'s `search` is the empty object here), so the component declares
@@ -441,16 +418,21 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   const { say: sayOwed, line: owedProps } = useOwedCompletion();
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
 
-  const onInvoke: OnInvoke = (descriptor, targetHandle) => {
+  const invokeOn = (action: ActiveAction): void => {
     lineEnds.opened();
-    setActive({ descriptor, targetHandle });
+    setActive(action);
   };
+  const onInvoke: OnInvoke = (descriptor, targetHandle) => {
+    invokeOn({ descriptor, targetHandle, member: null });
+  };
+  const readMembersAgain = (): Promise<void> =>
+    queryClient.invalidateQueries({ queryKey: membersKey });
   const onCompleted = (): void => {
-    void queryClient.invalidateQueries({ queryKey: membersKey });
+    void readMembersAgain();
     void queryClient.invalidateQueries({ queryKey: memberActionsKey });
   };
   const onPrincipalActLanded = (text: string | null): void => {
-    const fresh = queryClient.invalidateQueries({ queryKey: membersKey });
+    const fresh = readMembersAgain();
     // An act that owes nothing leaves an earlier act's owed text standing.
     if (text !== null) sayOwed(text, fresh);
   };
@@ -505,8 +487,11 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
               <PeopleTable
                 members={listing.data.members}
                 byKey={byKey}
-                onInvoke={onInvoke}
+                onInvokeOnMember={(descriptor, member) => {
+                  invokeOn({ descriptor, targetHandle: member.handle, member });
+                }}
                 onPrincipalActLanded={onPrincipalActLanded}
+                onPrincipalActRefused={() => void readMembersAgain()}
                 lineEnds={lineEnds}
               />
               {owedLine}
@@ -544,6 +529,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
         <ActionDialog
           descriptor={active.descriptor}
           targetHandle={active.targetHandle}
+          member={active.member}
           onClose={() => {
             setActive(null);
           }}
@@ -558,14 +544,7 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
       {addDialog !== null ? (
         <AddPersonDialog
           key={adding.key}
-          onCreated={(principal) => {
-            adding.close(addDialog);
-            void readAgainAfterPrincipalCreated(queryClient, principal);
-          }}
-          onOwed={(text) => {
-            adding.close(addDialog);
-            sayOwed(text, readAgainAfterPrincipalCreated(queryClient, { kind: 'human' }));
-          }}
+          onOwed={sayOwed}
           onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
           onClose={() => {
             adding.close(addDialog);

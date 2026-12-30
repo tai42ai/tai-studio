@@ -1,5 +1,14 @@
-import { mcpStatusKey } from '@tai42/studio-sdk';
-import type { QueryClient } from '@tanstack/react-query';
+import { mcpStatusKey, useApi } from '@tai42/studio-sdk';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
+
+/** The MCP status, one cached read for every part of the block that asks it. */
+export function useMcpStatus() {
+  const api = useApi();
+  return useQuery({
+    queryKey: mcpStatusKey,
+    queryFn: ({ signal }) => api.getMcpStatus(signal),
+  });
+}
 
 /** Refreshes the mounted status and the unbound roster, each read once: the status key
  *  is a prefix of the roster's, so one invalidation covers both. Both refresh because a

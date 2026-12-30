@@ -20,10 +20,11 @@
  * not drawn at all (a hidden control takes no line).
  */
 import * as RadixPopover from '@radix-ui/react-popover';
-import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
+import { Fragment, type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import { ChevronDownIcon } from './icons';
-import { Button, type ButtonProps } from './primitives';
+import { Button, type ButtonProps, refusePress } from './primitives';
+import { Tooltip } from './tooltip';
 
 export interface ActionMenuItem {
   readonly id: string;
@@ -31,6 +32,11 @@ export interface ActionMenuItem {
   readonly onSelect: () => void;
   /** Paints the item in the error tone (a destructive action). */
   readonly danger?: boolean;
+  /**
+   * Why the item cannot be run now: it takes no press, says why in a tooltip and as its
+   * description, and stays reachable by the arrow keys.
+   */
+  readonly refusal?: string | undefined;
 }
 
 export interface ActionMenuProps extends Pick<ButtonProps, 'pending' | 'pendingLabel'> {
@@ -43,6 +49,7 @@ export function ActionMenu({ label, items, pending, pendingLabel }: ActionMenuPr
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const baseId = useId();
 
   if (items.length === 0) return null;
 
@@ -120,28 +127,47 @@ export function ActionMenu({ label, items, pending, pendingLabel }: ActionMenuPr
           }}
           onKeyDown={onMenuKeyDown}
         >
-          {items.map((item, index) => (
-            <button
-              key={item.id}
-              ref={(node) => {
-                itemRefs.current[index] = node;
-              }}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              className={
-                item.danger === true
-                  ? 'tai-action-menu-item tai-action-menu-item-danger'
-                  : 'tai-action-menu-item'
-              }
-              onClick={() => {
-                close();
-                item.onSelect();
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+          {items.map((item, index) => {
+            const { refusal } = item;
+            const refusalId = `${baseId}-${item.id}-refusal`;
+            const button = (
+              <button
+                key={item.id}
+                ref={(node) => {
+                  itemRefs.current[index] = node;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                aria-disabled={refusal === undefined ? undefined : true}
+                aria-describedby={refusal === undefined ? undefined : refusalId}
+                className={
+                  item.danger === true
+                    ? 'tai-action-menu-item tai-action-menu-item-danger'
+                    : 'tai-action-menu-item'
+                }
+                onClick={
+                  refusal === undefined
+                    ? () => {
+                        close();
+                        item.onSelect();
+                      }
+                    : refusePress
+                }
+              >
+                {item.label}
+              </button>
+            );
+            if (refusal === undefined) return button;
+            return (
+              <Fragment key={item.id}>
+                <Tooltip content={refusal}>{button}</Tooltip>
+                <span id={refusalId} className="tai-visually-hidden">
+                  {refusal}
+                </span>
+              </Fragment>
+            );
+          })}
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>

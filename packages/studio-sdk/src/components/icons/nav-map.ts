@@ -17,6 +17,7 @@ import {
   ManifestIcon,
   MarketplaceIcon,
   MembersIcon,
+  MyThingsIcon,
   NotificationsIcon,
   PresetsIcon,
   SchedulingIcon,
@@ -26,6 +27,7 @@ import {
   StorageIcon,
   SystemIcon,
   ToolsIcon,
+  VariablesIcon,
 } from './nav-marks';
 
 /**
@@ -39,8 +41,10 @@ export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconCompon
   agents: AgentsIcon,
   sessions: SessionsIcon,
   presets: PresetsIcon,
+  variables: VariablesIcon,
+  myThings: MyThingsIcon,
   states: DatabaseIcon,
-  connections: ConnectorsIcon,
+  connectors: ConnectorsIcon,
   doors: DoorsIcon,
   servedEndpoints: ServedEndpointsIcon,
   hooks: HooksIcon,

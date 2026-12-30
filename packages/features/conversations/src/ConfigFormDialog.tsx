@@ -17,15 +17,17 @@ import {
   Dialog,
   errorMessage,
   ErrorState,
+  FormReadyScope,
   invalidateBoundStateAttachments,
   SchemaForm,
   type SchemaFormErrors,
   StateBindingSection,
   type TargetKind,
   useApi,
+  useFormReadiness,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useMemo, useState } from 'react';
 
 import {
@@ -37,6 +39,7 @@ import {
   formValueToBody,
   requiredFieldErrors,
 } from './config-schema';
+import { conversationConfigsQuery } from './configs-query';
 import { ConversationTargetFields } from './ConversationTargetFields';
 import { conversationConfigsKey } from './keys';
 import { useConfigBinding } from './use-config-binding';
@@ -79,6 +82,7 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
     initial === undefined ? blankConfigValue() : configToFormValue(initial),
   );
   const [errors, setErrors] = useState<SchemaFormErrors | undefined>(undefined);
+  const readiness = useFormReadiness();
   const { reads: bindingReads, ...binding } = useConfigBinding(
     value.target_kind,
     value.target_name,
@@ -99,6 +103,7 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
+    if (!readiness.ready) return;
     // A submit starts with no verdict of an earlier save.
     mutation.reset();
     const found: SchemaFormErrors = {
@@ -130,15 +135,17 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
         className="tai-stack"
       >
         {editing ? null : <CreateTargetFields value={value} onChange={setValue} errors={errors} />}
-        <SchemaForm
-          schema={schema}
-          value={value}
-          onChange={(next) => {
-            setValue(next as ConfigFormValue);
-          }}
-          errors={errors}
-          idPrefix="config-form"
-        />
+        <FormReadyScope value={readiness.hold}>
+          <SchemaForm
+            schema={schema}
+            value={value}
+            onChange={(next) => {
+              setValue(next as ConfigFormValue);
+            }}
+            errors={errors}
+            idPrefix="config-form"
+          />
+        </FormReadyScope>
         <StateBindingSection
           inputInjections
           outcomeOnlyOnTurn={false}
@@ -156,6 +163,7 @@ export function ConfigFormDialog({ initial, onClose, onFailed }: ConfigFormDialo
           <Button
             type="submit"
             variant="primary"
+            aria-disabled={!readiness.ready}
             pending={mutation.isPending}
             pendingLabel={editing ? 'Saving' : 'Creating'}
           >
@@ -171,7 +179,8 @@ const CONFIG_TARGET_KINDS: readonly TargetKind[] = ['agent', 'tool'];
 
 /**
  * The create path's target picker; mounted only there, so the picker lists are read
- * only while a target is being chosen.
+ * only while a target is being chosen. Saving is an upsert, so a target that already has a
+ * config is told under the picker.
  */
 function CreateTargetFields({
   value,
@@ -182,16 +191,31 @@ function CreateTargetFields({
   readonly onChange: (next: ConfigFormValue) => void;
   readonly errors: SchemaFormErrors | undefined;
 }): ReactNode {
+  const api = useApi();
   const pickers = useTargetPickers(value.target_kind);
+  // The table that opens this form holds the list and its failures: observed here, never read.
+  const configs = useQuery({ ...conversationConfigsQuery(api), enabled: false });
+  const replacesExisting =
+    configs.data?.items.some(
+      (config) =>
+        config.target_kind === value.target_kind && config.target_name === value.target_name,
+    ) ?? false;
   return (
-    <ConversationTargetFields
-      value={value}
-      onChange={onChange}
-      description={CONFIG_TARGET_DESCRIPTION}
-      kindError={errors?.target_kind}
-      nameError={errors?.target_name}
-      pickers={pickers}
-      kinds={CONFIG_TARGET_KINDS}
-    />
+    <>
+      <ConversationTargetFields
+        value={value}
+        onChange={onChange}
+        description={CONFIG_TARGET_DESCRIPTION}
+        kindError={errors?.target_kind}
+        nameError={errors?.target_name}
+        pickers={pickers}
+        kinds={CONFIG_TARGET_KINDS}
+      />
+      {replacesExisting ? (
+        <p role="status" style={{ margin: 0, color: 'var(--tai-color-warn-text)' }}>
+          {`A config for ${value.target_kind ?? ''} ${value.target_name ?? ''} already exists. Saving will replace it.`}
+        </p>
+      ) : null}
+    </>
   );
 }

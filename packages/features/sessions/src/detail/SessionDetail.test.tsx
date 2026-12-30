@@ -19,7 +19,7 @@ import { SessionsPage } from '../SessionsPage';
 import { agentVersion, makeSession, renderWithProviders, sessionsProjection } from '../test-utils';
 import { type Inbox, question, scriptedInbox, settle } from './cards/test-utils';
 import { sessionFrame } from './fold/test-utils';
-import { connectionListing, kindListing, makeDetail, sandboxInfo } from './reads/test-utils';
+import { connectionListing, kindListing, makeDetail } from './reads/test-utils';
 import { droppedConnection, openConnection, withId } from './stream/test-utils';
 
 const downloadBlob = vi.hoisted(() => vi.fn());
@@ -33,7 +33,6 @@ type Reads =
   | 'streamSessionEvents'
   | 'listAgentKinds'
   | 'listConnections'
-  | 'getSandbox'
   | 'listAgentVersions'
   | 'listSessionDir'
   | 'getSessionFile'
@@ -56,7 +55,6 @@ beforeEach(() => {
     streamSessionEvents: vi.fn(() => Promise.resolve(openConnection())),
     listAgentKinds: vi.fn(() => Promise.resolve(kindListing())),
     listConnections: vi.fn(() => Promise.resolve(connectionListing())),
-    getSandbox: vi.fn(() => Promise.resolve(sandboxInfo())),
     listAgentVersions: vi.fn(() =>
       Promise.resolve([agentVersion(3), agentVersion(4, { active: true })]),
     ),
@@ -230,7 +228,6 @@ describe('the opening', () => {
     ['getSession', 'the record'],
     ['listAgentKinds', 'the kinds'],
     ['listConnections', 'the connections'],
-    ['getSandbox', 'the sandbox'],
     ['listAgentVersions', 'the versions'],
   ] as const)('says a failed re-read of %s on one line, the screen kept', async (read, what) => {
     await open();
@@ -625,7 +622,6 @@ describe('the reads', () => {
   const othersMade = () => [
     api.listAgentKinds.mock.calls.length,
     api.listConnections.mock.calls.length,
-    api.getSandbox.mock.calls.length,
     api.listAgentVersions.mock.calls.length,
   ];
   const EVENTS = [
@@ -642,10 +638,10 @@ describe('the reads', () => {
     await waitFor(() => {
       expect(api.getSession.mock.calls.length).toBeGreaterThan(1);
     });
-    expect(othersMade()).toEqual([1, 1, 1, 1]);
+    expect(othersMade()).toEqual([1, 1, 1]);
     refocusWindow();
     await settle();
-    expect(othersMade()).toEqual([2, 2, 2, 2]);
+    expect(othersMade()).toEqual([2, 2, 2]);
     expect(api.streamSessionEvents).toHaveBeenCalledTimes(1);
   });
 

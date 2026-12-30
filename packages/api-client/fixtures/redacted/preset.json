@@ -18,8 +18,10 @@
   "input_schema": null,
   "input_map": null,
   "output_map": null,
+  "state_binding": null,
   "conflicted": false,
   "conflicted_reason": null,
+  "displaced_from": null,
   "uses": [],
   "used_by": [],
   "fixed_kwargs": {

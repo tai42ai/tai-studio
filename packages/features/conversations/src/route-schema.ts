@@ -6,8 +6,8 @@
  *
  * The document's own constraints — the route-name slug, each door's delivery fields (an
  * `api` door's optional absolute-https `callback_url`; a `channel:<channel>` door's
- * `:`-free channel name and its non-blank `our_identity`), the reply-text bounds, the positive
- * turn rate and the overlap policy's bounds — are read from it, so the SDK validator
+ * `:`-free channel name and its account), the reply-text bounds, the bounds
+ * of the route's own settings and of the overlap policy — are read from it, so the SDK validator
  * refuses what the server refuses, in-form (`route-form-errors` shows those errors). The two discriminated unions keep an invalid
  * target-kind/door combination unauthorable:
  *   - `target` is discriminated on `target_kind`: every kind carries the start and reply
@@ -15,8 +15,8 @@
  *     programs (`cancel_expr`, `resume_expr`, `extras_expr`) belong to the `tool` variant
  *     alone.
  *   - `delivery` is discriminated on `door`: an `api` door carries an optional
- *     `callback_url` (blank is a poll-only route); a `channel` door carries `channel` +
- *     `our_identity`.
+ *     `callback_url` (blank is a poll-only route); a `channel` door carries `channel` and
+ *     its account: a `connection_id`, or an `our_identity` where the channel has no connector.
  *
  * Each jq field is the document's own property: a templated text (inline jq, or the id
  * of a stored template, plus its render kwargs) carrying the document's
@@ -49,6 +49,12 @@ import {
   OVERLAP_POLICY,
   TEMPLATED_TEXT,
 } from './route-document';
+import {
+  ownSettingsBody,
+  ownSettingsProperties,
+  type OwnSettingsValue,
+  ownSettingsValue,
+} from './route-own-settings';
 import {
   replyTextsBody,
   replyTextsProperty,
@@ -256,7 +262,7 @@ function deliveryRequired(required: readonly string[]): string[] {
 }
 
 /** The fields the `delivery` group holds; the rest of a variant is the route's own. */
-const DELIVERY_FIELDS = new Set(['door', 'callback_url', 'our_identity']);
+const DELIVERY_FIELDS = new Set(['door', 'callback_url', 'our_identity', 'connection_id']);
 
 /**
  * The channel name's constraints: the channel door's own pattern, read without its
@@ -285,6 +291,11 @@ function deliveryChannelVariant(): JsonSchema {
         ...documentConstraints(CHANNEL_VARIANT.properties.our_identity),
         title: 'Our identity',
         description: 'The medium address this route is texted at.',
+      },
+      connection_id: {
+        ...documentConstraints(CHANNEL_VARIANT.properties.connection_id),
+        title: 'Connection',
+        description: 'The connection of the account this route answers from.',
       },
     },
   };
@@ -353,16 +364,6 @@ function initialModeProperty(): JsonSchema {
   };
 }
 
-/** The `turns_per_hour_override` property — an optional per-route turn rate. */
-function turnsPerHourProperty(): JsonSchema {
-  return {
-    ...documentConstraints(API_VARIANT.properties.turns_per_hour_override),
-    title: 'Turns-per-hour override',
-    description:
-      "A positive per-hour turn rate for this route's per-address buckets, or blank for the global rate.",
-  };
-}
-
 /**
  * The route form's schema. `fixedRouteName` pins `route_name` to a read-only value
  * for the edit path (the name IS the route's identity and its URL key, so a rename
@@ -381,7 +382,7 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
       overlap: overlapProperty(),
       runs_as: runsAsProperty(),
       initial_mode: initialModeProperty(),
-      turns_per_hour_override: turnsPerHourProperty(),
+      ...ownSettingsProperties(),
       reply_texts: replyTextsProperty(),
     },
   };
@@ -391,7 +392,7 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
  * The part of the route form a `SchemaForm` renders: once a target kind is picked, its jq
  * fields (grouped under `target` as "Expressions": a tool's five, another kind's start and
  * reply, each with its kind's text), then the overlap
- * policy, the initial mode, the turn-rate override and the reply texts. The route name,
+ * policy, the initial mode, the route's own settings and the reply texts. The route name,
  * the target kind and name, the door and its delivery fields, and the execution key are
  * authored by the dialog's own fields; `routeFormSchema` stays the whole value's
  * validation schema.
@@ -412,7 +413,7 @@ export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): Js
         : {}),
       overlap: overlapProperty(),
       initial_mode: initialModeProperty(),
-      turns_per_hour_override: turnsPerHourProperty(),
+      ...ownSettingsProperties(),
       reply_texts: replyTextsProperty(),
     },
   };
@@ -422,12 +423,11 @@ export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): Js
 export type RouteTargetKind = ConversationRouteView['target_kind'];
 
 /** The form's (nested) value shape — the mirror image of {@link routeFormSchema}. */
-export interface RouteFormValue {
+export interface RouteFormValue extends OwnSettingsValue {
   route_name?: string;
   // Absent when access control is off: the route then runs as the deployment.
   runs_as?: string;
   initial_mode?: ConversationMode;
-  turns_per_hour_override?: number;
   reply_texts?: ReplyTextsValue;
   // The route locale the platform keys, not authored by this form; carried through an
   // edit so an upsert never drops one set elsewhere.
@@ -453,7 +453,9 @@ export interface RouteFormValue {
     door?: 'api' | 'channel';
     callback_url?: string;
     channel?: string;
+    // The address the route answers as: typed, or the account identity of `connection_id`.
     our_identity?: string;
+    connection_id?: string;
   };
 }
 
@@ -491,9 +493,7 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
       settle_seconds: route.overlap.settle_seconds,
     },
     ...(route.locale !== null ? { locale: route.locale } : {}),
-    ...(route.turns_per_hour_override !== null
-      ? { turns_per_hour_override: route.turns_per_hour_override }
-      : {}),
+    ...ownSettingsValue(route),
     ...(route.reply_texts !== null ? { reply_texts: replyTextsValue(route.reply_texts) } : {}),
     target: routeTargetValue(route),
     delivery: isChannelRoute(route)
@@ -501,6 +501,7 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
           door: 'channel',
           channel: doorChannel(route.door) ?? '',
           our_identity: route.our_identity,
+          ...(route.connection_id !== null ? { connection_id: route.connection_id } : {}),
         }
       : { door: 'api', callback_url: route.callback_url ?? '' },
   };
@@ -541,13 +542,13 @@ function scalarBodyFields(
   value: RouteFormValue,
 ): Pick<
   ConversationRouteCreate,
-  'route_name' | 'initial_mode' | 'runs_as' | 'turns_per_hour_override' | 'reply_texts' | 'locale'
+  'route_name' | 'initial_mode' | 'runs_as' | 'reply_texts' | 'locale' | keyof OwnSettingsValue
 > {
   return {
     route_name: value.route_name ?? '',
     initial_mode: value.initial_mode ?? 'agent',
     ...(value.runs_as !== undefined ? { runs_as: value.runs_as } : {}),
-    turns_per_hour_override: value.turns_per_hour_override ?? null,
+    ...ownSettingsBody(value),
     reply_texts: replyTextsBody(value.reply_texts ?? {}),
     // Carried through unchanged — the form does not author the locale, and the upsert
     // replaces the whole row, so echoing it back keeps one set elsewhere.
@@ -576,7 +577,8 @@ function overlapBodyFields(
  * errors are clear, so the required fields are present; the `??` fallbacks satisfy the
  * type checker for the unreachable unset case. The body is the door's variant of the
  * route-create union: an `api` route carries its callback URL (blank is a poll-only
- * route, sent as `null`) and a `channel` route its `channel:<channel>` door and identity.
+ * route, sent as `null`) and a `channel` route its `channel:<channel>` door and its account:
+ * the connection where the value names one, which gives the identity, else the identity.
  */
 export function formValueToBody(value: RouteFormValue): ConversationRouteCreate {
   const delivery = value.delivery ?? {};
@@ -589,7 +591,9 @@ export function formValueToBody(value: RouteFormValue): ConversationRouteCreate 
     const channelRoute: ChannelConversationRouteCreate = {
       ...shared,
       door: channelDoor(delivery.channel ?? ''),
-      our_identity: delivery.our_identity ?? '',
+      ...(delivery.connection_id !== undefined
+        ? { connection_id: delivery.connection_id }
+        : { our_identity: delivery.our_identity ?? '' }),
       callback_url: null,
     };
     return channelRoute;

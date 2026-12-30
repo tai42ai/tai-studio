@@ -340,7 +340,9 @@ export interface ReadbackWords {
 // @public
 export interface RecordEntryContext {
     readonly defaultField: ReactNode;
+    readonly duplicateKey: boolean;
     readonly keyName: string;
+    readonly mapPath: string;
     // (undocumented)
     readonly onChange: (value: unknown) => void;
     readonly path: string;
@@ -367,6 +369,7 @@ export type SchemaFormErrors = Readonly<Record<string, string>>;
 // @public (undocumented)
 export interface SchemaFormProps {
     readonly completionProvider?: CompletionProvider;
+    readonly emptyListWord?: string;
     // (undocumented)
     readonly errors?: SchemaFormErrors;
     readonly expressionField?: ExpressionFieldComponent;
@@ -410,8 +413,13 @@ export interface SecretRefFieldProps {
     readonly label?: string;
     readonly onChange: (value: SecretRef) => void;
     readonly pasteDisabledReason?: string;
-    readonly value: SecretRef | undefined;
+    readonly value: SecretRef | {
+        readonly source: 'plain';
+    } | undefined;
 }
+
+// @public
+export function settingsSchemaOf(served: unknown): JsonSchema | null;
 
 // @public
 export function slotValueText(value: string | number | boolean | null | undefined): string | undefined;
@@ -455,6 +463,7 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown, option
 // @public
 export interface ValidateOptions {
     readonly emptyIsMissing?: boolean;
+    readonly emptyListIsGiven?: boolean;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     readonly maxUploadBytes?: number;
 }

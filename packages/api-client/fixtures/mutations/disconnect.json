@@ -1,5 +1,5 @@
 {
   "connection_id": "conn_9f8e7d6c",
-  "upstream_revoke_outcome": "success",
-  "upstream_revoke_status": 200
+  "vendor_revocation": "revoked",
+  "vendor_status": 200
 }

@@ -71,7 +71,7 @@ describe('validateScheduleForm', () => {
     expect(v('0 2 * *').cronInvalid).toBe(true);
     expect(v('0 2 * * * * *').cronInvalid).toBe(true);
     expect(v('0 2 * * *').cronInvalid).toBe(false);
-    expect(v('30 0 2 * * *').cronInvalid).toBe(false);
+    expect(v('30 0 2 * * *').cronInvalid).toBe(true);
     expect(v('').cronInvalid).toBe(false);
     expect(v('').cronMissing).toBe(true);
     expect(
@@ -124,21 +124,18 @@ describe('splitCronExpression', () => {
     });
   });
 
-  it('drops the leading seconds field of a six-field expression', () => {
-    expect(splitCronExpression('30 0 9 * * 1')).toEqual({
-      ok: true,
-      fields: { minute: '0', hour: '9', day_of_month: '*', month_of_year: '*', day_of_week: '1' },
-    });
-  });
-
   it('refuses any other field count with the field message', () => {
     expect(splitCronExpression('0 9 * *')).toEqual({ ok: false, message: CRON_FIELDS_MESSAGE });
+    expect(splitCronExpression('*/10 * * * * *')).toEqual({
+      ok: false,
+      message: CRON_FIELDS_MESSAGE,
+    });
     expect(splitCronExpression('0 0 9 * * 1 2')).toEqual({
       ok: false,
       message: CRON_FIELDS_MESSAGE,
     });
     expect(CRON_FIELDS_MESSAGE).toBe(
-      'Use 5 fields (minute hour day-of-month month day-of-week), or 6 with a leading seconds field.',
+      'Use 5 fields (minute hour day-of-month month day-of-week). For a pace in seconds, choose Interval.',
     );
   });
 });

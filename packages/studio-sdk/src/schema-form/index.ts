@@ -70,6 +70,7 @@ export type { CompletionProvider, SchemaFormProps } from './SchemaForm';
 export { SchemaForm } from './SchemaForm';
 export type { SecretRef, SecretRefFieldProps } from './SecretRefField';
 export { SecretRefField } from './SecretRefField';
+export { settingsSchemaOf } from './settings-schema';
 export type {
   Discriminator,
   FieldWords,

@@ -6,10 +6,10 @@
  *  - both pages are BYTE-CONSTANT — no request data is reflected into the served
  *    html/js (the zero-reflection discipline);
  *  - the callback posts to the opener with targetOrigin = the app-origin LITERAL
- *    (never "*"), hands on the redirect's `iss` with the code, and refuses an opener
+ *    (never "*"), hands on the redirect's `iss` and its other parameters with the code, and refuses an opener
  *    that is not same-origin;
- *  - with no opener and no stashed return path, the callback forwards the result to
- *    the Connections screen;
+ *  - with no opener that awaits it and no stashed return path, the callback forwards the
+ *    result to the Connectors screen;
  *  - the standalone bridge's anchored allow-list REFUSES `eviltai42.ai` and
  *    `tai42.ai.evil.com` style targets;
  *  - the standalone bridge artifact is directory-self-contained (CI check).
@@ -82,7 +82,7 @@ test.describe('', { tag: needs() }, () => {
     expect(js).toContain('opener.location.origin');
   });
 
-  test('a same-origin opener receives the callback message; a direct open (no opener) is refused', async ({
+  test('a same-origin opener that awaits it receives the callback message; a direct open (no opener) is refused', async ({
     page,
   }) => {
     // Opener page (same origin as the callback).
@@ -92,6 +92,9 @@ test.describe('', { tag: needs() }, () => {
         const timer = setTimeout(() => {
           reject(new Error('no message received'));
         }, 5000);
+        window.addEventListener('tai:oauth:awaited', (event) => {
+          event.preventDefault();
+        });
         window.addEventListener(
           'message',
           (event: MessageEvent) => {
@@ -108,7 +111,7 @@ test.describe('', { tag: needs() }, () => {
           false,
         );
         window.open(
-          '/oauth-callback.html?code=abc123&state=xyz789&iss=https%3A%2F%2Flogin.example.com',
+          '/oauth-callback.html?code=abc123&state=xyz789&iss=https%3A%2F%2Flogin.example.com&session_state=s-1',
           'cb',
           'popup',
         );
@@ -118,6 +121,8 @@ test.describe('', { tag: needs() }, () => {
     expect(message.state).toBe('xyz789');
     // The redirect's issuer travels with the code for the platform to check.
     expect(message.iss).toBe('https://login.example.com');
+    // So does every parameter the redirect carried beside them.
+    expect(message.extras).toEqual({ session_state: 's-1' });
 
     // Direct open with no state (no opener, nothing to complete): the page must NOT throw
     // and must surface a plain status — it never posts a credential into the void.
@@ -127,11 +132,11 @@ test.describe('', { tag: needs() }, () => {
     await direct.close();
   });
 
-  test('a sign-in no page of the Studio awaits is forwarded to the Connections screen', async ({
+  test('a sign-in no page of the Studio awaits is forwarded to the Connectors screen', async ({
     page,
   }) => {
     // No opener and no stashed return path: a sign-in started outside the Studio. The
-    // callback forwards its result to the Connections screen, which completes it (behind
+    // callback forwards its result to the Connectors screen, which completes it (behind
     // the sign-in where this browser holds none). The completion is answered here: the code
     // and the state are invented.
     await serveWrite(page, 'POST', (path) => path === '/api/connections/oauth/complete', {
@@ -139,10 +144,10 @@ test.describe('', { tag: needs() }, () => {
       error: 'unknown sign-in',
     });
     await page.goto('/oauth-callback.html?code=abc&state=xyz');
-    await page.waitForURL((url) => url.pathname === '/connections' || url.pathname === '/login');
+    await page.waitForURL((url) => url.pathname === '/connectors' || url.pathname === '/login');
     const landed = new URL(page.url());
     const carried =
-      landed.pathname === '/connections'
+      landed.pathname === '/connectors'
         ? landed.search
         : decodeURIComponent(landed.searchParams.get('redirect') ?? '');
     expect(carried).toContain('tai_oauth_state=xyz');

@@ -1,4 +1,4 @@
-import type { ApiClient } from '@tai42/api-client';
+import type { ApiClient, PrincipalEnd } from '@tai42/api-client';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,6 +29,28 @@ const ROLES: RolesRead = stubQuery({
   data: [{ name: 'admin' }, { name: 'editor' }, { name: 'viewer' }],
 });
 
+/** An end with a choice due: the principal owns two presets, one of them used by another. */
+const END: PrincipalEnd = {
+  owns: [{ kind: 'presets', noun: 'presets', names: ['daily', 'weekly'] }],
+  used_by_others: [
+    {
+      kind: 'presets',
+      noun: 'preset',
+      name: 'daily',
+      holders: [
+        {
+          kind: 'hook',
+          name: 'nightly',
+          summary: 'hook nightly',
+          tag: 'hooks',
+          owned_kind: 'hooks',
+          locator: { name: 'nightly' },
+        },
+      ],
+    },
+  ],
+};
+
 const LAST_ADMIN = 'the last enabled admin principal cannot be demoted, disabled or deleted';
 
 function renderMenu(
@@ -39,9 +61,11 @@ function renderMenu(
   const api = {
     updatePrincipal: vi.fn().mockResolvedValue({}),
     deletePrincipal: vi.fn().mockResolvedValue({}),
+    getPrincipalEnd: vi.fn().mockResolvedValue({ owns: [], used_by_others: [] }),
     ...client,
   };
   const onLanded = vi.fn();
+  const onRefused = vi.fn();
   const onRolesNeeded = vi.fn();
   const lineEnds = { opened: vi.fn(), failed: vi.fn(), noted: vi.fn() };
   renderAsAdmin(
@@ -50,11 +74,12 @@ function renderMenu(
       roles={roles}
       onRolesNeeded={onRolesNeeded}
       onLanded={onLanded}
+      onRefused={onRefused}
       lineEnds={lineEnds}
     />,
     api,
   );
-  return { api, onLanded, onRolesNeeded, lineEnds };
+  return { api, onLanded, onRefused, onRolesNeeded, lineEnds };
 }
 
 async function choose(item: string, name = 'Robot'): Promise<void> {
@@ -147,12 +172,12 @@ describe('PrincipalActionMenu', () => {
     });
   });
 
-  it("reads the caller's own lines on the caller's own row", async () => {
+  it("reads the caller's own line on the caller's own row", async () => {
     renderMenu({}, { ...SUBJECT, isOwn: true });
-    await choose('Remove…');
+    await choose('Disable');
     expect(
-      within(screen.getByRole('dialog', { name: 'Remove Robot' })).getByText(
-        'This cannot be undone. Every API key of yours is revoked, open sessions stop, and personal connections are revoked.',
+      within(screen.getByRole('dialog', { name: 'Disable Robot' })).getByText(
+        'Open sessions stop, personal connections are revoked, and API keys stop authenticating until another administrator enables you again; your shared connections and team things stay yours.',
       ),
     ).toBeInTheDocument();
   });
@@ -175,20 +200,45 @@ describe('PrincipalActionMenu', () => {
     });
   });
 
-  it('removes the principal after asking once', async () => {
-    const { api, onLanded } = renderMenu();
+  it.each([
+    ['Keep them as mine', 'keep'],
+    ['Delete them — Everything that uses them fails from now on.', 'delete'],
+  ])('removes the principal once "%s" is picked, sending it', async (label, owned) => {
+    const user = userEvent.setup();
+    const { api, onLanded } = renderMenu({ getPrincipalEnd: vi.fn().mockResolvedValue(END) });
     await choose('Remove…');
-    const dialog = screen.getByRole('dialog', { name: 'Remove Robot' });
-    expect(
-      within(dialog).getByText(
-        'This cannot be undone. Every API key of Robot is revoked, open sessions stop, personal connections are revoked, and shared connections and team things pass to you.',
-      ),
-    ).toBeInTheDocument();
-    await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Remove' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove Robot?' }));
+    expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    expect(await dialog.findByText('Owns 2 presets')).toBeInTheDocument();
+    expect(api.getPrincipalEnd).toHaveBeenCalledWith('p-robot', expect.any(AbortSignal));
+    expect(dialog.getByText('preset daily — hook nightly')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await user.click(dialog.getByRole('radio', { name: label }));
+    await user.click(dialog.getByRole('button', { name: 'Remove' }));
     await waitFor(() => {
       expect(onLanded).toHaveBeenCalledWith(null);
     });
-    expect(api.deletePrincipal).toHaveBeenCalledWith('p-robot');
+    expect(api.deletePrincipal).toHaveBeenCalledExactlyOnceWith('p-robot', { owned });
+  });
+
+  it('removes a principal that owns nothing with no choice asked', async () => {
+    const { api } = renderMenu();
+    await choose('Remove…');
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove Robot?' }));
+    expect(await dialog.findByText('Owns nothing.')).toBeInTheDocument();
+    expect(dialog.queryByRole('radio')).toBeNull();
+    await userEvent.setup().click(dialog.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(api.deletePrincipal).toHaveBeenCalledWith('p-robot', { owned: null });
+    });
+  });
+
+  it("holds the removal while what the principal owns cannot be read, showing the read's error", async () => {
+    renderMenu({ getPrincipalEnd: vi.fn().mockRejectedValue(new Error('bad gateway')) });
+    await choose('Remove…');
+    const dialog = within(screen.getByRole('dialog', { name: 'Remove Robot?' }));
+    expect(await dialog.findByText('bad gateway')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
   });
 
   it('changes the role from the roles listing, asking for it while the dialog is open', async () => {
@@ -205,6 +255,48 @@ describe('PrincipalActionMenu', () => {
       expect(api.updatePrincipal).toHaveBeenCalledWith('p-robot', { role: 'editor' });
     });
     expect(onRolesNeeded).toHaveBeenLastCalledWith(false);
+  });
+
+  it('saves the role shown before after a change that answered an error', async () => {
+    const updatePrincipal = vi
+      .fn()
+      .mockRejectedValueOnce(refusal('the answer was lost', 502))
+      .mockResolvedValue({});
+    const { onLanded, onRefused } = renderMenu({ updatePrincipal });
+    await choose('Change role…');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Role' }));
+    await user.click(screen.getByRole('option', { name: 'admin' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('the answer was lost')).toBeInTheDocument();
+    expect(onRefused).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('combobox', { name: 'Role' }));
+    await user.click(screen.getByRole('option', { name: 'viewer' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(onLanded).toHaveBeenCalledWith(null);
+    });
+    expect(updatePrincipal).toHaveBeenLastCalledWith('p-robot', { role: 'viewer' });
+    expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the name shown before after a rename that answered an error', async () => {
+    const updatePrincipal = vi
+      .fn()
+      .mockRejectedValueOnce(refusal('the answer was lost', 502))
+      .mockResolvedValue({});
+    renderMenu({ updatePrincipal });
+    await choose('Rename…');
+    const user = userEvent.setup();
+    const name = screen.getByRole('textbox', { name: 'Display name' });
+    await user.type(name, ' two{Enter}');
+    expect(await screen.findByText('the answer was lost')).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'Robot{Enter}');
+    await waitFor(() => {
+      expect(updatePrincipal).toHaveBeenLastCalledWith('p-robot', { display_name: 'Robot' });
+    });
   });
 
   it('shows "Loading roles…" while the roles listing is first read', async () => {
@@ -242,7 +334,7 @@ describe('PrincipalActionMenu', () => {
 
   it("closes on an act that landed with its completion owed and hands back the server's text", async () => {
     const text = 'the principal was disabled; its enforcement was not refreshed';
-    const { onLanded } = renderMenu({
+    const { onLanded, onRefused } = renderMenu({
       updatePrincipal: vi.fn().mockRejectedValue(completionOwed(text)),
     });
     await choose('Disable');
@@ -254,6 +346,7 @@ describe('PrincipalActionMenu', () => {
     await waitFor(() => {
       expect(onLanded).toHaveBeenCalledWith(text);
     });
+    expect(onRefused).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Disable Robot' })).toBeNull();
   });
 
@@ -312,7 +405,15 @@ describe('PrincipalActionMenu', () => {
     ],
     ['Disable', 'Disable', false, () => Promise.resolve(), 'disable Robot'],
     ['Enable', 'Enable', true, () => Promise.resolve(), 'enable Robot'],
-    ['Remove…', 'Remove', false, () => Promise.resolve(), 'remove Robot'],
+    [
+      'Remove…',
+      'Remove',
+      false,
+      async () => {
+        await screen.findByText('Owns nothing.');
+      },
+      'remove Robot',
+    ],
   ];
 
   it.each(ACTS)(

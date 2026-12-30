@@ -3,7 +3,7 @@
  * would leave open records uncovered it lists them from the refusal's payload, takes the
  * template's close input and retries with it.
  */
-import { ApiError, type StateAttachment, type StateTemplateListItem } from '@tai42/api-client';
+import { ApiError, type StateAttachmentRow } from '@tai42/api-client';
 import { pressHeld } from '@tai42/test-support';
 import { useQuery } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -38,60 +38,53 @@ function orphanRefusal(...orphans: readonly object[]): ApiError {
   return new ApiError(REFUSAL_MESSAGE, 422, undefined, undefined, { reconcile: true, orphans });
 }
 
-function template(over: Record<string, unknown> = {}): StateTemplateListItem {
+/** The attachment as its read answers it, `attached` over what it carries of its template. */
+function row(attached: Record<string, unknown> = {}): StateAttachmentRow {
   return {
-    kind: 'state-template',
-    name: 'notes',
-    description: 'A notes fragment',
-    parameters: {},
-    schema: { type: 'object' },
-    regimes: [],
-    declarations: {
-      schema: { type: 'object', properties: { tag: { type: 'string', title: 'Tag' } } },
-    },
-    reconcile: { orphans: { content: '.' }, close: { content: '.' } },
-    trace: {},
-    attached_to: 1,
-    shipped_default: false,
-    ...over,
-  } as unknown as StateTemplateListItem;
-}
-
-function withCloseInput(schema: object): StateTemplateListItem {
-  return template({
-    reconcile: { orphans: { content: '.' }, close: { content: '.' }, input: { schema } },
-  });
-}
-
-/** The dialog over a landed catalog read, as the Templates tab hands it. */
-function DialogOverCatalog({
-  of,
-  ...props
-}: Omit<ComponentProps<typeof EditDeclarationsDialog>, 'catalog'> & {
-  readonly of: StateTemplateListItem;
-}): ReactNode {
-  const catalog = useQuery({
-    queryKey: ['catalog'],
-    queryFn: () => [of],
-    initialData: [of],
-    staleTime: Infinity,
-  });
-  return <EditDeclarationsDialog {...props} catalog={catalog} />;
-}
-
-function openDialog(patchStateAttachment: StubApiClient['patchStateAttachment'], of = template()) {
-  const onSaved = vi.fn();
-  const attachment = {
+    state: 'profile',
     template: 'notes',
     path: ['notes'],
     parameters: {},
     declarations: { tag: 'a' },
-  } as unknown as StateAttachment;
+    attached: {
+      owner: 'u-test',
+      enabled: true,
+      description: 'A notes fragment',
+      reads: 'programs',
+      programs: [],
+      declarations_schema: {
+        type: 'object',
+        properties: { tag: { type: 'string', title: 'Tag' } },
+      },
+      close_input_schema: null,
+      ...attached,
+    },
+  };
+}
+
+function withCloseInput(schema: Record<string, unknown>): StateAttachmentRow {
+  return row({ close_input_schema: schema });
+}
+
+/** The dialog over a landed attachments read, as the Templates tab hands it. */
+function DialogOverRead(
+  props: Omit<ComponentProps<typeof EditDeclarationsDialog>, 'attachments'>,
+): ReactNode {
+  const attachments = useQuery({
+    queryKey: ['attachments'],
+    queryFn: () => [props.attachment],
+    initialData: [props.attachment],
+    staleTime: Infinity,
+  });
+  return <EditDeclarationsDialog {...props} attachments={attachments} />;
+}
+
+function openDialog(patchStateAttachment: StubApiClient['patchStateAttachment'], of = row()) {
+  const onSaved = vi.fn();
   renderWithFullAccess(
-    <DialogOverCatalog
+    <DialogOverRead
       stateName="profile"
-      attachment={attachment}
-      of={of}
+      attachment={of}
       onClose={vi.fn()}
       onAttempt={vi.fn()}
       onFailed={vi.fn()}
@@ -351,12 +344,10 @@ describe('EditDeclarationsDialog', () => {
     );
     openDialog(
       patch,
-      template({
-        declarations: {
-          schema: {
-            type: 'object',
-            properties: { file: { type: 'string', format: 'data-url' } },
-          },
+      row({
+        declarations_schema: {
+          type: 'object',
+          properties: { file: { type: 'string', format: 'data-url' } },
         },
       }),
     );

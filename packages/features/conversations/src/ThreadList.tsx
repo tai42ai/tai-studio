@@ -132,7 +132,7 @@ export function ThreadList({
       <h2 className="tai-section-title" tabIndex={-1} ref={headingRef}>
         {route}
       </h2>
-      {pager.truncated ? <TruncatedNotice noun="threads" /> : null}
+      {pager.truncated ? <TruncatedNotice noun="threads" examined={pager.examined} /> : null}
       {canReset ? (
         <BulkThreadReset
           route={route}
@@ -151,6 +151,8 @@ export function ThreadList({
         onRetry={() => void query.refetch()}
         items={pager.items}
         filtered={filtered}
+        examined={pager.examined}
+        truncated={pager.truncated}
         hasMore={pager.hasMore}
         loadingMore={pager.loadingMore}
         pageFailed={pager.pageFailed}

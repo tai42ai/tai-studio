@@ -9,7 +9,6 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  mcpStatusKey,
   ScrollRegion,
   Skeleton,
   Table,
@@ -18,11 +17,9 @@ import {
   TH,
   THead,
   TR,
-  useApi,
   useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import {
@@ -33,6 +30,7 @@ import {
   type ReloadVerdicts,
   useServerReload,
 } from './mcp-server-reloads';
+import { useMcpStatus } from './mcp-status-refresh';
 
 /** One bound server's row: its title and its tool count. */
 interface ServerRow {
@@ -117,12 +115,8 @@ function ServerStatusTable({
 }
 
 export function McpStatusSection({ verdicts }: { readonly verdicts: ReloadVerdicts }): ReactNode {
-  const api = useApi();
   const canSaveConfig = useCanWrite(apiRoutes.post_api_mcp_config.path, 'POST');
-  const query = useQuery({
-    queryKey: mcpStatusKey,
-    queryFn: ({ signal }) => api.getMcpStatus(signal),
-  });
+  const query = useMcpStatus();
 
   useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;

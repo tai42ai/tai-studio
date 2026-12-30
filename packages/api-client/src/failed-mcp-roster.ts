@@ -6,19 +6,21 @@ import { isMcpStarting } from './mcp-failure';
 import type { FleetResult } from './schemas';
 
 /** One MCP server skipped by the viability check — its title, a coarse status, and the
- *  credential-free detail the platform records when present: `category` (`preset_store`
- *  when the preset store could not be read, `auth` for a 401/403, `unreachable` for a
- *  transport error or a start that outran the start budget, `starting` for a start still
- *  in progress — not a failure, read through `isMcpStarting` — and `error` otherwise), the
- *  redacted `message`, and the `http_status` the failure carried (`null` for a pure
- *  transport failure). The three detail fields are absent when the reporting server
- *  omitted them. */
+ *  credential-free detail the platform records when present: `category` (`auth` for a
+ *  401/403, `unreachable` for a transport error or a start that outran the start budget,
+ *  `starting` for a start still in progress — not a failure, read through `isMcpStarting` —
+ *  and `error` otherwise), the redacted `message`, and the `http_status` the failure
+ *  carried (`null` for a pure transport failure). The three detail fields are absent when
+ *  the reporting server omitted them. `display_name` and `owner_display_name` are a custom
+ *  connector's and its owner's, absent on any other server. */
 export interface FailedMcpEntry {
   readonly title: string;
   readonly status: string;
   readonly category?: string;
   readonly message?: string;
   readonly http_status?: number | null;
+  readonly display_name?: string;
+  readonly owner_display_name?: string;
 }
 
 /** One worker's failed-list entry as a roster row, or `null` when it is not an object with a
@@ -27,7 +29,7 @@ export interface FailedMcpEntry {
 function failedMcpEntryOf(entry: unknown): FailedMcpEntry | null {
   if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
   const record = entry as Record<string, unknown>;
-  const { title, status, category, message } = record;
+  const { title, status, category, message, display_name, owner_display_name } = record;
   if (typeof title !== 'string' || title === '') return null;
   return {
     title,
@@ -37,6 +39,8 @@ function failedMcpEntryOf(entry: unknown): FailedMcpEntry | null {
     ...(typeof record.http_status === 'number' || record.http_status === null
       ? { http_status: record.http_status }
       : {}),
+    ...(typeof display_name === 'string' ? { display_name } : {}),
+    ...(typeof owner_display_name === 'string' ? { owner_display_name } : {}),
   };
 }
 

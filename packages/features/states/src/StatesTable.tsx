@@ -3,6 +3,7 @@ import type { StateListItem } from '@tai42/api-client';
 import { ScrollRegion, Table, TBody, TH, THead, TR } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { OwnershipHeaders } from './OwnershipCells';
 import { StateRow } from './StateRow';
 
 export interface StatesTableProps {
@@ -19,6 +20,7 @@ export function StatesTable({ states, selected, compact }: StatesTableProps): Re
           <TR>
             <TH>Name</TH>
             <TH>Subject kinds</TH>
+            <OwnershipHeaders />
             {compact ? null : (
               <>
                 <TH>Records</TH>

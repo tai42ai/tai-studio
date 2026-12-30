@@ -18,8 +18,13 @@ describe('env markers', () => {
     });
   });
 
+  it('reads and writes an empty default, apart from none', () => {
+    expect(parseEnvMarker('!ENV ${REGION:}')).toEqual({ key: 'REGION', default: '' });
+    expect(formatEnvMarker('REGION', '')).toBe('!ENV ${REGION:}');
+    expect([...collectEnvRefs({ a: '!ENV ${A:}-${B}' })]).toEqual(['A', 'B']);
+  });
+
   it.each([
-    ['X', ''],
     ['X', 'a}b'],
     ['A:B', undefined],
     ['A{B', undefined],

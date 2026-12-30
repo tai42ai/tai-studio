@@ -62,6 +62,31 @@ describe('ActionMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('reaches a refused item by the keys, says why, and takes no press on it', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <ActionMenu
+        label="Actions for Acme"
+        items={[
+          { id: 'edit', label: 'Edit', onSelect: vi.fn() },
+          { id: 'share', label: 'Share', onSelect, refusal: 'not with a key' },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Actions for Acme' }));
+    await user.keyboard('{ArrowDown}');
+    const item = screen.getByRole('menuitem', { name: 'Share' });
+    expect(item).toHaveFocus();
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription(/^not with a key/);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('not with a key');
+    await user.keyboard('{Enter}');
+    await user.click(item);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
   it('closes on Tab back to the trigger', async () => {
     const user = userEvent.setup();
     render(<input aria-label="Name" />);

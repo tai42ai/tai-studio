@@ -202,24 +202,30 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await expect(people.getByText('editor')).toBeVisible();
     });
 
-    test('Remove… asks once with its line, and the row is gone', async ({ page }) => {
+    test('Remove… asks what becomes of what it owns, sends the choice, and the row is gone', async ({
+      page,
+    }) => {
       const directory: Directory = { members: [MEMBER, heldRow('Ada')] };
+      await stubRead(page, `${PRINCIPAL}/end`, {
+        data: {
+          owns: [{ kind: 'presets', noun: 'presets', names: ['daily'] }],
+          used_by_others: [],
+        },
+      });
       await serveWrite(page, 'DELETE', (path) => path === PRINCIPAL, {
         data: { user_id: 'p-ada', deleted: true },
       });
       const people = await openMembers(page, directory);
       await chooseAct(page, 'Ada', 'Remove…');
-      const dialog = page.getByRole('dialog', { name: 'Remove Ada' });
-      await expect(
-        dialog.getByText(
-          'This cannot be undone. Every API key of Ada is revoked, open sessions stop, personal connections are revoked, and shared connections and team things pass to you.',
-        ),
-      ).toBeVisible();
+      const dialog = page.getByRole('dialog', { name: 'Remove Ada?' });
+      await expect(dialog.getByText('Owns 1 presets')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+      await dialog.getByRole('radio', { name: 'Keep them as mine' }).check();
       const sent = nextRequest(page, 'DELETE', (path) => path === PRINCIPAL);
       directory.members = [MEMBER];
       await dialog.getByRole('button', { name: 'Remove' }).click();
 
-      await sent;
+      expect(bodyOf(await sent)).toEqual({ owned: 'keep' });
       // The open dialog hides the table from role queries, so its other row is read first.
       await expect(people.getByRole('row', { name: /member@example\.com/ })).toBeVisible();
       await expect(people.getByRole('rowheader', { name: 'Ada' })).toHaveCount(0);

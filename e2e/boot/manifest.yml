@@ -66,9 +66,10 @@ routers_modules:
   # The media door (`POST /api/media`): a file sent with a session's input. The bytes go
   # to the storage provider; this boot loads none, so an upload answers 503.
   - tai42_skeleton.routers.media
-  # The sandbox's identity and policy (`GET /api/sandbox`): a session's network row
-  # reads the deployment's ceiling from it.
+  # The sandbox's identity and policy (`GET /api/sandbox`).
   - tai42_skeleton.routers.sandbox
+  # The sandbox's named profiles (`/api/sandbox/profiles*`) with their share acts.
+  - tai42_skeleton.routers.sandbox_profiles
   - tai42_skeleton.routers.tools
   # The tool-metadata overlay (`/api/tool-meta`). The tools page GETs this on mount
   # to merge each tool's display name / folder / user tags / visibility over the
@@ -108,6 +109,11 @@ routers_modules:
   - tai42_skeleton.routers.templates
   - tai42_skeleton.routers.manifest
   - tai42_skeleton.routers.connections
+  # The connectors in the caller's reach (`/api/connectors*`): the Connectors page, and the
+  # Manifest page's connector servers, read them.
+  - tai42_skeleton.routers.connectors
+  # The variables (`/api/variables*`) with their share acts.
+  - tai42_skeleton.routers.variables
   # The door registry (`/api/doors`): the nav's Doors group and the Doors page read it.
   - tai42_skeleton.routers.doors
   - tai42_skeleton.routers.hooks
@@ -142,6 +148,10 @@ routers_modules:
   # the reserved `/api/auth` namespace, so the control-plane gate admin-gates them
   # with no per-deployment route row.
   - tai42_skeleton.routers.principals
+  # What a person owns (`/api/ownership/*`): the caller's own things, and an administrator's
+  # view of another person's with its transfer, disable and enable. The Members page's
+  # "Team things…" dialog reads and acts through them.
+  - tai42_skeleton.routers.ownership
   # The pluggable-kind status table (`GET /api/system/kinds`). The System page's
   # "Plugin kinds" card GETs this on mount; without the router that fetch 404s and
   # the card renders a permanent error next to the working health/metrics/fleet
@@ -242,10 +252,10 @@ tools:
   - title: ask-user
     module: tai42_skeleton.tools.builtin.interactions
 
-# --- Curated built-in tools -------------------------------------------------
-# The tools the authoring surfaces offer; it rides the preserved manifest view
-# the Manifest screen renders as a JSON tree, so a populated list is what gives
-# that screen a non-empty tree to exercise.
+# --- user_tools --------------------------------------------------------------
+# A list the server keeps and shows, and which keeps no tool from anyone: every tool
+# stays offered whatever it names. The Manifest screen renders it in its JSON tree, so a
+# populated list gives that screen a non-empty tree to exercise.
 user_tools:
   - parking_ask
   - parking_ask_resume

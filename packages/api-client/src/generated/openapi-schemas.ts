@@ -37,9 +37,6 @@ export type StateAttach = served.StateAttach;
 export const stateBinding = served.stateBinding;
 export type StateBinding = served.StateBinding;
 
-export const stateDeclaration = served.stateDeclaration;
-export type StateDeclaration = served.StateDeclaration;
-
 export const stateInjection = served.stateInjection;
 export type StateInjection = served.StateInjection;
 
@@ -76,16 +73,16 @@ export type PreparedEnvironmentPackages = z.infer<typeof preparedEnvironmentPack
 export const templateEnvironment = z.object({ "image": z.string().nullable().default(null), "packages": preparedEnvironmentPackages.nullable().default(null) }).strict();
 export type TemplateEnvironment = z.infer<typeof templateEnvironment>;
 
-export const agentTemplateBodyInput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderInput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export const agentTemplateBodyInput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderInput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "retention_seconds": z.number().int().gt(0).nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
 export type AgentTemplateBodyInput = z.infer<typeof agentTemplateBodyInput>;
 
 export const storedFolderOutput = z.object({ "files": z.array(z.string()).nullable().default(null), "item": z.string().min(1).nullable().default(null), "name": z.string(), "source": z.string().min(1).nullable().default(null), "version": z.string().nullable().default(null) }).strict();
 export type StoredFolderOutput = z.infer<typeof storedFolderOutput>;
 
-export const agentTemplateBodyOutput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderOutput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export const agentTemplateBodyOutput = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderOutput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "retention_seconds": z.number().int().gt(0).nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
 export type AgentTemplateBodyOutput = z.infer<typeof agentTemplateBodyOutput>;
 
-export const agentTemplateCreate = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderInput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
+export const agentTemplateCreate = z.object({ "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderInput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "retention_seconds": z.number().int().gt(0).nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "skills": z.array(storedFolderInput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null) }).strict();
 export type AgentTemplateCreate = z.infer<typeof agentTemplateCreate>;
 
 export const agentTemplateDefaults = z.object({ "instructions": z.string(), "tools": z.union([z.array(z.string()), z.literal("all-readable")]) });
@@ -121,7 +118,7 @@ export type AgentTemplateVersionList = z.infer<typeof agentTemplateVersionList>;
 export const agentTemplateVersionTags = z.object({ "name": z.string(), "tags": z.array(z.string()), "version": z.number().int() });
 export type AgentTemplateVersionTags = z.infer<typeof agentTemplateVersionTags>;
 
-export const agentTemplateView = z.object({ "enabled": z.boolean(), "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderOutput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "owner": z.string(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().nullable().default(null), "version": z.number().int(), "visibility": z.enum(["private","shared"]) }).strict();
+export const agentTemplateView = z.object({ "enabled": z.boolean(), "environment": templateEnvironment.optional(), "instructions": z.string(), "keep_running": z.boolean().default(false), "kind": z.string().min(1), "kind_folders": z.array(storedFolderOutput).default([]), "kind_settings": z.record(z.string(), z.unknown()).default({}), "name": z.string(), "owner": z.string(), "retention_seconds": z.number().int().gt(0).nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "skills": z.array(storedFolderOutput).default([]), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().nullable().default(null), "version": z.number().int(), "visibility": z.enum(["private","shared"]) }).strict();
 export type AgentTemplateView = z.infer<typeof agentTemplateView>;
 
 export const agentsConfig = z.object({ "exclude": z.array(z.string()).default([]), "include": z.array(z.string()).default([]), "module": z.string(), "title": z.string() }).strict();
@@ -199,7 +196,7 @@ export type StatusWording = z.infer<typeof statusWording>;
 export const wording = z.object({ "answer": answerWording.nullable().default(null), "answer_page": answerPageWording.nullable().default(null), "choice": choiceWording.nullable().default(null), "form": formWording.nullable().default(null), "lines": lineWording.nullable().default(null), "status": statusWording.nullable().default(null) }).strict();
 export type Wording = z.infer<typeof wording>;
 
-export const answerPart = z.object({ "data": formData.nullable().default(null), "footer": z.string().nullable().default(null), "form_tag": z.string().nullable().default(null), "header": mediaItem.nullable().default(null), "location": locationElement.nullable().default(null), "media": z.array(mediaItem).nullable().default(null), "message": z.string().default(""), "options": z.array(z.discriminatedUnion("kind", [replyOption, linkOption])).nullable().default(null), "pages": z.array(formPage).nullable().default(null), "schema": z.record(z.string(), z.unknown()).nullable().default(null), "sections": z.array(optionSection).nullable().default(null), "template": channelTemplate.nullable().default(null), "time_zone": z.string().nullable().default(null), "wording": wording.nullable().default(null) }).strict();
+export const answerPart = z.object({ "data": formData.nullable().default(null), "delivery_text": z.string().nullable().default(null), "footer": z.string().nullable().default(null), "form_tag": z.string().nullable().default(null), "header": mediaItem.nullable().default(null), "location": locationElement.nullable().default(null), "media": z.array(mediaItem).nullable().default(null), "message": z.string().default(""), "options": z.array(z.discriminatedUnion("kind", [replyOption, linkOption])).nullable().default(null), "pages": z.array(formPage).nullable().default(null), "schema": z.record(z.string(), z.unknown()).nullable().default(null), "sections": z.array(optionSection).nullable().default(null), "template": channelTemplate.nullable().default(null), "time_zone": z.string().nullable().default(null), "wording": wording.nullable().default(null) }).strict();
 export type AnswerPart = z.infer<typeof answerPart>;
 
 export const overlapPolicy = z.object({ "deliver": z.enum(["one","all"]).default("one"), "running": z.enum(["continue","cancel"]).default("continue"), "settle_seconds": z.number().int().gte(0).lte(30).default(0) });
@@ -208,13 +205,16 @@ export type OverlapPolicy = z.infer<typeof overlapPolicy>;
 export const localizedReplyText = z.record(z.string(), z.string().regex(new RegExp("\\S")).min(1).max(2000));
 export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
 
-export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
+export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_code_own_conversation": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
-export const apiConversationRouteCreate = z.object({ "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
+export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRouteCreate = z.infer<typeof apiConversationRouteCreate>;
 
-export const apiConversationRouteView = z.object({ "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const routeConnectionView = z.object({ "account_identity": z.string(), "connection_id": z.string(), "refusal": z.string().nullable().default(null) });
+export type RouteConnectionView = z.infer<typeof routeConnectionView>;
+
+export const apiConversationRouteView = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection": routeConnectionView.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRouteView = z.infer<typeof apiConversationRouteView>;
 
 export const apiKeyCreate = z.object({ "condition": templatedText.nullable().default(null), "description": z.string().min(1), "owner_user_id": z.string().nullable().default(null), "policy_data": z.record(z.string(), z.unknown()).nullable().default(null), "scopes": z.array(z.string()), "user_id": z.string().min(1) });
@@ -286,8 +286,17 @@ export type StateMigration = z.infer<typeof stateMigration>;
 export const attachBody = z.object({ "declarations": z.record(z.string(), z.unknown()).default({}), "migration": stateMigration.nullable().default(null), "options": z.record(z.string(), z.unknown()).default({}), "parameters": z.record(z.string(), z.unknown()).default({}), "path": z.array(z.string()).default([]) }).strict();
 export type AttachBody = z.infer<typeof attachBody>;
 
+export const attachCheck = z.object({ "admitted": z.literal(true), "state": z.string(), "template": z.string() });
+export type AttachCheck = z.infer<typeof attachCheck>;
+
 export const attachUpdateAck = z.object({ "state": z.string(), "template": z.string(), "updated": z.boolean() });
 export type AttachUpdateAck = z.infer<typeof attachUpdateAck>;
+
+export const attachedProgram = z.object({ "description": z.string(), "name": z.string(), "params": z.array(z.string()), "purpose": z.enum(["input","update"]), "writes": z.array(z.array(z.string().min(1))) }).strict();
+export type AttachedProgram = z.infer<typeof attachedProgram>;
+
+export const attachedTemplate = z.object({ "close_input_schema": z.record(z.string(), z.unknown()).nullable(), "declarations_schema": z.record(z.string(), z.unknown()).nullable(), "description": z.string(), "enabled": z.boolean(), "owner": z.string(), "programs": z.array(attachedProgram), "reads": z.enum(["programs","free"]) }).strict();
+export type AttachedTemplate = z.infer<typeof attachedTemplate>;
 
 export const imageUrl = z.object({ "url": z.string() }).strict();
 export type ImageUrl = z.infer<typeof imageUrl>;
@@ -328,13 +337,13 @@ export type ButtonMethod = z.infer<typeof buttonMethod>;
 export const cacheClearResult = z.object({ "cleared": z.boolean(), "fanout": fanoutSummary });
 export type CacheClearResult = z.infer<typeof cacheClearResult>;
 
-export const channelConversationRouteCreate = z.object({ "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null) }).strict();
+export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteCreate = z.infer<typeof channelConversationRouteCreate>;
 
-export const channelConversationRouteView = z.object({ "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owner": z.string().min(1), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const channelConversationRouteView = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection": routeConnectionView.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteView = z.infer<typeof channelConversationRouteView>;
 
-export const channelEntry = z.object({ "identity_hint": z.string().nullable(), "name": z.string() });
+export const channelEntry = z.object({ "connector_id": z.string().nullable(), "identity_hint": z.string().nullable(), "name": z.string() });
 export type ChannelEntry = z.infer<typeof channelEntry>;
 
 export const channelListing = z.object({ "channels": z.array(channelEntry) });
@@ -370,47 +379,146 @@ export type ConditionCheckResult = z.infer<typeof conditionCheckResult>;
 export const conditionValidation = z.object({ "condition": templatedText.nullable().default(null), "sample_context": z.record(z.string(), z.unknown()).nullable().default(null) });
 export type ConditionValidation = z.infer<typeof conditionValidation>;
 
-export const configFieldSpec = z.object({ "key": z.string(), "label": z.string().min(1), "required": z.boolean().default(true), "secret": z.boolean().default(false), "target": z.enum(["env","header"]) }).strict();
-export type ConfigFieldSpec = z.infer<typeof configFieldSpec>;
-
 export const configModeView = z.object({ "config_mode": z.string() });
 export type ConfigModeView = z.infer<typeof configModeView>;
 
-export const connectionFlowView = z.object({ "account_identity": z.string().nullable().default(null), "ask_closed": z.string().nullable().default(null), "ask_held": z.string().nullable().default(null), "connection_id": z.string(), "connector_id": z.string(), "created_at": z.string().datetime({ offset: true }), "enabled_sub_services": z.array(z.string()), "granted_scopes": z.array(z.string()), "holds_slot": z.boolean().nullable(), "kind": z.enum(["oauth","form"]), "owner": z.string(), "scopes_wanted": z.array(z.string()).default([]), "state": z.enum(["connected","expired","revoked","error"]), "state_text": z.string().nullable().default(null), "unreachable_sub_services": z.array(z.string()).default([]), "vendor_revocation": z.enum(["revoked","skipped","failed"]).nullable().default(null), "visibility": z.enum(["private","shared"]), "way": z.string() });
+export const confirmAskRequest = z.object({ "ask": z.string() }).strict();
+export type ConfirmAskRequest = z.infer<typeof confirmAskRequest>;
+
+export const connectableSourceView = z.object({ "kind": z.literal("custom").default("custom"), "owner_display_name": z.string() });
+export type ConnectableSourceView = z.infer<typeof connectableSourceView>;
+
+export const connectableSubServiceView = z.object({ "description": z.string(), "display_name": z.string(), "id": z.string(), "scopes": z.array(z.string()), "title": z.string() });
+export type ConnectableSubServiceView = z.infer<typeof connectableSubServiceView>;
+
+export const connectorLines = z.object({ "about": z.string().nullable().default(null), "connect": z.string().nullable().default(null) }).strict();
+export type ConnectorLines = z.infer<typeof connectorLines>;
+
+export const connectorNoun = z.object({ "many": z.string().min(1), "one": z.string().min(1) }).strict();
+export type ConnectorNoun = z.infer<typeof connectorNoun>;
+
+export const wayFieldView = z.object({ "key": z.string(), "label": z.string(), "name": z.string(), "prefix": z.string(), "required": z.boolean(), "secret": z.boolean() });
+export type WayFieldView = z.infer<typeof wayFieldView>;
+
+export const connectorWayView = z.object({ "automatic_client": z.enum(["document","dynamic","none"]).nullable(), "fields": z.array(wayFieldView), "id": z.string(), "issuer": z.string().nullable(), "kind": z.enum(["oauth","form","none","external"]), "label": z.string() });
+export type ConnectorWayView = z.infer<typeof connectorWayView>;
+
+export const connectableConnectorView = z.object({ "cardinality": z.enum(["one","many"]), "category": z.string(), "client_credentials": z.enum(["set","not set"]).nullable(), "connectable": z.literal(true).default(true), "description": z.string(), "display_name": z.string(), "icon_url": z.string().nullable(), "id": z.string(), "lines": connectorLines, "listing": z.enum(["connect","write"]), "name": z.string(), "noun": connectorNoun, "source": connectableSourceView, "sub_services": z.array(connectableSubServiceView), "ways": z.array(connectorWayView) });
+export type ConnectableConnectorView = z.infer<typeof connectableConnectorView>;
+
+export const connectionGrant = z.object({ "client_id": z.string().nullable().default(null), "issuer": z.string(), "resource": z.string().nullable().default(null) });
+export type ConnectionGrant = z.infer<typeof connectionGrant>;
+
+export const connectionFlowView = z.object({ "access_token_expires_at": z.string().datetime({ offset: true }).nullable().default(null), "account_identity": z.string().nullable().default(null), "ask": z.string().nullable().default(null), "ask_closed": z.string().nullable().default(null), "ask_confirm": z.string().nullable().default(null), "ask_held": z.string().nullable().default(null), "connection_id": z.string(), "connector_display_name": z.string(), "connector_id": z.string(), "created_at": z.string().datetime({ offset: true }), "credential_written_at": z.string().datetime({ offset: true }), "details": z.record(z.string(), z.string()).default({}), "enabled_sub_services": z.array(z.string()), "grant": connectionGrant.nullable().default(null), "granted_scopes": z.array(z.string()), "holds_slot": z.boolean().nullable(), "kind": z.enum(["oauth","form","none","external"]), "owner": z.string(), "owner_display_name": z.string(), "scopes_wanted": z.array(z.string()).default([]), "settings": z.record(z.string(), z.unknown()).default({}), "shared_with": z.literal("*").nullable().default(null), "state": z.enum(["connected","expired","revoked","error"]), "state_text": z.string().nullable().default(null), "unavailable": z.string().nullable(), "unreachable_sub_services": z.array(z.string()).default([]), "values": z.record(z.string(), z.string()).nullable().default(null), "vendor_revocation": z.enum(["revoked","skipped","failed"]).nullable().default(null), "visibility": z.enum(["private","shared"]), "way": z.string() });
 export type ConnectionFlowView = z.infer<typeof connectionFlowView>;
 
-export const connectionView = z.object({ "account_identity": z.string().nullable().default(null), "connection_id": z.string(), "connector_id": z.string(), "created_at": z.string().datetime({ offset: true }), "enabled_sub_services": z.array(z.string()), "granted_scopes": z.array(z.string()), "holds_slot": z.boolean().nullable(), "kind": z.enum(["oauth","form"]), "owner": z.string(), "scopes_wanted": z.array(z.string()).default([]), "state": z.enum(["connected","expired","revoked","error"]), "state_text": z.string().nullable().default(null), "unreachable_sub_services": z.array(z.string()).default([]), "vendor_revocation": z.enum(["revoked","skipped","failed"]).nullable().default(null), "visibility": z.enum(["private","shared"]), "way": z.string() });
+export const connectionSettingsRequest = z.object({ "settings": z.record(z.string(), z.unknown()) }).strict();
+export type ConnectionSettingsRequest = z.infer<typeof connectionSettingsRequest>;
+
+export const connectionSettingsResponse = z.object({ "connection_id": z.string(), "settings": z.record(z.string(), z.unknown()) });
+export type ConnectionSettingsResponse = z.infer<typeof connectionSettingsResponse>;
+
+export const connectionShareView = z.object({ "name": z.string(), "replaced_connection_id": z.string().nullable(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "visibility": z.enum(["private","shared"]) });
+export type ConnectionShareView = z.infer<typeof connectionShareView>;
+
+export const connectionView = z.object({ "access_token_expires_at": z.string().datetime({ offset: true }).nullable().default(null), "account_identity": z.string().nullable().default(null), "connection_id": z.string(), "connector_display_name": z.string(), "connector_id": z.string(), "created_at": z.string().datetime({ offset: true }), "credential_written_at": z.string().datetime({ offset: true }), "details": z.record(z.string(), z.string()).default({}), "enabled_sub_services": z.array(z.string()), "grant": connectionGrant.nullable().default(null), "granted_scopes": z.array(z.string()), "holds_slot": z.boolean().nullable(), "kind": z.enum(["oauth","form","none","external"]), "owner": z.string(), "owner_display_name": z.string(), "scopes_wanted": z.array(z.string()).default([]), "settings": z.record(z.string(), z.unknown()).default({}), "shared_with": z.literal("*").nullable().default(null), "state": z.enum(["connected","expired","revoked","error"]), "state_text": z.string().nullable().default(null), "unavailable": z.string().nullable(), "unreachable_sub_services": z.array(z.string()).default([]), "values": z.record(z.string(), z.string()).nullable().default(null), "vendor_revocation": z.enum(["revoked","skipped","failed"]).nullable().default(null), "visibility": z.enum(["private","shared"]), "way": z.string() });
 export type ConnectionView = z.infer<typeof connectionView>;
 
 export const connectionsListResponse = z.object({ "items": z.array(connectionView), "total": z.number().int(), "unhealthy": z.number().int() });
 export type ConnectionsListResponse = z.infer<typeof connectionsListResponse>;
 
-export const connectorCategoryView = z.object({ "display_name": z.string(), "id": z.string(), "sort_order": z.number().int() });
-export type ConnectorCategoryView = z.infer<typeof connectorCategoryView>;
+export const connectorCategory = z.object({ "display_name": z.string(), "id": z.string(), "sort_order": z.number().int() });
+export type ConnectorCategory = z.infer<typeof connectorCategory>;
 
-export const connectorReencryptResult = z.object({ "cas_retries": z.number().int(), "clients_failed": z.number().int(), "clients_reencrypted": z.number().int(), "clients_scanned": z.number().int(), "clients_skipped": z.number().int(), "failed": z.number().int(), "failed_client_row_ids": z.array(z.string()), "failed_connection_ids": z.array(z.string()), "reencrypted": z.number().int(), "scanned": z.number().int(), "skipped": z.number().int() });
+export const formCredentialField = z.object({ "label": z.string().min(1), "name": z.string(), "prefix": z.string().default(""), "required": z.boolean().default(true), "secret": z.boolean().default(true) }).strict();
+export type FormCredentialField = z.infer<typeof formCredentialField>;
+
+export const formCredential = z.object({ "fields": z.array(formCredentialField), "kind": z.literal("form").default("form") }).strict();
+export type FormCredential = z.infer<typeof formCredential>;
+
+export const givenClient = z.object({ "client_id": z.string().min(1), "client_secret": z.string().nullable().default(null), "token_endpoint_auth_method": z.enum(["client_secret_post","client_secret_basic","none"]).nullable().default(null) }).strict();
+export type GivenClient = z.infer<typeof givenClient>;
+
+export const givenOAuth = z.object({ "client": givenClient.nullable().default(null), "kind": z.literal("oauth").default("oauth") }).strict();
+export type GivenOAuth = z.infer<typeof givenOAuth>;
+
+export const noCredential = z.object({ "kind": z.literal("none").default("none") }).strict();
+export type NoCredential = z.infer<typeof noCredential>;
+
+export const connectorCreate = z.object({ "category": z.string().default("other"), "credential": z.discriminatedUnion("kind", [noCredential, givenOAuth, formCredential]), "definition": z.record(z.string(), z.unknown()), "description": z.string().default(""), "display_name": z.string(), "name": z.string(), "runs_as": z.string().nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "session_ttl_seconds": z.number().int().nullable().default(null), "type": z.string(), "with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null) }).strict();
+export type ConnectorCreate = z.infer<typeof connectorCreate>;
+
+export const connectorDeleteResult = z.object({ "revoked_connections": z.number().int() });
+export type ConnectorDeleteResult = z.infer<typeof connectorDeleteResult>;
+
+export const connectorToolView = z.object({ "name": z.string(), "offered": z.boolean(), "served_name": z.string(), "skipped": z.string().nullable(), "sub_service": z.string() });
+export type ConnectorToolView = z.infer<typeof connectorToolView>;
+
+export const customSourceView = z.object({ "enabled": z.boolean(), "kind": z.literal("custom").default("custom"), "mine": z.boolean(), "owner": z.string(), "owner_display_name": z.string(), "runs_as": z.string().nullable(), "sandbox_profile": z.string().nullable(), "session_ttl_seconds": z.number().int().nullable(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "type": z.string(), "visibility": z.enum(["private","shared"]) });
+export type CustomSourceView = z.infer<typeof customSourceView>;
+
+export const detailsLabel = z.object({ "key": z.string(), "label": z.string() }).strict();
+export type DetailsLabel = z.infer<typeof detailsLabel>;
+
+export const marketplaceSourceView = z.object({ "item": z.string(), "kind": z.literal("marketplace").default("marketplace"), "plugin": z.string() });
+export type MarketplaceSourceView = z.infer<typeof marketplaceSourceView>;
+
+export const subServiceLaunchView = z.object({ "type": z.enum(["http","stdio","sandbox"]), "url": z.string().nullable() });
+export type SubServiceLaunchView = z.infer<typeof subServiceLaunchView>;
+
+export const subServiceView = z.object({ "description": z.string(), "display_name": z.string(), "id": z.string(), "launch": subServiceLaunchView, "scopes": z.array(z.string()), "title": z.string() });
+export type SubServiceView = z.infer<typeof subServiceView>;
+
+export const connectorDetailView = z.object({ "cardinality": z.enum(["one","many"]), "category": z.string(), "client_credentials": z.enum(["set","not set"]).nullable(), "connection_settings_schema": z.record(z.string(), z.unknown()).nullable(), "description": z.string(), "details_labels": z.array(detailsLabel), "display_name": z.string(), "exclude_tools": z.array(z.string()).nullable(), "icon_url": z.string().nullable(), "id": z.string(), "name": z.string(), "noun": connectorNoun, "others_connected": z.number().int().nullable(), "source": z.union([marketplaceSourceView, customSourceView]), "sub_services": z.array(subServiceView), "tools": z.array(connectorToolView), "ways": z.array(connectorWayView) });
+export type ConnectorDetailView = z.infer<typeof connectorDetailView>;
+
+export const connectorDiscoveryRequest = z.object({ "url": z.string() }).strict();
+export type ConnectorDiscoveryRequest = z.infer<typeof connectorDiscoveryRequest>;
+
+export const discoveredSignInView = z.object({ "automatic_client": z.enum(["document","dynamic","none"]), "issuer": z.string(), "resource": z.string(), "scopes": z.array(z.string()) });
+export type DiscoveredSignInView = z.infer<typeof discoveredSignInView>;
+
+export const connectorDiscoveryView = z.object({ "name_hint": z.string(), "sign_in": discoveredSignInView.nullable() });
+export type ConnectorDiscoveryView = z.infer<typeof connectorDiscoveryView>;
+
+export const connectorEdit = z.object({ "category": z.string().nullable().default(null), "credential": z.discriminatedUnion("kind", [noCredential, givenOAuth, formCredential]).nullable().default(null), "definition": z.record(z.string(), z.unknown()).nullable().default(null), "description": z.string().nullable().default(null), "display_name": z.string().nullable().default(null), "exclude_tools": z.array(z.string()).nullable().default(null), "name": z.string().nullable().default(null), "runs_as": z.string().nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "session_ttl_seconds": z.number().int().nullable().default(null) }).strict();
+export type ConnectorEdit = z.infer<typeof connectorEdit>;
+
+export const connectorView = z.object({ "cardinality": z.enum(["one","many"]), "category": z.string(), "client_credentials": z.enum(["set","not set"]).nullable(), "connection_settings_schema": z.record(z.string(), z.unknown()).nullable(), "description": z.string(), "details_labels": z.array(detailsLabel), "display_name": z.string(), "exclude_tools": z.array(z.string()).nullable(), "icon_url": z.string().nullable(), "id": z.string(), "name": z.string(), "noun": connectorNoun, "others_connected": z.number().int().nullable(), "source": z.union([marketplaceSourceView, customSourceView]), "sub_services": z.array(subServiceView), "ways": z.array(connectorWayView) });
+export type ConnectorView = z.infer<typeof connectorView>;
+
+export const connectorEditResult = z.object({ "connector": connectorView, "revoked_connections": z.number().int() });
+export type ConnectorEditResult = z.infer<typeof connectorEditResult>;
+
+export const connectorReencryptResult = z.object({ "cas_retries": z.number().int(), "clients_failed": z.number().int(), "clients_reencrypted": z.number().int(), "clients_scanned": z.number().int(), "clients_skipped": z.number().int(), "failed": z.number().int(), "failed_client_row_ids": z.array(z.string()), "failed_connection_ids": z.array(z.string()), "failed_variable_names": z.array(z.string()), "reencrypted": z.number().int(), "scanned": z.number().int(), "skipped": z.number().int(), "variables_failed": z.number().int(), "variables_reencrypted": z.number().int(), "variables_scanned": z.number().int(), "variables_skipped": z.number().int() });
 export type ConnectorReencryptResult = z.infer<typeof connectorReencryptResult>;
 
 export const connectorRef = z.object({ "connector_id": z.string().min(1).max(64), "sub_service": z.string().min(1).max(64).nullable().default(null) }).strict();
 export type ConnectorRef = z.infer<typeof connectorRef>;
 
-export const connectorWayView = z.object({ "fields": z.array(configFieldSpec).default([]), "id": z.string(), "kind": z.enum(["oauth","form"]), "label": z.string() });
-export type ConnectorWayView = z.infer<typeof connectorWayView>;
+export const credentialRule = z.object({ "field_name": z.string().nullable().default(null), "kinds": z.array(z.enum(["none","oauth","form"])).min(1), "prefix": z.boolean().default(false) }).strict();
+export type CredentialRule = z.infer<typeof credentialRule>;
 
-export const subServiceView = z.object({ "description": z.string().default(""), "display_name": z.string(), "id": z.string(), "scopes": z.array(z.string()).default([]) });
-export type SubServiceView = z.infer<typeof subServiceView>;
+export const definitionField = z.object({ "ends_connections": z.boolean().default(false), "example": z.union([z.string(), z.array(z.string()), z.record(z.string(), z.string()), z.null()]).default(null), "field": z.string(), "help": z.string().default(""), "kind": z.enum(["url","text","lines","pairs","code","connectors","variables"]), "label": z.string(), "language": z.string().nullable().default(null), "required": z.boolean(), "starts": z.boolean().default(false) }).strict();
+export type DefinitionField = z.infer<typeof definitionField>;
 
-export const connectorView = z.object({ "cardinality": z.enum(["one","many"]), "category": z.string(), "description": z.string().default(""), "display_name": z.string(), "icon_url": z.string().nullable().default(null), "id": z.string(), "item": z.string(), "sub_services": z.array(subServiceView), "ways": z.array(connectorWayView) });
-export type ConnectorView = z.infer<typeof connectorView>;
+export const connectorTypeView = z.object({ "credential": credentialRule, "definition": z.array(definitionField), "description": z.string(), "id": z.string(), "label": z.string(), "launch": z.enum(["http","sandbox"]), "lines": connectorLines.optional(), "listing": z.enum(["connect","write"]).default("connect"), "runs_as": z.enum(["none","optional"]).default("none"), "session": z.enum(["connection","owner"]).default("connection"), "unavailable_reason": z.string().nullable() }).strict();
+export type ConnectorTypeView = z.infer<typeof connectorTypeView>;
 
-export const connectorsResponse = z.object({ "categories": z.array(connectorCategoryView), "connectors": z.array(connectorView) });
-export type ConnectorsResponse = z.infer<typeof connectorsResponse>;
+export const connectorsView = z.object({ "categories": z.array(connectorCategory), "connectors": z.array(z.union([connectorView, connectableConnectorView])), "redirect_uris": z.array(z.string()), "types": z.array(connectorTypeView) });
+export type ConnectorsView = z.infer<typeof connectorsView>;
 
-export const consumerLink = z.object({ "plugin_path": z.string().nullable().default(null), "search": z.record(z.string(), z.unknown()).nullable().default(null), "token": z.string().nullable().default(null) }).strict();
-export type ConsumerLink = z.infer<typeof consumerLink>;
+export const contextEditingOwn = z.object({ "clear_at_least": z.number().int().nullable().default(null), "clear_tool_inputs": z.boolean().nullable().default(null), "exclude_tools": z.array(z.string()).nullable().default(null), "keep_tool_results": z.number().int().nullable().default(null), "trigger_tokens": z.number().int().nullable().default(null) }).strict();
+export type ContextEditingOwn = z.infer<typeof contextEditingOwn>;
 
-export const consumerRow = z.object({ "detail": z.string().nullable().default(null), "kind": z.string(), "link": consumerLink.nullable().default(null), "name": z.string().nullable().default(null), "owned_kind": z.string().min(1).nullable().default(null), "unavailable": z.string().nullable().default(null), "withheld": z.number().int().gte(1).nullable().default(null) }).strict();
-export type ConsumerRow = z.infer<typeof consumerRow>;
+export const summarizationOwn = z.object({ "keep_messages": z.number().int().gt(0).nullable().default(null), "model": z.string().nullable().default(null), "summary_prompt": templatedText.nullable().default(null), "trigger_tokens": z.number().int().gt(0).nullable().default(null), "trim_tokens_to_summarize": z.number().int().nullable().default(null) }).strict();
+export type SummarizationOwn = z.infer<typeof summarizationOwn>;
+
+export const trimmingOwn = z.object({ "allow_partial": z.boolean().nullable().default(null), "end_on": z.union([z.string(), z.array(z.string()), z.null()]).default(null), "include_system": z.boolean().nullable().default(null), "max_tokens": z.number().int().nullable().default(null), "start_on": z.union([z.string(), z.array(z.string()), z.null()]).default(null), "strategy": z.enum(["first","last"]).nullable().default(null) }).strict();
+export type TrimmingOwn = z.infer<typeof trimmingOwn>;
+
+export const contextOverflowOwn = z.object({ "context_editing": contextEditingOwn.nullable().default(null), "methods": z.array(z.enum(["trimming","summarization","context_editing"])).nullable().default(null), "summarization": summarizationOwn.nullable().default(null), "trimming": trimmingOwn.nullable().default(null) }).strict();
+export type ContextOverflowOwn = z.infer<typeof contextOverflowOwn>;
 
 export const contributions = z.object({ "nav_entries": z.array(z.string()).default([]), "pages": z.array(z.string()).default([]), "route_panels": z.array(z.string()).default([]), "settings_tabs": z.array(z.string()).default([]), "tool_panels": z.record(z.string(), z.string()).default({}) }).strict();
 export type Contributions = z.infer<typeof contributions>;
@@ -445,7 +553,7 @@ export type MemoryAppended = z.infer<typeof memoryAppended>;
 export const sentMessage = z.object({ "chars": z.number().int().gte(0), "part": z.number().int().gte(0), "provider_message_ids": z.array(z.string()) });
 export type SentMessage = z.infer<typeof sentMessage>;
 
-export const conversationRecordView = z.object({ "answer": z.string().nullable().default(null), "answer_parts": z.array(answerPart).nullable().default(null), "answer_status": z.enum(["answered","error","silent","merged","superseded"]).nullable().default(null), "ask": askSendView.nullable().default(null), "ask_reply": askReplyView.nullable().default(null), "attempts": z.number().int().nullable().default(null), "callback_url": z.string().nullable().default(null), "caller_principal": z.string().nullable().default(null), "client_address": z.string().min(1).max(256), "created_at": z.number(), "delivery_status": deliveryStatus.default("pending_delivery"), "door": z.string().nullable().default(null), "engine_originated": z.boolean().default(false), "error": z.string().nullable().default(null), "inbound_attachments": z.array(mediaItem).nullable().default(null), "inbound_event": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form_tag": z.string().nullable().default(null), "inbound_kind": z.enum(["message","event"]).default("message"), "inbound_locale": z.string().nullable().default(null), "inbound_location": locationElement.nullable().default(null), "inbound_message_id": z.string().nullable().default(null), "inbound_params": z.record(z.string(), z.string()).nullable().default(null), "inbound_reply_to": replyTo.nullable().default(null), "inbound_text": z.string(), "memory_appended": memoryAppended.nullable().default(null), "message_id": z.string().min(1), "operator_send": z.boolean().default(false), "origin": z.enum(["client","operator","send"]), "our_identity": z.string().nullable().default(null), "provider_message_id": z.string().min(1).nullable().default(null), "receipts": z.record(z.string(), z.enum(["delivered","failed"])).default({}), "reply_pending": z.boolean().default(false), "route_missing": z.boolean().default(false), "route_name": z.string().min(1), "sends": z.array(sentMessage).default([]), "sent_by": z.enum(["notify","ask","notice","channel"]).nullable().default(null), "submitted_by": z.string().nullable().default(null), "successor_id": z.string().nullable().default(null), "target_action": z.enum(["started","resumed","taken","none"]).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]).nullable().default(null), "target_name": z.string().nullable().default(null), "thread_id": z.string().min(1), "turn_message_id": z.string().nullable().default(null), "unseen_pending": z.array(z.string()).nullable().default(null), "updated_at": z.number() });
+export const conversationRecordView = z.object({ "answer": z.string().nullable().default(null), "answer_parts": z.array(answerPart).nullable().default(null), "answer_status": z.enum(["answered","error","silent","merged","superseded"]).nullable().default(null), "ask": askSendView.nullable().default(null), "ask_reply": askReplyView.nullable().default(null), "attempts": z.number().int().nullable().default(null), "callback_url": z.string().nullable().default(null), "caller_principal": z.string().nullable().default(null), "client_address": z.string().min(1).max(256), "created_at": z.number(), "delivery_status": deliveryStatus.default("pending_delivery"), "door": z.string().nullable().default(null), "engine_originated": z.boolean().default(false), "error": z.string().nullable().default(null), "inbound_attachments": z.array(mediaItem).nullable().default(null), "inbound_event": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form": z.record(z.string(), z.unknown()).nullable().default(null), "inbound_form_tag": z.string().nullable().default(null), "inbound_kind": z.enum(["message","event"]).default("message"), "inbound_locale": z.string().nullable().default(null), "inbound_location": locationElement.nullable().default(null), "inbound_message_id": z.string().nullable().default(null), "inbound_params": z.record(z.string(), z.string()).nullable().default(null), "inbound_reply_to": replyTo.nullable().default(null), "inbound_text": z.string(), "memory_appended": memoryAppended.nullable().default(null), "message_id": z.string().min(1), "multichannel": z.boolean().default(false), "operator_send": z.boolean().default(false), "origin": z.enum(["client","operator","send"]), "our_identity": z.string().nullable().default(null), "pairing": z.boolean().default(false), "provider_message_id": z.string().min(1).nullable().default(null), "receipts": z.record(z.string(), z.enum(["delivered","failed"])).default({}), "reply_pending": z.boolean().default(false), "route_missing": z.boolean().default(false), "route_name": z.string().min(1), "sends": z.array(sentMessage).default([]), "sent_by": z.enum(["notify","ask","notice","channel"]).nullable().default(null), "submitted_by": z.string().nullable().default(null), "successor_id": z.string().nullable().default(null), "target_action": z.enum(["started","resumed","taken","none"]).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]).nullable().default(null), "target_name": z.string().nullable().default(null), "thread_id": z.string().min(1), "turn_message_id": z.string().nullable().default(null), "unseen_pending": z.array(z.string()).nullable().default(null), "updated_at": z.number() });
 export type ConversationRecordView = z.infer<typeof conversationRecordView>;
 
 export const conversationRouteCreateBody = z.xor([apiConversationRouteCreate, channelConversationRouteCreate]);
@@ -469,17 +577,29 @@ export type CountedLimitFigure = z.infer<typeof countedLimitFigure>;
 export const crontabCadence = z.object({ "day_of_month": z.string().default("*"), "day_of_week": z.string().default("*"), "hour": z.string().default("*"), "kind": z.literal("crontab").default("crontab"), "minute": z.string().default("*"), "month_of_year": z.string().default("*") }).strict();
 export type CrontabCadence = z.infer<typeof crontabCadence>;
 
+export const signInClientView = z.object({ "client_id": z.string(), "token_endpoint_auth_method": z.enum(["client_secret_post","client_secret_basic","none"]) });
+export type SignInClientView = z.infer<typeof signInClientView>;
+
+export const formCredentialView = z.object({ "client": signInClientView.nullable(), "fields": z.array(formCredentialField), "kind": z.literal("form").default("form") }).strict();
+export type FormCredentialView = z.infer<typeof formCredentialView>;
+
+export const noCredentialView = z.object({ "client": signInClientView.nullable(), "kind": z.literal("none").default("none") }).strict();
+export type NoCredentialView = z.infer<typeof noCredentialView>;
+
+export const oAuthCredentialView = z.object({ "client": signInClientView.nullable(), "client_document_accepted": z.boolean(), "issuer": z.string(), "kind": z.literal("oauth").default("oauth"), "registration_published": z.boolean(), "resource": z.string(), "scopes": z.array(z.string()) }).strict();
+export type OAuthCredentialView = z.infer<typeof oAuthCredentialView>;
+
+export const customConnectorDetailView = z.object({ "cardinality": z.enum(["one","many"]), "category": z.string(), "client_credentials": z.enum(["set","not set"]).nullable(), "connection_settings_schema": z.record(z.string(), z.unknown()).nullable(), "credential": z.union([noCredentialView, oAuthCredentialView, formCredentialView]), "definition": z.record(z.string(), z.unknown()), "description": z.string(), "details_labels": z.array(detailsLabel), "display_name": z.string(), "exclude_tools": z.array(z.string()).nullable(), "icon_url": z.string().nullable(), "id": z.string(), "lines": connectorLines, "name": z.string(), "noun": connectorNoun, "others_connected": z.number().int().nullable(), "source": z.union([marketplaceSourceView, customSourceView]), "sub_services": z.array(subServiceView), "tools": z.array(connectorToolView), "ways": z.array(connectorWayView) });
+export type CustomConnectorDetailView = z.infer<typeof customConnectorDetailView>;
+
 export const detachAck = z.object({ "detached": z.boolean(), "migrated": z.number().int().nullable().default(null), "state": z.string(), "template": z.string(), "version": z.number().int() });
 export type DetachAck = z.infer<typeof detachAck>;
 
 export const dirDeleted = z.object({ "deleted": z.boolean(), "dir": z.string() });
 export type DirDeleted = z.infer<typeof dirDeleted>;
 
-export const disconnectResponse = z.object({ "connection_id": z.string(), "upstream_revoke_outcome": z.enum(["success","failed","skipped"]), "upstream_revoke_status": z.number().int().nullable().default(null) });
+export const disconnectResponse = z.object({ "connection_id": z.string(), "vendor_revocation": z.enum(["revoked","skipped","failed"]), "vendor_status": z.number().int().nullable().default(null) });
 export type DisconnectResponse = z.infer<typeof disconnectResponse>;
-
-export const discoveredServerView = z.object({ "authorization_servers": z.array(z.string()), "automatic_client": z.boolean(), "issuer": z.string(), "redirect_uri": z.string().nullable().default(null), "registration_supported": z.boolean(), "resource": z.string(), "resource_name": z.string().nullable().default(null), "scopes_supported": z.array(z.string()), "suggested_display_name": z.string(), "suggested_id": z.string(), "url": z.string() });
-export type DiscoveredServerView = z.infer<typeof discoveredServerView>;
 
 export const documentVersion = z.object({ "body": z.record(z.string(), z.unknown()), "created_at": z.string(), "is_current": z.boolean().default(false), "tags": z.array(z.string()).default([]), "version": z.number().int() });
 export type DocumentVersion = z.infer<typeof documentVersion>;
@@ -492,6 +612,9 @@ export type DoorDeclaration = z.infer<typeof doorDeclaration>;
 
 export const doorListing = z.object({ "doors": z.array(doorDeclaration) });
 export type DoorListing = z.infer<typeof doorListing>;
+
+export const endedConnector = z.object({ "connector_id": z.string(), "display_name": z.string(), "noun": connectorNoun, "revoked_connections": z.number().int() });
+export type EndedConnector = z.infer<typeof endedConnector>;
 
 export const envUpdate = z.object({ "env": z.record(z.string(), z.string()), "secret_keys": z.array(z.string()).nullable().default(null) }).strict();
 export type EnvUpdate = z.infer<typeof envUpdate>;
@@ -673,6 +796,12 @@ export type InvokeMemberActionRequest = z.infer<typeof invokeMemberActionRequest
 export const invokeMemberActionResult = z.object({ "result": z.record(z.string(), z.unknown()) }).strict();
 export type InvokeMemberActionResult = z.infer<typeof invokeMemberActionResult>;
 
+export const jqLibraryFileView = z.object({ "enabled": z.boolean(), "key": z.string(), "owner": z.string(), "owner_display_name": z.string(), "source": z.string().nullable(), "text": z.string(), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable() });
+export type JqLibraryFileView = z.infer<typeof jqLibraryFileView>;
+
+export const jqLibraryFileList = z.array(jqLibraryFileView);
+export type JqLibraryFileList = z.infer<typeof jqLibraryFileList>;
+
 export const jqLibraryFilesPut = z.object({ "files": z.record(z.string(), z.string()) });
 export type JqLibraryFilesPut = z.infer<typeof jqLibraryFilesPut>;
 
@@ -681,6 +810,9 @@ export type JqLibraryFilesResult = z.infer<typeof jqLibraryFilesResult>;
 
 export const keyScopesModify = z.object({ "add": z.array(z.string()).default([]), "remove": z.array(z.string()).default([]) });
 export type KeyScopesModify = z.infer<typeof keyScopesModify>;
+
+export const kindNoun = z.object({ "many": z.string().min(1), "one": z.string().min(1) });
+export type KindNoun = z.infer<typeof kindNoun>;
 
 export const kindStatus = z.object({ "detail": z.string(), "kind": z.string(), "plugin": z.string().nullable(), "state": z.enum(["active","default","off"]) });
 export type KindStatus = z.infer<typeof kindStatus>;
@@ -691,7 +823,7 @@ export type LastOp = z.infer<typeof lastOp>;
 export const leavingError = z.object({ "error": z.string(), "leaving": z.string() });
 export type LeavingError = z.infer<typeof leavingError>;
 
-export const limitValues = z.object({ "disk_class": z.string().nullable(), "environment_reach": z.enum(["base","custom"]), "idle_shutdown_seconds": z.number().int(), "max_agents": z.number().int(), "max_lifetime_seconds": z.number().int(), "max_open_sessions": z.number().int(), "network_reach": z.enum(["open","tools-only"]) }).strict();
+export const limitValues = z.object({ "environment_reach": z.enum(["base","custom"]), "max_agents": z.number().int(), "max_lifetime_seconds": z.number().int(), "max_open_sessions": z.number().int(), "network_reach": z.enum(["open","tools-only"]), "share_with_everyone": z.boolean() }).strict();
 export type LimitValues = z.infer<typeof limitValues>;
 
 export const listedPrincipal = z.object({ "created_at": z.string().datetime({ offset: true }), "created_by": z.string().nullable().default(null), "disabled": z.boolean().default(false), "display_name": z.string(), "kind": z.enum(["human","service","deployment"]), "role": z.string().min(1).nullable(), "user_id": z.string() }).strict();
@@ -718,13 +850,10 @@ export type ManifestExtensionSettings = z.infer<typeof manifestExtensionSettings
 export const manifestReplace = z.object({ "manifest_text": z.string() });
 export type ManifestReplace = z.infer<typeof manifestReplace>;
 
-export const marketplaceDiscover = z.object({ "address": z.string() }).strict();
-export type MarketplaceDiscover = z.infer<typeof marketplaceDiscover>;
-
-export const marketplaceInstall = z.object({ "accept_public_routes": z.boolean().default(false), "address": z.string().nullable().default(null), "category": z.string().nullable().default(null), "description": z.string().nullable().default(null), "display_name": z.string().nullable().default(null), "env": z.record(z.string(), z.string()).nullable().default(null), "icon_url": z.string().nullable().default(null), "name": z.string().nullable().default(null), "ref": z.string().nullable().default(null), "route_mounts": z.record(z.string(), z.string()).nullable().default(null), "scopes": z.array(z.string()).nullable().default(null), "secret_keys": z.array(z.string()).nullable().default(null), "version": z.string().nullable().default(null) });
+export const marketplaceInstall = z.object({ "accept_public_routes": z.boolean().default(false), "env": z.record(z.string(), z.string()).nullable().default(null), "ref": z.string(), "route_mounts": z.record(z.string(), z.string()).nullable().default(null), "secret_keys": z.array(z.string()).nullable().default(null), "version": z.string().nullable().default(null) });
 export type MarketplaceInstall = z.infer<typeof marketplaceInstall>;
 
-export const marketplaceInstallPreview = z.object({ "address": z.string().nullable().default(null), "category": z.string().nullable().default(null), "description": z.string().nullable().default(null), "display_name": z.string().nullable().default(null), "icon_url": z.string().nullable().default(null), "name": z.string().nullable().default(null), "ref": z.string().nullable().default(null), "route_mounts": z.record(z.string(), z.string()).nullable().default(null), "scopes": z.array(z.string()).nullable().default(null), "version": z.string().nullable().default(null) });
+export const marketplaceInstallPreview = z.object({ "ref": z.string(), "route_mounts": z.record(z.string(), z.string()).nullable().default(null), "version": z.string().nullable().default(null) });
 export type MarketplaceInstallPreview = z.infer<typeof marketplaceInstallPreview>;
 
 export const marketplaceUninstall = z.object({ "ref": z.string() });
@@ -733,17 +862,20 @@ export type MarketplaceUninstall = z.infer<typeof marketplaceUninstall>;
 export const marketplaceUpdate = z.object({ "accept_public_routes": z.boolean().default(false), "env": z.record(z.string(), z.string()).nullable().default(null), "ref": z.string(), "route_mounts": z.record(z.string(), z.string()).nullable().default(null), "secret_keys": z.array(z.string()).nullable().default(null), "version": z.string().nullable().default(null) });
 export type MarketplaceUpdate = z.infer<typeof marketplaceUpdate>;
 
-export const mcpAdvertisedTool = z.object({ "bound": z.boolean(), "description": z.string().nullable(), "name": z.string(), "selected": z.boolean(), "title": z.string().nullable(), "unbound_reason": z.enum(["preset_conflict","unusable_schema","pending_bind"]).nullable() });
+export const mcpAdvertisedTool = z.object({ "bound": z.boolean(), "description": z.string().nullable(), "name": z.string(), "selected": z.boolean(), "title": z.string().nullable(), "unbound_reason": z.enum(["unusable_schema","name_too_long","pending_bind"]).nullable() });
 export type McpAdvertisedTool = z.infer<typeof mcpAdvertisedTool>;
 
-export const mcpAdvertisedTools = z.object({ "exclude": z.array(z.string()), "include": z.array(z.string()), "title": z.string(), "tools": z.array(mcpAdvertisedTool), "unadvertised": z.array(z.string()) });
+export const mcpAdvertisedTools = z.object({ "call_timeout_seconds": z.number().gt(0).nullable().default(null), "display_name": z.string().nullable(), "exclude": z.array(z.string()), "include": z.array(z.string()), "owner_display_name": z.string().nullable(), "probe_timeout_seconds": z.number().gt(0).nullable().default(null), "schema_max_depth": z.number().int().gt(0).nullable().default(null), "title": z.string(), "tools": z.array(mcpAdvertisedTool), "unadvertised": z.array(z.string()) });
 export type McpAdvertisedTools = z.infer<typeof mcpAdvertisedTools>;
 
-export const taiMCPConfig = z.object({ "config": mCPConfig, "exclude": z.array(z.string()).default([]), "extensions": z.record(z.string(), z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())])))).default({}), "include": z.array(z.string()).default([]), "managed": connectorRef.nullable().default(null), "title": z.string() }).strict();
+export const taiMCPConfig = z.object({ "call_timeout_seconds": z.number().gt(0).nullable().default(null), "config": mCPConfig, "exclude": z.array(z.string()).default([]), "extensions": z.record(z.string(), z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())])))).default({}), "include": z.array(z.string()).default([]), "managed": connectorRef.nullable().default(null), "probe_timeout_seconds": z.number().gt(0).nullable().default(null), "schema_max_depth": z.number().int().gt(0).nullable().default(null), "title": z.string() }).strict();
 export type TaiMCPConfig = z.infer<typeof taiMCPConfig>;
 
 export const mcpConfigUpdate = z.object({ "mcp": z.array(taiMCPConfig) });
 export type McpConfigUpdate = z.infer<typeof mcpConfigUpdate>;
+
+export const mcpCustomConnector = z.object({ "display_name": z.string(), "owner_display_name": z.string() });
+export type McpCustomConnector = z.infer<typeof mcpCustomConnector>;
 
 export const mcpEntriesAdd = z.object({ "entries": z.array(taiMCPConfig), "replace": z.boolean().default(false) });
 export type McpEntriesAdd = z.infer<typeof mcpEntriesAdd>;
@@ -757,7 +889,13 @@ export type McpEnvRefList = z.infer<typeof mcpEnvRefList>;
 export const mcpHealth = z.object({ "consecutive_failures": z.number().int(), "failing_since": z.string().nullable(), "last_error": z.record(z.string(), z.string()).nullable(), "last_success": z.string().nullable() });
 export type McpHealth = z.infer<typeof mcpHealth>;
 
-export const mcpStatusSnapshot = z.object({ "bound": z.record(z.string(), z.array(z.string())), "failed": z.array(failedMcp), "health": z.record(z.string(), mcpHealth) });
+export const mcpServerSettingsUpdate = z.object({ "call_timeout_seconds": z.number().gt(0).nullable().default(null), "probe_timeout_seconds": z.number().gt(0).nullable().default(null), "schema_max_depth": z.number().int().gt(0).nullable().default(null) }).strict();
+export type McpServerSettingsUpdate = z.infer<typeof mcpServerSettingsUpdate>;
+
+export const mcpSkippedTool = z.object({ "name": z.string(), "reason": z.string() });
+export type McpSkippedTool = z.infer<typeof mcpSkippedTool>;
+
+export const mcpStatusSnapshot = z.object({ "bound": z.record(z.string(), z.array(z.string())), "custom_connectors": z.record(z.string(), mcpCustomConnector), "failed": z.array(failedMcp), "health": z.record(z.string(), mcpHealth), "skipped": z.record(z.string(), z.array(mcpSkippedTool)) });
 export type McpStatusSnapshot = z.infer<typeof mcpStatusSnapshot>;
 
 export const mcpTargets = z.object({ "targets": z.array(z.string()).nullable().default(null) });
@@ -772,7 +910,7 @@ export type MediaAccepted = z.infer<typeof mediaAccepted>;
 export const mediaUpload = z.object({ "file": z.string().base64() });
 export type MediaUpload = z.infer<typeof mediaUpload>;
 
-export const memberActionDescriptor = z.object({ "destructive": z.boolean(), "input_schema": z.record(z.string(), z.unknown()), "key": z.string().min(1), "label": z.string(), "provider_name": z.string().min(1), "result_schema": z.record(z.string(), z.unknown()), "scope": z.enum(["page","member_row","invite_row"]) }).strict();
+export const memberActionDescriptor = z.object({ "destructive": z.boolean(), "ends_account": z.string().min(1).nullable(), "input_schema": z.record(z.string(), z.unknown()), "key": z.string().min(1), "label": z.string(), "provider_name": z.string().min(1), "result_schema": z.record(z.string(), z.unknown()), "scope": z.enum(["page","member_row","invite_row"]) }).strict();
 export type MemberActionDescriptor = z.infer<typeof memberActionDescriptor>;
 
 export const memberActionCatalog = z.object({ "actions": z.array(memberActionDescriptor) }).strict();
@@ -787,7 +925,7 @@ export type MemberRow = z.infer<typeof memberRow>;
 export const memberDirectory = z.object({ "invites": z.array(inviteRow), "members": z.array(memberRow) }).strict();
 export type MemberDirectory = z.infer<typeof memberDirectory>;
 
-export const messageSearchEnvelope = z.object({ "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const messageSearchEnvelope = z.object({ "examined": z.number().int(), "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type MessageSearchEnvelope = z.infer<typeof messageSearchEnvelope>;
 
 export const metricsSummary = z.object({ "averageLatencyMs": z.number().int(), "avgCostPerRun": z.number(), "avgTokensPerRun": z.number().int(), "timeToFirstTokenMs": z.number().int().nullable().default(null), "totalCost": z.number(), "totalRuns": z.number().int(), "totalTokens": z.number().int() });
@@ -838,11 +976,26 @@ export type ModelCallInputBody = z.infer<typeof modelCallInputBody>;
 export const presetSpec = z.object({ "base_tool": z.string(), "description": z.string().default(""), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "name": z.string().regex(new RegExp("^[A-Za-z0-9_-]{1,64}$")) }).strict();
 export type PresetSpec = z.infer<typeof presetSpec>;
 
-export const modelCallRequest = z.object({ "checkpoint": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "checkpoint_provider": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "input": modelCallInputBody.nullable().default(null), "instructions": templatedText.nullable().default(null), "llm_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "llm_provider": z.string().nullable().default(null), "max_steps": z.number().int().gt(0).nullable().default(null), "presets": z.array(presetSpec).nullable().default(null), "response_format": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "subject": stateSubject.nullable().default(null), "system_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "thread": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "user_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
+export const threadRetentionOwn = z.object({ "finished_minutes": z.number().int().gt(0).nullable().default(null), "waiting_minutes": z.number().int().gt(0).nullable().default(null) }).strict();
+export type ThreadRetentionOwn = z.infer<typeof threadRetentionOwn>;
+
+export const modelCallRequest = z.object({ "checkpoint": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "checkpoint_provider": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "context_overflow": contextOverflowOwn.nullable().default(null), "input": modelCallInputBody.nullable().default(null), "instructions": templatedText.nullable().default(null), "llm_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "llm_provider": z.string().nullable().default(null), "max_steps": z.number().int().gt(0).nullable().default(null), "presets": z.array(presetSpec).nullable().default(null), "response_format": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "stop_after_tools": z.array(z.string()).nullable().default(null), "structured_output_retries": z.number().int().gte(0).nullable().default(null), "subject": stateSubject.nullable().default(null), "system_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "thread": z.string().regex(new RegExp("\\S")).min(1).nullable().default(null), "thread_retention": threadRetentionOwn.nullable().default(null), "tools": z.union([z.array(z.string()), z.literal("all-readable"), z.null()]).default(null), "user_content_kwargs": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
 export type ModelCallRequest = z.infer<typeof modelCallRequest>;
 
-export const myLimits = z.object({ "disk_class": z.string().nullable(), "environment_reach": z.enum(["base","custom"]), "idle_shutdown_seconds": z.number().int(), "max_agents": countedLimitFigure, "max_lifetime_seconds": z.number().int(), "max_open_sessions": countedLimitFigure, "network_reach": z.enum(["open","tools-only"]) }).strict();
+export const myLimits = z.object({ "environment_reach": z.enum(["base","custom"]), "max_agents": countedLimitFigure, "max_lifetime_seconds": z.number().int(), "max_open_sessions": countedLimitFigure, "network_reach": z.enum(["open","tools-only"]), "share_with_everyone": z.boolean() }).strict();
 export type MyLimits = z.infer<typeof myLimits>;
+
+export const myThingKindView = z.object({ "kind": z.string(), "noun": kindNoun, "share_route": z.string().nullable() });
+export type MyThingKindView = z.infer<typeof myThingKindView>;
+
+export const myThingView = z.object({ "enabled": z.boolean(), "kind": z.string(), "label": z.string(), "name": z.string(), "noun": kindNoun, "share_path": z.string().nullable(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "unshare_path": z.string().nullable() });
+export type MyThingView = z.infer<typeof myThingView>;
+
+export const teamThingCursorView = z.object({ "kind": z.string(), "name": z.string() });
+export type TeamThingCursorView = z.infer<typeof teamThingCursorView>;
+
+export const myThingsPageView = z.object({ "items": z.array(myThingView), "kinds": z.array(myThingKindView), "next": teamThingCursorView.nullable() });
+export type MyThingsPageView = z.infer<typeof myThingsPageView>;
 
 export const notificationAboutRecord = z.object({ "kind": z.string(), "name": z.string() }).strict();
 export type NotificationAboutRecord = z.infer<typeof notificationAboutRecord>;
@@ -865,7 +1018,7 @@ export type NotifyUser = z.infer<typeof notifyUser>;
 export const oAuthCancelled = z.object({ "kind": z.literal("cancelled"), "message": z.string() });
 export type OAuthCancelled = z.infer<typeof oAuthCancelled>;
 
-export const oAuthComplete = z.object({ "code": z.string().nullable().default(null), "error": z.string().nullable().default(null), "iss": z.string().nullable().default(null), "state": z.string().nullable().default(null) });
+export const oAuthComplete = z.object({ "code": z.string().nullable().default(null), "error": z.string().nullable().default(null), "extras": z.record(z.string(), z.string()).nullable().default(null), "iss": z.string().nullable().default(null), "state": z.string().nullable().default(null) });
 export type OAuthComplete = z.infer<typeof oAuthComplete>;
 
 export const oAuthFailed = z.object({ "kind": z.literal("failed"), "reason": z.string() });
@@ -874,10 +1027,13 @@ export type OAuthFailed = z.infer<typeof oAuthFailed>;
 export const oAuthNotConfigured = z.object({ "kind": z.literal("not_configured") });
 export type OAuthNotConfigured = z.infer<typeof oAuthNotConfigured>;
 
-export const oAuthSuccess = z.object({ "ask_closed": z.string().nullable().default(null), "ask_held": z.string().nullable().default(null), "connection_id": z.string(), "kind": z.literal("success"), "return_url": z.string() });
+export const oAuthCompletionRefusal = z.discriminatedUnion("kind", [oAuthFailed, oAuthNotConfigured]);
+export type OAuthCompletionRefusal = z.infer<typeof oAuthCompletionRefusal>;
+
+export const oAuthSuccess = z.object({ "ask": z.string().nullable().default(null), "ask_closed": z.string().nullable().default(null), "ask_confirm": z.string().nullable().default(null), "ask_held": z.string().nullable().default(null), "connection_id": z.string(), "kind": z.literal("success"), "return_url": z.string() });
 export type OAuthSuccess = z.infer<typeof oAuthSuccess>;
 
-export const oAuthCompletionResult = z.discriminatedUnion("kind", [oAuthNotConfigured, oAuthCancelled, oAuthFailed, oAuthSuccess]);
+export const oAuthCompletionResult = z.discriminatedUnion("kind", [oAuthSuccess, oAuthCancelled]);
 export type OAuthCompletionResult = z.infer<typeof oAuthCompletionResult>;
 
 export const observabilityMetricsCapabilities = z.object({ "dimensions": z.array(z.string()), "measures": z.array(z.string()) });
@@ -889,8 +1045,14 @@ export type ObservabilityCapabilities = z.infer<typeof observabilityCapabilities
 export const okResult = z.object({ "ok": z.boolean() });
 export type OkResult = z.infer<typeof okResult>;
 
+export const oneConnectorView = z.union([customConnectorDetailView, connectorDetailView, connectableConnectorView]);
+export type OneConnectorView = z.infer<typeof oneConnectorView>;
+
 export const opaqueJson = jsonValue;
 export type OpaqueJson = z.infer<typeof opaqueJson>;
+
+export const ownedNames = z.object({ "kind": z.string(), "names": z.array(z.string()), "noun": z.string() });
+export type OwnedNames = z.infer<typeof ownedNames>;
 
 export const passwordCredential = z.object({ "email": z.string().min(1), "kind": z.literal("password").default("password"), "password": z.string().min(1) }).strict();
 export type PasswordCredential = z.infer<typeof passwordCredential>;
@@ -919,7 +1081,7 @@ export type Person = z.infer<typeof person>;
 export const personDeleteResult = z.object({ "absorbed_person_ids": z.array(z.string()), "erased": z.boolean(), "person_id": z.string(), "removed": z.number().int(), "states_erased": z.number().int() });
 export type PersonDeleteResult = z.infer<typeof personDeleteResult>;
 
-export const personLimitsOverride = z.object({ "disk_class": z.string().min(1).nullable().default(null), "environment_reach": z.enum(["base","custom"]).nullable().default(null), "idle_shutdown_seconds": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_agents": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_lifetime_seconds": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_open_sessions": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "network_reach": z.enum(["open","tools-only"]).nullable().default(null) }).strict();
+export const personLimitsOverride = z.object({ "environment_reach": z.enum(["base","custom"]).nullable().default(null), "max_agents": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "max_lifetime_seconds": z.number().int().gt(0).lte(3153600000).nullable().default(null), "max_open_sessions": z.number().int().gt(0).lte(9223372036854776000).nullable().default(null), "network_reach": z.enum(["open","tools-only"]).nullable().default(null), "share_with_everyone": z.boolean().nullable().default(null) }).strict();
 export type PersonLimitsOverride = z.infer<typeof personLimitsOverride>;
 
 export const personLimits = z.object({ "defaults": limitValues, "effective": limitValues, "override": personLimitsOverride, "person": z.string() }).strict();
@@ -943,16 +1105,16 @@ export type PreservedManifestView = z.infer<typeof preservedManifestView>;
 export const presetCreate = z.object({ "base_tool": z.string(), "description": z.string(), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))).default([]), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null) }).strict();
 export type PresetCreate = z.infer<typeof presetCreate>;
 
-export const presetCreateResult = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "fanout": fanoutSummary, "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
+export const presetCreateResult = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "displaced_from": z.string().nullable(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "fanout": fanoutSummary, "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "seeded_as": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "state_binding": stateBinding.nullable(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
 export type PresetCreateResult = z.infer<typeof presetCreateResult>;
 
 export const presetDeleteResult = z.object({ "deleted": z.boolean(), "fanout": fanoutSummary, "name": z.string() });
 export type PresetDeleteResult = z.infer<typeof presetDeleteResult>;
 
-export const presetDetailView = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "fixed_kwargs": z.record(z.string(), z.unknown()), "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
+export const presetDetailView = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "displaced_from": z.string().nullable(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "fixed_kwargs": z.record(z.string(), z.unknown()), "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "seeded_as": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "state_binding": stateBinding.nullable(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
 export type PresetDetailView = z.infer<typeof presetDetailView>;
 
-export const presetRecordView = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
+export const presetRecordView = z.object({ "active_version": z.number().int(), "base_tool": z.string(), "conflicted": z.boolean(), "conflicted_reason": z.string().nullable(), "description": z.string(), "displaced_from": z.string().nullable(), "enabled": z.boolean().default(true), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))), "input_map": z.union([templatedText, z.string(), z.null()]), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]), "owner": z.string().min(1), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "seeded_as": z.string().nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "state_binding": stateBinding.nullable(), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "used_by": z.array(z.string()), "uses": z.array(z.string()), "visibility": z.enum(["private","shared"]).default("private") });
 export type PresetRecordView = z.infer<typeof presetRecordView>;
 
 export const presetRecordList = z.array(presetRecordView);
@@ -970,7 +1132,7 @@ export type PresetRollback = z.infer<typeof presetRollback>;
 export const presetRollbackResult = z.object({ "active_version": z.number().int(), "fanout": fanoutSummary, "name": z.string(), "notes": z.array(z.string()).default([]) });
 export type PresetRollbackResult = z.infer<typeof presetRollbackResult>;
 
-export const presetValidate = z.object({ "base_tool": z.string().nullable().default(null), "description": z.string().nullable().default(null), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))).nullable().default(null), "fixed_kwargs": z.record(z.string(), z.unknown()).nullable().default(null), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null) });
+export const presetValidate = z.object({ "base_tool": z.string(), "description": z.string().nullable().default(null), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))).default([]), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null) }).strict();
 export type PresetValidate = z.infer<typeof presetValidate>;
 
 export const presetValidateVerdict = z.object({ "error": z.string().nullable(), "valid": z.boolean() });
@@ -994,8 +1156,17 @@ export type Principal = z.infer<typeof principal>;
 export const principalCreate = z.object({ "display_name": z.string().min(1), "kind": z.enum(["human","service"]), "role": z.string().min(1), "user_id": z.string().nullable().default(null) });
 export type PrincipalCreate = z.infer<typeof principalCreate>;
 
+export const principalDelete = z.object({ "owned": z.enum(["keep","delete"]).nullable().default(null) }).strict();
+export type PrincipalDelete = z.infer<typeof principalDelete>;
+
 export const principalDeleted = z.object({ "deleted": z.boolean(), "user_id": z.string() });
 export type PrincipalDeleted = z.infer<typeof principalDeleted>;
+
+export const usedThing = z.object({ "holders": z.array(referenceHolder), "kind": z.string(), "name": z.string(), "noun": z.string() });
+export type UsedThing = z.infer<typeof usedThing>;
+
+export const principalEndView = z.object({ "owns": z.array(ownedNames), "used_by_others": z.array(usedThing) });
+export type PrincipalEndView = z.infer<typeof principalEndView>;
 
 export const principalListing = z.array(listedPrincipal);
 export type PrincipalListing = z.infer<typeof principalListing>;
@@ -1035,6 +1206,9 @@ export type SettingsProfileBody = z.infer<typeof settingsProfileBody>;
 
 export const profileVersionView = z.object({ "body": settingsProfileBody, "created_at": z.string(), "is_current": z.boolean(), "tags": z.array(z.string()), "version": z.number().int() });
 export type ProfileVersionView = z.infer<typeof profileVersionView>;
+
+export const profileView = z.object({ "cpu": z.number().gt(0).nullable().default(null), "created_at": z.string().datetime({ offset: true }), "description": z.string().default(""), "disk_class": z.string().min(1).nullable().default(null), "enabled": z.boolean(), "idle_seconds": z.number().int().gt(0), "memory_mb": z.number().int().gt(0).nullable().default(null), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "owner": z.string(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable(), "updated_at": z.string().datetime({ offset: true }), "visibility": z.enum(["private","shared"]) });
+export type ProfileView = z.infer<typeof profileView>;
 
 export const profileWriteResult = z.object({ "ok": z.boolean(), "version": z.number().int() });
 export type ProfileWriteResult = z.infer<typeof profileWriteResult>;
@@ -1147,6 +1321,9 @@ export type RouteMappingList = z.infer<typeof routeMappingList>;
 export const routeRemoveResult = z.object({ "removed": z.boolean(), "route_name": z.string() });
 export type RouteRemoveResult = z.infer<typeof routeRemoveResult>;
 
+export const routeWriteAck = z.object({ "emptied_scope": z.string().nullable(), "rewritten_keys": z.number().int(), "url": z.string() });
+export type RouteWriteAck = z.infer<typeof routeWriteAck>;
+
 export const runNoneAnswer = z.object({ "kind": z.literal("none").default("none") });
 export type RunNoneAnswer = z.infer<typeof runNoneAnswer>;
 
@@ -1189,16 +1366,28 @@ export type SandboxPolicy = z.infer<typeof sandboxPolicy>;
 export const sandboxInfo = z.object({ "egress_allow_list": z.boolean(), "module": z.string().nullable().default(null), "policy": sandboxPolicy, "prepared_environments": z.number().int(), "present": z.boolean(), "provider": z.string().nullable().default(null), "sessions": z.number().int(), "tiers_enforced": z.array(z.enum(["none","internal","egress"])) });
 export type SandboxInfo = z.infer<typeof sandboxInfo>;
 
+export const sandboxProfileCreate = z.object({ "cpu": z.number().nullable().default(null), "description": z.string().default(""), "disk_class": z.string().nullable().default(null), "idle_seconds": z.number().int(), "memory_mb": z.number().int().nullable().default(null), "name": z.string(), "network": z.enum(["none","internal","egress"]).nullable().default(null), "with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null) }).strict();
+export type SandboxProfileCreate = z.infer<typeof sandboxProfileCreate>;
+
+export const sandboxProfileDeleted = z.object({ "name": z.string() });
+export type SandboxProfileDeleted = z.infer<typeof sandboxProfileDeleted>;
+
+export const sandboxProfileEdit = z.object({ "cpu": z.number().nullable().default(null), "description": z.string().nullable().default(null), "disk_class": z.string().nullable().default(null), "idle_seconds": z.number().int().nullable().default(null), "memory_mb": z.number().int().nullable().default(null), "network": z.enum(["none","internal","egress"]).nullable().default(null) }).strict();
+export type SandboxProfileEdit = z.infer<typeof sandboxProfileEdit>;
+
+export const sandboxProfileListView = z.object({ "items": z.array(profileView) });
+export type SandboxProfileListView = z.infer<typeof sandboxProfileListView>;
+
 export const scheduleListResponse = z.array(scheduleListRow);
 export type ScheduleListResponse = z.infer<typeof scheduleListResponse>;
 
 export const scheduleRowError = z.object({ "at_iso": z.string().nullable().default(null), "message": z.string() }).strict();
 export type ScheduleRowError = z.infer<typeof scheduleRowError>;
 
-export const scopeDeleteResult = z.object({ "deleted_keys": z.number().int(), "scope_id": z.string() });
+export const scopeDeleteResult = z.object({ "rewritten_keys": z.number().int(), "scope_id": z.string() });
 export type ScopeDeleteResult = z.infer<typeof scopeDeleteResult>;
 
-export const scopeUrlAck = z.object({ "scope_id": z.string(), "url": z.string() });
+export const scopeUrlAck = z.object({ "emptied_scope": z.string().nullable(), "rewritten_keys": z.number().int(), "scope_id": z.string(), "url": z.string() });
 export type ScopeUrlAck = z.infer<typeof scopeUrlAck>;
 
 export const scopeUrlAdd = z.object({ "pattern": z.string().nullable().default(null), "scope_id": z.string(), "url": z.string() });
@@ -1216,7 +1405,7 @@ export type ScopesUpdateAck = z.infer<typeof scopesUpdateAck>;
 export const stateAttachmentView = z.object({ "declarations": z.record(z.string(), jsonValue), "parameters": z.record(z.string(), jsonValue), "path": z.array(z.string()), "template": z.string() });
 export type StateAttachmentView = z.infer<typeof stateAttachmentView>;
 
-export const servedStateView = z.object({ "attachments": z.array(stateAttachmentView), "default_subject_kind": z.string(), "description": z.string(), "effective_schema": z.record(z.string(), jsonValue), "name": z.string(), "regimes": z.array(z.record(z.string(), jsonValue)), "retention_days": z.number().int().nullable(), "schema": z.record(z.string(), jsonValue), "subject_kinds": z.array(z.string()), "updated_at": z.string().nullable() });
+export const servedStateView = z.object({ "attachments": z.array(stateAttachmentView), "default_subject_kind": z.string(), "description": z.string(), "effective_schema": z.record(z.string(), jsonValue), "enabled": z.boolean(), "name": z.string(), "owner": z.string(), "owner_display_name": z.string(), "regimes": z.array(z.record(z.string(), jsonValue)), "retention_days": z.number().int().nullable(), "schema": z.record(z.string(), jsonValue), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "subject_kinds": z.array(z.string()), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable(), "updated_at": z.string().nullable(), "visibility": z.enum(["private","shared"]) });
 export type ServedStateView = z.infer<typeof servedStateView>;
 
 export const sessionClose = z.object({ "force": z.boolean().default(false) }).strict();
@@ -1231,7 +1420,7 @@ export type SessionOrigin = z.infer<typeof sessionOrigin>;
 export const sessionUsage = z.object({ "cost_usd": z.number().nullable(), "input_tokens": z.number().int().nullable(), "output_tokens": z.number().int().nullable(), "turns": z.number().int() });
 export type SessionUsage = z.infer<typeof sessionUsage>;
 
-export const sessionDetail = z.object({ "agent": z.string(), "agent_version": z.number().int().gte(1), "built_version": z.number().int().nullable(), "closed_at": z.string().datetime({ offset: true }).nullable(), "compute": z.enum(["creating","running","asleep","none"]), "compute_cause": z.enum(["sleep","recovered"]).nullable().default(null), "compute_detail": z.string().nullable().default(null), "disk_class": z.string().nullable(), "enabled": z.boolean().default(true), "expires_at": z.string().datetime({ offset: true }), "expiry_cause": z.enum(["lifetime","kind_state","account_ended"]), "forked_from": forkedFrom.nullable(), "holder": z.string().nullable(), "id": z.string(), "idle_shutdown_seconds": z.number().int().gt(0), "keep_running": z.boolean(), "key": z.string().nullable(), "kind": z.string(), "kind_state_until": z.string().datetime({ offset: true }).nullable(), "last_files_at": z.string().datetime({ offset: true }).nullable(), "last_turn_at": z.string().datetime({ offset: true }).nullable(), "last_work_at": z.string().datetime({ offset: true }).nullable(), "lease_until": z.string().datetime({ offset: true }).nullable(), "network": z.enum(["none","internal","egress"]), "open_work": z.record(z.string(), z.number().int()), "opened_at": z.string().datetime({ offset: true }), "origin": sessionOrigin.nullable(), "owner": z.string().min(1), "removal_at": z.string().datetime({ offset: true }).nullable(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "sandbox_session_id": z.string().nullable(), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "started_builds": z.array(z.number().int()), "state": z.enum(["opening","idle","running","waiting","failed","expired","closing","closed"]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "usage": sessionUsage, "visibility": z.enum(["private","shared"]).default("private") });
+export const sessionDetail = z.object({ "agent": z.string(), "agent_version": z.number().int().gte(1), "built_version": z.number().int().nullable(), "closed_at": z.string().datetime({ offset: true }).nullable(), "compute": z.enum(["creating","running","asleep","none"]), "compute_cause": z.enum(["sleep","recovered"]).nullable().default(null), "compute_detail": z.string().nullable().default(null), "cpu": z.number().nullable(), "disk_class": z.string().nullable(), "enabled": z.boolean().default(true), "expires_at": z.string().datetime({ offset: true }), "expiry_cause": z.enum(["lifetime","kind_state","account_ended"]), "forked_from": forkedFrom.nullable(), "holder": z.string().nullable(), "id": z.string(), "idle_seconds": z.number().int().gt(0), "keep_running": z.boolean(), "key": z.string().nullable(), "kind": z.string(), "kind_state_until": z.string().datetime({ offset: true }).nullable(), "last_files_at": z.string().datetime({ offset: true }).nullable(), "last_turn_at": z.string().datetime({ offset: true }).nullable(), "last_work_at": z.string().datetime({ offset: true }).nullable(), "lease_until": z.string().datetime({ offset: true }).nullable(), "memory_mb": z.number().int().nullable(), "network": z.enum(["none","internal","egress"]), "open_work": z.record(z.string(), z.number().int()), "opened_at": z.string().datetime({ offset: true }), "origin": sessionOrigin.nullable(), "owner": z.string().min(1), "removal_at": z.string().datetime({ offset: true }).nullable(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "sandbox_profile": z.string(), "sandbox_session_id": z.string().nullable(), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "started_builds": z.array(z.number().int()), "state": z.enum(["opening","idle","running","waiting","failed","expired","closing","closed"]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "usage": sessionUsage, "visibility": z.enum(["private","shared"]).default("private") });
 export type SessionDetail = z.infer<typeof sessionDetail>;
 
 export const sessionFork = z.object({ "turn": z.number().int().gte(1).nullable().default(null) }).strict();
@@ -1240,7 +1429,7 @@ export type SessionFork = z.infer<typeof sessionFork>;
 export const sessionInput = z.object({ "attachments": z.array(z.string().min(1)).default([]), "text": z.string().nullable().default(null) }).strict();
 export type SessionInput = z.infer<typeof sessionInput>;
 
-export const sessionView = z.object({ "agent": z.string(), "agent_version": z.number().int().gte(1), "built_version": z.number().int().nullable(), "closed_at": z.string().datetime({ offset: true }).nullable(), "compute": z.enum(["creating","running","asleep","none"]), "compute_cause": z.enum(["sleep","recovered"]).nullable().default(null), "compute_detail": z.string().nullable().default(null), "disk_class": z.string().nullable(), "enabled": z.boolean().default(true), "expires_at": z.string().datetime({ offset: true }), "expiry_cause": z.enum(["lifetime","kind_state","account_ended"]), "forked_from": forkedFrom.nullable(), "holder": z.string().nullable(), "id": z.string(), "idle_shutdown_seconds": z.number().int().gt(0), "keep_running": z.boolean(), "key": z.string().nullable(), "kind": z.string(), "kind_state_until": z.string().datetime({ offset: true }).nullable(), "last_files_at": z.string().datetime({ offset: true }).nullable(), "last_turn_at": z.string().datetime({ offset: true }).nullable(), "last_work_at": z.string().datetime({ offset: true }).nullable(), "lease_until": z.string().datetime({ offset: true }).nullable(), "network": z.enum(["none","internal","egress"]), "open_work": z.record(z.string(), z.number().int()), "opened_at": z.string().datetime({ offset: true }), "origin": sessionOrigin.nullable(), "owner": z.string().min(1), "removal_at": z.string().datetime({ offset: true }).nullable(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "sandbox_session_id": z.string().nullable(), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "started_builds": z.array(z.number().int()), "state": z.enum(["opening","idle","running","waiting","failed","expired","closing","closed"]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") });
+export const sessionView = z.object({ "agent": z.string(), "agent_version": z.number().int().gte(1), "built_version": z.number().int().nullable(), "closed_at": z.string().datetime({ offset: true }).nullable(), "compute": z.enum(["creating","running","asleep","none"]), "compute_cause": z.enum(["sleep","recovered"]).nullable().default(null), "compute_detail": z.string().nullable().default(null), "cpu": z.number().nullable(), "disk_class": z.string().nullable(), "enabled": z.boolean().default(true), "expires_at": z.string().datetime({ offset: true }), "expiry_cause": z.enum(["lifetime","kind_state","account_ended"]), "forked_from": forkedFrom.nullable(), "holder": z.string().nullable(), "id": z.string(), "idle_seconds": z.number().int().gt(0), "keep_running": z.boolean(), "key": z.string().nullable(), "kind": z.string(), "kind_state_until": z.string().datetime({ offset: true }).nullable(), "last_files_at": z.string().datetime({ offset: true }).nullable(), "last_turn_at": z.string().datetime({ offset: true }).nullable(), "last_work_at": z.string().datetime({ offset: true }).nullable(), "lease_until": z.string().datetime({ offset: true }).nullable(), "memory_mb": z.number().int().nullable(), "network": z.enum(["none","internal","egress"]), "open_work": z.record(z.string(), z.number().int()), "opened_at": z.string().datetime({ offset: true }), "origin": sessionOrigin.nullable(), "owner": z.string().min(1), "removal_at": z.string().datetime({ offset: true }).nullable(), "runs_as": z.string().nullable().default(null), "runs_as_fingerprint": z.string().nullable().default(null), "sandbox_profile": z.string(), "sandbox_session_id": z.string().nullable(), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "started_builds": z.array(z.number().int()), "state": z.enum(["opening","idle","running","waiting","failed","expired","closing","closed"]), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") });
 export type SessionView = z.infer<typeof sessionView>;
 
 export const sessionListing = z.object({ "items": z.array(sessionView), "total": z.number().int() });
@@ -1258,7 +1447,7 @@ export type SessionVersionMove = z.infer<typeof sessionVersionMove>;
 export const setMcpSecretEnv = z.object({ "key": z.string().nullable().default(null), "key_hint": z.string().nullable().default(null), "manifest_pointer": z.string(), "value": z.string() });
 export type SetMcpSecretEnv = z.infer<typeof setMcpSecretEnv>;
 
-export const settingsFieldView = z.object({ "accepted_env_vars": z.array(z.string()), "default": z.unknown().nullable().default(null), "default_namespace_var": z.string().nullable().default(null), "description": z.string().nullable().default(null), "env_var": z.string(), "key_material": z.boolean().default(false), "name": z.string(), "names_stored_refs": z.boolean().default(false), "nested_group": z.string().nullable().default(null), "reload_class": z.enum(["hot","recycle","excluded"]).default("hot"), "required": z.boolean(), "secret": z.boolean(), "type": z.string(), "value": jsonValue, "value_source": z.enum(["deployment","stored","default_namespace","field_default"]).nullable() });
+export const settingsFieldView = z.object({ "accepted_env_vars": z.array(z.string()), "default": z.unknown().nullable().default(null), "default_namespace_var": z.string().nullable().default(null), "description": z.string().nullable().default(null), "env_var": z.string(), "key_material": z.boolean().default(false), "name": z.string(), "names_stored_refs": z.boolean().default(false), "nested_group": z.string().nullable().default(null), "own_of": z.string().nullable().default(null), "reload_class": z.enum(["hot","recycle","excluded"]).default("hot"), "required": z.boolean(), "secret": z.boolean(), "type": z.string(), "value": jsonValue, "value_source": z.enum(["deployment","stored","default_namespace","field_default"]).nullable() });
 export type SettingsFieldView = z.infer<typeof settingsFieldView>;
 
 export const settingsGroupView = z.object({ "fields": z.array(settingsFieldView), "module": z.string(), "name": z.string(), "qualname": z.string() });
@@ -1285,13 +1474,13 @@ export type StartConnectResponse = z.infer<typeof startConnectResponse>;
 export const startConnectOutcome = z.union([startConnectResponse, connectionFlowView]);
 export type StartConnectOutcome = z.infer<typeof startConnectOutcome>;
 
-export const startConnectRequest = z.object({ "ask": z.string().nullable().default(null), "connector_id": z.string(), "fields": z.record(z.string(), z.string()).default({}), "return_url": z.string().nullable().default(null), "way": z.string().nullable().default(null) }).strict();
+export const startConnectRequest = z.object({ "ask": z.string().nullable().default(null), "connector_id": z.string(), "fields": z.record(z.string(), z.string()).default({}), "return_url": z.string().nullable().default(null), "way": z.string() }).strict();
 export type StartConnectRequest = z.infer<typeof startConnectRequest>;
 
 export const stateApplyRequest = z.object({ "op_id": z.string().nullable().default(null), "ops": z.array(z.record(z.string(), jsonValue)) });
 export type StateApplyRequest = z.infer<typeof stateApplyRequest>;
 
-export const stateAttachmentRow = z.object({ "declarations": z.record(z.string(), jsonValue), "parameters": z.record(z.string(), jsonValue), "path": z.array(z.string()), "state": z.string(), "template": z.string() });
+export const stateAttachmentRow = z.object({ "attached": attachedTemplate.nullable(), "declarations": z.record(z.string(), z.unknown()), "parameters": z.record(z.string(), z.unknown()), "path": z.array(z.string().min(1)), "state": z.string(), "template": z.string() }).strict();
 export type StateAttachmentRow = z.infer<typeof stateAttachmentRow>;
 
 export const stateAttachmentList = z.array(stateAttachmentRow);
@@ -1300,14 +1489,17 @@ export type StateAttachmentList = z.infer<typeof stateAttachmentList>;
 export const stateAttachmentUpdateRequest = z.object({ "declarations": z.record(z.string(), jsonValue), "options": z.record(z.string(), jsonValue).default({}) });
 export type StateAttachmentUpdateRequest = z.infer<typeof stateAttachmentUpdateRequest>;
 
-export const stateConsumerList = z.array(consumerRow);
+export const stateConsumerList = z.array(referenceHolder);
 export type StateConsumerList = z.infer<typeof stateConsumerList>;
-
-export const stateDeclarationList = z.array(stateDeclaration);
-export type StateDeclarationList = z.infer<typeof stateDeclarationList>;
 
 export const stateRegimeRule = z.object({ "path": z.array(z.string().min(1)), "regime": z.enum(["single","composing","free"]) }).strict();
 export type StateRegimeRule = z.infer<typeof stateRegimeRule>;
+
+export const stateView = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "enabled": z.boolean(), "name": z.string(), "owner": z.string(), "owner_display_name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "subject_kinds": z.array(z.string()).min(1), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable(), "updated_at": z.string().datetime({ offset: true }).nullable().default(null), "visibility": z.enum(["private","shared"]) }).strict();
+export type StateView = z.infer<typeof stateView>;
+
+export const stateDeclarationList = z.array(stateView);
+export type StateDeclarationList = z.infer<typeof stateDeclarationList>;
 
 export const stateDeclarationPutResponse = z.object({ "default_subject_kind": z.string(), "description": z.string().default(""), "effective_schema": z.record(z.string(), z.unknown()).nullable().default(null), "held": heldPendingSaveList.optional(), "migrated": z.number().int().nullable().default(null), "name": z.string(), "regimes": z.array(stateRegimeRule).nullable().default(null), "retention_days": z.number().int().gt(0).lte(2147483647).nullable().default(null), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "subject_kinds": z.array(z.string()).min(1), "updated_at": z.string().datetime({ offset: true }).nullable().default(null), "version": z.number().int() }).strict();
 export type StateDeclarationPutResponse = z.infer<typeof stateDeclarationPutResponse>;
@@ -1393,7 +1585,7 @@ export type StateTemplateReconcile = z.infer<typeof stateTemplateReconcile>;
 export const stateTemplateTrace = z.object({ "enabled": z.boolean().default(false) }).strict();
 export type StateTemplateTrace = z.infer<typeof stateTemplateTrace>;
 
-export const stateTemplateCatalogEntry = z.object({ "attached_to": z.number().int(), "declarations": stateTemplateDeclarations.nullable().default(null), "description": z.string().default(""), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "shipped_default": z.boolean(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional() }).strict();
+export const stateTemplateCatalogEntry = z.object({ "attached_to_others": z.number().int(), "attached_to_own": z.number().int(), "declarations": stateTemplateDeclarations.nullable().default(null), "delete_refusal": z.string().nullable(), "description": z.string().default(""), "enabled": z.boolean(), "kind": z.literal("state-template").default("state-template"), "name": z.string(), "owner": z.string(), "owner_display_name": z.string(), "parameters": z.record(z.string(), stateTemplateParameter).default({}), "reads": z.enum(["programs","free"]).default("free"), "reconcile": stateTemplateReconcile.nullable().default(null), "regimes": z.array(stateRegimeRule).default([]), "schema": z.union([templatedText, z.record(z.string(), z.unknown())]).optional(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "shipped_default": z.boolean(), "template_jq": z.record(z.string(), stateTemplateJq).nullable().default(null), "trace": stateTemplateTrace.optional(), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable(), "visibility": z.enum(["private","shared"]) }).strict();
 export type StateTemplateCatalogEntry = z.infer<typeof stateTemplateCatalogEntry>;
 
 export const stateTemplateCatalog = z.array(stateTemplateCatalogEntry);
@@ -1447,13 +1639,13 @@ export type StudioPluginListingEntry = z.infer<typeof studioPluginListingEntry>;
 export const studioPluginListing = z.array(studioPluginListingEntry);
 export type StudioPluginListing = z.infer<typeof studioPluginListing>;
 
-export const subMcpListingEntry = z.object({ "access_pattern": z.string(), "mount_url": z.string(), "tools": z.array(z.string()), "transport": z.string() });
+export const subMcpListingEntry = z.object({ "access_pattern": z.string(), "endpoint_url": z.string(), "mount_url": z.string(), "tools": z.array(z.string()), "transport": z.string() });
 export type SubMcpListingEntry = z.infer<typeof subMcpListingEntry>;
 
 export const subMcpMapListing = z.record(z.string(), subMcpListingEntry);
 export type SubMcpMapListing = z.infer<typeof subMcpMapListing>;
 
-export const subMcpRegistration = z.object({ "slug": z.string().min(1), "tools": z.array(z.string()), "transport": z.string().default("http") });
+export const subMcpRegistration = z.object({ "slug": z.string().min(1), "tools": z.array(z.string()), "transport": z.string().nullable().default(null) });
 export type SubMcpRegistration = z.infer<typeof subMcpRegistration>;
 
 export const subMcpRegistrationResult = z.object({ "slug": z.string(), "tools": z.array(z.string()), "transport": z.string() });
@@ -1464,9 +1656,6 @@ export type SubMcpRemovalResult = z.infer<typeof subMcpRemovalResult>;
 
 export const systemKindsListing = z.array(kindStatus);
 export type SystemKindsListing = z.infer<typeof systemKindsListing>;
-
-export const teamThingCursorView = z.object({ "kind": z.string(), "name": z.string() });
-export type TeamThingCursorView = z.infer<typeof teamThingCursorView>;
 
 export const teamThingView = z.object({ "enabled": z.boolean(), "kind": z.string(), "name": z.string(), "owner": z.string() });
 export type TeamThingView = z.infer<typeof teamThingView>;
@@ -1528,13 +1717,13 @@ export type ThreadModeSet = z.infer<typeof threadModeSet>;
 export const threadModeSetResult = z.object({ "mode": z.enum(["agent","manual"]), "route_name": z.string(), "source": z.enum(["thread","route"]), "thread_id": z.string() });
 export type ThreadModeSetResult = z.infer<typeof threadModeSetResult>;
 
-export const threadModeView = z.object({ "mode": z.enum(["agent","manual"]), "source": z.enum(["thread","route"]) });
+export const threadModeView = z.object({ "mode": z.enum(["agent","manual"]), "source": z.enum(["thread","route"]), "thread_id": z.string() });
 export type ThreadModeView = z.infer<typeof threadModeView>;
 
 export const threadSummaryRow = z.object({ "client_address": z.string(), "last_activity_at": z.number(), "last_delivery_status": deliveryStatus, "message_count": z.number().int(), "thread_id": z.string() });
 export type ThreadSummaryRow = z.infer<typeof threadSummaryRow>;
 
-export const threadSummaryEnvelope = z.object({ "items": z.array(threadSummaryRow), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const threadSummaryEnvelope = z.object({ "examined": z.number().int(), "items": z.array(threadSummaryRow), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type ThreadSummaryEnvelope = z.infer<typeof threadSummaryEnvelope>;
 
 export const tokenPayloadRow = z.object({ "condition": templatedText.nullable().default(null), "description": z.string(), "orphaned": z.boolean().default(false), "policy_data": z.record(z.string(), z.unknown()).nullable().default(null), "principal": principalRef.nullable().default(null), "scopes": z.array(z.string()).nullable().default(null), "user_id": z.string() });
@@ -1564,7 +1753,7 @@ export type ToolMetaRecord = z.infer<typeof toolMetaRecord>;
 export const toolMetaListView = z.object({ "folders": z.array(folderRecord), "meta": z.array(toolMetaRecord) });
 export type ToolMetaListView = z.infer<typeof toolMetaListView>;
 
-export const toolMetaUpsert = z.object({ "badges": z.array(z.string()).default([]), "display_name": z.string().nullable().default(null), "folder_id": z.string().nullable().default(null), "hidden": z.boolean().nullable().default(null), "tags": z.array(z.string()).default([]) });
+export const toolMetaUpsert = z.object({ "badges": z.array(z.string()).default([]), "display_name": z.string().nullable().default(null), "folder_id": z.string().nullable().default(null), "hidden": z.boolean().nullable().default(null), "tags": z.array(z.string()).default([]) }).strict();
 export type ToolMetaUpsert = z.infer<typeof toolMetaUpsert>;
 
 export const toolReloadRequest = z.object({ "kind": z.string().min(1), "name": z.string().min(1), "targets": z.array(z.string()).nullable().default(null) });
@@ -1585,7 +1774,7 @@ export type ToolRunView = z.infer<typeof toolRunView>;
 export const toolSchemaView = z.object({ "description": z.string().nullable(), "input": z.record(z.string(), jsonValue), "output": z.record(z.string(), jsonValue).nullable() });
 export type ToolSchemaView = z.infer<typeof toolSchemaView>;
 
-export const toolTagRow = z.object({ "badges": z.array(z.string()), "description": z.string().nullable(), "hidden": z.boolean(), "name": z.string(), "schedulable": z.boolean(), "tags": z.array(z.string()) });
+export const toolTagRow = z.object({ "badges": z.array(z.string()), "description": z.string().nullable(), "hidden": z.boolean(), "name": z.string(), "owner": z.string().nullable(), "schedulable": z.boolean(), "tags": z.array(z.string()) });
 export type ToolTagRow = z.infer<typeof toolTagRow>;
 
 export const toolTagListResponse = z.array(toolTagRow);
@@ -1606,7 +1795,7 @@ export type TopicVerifierBinding = z.infer<typeof topicVerifierBinding>;
 export const topicVerifierView = z.object({ "topic": z.string(), "verifier": z.string() });
 export type TopicVerifierView = z.infer<typeof topicVerifierView>;
 
-export const transcriptEnvelope = z.object({ "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "order": z.enum(["asc","desc"]), "page_size": z.number().int(), "person_id": z.string().nullable(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
+export const transcriptEnvelope = z.object({ "examined": z.number().int(), "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "order": z.enum(["asc","desc"]), "page_size": z.number().int(), "person_addresses": z.array(personAddress).nullable(), "person_id": z.string().nullable(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type TranscriptEnvelope = z.infer<typeof transcriptEnvelope>;
 
 export const transferBody = z.object({ "to": z.string().nullable().default(null) }).strict();
@@ -1627,7 +1816,7 @@ export type TriggerLinkView = z.infer<typeof triggerLinkView>;
 export const triggerLinkListView = z.object({ "items": z.array(triggerLinkView), "total": z.number().int() });
 export type TriggerLinkListView = z.infer<typeof triggerLinkListView>;
 
-export const uninstallResult = z.object({ "manifest_written": z.boolean(), "notes": z.array(z.string()), "ref": z.string(), "reload": applyResponse.nullable(), "uninstalled": z.boolean() });
+export const uninstallResult = z.object({ "connectors_ended": z.array(endedConnector), "manifest_written": z.boolean(), "notes": z.array(z.string()), "ref": z.string(), "reload": applyResponse.nullable(), "uninstalled": z.boolean() });
 export type UninstallResult = z.infer<typeof uninstallResult>;
 
 export const upgradeRow = z.object({ "detail": z.string(), "outcome": z.enum(["upgraded","up-to-date","no-compatible-version","failed"]), "ref": z.string(), "span_release_error": z.string().nullable() });
@@ -1642,13 +1831,28 @@ export type UrlAck = z.infer<typeof urlAck>;
 export const userUpdateAck = z.object({ "updated": z.boolean(), "user_id": z.string() });
 export type UserUpdateAck = z.infer<typeof userUpdateAck>;
 
-export const vendorAppDiscoveryView = z.object({ "authorization_servers": z.array(z.string()), "client_set": z.boolean(), "redirect_uri": z.string().nullable().default(null) });
+export const variableCreate = z.object({ "name": z.string(), "secret": z.boolean().default(false), "value": z.string() }).strict();
+export type VariableCreate = z.infer<typeof variableCreate>;
+
+export const variableDeleted = z.object({ "name": z.string() });
+export type VariableDeleted = z.infer<typeof variableDeleted>;
+
+export const variableView = z.object({ "created_at": z.string().datetime({ offset: true }), "enabled": z.boolean(), "has_value": z.boolean(), "name": z.string(), "owner": z.string(), "owner_display_name": z.string(), "secret": z.boolean(), "shared_with": z.union([z.array(z.string()), z.literal("*"), z.null()]), "transferred_at": z.string().datetime({ offset: true }).nullable(), "transferred_by": z.string().nullable(), "updated_at": z.string().datetime({ offset: true }), "value": z.string().nullable(), "visibility": z.enum(["private","shared"]) });
+export type VariableView = z.infer<typeof variableView>;
+
+export const variableListView = z.object({ "items": z.array(variableView) });
+export type VariableListView = z.infer<typeof variableListView>;
+
+export const variableReplace = z.object({ "value": z.string() }).strict();
+export type VariableReplace = z.infer<typeof variableReplace>;
+
+export const vendorAppDiscoveryView = z.object({ "authorization_servers": z.array(z.string()), "automatic_client": z.enum(["document","dynamic","none"]), "client_set": z.boolean(), "redirect_uris": z.array(z.string()) });
 export type VendorAppDiscoveryView = z.infer<typeof vendorAppDiscoveryView>;
 
 export const vendorAppRequest = z.object({ "client_id": z.string().min(1), "client_secret": z.string().nullable().default(null), "issuer": z.string().nullable().default(null), "token_endpoint_auth_method": z.enum(["client_secret_post","client_secret_basic","none"]).nullable().default(null) }).strict();
 export type VendorAppRequest = z.infer<typeof vendorAppRequest>;
 
-export const vendorAppView = z.object({ "client_id": z.string(), "issuer": z.string(), "secret_set": z.boolean(), "token_endpoint_auth_method": z.enum(["client_secret_post","client_secret_basic","none"]) });
+export const vendorAppView = z.object({ "client_id": z.string(), "issuer": z.string(), "secret_set": z.boolean().nullable(), "token_endpoint_auth_method": z.enum(["client_secret_post","client_secret_basic","none"]).nullable() });
 export type VendorAppView = z.infer<typeof vendorAppView>;
 
 export const workerKind = z.enum(["serve","backend"]);
@@ -1678,9 +1882,11 @@ export const responseSchemas = {
   delete_api_auth_public_routes: urlAck,
   delete_api_auth_roles_name: roleDeleted,
   delete_api_auth_scopes_scope_id: scopeDeleteResult,
-  delete_api_auth_scopes_urls: urlAck,
+  delete_api_auth_scopes_urls: routeWriteAck,
   delete_api_config_profiles_name: okResult,
   delete_api_connections_connection_id: disconnectResponse,
+  delete_api_connectors_connector_id: connectorDeleteResult,
+  delete_api_connectors_connector_id_vendor_app: vendorAppView,
   delete_api_conversation_configs_target_kind_target_name: conversationConfigDeleteResult,
   delete_api_conversations_persons_person_id: personDeleteResult,
   delete_api_conversations_route_name: routeRemoveResult,
@@ -1689,9 +1895,9 @@ export const responseSchemas = {
   delete_api_hooks_name: removedByName,
   delete_api_hooks_topics_topic_verifier: removedByTopic,
   delete_api_hooks_trigger_links_name: removedByName,
-  delete_api_marketplace_items_item_connectors_connector_vendor_app: vendorAppView,
   delete_api_mcp_config_entries_title: applyResponse,
   delete_api_presets_name: presetDeleteResult,
+  delete_api_sandbox_profiles_name: sandboxProfileDeleted,
   delete_api_schedules_schedule_name: opaqueJson,
   delete_api_state_pending_saves_id: statePendingSaveDiscarded,
   delete_api_state_templates_name: stateDeleteResult,
@@ -1704,6 +1910,7 @@ export const responseSchemas = {
   delete_api_tool_meta_folders_folder_id: folderDeleted,
   delete_api_tool_meta_tools_tool_name: toolMetaDeleted,
   delete_api_tools_config_entries_title: applyResponse,
+  delete_api_variables_name: variableDeleted,
   get_api_agent_defaults: agentTemplateDefaults,
   get_api_agent_kinds: agentKindListing,
   get_api_agents: agentTemplateListing,
@@ -1716,6 +1923,7 @@ export const responseSchemas = {
   get_api_auth_member_actions: memberActionCatalog,
   get_api_auth_members: memberDirectory,
   get_api_auth_principals: principalListing,
+  get_api_auth_principals_user_id_end: principalEndView,
   get_api_auth_public_routes: stringList,
   get_api_auth_roles: roleDefinitionList,
   get_api_auth_roles_name_versions: roleVersionsView,
@@ -1734,7 +1942,10 @@ export const responseSchemas = {
   get_api_config_settings_schema: settingsSchemaView,
   get_api_connections: connectionsListResponse,
   get_api_connections_connection_id: connectionView,
-  get_api_connections_connectors: connectorsResponse,
+  get_api_connectors: connectorsView,
+  get_api_connectors_connector_id: oneConnectorView,
+  get_api_connectors_connector_id_vendor_app: vendorAppView,
+  get_api_connectors_connector_id_vendor_app_discovery: vendorAppDiscoveryView,
   get_api_conversation_configs: conversationConfigListEnvelope,
   get_api_conversation_configs_target_kind_target_name: targetConversationConfig,
   get_api_conversations: conversationRouteListEnvelope,
@@ -1755,6 +1966,7 @@ export const responseSchemas = {
   get_api_hooks_verifiers: stringListResponse,
   get_api_interactions: interactionWindow,
   get_api_interactions_pending: pendingInteractionListing,
+  get_api_jq_library_files: jqLibraryFileList,
   get_api_limits_person: personLimits,
   get_api_login_methods: loginMethodsListing,
   get_api_manifest: preservedManifestView,
@@ -1763,8 +1975,6 @@ export const responseSchemas = {
   get_api_marketplace_advisories: advisorySnapshot,
   get_api_marketplace_categories: stringList,
   get_api_marketplace_installed: installedInventory,
-  get_api_marketplace_items_item_connectors_connector_vendor_app: vendorAppView,
-  get_api_marketplace_items_item_connectors_connector_vendor_app_discovery: vendorAppDiscoveryView,
   get_api_marketplace_kinds: stringList,
   get_api_marketplace_plugins_ns_name: opaqueJson,
   get_api_marketplace_search: opaqueJson,
@@ -1779,6 +1989,7 @@ export const responseSchemas = {
   get_api_observability_runs_trace_id_spans_span_id_resolved: resolvedSpanValue,
   get_api_observability_runs_trace_id_trace: runTraceView,
   get_api_observability_runs_trace_id_trace_outline: runTraceOutlineView,
+  get_api_ownership_my_things: myThingsPageView,
   get_api_ownership_team_things: teamThingPageView,
   get_api_plugins: studioPluginListing,
   get_api_presets: presetRecordList,
@@ -1789,6 +2000,8 @@ export const responseSchemas = {
   get_api_resources_get: resourceContent,
   get_api_runs: runsPage,
   get_api_sandbox: sandboxInfo,
+  get_api_sandbox_profiles: sandboxProfileListView,
+  get_api_sandbox_profiles_name: profileView,
   get_api_schedules: scheduleListResponse,
   get_api_schedules_server_datetime: opaqueJson,
   get_api_sessions: sessionListing,
@@ -1825,6 +2038,8 @@ export const responseSchemas = {
   get_api_tools_schema: toolsSchemaMap,
   get_api_tools_tags: toolTagListResponse,
   get_api_tools_tool_name_schema: toolSchemaView,
+  get_api_variables: variableListView,
+  get_api_variables_name: variableView,
   patch_api_states_name_attachments_template: attachUpdateAck,
   patch_api_states_name_records_target_kind_target_name_kind_key: stateRecord,
   patch_api_tool_meta_tools_tool_name: toolMetaRecord,
@@ -1844,7 +2059,7 @@ export const responseSchemas = {
   post_api_auth_logout: logoutResult,
   post_api_auth_member_actions_invoke: invokeMemberActionResult,
   post_api_auth_principals: principal,
-  post_api_auth_public_routes: urlAck,
+  post_api_auth_public_routes: routeWriteAck,
   post_api_auth_roles: roleDefinition,
   post_api_auth_roles_name_grants: roleDefinition,
   post_api_auth_roles_name_rollback: roleDefinition,
@@ -1858,12 +2073,18 @@ export const responseSchemas = {
   post_api_config_profiles_name_diff: profileDiff,
   post_api_config_profiles_name_rollback: profileWriteResult,
   post_api_config_reload: fleetReloadResponse,
+  post_api_connections_connection_id_confirm_ask: connectionFlowView,
+  post_api_connections_connection_id_list_tools: connectionView,
   post_api_connections_connection_id_reconnect: startConnectOutcome,
-  post_api_connections_connection_id_share: sharedRecordView,
+  post_api_connections_connection_id_share: connectionShareView,
   post_api_connections_connection_id_unshare: sharedRecordView,
   post_api_connections_oauth_complete: oAuthCompletionResult,
   post_api_connections_start: startConnectOutcome,
   post_api_connections_tokens_reencrypt: connectorReencryptResult,
+  post_api_connectors: connectorView,
+  post_api_connectors_connector_id_share: connectorView,
+  post_api_connectors_connector_id_unshare: connectorView,
+  post_api_connectors_discover: connectorDiscoveryView,
   post_api_conversations_route_name: conversationRouteCreateResult,
   post_api_conversations_route_name_events: conversationTurnAck,
   post_api_conversations_route_name_messages: conversationTurnAck,
@@ -1885,9 +2106,10 @@ export const responseSchemas = {
   post_api_interactions_interaction_id_answer: interactionActionResult,
   post_api_interactions_interaction_id_cancel: interactionActionResult,
   post_api_interactions_interaction_id_react: interactionReactionResult,
+  post_api_jq_library_files_key_share: sharedRecordView,
+  post_api_jq_library_files_key_unshare: sharedRecordView,
   post_api_login_claim: claimExchangeResult,
   post_api_manifest_replace: applyResponse,
-  post_api_marketplace_discover: discoveredServerView,
   post_api_marketplace_install: installResult,
   post_api_marketplace_install_preview: installPreview,
   post_api_marketplace_uninstall: uninstallResult,
@@ -1911,11 +2133,15 @@ export const responseSchemas = {
   post_api_presets_name_share: sharedRecordView,
   post_api_presets_name_unshare: sharedRecordView,
   post_api_presets_name_versions: presetVersionSaveResult,
+  post_api_presets_name_versions_validate: presetValidateVerdict,
   post_api_presets_validate: presetValidateVerdict,
   post_api_render_template: renderedTemplate,
   post_api_resources_get: resourceContent,
   post_api_run_tool: runAnswerResponse,
   post_api_runs_prune: runsPruneResult,
+  post_api_sandbox_profiles: profileView,
+  post_api_sandbox_profiles_name_share: sharedRecordView,
+  post_api_sandbox_profiles_name_unshare: sharedRecordView,
   post_api_schedules: opaqueJson,
   post_api_schedules_schedule_name_share: sharedRecordView,
   post_api_schedules_schedule_name_unshare: sharedRecordView,
@@ -1929,11 +2155,16 @@ export const responseSchemas = {
   post_api_setup: setupResult,
   post_api_state_pending_saves_id_retry: statePendingSaveRetried,
   post_api_state_retention_prune: pruneResult,
+  post_api_state_templates_name_share: sharedRecordView,
+  post_api_state_templates_name_unshare: sharedRecordView,
+  post_api_states_name_attachments_template_check: attachCheck,
   post_api_states_name_records_search: stateSearchPage,
   post_api_states_name_records_target_kind_target_name_kind_key_deltas: applyResult,
   post_api_states_name_records_target_kind_target_name_kind_key_fold: foldReport,
   post_api_states_name_records_target_kind_target_name_kind_key_template_jq_program: templateJqApplyResult,
   post_api_states_name_records_validate: recordValidation,
+  post_api_states_name_share: sharedRecordView,
+  post_api_states_name_unshare: sharedRecordView,
   post_api_storage_resources: resourceStored,
   post_api_storage_resources_resource_id_share: sharedRecordView,
   post_api_storage_resources_resource_id_unshare: sharedRecordView,
@@ -1949,24 +2180,32 @@ export const responseSchemas = {
   post_api_tools_reload: fleetResult,
   post_api_tools_remove: fleetResult,
   post_api_upload_template: templateUploadResult,
+  post_api_variables: variableView,
+  post_api_variables_name_share: sharedRecordView,
+  post_api_variables_name_unshare: sharedRecordView,
   put_api_agents_name_versions_version_tags: agentTemplateVersionTags,
   put_api_auth_api_keys_user_id: userUpdateAck,
   put_api_auth_principals_user_id: principal,
   put_api_auth_roles_name: roleDefinition,
   put_api_config_profiles_name: profileWriteResult,
+  put_api_connections_connection_id_settings: connectionSettingsResponse,
   put_api_connections_connection_id_sub_services: patchSubServicesResponse,
+  put_api_connectors_connector_id: connectorEditResult,
+  put_api_connectors_connector_id_vendor_app: vendorAppView,
   put_api_conversation_configs_target_kind_target_name: conversationConfigSetResult,
   put_api_conversations_persons_person_id_locale: personLocaleSetResult,
   put_api_conversations_route_name_thread_mode: threadModeSetResult,
   put_api_hooks_topics_topic_verifier: topicVerifierView,
   put_api_jq_library_files: jqLibraryFilesResult,
   put_api_limits_person: personLimits,
-  put_api_marketplace_items_item_connectors_connector_vendor_app: vendorAppView,
+  put_api_mcp_config_entries_title_settings: applyResponse,
   put_api_mcp_config_entries_title_tool_filter: applyResponse,
   put_api_presets_name_versions_version_tags: presetVersionTagsResult,
+  put_api_sandbox_profiles_name: profileView,
   put_api_sessions_session_id_files_path: filePut,
   put_api_state_templates_name: stateTemplatePutResponse,
   put_api_states_name: stateDeclarationPutResponse,
   put_api_states_name_attachments_template: attachAck,
   put_api_states_name_records_target_kind_target_name_kind_key: stateRecord,
+  put_api_variables_name: variableView,
 } as const;

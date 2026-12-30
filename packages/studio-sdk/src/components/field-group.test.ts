@@ -292,8 +292,12 @@ function fieldOpens(source: string): FieldOpen[] {
 const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
   'packages/studio-sdk/src/components/execution-key-picker.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
-  'packages/features/connections/src/connect-body.tsx':
-    'RevealInput for a secret field, TextInput otherwise — both are the SDK TextInput, which claims the control id; no marker needed.',
+  'packages/features/connectors/src/custom-connector-definition.tsx':
+    'TextControl (CodeEditor, Textarea or TextInput, each claiming the control id) for a field written as text, PairRows, VariableChoices or Choices otherwise — group is branch-conditional.',
+  'packages/studio-sdk/src/components/sandbox-profile-picker.tsx':
+    'OutsideAccessNote on a refused read, ErrorState on a failed one, Select otherwise — group is branch-conditional.',
+  'packages/features/settings/src/SandboxProfileDialog.tsx':
+    'ErrorState on a failed read, Select otherwise — group is branch-conditional.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
   'packages/features/manifest/src/mcp/mcp-entry-cards.tsx':
@@ -302,6 +306,8 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
     'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready SearchableSelect stands in a Field of its own.',
   'packages/features/sessions/src/VersionField.tsx':
     'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready Select stands in a Field of its own.',
+  'packages/features/states/src/AttachParameters.tsx':
+    'A row per parameter: a Checkbox and the default as text, or a SchemaForm whose fields name themselves, inside a named group — the Field is marked group.',
   'packages/features/states/src/DeclarationReadout.tsx':
     'The subject kinds, the default kind and the retention as plain text — no control, and each Field is marked group; the schema stands in a Field of its own around BaseSchema.',
   'packages/studio-sdk/src/components/interaction-card/select-answer.tsx':
@@ -330,19 +336,23 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
  * inside the `Field`). The others claim it THROUGH an inner control, each listed
  * with that reason:
  *
+ * - `NumberInput` renders `WordedNumberInput`, which claims the id.
  * - `TagsInput` renders the SDK's `TextInput`, which claims the id.
+ * - `FieldInput` renders the SDK's `RevealInput` or `TextInput`, each of which claims it.
  */
 const CLAIMING_CHILDREN = new Set([
   'TextInput',
   'Textarea',
-  'NumberInput',
+  'WordedNumberInput',
   'RevealInput',
   'Select',
   'SearchableSelect',
   'Checkbox',
   'CompletionInput',
   'UploadDropZone',
+  'NumberInput',
   'TagsInput',
+  'FieldInput',
 ]);
 
 /**

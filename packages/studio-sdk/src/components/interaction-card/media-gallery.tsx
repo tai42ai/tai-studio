@@ -23,7 +23,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { Badge } from '../badge';
 import { ExternalLinkButton } from '../external-link';
-import { MediaDocument, MediaImage, MediaPlayer } from '../served-media';
+import { CaptionedMedia, MediaDocument, MediaImage, MediaPlayer } from '../served-media';
 import { MalformedPayload } from './malformed-payload';
 import { malformedStyle } from './renderer-styles';
 
@@ -84,13 +84,10 @@ function MediaItemView({
     );
     const label = media.filename ?? caption;
     return media.kind === 'document' ? (
-      <div style={itemStyle}>
+      // Without a file name the caption is the label itself.
+      <CaptionedMedia caption={media.filename === null ? undefined : caption}>
         <MediaDocument url={media.url} label={label} renderNotice={notice} />
-        {/* Without a file name the caption is the label itself. */}
-        {media.filename !== null && caption !== undefined ? (
-          <span style={mutedTextStyle}>{caption}</span>
-        ) : null}
-      </div>
+      </CaptionedMedia>
     ) : (
       <MediaPlayer kind={media.kind} url={media.url} label={label} renderNotice={notice} />
     );

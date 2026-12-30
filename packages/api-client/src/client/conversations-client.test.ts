@@ -110,6 +110,22 @@ describe('conversation routes transport', () => {
     expect(out.items[0]?.door).toBe('channel:whatsapp');
   });
 
+  it("carries the connection a route names and the owner's refusal, null on a row without one", async () => {
+    const connection = {
+      connection_id: 'conn-1',
+      account_identity: '+15550000000',
+      refusal: 'The connection is revoked.',
+    };
+    const connected = { ...route, connection_id: 'conn-1', connection };
+    const { client } = harness(() =>
+      jsonResponse({ data: { items: [connected, route], total: 2 } }),
+    );
+    const out = await client.listConversationRoutes();
+    expect(out.items[0]?.connection).toEqual(connection);
+    expect(out.items[1]?.connection).toBeNull();
+    expect(out.items[1]?.connection_id).toBeNull();
+  });
+
   it('accepts an api-door row (callback_url set, no channel identity)', async () => {
     const apiRow = {
       ...route,
@@ -293,6 +309,7 @@ describe('conversation threads transport', () => {
           total: 1,
           page_size: 25,
           next_cursor: null,
+          examined: 1,
           truncated: false,
         },
       }),
@@ -302,6 +319,7 @@ describe('conversation threads transport', () => {
     expect(captured[0]?.url).toBe('/api/conversations/chat/threads?page_size=25');
     expect(out.items[0]?.thread_id).toBe('svc-chat/+15551234567');
     expect(out.next_cursor).toBeNull();
+    expect(out.examined).toBe(1);
     expect(out.truncated).toBe(false);
   });
 
@@ -313,6 +331,7 @@ describe('conversation threads transport', () => {
           total: 1,
           page_size: 25,
           next_cursor: null,
+          examined: 1,
           truncated: false,
         },
       }),
@@ -329,7 +348,14 @@ describe('conversation threads transport', () => {
   it('omits an unset filter (no empty query param)', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
-        data: { items: [], total: 0, page_size: 25, next_cursor: null, truncated: false },
+        data: {
+          items: [],
+          total: 0,
+          page_size: 25,
+          next_cursor: null,
+          examined: 0,
+          truncated: false,
+        },
       }),
     );
     await client.listConversationThreads('chat', undefined, 25, { address: 'ana' });
@@ -344,6 +370,7 @@ describe('conversation threads transport', () => {
           total: 1,
           page_size: 25,
           next_cursor: null,
+          examined: 1,
           truncated: true,
         },
       }),
@@ -362,7 +389,14 @@ describe('conversation threads transport', () => {
   it('encodes a route name that is not URL-safe', async () => {
     const { client, captured } = harness(() =>
       jsonResponse({
-        data: { items: [], total: 0, page_size: 25, next_cursor: null, truncated: false },
+        data: {
+          items: [],
+          total: 0,
+          page_size: 25,
+          next_cursor: null,
+          examined: 0,
+          truncated: false,
+        },
       }),
     );
     await client.listConversationThreads('a b/c', undefined, 25);
@@ -377,6 +411,7 @@ describe('conversation threads transport', () => {
           total: 90,
           page_size: 25,
           next_cursor: 'c1',
+          examined: 1,
           truncated: false,
         },
       }),
@@ -393,6 +428,7 @@ describe('conversation threads transport', () => {
           total: 1,
           page_size: 25,
           next_cursor: null,
+          examined: 1,
           truncated: false,
         },
       }),
@@ -405,7 +441,7 @@ describe('conversation threads transport', () => {
   it('throws ApiSchemaError LOUDLY when the truncated flag is absent (no silent default)', async () => {
     const { client } = harness(() =>
       jsonResponse({
-        data: { items: [thread], total: 1, page_size: 25, next_cursor: null },
+        data: { items: [thread], total: 1, page_size: 25, next_cursor: null, examined: 1 },
       }),
     );
     await expect(client.listConversationThreads('chat', undefined, 25)).rejects.toBeInstanceOf(
@@ -426,9 +462,11 @@ function transcriptPage(
       total: items.length,
       page_size: 50,
       next_cursor: nextCursor,
+      examined: items.length,
       truncated: false,
       order,
       person_id: null,
+      person_addresses: null,
     },
   };
 }
@@ -489,13 +527,32 @@ describe('thread transcript transport', () => {
           total: 1,
           page_size: 50,
           next_cursor: null,
+          examined: 1,
           truncated: true,
           order: 'desc',
           person_id: null,
+          person_addresses: null,
         },
       }),
     );
     expect((await client.readConversationTranscript(transcriptQuery)).truncated).toBe(true);
+  });
+
+  it("carries a linked person's addresses beside the person", async () => {
+    const address = {
+      door: 'channel:whatsapp',
+      our_identity: '+15550000000',
+      address: '+15551234567',
+      routes: ['chat'],
+      linked_at: '2026-07-04T00:00:00Z',
+    };
+    const { data } = transcriptPage([callerRecord], 'desc');
+    const { client } = harness(() =>
+      jsonResponse({ data: { ...data, person_id: 'p-1', person_addresses: [address] } }),
+    );
+    const out = await client.readConversationTranscript(transcriptQuery);
+    expect(out.person_id).toBe('p-1');
+    expect(out.person_addresses).toEqual([address]);
   });
 
   it('carries the order and next_cursor back for a paged thread', async () => {
@@ -585,8 +642,11 @@ describe('thread transcript transport', () => {
           total: 1,
           page_size: 50,
           next_cursor: null,
+          examined: 1,
           truncated: false,
           order: 'sideways',
+          person_id: null,
+          person_addresses: null,
         },
       }),
     );
@@ -615,7 +675,14 @@ describe('thread transcript transport', () => {
 describe('route message search transport', () => {
   function searchPage(items: unknown[], nextCursor: string | null = null, truncated = false) {
     return {
-      data: { items, total: items.length, page_size: 25, next_cursor: nextCursor, truncated },
+      data: {
+        items,
+        total: items.length,
+        page_size: 25,
+        next_cursor: nextCursor,
+        examined: items.length,
+        truncated,
+      },
     };
   }
 
@@ -651,7 +718,7 @@ describe('route message search transport', () => {
   it('throws ApiSchemaError LOUDLY when the truncated flag is absent', async () => {
     const { client } = harness(() =>
       jsonResponse({
-        data: { items: [ownerRecord], total: 1, page_size: 25, next_cursor: null },
+        data: { items: [ownerRecord], total: 1, page_size: 25, next_cursor: null, examined: 1 },
       }),
     );
     await expect(
@@ -663,29 +730,35 @@ describe('route message search transport', () => {
 describe('thread mode transport', () => {
   it('GETs the mode door with the thread id as a QUERY value', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { mode: 'agent', source: 'route' } }),
+      jsonResponse({
+        data: { thread_id: 'svc-chat/+15551234567', mode: 'agent', source: 'route' },
+      }),
     );
     const out = await client.getConversationThreadMode('chat', 'svc-chat/+15551234567');
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe(
       '/api/conversations/chat/thread/mode?thread_id=svc-chat%2F%2B15551234567',
     );
-    expect(out).toEqual({ mode: 'agent', source: 'route' });
+    expect(out).toEqual({ thread_id: 'svc-chat/+15551234567', mode: 'agent', source: 'route' });
   });
 
   it('PUTs the mode with the thread id in the BODY and parses the confirmed state', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { mode: 'manual', source: 'thread' } }),
+      jsonResponse({
+        data: { thread_id: 'svc-chat/+15551234567', mode: 'manual', source: 'thread' },
+      }),
     );
     const out = await client.setConversationThreadMode('chat', 'svc-chat/+15551234567', 'manual');
     expect(captured[0]?.method).toBe('PUT');
     expect(captured[0]?.url).toBe('/api/conversations/chat/thread/mode');
     expect(captured[0]?.body).toEqual({ thread_id: 'svc-chat/+15551234567', mode: 'manual' });
-    expect(out).toEqual({ mode: 'manual', source: 'thread' });
+    expect(out).toEqual({ thread_id: 'svc-chat/+15551234567', mode: 'manual', source: 'thread' });
   });
 
   it('throws ApiSchemaError LOUDLY on an unknown mode value', async () => {
-    const { client } = harness(() => jsonResponse({ data: { mode: 'both', source: 'route' } }));
+    const { client } = harness(() =>
+      jsonResponse({ data: { thread_id: 'svc-chat/+15551234567', mode: 'both', source: 'route' } }),
+    );
     await expect(
       client.getConversationThreadMode('chat', 'svc-chat/+15551234567'),
     ).rejects.toBeInstanceOf(ApiSchemaError);

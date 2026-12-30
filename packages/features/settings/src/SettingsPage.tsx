@@ -1,8 +1,7 @@
 /**
  * The settings surface: a header showing the config source's MODE (and its
- * read-only flag) above a tabbed workbench — the four core tabs (Settings /
- * Environment / API keys / Backup) plus Profiles/Roles when reachable, followed by
- * any settings tabs Studio plugins contributed.
+ * read-only flag) above a tabbed workbench — the core tabs, followed by any settings
+ * tabs Studio plugins contributed.
  *
  * The Settings and Environment tabs read the deployment's ADMIN-ONLY `secret` config
  * routes, so they render only when the caller's projection reaches those routes. The
@@ -14,15 +13,15 @@
  *
  * The read-only flag is threaded to the Settings, Environment, Profiles, Backup and
  * Roles tabs, while the API keys tab gates its writes on the caller's mint grant. VISIBILITY is
- * the capability boundary: the Settings, Environment, Backup, Profiles and Roles tabs
- * render only when the caller's projection reaches their backing read route; the API
- * keys tab is an own-key surface the server self-limits, so it is always shown. Each
+ * the capability boundary: a core tab renders only when the caller's projection reaches its
+ * backing read route; the API keys tab is an own-key surface the server self-limits, so it
+ * is always shown. Each
  * tab owns its own server reads; this container reads only the mode. A failed opening
  * read of the mode walls the page; a failed re-read of it is said above the content. The page
  * holds under its header what a write says once the dialog or form that sent it is gone, since
- * switching tabs unmounts a tab: one line for a refusal, one for the completion a landed act
- * still owes. It holds the backup import too, whose dialog stands beside the content: a restore
- * can change what the caller may see, and the tabs with it.
+ * switching tabs unmounts a tab: one line for a refusal or the notes of a write's answer, one
+ * for the completion a landed act still owes. It holds the backup import too, whose dialog
+ * stands beside the content: a restore can change what the caller may see, and the tabs with it.
  *
  * The route carries no search parameters, so the props are unused; the typed
  * signature keeps this page interchangeable with every other feature the shell mounts.
@@ -44,6 +43,7 @@ import {
   useOwedCompletion,
   useWriteLine,
   WriteFailure,
+  WriteNotes,
 } from '@tai42/studio-sdk';
 import { usePluginContributions } from '@tai42/studio-sdk/host';
 import { useQuery } from '@tanstack/react-query';
@@ -60,6 +60,7 @@ import {
   PRINCIPALS_READ_ROUTE,
   PROFILES_READ_ROUTES,
   ROLES_READ_ROUTE,
+  SANDBOX_PROFILES_READ_ROUTE,
 } from './settings-tabs';
 import { useBackupImport } from './use-backup-import';
 
@@ -83,7 +84,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const api = useApi();
   const { status, contributions } = usePluginContributions();
   const { state: capabilityState } = useCapabilities();
-  const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const { ends: lineEnds, line: refusalLine, notes } = useWriteLine(null);
   const { say: sayOwed, line: owedLine } = useOwedCompletion();
   const backupImport = useBackupImport();
 
@@ -93,6 +94,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
   const configVisible = coreTabVisible(capabilityState, CONFIG_READ_ROUTES);
   const backupVisible = coreTabVisible(capabilityState, [BACKUP_READ_ROUTE]);
   const rolesVisible = coreTabVisible(capabilityState, [ROLES_READ_ROUTE]);
+  const sandboxProfilesVisible = coreTabVisible(capabilityState, [SANDBOX_PROFILES_READ_ROUTE]);
   const principalsVisible = coreTabVisible(capabilityState, [PRINCIPALS_READ_ROUTE]);
   const profilesVisible = coreTabVisible(capabilityState, PROFILES_READ_ROUTES);
 
@@ -129,6 +131,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
       profilesVisible,
       backupVisible,
       rolesVisible,
+      sandboxProfilesVisible,
       principalsVisible,
       pluginStatus: status,
       contributions,
@@ -165,6 +168,7 @@ export function SettingsPage(_props: PageProps<'settings'>): ReactNode {
     <Stack>
       <PageHeader eyebrow="Administration" title="Settings" id="settings-heading" />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      {notes === null ? null : <WriteNotes {...notes} />}
       <OwedCompletionLine {...owedLine} />
       <FailedRefreshBoundary noun="settings" reads={[modeQuery]}>
         {body}

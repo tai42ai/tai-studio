@@ -23,6 +23,7 @@ import {
   rolesKey,
   storedFilesKey,
   teamThingsKey,
+  variablesKey,
 } from './query-keys';
 import { type QueryReads, readAgain } from './read-again';
 import { type TargetedRecord, targetsOwnSession } from './session-target';
@@ -153,6 +154,14 @@ export function storedFilesQuery(api: ApiClient) {
     queryKey: storedFilesKey,
     queryFn: async ({ signal }: { readonly signal: AbortSignal }): Promise<StoredFileRow[]> =>
       (await api.listStorageResources(signal)).resources,
+  };
+}
+
+/** The variables in the caller's reach (`GET /api/variables`). */
+export function variablesQuery(api: ApiClient) {
+  return {
+    queryKey: variablesKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listVariables(signal),
   };
 }
 

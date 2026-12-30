@@ -1,8 +1,8 @@
 /** TanStack Query keys for the sessions feature. */
 import { agentVersionsKey, callerSessionsKey, type RouteSearch } from '@tai42/studio-sdk';
 
-/** The installed kinds, the connections and the sandbox's policy: other features read them too. */
-export { agentKindsKey, connectionsKey, sandboxKey } from '@tai42/studio-sdk';
+/** The installed kinds and the connections: other features read them too. */
+export { agentKindsKey, connectionsKey } from '@tai42/studio-sdk';
 
 /** What narrows the sessions listing: the two filters of the screen's search. */
 export type SessionsFilter = Pick<RouteSearch<'sessions'>, 'state' | 'agent'>;

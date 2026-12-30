@@ -26,7 +26,7 @@ import {
   fullProjection,
   kind,
   renderWithProviders,
-  sandbox,
+  SANDBOX_PROFILE,
   scopedProjection,
   stubClient,
   template,
@@ -38,7 +38,7 @@ const SECTION_ORDER = [
   'Environment',
   'Skills',
   'Tools',
-  'Network',
+  'Sandbox profile',
   'Sessions',
   'Kind folders',
 ];
@@ -53,8 +53,9 @@ function version(number: number, isCurrent: boolean): AgentTemplateVersion {
       skills: [],
       kind_folders: [],
       tools: null,
-      network: null,
+      sandbox_profile: null,
       keep_running: false,
+      retention_seconds: null,
       kind_settings: {},
     },
     is_current: isCurrent,
@@ -80,6 +81,9 @@ async function pickOption(label: string, option: string, scope: HTMLElement = do
 
 /** The session as the owner of the templates the stub serves. */
 const asOwner = { projection: fullProjection() };
+
+/** The Sessions field for how long an ended session is kept. */
+const RETENTION = 'Keep an ended session for (seconds)';
 
 /** The block above the editor that says a failed re-read. */
 const REFRESH_NOTICE = /^Could not refresh writer: /;
@@ -125,7 +129,7 @@ describe('the new agent editor', () => {
     ).toBeInTheDocument();
   });
 
-  it('saves version 1 with no tools and no network left as they read, then opens its page', async () => {
+  it('saves version 1 with no tools and no sandbox profile left as they read, then opens its page', async () => {
     const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
       Promise.resolve(template({ name, version: 1 })),
     );
@@ -149,8 +153,9 @@ describe('the new agent editor', () => {
       skills: [],
       kind_folders: [],
       tools: null,
-      network: null,
+      sandbox_profile: null,
       keep_running: false,
+      retention_seconds: null,
       kind_settings: {},
     });
     // The save cleared the dirty guard, so the move asked nothing.
@@ -233,26 +238,29 @@ describe('the new agent editor', () => {
     ]);
   });
 
-  it('offers Not set, then the tiers up to the ceiling, the ceiling marked', async () => {
-    renderWithProviders(
-      <AgentsPage search={{ create: true }} />,
-      stubClient({ getSandbox: () => Promise.resolve(sandbox('internal')) }),
+  it('picks the deployment default first, and saves the sandbox profile chosen in its place', async () => {
+    const createAgent = vi.fn(({ name }: AgentTemplateCreate) =>
+      Promise.resolve(template({ name })),
     );
-    await screen.findByRole('textbox', { name: 'Agent file' });
+    renderWithProviders(<AgentsPage search={{ create: true }} />, stubClient({ createAgent }));
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'planner');
+    await pickOption('Kind', 'claude-code — A coding agent.');
+    const profile = screen.getByRole('combobox', { name: 'Sandbox profile' });
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Network' })).toBeEnabled();
+      expect(profile).toBeEnabled();
     });
-    const network = screen.getByRole('combobox', { name: 'Network' });
-    expect(network).toHaveTextContent('Not set');
-    expect(network).toHaveAccessibleDescription(
-      "The opener's reach: the deployment ceiling, or platform tools only for a person so set",
+    expect(profile).toHaveTextContent('Deployment default');
+    expect(profile).toHaveAccessibleDescription(
+      'Sessions from this agent run in a sandbox with these limits.',
     );
-    await userEvent.setup().click(network);
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Not set',
-      'none',
-      'internal (deployment ceiling)',
-    ]);
+    await pickOption('Sandbox profile', 'small — internal · 2 cpu · 512 MiB · idle 600 s');
+    await user.click(screen.getByRole('button', { name: 'Save as v1' }));
+    await waitFor(() => {
+      expect(createAgent).toHaveBeenCalledWith(
+        expect.objectContaining({ sandbox_profile: 'small' }),
+      );
+    });
   });
 
   it("shows a refusal naming a field under that field, with the server's text", async () => {
@@ -497,7 +505,9 @@ describe('the editor of an existing agent', () => {
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
         getAgent: (name: string) =>
-          Promise.resolve(template({ name, version: 2, tools: ['notes_write'], network: 'none' })),
+          Promise.resolve(
+            template({ name, version: 2, tools: ['notes_write'], sandbox_profile: 'small' }),
+          ),
         listAgentVersions: () =>
           Promise.resolve([version(3, false), { ...version(2, true), tags: ['stable'] }]),
         saveAgentVersion,
@@ -514,7 +524,7 @@ describe('the editor of an existing agent', () => {
     await waitFor(() => {
       expect(saveAgentVersion).toHaveBeenCalledWith(
         'writer',
-        expect.objectContaining({ tools: ['notes_write'], network: 'none' }),
+        expect.objectContaining({ tools: ['notes_write'], sandbox_profile: 'small' }),
       );
     });
   });
@@ -552,6 +562,7 @@ describe('the editor of an existing agent', () => {
     await user.click(
       screen.getByRole('checkbox', { name: 'Keep running between turns by default' }),
     );
+    await user.type(screen.getByRole('spinbutton', { name: RETENTION }), '600');
     await user.type(await screen.findByRole('textbox', { name: 'Model' }), 'large');
     await user.click(await enabledSave('Save as v3'));
     await waitFor(() => {
@@ -561,7 +572,90 @@ describe('the editor of an existing agent', () => {
       instructions: 'Draft the release notes.',
       environment: { image: null, packages: { apt: ['git'], pip: ['httpx'], npm: ['prettier'] } },
       keep_running: true,
+      retention_seconds: 600,
       kind_settings: { model: 'large' },
+    });
+  });
+
+  it('opens on the stored retention, keeps it through a save that leaves it, and saves none once cleared', async () => {
+    const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name, retention_seconds: 600 })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, retention_seconds: 600 })),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const retention = await screen.findByRole('spinbutton', { name: RETENTION });
+    expect(retention).toHaveValue(600);
+    expect(retention).toHaveAccessibleDescription(
+      "Blank uses the deployment's retention. After that time an ended session is removed.",
+    );
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    });
+    expect(saveAgentVersion.mock.calls[0]?.[1].retention_seconds).toBe(600);
+
+    await user.clear(await screen.findByRole('spinbutton', { name: RETENTION }));
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(2);
+    });
+    expect(saveAgentVersion.mock.calls[1]?.[1].retention_seconds).toBeNull();
+  });
+
+  it('saves nothing while the retention is no number, and says so at its field', async () => {
+    const saveAgentVersion = vi.fn();
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, retention_seconds: 600 })),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    const retention = await screen.findByRole('spinbutton', { name: RETENTION });
+    const save = await enabledSave('Save as v3');
+    // A browser reads a text that is no number as empty, and tells it so.
+    Object.defineProperty(retention, 'validity', { configurable: true, value: { badInput: true } });
+    fireEvent.input(retention, { target: { value: '' } });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(retention);
+    await user.keyboard('{Enter}');
+    expect(retention).toHaveAccessibleDescription(/Enter a number$/);
+    await user.click(save);
+    expect(saveAgentVersion).not.toHaveBeenCalled();
+  });
+
+  it('a refusal naming retention_seconds shows under its field and moves focus to it', async () => {
+    const refused = 'retention_seconds: must be a positive number';
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        saveAgentVersion: () =>
+          Promise.reject(
+            new ApiError(refused, 400, undefined, undefined, {
+              error: refused,
+              field: 'retention_seconds',
+            }),
+          ),
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await enabledSave('Save as v3'));
+    const error = await screen.findByText(refused);
+    const retention = screen.getByRole('spinbutton', { name: RETENTION });
+    expect(error.closest('.tai-field')).toContainElement(retention);
+    expect(retention).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => {
+      expect(retention).toHaveFocus();
     });
   });
 
@@ -710,7 +804,7 @@ describe('the editor of an existing agent', () => {
     await user.click(screen.getByRole('button', { name: 'Share…' }));
     const dialog = screen.getByRole('dialog', { name: 'Share writer' });
     expect(dialog).toHaveAccessibleDescription(
-      'People you share with can open their own sessions from this agent. Your sessions, files and connections are never shared.',
+      'People you share with can open their own sessions from this agent. Your sessions and connections are never shared.',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Share' }));
     await waitFor(() => {
@@ -741,6 +835,32 @@ describe('the editor of an existing agent', () => {
     await waitFor(() => {
       expect(unshareAgent).toHaveBeenCalledExactlyOnceWith('writer');
     });
+  });
+
+  it('a share that landed and answered an error reads as shared, with Unshare beside the error', async () => {
+    let landed = false;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) =>
+          Promise.resolve(
+            template(landed ? { name, visibility: 'shared', shared_with: '*' } : { name }),
+          ),
+        shareAgent: () => {
+          landed = true;
+          return Promise.reject(new ApiError('the gateway timed out', 504));
+        },
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Share…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Share writer' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+    expect(screen.getByTestId('agent-sharing')).toHaveTextContent('Shared');
   });
 
   it("a share cancelled then refused shows the refusal under the page's header", async () => {
@@ -864,31 +984,89 @@ describe('the editor of an existing agent', () => {
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
-        getSandbox: () => Promise.reject(new Error('sandbox down')),
         saveAgentVersion: () =>
           Promise.reject(
-            new ApiError(
-              'network egress is above the deployment ceiling internal',
-              400,
-              undefined,
-              undefined,
-              {
-                error: 'network egress is above the deployment ceiling internal',
-                field: 'network',
-              },
-            ),
+            new ApiError('model is not known', 400, undefined, undefined, {
+              error: 'model is not known',
+              field: 'kind_settings',
+            }),
           ),
       }),
       asOwner,
     );
-    expect(
-      await screen.findByText('The deployment ceiling could not be loaded: sandbox down'),
-    ).toBeInTheDocument();
     await userEvent.setup().click(await enabledSave('Save as v3'));
-    const refusal = await screen.findByText(
-      'network egress is above the deployment ceiling internal',
+    const alert = (await screen.findByText('model is not known')).closest('[role="alert"]');
+    expect(alert?.previousElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'Save as v3' }),
     );
-    expect(refusal.closest('[role="alert"]')).toHaveTextContent(refusal.textContent);
+  });
+
+  it('shows a refused sandbox profile under its select', async () => {
+    const text = 'sandbox_profile wide is not yours or does not exist';
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, sandbox_profile: 'wide' })),
+        saveAgentVersion: () =>
+          Promise.reject(
+            new ApiError(text, 400, undefined, undefined, {
+              error: text,
+              field: 'sandbox_profile',
+            }),
+          ),
+      }),
+      asOwner,
+    );
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    const profile = screen.getByRole('combobox', { name: 'Sandbox profile' });
+    expect(profile).toHaveTextContent(/^wide$/);
+    expect(profile).toBeInvalid();
+    expect(profile).toHaveAccessibleDescription(
+      `Sessions from this agent run in a sandbox with these limits. ${text}`,
+    );
+  });
+
+  it('draws a failed read of the sandbox profiles in place of the select, with Retry', async () => {
+    let down = true;
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        listSandboxProfiles: () =>
+          down
+            ? Promise.reject(new Error('profiles down'))
+            : Promise.resolve({ items: [SANDBOX_PROFILE], total: 1 }),
+      }),
+      asOwner,
+    );
+    const field = await screen.findByRole('group', { name: 'Sandbox profile' });
+    expect(field).toHaveTextContent('profiles down');
+    down = false;
+    await userEvent.setup().click(within(field).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('combobox', { name: 'Sandbox profile' })).toBeEnabled();
+  });
+
+  it('names the stored sandbox profile and keeps it on a save where the session may not list them', async () => {
+    const saveAgentVersion = vi.fn((name: string) => Promise.resolve(template({ name })));
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, sandbox_profile: 'small' })),
+        listSandboxProfiles: () => Promise.reject(new ApiError('access denied', 403)),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const field = await screen.findByRole('group', { name: 'Sandbox profile' });
+    expect(await within(field).findByRole('status')).toHaveTextContent('small stays set.');
+    expect(within(field).queryByRole('button', { name: 'Retry' })).toBeNull();
+    await userEvent.setup().click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledWith(
+        'writer',
+        expect.objectContaining({ sandbox_profile: 'small' }),
+      );
+    });
   });
 
   it('holds Save while the kinds read is pending, so a stored image is never dropped', async () => {
@@ -928,17 +1106,6 @@ describe('the editor of an existing agent', () => {
     expect(save).toBeDisabled();
     await userEvent.setup().click(save);
     expect(saveAgentVersion).not.toHaveBeenCalled();
-  });
-
-  it("shows the network select's loading placeholder while the ceiling loads", async () => {
-    renderWithProviders(
-      <AgentsPage search={{ agent: 'writer' }} />,
-      stubClient({ getSandbox: () => new Promise(() => undefined) }),
-      asOwner,
-    );
-    expect(await screen.findByRole('combobox', { name: 'Network' })).toHaveTextContent(
-      'Loading the deployment ceiling…',
-    );
   });
 
   it('a delete that lands with unsaved edits leaves without asking', async () => {
@@ -1003,7 +1170,7 @@ describe('the editor through a re-read', () => {
     const listAgentVersions = vi.fn(read(() => [version(1, false), version(2, true)]));
     const getAgentDefaults = vi.fn(read(() => defaults()));
     const listAgentKinds = vi.fn(read(() => ({ items: [kind()], total: 1 })));
-    const getSandbox = vi.fn(read(() => sandbox()));
+    const listSandboxProfiles = vi.fn(read(() => ({ items: [SANDBOX_PROFILE], total: 1 })));
     const listStorageResources = vi.fn(read(() => ({ resources: [] })));
     const listSkills = vi.fn(read(() => []));
     renderWithProviders(
@@ -1013,7 +1180,7 @@ describe('the editor through a re-read', () => {
         listAgentVersions,
         getAgentDefaults,
         listAgentKinds,
-        getSandbox,
+        listSandboxProfiles,
         listStorageResources,
         listSkills,
       }),
@@ -1036,7 +1203,7 @@ describe('the editor through a re-read', () => {
       listAgentVersions,
       getAgentDefaults,
       listAgentKinds,
-      getSandbox,
+      listSandboxProfiles,
       listStorageResources,
       listSkills,
     ]) {
@@ -1052,7 +1219,7 @@ describe('the editor through a re-read', () => {
     expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveTextContent(
       'claude-code — A coding agent.',
     );
-    expect(screen.getByRole('combobox', { name: 'Network' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Sandbox profile' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Add a skill' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Add a folder' })).toBeInTheDocument();
     expect(screen.getAllByTestId('agent-version')).toHaveLength(2);
@@ -1316,20 +1483,19 @@ describe('the editor through a re-read', () => {
     expect(screen.getByRole('button', { name: 'Save as v4' })).toBeInTheDocument();
   });
 
-  it('an unchanged form follows a newer copy to a network tier above the ceiling, and saves that tier', async () => {
+  it('an unchanged form follows a newer copy to a sandbox profile out of reach, and saves that name', async () => {
     let newer = false;
     const saveAgentVersion = vi.fn((name: string) =>
-      Promise.resolve(template({ name, version: 4, network: 'egress' })),
+      Promise.resolve(template({ name, version: 4, sandbox_profile: 'wide' })),
     );
     renderWithProviders(
       <AgentsPage search={{ agent: 'writer' }} />,
       stubClient({
-        getSandbox: () => Promise.resolve(sandbox('internal')),
         getAgent: (name: string) =>
           Promise.resolve(
             newer
-              ? template({ name, version: 3, network: 'egress' })
-              : template({ name, network: 'none' }),
+              ? template({ name, version: 3, sandbox_profile: 'wide' })
+              : template({ name, sandbox_profile: 'small' }),
           ),
         listAgentVersions: () =>
           Promise.resolve(
@@ -1343,20 +1509,20 @@ describe('the editor through a re-read', () => {
     );
     await enabledSave('Save as v3');
     await waitFor(() => {
-      expect(screen.getByRole('combobox', { name: 'Network' })).toHaveTextContent(/^none$/);
+      expect(screen.getByRole('combobox', { name: 'Sandbox profile' })).toHaveTextContent(
+        /^small — /,
+      );
     });
     newer = true;
     refocusWindow();
     const save = await enabledSave('Save as v4');
     await settleReads();
-    expect(screen.getByRole('combobox', { name: 'Network' })).toHaveTextContent(
-      'egress (above the deployment ceiling)',
-    );
+    expect(screen.getByRole('combobox', { name: 'Sandbox profile' })).toHaveTextContent(/^wide$/);
     await userEvent.setup().click(save);
     await waitFor(() => {
       expect(saveAgentVersion).toHaveBeenCalledWith(
         'writer',
-        expect.objectContaining({ network: 'egress' }),
+        expect.objectContaining({ sandbox_profile: 'wide' }),
       );
     });
   });

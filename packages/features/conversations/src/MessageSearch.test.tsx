@@ -1,12 +1,12 @@
 /**
  * The route-wide message search: it reads the search door with the needle, renders
- * each hit with a link into its thread, surfaces a LOUD partial-set notice when the
- * result set is capped, shows the empty copy when nothing matches, reads a 403 as the
+ * each hit with a link into its thread, says how far it looked while its scan stopped short
+ * of the route's end, shows the empty copy when nothing matches, reads a 403 as the
  * role's refusal and a 404 as not there or not yours, retries a failed read, and pages forward through the matches without blanking the hits on screen
  * even when a further page fails.
  */
 import { ApiError } from '@tai42/api-client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -44,11 +44,51 @@ describe('MessageSearch', () => {
     expect(await screen.findByText('No matching messages')).toBeInTheDocument();
   });
 
-  it('surfaces a LOUD partial-set notice when the result set is capped', async () => {
-    renderSearch(vi.fn().mockResolvedValue(page([makeMessage()], null, true)));
-    expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
-      'Showing a partial set',
+  it('says how far it looked over the pages held, until a page reaches the end', async () => {
+    const user = userEvent.setup();
+    renderSearch(
+      vi
+        .fn()
+        .mockResolvedValueOnce(page([makeMessage({ message_id: 'm1' })], 'c1', true, 400))
+        .mockResolvedValueOnce(page([makeMessage({ message_id: 'm2' })], 'c2', true, 300))
+        .mockResolvedValueOnce(page([makeMessage({ message_id: 'm3' })], null, false, 20)),
     );
+    expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
+      'Looked at 400 messages so far. Load more to look further.',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Load more matches' }));
+    expect(
+      await screen.findByText('Looked at 700 messages so far. Load more to look further.'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load more matches' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('conversation-truncated')).toBeNull();
+    });
+  });
+
+  it('goes on looking from an empty pane, past a page that failed', async () => {
+    const user = userEvent.setup();
+    renderSearch(
+      vi
+        .fn()
+        .mockResolvedValueOnce(page([], 'c1', true, 400))
+        .mockRejectedValueOnce(new ApiError('page gone', 500))
+        .mockResolvedValueOnce(page([makeMessage()], null, false, 5)),
+    );
+    expect(await screen.findByText('No match yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('No messages among the 400 looked at matches. Load more to look further.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No matching messages')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Load more matches' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load more matches: page gone');
+    await user.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('conversation-message-search')).toBeInTheDocument();
+    expect(screen.queryByText('No match yet')).toBeNull();
   });
 
   it("reads a 403 as the role's refusal, not a failure", async () => {

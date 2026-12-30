@@ -34,7 +34,7 @@ import {
   isFeatureDisabled,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 
 /** The Studio-facing name of this feature, used in the OFF note. */
 const FEATURE_NAME = 'Conversations';
@@ -153,19 +153,35 @@ export function StaleRead({ error, onRetry }: StaleReadProps): ReactNode {
   );
 }
 
+/** What a pane's bounded scan went over. */
+interface ScanProps {
+  /** What the pane lists, in the plural. */
+  readonly noun: string;
+  /** How many of them the pages held looked at. */
+  readonly examined: number;
+}
+
 /**
- * The door capped what it scanned or returned under its filter/search cap, so what
- * is on screen is a PARTIAL match set. A cut must never be silent: this states it
- * plainly and stays put (`role="status"`), and tells the reader the one thing that
- * fixes it — a narrower filter. Rendered only when the page's `truncated` is true.
+ * The scan behind the last page held stopped before the end, so more matches may lie past
+ * it: says how far it looked and that loading more goes on from there. Rendered only while
+ * that page's `truncated` is true.
  */
-export function TruncatedNotice({ noun }: { readonly noun: string }): ReactNode {
+export function TruncatedNotice({ noun, examined }: ScanProps): ReactElement {
   return (
     <div className="tai-row" role="status" data-testid="conversation-truncated">
       <span style={staleRowStyle}>
-        Showing a partial set — too many {noun} matched to list them all. Narrow the filter to see
-        the rest.
+        Looked at {examined.toLocaleString()} {noun} so far. Load more to look further.
       </span>
     </div>
+  );
+}
+
+/** An empty pane whose scan stopped before the end: nothing matched yet, which is not nothing. */
+export function NoMatchYet({ noun, examined }: ScanProps): ReactElement {
+  return (
+    <EmptyState
+      title="No match yet"
+      description={`No ${noun} among the ${examined.toLocaleString()} looked at matches. Load more to look further.`}
+    />
   );
 }

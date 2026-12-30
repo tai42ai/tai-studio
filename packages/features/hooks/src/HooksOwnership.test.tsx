@@ -2,6 +2,7 @@
  * The hook and trigger-link rows' ownership: the visibility and Disabled badges, the
  * owner's acts (another person's row offers none), and the share each sends.
  */
+import { ApiError } from '@tai42/api-client';
 import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -64,7 +65,12 @@ describe('HooksList — ownership', () => {
     const shareHook = vi.fn().mockResolvedValue({});
     const listHooks = hookListing(hook({ name: 'mine' }));
     renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
-      client: { listHooks, shareHook, listPrincipals: vi.fn().mockResolvedValue([]) },
+      client: {
+        listHooks,
+        shareHook,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
       projection: accountSessionProjection(),
     });
 
@@ -80,6 +86,41 @@ describe('HooksList — ownership', () => {
     });
   });
 
+  it('reads a hook as shared after a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderWithProviders(<HooksList lineEnds={unheldLineEnds} topic="" />, {
+      client: {
+        listHooks: vi.fn(() =>
+          Promise.resolve({
+            items: [hook({ name: 'mine', shared_with: landed ? '*' : null })],
+            total: 1,
+            topic_verifiers: {},
+            trigger_auth: {},
+          }),
+        ),
+        shareHook: vi.fn(() => {
+          landed = true;
+          return Promise.reject(new ApiError('the gateway timed out', 504));
+        }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
+      projection: accountSessionProjection(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share hook mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(within(await rowOf('mine')).getByText('Shared')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Share hook mine' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Share mine' });
+    expect(within(reopened).getByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared hook through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareHook = vi.fn().mockResolvedValue({});
@@ -88,6 +129,7 @@ describe('HooksList — ownership', () => {
         listHooks: hookListing(hook({ name: 'mine', shared_with: '*' })),
         unshareHook,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
       projection: accountSessionProjection(),
     });
@@ -155,6 +197,7 @@ describe('TriggerLinksList — ownership', () => {
           .mockResolvedValue({ items: [triggerLink({ name: 'mine' })], total: 1 }),
         shareTriggerLink,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
       projection: fullProjection(),
     });
@@ -168,6 +211,39 @@ describe('TriggerLinksList — ownership', () => {
     });
   });
 
+  it('reads a trigger link as shared after a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderWithProviders(<TriggerLinksList lineEnds={unheldLineEnds} />, {
+      client: {
+        listTriggerLinks: vi.fn(() =>
+          Promise.resolve({
+            items: [triggerLink({ name: 'mine', shared_with: landed ? '*' : null })],
+            total: 1,
+          }),
+        ),
+        shareTriggerLink: vi.fn(() => {
+          landed = true;
+          return Promise.reject(new ApiError('the gateway timed out', 504));
+        }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
+      projection: fullProjection(),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Share trigger link mine' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Share mine' });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(within(await rowOf('mine')).getByText('Shared')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Share trigger link mine' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Share mine' });
+    expect(within(reopened).getByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared trigger link through its unshare act', async () => {
     const user = userEvent.setup();
     const unshareTriggerLink = vi.fn().mockResolvedValue({});
@@ -179,6 +255,7 @@ describe('TriggerLinksList — ownership', () => {
         }),
         unshareTriggerLink,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
       projection: fullProjection(),
     });

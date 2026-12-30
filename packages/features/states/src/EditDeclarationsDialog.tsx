@@ -1,38 +1,26 @@
 /**
- * Edit one attachment's static declaration values, over the template's declarations schema:
- * the form opens once the catalog read lands; a failed opening read says so with Retry.
+ * Edit one attachment's static declaration values, over the declarations schema its row carries;
+ * a row whose template is gone has none, and its save answers as the platform does.
  * A save that would leave open records uncovered is refused with those records; the dialog
  * lists them, takes the template's close input and saves again with it.
  */
-import type {
-  StateAttachment,
-  StateAttachmentBody,
-  StateTemplateListItem,
-} from '@tai42/api-client';
-import {
-  errorMessage,
-  ErrorState,
-  FormDialog,
-  SchemaForm,
-  Skeleton,
-  useApi,
-  type WriteLineEnds,
-} from '@tai42/studio-sdk';
+import type { StateAttachmentBody, StateAttachmentRow } from '@tai42/api-client';
+import { FormDialog, SchemaForm, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { type CloseInput, closeInputErrors, seedCloseInput } from './closeInput';
 import { OrphanCloseFields } from './OrphanCloseFields';
 import { type OrphanRecord, reconcileOrphans } from './reconcileOrphans';
-import { closeInputSchema, declarationsSchema, declaresAnything } from './stateTemplateSchemas';
+import { declaresAnything } from './stateTemplateSchemas';
 
 const EDIT = 'edit declarations';
 
 export interface EditDeclarationsDialogProps {
   readonly stateName: string;
-  readonly attachment: StateAttachment;
-  /** The template catalog read the attachment's declarations schema comes from. */
-  readonly catalog: UseQueryResult<StateTemplateListItem[]>;
+  readonly attachment: StateAttachmentRow;
+  /** The read the attachment's row comes from. */
+  readonly attachments: UseQueryResult<StateAttachmentRow[]>;
   readonly onClose: () => void;
   /** Runs as each attempt starts, before its answer. */
   readonly onAttempt: () => void;
@@ -48,17 +36,17 @@ function closeLabel(count: number): string {
 export function EditDeclarationsDialog({
   stateName,
   attachment,
-  catalog,
+  attachments,
   onClose,
   onAttempt,
   onFailed,
   onSaved,
 }: EditDeclarationsDialogProps): ReactNode {
   const api = useApi();
-  const template = catalog.data?.find((t) => t.name === attachment.template);
-  const schema = declarationsSchema(template);
+  const { attached } = attachment;
+  const schema = attached?.declarations_schema ?? null;
   const [value, setValue] = useState<unknown>(attachment.declarations);
-  const inputSchema = closeInputSchema(template);
+  const inputSchema = attached?.close_input_schema ?? null;
   // The records the last refusal named, for the declaration values as they stand.
   const [orphans, setOrphans] = useState<readonly OrphanRecord[] | null>(null);
   const [closeInput, setCloseInput] = useState<CloseInput | null>(null);
@@ -113,11 +101,11 @@ export function EditDeclarationsDialog({
   return (
     <FormDialog
       title={`Edit declarations of '${attachment.template}'`}
-      refreshReads={[catalog]}
+      refreshReads={[attachments]}
       submitLabel={orphans !== null ? closeLabel(orphans.length) : 'Save changes'}
       pendingLabel="Saving"
       errorScope={EDIT}
-      submitDisabled={catalog.data === undefined || (orphans !== null && !closeReady)}
+      submitDisabled={orphans !== null && !closeReady}
       onSubmit={onSubmit}
       onClose={onClose}
       failureShownInBody={(error) => reconcileOrphans(error) !== null}
@@ -128,18 +116,13 @@ export function EditDeclarationsDialog({
         disabled={editMutation.isPending}
         style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}
       >
-        {catalog.isPending ? (
-          <Skeleton height={120} />
-        ) : catalog.isLoadingError ? (
-          <ErrorState
-            message={errorMessage(catalog.error)}
-            onRetry={() => void catalog.refetch()}
-          />
-        ) : declaresAnything(schema) ? (
+        {declaresAnything(schema) ? (
           <SchemaForm schema={schema} value={value} onChange={onDeclarationsChange} />
         ) : (
           <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-            This template declares nothing.
+            {attached === null
+              ? 'This template no longer exists.'
+              : 'This template declares nothing.'}
           </p>
         )}
         {orphans !== null ? (

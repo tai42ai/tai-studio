@@ -128,6 +128,16 @@ describe('HolderList', () => {
     expect(nav.navigate).toHaveBeenCalledWith('hooks', { hook: 'h' });
   });
 
+  it('renders the labelled list alone where no lead is given', () => {
+    const { container } = render(
+      <NavigationProvider value={makeNav()}>
+        <HolderList holders={[holder('hook', 'h')]} label="Holders of p" />
+      </NavigationProvider>,
+    );
+    expect(screen.getByRole('list', { name: 'Holders of p' })).toBeInTheDocument();
+    expect(container.textContent).toBe('hook h');
+  });
+
   it('renders the lead and a labelled list inside the scroll region box', () => {
     renderList([holder('hook', 'h')], makeNav());
     expect(screen.getByText('Still used by — remove these first:')).toHaveClass('tai-holder-lead');

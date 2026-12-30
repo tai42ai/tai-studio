@@ -41,8 +41,8 @@ export function rowActs(row: TeamThing, ownedByCaller: boolean): readonly TeamTh
   return ['transfer', row.enabled ? 'disable' : 'enable'];
 }
 
-/** The kinds that fire later as a key of their owner's. */
-const FIRE_LATER_KINDS: ReadonlySet<string> = new Set(['schedules', 'hooks', 'trigger-links']);
+/** The kinds that fire only as a key their owner set. */
+const FIRED_BY_KEY_KINDS: ReadonlySet<string> = new Set(['schedules', 'hooks']);
 
 /** The conversation routes' registered kind. */
 const ROUTE_KIND = 'routes';
@@ -55,10 +55,10 @@ const TOLD: Record<TeamThingsSubject['told'], string> = {
 
 export function transferLine(kind: string, told: TeamThingsSubject['told']): string {
   if (kind === ROUTE_KIND) {
-    return `The route keeps its sharing and its key; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. ${TOLD[told]}`;
+    return `The route keeps its sharing; it delivers again when its new owner sets a key of their own and, where it names a session or another person's connection, one they may use. ${TOLD[told]}`;
   }
-  return FIRE_LATER_KINDS.has(kind)
-    ? `The thing keeps its sharing and its key; it fires again when its new owner sets a key of their own. ${TOLD[told]}`
+  return FIRED_BY_KEY_KINDS.has(kind)
+    ? `The thing keeps its sharing; it fires again when its new owner sets a key of their own. ${TOLD[told]}`
     : `The thing keeps its sharing. ${TOLD[told]}`;
 }
 

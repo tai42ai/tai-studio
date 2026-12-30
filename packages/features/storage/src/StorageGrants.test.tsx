@@ -78,6 +78,7 @@ describe('Storage — one act per grant, on the storage door', () => {
           .fn()
           .mockResolvedValue({ resources: [storedFile(ID, { shared_with: '*' })] }),
         listPrincipals: vi.fn().mockRejectedValue(new ApiError('outside your access', 403)),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
         unshareFile,
       },
       projection: scopedProjection([

@@ -1,9 +1,9 @@
 /**
  * A preset's ownership: the visibility and Disabled badges on its list row and its
- * detail, the owner's New version, Rename, Share… and Delete (another person's preset
- * offers none of them), and the share it sends.
+ * detail, the owner's New version, Edit details, Rename, Share… and Delete (another
+ * person's preset offers none of them), and the share it sends.
  */
-import type { PresetDetail as PresetDetailView } from '@tai42/api-client';
+import { ApiError, type PresetDetail as PresetDetailView } from '@tai42/api-client';
 import { unheldLineEnds } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,6 +57,7 @@ describe('Presets — ownership', () => {
 
     for (const name of [
       'New version',
+      `Edit details for ${detail.name}`,
       `Rename preset ${detail.name}`,
       `Share preset ${detail.name}`,
       `Delete preset ${detail.name}`,
@@ -77,7 +78,7 @@ describe('Presets — ownership', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Shared with 1')).toBeInTheDocument();
-    for (const name of [/^Rename preset/, /^Share preset/, /^Delete preset/]) {
+    for (const name of [/^Edit details/, /^Rename preset/, /^Share preset/, /^Delete preset/]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
   });
@@ -86,7 +87,15 @@ describe('Presets — ownership', () => {
     const user = userEvent.setup();
     const sharePreset = vi.fn().mockResolvedValue({});
     const getPreset = vi.fn().mockResolvedValue(detail);
-    renderDetail({}, { getPreset, sharePreset, listPrincipals: vi.fn().mockResolvedValue([]) });
+    renderDetail(
+      {},
+      {
+        getPreset,
+        sharePreset,
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
+    );
 
     await user.click(await screen.findByRole('button', { name: `Share preset ${detail.name}` }));
     const dialog = await screen.findByRole('dialog', { name: `Share ${detail.name}` });
@@ -100,6 +109,34 @@ describe('Presets — ownership', () => {
     });
   });
 
+  it('offers Unshare beside the error of a share that landed and answered an error', async () => {
+    const user = userEvent.setup();
+    let landed = false;
+    renderDetail(
+      {},
+      {
+        getPreset: vi
+          .fn()
+          .mockImplementation(() =>
+            Promise.resolve({ ...detail, shared_with: landed ? '*' : null }),
+          ),
+        sharePreset: vi.fn(() => {
+          landed = true;
+          return Promise.reject(new ApiError('the gateway timed out', 504));
+        }),
+        listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
+      },
+    );
+
+    await user.click(await screen.findByRole('button', { name: `Share preset ${detail.name}` }));
+    const dialog = await screen.findByRole('dialog', { name: `Share ${detail.name}` });
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    expect(await within(dialog).findByText(/the gateway timed out/)).toBeInTheDocument();
+    expect(await within(dialog).findByRole('button', { name: 'Unshare' })).toBeInTheDocument();
+  });
+
   it('unshares a shared preset through its unshare act', async () => {
     const user = userEvent.setup();
     const unsharePreset = vi.fn().mockResolvedValue({});
@@ -109,6 +146,7 @@ describe('Presets — ownership', () => {
         getPreset: vi.fn().mockResolvedValue({ ...detail, shared_with: '*' }),
         unsharePreset,
         listPrincipals: vi.fn().mockResolvedValue([]),
+        getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
       },
     );
 

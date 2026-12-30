@@ -49,6 +49,7 @@ describe('sub-mcp client transport', () => {
       tools: ['a', 'b'],
       transport: 'http',
       mount_url: '/app/reporting',
+      endpoint_url: '/app/reporting',
       access_pattern: '^/app/reporting/.*$',
     };
     const { client, captured } = harness(() => jsonResponse({ data: { reporting: served } }));
@@ -68,7 +69,14 @@ describe('sub-mcp client transport', () => {
   it('throws ApiSchemaError LOUDLY on a mount missing transport (the wire always carries it)', async () => {
     const { client } = harness(() =>
       jsonResponse({
-        data: { reporting: { tools: ['a'], mount_url: '/app/reporting', access_pattern: '^x$' } },
+        data: {
+          reporting: {
+            tools: ['a'],
+            mount_url: '/app/reporting',
+            endpoint_url: '/app/reporting',
+            access_pattern: '^x$',
+          },
+        },
       }),
     );
     await expect(client.listSubMcp()).rejects.toBeInstanceOf(ApiSchemaError);
@@ -95,11 +103,11 @@ describe('sub-mcp client transport', () => {
 
   it('createSubMcp forwards an explicit transport choice in the body', async () => {
     const { client, captured } = harness(() =>
-      jsonResponse({ data: { slug: 'reporting', tools: ['a'], transport: 'stdio' } }),
+      jsonResponse({ data: { slug: 'reporting', tools: ['a'], transport: 'sse' } }),
     );
-    const out = await client.createSubMcp('reporting', ['a'], 'stdio');
-    expect(captured[0]?.body).toEqual({ slug: 'reporting', tools: ['a'], transport: 'stdio' });
-    expect(out.transport).toBe('stdio');
+    const out = await client.createSubMcp('reporting', ['a'], 'sse');
+    expect(captured[0]?.body).toEqual({ slug: 'reporting', tools: ['a'], transport: 'sse' });
+    expect(out.transport).toBe('sse');
   });
 
   it('deleteSubMcp DELETEs the slug-encoded route', async () => {

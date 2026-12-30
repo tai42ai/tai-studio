@@ -21,7 +21,7 @@ import { RadioGroup } from './radio-group';
 import { WriteFailure } from './write-failure';
 
 /** The sentence every kind's share dialog carries. */
-export const SHARE_NEVER_SHARED_NOTE = 'Your sessions, files and connections are never shared.';
+export const SHARE_NEVER_SHARED_NOTE = 'Your sessions and connections are never shared.';
 
 const EVERYONE = 'everyone';
 const NAMED = 'named';
@@ -33,6 +33,8 @@ export interface ShareDialogProps {
   readonly sharedWith: readonly string[] | '*' | null;
   /** The kind's own first sentence of the copy, where it has one. */
   readonly lead?: string;
+  /** Why the caller may not share with everyone: that choice is refused, saying so. */
+  readonly everyoneRefusal?: string;
   readonly principals: PrincipalListQuery;
   readonly onShare: (audience: ShareAudience) => void;
   readonly onUnshare: () => void;
@@ -60,6 +62,7 @@ export function ShareDialog({
   name,
   sharedWith,
   lead,
+  everyoneRefusal,
   principals,
   onShare,
   onUnshare,
@@ -69,7 +72,10 @@ export function ShareDialog({
 }: ShareDialogProps): ReactNode {
   const isPending = shareWrite.isPending || unshareWrite.isPending;
   const [people, setPeople] = useState<string[]>(() => namedPeople(sharedWith));
-  const [mode, setMode] = useState(() => (namedPeople(sharedWith).length > 0 ? NAMED : EVERYONE));
+  const [picked, setPicked] = useState(() =>
+    namedPeople(sharedWith).length > 0 ? NAMED : EVERYONE,
+  );
+  const mode = everyoneRefusal === undefined ? picked : NAMED;
   const shareBlocked = mode === NAMED && people.length === 0;
 
   return (
@@ -87,10 +93,10 @@ export function ShareDialog({
       <RadioGroup
         aria-label="Share with"
         value={mode}
-        onValueChange={setMode}
+        onValueChange={setPicked}
         disabled={isPending}
         options={[
-          { value: EVERYONE, label: 'Everyone in this deployment' },
+          { value: EVERYONE, label: 'Everyone in this deployment', refusal: everyoneRefusal },
           { value: NAMED, label: 'Named people' },
         ]}
       />

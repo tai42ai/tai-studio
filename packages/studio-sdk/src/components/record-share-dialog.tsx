@@ -1,14 +1,17 @@
 /**
  * `RecordShareDialog` — the share dialog of an owned record, run over the share and
  * unshare acts its host hands it and the deployment's principals; the host names the record
- * and what to reload when a write lands. The dialog keeps each write's in-flight state and
- * refusal, closes once a landed write's reload ends, and keeps a refused write's text in
- * the dialog while it is open; the host's `onFailed` is told every refusal, for its own seat
- * once the dialog is gone. Mount it only while open.
+ * and what to reload after a write. The choice of everyone is refused where the session may
+ * not share with everyone. A write that answered an error may still have landed, so
+ * the reload follows every write. The dialog keeps each write's in-flight state and refusal,
+ * closes once a landed write's reload ends, and keeps a refused write's text in the dialog
+ * while it is open; the host's `onFailed` is told every refusal, for its own seat once the
+ * dialog is gone. Mount it only while open.
  */
 import type { ShareAudience } from '@tai42/api-client';
 import { type ReactNode, useState } from 'react';
 
+import { useEveryoneRefusal } from '../hooks/useEveryoneRefusal';
 import { usePrincipalsRead } from '../hooks/usePrincipalsRead';
 import type { SharedWith } from './ownership-badges';
 import { ShareDialog, type ShareWriteState } from './share-dialog';
@@ -37,7 +40,7 @@ export interface RecordShareDialogProps {
   readonly share: (audience: ShareAudience) => Promise<unknown>;
   /** The record's unshare act. */
   readonly unshare: () => Promise<unknown>;
-  /** The reads a landed write changes, reloaded before the dialog closes. */
+  /** Reloads the reads a landed write changes; run after every write, one that answered an error included. */
   readonly onLanded: () => Promise<unknown>;
   readonly onFailed: (refusal: ShareRefusal) => void;
   readonly onClose: () => void;
@@ -57,6 +60,7 @@ export function RecordShareDialog({
   onClose,
 }: RecordShareDialogProps): ReactNode {
   const principals = usePrincipalsRead();
+  const everyoneRefusal = useEveryoneRefusal();
   const [shareWrite, setShareWrite] = useState<ShareWriteState>(IDLE);
   const [unshareWrite, setUnshareWrite] = useState<ShareWriteState>(IDLE);
 
@@ -69,8 +73,11 @@ export function RecordShareDialog({
     setOther(IDLE);
     setOwn(PENDING);
     try {
-      await write();
-      await onLanded();
+      try {
+        await write();
+      } finally {
+        await onLanded();
+      }
     } catch (failure) {
       setOwn({ isPending: false, failure });
       onFailed({ write: which, error: failure });
@@ -84,6 +91,7 @@ export function RecordShareDialog({
       name={name}
       sharedWith={sharedWith}
       {...(lead === undefined ? {} : { lead })}
+      {...(everyoneRefusal === undefined ? {} : { everyoneRefusal })}
       principals={principals}
       shareWrite={shareWrite}
       unshareWrite={unshareWrite}

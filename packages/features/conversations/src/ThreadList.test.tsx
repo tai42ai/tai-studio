@@ -550,6 +550,37 @@ describe('ThreadList — filters', () => {
     renderList(vi.fn().mockResolvedValue(page([])), undefined, { status: 'failed' });
     expect(await screen.findByText('No matching threads')).toBeInTheDocument();
   });
+
+  it('says how far it looked over the pages held, and goes on from an empty pane', async () => {
+    const user = userEvent.setup();
+    renderList(
+      vi
+        .fn()
+        .mockResolvedValueOnce(page([], 'c1', true, 500))
+        .mockResolvedValueOnce(page([makeThread()], 'c2', true, 300))
+        .mockResolvedValueOnce(page([], null, false, 10)),
+      undefined,
+      { status: 'failed' },
+    );
+    expect(await screen.findByText('No match yet')).toBeInTheDocument();
+    expect(
+      screen.getByText('No threads among the 500 looked at matches. Load more to look further.'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('conversation-truncated')).toHaveTextContent(
+      'Looked at 500 threads so far. Load more to look further.',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Load more threads' }));
+    expect(await screen.findByTestId('conversation-threads-table')).toBeInTheDocument();
+    expect(screen.getByTestId('conversation-truncated')).toHaveTextContent(
+      'Looked at 800 threads so far. Load more to look further.',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Load more threads' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('conversation-truncated')).toBeNull();
+    });
+  });
 });
 
 describe('ThreadList — whole-row open', () => {
@@ -574,12 +605,5 @@ describe('ThreadList — whole-row open', () => {
     );
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(...OPEN_ARGS);
-  });
-
-  it('surfaces a LOUD partial-set notice when the listing is truncated', async () => {
-    renderList(vi.fn().mockResolvedValue(page([makeThread()], null, true)));
-    expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
-      'Showing a partial set',
-    );
   });
 });

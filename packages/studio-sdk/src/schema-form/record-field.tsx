@@ -65,6 +65,20 @@ function analyzeRows(rows: readonly Row[]): Analysis {
   return { value, blankRowIds, duplicateRowIds };
 }
 
+/** A row the map holds draws the map's own entry; one it cannot hold has only the row's. */
+function drawnRows(
+  rows: readonly Row[],
+  map: unknown,
+  { blankRowIds, duplicateRowIds }: Analysis,
+): Row[] {
+  const held = isRecord(map) ? map : undefined;
+  return rows.map((row) =>
+    blankRowIds.has(row.id) || duplicateRowIds.has(row.id)
+      ? row
+      : { ...row, value: ownValue(held, row.key) },
+  );
+}
+
 export function RecordField({
   heading,
   description,
@@ -132,14 +146,8 @@ export function RecordField({
     commit(current.filter((row) => row.id !== id));
   };
 
-  const { blankRowIds, duplicateRowIds } = analyzeRows(rows);
-  // A row the map holds draws the map's own entry; one it cannot hold has only the row's.
-  const held = isRecord(value) ? value : undefined;
-  const drawnRows = rows.map((row) =>
-    blankRowIds.has(row.id) || duplicateRowIds.has(row.id)
-      ? row
-      : { ...row, value: ownValue(held, row.key) },
-  );
+  const analysis = analyzeRows(rows);
+  const { blankRowIds, duplicateRowIds } = analysis;
   const summary = keyFaultSummary(blankRowIds.size, duplicateRowIds.size);
 
   return (
@@ -155,7 +163,7 @@ export function RecordField({
           {summary}
         </span>
       ) : null}
-      {drawnRows.map((row, index) => {
+      {drawnRows(rows, value, analysis).map((row, index) => {
         const position = index + 1;
         const keyFault = rowKeyFault(row.id, blankRowIds, duplicateRowIds);
         const entryPath = path === '' ? row.key : `${path}.${row.key}`;
@@ -193,7 +201,9 @@ export function RecordField({
                 ? defaultField
                 : renderEntry({
                     keyName: row.key,
+                    duplicateKey: duplicateRowIds.has(row.id),
                     path: entryPath,
+                    mapPath: path,
                     valueSchema: values,
                     value: row.value,
                     onChange: valueChangeFor(row.id),

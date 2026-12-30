@@ -13,8 +13,10 @@
  * the page's line once the list is not. A thread
  * whose delete answered a refused close also offers "Close with force…", the single
  * delete's confirm opened on that line. The threads that reset
- * cleanly drop from the selection and their cached reads are invalidated, so the
- * gone rows leave the list.
+ * cleanly drop from the selection and the listing is read again, so the gone rows
+ * leave the list; every cached read that holds message text is dropped.
+ *
+ * The confirm stands until the run ends: closing it would stop nothing.
  *
  * Guarded by the house `ConfirmDialog`, whose copy and confirm label both name the
  * count. Mounted whenever the reader may delete on this route; it renders nothing
@@ -33,6 +35,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { DeleteThreadDialog } from './DeleteThreadDialog';
+import { conversationThreadsPrefix } from './keys';
+import { dropMessageText } from './thread-act-ends';
 import type { WriteLine, WriteLineEnds } from './write-line';
 
 /** A thread whose reset did not go through, kept with the reason to show and retry. */
@@ -178,16 +182,9 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
     held.current = on;
   }, [on]);
 
-  // The route's thread listing and the failed-delivery listing both lose a row when any
-  // thread is forgotten, and a forgotten thread's transcript no longer exists.
-  const invalidateForgotten = (at: string, threadIds: readonly string[]): void => {
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'threads', at] });
-    void queryClient.invalidateQueries({ queryKey: ['conversations', 'failed-messages'] });
-    for (const threadId of threadIds) {
-      void queryClient.invalidateQueries({
-        queryKey: ['conversations', 'transcript', at, threadId],
-      });
-    }
+  const threadsForgotten = (at: string): void => {
+    void queryClient.invalidateQueries({ queryKey: conversationThreadsPrefix(at) });
+    dropMessageText(queryClient);
   };
 
   return {
@@ -197,7 +194,7 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
       line.started();
     },
     ended: (at, succeeded, failed) => {
-      if (succeeded.length > 0) invalidateForgotten(at, succeeded);
+      if (succeeded.length > 0) threadsForgotten(at);
       if (isOn(at)) {
         land({ summary: { succeeded: succeeded.length, failed: failed.length }, failures: failed });
       } else if (failed.length > 0) {
@@ -205,7 +202,7 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
       }
     },
     recovered: (at, threadId) => {
-      invalidateForgotten(at, [threadId]);
+      threadsForgotten(at);
       const current = held.current;
       if (!isOn(at) || current === null) return;
       land({
@@ -355,10 +352,11 @@ export function BulkThreadReset({
           title="Reset selected threads"
           confirmLabel={`Reset ${String(selectedIds.length)} thread${plural(selectedIds.length)}`}
           pendingLabel="Resetting"
+          cancelDisabled={running}
           isPending={running}
           onConfirm={confirm}
           onClose={() => {
-            setConfirming(false);
+            if (!running) setConfirming(false);
           }}
         >
           <p style={{ margin: 0 }}>

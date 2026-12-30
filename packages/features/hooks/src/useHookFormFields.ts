@@ -24,6 +24,7 @@ interface IdentitySeed {
   readonly target: TargetChoice;
   readonly toolKwargs: string;
   readonly input: string;
+  readonly maxAttempts: string;
   readonly condition: TemplatedText | null;
   readonly startExpr: TemplatedText | null;
   readonly cancelExpr: TemplatedText | null;
@@ -50,6 +51,7 @@ function identitySeed(initial?: HookParams): IdentitySeed {
       target: BLANK_TARGET,
       toolKwargs: '',
       input: '',
+      maxAttempts: '',
       condition: null,
       startExpr: null,
       cancelExpr: null,
@@ -67,6 +69,7 @@ function identitySeed(initial?: HookParams): IdentitySeed {
     target: { target_kind: initial.target_kind, target_name: initial.target_name },
     toolKwargs: serializeJsonObject(initial.tool_kwargs),
     input: serializeJsonObject(initial.input),
+    maxAttempts: initial.run_max_attempts === null ? '' : String(initial.run_max_attempts),
     condition: initial.condition,
     startExpr: tool ? initial.start_expr : null,
     cancelExpr: initial.cancel_expr,
@@ -103,6 +106,9 @@ export interface HookFormFields {
   readonly setToolKwargs: (value: string) => void;
   readonly input: string;
   readonly setInput: (value: string) => void;
+  /** The hook's own attempts, as typed; empty for the deployment's number. */
+  readonly maxAttempts: string;
+  readonly setMaxAttempts: (value: string) => void;
   readonly condition: TemplatedText | null;
   readonly setCondition: (value: TemplatedText | null) => void;
   readonly startExpr: TemplatedText | null;
@@ -204,6 +210,7 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
   const [target, setTarget] = useState<TargetChoice>(identity.target);
   const [toolKwargs, setToolKwargs] = useState(identity.toolKwargs);
   const [input, setInput] = useState(identity.input);
+  const [maxAttempts, setMaxAttempts] = useState(identity.maxAttempts);
   const [condition, setCondition] = useState<TemplatedText | null>(identity.condition);
   const { reset: resetDoor, ...door } = useHookDoorContract(identity);
   const [executionKey, setExecutionKey] = useState(identity.executionKey);
@@ -223,6 +230,7 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
     setTarget(BLANK_TARGET);
     setToolKwargs('');
     setInput('');
+    setMaxAttempts('');
     setCondition(null);
     resetDoor();
     setExecutionKey('');
@@ -245,6 +253,8 @@ export function useHookFormFields(initial?: HookParams): HookFormFields {
     setToolKwargs,
     input,
     setInput,
+    maxAttempts,
+    setMaxAttempts,
     condition,
     setCondition,
     ...door,

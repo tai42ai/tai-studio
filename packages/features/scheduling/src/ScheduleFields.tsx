@@ -64,7 +64,7 @@ function scheduleToolPicker(tools: ScheduleFieldsProps['tools']): TargetToolPick
     ...(nothingSchedulable
       ? {
           description:
-            "A tool can be scheduled when the manifest names schedule_task in the tool's extensions map.",
+            'A tool can be scheduled once it carries the schedule_task extension: set it under Edit extension sets on the Tools page.',
         }
       : {}),
     emptyNote: nothingSchedulable

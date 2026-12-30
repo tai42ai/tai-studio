@@ -13,8 +13,9 @@ export const presetExtensions = z.array(z.array(presetExtensionElement));
 
 /**
  * One preset as `GET /api/presets` returns it. Every preset is versioned, so
- * `active_version` is always an int; `conflicted` marks a QUARANTINED row (its
- * name collided with a foreign tool at boot — delete-only). `extensions` are the
+ * `active_version` is always an int; `conflicted` marks a QUARANTINED row, bound as
+ * no tool, and `displaced_from` the name another tool or preset took from it — a
+ * conflict a rename ends (`null` on every other row). `extensions` are the
  * ACTIVE version's extension combos, `output_schema` the optional author-set
  * output JSON Schema, and `input_schema` the optional author-set input JSON
  * Schema. Categorization tags live in the tool_meta overlay
@@ -73,7 +74,7 @@ export type ReferenceHolder = z.infer<typeof referenceHolder>;
 export type PresetHolderAction = 'rename' | 'delete';
 
 /**
- * `POST /api/presets/validate` — the dry-run verdict for a preset draft. `valid`
+ * The dry-run verdict of a preset draft, a create's or a new version's. `valid`
  * is the absence of an `error`; an invalid draft is a SUCCESSFUL validation (HTTP
  * 200), so `error` carries the server's verbatim message. A drift throws
  * `ApiSchemaError`.

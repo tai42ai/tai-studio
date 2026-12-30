@@ -1,0 +1,15 @@
+{
+  "name": "API_KEY",
+  "value": null,
+  "secret": true,
+  "has_value": true,
+  "owner": "alice",
+  "owner_display_name": "Alice",
+  "visibility": "private",
+  "shared_with": null,
+  "enabled": true,
+  "transferred_by": null,
+  "transferred_at": null,
+  "created_at": "2026-06-01T12:00:00+00:00",
+  "updated_at": "2026-06-01T12:00:00+00:00"
+}

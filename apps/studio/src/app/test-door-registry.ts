@@ -11,7 +11,7 @@ export const CORE_DOOR_PAGES = [
   'storage',
   'tools',
   'conversations',
-  'connections',
+  'connectors',
   'members',
   'doors',
   'scheduling',

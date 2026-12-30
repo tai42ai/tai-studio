@@ -11,12 +11,19 @@
  *
  * Every unit renders under the States screen's line of a failed re-read, as in the shell.
  */
-import { type ApiClient, ApiError, type KindStatus, type MeProjection } from '@tai42/api-client';
+import {
+  type ApiClient,
+  ApiError,
+  type KindStatus,
+  type MeProjection,
+  type StateListItem,
+} from '@tai42/api-client';
 import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
   FailedRefreshBoundary,
+  type NavigationContextValue,
   NavigationProvider,
   SystemKindsProvider,
   ThemeProvider,
@@ -38,6 +45,26 @@ export interface RenderWithProvidersResult extends RenderResult {
   readonly queryClient: QueryClient;
 }
 
+/** The ownership fields of a state or a template that its owner shares with nobody. */
+export const unsharedOwnership = {
+  owner: 'u-test',
+  owner_display_name: 'Alice',
+  enabled: true,
+  transferred_by: null,
+  transferred_at: null,
+  visibility: 'private',
+  shared_with: null,
+} as const;
+
+/** The ownership fields of a state or a template another person shares with the reader. */
+export const sharedByAnother: Pick<StateListItem, keyof typeof unsharedOwnership> = {
+  ...unsharedOwnership,
+  owner: 'u-bob',
+  owner_display_name: 'Bob',
+  visibility: 'shared',
+  shared_with: ['u-test'],
+};
+
 /** The session key `AuthProvider` seeds from, set so `SystemKindsProvider` fetches. */
 const SESSION_KEY = 'tai-studio.apiKey';
 
@@ -48,11 +75,13 @@ export function renderWithProviders(
     navigate: navigateOverride,
     systemKinds,
     projection,
+    resolveHolderLink,
   }: {
     client: StubApiClient;
     navigate?: Mock;
     systemKinds?: readonly KindStatus[];
     projection?: MeProjection;
+    resolveHolderLink?: NavigationContextValue['resolveHolderLink'];
   },
 ): RenderWithProvidersResult {
   const queryClient = new QueryClient({
@@ -73,6 +102,8 @@ export function renderWithProviders(
   // the shape the SDK context expects.
   const apiClient = {
     ...refusalReaders,
+    listPrincipals: () => Promise.resolve([]),
+    getMyLimits: () => Promise.resolve({ share_with_everyone: true }),
     ...client,
     ...(systemKinds === undefined
       ? { getSystemKinds: client.getSystemKinds ?? (() => Promise.resolve([])) }
@@ -96,6 +127,7 @@ export function renderWithProviders(
                     resolvePath: () => '/x',
                     navigatePlugin,
                     resolvePluginPath: () => '/x',
+                    ...(resolveHolderLink === undefined ? {} : { resolveHolderLink }),
                   }}
                 >
                   <FailedRefreshBoundary noun="states">{ui}</FailedRefreshBoundary>

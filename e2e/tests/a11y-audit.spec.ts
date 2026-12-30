@@ -25,15 +25,20 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
-import { lookUpServer, openAddServerDialog, serveLookUp } from './added-server-stubs';
+import { walkAddConnector } from './added-server-stubs';
 import { openSessionDialog, openWaitingSession } from './agent-session-stubs';
 import {
+  CONNECTOR_ROUTE,
   FEATURE_ROUTES,
   horizontalOverflow,
   openConnectDialog,
   openHeldPresetDelete,
   openRouteDialog,
+  openSandboxProfileDialog,
+  openSandboxProfiles,
+  openVariableDialog,
   seedCredential,
+  serveConnector,
 } from './helpers';
 import { openRunsTab } from './runs-stubs';
 
@@ -115,6 +120,7 @@ test.describe('', { tag: needs() }, () => {
         };
 
         for (const route of FEATURE_ROUTES) {
+          if (route === CONNECTOR_ROUTE) await serveConnector(page);
           await page.goto(route);
           await waitForFeaturePage(page);
           const theme = await page.evaluate(() =>
@@ -136,26 +142,40 @@ test.describe('', { tag: needs() }, () => {
             // The screens after it are audited over the live server's own reads.
             await page.unrouteAll();
           }
-          if (route === '/connections') {
+          if (route === CONNECTOR_ROUTE) {
             // The connect dialog: the ways' chooser above the chosen way's body.
             await openConnectDialog(page);
             await audit(`${route} (connect dialog)`);
-            // The add dialog: the address, then what its look-up found over the fields.
-            await serveLookUp(page);
-            const adding = await openAddServerDialog(page);
-            await audit(`${route} (add server, address)`);
-            await lookUpServer(adding);
-            await audit(`${route} (add server, found)`);
+            // The connectors' list with rows, and each step of the dialog that adds one.
+            await walkAddConnector(page, async (view) => {
+              await waitForFeaturePage(page);
+              await audit(`/connectors (${view})`);
+            });
+            // The screens after it are audited over the live server's own reads.
+            await page.unrouteAll();
           }
           if (route === '/presets') {
             // The delete confirm with the holder list that keeps Delete disabled.
             await openHeldPresetDelete(page);
             await audit(`${route} (delete preset, held)`);
           }
+          if (route === '/variables') {
+            // The dialog that adds a variable, its fields and their help drawn.
+            await openVariableDialog(page);
+            await audit(`${route} (add variable)`);
+          }
           if (route === '/conversations') {
             // The route create dialog with its target and door pickers drawn.
             await openRouteDialog(page);
             await audit(`${route} (create route, pickers drawn)`);
+          }
+          if (route === '/settings') {
+            // The Sandbox profiles tab with its rows, then the dialog that adds one.
+            await openSandboxProfiles(page);
+            await waitForFeaturePage(page);
+            await audit(`${route} (sandbox profiles)`);
+            await openSandboxProfileDialog(page);
+            await audit(`${route} (add sandbox profile)`);
           }
         }
 

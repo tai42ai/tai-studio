@@ -1,12 +1,11 @@
 /**
  * The States frames, captured against the LIVE boot skeleton. This is the e2e-suite
  * twin of the docs-screenshot pipeline's States frames
- * (`e2e/scripts/docs-screenshots.mjs`): it seeds the platform state store through the
- * real HTTP API — the same bodies the `docs-screenshots.sh` state-store seeding writes — then
- * captures each frame in BOTH themes at 1440×900. Every frame waits on a POPULATED signal
- * (a seeded row, a tab's own control, the record's audit) and refuses to ship an error card
- * it does not name as its own subject, so a broken screen fails the test rather than
- * producing a misleading shot.
+ * (`e2e/scripts/docs-screenshots/frames/`): it seeds the platform state store through the
+ * real HTTP API, then captures each frame in BOTH themes at 1440×900. Every frame waits on a
+ * POPULATED signal (a seeded row, a tab's own control, the record's audit) and refuses to ship
+ * an error card it does not name as its own subject, so a broken screen fails the test rather
+ * than producing a misleading shot.
  *
  * The PNGs land in `STATES_SHOTS_DIR` (default: the gitignored `test-results/`), so a
  * reviewer can point it at any directory for out-of-tree evidence without the shots
@@ -20,6 +19,7 @@ import { needs } from '@tai42/e2e-playwright-target';
 
 import { withBootApi } from './boot-api';
 import { gone, ok, seedCredential } from './helpers';
+import { actingAsSession, stubSession } from './session-stubs';
 
 /** The docs frames pin this viewport; the states surface is a 1440-wide master/detail. */
 const VIEWPORT = { width: 1440, height: 900 } as const;
@@ -33,6 +33,8 @@ const OUT_DIR =
 /** The seeded state and its template — the same names the docs demo uses. */
 const STATE = 'notes';
 const TEMPLATE = 'preferences';
+/** A template attached nowhere, whose one field the state holds: the state's root refuses it. */
+const LOOSE_TEMPLATE = 'item-list';
 const TARGET_KIND = 'tool';
 const TARGET_NAME = 'studio_demo_echo';
 const REC_BASE = `/api/states/${STATE}/records/${TARGET_KIND}/${TARGET_NAME}`;
@@ -48,6 +50,14 @@ const TEMPLATE_DOCUMENT = {
   regimes: [],
 };
 
+const LOOSE_TEMPLATE_DOCUMENT = {
+  ...TEMPLATE_DOCUMENT,
+  name: LOOSE_TEMPLATE,
+  description: 'A list of items.',
+  schema: { type: 'object', properties: { items: { type: 'array', items: {} } } },
+  parameters: { limit: { schema: { type: 'integer', title: 'Limit' }, default: 20 } },
+};
+
 /** The loud shared error card. Its presence means the capture is broken. */
 const ERROR_CARD = '[role="alert"]:has-text("Something went wrong")';
 
@@ -56,12 +66,12 @@ async function removeConsumerHook(api: APIRequestContext): Promise<void> {
 }
 
 /**
- * Seed the platform state store exactly as the docs pipeline does: one declared state,
- * one template document attached to it, two subject records (one written whole, one grown
- * by a `set_by_key` delta so its Writes audit carries an `api:states`-origin row), and one
- * consumer hook whose subject kind the state declares. Idempotent against a persisted
- * backend — the declaration/record PUTs upsert, the template PUT carries `replace=true`,
- * the delta carries a fresh `op_id` so it re-applies after the record PUT resets it, and the attachment + hook are re-created after a
+ * Seed the platform state store: one declared state, one template document attached to it and
+ * one attached nowhere, two subject records (one written whole, one grown by a `set_by_key`
+ * delta so its Writes audit carries an `api:states`-origin row), and one consumer hook whose
+ * binding names the state. Idempotent against a persisted backend — the declaration/record PUTs
+ * upsert, the template PUT carries `replace=true`, the delta carries a fresh `op_id` so it
+ * re-applies after the record PUT resets it, and the attachment + hook are re-created after a
  * delete that tolerates only a 404. Each step's response is asserted, so a broken seed fails here.
  */
 async function seedStateStore(api: APIRequestContext): Promise<void> {
@@ -96,14 +106,12 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
     'declare state',
   );
 
-  await ok(
-    await api.put(`/api/state-templates/${TEMPLATE}?replace=true`, {
-      data: {
-        document: TEMPLATE_DOCUMENT,
-      },
-    }),
-    'upload template document',
-  );
+  for (const document of [TEMPLATE_DOCUMENT, LOOSE_TEMPLATE_DOCUMENT]) {
+    await ok(
+      await api.put(`/api/state-templates/${document.name}?replace=true`, { data: { document } }),
+      `upload template document ${document.name}`,
+    );
+  }
 
   await gone(
     // The records an earlier seed wrote make the detach a narrowing, so it carries a program.
@@ -165,6 +173,7 @@ async function seedStateStore(api: APIRequestContext): Promise<void> {
           kind: 'thread',
           key_expr: { content: '.thread_id' },
         },
+        state_binding: { states: [{ state: STATE }] },
       },
     }),
     'register consumer hook',
@@ -192,7 +201,7 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
     await withBootApi(seedStateStore);
   });
 
-  // The hook binds every state that declares its subject kind, and a bound state refuses its delete.
+  // The hook binds the state, and a bound state refuses its delete.
   test.afterAll(() => withBootApi(removeConsumerHook));
 
   /**
@@ -219,55 +228,50 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
   const CLOSE_RECORDS = 'Close 2 record items and save';
 
   /**
-   * Give the seeded template a declarations schema and a close program that takes an input,
-   * and refuse the declarations save the way the skeleton does while open records are left
-   * uncovered. Served here: a template that closes records would change the seeded ones.
+   * Give the seeded attachment's template a declarations schema and a close program that takes
+   * an input, and refuse the declarations save the way the skeleton does while open records are
+   * left uncovered. Served here: a template that closes records would change the seeded ones.
    */
   async function stubOpenRecordsRefusal(page: Page): Promise<void> {
     await page.route(
-      (url) => url.pathname === '/api/state-templates',
+      (url) => url.pathname === `/api/states/${STATE}/attachments`,
       async (route) => {
         if (route.request().method() !== 'GET') {
           await route.fallback();
           return;
         }
         const response = await route.fetch();
-        const body = (await response.json()) as { data: { name: string }[] };
+        const body = (await response.json()) as {
+          data: { template: string; attached: Record<string, unknown> | null }[];
+        };
         await route.fulfill({
           response,
           json: {
             ...body,
-            data: body.data.map((template) =>
-              template.name === TEMPLATE
+            data: body.data.map((attachment) =>
+              attachment.template === TEMPLATE
                 ? {
-                    ...template,
-                    declarations: {
-                      schema: {
+                    ...attachment,
+                    attached: {
+                      ...attachment.attached,
+                      declarations_schema: {
                         type: 'object',
                         properties: { locale: { type: 'string', title: 'Default locale' } },
                       },
-                      check: null,
-                    },
-                    reconcile: {
-                      orphans: { content: '[]' },
-                      close: { content: '[]' },
-                      input: {
-                        schema: {
-                          type: 'object',
-                          properties: {
-                            reason: {
-                              type: 'string',
-                              title: 'Reason',
-                              description: 'Written on every record this save closes.',
-                            },
+                      close_input_schema: {
+                        type: 'object',
+                        properties: {
+                          reason: {
+                            type: 'string',
+                            title: 'Reason',
+                            description: 'Written on every record this save closes.',
                           },
-                          required: ['reason'],
                         },
-                        check: null,
+                        required: ['reason'],
                       },
                     },
                   }
-                : template,
+                : attachment,
             ),
           },
         });
@@ -338,8 +342,31 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
       },
     },
   };
+  /** Whose the served state and template are: the reader's own, shared with nobody. */
+  const STORED_OWNER = 'studio-e2e';
+  const STORED_OWNERSHIP = {
+    owner: STORED_OWNER,
+    owner_display_name: 'Studio',
+    enabled: true,
+    transferred_by: null,
+    transferred_at: null,
+    visibility: 'private',
+    shared_with: null,
+  } as const;
   /** A state-template whose fragment schema is a stored reference. */
   const STORED_TEMPLATE = 'prefs-ref';
+  const STORED_TEMPLATE_DOCUMENT = {
+    kind: 'state-template',
+    name: STORED_TEMPLATE,
+    description: 'Per-subject display preferences, schema authored as a stored template.',
+    parameters: {},
+    schema: { id: 'prefs-schema', kwargs: { locale: 'en' } },
+    regimes: [],
+    declarations: null,
+    trace: {},
+    template_jq: null,
+    reconcile: null,
+  } as const;
 
   /** The program the migration frames show: it drops the one field the narrowed schema drops. */
   const MIGRATION_PROGRAM = 'del(.items)';
@@ -365,8 +392,8 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
 
   const FRAMES: readonly Frame[] = [
     {
-      // The states master list: the declared `notes` row with its subject-kind badges and
-      // record/consumer counts.
+      // The states master list: the declared `notes` row with its subject-kind badges, its
+      // owner, whom it is shared with, and its record/consumer counts.
       name: 'states-list',
       path: '/states',
       ready: (page) => page.getByTestId('state-row-notes'),
@@ -379,10 +406,46 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
       ready: (page) => page.locator('[aria-label="Subject kinds"]'),
     },
     {
-      // The Templates tab: the state's attachments above the platform state templates.
+      // The Templates tab: the state's attachments above the platform state templates, each
+      // with its owner and how many states use it.
       name: 'states-templates',
       path: '/states?state=notes&tab=templates',
-      ready: (page) => page.getByText('preferences').first(),
+      ready: (page) => page.getByText("1 of your states, 0 of others'").first(),
+    },
+    {
+      // The share dialog its owner opens from the state's header.
+      name: 'states-share',
+      path: `/states?state=${STATE}`,
+      ready: (page) => page.getByRole('button', { name: `Share state ${STATE}` }),
+      action: async (page) => {
+        await page.getByRole('button', { name: `Share state ${STATE}` }).click();
+        await page
+          .getByRole('dialog', { name: `Share ${STATE}` })
+          .getByText('Sharing a state lets others read it and read and write its records.')
+          .waitFor({ state: 'visible' });
+      },
+    },
+    {
+      // The attach dialog with a parameter left to its default and the place chosen refused:
+      // the platform's answer stands under the Attachment path.
+      name: 'states-attach-place-refused',
+      path: `/states?state=${STATE}&tab=templates`,
+      ready: (page) => page.getByRole('button', { name: 'Attach template' }).first(),
+      action: async (page) => {
+        await page.getByRole('button', { name: 'Attach template' }).first().click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByLabel('Template', { exact: true }).click();
+        await page.getByRole('option', { name: new RegExp(`^${LOOSE_TEMPLATE}\\b`) }).click();
+        await dialog.getByLabel('Attachment path').click();
+        await page.getByRole('option', { name: '(root)', exact: true }).click();
+        const refusal = dialog.getByText(
+          `attach of template '${LOOSE_TEMPLATE}' at the root collides with existing property 'items'`,
+        );
+        await refusal.waitFor({ state: 'visible' });
+        await refusal.scrollIntoViewIfNeeded();
+        await expect(dialog.getByRole('button', { name: 'Attach', exact: true })).toBeDisabled();
+      },
+      showsRefusal: true,
     },
     {
       // The Records tab: the subject lookup form above the state's subjects (the default
@@ -407,10 +470,13 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
       },
     },
     {
-      // The Consumers tab: everything that binds the state; waits on the seeded hook.
+      // The Consumers tab: every holder of the state; waits on the seeded hook's link.
       name: 'states-consumers',
       path: '/states?state=notes&tab=consumers',
-      ready: (page) => page.getByText(CONSUMER_HOOK).first(),
+      ready: (page) =>
+        page
+          .getByRole('list', { name: `Holders of ${STATE}` })
+          .getByRole('link', { name: `hook '${CONSUMER_HOOK}' binds state '${STATE}'` }),
     },
     {
       // The record page for `thread/t-002`: its document, the fold card, and the Writes
@@ -431,6 +497,7 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
       name: 'states-declaration-stored-schema',
       path: `/states?state=${STORED_STATE}`,
       setup: async (page) => {
+        await stubSession(page, actingAsSession(STORED_OWNER));
         await stubGet(page, '/api/storage', {
           present: true,
           provider: 'demo',
@@ -449,6 +516,7 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
           regimes: [],
           attachments: [],
           updated_at: null,
+          ...STORED_OWNERSHIP,
         });
         await stubGet(page, `/api/states/${STORED_STATE}/stats`, {
           records: 0,
@@ -466,19 +534,19 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
       name: 'states-template-stored-schema',
       path: `/states?template=${STORED_TEMPLATE}`,
       setup: async (page) => {
-        await stubGet(page, `/api/state-templates/${STORED_TEMPLATE}`, {
-          document: {
-            kind: 'state-template',
-            name: STORED_TEMPLATE,
-            description: 'Per-subject display preferences, schema authored as a stored template.',
-            parameters: {},
-            schema: { id: 'prefs-schema', kwargs: { locale: 'en' } },
-            regimes: [],
-            declarations: null,
-            trace: {},
-            template_jq: null,
-            reconcile: null,
+        await stubSession(page, actingAsSession(STORED_OWNER));
+        await stubGet(page, '/api/state-templates', [
+          {
+            ...STORED_TEMPLATE_DOCUMENT,
+            ...STORED_OWNERSHIP,
+            attached_to_own: 0,
+            attached_to_others: 0,
+            delete_refusal: null,
+            shipped_default: false,
           },
+        ]);
+        await stubGet(page, `/api/state-templates/${STORED_TEMPLATE}`, {
+          document: STORED_TEMPLATE_DOCUMENT,
           jq: null,
         });
       },

@@ -110,12 +110,13 @@
      table headers, page eyebrows, chart axis labels. Never re-derived inline.
      `.tai-nav-section-header` is the shell's existing name for the same style;
      `.tai-table th` is here because a header cell in a table this repo renders
-     cannot carry a class. Prose tables are NOT in this set: their header text is
+     cannot carry a class; a row's own header names a record, so it reads as the
+     body cells beside it do. Prose tables are NOT in this set: their header text is
      authored elsewhere, and shrinking it below its own body cells (11 px against
      13.5 px) would invert the table's hierarchy — `.tai-prose th` styles itself. */
   .tai-label,
   .tai-nav-section-header,
-  .tai-table th {
+  .tai-table th:not([scope='row']) {
     font-family: var(--tai-font-mono);
     font-size: var(--tai-text-xs);
     font-weight: 500;
@@ -472,6 +473,8 @@
     gap: var(--tai-space-2);
     min-width: 0;
     overflow-wrap: anywhere;
+    /* A refusal that lists what stands in its way gives each a line of its own. */
+    white-space: pre-line;
     font-family: var(--tai-font-sans);
     font-size: var(--tai-text-sm);
     line-height: 1.5;
@@ -600,6 +603,38 @@
   .tai-textarea-mono {
     font-family: var(--tai-font-mono);
     font-size: var(--tai-text-code);
+  }
+
+  /* The numbers and the text share one font, size and line height, and the numbers start
+     where the textarea's own border and padding put its first line. */
+  .tai-code-editor {
+    display: flex;
+    gap: var(--tai-space-2);
+  }
+
+  .tai-code-editor-gutter {
+    position: relative;
+    flex: none;
+    width: calc(var(--code-editor-digits) * 1ch);
+    overflow: hidden;
+    font-family: var(--tai-font-mono);
+    font-size: var(--tai-text-code);
+    line-height: 1.5;
+    color: var(--tai-color-text-muted);
+  }
+
+  .tai-code-editor-numbers {
+    position: absolute;
+    top: calc(var(--tai-space-2) + 1px);
+    right: 0;
+    text-align: right;
+    white-space: pre;
+  }
+
+  .tai-code-editor-text {
+    flex: 1;
+    min-width: 0;
+    tab-size: 4;
   }
 
   /* The listbox is portalled to the document body, so it is a SIBLING of any
@@ -819,9 +854,9 @@
      the box with it; the label's own ink is already the strongest body ink there
      is, so there is nothing above it for the label itself to move to. */
   .tai-checkbox:hover:not(:disabled):not([aria-disabled='true']),
-  .tai-radio:hover:not(:disabled),
+  .tai-radio:hover:not(:disabled):not([aria-disabled='true']),
   .tai-choice:hover > .tai-checkbox:not(:disabled):not([aria-disabled='true']),
-  .tai-choice:hover > .tai-radio:not(:disabled) {
+  .tai-choice:hover > .tai-radio:not(:disabled):not([aria-disabled='true']) {
     border-color: var(--tai-color-text);
   }
 
@@ -856,7 +891,8 @@
      paints its own background and is unaffected. */
   .tai-checkbox:disabled,
   .tai-checkbox[aria-disabled='true'],
-  .tai-radio:disabled {
+  .tai-radio:disabled,
+  .tai-radio[aria-disabled='true'] {
     background: var(--tai-color-surface-disabled);
     color: var(--tai-color-text-disabled);
     border-color: var(--tai-color-border-disabled);
@@ -1418,17 +1454,23 @@
     color: var(--tai-color-text);
   }
 
-  .tai-table th {
+  .tai-table th:not([scope='row']) {
     padding: var(--tai-space-2) var(--tai-space-3);
     text-align: left;
     vertical-align: bottom;
     border-bottom: 1px solid var(--tai-color-border);
   }
 
-  .tai-table td {
+  .tai-table td,
+  .tai-table th[scope='row'] {
     padding: var(--tai-space-3);
     vertical-align: middle;
     border-bottom: 1px solid var(--tai-color-border);
+  }
+
+  .tai-table th[scope='row'] {
+    font-weight: inherit;
+    text-align: left;
   }
 
   /* The row hover says where the pointer is; a diff row's tint says what the row means,
@@ -2653,9 +2695,14 @@
     cursor: pointer;
   }
 
-  .tai-action-menu-item:hover,
+  .tai-action-menu-item:hover:not([aria-disabled='true']),
   .tai-action-menu-item:focus-visible {
     background: var(--tai-color-surface);
+  }
+
+  .tai-action-menu-item[aria-disabled='true'] {
+    color: var(--tai-color-text-disabled);
+    cursor: not-allowed;
   }
 
   .tai-action-menu-item-danger {

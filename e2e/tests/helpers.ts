@@ -6,7 +6,7 @@
 import { type APIResponse, expect, type Locator, type Page } from '@playwright/test';
 
 import { STUDIO_API_KEY } from '../playwright.config';
-import { actingAsSession, stubSession } from './session-stubs';
+import { actingAsSession, stubRead, stubSession } from './session-stubs';
 
 /** The login key: the target's key on a `TAI_E2E_TARGET` run, else the seeded test-only
  * key (matches boot.sh's default). Resolved once in the config so every path agrees. */
@@ -15,9 +15,13 @@ export const API_KEY = STUDIO_API_KEY;
 /** The `user_id` behind {@link API_KEY}. */
 export const EXECUTION_KEY_ID = process.env.STUDIO_USER_ID ?? 'studio-e2e';
 
+/** The page of {@link TWO_WAY_CONNECTOR}, which {@link serveConnector} serves. */
+export const CONNECTOR_ROUTE = '/connectors/acme_files';
+
 /**
  * Every authed feature route the shell mounts, in nav order: the Dashboard row, each
- * section's pages, the Doors group's registry pages among them. Login has no shell.
+ * section's pages, one connector's page under the list it is reached from, the Doors
+ * group's registry pages. Login has no shell.
  */
 export const FEATURE_ROUTES = [
   '/observability',
@@ -25,7 +29,10 @@ export const FEATURE_ROUTES = [
   '/agents',
   '/sessions',
   '/presets',
-  '/connections',
+  '/variables',
+  '/my-things',
+  '/connectors',
+  CONNECTOR_ROUTE,
   '/doors',
   '/conversations',
   '/scheduling',
@@ -240,8 +247,10 @@ export function presetRecord(name: string, owner: string): Record<string, unknow
     base_tool: 'studio_demo_echo',
     description: 'Echoes a fixed message.',
     active_version: 1,
+    state_binding: null,
     conflicted: false,
     conflicted_reason: null,
+    displaced_from: null,
     extensions: [],
     input_schema: null,
     input_map: null,
@@ -305,52 +314,171 @@ export async function openHeldPresetDelete(page: Page): Promise<Locator> {
 /** A `one` connector of two ways — an OAuth sign-in and a form of one secret token. */
 export const TWO_WAY_CONNECTOR = {
   id: 'acme_files',
-  item: 'acme-files',
+  name: 'acme_files',
   display_name: 'Acme files',
   description: 'Read and write files in an Acme workspace.',
   icon_url: null,
   category: 'tools',
+  source: { kind: 'marketplace', item: 'acme-files', plugin: 'acme/files' },
   cardinality: 'one',
+  noun: { one: 'account', many: 'accounts' },
   ways: [
-    { id: 'oauth', label: 'Sign in with Acme', kind: 'oauth', fields: [] },
+    {
+      id: 'oauth',
+      label: 'Sign in with Acme',
+      kind: 'oauth',
+      fields: [],
+      issuer: 'https://login.acme.example',
+      automatic_client: 'none',
+    },
     {
       id: 'token',
       label: 'Access token',
       kind: 'form',
-      fields: [{ key: 'token', label: 'Token', required: true, secret: true, target: 'header' }],
+      fields: [
+        { key: 'token', name: 'X-Token', label: 'Token', required: true, secret: true, prefix: '' },
+      ],
+      issuer: null,
+      automatic_client: null,
     },
   ],
-  sub_services: [{ id: 'default', display_name: 'Files', description: '', scopes: [] }],
+  sub_services: [
+    {
+      id: 'default',
+      title: 'acme_files',
+      display_name: 'Files',
+      description: '',
+      scopes: [],
+      launch: { type: 'stdio', url: null },
+    },
+  ],
+  client_credentials: 'not set',
+  details_labels: [],
+  connection_settings_schema: null,
+  exclude_tools: null,
+  others_connected: null,
 };
 
+/** The tools of {@link TWO_WAY_CONNECTOR}: one offered, one left out. */
+export const CONNECTOR_TOOLS = [
+  {
+    name: 'find',
+    served_name: 'acme_files__find',
+    sub_service: 'default',
+    offered: true,
+    skipped: null,
+  },
+  {
+    name: 'erase',
+    served_name: 'acme_files__erase',
+    sub_service: 'default',
+    offered: false,
+    skipped: null,
+  },
+];
+
+/** Where a sign-in returns to. */
+export const REDIRECT_URI = 'https://studio.example.com/oauth-callback.html';
+
+/** What a sign-in needs whose service registers no client by itself, with none set. */
+export const NO_CLIENT_DISCOVERY = {
+  authorization_servers: ['https://login.acme.example'],
+  automatic_client: 'none',
+  client_set: false,
+  redirect_uris: [REDIRECT_URI],
+};
+
+/** `owner`'s connection of {@link TWO_WAY_CONNECTOR}: a private one holding its slot. */
+export function connectionRecord(owner: string, overrides: Record<string, unknown> = {}) {
+  return {
+    connection_id: 'conn-1',
+    connector_id: 'acme_files',
+    connector_display_name: 'Acme files',
+    owner,
+    owner_display_name: 'Alice',
+    way: 'oauth',
+    kind: 'oauth',
+    visibility: 'private',
+    shared_with: null,
+    unavailable: null,
+    state: 'connected',
+    state_text: null,
+    holds_slot: true,
+    vendor_revocation: null,
+    account_identity: 'alice@acme.example',
+    enabled_sub_services: ['default'],
+    granted_scopes: [],
+    scopes_wanted: [],
+    unreachable_sub_services: [],
+    details: {},
+    settings: {},
+    values: {},
+    grant: null,
+    access_token_expires_at: null,
+    credential_written_at: '2026-08-01T00:00:00.000Z',
+    created_at: '2026-08-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
 /**
- * Open the Connections screen's connect dialog for a stubbed connector of two ways with
- * no connection yet: the ways' chooser above the chosen way's body. The connectors and
- * connections reads are served here, so the frame needs no installed connector and
- * writes nothing; every other read falls through to the live skeleton.
+ * Serve {@link TWO_WAY_CONNECTOR} as the one connector in the caller's reach, with no connection
+ * of it: the list, its own page and what its sign-in needs. Nothing is installed or written;
+ * every other read falls through to the live skeleton.
+ */
+export async function serveConnector(page: Page): Promise<void> {
+  await stubRead(page, '/api/connectors', {
+    data: { connectors: [TWO_WAY_CONNECTOR], categories: [], types: [], redirect_uris: [] },
+  });
+  await stubRead(page, '/api/connectors/acme_files', {
+    data: { ...TWO_WAY_CONNECTOR, tools: CONNECTOR_TOOLS },
+  });
+  await stubRead(page, '/api/connectors/acme_files/vendor-app/discovery', {
+    data: NO_CLIENT_DISCOVERY,
+  });
+  await stubRead(page, '/api/connections', { data: { items: [], total: 0, unhealthy: 0 } });
+}
+
+/**
+ * Open the connect dialog of {@link TWO_WAY_CONNECTOR} from its connect link: the ways'
+ * chooser above the chosen way's body.
  */
 export async function openConnectDialog(page: Page): Promise<Locator> {
-  const served: Record<string, unknown> = {
-    '/api/connections/connectors': { connectors: [TWO_WAY_CONNECTOR], categories: [] },
-    '/api/connections': { items: [], total: 0, unhealthy: 0 },
-  };
-  await page.route(
-    (url) => Object.hasOwn(served, url.pathname),
-    async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.fallback();
-        return;
-      }
-      const pathname = new URL(route.request().url()).pathname;
-      await route.fulfill({ json: { data: served[pathname] } });
-    },
-  );
-  await page.goto('/connections');
-  await page.getByRole('button', { name: 'Connect Acme files' }).click();
+  await serveConnector(page);
+  await page.goto(`${CONNECTOR_ROUTE}?connect=1`);
   const dialog = page.getByRole('dialog', { name: 'Connect Acme files' });
   await expect(
     dialog.getByRole('radiogroup', { name: 'How do you want to connect?' }),
   ).toBeVisible();
+  return dialog;
+}
+
+/** Open the Settings page's Sandbox profiles tab, its table drawn over the live skeleton's list. */
+export async function openSandboxProfiles(page: Page): Promise<void> {
+  await page.goto('/settings');
+  await page.getByRole('tab', { name: 'Sandbox profiles', exact: true }).click();
+  await expect(page.getByRole('rowheader', { name: 'default', exact: true })).toBeVisible();
+}
+
+/** Open the dialog that adds a sandbox profile from its tab, every field drawn. */
+export async function openSandboxProfileDialog(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Add profile…', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a sandbox profile' });
+  await expect(dialog.getByRole('combobox', { name: 'Network' })).toBeEnabled();
+  return dialog;
+}
+
+/**
+ * Open the dialog that adds a variable, its fields drawn. The page's own button comes before
+ * the one an empty list repeats.
+ */
+export async function openVariableDialog(page: Page): Promise<Locator> {
+  await page.goto('/variables');
+  await page.getByRole('button', { name: 'Add variable…', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Value' })).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Secret' })).toBeVisible();
   return dialog;
 }
 

@@ -65,8 +65,8 @@ export function DeregisterConfirmDialog({
     >
       <p style={{ margin: 0 }}>
         Detach <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{target}</strong> and its
-        tools from the live registry? This leaves the manifest entry in place — reload it once the
-        server is healthy to re-attach.
+        tools from the live registry? The entry stays in the manifest: once the server is healthy,
+        Reload configuration on the Settings page attaches it again.
       </p>
       {report !== null ? (
         <div style={{ marginTop: 'var(--tai-space-3)' }}>

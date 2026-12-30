@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { makeMessage, pageNumberAfter, renderWithProviders, transcriptPage } from './test-utils';
+import { dropMessageText } from './thread-act-ends';
 import {
   TAIL_INTERVAL_MS,
   Transcript,
@@ -242,6 +243,44 @@ describe('Transcript', () => {
       await vi.advanceTimersByTimeAsync(TAIL_INTERVAL_MS + 10);
     });
     expect(read.mock.calls.length - before).toBe(1);
+  });
+
+  it('announces a paused tail read anew only once its newest page is back', async () => {
+    const read = pagedTranscript();
+    const { queryClient } = renderTranscript(read);
+    for (let loaded = 1; loaded <= TRANSCRIPT_MAX_PAGES; loaded++) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Load older messages' }));
+      await waitFor(() => {
+        expect(read).toHaveBeenCalledTimes(loaded + 1);
+      });
+    }
+    await screen.findByRole('button', { name: 'Jump to latest' });
+
+    let answer: (() => void) | undefined;
+    read.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve(transcriptPage([makeMessage()]));
+          };
+        }),
+    );
+    act(() => {
+      dropMessageText(queryClient);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('conversation-transcript')).toBeNull();
+    });
+    expect(screen.getByTestId('conversation-transcript-announcer')).not.toHaveTextContent(
+      'Back at the newest page.',
+    );
+
+    act(() => answer?.());
+    await waitFor(() => {
+      expect(screen.getByTestId('conversation-transcript-announcer')).toHaveTextContent(
+        'Back at the newest page. 1 exchange on screen, and new messages arrive again.',
+      );
+    });
   });
 
   it('shows an exchange a tail tick catches on two pages once, as the later page read it', async () => {
@@ -550,13 +589,78 @@ describe('Transcript — text filter', () => {
     expect(await screen.findByText('No matching messages')).toBeInTheDocument();
   });
 
-  it('surfaces a LOUD partial-set notice when the page is truncated', async () => {
+  it('says how far it looked over the pages held, until a page reaches the end', async () => {
+    const user = userEvent.setup();
     renderTranscript(
-      vi.fn().mockResolvedValue(transcriptPage([makeMessage()], { truncated: true })),
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          transcriptPage([makeMessage()], { nextCursor: 'c1', truncated: true, examined: 600 }),
+        )
+        .mockResolvedValueOnce(transcriptPage([], { examined: 5 })),
       'widget',
     );
     expect(await screen.findByTestId('conversation-truncated')).toHaveTextContent(
-      'Showing a partial set',
+      'Looked at 600 messages so far. Load more to look further.',
     );
+
+    await user.click(screen.getByRole('button', { name: 'Load older messages' }));
+    await waitFor(() => {
+      expect(screen.queryByTestId('conversation-truncated')).toBeNull();
+    });
+  });
+});
+
+describe("Transcript — a linked person's thread", () => {
+  const address = (
+    door: 'channel:whatsapp' | 'channel:sms' | 'channel:telegram',
+    value: string,
+  ) => ({
+    door,
+    our_identity: 'svc-chat',
+    address: value,
+    routes: ['chat'],
+    linked_at: '2026-12-01T09:00:00Z',
+  });
+
+  it('is headed by each address of the person once, whatever page is loaded', async () => {
+    const user = userEvent.setup();
+    const personAddresses = [
+      address('channel:whatsapp', '+15551234567'),
+      address('channel:sms', '+15551234567'),
+      address('channel:telegram', '@alice'),
+    ];
+    renderTranscript(
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          transcriptPage([makeMessage({ message_id: 'm2', client_address: '@alice' })], {
+            nextCursor: 'c1',
+            personAddresses,
+          }),
+        )
+        .mockResolvedValueOnce(
+          transcriptPage([makeMessage({ message_id: 'm1', client_address: '+15551234567' })], {
+            personAddresses,
+          }),
+        ),
+    );
+    const name = '+15551234567 · @alice';
+    expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Load older messages' }));
+    await waitFor(() => {
+      expect(shownTexts()).toHaveLength(2);
+    });
+    expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+  });
+
+  it("is headed by its records' address once the person holds none", async () => {
+    renderTranscript(
+      vi.fn().mockResolvedValue(transcriptPage([makeMessage()], { personAddresses: [] })),
+    );
+    expect(
+      await screen.findByRole('heading', { level: 2, name: '+15551234567' }),
+    ).toBeInTheDocument();
   });
 });

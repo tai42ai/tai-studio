@@ -83,7 +83,7 @@ function HookToolExprFields({
     <>
       <HookTemplatedJqField
         label="Start"
-        description="Optional. Builds the fired tool's kwargs from the event; blank fires the stored kwargs. Reads $parked."
+        description="Optional. Builds the fired tool's kwargs from the event; blank fires the stored kwargs. A stored argument of the same name wins. Reads $parked."
         value={fields.startExpr}
         onChange={fields.setStartExpr}
         declaration={HOOK_START_EXPR_DECLARATION}

@@ -1,19 +1,20 @@
 /**
- * `MediaAttachments` — the byte-backed inbound attachments a visitor sent, shown in
- * the transcript's visitor bubble beside `inbound_text`.
+ * `MediaAttachments` — the media a transcript message carries, a visitor's attachments
+ * or an answer's, shown in its bubble under the text.
  *
  * UNTRUSTED PAYLOADS: every item arrives from the sender and is parsed PER ITEM
- * against `attachmentMediaItem` (the record's array is a loose `unknown[]`), so one
+ * against `attachmentMediaItem` (the items are a loose `unknown[]`), so one
  * malformed/hostile item is a loud per-item notice, never a whole-record failure that
  * would vanish the transcript. A `url` reaches an attribute sink ONLY through the SDK's
  * served-media discipline, and each sink admits exactly what it can render safely: the
  * image and document sinks admit an `https:` URL (or the platform's served-media
- * reference) because they carry an explicit no-referrer control on the load; the
+ * reference) because they carry an explicit no-referrer control on the load, and the
+ * image sink an embedded `data:image/*` too, which an `<img>` never runs as script; the
  * audio/video sinks, which have no per-element referrer control, admit ONLY the
- * platform's own served-media reference (same-origin, leaks no page URL). Every
- * other-shaped url is a loud "failed to load" notice — the url itself is never placed
- * in an attribute sink and is not echoed in the notice. There is no
- * `dangerouslySetInnerHTML` here.
+ * platform's own served-media reference (same-origin, leaks no page URL), so a remote
+ * `https:` audio or video is a link. Every other-shaped url is a loud "failed to load"
+ * notice — the url itself is never placed in an attribute sink and is not echoed in the
+ * notice. There is no `dangerouslySetInnerHTML` here.
  *
  * A `link` item renders as a scheme-checked external link.
  *
@@ -24,10 +25,14 @@ import type { AttachmentMediaItem } from '@tai42/api-client';
 import { schemas } from '@tai42/api-client';
 import {
   Badge,
+  CaptionedMedia,
   ExternalLinkButton,
+  isRenderableMediaSrc,
+  isServedMediaUrl,
   MediaDocument,
   MediaImage,
   MediaPlayer,
+  useApi,
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -78,6 +83,50 @@ function loadFailureNotice(): ReactNode {
 
 // -- one item ----------------------------------------------------------------
 
+/**
+ * A link by its caption, else its address. `ExternalLinkButton` scheme-checks the href,
+ * so a non-http(s) url is neutralized to non-navigable text.
+ */
+function LinkItem({
+  url,
+  caption,
+}: {
+  readonly url: string;
+  readonly caption: string | undefined;
+}): ReactNode {
+  return (
+    <div data-testid="attachment-link">
+      <ExternalLinkButton url={url}>{caption ?? url}</ExternalLinkButton>
+    </div>
+  );
+}
+
+/** An audio or video: a player for a served one, a link for a remote `https:` one. */
+function PlayableItem({
+  kind,
+  url,
+  caption,
+}: {
+  readonly kind: 'audio' | 'video';
+  readonly url: string;
+  readonly caption: string | undefined;
+}): ReactNode {
+  const { constants } = useApi();
+  if (!isServedMediaUrl(url, constants) && isRenderableMediaSrc(url, constants)) {
+    return <LinkItem url={url} caption={caption} />;
+  }
+  return (
+    <CaptionedMedia caption={caption}>
+      <MediaPlayer
+        kind={kind}
+        url={url}
+        label={caption ?? (kind === 'audio' ? 'Audio attachment' : 'Video attachment')}
+        renderNotice={loadFailureNotice}
+      />
+    </CaptionedMedia>
+  );
+}
+
 /** Render one attachment after validating it per item against the attachment schema. */
 function AttachmentItem({
   item,
@@ -112,35 +161,24 @@ function AttachmentItem({
         caption={caption}
         altFallback={filename ?? 'Attached image'}
         renderNotice={loadFailureNotice}
+        allowDataImage
       />
     );
   }
   if (media.kind === 'document') {
     return (
-      <MediaDocument
-        url={media.url}
-        label={filename ?? caption ?? 'Attachment'}
-        renderNotice={loadFailureNotice}
-      />
+      // Without a file name the caption is the label itself.
+      <CaptionedMedia caption={filename === undefined ? undefined : caption}>
+        <MediaDocument
+          url={media.url}
+          label={filename ?? caption ?? 'Attachment'}
+          renderNotice={loadFailureNotice}
+        />
+      </CaptionedMedia>
     );
   }
-  if (media.kind === 'link') {
-    // A link: `ExternalLinkButton` scheme-checks the href, so a non-http(s) url is
-    // neutralized to non-navigable text.
-    return (
-      <div data-testid="attachment-link">
-        <ExternalLinkButton url={media.url}>{caption ?? media.url}</ExternalLinkButton>
-      </div>
-    );
-  }
-  return (
-    <MediaPlayer
-      kind={media.kind}
-      url={media.url}
-      label={filename ?? (media.kind === 'audio' ? 'Audio attachment' : 'Video attachment')}
-      renderNotice={loadFailureNotice}
-    />
-  );
+  if (media.kind === 'link') return <LinkItem url={media.url} caption={caption} />;
+  return <PlayableItem kind={media.kind} url={media.url} caption={caption} />;
 }
 
 // -- gallery -----------------------------------------------------------------

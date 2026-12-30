@@ -1,7 +1,7 @@
 /**
  * The transcript body: the loading skeleton, the initial-load failure, the empty
- * states (filtered vs whole thread), or the ordered list of exchanges with its
- * "Load older messages" control and per-page error.
+ * states (none matched yet, filtered, whole thread), or the ordered list of exchanges,
+ * with its "Load older messages" control and per-page error.
  *
  * A send made during a turn (`turn_message_id`) is drawn inside that turn's
  * exchange when the turn is on the page, in the order it was sent; otherwise it is
@@ -12,7 +12,7 @@ import { Button, EmptyState, errorMessage, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode, RefObject } from 'react';
 
 import { Exchange } from './Exchange';
-import { ReadFailure } from './read-states';
+import { NoMatchYet, ReadFailure } from './read-states';
 
 /** The page's records as exchanges, each turn with the sends made during it. */
 function groupMidTurnSends(
@@ -51,6 +51,8 @@ export function TranscriptBody({
   items,
   q,
   now,
+  examined,
+  truncated,
   hasOlder,
   loadingOlder,
   pageFailed,
@@ -65,6 +67,10 @@ export function TranscriptBody({
   readonly items: ConversationMessage[];
   readonly q: string | undefined;
   readonly now: number;
+  /** How many messages the pages held looked at. */
+  readonly examined: number;
+  /** The last page held stopped short of the thread's end. */
+  readonly truncated: boolean;
   readonly hasOlder: boolean;
   readonly loadingOlder: boolean;
   readonly pageFailed: boolean;
@@ -85,21 +91,26 @@ export function TranscriptBody({
       />
     );
   }
-  if (items.length === 0) {
-    return q !== undefined ? (
-      <EmptyState
-        title="No matching messages"
-        description="No exchange in this thread matches the current text filter."
-      />
-    ) : (
-      <EmptyState
-        title="Nothing in this thread"
-        description="The thread is indexed but holds no readable exchange."
-      />
-    );
+  let empty: ReactNode = null;
+  if (items.length === 0 && truncated) {
+    empty = <NoMatchYet noun="messages" examined={examined} />;
+  } else if (items.length === 0) {
+    empty =
+      q !== undefined ? (
+        <EmptyState
+          title="No matching messages"
+          description="No exchange in this thread matches the current text filter."
+        />
+      ) : (
+        <EmptyState
+          title="Nothing in this thread"
+          description="The thread is indexed but holds no readable exchange."
+        />
+      );
   }
   return (
     <div className="tai-stack tai-stack-3">
+      {empty}
       {hasOlder ? (
         <Button ref={loadOlderRef} onClick={onLoadOlder} disabled={loadingOlder}>
           {loadingOlder ? 'Loading…' : 'Load older messages'}
@@ -113,15 +124,17 @@ export function TranscriptBody({
           <Button onClick={onRetryOlder}>Retry</Button>
         </div>
       ) : null}
-      <ol
-        className="tai-stack tai-stack-3"
-        data-testid="conversation-transcript"
-        style={{ listStyle: 'none', margin: 0, padding: 0 }}
-      >
-        {groupMidTurnSends(items).map(({ record, midTurn }) => (
-          <Exchange key={record.message_id} record={record} midTurn={midTurn} now={now} />
-        ))}
-      </ol>
+      {empty === null ? (
+        <ol
+          className="tai-stack tai-stack-3"
+          data-testid="conversation-transcript"
+          style={{ listStyle: 'none', margin: 0, padding: 0 }}
+        >
+          {groupMidTurnSends(items).map(({ record, midTurn }) => (
+            <Exchange key={record.message_id} record={record} midTurn={midTurn} now={now} />
+          ))}
+        </ol>
+      ) : null}
     </div>
   );
 }

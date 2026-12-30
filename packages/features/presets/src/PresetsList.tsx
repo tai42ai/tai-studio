@@ -1,11 +1,9 @@
 /**
  * The presets list (left pane). The active presets fill a folder explorer
  * (`PresetExplorer`) over the one tool-organization tree, drawn for this screen's
- * presets; the conflicted (quarantined) ones — whose names collided with a foreign
- * tool at boot — stay outside it in their own danger-accented "Conflicted" Card,
- * each row carrying the server's `conflicted_reason` (a conflicted preset is
- * DELETE-ONLY; the detail pane offers only Delete for it, so the table never
- * presents a dead button). The name link sets `?preset=` to drive the detail pane
+ * presets; the conflicted (quarantined) ones, bound as no tool, stay outside it in
+ * their own danger-accented "Conflicted" Card, each row carrying the server's
+ * `conflicted_reason`. The name link sets `?preset=` to drive the detail pane
  * from either place, keeping the explorer's `?tags=` / `?q=` filter.
  *
  * The overlay read (`listToolMeta`) supplies the folders, each preset's folder, its
@@ -47,8 +45,8 @@ import { type ReactNode, useCallback, useMemo } from 'react';
 import { CreatePresetForm } from './CreatePresetForm';
 import { presetsListKey } from './keys';
 import {
+  CONFLICTED_PRESET_COLUMNS,
   type OverlayDetail,
-  PRESET_COLUMNS,
   PresetCells,
   presetOpenSearch,
   type PresetsFilter,
@@ -57,15 +55,13 @@ import { PresetExplorer } from './PresetExplorer';
 import { StoredPresetFault } from './StoredPresetFault';
 
 /** The conflicted presets' table — outside the folder explorer, since a conflicted
- *  preset is delete-only and never filed. */
+ *  preset is never filed. */
 function ConflictedTable({
   presets,
-  overlayByTool,
   selected,
   filter,
 }: {
   readonly presets: readonly PresetRecord[];
-  readonly overlayByTool: ReadonlyMap<string, OverlayDetail>;
   readonly selected: string | undefined;
   readonly filter: PresetsFilter;
 }): ReactNode {
@@ -75,7 +71,7 @@ function ConflictedTable({
       <Table>
         <THead>
           <TR>
-            {PRESET_COLUMNS.map((column) => (
+            {CONFLICTED_PRESET_COLUMNS.map((column) => (
               <TH key={column.key}>{column.header}</TH>
             ))}
           </TR>
@@ -103,7 +99,7 @@ function ConflictedTable({
               >
                 <PresetCells
                   preset={preset}
-                  overlay={overlayByTool.get(preset.name)}
+                  overlay={undefined}
                   selected={isSelected}
                   filter={filter}
                 />
@@ -228,12 +224,7 @@ function PresetsListBody({
             >
               Conflicted <Badge variant="danger">{conflicted.length}</Badge>
             </h3>
-            <ConflictedTable
-              presets={conflicted}
-              overlayByTool={overlayByTool}
-              selected={selected}
-              filter={search}
-            />
+            <ConflictedTable presets={conflicted} selected={selected} filter={search} />
           </div>
         </Card>
       ) : null}

@@ -11,13 +11,15 @@
  * door stays at its mount count (0 further renders) while the edited field's grows
  * one render per character.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, StrictMode, useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import type { ExpressionFieldProps } from './context';
 import { defaultValueForSchema } from './default-value';
+import { FormReadyScope, useFormReadiness } from './form-readiness';
 import { type CompletionProvider, SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
 import { validateAgainstSchema } from './validate';
@@ -75,12 +77,14 @@ const EIGHT_FIELDS: JsonSchema = {
 function Harness(): ReactNode {
   const [value, setValue] = useState<unknown>({});
   return (
-    <SchemaForm
-      schema={EIGHT_FIELDS}
-      value={value}
-      onChange={setValue}
-      expressionField={DoorDouble}
-    />
+    <FormReadyHost>
+      <SchemaForm
+        schema={EIGHT_FIELDS}
+        value={value}
+        onChange={setValue}
+        expressionField={DoorDouble}
+      />
+    </FormReadyHost>
   );
 }
 
@@ -139,12 +143,14 @@ function ValueHarness({
   const [value, setValue] = useState<unknown>(initial);
   return (
     <>
-      <SchemaForm
-        schema={schema}
-        value={value}
-        onChange={setValue}
-        completionProvider={completionProvider}
-      />
+      <FormReadyHost>
+        <SchemaForm
+          schema={schema}
+          value={value}
+          onChange={setValue}
+          completionProvider={completionProvider}
+        />
+      </FormReadyHost>
       <output>{JSON.stringify(value)}</output>
     </>
   );
@@ -250,12 +256,18 @@ describe('FieldNode — a fixed value', () => {
 
   it('shows what the form holds, read-only, when it is required', () => {
     const view = render(
-      <SchemaForm schema={schema(['mode'])} value={{ mode: 'fast' }} onChange={() => undefined} />,
+      <FormReadyHost>
+        <SchemaForm schema={schema(['mode'])} value={{ mode: 'fast' }} onChange={() => undefined} />
+      </FormReadyHost>,
     );
     const box = screen.getByRole('textbox', { name: 'Mode' });
     expect(box).toHaveValue('fast');
     expect(box).toBeDisabled();
-    view.rerender(<SchemaForm schema={schema(['mode'])} value={{}} onChange={() => undefined} />);
+    view.rerender(
+      <FormReadyHost>
+        <SchemaForm schema={schema(['mode'])} value={{}} onChange={() => undefined} />
+      </FormReadyHost>,
+    );
     expect(box).toHaveValue('');
   });
 });
@@ -383,4 +395,69 @@ describe('FieldNode — a switch between kinds that share a limited field', () =
       expect(validateAgainstSchema(schema, held() as Record<string, unknown>)).toEqual({});
     },
   );
+});
+
+describe('FieldNode — a number under a text that is no number', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: { days: { type: 'integer', title: 'Days' } },
+  };
+
+  function NumberHost(): ReactNode {
+    const [value, setValue] = useState<unknown>({ days: 30 });
+    const readiness = useFormReadiness();
+    return (
+      <>
+        <FormReadyScope value={readiness.hold}>
+          <SchemaForm schema={schema} value={value} onChange={setValue} />
+        </FormReadyScope>
+        {[{}, { days: 7 }].map((next) => (
+          <button
+            key={JSON.stringify(next)}
+            onClick={() => {
+              setValue(next);
+            }}
+          >
+            {`Set to ${JSON.stringify(next)}`}
+          </button>
+        ))}
+        <output>{`${JSON.stringify(value)} ${readiness.ready ? 'ready' : 'held'}`}</output>
+      </>
+    );
+  }
+
+  /** The box as a browser has it: a text that is no number reads as empty, and is told so. */
+  function read(box: HTMLElement, badInput: boolean): void {
+    Object.defineProperty(box, 'validity', { configurable: true, value: { badInput } });
+    fireEvent.input(box, { target: { value: '' } });
+  }
+
+  it('keeps its value and holds the form, says so once left, and is unset once emptied', () => {
+    render(<NumberHost />);
+    const box = screen.getByRole('spinbutton', { name: 'Days' });
+    read(box, true);
+    expect(screen.getByRole('status')).toHaveTextContent('{"days":30} held');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.blur(box);
+    expect(box).toHaveAccessibleDescription('Enter a number');
+    expect(screen.getByRole('status')).toHaveTextContent('{"days":30} held');
+    read(box, false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('{} ready');
+  });
+
+  it.each([
+    ['{}', null],
+    ['{"days":7}', 7],
+  ])('shows %s set from outside in its place', (next, shown) => {
+    render(<NumberHost />);
+    const box = screen.getByRole('spinbutton', { name: 'Days' });
+    read(box, true);
+    fireEvent.blur(box);
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a number');
+    fireEvent.click(screen.getByRole('button', { name: `Set to ${next}` }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(`${next} ready`);
+    expect(box).toHaveValue(shown);
+  });
 });

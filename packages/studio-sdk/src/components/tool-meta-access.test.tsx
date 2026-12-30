@@ -14,6 +14,7 @@ import { useFeatureOffMessage, useSystemKinds } from '../hooks/useSystemKinds';
 import {
   ToolMetaWriteError,
   useReportToolMetaRefusal,
+  useToolEditAccess,
   useToolMetaWriteAccess,
 } from './tool-meta-access';
 
@@ -116,6 +117,60 @@ describe('useToolMetaWriteAccess', () => {
       result.current.report({ status: 409, message: 'Folder not empty' });
     });
     expect(result.current.access.editTool).toBe(true);
+  });
+});
+
+describe('useToolEditAccess', () => {
+  /** The answers for the session's own tool, another person's, an unowned one and an unread owner. */
+  function useAnswers() {
+    const mayEdit = useToolEditAccess();
+    return {
+      ready: useCapabilities().state.status === 'ready',
+      own: mayEdit('u-test'),
+      other: mayEdit('u-other'),
+      unowned: mayEdit(null),
+      unread: mayEdit(undefined),
+    };
+  }
+
+  it.each([
+    ['an editor', projectionReaching(EDIT)],
+    ['an administrator', FULL_PROJECTION],
+  ])('offers %s their own tool and an unowned one alone', async (_who, projection) => {
+    const { result } = renderHook(useAnswers, { wrapper: writeSession({}, { projection }) });
+    await waitFor(() => {
+      expect(result.current).toEqual({
+        ready: true,
+        own: true,
+        other: false,
+        unowned: true,
+        unread: false,
+      });
+    });
+  });
+
+  it('offers nothing to an owner whose access does not reach the write', async () => {
+    const { result } = renderHook(useAnswers, {
+      wrapper: writeSession({}, { projection: projectionReaching(RENAME) }),
+    });
+    await waitFor(() => {
+      expect(result.current.ready).toBe(true);
+    });
+    expect(result.current).toMatchObject({ own: false, unowned: false });
+  });
+
+  it('offers nothing once a write is refused as not configured', async () => {
+    const { result } = renderHook(
+      () => ({ answers: useAnswers(), report: useReportToolMetaRefusal() }),
+      { wrapper: writeSession({}) },
+    );
+    await waitFor(() => {
+      expect(result.current.answers.own).toBe(true);
+    });
+    act(() => {
+      result.current.report(REFUSAL);
+    });
+    expect(result.current.answers).toMatchObject({ own: false, unowned: false });
   });
 });
 

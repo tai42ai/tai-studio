@@ -1,7 +1,11 @@
 /** State declaration, record, template and consumer sub-client. */
+import type { z } from 'zod';
+
 import { apiRoutes, buildPath } from '../generated/api-routes';
-import type { TemplatedText } from '../schemas';
+import { attachCheck } from '../generated/openapi-schemas';
+import type { stateTemplateDocument, TemplatedText } from '../schemas';
 import * as s from '../schemas';
+import { sharedRecord, type ShareRequest } from '../schemas/sharing';
 import type { Transport } from './transport';
 
 /**
@@ -33,18 +37,11 @@ export interface StateMigrationBody {
 
 /**
  * A state-template document as written by `PUT /api/state-templates/{name}` (the platform
- * half). `schema` is the `TemplatedText | dict` union — an inline fragment schema, or a stored
- * template reference the platform renders to the fragment.
+ * half): the published document, with every member the platform defaults left optional. `schema`
+ * is the `TemplatedText | dict` union — an inline fragment schema, or a stored template reference
+ * the platform renders to the fragment.
  */
-export interface StateTemplateBody {
-  readonly name: string;
-  readonly description?: string;
-  readonly parameters?: Record<string, unknown>;
-  readonly schema: TemplatedText | Record<string, unknown>;
-  readonly regimes?: Record<string, unknown>[];
-  readonly declarations?: Record<string, unknown> | null;
-  readonly trace?: Record<string, unknown>;
-}
+export type StateTemplateBody = z.input<typeof stateTemplateDocument>;
 
 /**
  * The `PUT /api/state-templates/{name}` body: the template `document` and `jq`, the text of the
@@ -172,6 +169,15 @@ function stateDeclarationMethods(t: Transport) {
       }),
     getStateStats: (name: string, signal?: AbortSignal) =>
       req(buildPath(apiRoutes.get_api_states_name_stats.path, { name }), s.stateStats, { signal }),
+    shareState: (name: string, body: ShareRequest) =>
+      req(buildPath(apiRoutes.post_api_states_name_share.path, { name }), sharedRecord, {
+        method: 'POST',
+        body,
+      }),
+    unshareState: (name: string) =>
+      req(buildPath(apiRoutes.post_api_states_name_unshare.path, { name }), sharedRecord, {
+        method: 'POST',
+      }),
   };
 }
 
@@ -188,7 +194,7 @@ function stateAttachmentMethods(t: Transport) {
     getStateAttachment: (name: string, template: string, signal?: AbortSignal) =>
       req(
         buildPath(apiRoutes.get_api_states_name_attachments_template.path, { name, template }),
-        s.stateAttachment,
+        s.stateAttachmentRow,
         { signal },
       ),
     // Attach, detach and template replace change a schema too, so each takes a migration and
@@ -198,6 +204,22 @@ function stateAttachmentMethods(t: Transport) {
         buildPath(apiRoutes.put_api_states_name_attachments_template.path, { name, template }),
         s.stateAttached,
         { method: 'PUT', body },
+      ),
+    // Whether the platform admits an attach, asked without the write: a refusal is the attach's
+    // own, with its status, code and text.
+    checkStateAttach: (
+      name: string,
+      template: string,
+      body: StateAttachBody,
+      signal?: AbortSignal,
+    ) =>
+      req(
+        buildPath(apiRoutes.post_api_states_name_attachments_template_check.path, {
+          name,
+          template,
+        }),
+        attachCheck,
+        { method: 'POST', body, signal },
       ),
     patchStateAttachment: (name: string, template: string, body: StateAttachmentBody) =>
       req(
@@ -407,6 +429,15 @@ function stateTemplateMethods(t: Transport) {
           method: 'DELETE',
         },
       ),
+    shareStateTemplate: (name: string, body: ShareRequest) =>
+      req(buildPath(apiRoutes.post_api_state_templates_name_share.path, { name }), sharedRecord, {
+        method: 'POST',
+        body,
+      }),
+    unshareStateTemplate: (name: string) =>
+      req(buildPath(apiRoutes.post_api_state_templates_name_unshare.path, { name }), sharedRecord, {
+        method: 'POST',
+      }),
     pruneStateRetention: () =>
       req(apiRoutes.post_api_state_retention_prune.path, s.stateRetentionPruned, {
         method: 'POST',

@@ -2,8 +2,7 @@
  * The pure create-preset body shaping: the base tool's declared input field names
  * (for the kwargs hint) and the flat `CreatePresetBody` assembled from a validated
  * draft. Extensions, the input and output schemas, the input and output maps and the
- * state binding are OMITTED when unset — the route rejects an explicit `extensions: []`
- * and carries no schema, map or binding by default.
+ * state binding are OMITTED when unset — the route carries none of them by default.
  */
 import type {
   CreatePresetBody,
@@ -41,7 +40,7 @@ export function buildCreatePresetBody(draft: PresetBodyDraft): CreatePresetBody 
     base_tool: draft.base ?? '',
     description: draft.description.trim(),
     fixed_kwargs: draft.fixedKwargs,
-    // OMIT extensions entirely when there are no combos — the route rejects `[]`.
+    // OMIT extensions when there are no combos.
     ...(draft.combos.length > 0 ? { extensions: draft.combos } : {}),
     // OMIT each schema and map unless the author set it.
     ...(draft.inputSchema !== null ? { input_schema: draft.inputSchema } : {}),

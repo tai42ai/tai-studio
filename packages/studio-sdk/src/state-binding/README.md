@@ -14,11 +14,12 @@ list. On a door that offers none the value is a `StateBindingBase`: its attaches
 
 ## Template call names
 
-The attached templates' `input` jq are offered as `tjq_…` inserts in an update's jq fields
-alone, and only where the host passes `templateCallName`, a `TemplateCallNaming` that maps
-the attached state, the template, the jq name and the whole binding to the call name its
-runtime knows. `resolveNamedCall` reads such a name back to its attached state and ref. A
-call name is made of `a-z`, `0-9` and `_`; a name outside that alphabet is refused.
+The `input` jq a row of the card may name (below) are offered as `tjq_…` inserts in an
+update's jq fields alone, and only where the host passes `templateCallName`, a
+`TemplateCallNaming` that maps the attached state, the template, the jq name and the whole
+binding to the call name its runtime knows. `resolveNamedCall` reads such a name back to its
+attached state and ref. A call name is made of `a-z`, `0-9` and `_`; a name outside that
+alphabet is refused.
 
 ## The canonical jq contracts
 
@@ -40,8 +41,12 @@ call name is made of `a-z`, `0-9` and `_`; a name outside that alphabet is refus
 
 ## The adapter's parseable shape (round-trip)
 
-Every form is rebuilt from STORED data, never UI-only state. `compileAdapter` emits a
-canonical, parseable object so a stored adapter reopens as the form it was authored in:
+A form opens from STORED data; while it is edited its rows stand through every change of
+view, an unfinished one too, and are read from the stored jq again only where that jq was
+edited. They stand as well while their card's Updates are off the screen: the section folded,
+the state's attachments being read, another state picked, a checked template not attached.
+`compileAdapter` emits a canonical, parseable object so a stored adapter reopens as the form
+it was authored in:
 
 ```
 { <key>: (<value>), … }
@@ -52,8 +57,8 @@ canonical, parseable object so a stored adapter reopens as the form it was autho
   field `$input…`), a JSON literal, or a raw
   jq expression, each wrapped in `(…)`.
 
-`parseAdapter` inverts it: `parseAdapter(compileAdapter(rows).jq) === rows` for every
-row kind whose literal is already canonical JSON. A shape it does not recognise returns
+`parseAdapter` inverts it: `parseAdapter(compileAdapter(rows).jq) === rows` where a literal is
+already canonical JSON and a path has no leading dot. A shape it does not recognise returns
 `null`, and the editor opens the raw-jq escape hatch instead.
 
 A template update that must ride inside ONE jq field is written as the call
@@ -61,17 +66,28 @@ A template update that must ride inside ONE jq field is written as the call
 whose expression is exactly that call reopens as the mapping form, anything else as raw
 jq.
 
-A bound state or template absent on the server renders the raw jq read-only under a
-`template not attached` error, never a blank form. When the edited binding names a
-state the target's own (`inherited`) binding also names, the state card shows the
-inherited subject/scope under one of two headings: a warning, `Overrides the preset's
-subject`, when this binding sets its own subject; a plain note, `Uses the preset's
-subject`, when it leaves the subject empty.
+A bound state absent on the server, or a checked template its state neither has attached nor
+gets by a save, renders the raw jq read-only under a `Template not attached.` error, never a
+blank form. When the edited binding names a state the target's own (`inherited`) binding also
+names, the state card shows the inherited subject/scope under one of two headings: a
+warning, `Overrides the preset's subject`, when this binding sets its own subject; a plain
+note, `Uses the preset's subject`, when it leaves the subject empty.
 
-A checked template the state does not carry yet shows `This template will be attached to
-the state when you save.`; which templates a state carries comes from the door's
-attachments read (below). While that read runs the card says so, and a failed read shows
-its error under the template list; neither shows the hint.
+## Templates and the program names
+
+A card lists the templates attached to its state, from the door's attachments read (below),
+which carries each one's programs, so a template the reader's catalog does not hold binds as
+any other. On the reader's own state it lists the catalog's templates too, and a checked one
+the state does not carry yet shows `This template will be attached to the state when you
+save.`; on another's state a save attaches nothing, so the attached ones are the whole list.
+While the attachments read runs with no answer to show yet, the card says so and takes its
+Inputs and Updates off the screen; they come back as they were left. A failed read shows its
+error under the template list; neither shows the hint.
+
+An update's or an injection's select offers the programs of its purpose among the attached and
+the checked templates. A name is counted over all of those programs, whatever their purpose:
+`name` where one bears it, `template.name` where more do. A stored name in either spelling
+shows as its program; one that names none shows first, marked `(not listed)`.
 
 ## Feeding the editor from a door
 

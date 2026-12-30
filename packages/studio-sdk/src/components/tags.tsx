@@ -14,6 +14,7 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
+import { isInputMethodKey } from '../input-method';
 import { CloseIcon } from './icons';
 import { TextInput } from './inputs';
 import { ActionButton, Button } from './primitives';
@@ -107,6 +108,7 @@ export function TagsInput({
               setDraft(event.target.value);
             }}
             onKeyDown={(event) => {
+              if (isInputMethodKey(event.nativeEvent)) return;
               // Enter or comma commits the draft chip.
               if (event.key === 'Enter' || event.key === ',') {
                 event.preventDefault();

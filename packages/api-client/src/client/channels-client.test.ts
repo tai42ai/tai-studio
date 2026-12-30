@@ -43,8 +43,8 @@ describe('channels client transport', () => {
       jsonResponse({
         data: {
           channels: [
-            { name: 'telegram', identity_hint: null },
-            { name: 'slack', identity_hint: 'U-member id' },
+            { name: 'telegram', connector_id: null, identity_hint: null },
+            { name: 'slack', connector_id: 'slack', identity_hint: 'U-member id' },
           ],
         },
       }),
@@ -53,8 +53,8 @@ describe('channels client transport', () => {
     expect(captured[0]?.method).toBe('GET');
     expect(captured[0]?.url).toBe('/api/channels');
     expect(out.channels).toEqual([
-      { name: 'telegram', identity_hint: null },
-      { name: 'slack', identity_hint: 'U-member id' },
+      { name: 'telegram', connector_id: null, identity_hint: null },
+      { name: 'slack', connector_id: 'slack', identity_hint: 'U-member id' },
     ]);
   });
 

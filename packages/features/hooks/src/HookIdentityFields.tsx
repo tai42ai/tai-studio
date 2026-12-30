@@ -4,7 +4,8 @@
  * kind: every registered tool, searchable and labelled with display names, flagging a
  * stored tool the deployment no longer lists; the agents; the caller's sessions), the
  * execution-key picker, and what each fire carries for the target's kind: a tool's
- * optional arguments JSON, or an agent or a session target's optional input. Required-field
+ * optional arguments JSON, or an agent or a session target's optional input; and last, how many
+ * attempts a run of the hook gets, for every kind. Required-field
  * errors show only after a submit attempt; the save's refusal shows under its member.
  */
 import type { AgentListing, SessionListing } from '@tai42/api-client';
@@ -13,6 +14,7 @@ import {
   ExecutionKeyPicker,
   type ExecutionKeyQuery,
   Field,
+  NumberInput,
   type PlacedRefusal,
   refusalUnder,
   TARGET_NAME_REQUIRED,
@@ -82,7 +84,7 @@ function HookFireField({
     return (
       <Field
         label="Tool arguments"
-        description="A JSON object of keyword arguments passed to the tool. Blank means none."
+        description="A JSON object of keyword arguments passed to the tool. Blank means none. An argument given here wins over the same name built by Start or sent by a link."
         error={fields.kwargsError ?? refusalUnder(refusal, 'tool_kwargs')}
       >
         <Textarea
@@ -185,6 +187,19 @@ export function HookIdentityFields({
         error={refusalUnder(refusal, 'runs_as')}
       />
       <HookFireField fields={fields} kind={kind} refusal={refusal} />
+      <Field
+        label="Max attempts"
+        description="Optional. How many attempts in all a run of this hook gets when it fails before the hook acts. Blank uses the deployment's number."
+        error={refusalUnder(refusal, 'run_max_attempts')}
+      >
+        <NumberInput
+          value={fields.maxAttempts}
+          min={1}
+          onChange={(event) => {
+            fields.setMaxAttempts(event.target.value);
+          }}
+        />
+      </Field>
     </>
   );
 }

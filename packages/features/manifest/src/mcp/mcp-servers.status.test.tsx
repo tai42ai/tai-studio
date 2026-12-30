@@ -13,6 +13,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { McpServersSection } from './mcp-servers';
 import {
+  connector,
+  connectorsAnswer,
   failedReport,
   fleetOk,
   MANIFEST,
@@ -44,6 +46,43 @@ describe('McpServersSection — mounted + failed status', () => {
     // their own health section (this test leaves it empty via the harness default).
     expect(screen.getByText('2 tools')).toBeInTheDocument();
     expect(screen.queryByText('Unbound servers')).not.toBeInTheDocument();
+  });
+
+  it("shows a connector's mounted server with its tools, and its card beside the entries", async () => {
+    const client = {
+      getMcpStatus: vi
+        .fn()
+        .mockResolvedValue({ bound: { srv: ['a', 'b'], acme_files: ['a'] }, failed: [] }),
+      getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+      getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+      listExtensions: vi.fn().mockResolvedValue([]),
+      listConnectors: vi.fn().mockResolvedValue(connectorsAnswer([connector()])),
+    };
+    renderWithProviders(<McpServersSection />, { client });
+
+    const row = (await screen.findByRole('cell', { name: 'acme_files' })).closest('tr');
+    expect(row).toHaveTextContent('1 tool');
+    const card = await screen.findByRole('group', { name: /^Connector Acme Files/ });
+    expect(within(card).getByText('acme_files')).toBeInTheDocument();
+  });
+
+  it('points to custom connectors under its heading', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderWithProviders(<McpServersSection />, {
+      client: {
+        getMcpStatus: vi.fn().mockResolvedValue(status()),
+        getManifestPreserved: vi.fn().mockResolvedValue(MANIFEST),
+        getMcpConfigSchema: vi.fn().mockResolvedValue(MCP_SCHEMA),
+        listExtensions: vi.fn().mockResolvedValue([]),
+      },
+    });
+    const link = screen.getByRole('link', { name: 'custom connector' });
+    expect(link.parentElement).toHaveTextContent(
+      'A server for yourself or your team is a custom connector.',
+    );
+    await user.click(link);
+    expect(navigate.mock.calls[0]?.[0]).toBe('connectors');
+    await settleReads();
   });
 
   it('names the scrolling table apart from the section, so each region is listed once', async () => {
@@ -445,7 +484,7 @@ describe('McpServersSection — one read of each view per reload', () => {
 });
 
 describe('McpServersSection — failed-mount detail', () => {
-  it.each(['preset_store', 'auth', 'unreachable', 'error'])(
+  it.each(['auth', 'unreachable', 'error'])(
     'shows the %s category and the status as danger badges beside the failed title',
     async (category) => {
       const client = {

@@ -23,13 +23,12 @@ const WRITER = sessionsProjection('GET', 'POST');
 
 function limitsOf(used: number): MeLimits {
   return {
-    idle_shutdown_seconds: 600,
     max_agents: { limit: 10, used: 1 },
     max_lifetime_seconds: 86400,
     max_open_sessions: { limit: 5, used },
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: null,
+    share_with_everyone: true,
   };
 }
 

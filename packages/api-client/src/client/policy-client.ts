@@ -1,16 +1,17 @@
 /** Access-policy validation, versioning and rollback sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
+import type { TemplatedText } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
 
 /**
  * Body for the fail-closed jq guard (POST `/api/auth/validate-condition`). The guard
- * compile-checks the inline jq `condition` the author typed. `sample_context` is a
+ * renders and compile-checks the authored `condition`. `sample_context` is a
  * `JqAuthContext`-shaped sample; when present the guard also evaluates the condition
  * against it and returns the boolean `result` (else `result` is `null`).
  */
 export interface ValidateConditionBody {
-  readonly condition?: string;
+  readonly condition: TemplatedText;
   readonly sample_context?: Record<string, unknown>;
 }
 

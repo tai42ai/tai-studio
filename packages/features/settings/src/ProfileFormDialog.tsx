@@ -43,6 +43,7 @@ import {
   useState,
 } from 'react';
 
+import { cardHeaderStyle } from './card-styles';
 import {
   EnvVarRows,
   type EnvVarRowsState,
@@ -69,14 +70,6 @@ const fieldStyle: CSSProperties = {
 const labelStyle: CSSProperties = {
   fontSize: 'var(--tai-text-sm)',
   color: 'var(--tai-color-text-muted)',
-};
-
-const cardHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 'var(--tai-space-3)',
-  marginBottom: 'var(--tai-space-4)',
 };
 
 const validationStyle: CSSProperties = {

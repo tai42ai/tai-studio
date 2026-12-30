@@ -1,8 +1,7 @@
 /**
- * Schema readers for the template attach form: a template's parameter schema, its
- * declaration schema (the shape of the static values an attachment stores), whether a
- * declaration schema carries any field, its close-input schema, and the object-level paths a
- * fragment may land on.
+ * Schema readers for the template forms: the schema of the parameters the attach form draws, a
+ * template's declaration schema (the shape of the static values an attachment stores), and
+ * whether a declaration schema carries any field.
  */
 import type { StateTemplateListItem } from '@tai42/api-client';
 import type { JsonSchema } from '@tai42/studio-sdk';
@@ -48,24 +47,29 @@ function referencesFrom(base: string, node: unknown): unknown {
 }
 
 /**
- * A template's parameters as the object schema the attach form draws: each parameter under its
- * name with its default, and required where it has none (an explicit empty or `null` default is
- * one). A parameter's schema is a document of its own, so its pointers are read from where it
- * stands. `{}` when the template takes no parameter.
+ * The object schema of the parameters the attach form draws a field for, each required: those
+ * with no default (an explicit empty or `null` default is one), and of the rest the ones `own`
+ * names, given a value of their own. A parameter's schema is a document of its own, so its
+ * pointers are read from where it stands. `{}` when no field is drawn.
  */
-export function paramsSchema(template: StateTemplateListItem | undefined): JsonSchema {
-  const parameters = Object.entries(template?.parameters ?? {});
-  if (parameters.length === 0) return {};
+export function paramsSchema(
+  template: StateTemplateListItem | undefined,
+  own: ReadonlySet<string>,
+): JsonSchema {
+  const drawn = Object.entries(template?.parameters ?? {}).filter(
+    ([name, parameter]) => !('default' in parameter) || own.has(name),
+  );
+  if (drawn.length === 0) return {};
   return {
     type: 'object',
     properties: Object.fromEntries(
-      parameters.map(([name, parameter]) => {
+      drawn.map(([name, parameter]) => {
         const token = name.replace(/~/g, '~0').replace(/\//g, '~1');
         const schema = referencesFrom(`#/properties/${token}`, parameter.schema) as JsonSchema;
         return [name, 'default' in parameter ? { ...schema, default: parameter.default } : schema];
       }),
     ),
-    required: parameters.filter(([, parameter]) => !('default' in parameter)).map(([name]) => name),
+    required: drawn.map(([name]) => name),
   };
 }
 
@@ -84,39 +88,4 @@ export function declarationsSchema(template: StateTemplateListItem | undefined):
 /** Whether a schema of the form carries at least one field to fill. */
 export function declaresAnything(schema: JsonSchema | null): schema is JsonSchema {
   return schema !== null && Object.keys(schema).length > 0;
-}
-
-/**
- * The schema of the input a template's close program takes, read from the document's
- * `reconcile.input.schema`; `null` when the close program takes no input.
- */
-export function closeInputSchema(template: StateTemplateListItem | undefined): JsonSchema | null {
-  const reconcile = template?.reconcile as
-    { input?: { schema?: unknown } | null } | null | undefined;
-  const schema = reconcile?.input?.schema;
-  if (typeof schema !== 'object' || schema === null) return null;
-  return schema as JsonSchema;
-}
-
-/**
- * The object-level paths an attachment may land on — the document root (`[]`) plus every
- * nested object property, walked from the state's resolved `effective_schema`. A template's
- * fragment composes onto an object, so only object levels are offered.
- */
-export function objectLevelPaths(schema: JsonSchema | undefined): string[][] {
-  const paths: string[][] = [[]];
-  const walk = (node: JsonSchema | undefined, prefix: string[]): void => {
-    const props = node?.properties;
-    if (props === undefined) return;
-    for (const [key, child] of Object.entries(props)) {
-      const childSchema = child;
-      if (childSchema.type === 'object' || childSchema.properties !== undefined) {
-        const next = [...prefix, key];
-        paths.push(next);
-        walk(childSchema, next);
-      }
-    }
-  };
-  walk(schema, []);
-  return paths;
 }

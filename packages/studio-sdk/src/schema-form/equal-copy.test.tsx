@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { FormReadyHost } from '../testing';
 import { SchemaForm } from './SchemaForm';
 import { besideText, LIST_FORM, MAP_FORM, renderOverJsonText } from './test-json-text-host';
 import type { JsonSchema } from './types';
@@ -78,7 +79,11 @@ function renderOverHeldValue(schema: JsonSchema, f: unknown): () => unknown {
   function Host(): ReactNode {
     const [value, setValue] = useState<unknown>({ f });
     held = value;
-    return <SchemaForm schema={schema} value={value} onChange={setValue} />;
+    return (
+      <FormReadyHost>
+        <SchemaForm schema={schema} value={value} onChange={setValue} />
+      </FormReadyHost>
+    );
   }
   render(<Host />);
   return () => (held as { f: unknown }).f;
@@ -182,12 +187,14 @@ describe('SchemaForm — another owner changes the value while a person types', 
 describe('SchemaForm — another record with an equal value', () => {
   it('starts with no uncommitted row under another key', async () => {
     const formOf = (record: string) => (
-      <SchemaForm
-        key={record}
-        schema={MAP_FORM}
-        value={{ f: { k: 'v' } }}
-        onChange={() => undefined}
-      />
+      <FormReadyHost>
+        <SchemaForm
+          key={record}
+          schema={MAP_FORM}
+          value={{ f: { k: 'v' } }}
+          onChange={() => undefined}
+        />
+      </FormReadyHost>
     );
     const { rerender } = render(formOf('first'));
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add entry' }));

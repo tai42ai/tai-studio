@@ -13,7 +13,6 @@ import type {
   KindStatus,
   MeLimits,
   MeProjection,
-  SandboxInfo,
   StoredFileRow,
 } from '@tai42/api-client';
 import {
@@ -24,6 +23,7 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
+import { sandboxProfile } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
@@ -165,8 +165,9 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
     skills: [],
     kind_folders: [],
     tools: null,
-    network: null,
+    sandbox_profile: null,
     keep_running: false,
+    retention_seconds: null,
     kind_settings: {},
     owner: 'u-test',
     visibility: 'private',
@@ -203,25 +204,19 @@ export function limits(used = 12, limit = 20): MeLimits {
     max_open_sessions: { limit: 5, used: 0 },
     max_agents: { limit, used },
     max_lifetime_seconds: 86400,
-    idle_shutdown_seconds: 600,
     network_reach: 'open',
     environment_reach: 'custom',
-    disk_class: null,
+    share_with_everyone: true,
   };
 }
 
-export function sandbox(ceiling: 'none' | 'internal' | 'egress' = 'internal'): SandboxInfo {
-  return {
-    present: true,
-    provider: 'local',
-    module: null,
-    sessions: 0,
-    policy: { egress: ceiling, isolation: 'container', scrub_transcript: true, durable: false },
-    tiers_enforced: ['none', 'internal', 'egress'],
-    egress_allow_list: false,
-    prepared_environments: 0,
-  };
-}
+/** The one sandbox profile the stub client lists. */
+export const SANDBOX_PROFILE = sandboxProfile({
+  network: 'internal',
+  cpu: 2,
+  memory_mb: 512,
+  idle_seconds: 600,
+});
 
 /**
  * A stub client defaulting every method the agents surface reads. Overrides are spread
@@ -238,7 +233,7 @@ export function stubClient(parts: Partial<ApiClient> = {}): ApiClient {
     getMyLimits: () => Promise.resolve(limits()),
     listAgentKinds: () => Promise.resolve({ items: [kind()], total: 1 }),
     getAgentDefaults: () => Promise.resolve(defaults()),
-    getSandbox: () => Promise.resolve(sandbox()),
+    listSandboxProfiles: () => Promise.resolve({ items: [SANDBOX_PROFILE], total: 1 }),
     listSkills: () => Promise.resolve([]),
     listStorageResources: () => Promise.resolve({ resources: [] }),
     listTools: () => Promise.resolve(['docs_search', 'notes_write']),

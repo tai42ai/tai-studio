@@ -45,7 +45,7 @@
       "identity": "caller",
       "thread": "none",
       "may_start": [],
-      "studio_page": "connections",
+      "studio_page": "connectors",
       "owner": "tai42_skeleton.routers.connections"
     },
     {
@@ -182,7 +182,7 @@
       "thread": "none",
       "may_start": [],
       "studio_page": null,
-      "owner": "tai42_skeleton.routers.sandbox"
+      "owner": "tai42_skeleton.operations.sandbox"
     },
     {
       "name": "api:schedules",

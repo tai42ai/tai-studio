@@ -61,7 +61,11 @@ function renderPicker(
   q: ExecutionKeyQuery,
   binding: ExecutionKeyBinding,
   value = '',
-  extra: { readonly recordKind?: RunsAsRecordKind; readonly error?: string } = { error: KEY_ERROR },
+  extra: {
+    readonly recordKind?: RunsAsRecordKind;
+    readonly error?: string;
+    readonly optional?: boolean;
+  } = { error: KEY_ERROR },
 ) {
   const onValueChange = vi.fn();
   const view = renderInRefreshBoundary(
@@ -364,6 +368,33 @@ describe('ExecutionKeyPicker — an unlisted stored key', () => {
       expect(screen.queryByText(/not your identity/)).toBeNull();
       unmount();
     }
+  });
+});
+
+describe('ExecutionKeyPicker — a record that may run as no key', () => {
+  const OPTIONAL = { optional: true, recordKind: 'connector' } as const;
+
+  it('opens on None and lists the keys after it', async () => {
+    renderPicker(loaded([apiKey()]), ACCOUNT, '', OPTIONAL);
+    const select = screen.getByRole('combobox', { name: 'Runs as' });
+    expect(select).toHaveTextContent('None');
+    expect(select).toHaveAccessibleDescription(
+      'The key this connector fires as; one of your keys.',
+    );
+    expect(await optionLabels()).toEqual(['None', 'svc-events — events service key · fp-events']);
+  });
+
+  it('offers None to an account with no key, and answers it as the empty value', async () => {
+    const { onValueChange } = renderPicker(loaded([]), ACCOUNT, 'svc-x', OPTIONAL);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: /Runs as/ }));
+    await user.click(screen.getByRole('option', { name: 'None' }));
+    expect(onValueChange).toHaveBeenCalledWith('');
+  });
+
+  it('offers None to an account with an empty list and nothing stored', () => {
+    renderPicker(loaded([]), ACCOUNT, '', OPTIONAL);
+    expect(screen.getByRole('combobox', { name: /Runs as/ })).toHaveTextContent('None');
   });
 });
 

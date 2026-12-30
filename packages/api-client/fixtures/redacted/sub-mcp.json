@@ -3,12 +3,14 @@
     "tools": ["studio_demo_form", "studio_demo_echo"],
     "transport": "http",
     "mount_url": "/app/demo_forms",
+    "endpoint_url": "/app/demo_forms",
     "access_pattern": "^/app/demo_forms/.*$"
   },
   "demo_echo": {
     "tools": ["studio_demo_echo"],
-    "transport": "stdio",
+    "transport": "sse",
     "mount_url": "/app/demo_echo",
+    "endpoint_url": "/app/demo_echo/sse",
     "access_pattern": "^/app/demo_echo/.*$"
   }
 }

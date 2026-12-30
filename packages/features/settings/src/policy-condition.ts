@@ -3,6 +3,7 @@
  * editor authors against, the sample-context parse rules, and the fail-closed
  * server-validate hook bound to the `validate-condition` guard.
  */
+import type { TemplatedText } from '@tai42/api-client';
 import { type JqInputShapeDescriptor, type ServerValidateHook } from '@tai42/jq-studio';
 import { errorMessage, type useApi } from '@tai42/studio-sdk';
 
@@ -103,6 +104,11 @@ export const CONDITION_SHAPE: JqInputShapeDescriptor = {
   sample: SAMPLE_CONTEXT_OBJECT,
 };
 
+/** The inline condition as the key holds it: the typed text with its render parameters. */
+export function inlineCondition(content: string, kwargs: TemplatedText['kwargs']): TemplatedText {
+  return kwargs === undefined ? { content } : { content, kwargs };
+}
+
 /**
  * The `JqField` `serverValidate` hook for the inline jq condition, bound to the
  * client: the SAME fail-closed `validate-condition` guard the inline Test button
@@ -110,14 +116,16 @@ export const CONDITION_SHAPE: JqInputShapeDescriptor = {
  * A non-object sample compiles-only (no `sample_context`); a refusal maps to its
  * verbatim message. Exported so the guard mapping is unit-tested directly.
  */
-export function makeConditionServerValidate(api: ReturnType<typeof useApi>): ServerValidateHook {
+export function makeConditionServerValidate(
+  api: ReturnType<typeof useApi>,
+  kwargs: TemplatedText['kwargs'],
+): ServerValidateHook {
   return async ({ expression, sampleInput }) => {
     try {
       const sample = isPlainObject(sampleInput) ? sampleInput : undefined;
+      const condition = inlineCondition(expression, kwargs);
       const result = await api.validateCondition(
-        sample === undefined
-          ? { condition: expression }
-          : { condition: expression, sample_context: sample },
+        sample === undefined ? { condition } : { condition, sample_context: sample },
       );
       return {
         ok: result.ok,

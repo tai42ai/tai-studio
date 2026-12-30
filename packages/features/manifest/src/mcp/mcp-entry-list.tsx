@@ -1,4 +1,4 @@
-/** The form-view list of MCP entries: managed + installed entries render read-only,
+/** The form-view list of MCP entries: installed entries render read-only,
  *  hand-authored entries editable, plus the Add server affordance. A session that may not
  *  save the config reads every entry and is offered no act on one. */
 import type { Extension, McpEnvRef } from '@tai42/api-client';
@@ -12,20 +12,9 @@ import {
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import {
-  asRecord,
-  connectorRefOf,
-  managedItemName,
-  STRIPPED_FIELDS,
-  stripSchemaFields,
-} from './mcp-config-parse';
-import type { DraftEntries } from './mcp-draft-entries';
-import {
-  EditableEntryCard,
-  InstalledEntryCard,
-  ManagedEntryCard,
-  ReadOnlyEntryCard,
-} from './mcp-entry-cards';
+import { STRIPPED_FIELDS, stripSchemaFields } from './mcp-config-parse';
+import type { DraftEntries, DraftEntry } from './mcp-draft-entries';
+import { EditableEntryCard, InstalledEntryCard, ReadOnlyEntryCard } from './mcp-entry-cards';
 import { type InstalledItems, installedRefOf } from './mcp-installed-items';
 import type { McpStatusRead } from './mcp-server-tools';
 
@@ -62,21 +51,16 @@ export function EntryList({
   readonly onPasteSecret: (manifestPointer: string, keyHint: string, secret: string) => void;
 }): ReactNode {
   const formSchema = stripSchemaFields(schema, STRIPPED_FIELDS);
-  // The marker checklist reflects SAVED server state and is keyed by title (stable
-  // identity), so it survives a working-list reorder that would drift an index.
-  const refsFor = (entry: unknown): readonly McpEnvRef[] => {
-    const title = asRecord(entry).title;
-    return typeof title === 'string' ? (refsByTitle.get(title) ?? []) : [];
-  };
-  const installedRefFor = (entry: unknown): string | undefined => {
-    const title = asRecord(entry).title;
-    return typeof title === 'string'
-      ? installedRefOf(installedItems, title, 'mcp-server')
-      : undefined;
-  };
+  // The marker checklist and the install reflect SAVED server state, so both are told by
+  // the saved title: an index drifts as the working list is reordered, and a typed title
+  // can pass through another server's.
+  const refsFor = ({ savedTitle }: DraftEntry): readonly McpEnvRef[] =>
+    savedTitle === undefined ? [] : (refsByTitle.get(savedTitle) ?? []);
+  const installedRefFor = ({ savedTitle }: DraftEntry): string | undefined =>
+    savedTitle === undefined ? undefined : installedRefOf(installedItems, savedTitle);
   // A read-only card's Remove is disabled, so it cannot take the focus.
   const editableIds = servers.items
-    .filter(({ entry }) => connectorRefOf(entry) === null && installedRefFor(entry) === undefined)
+    .filter((item) => installedRefFor(item) === undefined)
     .map(({ id }) => id);
   const focus = useFocusAfterRemove(editableIds);
   // An entry schema that admits no finite value has no entry to add: Add server says
@@ -105,28 +89,13 @@ export function EntryList({
           description={canSave ? 'Add a server, fill in its details, then save.' : undefined}
         />
       ) : null}
-      {servers.items.map(({ id, entry }, index) => {
-        const managed = connectorRefOf(entry);
-        if (managed !== null) {
-          const itemName = managedItemName(entry, managed);
-          return (
-            <ManagedEntryCard
-              key={id}
-              entry={entry}
-              index={index}
-              managed={managed}
-              installedRef={
-                itemName === undefined ? undefined : installedRefOf(installedItems, itemName)
-              }
-              refs={refsFor(entry)}
-              canSave={canSave}
-            />
-          );
-        }
-        // A title matching an installed mcp-server item name IS that install
+      {servers.items.map((item, index) => {
+        const { id, entry } = item;
+        const refs = refsFor(item);
+        // A saved title matching an installed mcp-server item name IS that install
         // (the installer refuses title collisions): render it read-only so hand
         // edits cannot clobber an entry the installer owns.
-        const installedRef = installedRefFor(entry);
+        const installedRef = installedRefFor(item);
         if (installedRef !== undefined) {
           return (
             <InstalledEntryCard
@@ -134,13 +103,13 @@ export function EntryList({
               entry={entry}
               index={index}
               installedRef={installedRef}
-              refs={refsFor(entry)}
+              refs={refs}
               canSave={canSave}
             />
           );
         }
         if (!canSave) {
-          return <ReadOnlyEntryCard key={id} entry={entry} index={index} refs={refsFor(entry)} />;
+          return <ReadOnlyEntryCard key={id} entry={entry} index={index} refs={refs} />;
         }
         return (
           <EditableEntryCard
@@ -155,7 +124,7 @@ export function EntryList({
             keyPickingAvailable={keyPickingAvailable}
             dirty={dirty}
             secretStoreBlockedReason={secretStoreBlockedReason}
-            refs={refsFor(entry)}
+            refs={refs}
             onPasteSecret={onPasteSecret}
             onChange={(next) => {
               servers.change(id, next);
