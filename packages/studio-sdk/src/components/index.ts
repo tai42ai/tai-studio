@@ -203,6 +203,8 @@ export type { RecordTargetProps } from './record-target';
 export { RecordTarget, SessionTargetsFailure } from './record-target';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
+export type { RetryFieldProps } from './retry-field';
+export { RetryField } from './retry-field';
 export type { RevealInputProps } from './reveal-input';
 export { RevealInput } from './reveal-input';
 export { badgeTriggerStyle, NO_ROLE_LABEL, RoleBadge } from './role-badge';

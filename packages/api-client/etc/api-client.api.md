@@ -137,6 +137,12 @@ export const agentTemplate: z.ZodObject<{
     name: z.ZodString;
     owner: z.ZodString;
     retention_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -179,6 +185,12 @@ export const agentTemplateBody: z.ZodObject<{
     }, z.core.$strict>>>;
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     retention_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
         item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -212,6 +224,12 @@ export const agentTemplateCreate: z.ZodObject<{
     kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     name: z.ZodString;
     retention_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
         item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -285,6 +303,12 @@ export const agentTemplateVersion: z.ZodObject<{
         }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         retention_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
@@ -324,6 +348,12 @@ export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
         }, z.core.$strict>>>;
         kind_settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         retention_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         skills: z.ZodDefault<z.ZodArray<z.ZodObject<{
             files: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
@@ -505,6 +535,12 @@ const apiConversationRouteCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -2434,6 +2470,12 @@ const channelConversationRouteCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5293,6 +5335,12 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5383,6 +5431,12 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5476,6 +5530,12 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5555,6 +5615,12 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5657,6 +5723,12 @@ const conversationRoutes: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         route_name: z.ZodString;
         runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5751,6 +5823,12 @@ const conversationRoutes: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         route_name: z.ZodString;
         runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5854,6 +5932,12 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5948,6 +6032,12 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     route_name: z.ZodString;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -6051,6 +6141,12 @@ const conversationRouteWritten: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         route_name: z.ZodString;
         runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -6145,6 +6241,12 @@ const conversationRouteWritten: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         route_name: z.ZodString;
         runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -8028,6 +8130,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             run_max_attempts: number | null;
             runs_as: string | null;
             runs_as_fingerprint: string | null;
@@ -8792,6 +8895,7 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         owner: string;
         retention_seconds: number | null;
+        retry: "never" | "never_reached" | "not_known" | "returned_failure";
         sandbox_profile: string | null;
         shared_with: string[] | "*" | null;
         skills: {
@@ -8831,6 +8935,7 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         owner: string;
         retention_seconds: number | null;
+        retry: "never" | "never_reached" | "not_known" | "returned_failure";
         sandbox_profile: string | null;
         shared_with: string[] | "*" | null;
         skills: {
@@ -8873,6 +8978,7 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         owner: string;
         retention_seconds: number | null;
+        retry: "never" | "never_reached" | "not_known" | "returned_failure";
         sandbox_profile: string | null;
         shared_with: string[] | "*" | null;
         skills: {
@@ -8910,6 +9016,7 @@ export function createApiClient(config: ApiConfig): {
             }[];
             kind_settings: Record<string, unknown>;
             retention_seconds: number | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             sandbox_profile: string | null;
             skills: {
                 files: string[] | null;
@@ -8947,6 +9054,7 @@ export function createApiClient(config: ApiConfig): {
             }[];
             kind_settings: Record<string, unknown>;
             retention_seconds: number | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             sandbox_profile: string | null;
             skills: {
                 files: string[] | null;
@@ -8991,6 +9099,7 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         owner: string;
         retention_seconds: number | null;
+        retry: "never" | "never_reached" | "not_known" | "returned_failure";
         sandbox_profile: string | null;
         shared_with: string[] | "*" | null;
         skills: {
@@ -9030,6 +9139,7 @@ export function createApiClient(config: ApiConfig): {
         name: string;
         owner: string;
         retention_seconds: number | null;
+        retry: "never" | "never_reached" | "not_known" | "returned_failure";
         sandbox_profile: string | null;
         shared_with: string[] | "*" | null;
         skills: {
@@ -9320,6 +9430,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             route_name: string;
             runs_as: string | null;
             runs_as_fingerprint: string | null;
@@ -9398,6 +9509,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             route_name: string;
             runs_as: string | null;
             runs_as_fingerprint: string | null;
@@ -9483,6 +9595,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             route_name: string;
             runs_as: string | null;
             runs_as_fingerprint: string | null;
@@ -9561,6 +9674,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             route_name: string;
             runs_as: string | null;
             runs_as_fingerprint: string | null;
@@ -15280,6 +15394,12 @@ const hookList: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
+        retry: z.ZodDefault<z.ZodEnum<{
+            never: "never";
+            never_reached: "never_reached";
+            not_known: "not_known";
+            returned_failure: "returned_failure";
+        }>>;
         run_max_attempts: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -15416,6 +15536,12 @@ const hookParams: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     run_max_attempts: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     runs_as_fingerprint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -15537,6 +15663,12 @@ const hookRegister: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     run_max_attempts: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -20347,6 +20479,17 @@ const resolvedSpanValue: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type RetryLevel = z.infer<typeof retryLevel>;
+
+// @public (undocumented)
+const retryLevel: z.ZodEnum<{
+    never: "never";
+    never_reached: "never_reached";
+    not_known: "not_known";
+    returned_failure: "returned_failure";
+}>;
+
+// @public (undocumented)
 const revokeApiKeyResult: z.ZodObject<{
     revoked: z.ZodBoolean;
     user_id: z.ZodString;
@@ -21415,6 +21558,12 @@ const scheduleCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
+    retry: z.ZodDefault<z.ZodEnum<{
+        never: "never";
+        never_reached: "never_reached";
+        not_known: "not_known";
+        returned_failure: "returned_failure";
+    }>>;
     runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     schedule_name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     start_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -22238,6 +22387,8 @@ declare namespace schemas {
         SettingsProfileName,
         previousProfileName,
         PreviousProfileName,
+        retryLevel,
+        RetryLevel,
         sessionInput,
         SessionInput,
         scheduleCreate,
@@ -22567,6 +22718,12 @@ export const servedDocumentsJson: {
     };
     readonly CallbackSchema: {
         readonly $defs: {
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
+            };
             readonly TemplatedText: {
                 readonly additionalProperties: false;
                 readonly description: "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.";
@@ -22642,6 +22799,11 @@ export const servedDocumentsJson: {
                     readonly returns: "an object — the follow-up tool's kwargs";
                     readonly sample: {};
                 };
+            };
+            readonly retry: {
+                readonly $ref: "#/$defs/RetryLevel";
+                readonly default: "never_reached";
+                readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
             };
             readonly tool: {
                 readonly default: "";
@@ -22968,6 +23130,11 @@ export const servedDocumentsJson: {
                                 }];
                             }];
                         };
+                    };
+                    readonly retry: {
+                        readonly $ref: "#/$defs/RetryLevel";
+                        readonly default: "never_reached";
+                        readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
                     };
                     readonly route_name: {
                         readonly pattern: "^[a-z0-9-]+$";
@@ -23450,6 +23617,11 @@ export const servedDocumentsJson: {
                             }];
                         };
                     };
+                    readonly retry: {
+                        readonly $ref: "#/$defs/RetryLevel";
+                        readonly default: "never_reached";
+                        readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
+                    };
                     readonly route_name: {
                         readonly pattern: "^[a-z0-9-]+$";
                         readonly title: "Route Name";
@@ -23822,6 +23994,12 @@ export const servedDocumentsJson: {
                 readonly title: "ReplyTexts";
                 readonly type: "object";
             };
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
+            };
             readonly TemplatedText: {
                 readonly additionalProperties: false;
                 readonly description: "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.";
@@ -24135,6 +24313,11 @@ export const servedDocumentsJson: {
                                 }];
                             }];
                         };
+                    };
+                    readonly retry: {
+                        readonly $ref: "#/$defs/RetryLevel";
+                        readonly default: "never_reached";
+                        readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
                     };
                     readonly route_name: {
                         readonly pattern: "^[a-z0-9-]+$";
@@ -24553,6 +24736,11 @@ export const servedDocumentsJson: {
                             }];
                         };
                     };
+                    readonly retry: {
+                        readonly $ref: "#/$defs/RetryLevel";
+                        readonly default: "never_reached";
+                        readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
+                    };
                     readonly route_name: {
                         readonly pattern: "^[a-z0-9-]+$";
                         readonly title: "Route Name";
@@ -24871,6 +25059,12 @@ export const servedDocumentsJson: {
                 readonly title: "ReplyTexts";
                 readonly type: "object";
             };
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
+            };
             readonly TemplatedText: {
                 readonly additionalProperties: false;
                 readonly description: "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.";
@@ -25023,6 +25217,12 @@ export const servedDocumentsJson: {
                 readonly required: readonly ["target_kind", "target_name", "kind", "key_expr"];
                 readonly title: "HookSubject";
                 readonly type: "object";
+            };
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
             };
             readonly SessionInput: {
                 readonly additionalProperties: false;
@@ -25459,6 +25659,11 @@ export const servedDocumentsJson: {
                     }];
                 };
             };
+            readonly retry: {
+                readonly $ref: "#/$defs/RetryLevel";
+                readonly default: "never_reached";
+                readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
+            };
             readonly run_max_attempts: {
                 readonly anyOf: readonly [{
                     readonly minimum: 1;
@@ -25638,6 +25843,12 @@ export const servedDocumentsJson: {
                 readonly required: readonly ["target_kind", "target_name", "kind", "key_expr"];
                 readonly title: "HookSubject";
                 readonly type: "object";
+            };
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
             };
             readonly SessionInput: {
                 readonly additionalProperties: false;
@@ -25954,7 +26165,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.";
+        readonly description: "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, ``retry`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.";
         readonly properties: {
             readonly cancel_expr: {
                 readonly anyOf: readonly [{
@@ -26063,6 +26274,11 @@ export const servedDocumentsJson: {
                         }];
                     }];
                 };
+            };
+            readonly retry: {
+                readonly $ref: "#/$defs/RetryLevel";
+                readonly default: "never_reached";
+                readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
             };
             readonly run_max_attempts: {
                 readonly anyOf: readonly [{
@@ -27270,6 +27486,12 @@ export const servedDocumentsJson: {
                 readonly title: "IntervalCadence";
                 readonly type: "object";
             };
+            readonly RetryLevel: {
+                readonly description: "After which failures a tool call is made once more, each level admitting what the ones before it admit.";
+                readonly enum: readonly ["never", "never_reached", "not_known", "returned_failure"];
+                readonly title: "RetryLevel";
+                readonly type: "string";
+            };
             readonly SessionInput: {
                 readonly additionalProperties: false;
                 readonly description: "One input: its text and its attachments; the input seam refuses one that carries neither.";
@@ -27612,7 +27834,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments or input, the\nsubject, the binding, the expressions and the cadence.";
+        readonly description: "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — ``retry``, the choice each fire's call is made at, and the four\n:class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` /\n``resume_expr`` act on the run's parked interactions; ``extras_expr`` builds the started run's\nextras), each evaluated over the fired tool's arguments with the run's parked interactions bound as\n``$parked``. A ``session`` or ``agent`` target takes ``input``, the input each fire delivers,\nrequired, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments or input, the\nsubject, the binding, the expressions and the cadence.";
         readonly properties: {
             readonly cadence: {
                 readonly anyOf: readonly [{
@@ -27724,6 +27946,11 @@ export const servedDocumentsJson: {
                         }];
                     }];
                 };
+            };
+            readonly retry: {
+                readonly $ref: "#/$defs/RetryLevel";
+                readonly default: "never_reached";
+                readonly description: "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice.";
             };
             readonly runs_as: {
                 readonly anyOf: readonly [{

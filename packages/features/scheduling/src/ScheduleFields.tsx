@@ -113,6 +113,7 @@ export function ScheduleFields({
         onChange={setTarget}
         kinds={SCHEDULE_TARGET_KINDS}
         nameError={errors.targetName ?? required}
+        offersRetry
         tool={scheduleToolPicker(tools)}
         agents={targetReads.agents}
         agentLine={AGENT_LINE}

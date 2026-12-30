@@ -1,7 +1,7 @@
 /**
  * The add-schedule dialog's target: Tool when it opens, the fields each kind shows, the
  * agent's and the session's pickers with their lines, what was typed under one kind kept for
- * a switch back and not sent, each refusal under its member, the empty session picker, and
+ * a switch back and not sent, a tool target's retry choice, each refusal under its member, the empty session picker, and
  * the keyboard reaching the target's controls.
  */
 import { type ApiClient, ApiError, type Session } from '@tai42/api-client';
@@ -165,6 +165,38 @@ describe('AddScheduleDialog — the target', { timeout: FLOW_TIMEOUT_MS }, () =>
     expect(within(dialog).getByLabelText('Tool arguments')).toHaveValue('{"limit": 10}');
     await pick(user, dialog, 'Target kind', 'Agent');
     expect(within(dialog).getByLabelText('Input')).toHaveValue('{"text": "tick"}');
+  });
+
+  it("posts a tool target with the retry choice picked, and an agent's without one", async () => {
+    const user = userEvent.setup({ delay: null });
+    const addSchedule = vi.fn().mockRejectedValue(new ApiError('down', 502));
+    const dialog = await openDialog(targetClient({ addSchedule }));
+    await fillSchedule(user, dialog);
+    await pick(user, dialog, 'Tool', /run_report/);
+    expect(
+      within(dialog).getByRole('radio', { name: 'Only if the tool was never reached' }),
+    ).toBeChecked();
+    await user.click(
+      within(dialog).getByRole('radio', { name: 'Also after the tool returned a failure' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+    await waitFor(() => {
+      expect(addSchedule).toHaveBeenCalledOnce();
+    });
+    expect(addSchedule.mock.calls[0]?.[0]).toMatchObject({
+      target_name: 'run_report',
+      retry: 'returned_failure',
+    });
+
+    await pick(user, dialog, 'Target kind', 'Agent');
+    expect(within(dialog).queryByRole('radio', { name: 'Never' })).toBeNull();
+    await pick(user, dialog, 'Agent', 'assistant v4');
+    await user.type(within(dialog).getByLabelText('Input'), '{{"text": "tick"}');
+    await user.click(within(dialog).getByRole('button', { name: 'Create schedule' }));
+    await waitFor(() => {
+      expect(addSchedule).toHaveBeenCalledTimes(2);
+    });
+    expect(addSchedule.mock.calls[1]?.[0]).not.toHaveProperty('retry');
   });
 
   it('holds the save on an input that is no JSON object', async () => {

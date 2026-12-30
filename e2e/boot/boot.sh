@@ -396,7 +396,9 @@ export CONNECTOR_STORE_REDIS_URL="${CONNECTOR_STORE_REDIS_URL}"
 log "launching tai serve on http://127.0.0.1:${STUDIO_PORT} (access control ON)"
 log "  API key (test-only): ${STUDIO_API_KEY}"
 cd "${MONOREPO_DIR}"
+# The server keeps an idle connection longer than any test lives, so it never closes one a test still sends on.
 exec uv run --no-sync tai serve \
   --manifest-path "${SERVED_MANIFEST_PATH}" \
   --host 127.0.0.1 \
-  --port "${STUDIO_PORT}"
+  --port "${STUDIO_PORT}" \
+  --timeout-keep-alive 3600

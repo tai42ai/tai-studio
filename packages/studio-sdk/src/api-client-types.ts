@@ -31,6 +31,7 @@ export type {
   Principal,
   RecycleRoll,
   ReferenceHolder,
+  RetryLevel,
   RunAnswer,
   RunOutcome,
   SandboxProfile,

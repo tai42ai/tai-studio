@@ -606,7 +606,7 @@ names its texts per item (`texts`) and the view applies the rule. Two cases diff
 **A record's target.** Every form that names what a record reaches draws its
 target through `TargetFields`: the "Target kind" select over the kinds the form
 offers and, under it, that kind's picker, a `ToolPicker` the host configures with
-the tools it offers, an `AgentPicker` (each row "<agent> v<version>") or a
+the tools it offers (under it the retry choice, where the form sets `offersRetry`), an `AgentPicker` (each row "<agent> v<version>") or a
 `SessionPicker` over the caller's sessions that have not ended (empty, it says so
 and links to the Agents page). Each list row names the target through
 `RecordTarget`: the tool's name, "Agent · <agent>", or the session as its agent and
@@ -619,6 +619,11 @@ them, its failed opening read the list's `SessionTargetsFailure` line.
 A refused save shows under the control of the request-body member it names while
 that control is on screen, else under the form: `placeRefusal` decides it from the
 member the host reads off the error and the members its form draws.
+
+**Trying a tool again.** Every form of a record that calls a tool draws the record's
+`retry` through `RetryField`: four choices, each holding the ones above it, the default
+shown for a record that names none. `label` renames it where the setting governs other
+tools than the record's own.
 
 **Folders.** There is one folder tree for every tool, read with `listToolMeta`
 and turned into the tree's folders by `toFolders`. A screen that lists only part

@@ -166,6 +166,7 @@ export function HookIdentityFields({
         onChange={fields.setTarget}
         kinds={HOOK_TARGET_KINDS}
         nameError={refusalUnder(refusal, 'target_name') ?? targetRequired}
+        offersRetry
         tool={{
           query: toolsQuery,
           unlistedLabel: TOOL_UNLISTED_LABEL,

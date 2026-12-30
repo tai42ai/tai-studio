@@ -99,6 +99,7 @@ export function RegisterHookForm({
       targetName: fields.target.target_name ?? '',
       executionKey,
       toolKwargs: fields.toolKwargs,
+      retry: fields.target.retry,
       input: fields.input,
       maxAttempts: fields.maxAttempts,
       subjectTarget: fields.subjectTarget,

@@ -1,9 +1,9 @@
 /**
  * The register form's target: Tool on a blank form, the fields each kind shows, the agent's
  * and the session's pickers with their lines, a stored agent or session hook prefilled into
- * its kind's slots, what was typed under one kind kept for a switch back and not sent, a
- * blank input sent as none, each refusal under its member, the empty session picker, and the
- * keyboard reaching the target's controls.
+ * its kind's slots, a tool target's retry choice, what was typed under one kind kept for a
+ * switch back and not sent, a blank input sent as none, each refusal under its member, the
+ * empty session picker, and the keyboard reaching the target's controls.
  */
 import { ApiError, type Session } from '@tai42/api-client';
 import { screen, waitFor } from '@testing-library/react';
@@ -250,6 +250,52 @@ describe('RegisterHookForm — the target', { timeout: FLOW_TIMEOUT_MS }, () => 
       input: { text: 'Fallback.', attachments: [] },
       start_expr: startExpr,
     });
+  });
+
+  it('registers a tool target with the retry choice picked', async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'daily-summary' });
+    renderWithProviders(<RegisterHookForm />, {
+      client: targetClient({ registerHook, listTools: vi.fn().mockResolvedValue(['notify']) }),
+      projection: gateOffProjection(),
+    });
+    await fillHook(user);
+    await pick(user, 'Tool', /notify/);
+    expect(screen.getByRole('radio', { name: 'Only if the tool was never reached' })).toBeChecked();
+    await user.click(
+      screen.getByRole('radio', { name: 'Also when it is not known whether the tool ran' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Register' }));
+
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledOnce();
+    });
+    expect(lastBody(registerHook)).toMatchObject({ target_name: 'notify', retry: 'not_known' });
+  });
+
+  it("saves a stored tool hook's retry choice back, and none once moved to an agent", async () => {
+    const user = userEvent.setup({ delay: null });
+    const registerHook = vi.fn().mockResolvedValue({ registered: true, name: 'notify-on-event' });
+    renderWithProviders(
+      <RegisterHookForm initial={hook({ runs_as: null, retry: 'never' })} onClose={vi.fn()} />,
+      { client: targetClient({ registerHook }), projection: gateOffProjection() },
+    );
+    expect(await screen.findByRole('radio', { name: 'Never' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledOnce();
+    });
+    expect(lastBody(registerHook)).toMatchObject({ target_kind: 'tool', retry: 'never' });
+
+    await pick(user, 'Target kind', 'Agent');
+    expect(screen.queryByRole('radio', { name: 'Never' })).toBeNull();
+    await pick(user, 'Agent', 'assistant v4');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(registerHook).toHaveBeenCalledTimes(2);
+    });
+    expect(lastBody(registerHook)).toMatchObject({ target_kind: 'agent' });
+    expect(lastBody(registerHook)).not.toHaveProperty('retry');
   });
 
   it('draws the empty session picker with the way to open one', async () => {

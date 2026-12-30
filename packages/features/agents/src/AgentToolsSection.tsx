@@ -2,15 +2,17 @@
  * The editor's *Tools* section: `MultiToolPicker` over the tools the caller may list, and
  * an entry for a trailing-`*` pattern, kept as typed. An agent that follows the deployment
  * default shows it prechecked, with the line saying so; "every tool you may read" shows as
- * one chip, and adding a tool to it pins the agent to that tool.
+ * one chip, and adding a tool to it pins the agent to that tool. Under them, when a failed
+ * call of any of these tools is made again.
  */
-import type { AgentTemplateTools } from '@tai42/api-client';
+import type { AgentTemplateTools, RetryLevel } from '@tai42/api-client';
 import {
   ActionButton,
   Button,
   CloseIcon,
   Field,
   isInputMethodKey,
+  RetryField,
   TextInput,
   toolsListKey,
   useApi,
@@ -29,6 +31,8 @@ export interface AgentToolsSectionProps {
   readonly onChange: (tools: AgentTemplateTools) => void;
   /** The draft's tools are the deployment default the agent follows. */
   readonly followsDefault: boolean;
+  readonly retry: RetryLevel | undefined;
+  readonly onRetryChange: (retry: RetryLevel) => void;
   readonly error: string | undefined;
   readonly disabled: boolean;
 }
@@ -101,6 +105,8 @@ export function AgentToolsSection({
   tools,
   onChange,
   followsDefault,
+  retry,
+  onRetryChange,
   error,
   disabled,
 }: AgentToolsSectionProps): ReactNode {
@@ -139,6 +145,7 @@ export function AgentToolsSection({
           <PatternEntry onAdd={add} disabled={disabled} />
         </div>
       </Field>
+      <RetryField value={retry} onChange={onRetryChange} disabled={disabled} />
     </EditorSection>
   );
 }

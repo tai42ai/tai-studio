@@ -155,6 +155,7 @@ describe('routeToFormValue', () => {
         callback_url: 'https://x/y',
         target_kind: 'tool',
         target_name: 'lookup',
+        retry: 'not_known',
         start_expr: { content: '.message' },
         reply_expr: { content: '.result' },
         initial_mode: 'manual',
@@ -179,6 +180,7 @@ describe('routeToFormValue', () => {
       target: {
         target_kind: 'tool',
         target_name: 'lookup',
+        retry: 'not_known',
         start_expr: { content: '.message' },
         reply_expr: { content: '.result' },
       },
@@ -199,7 +201,11 @@ describe('routeToFormValue', () => {
         reply_texts: null,
       }),
     );
-    expect(value.target).toEqual({ target_kind: 'agent', target_name: 'assistant' });
+    expect(value.target).toEqual({
+      target_kind: 'agent',
+      target_name: 'assistant',
+      retry: 'never_reached',
+    });
     expect(value.delivery).toEqual({ door: 'channel', channel: 'sms', our_identity: '+1555' });
     expect(value.turns_per_hour_override).toBeUndefined();
     expect(value.reply_texts).toBeUndefined();
@@ -702,5 +708,19 @@ describe('routeSettingsSchema', () => {
     }
     const target = routeSettingsSchema('tool').properties?.target?.properties ?? {};
     expect(Object.keys(target)).not.toContain('target_name');
+  });
+});
+
+describe('the retry choice of a route', () => {
+  const stored = makeRoute({ target_kind: 'tool', target_name: 'lookup', retry: 'never' });
+
+  it("carries a stored tool route's choice through an edit", () => {
+    expect(formValueToBody(routeToFormValue(stored)).retry).toBe('never');
+  });
+
+  it('leaves it out once the route is moved to an agent', () => {
+    const value = routeToFormValue(stored);
+    const moved = { ...value, target: { ...value.target, target_kind: 'agent' as const } };
+    expect(formValueToBody(moved)).not.toHaveProperty('retry');
   });
 });
