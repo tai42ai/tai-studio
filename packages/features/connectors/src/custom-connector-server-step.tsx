@@ -23,6 +23,7 @@ import { RunsAsField, SandboxProfileField, SessionLifeField } from './custom-con
 const FIELDS_LINE = 'Secrets go in fields: each person gives their own when they connect.';
 const VALUES_LINE =
   "Values above are the maker's, the same for everyone, and read by everyone the connector is shared with.";
+const VARIABLES_LINE = 'Of a variable they read the name, never its value.';
 
 /** The line holds its place while empty, so an answer moves nothing under the pointer. */
 const LOOK_UP_STYLE = { margin: 0, minHeight: '1.4em' } as const;
@@ -133,6 +134,11 @@ export function ServerStep({
   readonly onChange: (change: Partial<ServerDraft>) => void;
 }): ReactNode {
   const url = signInUrl(type, draft);
+  const lines = [
+    ...(type.credential.kinds.includes('form') ? [FIELDS_LINE] : []),
+    VALUES_LINE,
+    ...(type.definition.some((field) => field.kind === 'variables') ? [VARIABLES_LINE] : []),
+  ];
   return (
     <div className="tai-stack">
       <DefinitionPart
@@ -144,7 +150,7 @@ export function ServerStep({
         onChange={onChange}
       />
       <p className="tai-muted" style={{ margin: 0 }}>
-        {type.credential.kinds.includes('form') ? `${FIELDS_LINE} ${VALUES_LINE}` : VALUES_LINE}
+        {lines.join(' ')}
       </p>
       {type.launch === 'sandbox' ? (
         <SandboxProfileField

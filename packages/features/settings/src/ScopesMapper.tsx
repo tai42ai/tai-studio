@@ -24,7 +24,11 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { type AddUrlToScopeBody, refusedFieldFromError } from '@tai42/api-client';
+import {
+  type AddUrlToScopeBody,
+  type PinRoutePublicBody,
+  refusedFieldFromError,
+} from '@tai42/api-client';
 import {
   Card,
   errorMessage,
@@ -66,7 +70,7 @@ const overlayStyle: CSSProperties = {
 function useMapperActions(
   lineEnds: WriteLineEnds,
   setters: {
-    readonly onPin: (target: { url: string; pattern?: string }) => void;
+    readonly onPin: (body: PinRoutePublicBody) => void;
     readonly onLastUrl: (target: { scopeId: string; url: string }) => void;
     readonly onScopePersisted: (scopeId: string) => void;
   },
@@ -117,8 +121,8 @@ function useMapperActions(
         clearVerdict();
         assignMutation.mutate(body);
       },
-      pin: (url, pattern) => {
-        setters.onPin({ url, pattern });
+      pin: (body) => {
+        setters.onPin(body);
       },
     });
   };
@@ -185,8 +189,8 @@ export function ScopesMapper({
 
   const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor));
   const actions = useMapperActions(lineEnds, {
-    onPin: (target) => {
-      openDialog({ kind: 'pin', ...target });
+    onPin: (body) => {
+      openDialog({ kind: 'pin', body });
     },
     onLastUrl: (target) => {
       openDialog({ kind: 'last-url', ...target });

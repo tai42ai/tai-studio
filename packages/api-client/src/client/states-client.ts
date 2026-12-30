@@ -13,8 +13,8 @@ import type { Transport } from './transport';
  * wire shape of `tai42_contract.states.StateDeclaration` minus the platform-computed
  * `effective_schema`/`regimes` (those are read-only, refused on a write). `schema` is the
  * `TemplatedText | dict` union: an inline JSON-schema object, or a stored template reference
- * (`id` + render `kwargs`) the platform renders to the schema. `retention_days` is `null` to
- * keep records forever.
+ * (`id` + render `kwargs`) the platform renders to the schema. `retention_days` is `null`
+ * for the deployment's default retention; with no default, records are kept forever.
  */
 export interface StateDeclarationBody {
   readonly name: string;
@@ -55,10 +55,8 @@ export interface StateTemplateInstallBody {
   readonly migration?: StateMigrationBody;
 }
 
-/** A template attach / re-attach body (`PUT|PATCH /api/states/{name}/attachments/{template}`). */
+/** An attachment's update body (`PATCH /api/states/{name}/attachments/{template}`). */
 export interface StateAttachmentBody {
-  readonly path?: string[];
-  readonly parameters?: Record<string, unknown>;
   readonly declarations?: Record<string, unknown>;
   // How to go on when the change would leave open records uncovered: `{ close: <input> }`
   // closes them with the template's close program (`{}` for a template whose program takes
@@ -66,8 +64,13 @@ export interface StateAttachmentBody {
   readonly options?: Record<string, unknown>;
 }
 
-/** A template attach body: the attachment, and the migration an attach that narrows needs. */
+/**
+ * A template attach body (`PUT /api/states/{name}/attachments/{template}`): the attachment, where
+ * it sits, its parameters, and the migration an attach that narrows needs.
+ */
 export interface StateAttachBody extends StateAttachmentBody {
+  readonly path?: string[];
+  readonly parameters?: Record<string, unknown>;
   readonly migration?: StateMigrationBody;
 }
 

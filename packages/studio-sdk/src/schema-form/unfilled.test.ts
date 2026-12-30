@@ -15,8 +15,8 @@ describe('isUnfilled', () => {
         last: { ...line, visibleWhen: { field: 'middle', equals: '' } },
       },
     };
-    expect(isUnfilled({ top: '', middle: '', last: 'x' }, group, group)).toBe(true);
+    expect(isUnfilled({ top: '', middle: '', last: 'x' }, group, true, group)).toBe(true);
     const shown: JsonSchema = { ...group, properties: { ...group.properties, middle: line } };
-    expect(isUnfilled({ top: '', middle: '', last: 'x' }, shown, shown)).toBe(false);
+    expect(isUnfilled({ top: '', middle: '', last: 'x' }, shown, true, shown)).toBe(false);
   });
 });

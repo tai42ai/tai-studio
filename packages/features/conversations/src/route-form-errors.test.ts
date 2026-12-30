@@ -189,12 +189,23 @@ describe('routeFormErrors', () => {
       'pair_code_ttl_seconds',
       'owed_greeting_ttl_seconds',
     ]) {
-      expect(props?.[name]).toMatchObject({ type: ['integer', 'null'], minimum: 1 });
+      expect(props?.[name]).toMatchObject({ type: ['integer', 'null'], exclusiveMinimum: 0 });
     }
     expect(props?.working_signal_max_seconds).toMatchObject({
       type: ['number', 'null'],
       minimum: 0,
     });
+  });
+
+  it('refuses a turn rate of zero in the words of its bound', () => {
+    const errors = (turns: number): SchemaFormErrors =>
+      routeFormErrors(
+        routeFormSchema(),
+        { ...apiRoute('https://sink.example/cb'), turns_per_hour_override: turns },
+        false,
+      );
+    expect(errors(0)).toEqual({ turns_per_hour_override: 'must be greater than 0' });
+    expect(errors(1)).toEqual({});
   });
 
   it('returns no errors for a complete, valid value', () => {

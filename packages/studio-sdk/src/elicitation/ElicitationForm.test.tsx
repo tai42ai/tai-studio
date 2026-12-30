@@ -54,6 +54,27 @@ describe('ElicitationForm', () => {
     expect(onSubmit).toHaveBeenCalledWith({ city: 'London' });
   });
 
+  it('refuses a number at its exclusive minimum beside the field, and takes the next one', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const steps: JsonSchema = {
+      type: 'object',
+      properties: { steps: { type: 'integer', title: 'Steps', exclusiveMinimum: 0 } },
+    };
+    render(<ElicitationForm message="How many?" schema={steps} onSubmit={onSubmit} />);
+    const box = screen.getByRole('spinbutton', { name: 'Steps' });
+
+    await user.type(box, '0');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(box).toHaveAccessibleDescription('must be greater than 0');
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await user.clear(box);
+    await user.type(box, '1');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(onSubmit).toHaveBeenCalledWith({ steps: 1 });
+  });
+
   it('shows a cancel affordance only when onCancel is provided', () => {
     const { rerender } = render(<ElicitationForm message="m" schema={schema} onSubmit={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();

@@ -144,6 +144,43 @@ describe('SchemaForm — a self-referencing definition', () => {
   });
 });
 
+describe('SchemaForm — a nested level that may be left unset', () => {
+  it('marks Not set beside Add, and returns an added level to it', async () => {
+    const user = userEvent.setup();
+    const schema: JsonSchema = {
+      $defs: {
+        Rec: {
+          type: 'object',
+          properties: {
+            child: { anyOf: [{ $ref: '#/$defs/Rec' }, { type: 'null' }] },
+            s: { type: 'string' },
+          },
+        },
+      },
+      type: 'object',
+      properties: { r: { $ref: '#/$defs/Rec' } },
+      required: ['r'],
+    };
+    render(<Harness schema={schema} initial={{ r: { child: null } }} />);
+    const notSet = (): HTMLElement => {
+      const [outermost] = screen.getAllByRole('checkbox', { name: 'Not set' });
+      if (outermost === undefined) throw new Error('no Not set');
+      return outermost;
+    };
+    expect(notSet()).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(emitted()).toEqual({ r: { child: {} } });
+    expect(notSet()).not.toBeChecked();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+
+    await user.click(notSet());
+    expect(emitted()).toEqual({ r: {} });
+    expect(notSet()).toBeChecked();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+  });
+});
+
 describe('SchemaForm — adding a level that admits no finite value', () => {
   // `R` requires itself with no null anywhere on the way, so no finite `R` exists.
   const defs: Record<string, JsonSchema> = {

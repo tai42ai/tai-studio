@@ -23,14 +23,19 @@ afterEach(() => {
 });
 
 describe('PinPublicDialog', () => {
-  it('pins a plain url on confirm and states the enforcement effect', async () => {
+  it('states the enforcement effect and closes once pinned', async () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi
       .fn()
       .mockResolvedValue({ url: '/c', emptied_scope: null, rewritten_keys: 0 });
     const onClose = vi.fn();
     renderWithProviders(
-      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={vi.fn()} onClose={onClose} />,
+      <PinPublicDialog
+        body={{ url: '/c' }}
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onClose={onClose}
+      />,
       {
         client: stubClient({ pinRoutePublic }),
       },
@@ -39,23 +44,21 @@ describe('PinPublicDialog', () => {
     expect(screen.getByText(/without API-key authentication/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pin public' }));
     await waitFor(() => {
-      expect(pinRoutePublic).toHaveBeenCalledWith({ url: '/c' });
+      expect(onClose).toHaveBeenCalledOnce();
     });
   });
 
-  it('carries the sub-MCP pattern into the pin', async () => {
+  it.each([
+    [{ url: '/c' }],
+    [{ url: '/app/y', pattern: '^/app/y/.*$' }],
+    [{ url: '/a', keep_pattern: true }],
+  ])('sends the body it is given: %o', async (body) => {
     const user = userEvent.setup();
     const pinRoutePublic = vi
       .fn()
-      .mockResolvedValue({ url: '/app/y', emptied_scope: null, rewritten_keys: 0 });
+      .mockResolvedValue({ url: body.url, emptied_scope: null, rewritten_keys: 0 });
     renderWithProviders(
-      <PinPublicDialog
-        url="/app/y"
-        pattern="^/app/y/.*$"
-        onFailed={vi.fn()}
-        onNoted={vi.fn()}
-        onClose={vi.fn()}
-      />,
+      <PinPublicDialog body={body} onFailed={vi.fn()} onNoted={vi.fn()} onClose={vi.fn()} />,
       {
         client: stubClient({ pinRoutePublic }),
       },
@@ -63,7 +66,7 @@ describe('PinPublicDialog', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pin public' }));
     await waitFor(() => {
-      expect(pinRoutePublic).toHaveBeenCalledWith({ url: '/app/y', pattern: '^/app/y/.*$' });
+      expect(pinRoutePublic).toHaveBeenCalledWith(body);
     });
   });
 
@@ -92,7 +95,12 @@ describe('PinPublicDialog', () => {
     const onNoted = vi.fn();
     const onClose = vi.fn();
     renderWithProviders(
-      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={onNoted} onClose={onClose} />,
+      <PinPublicDialog
+        body={{ url: '/c' }}
+        onFailed={vi.fn()}
+        onNoted={onNoted}
+        onClose={onClose}
+      />,
       {
         client: stubClient({ pinRoutePublic: vi.fn().mockResolvedValue(answer) }),
         queryClient,
@@ -112,7 +120,12 @@ describe('PinPublicDialog', () => {
     const user = userEvent.setup();
     const pinRoutePublic = vi.fn();
     renderWithProviders(
-      <PinPublicDialog url="/c" onFailed={vi.fn()} onNoted={vi.fn()} onClose={vi.fn()} />,
+      <PinPublicDialog
+        body={{ url: '/c' }}
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onClose={vi.fn()}
+      />,
       {
         client: stubClient({ pinRoutePublic }),
       },
@@ -161,7 +174,7 @@ describe('a refused write', () => {
       'pin',
       'Pin public',
       'pinRoutePublic',
-      <PinPublicDialog key="d" url="/c" onNoted={vi.fn()} {...ends} />,
+      <PinPublicDialog key="d" body={{ url: '/c' }} onNoted={vi.fn()} {...ends} />,
       [...LISTS, tokensPayloadKey],
     ],
     ['unpin', 'Unpin', 'unpinPublicRoute', <UnpinPublicDialog key="d" url="/c" {...ends} />, LISTS],

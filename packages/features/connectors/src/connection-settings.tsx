@@ -2,7 +2,8 @@
  * A connection's own settings, for its owner: a form of what its connector lets one of its
  * connections set for itself, saved whole, read-only where the owner's access does not reach
  * the save. A field nothing is filled in, or a list the person emptied, is not sent: it is the
- * installation's. A list stored with no item takes nothing, and is sent back as it is. How the save ends is the caller's line.
+ * installation's. A list stored with no item, or set to none by unticking its "Not set", takes
+ * nothing, and is sent as it is. How the save ends is the caller's line.
  */
 import { apiRoutes, type ConnectionView, type ListedConnector } from '@tai42/api-client';
 import {
@@ -33,13 +34,13 @@ export function connectionSettingsSchema(connector: ListedConnector): JsonSchema
     : null;
 }
 
-/** `next` without the lists emptied since `shown`; one that was shown with no item stays. */
+/** `next` without the lists that lost their last item since `shown`; any other with no item stays. */
 function withoutEmptied(next: unknown, shown: unknown): unknown {
   if (!isRecord(next)) return next;
   const before = isRecord(shown) ? shown : {};
   return Object.fromEntries(
     Object.entries(next)
-      .filter(([name, held]) => !isEmptyList(held) || isEmptyList(before[name]))
+      .filter(([name, held]) => !isEmptyList(held) || !hasItems(before[name]))
       .map(([name, held]) => [name, withoutEmptied(held, before[name])]),
   );
 }
@@ -50,6 +51,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isEmptyList(value: unknown): boolean {
   return Array.isArray(value) && value.length === 0;
+}
+
+function hasItems(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0;
 }
 
 export function ConnectionSettings({
@@ -74,7 +79,7 @@ export function ConnectionSettings({
   const act = useSettingsAct(id, end);
   const maySave = coversOwnerAct(state, owner, SETTINGS_ROUTE);
   const save = (): void => {
-    const checked = checkFormAnswer(schema, shown, { emptyListIsGiven: true });
+    const checked = checkFormAnswer(schema, shown);
     setErrors(checked.errors);
     if (Object.keys(checked.errors).length > 0) return;
     onStarted();

@@ -33,7 +33,7 @@ const OUT_DIR =
 /** The seeded state and its template — the same names the docs demo uses. */
 const STATE = 'notes';
 const TEMPLATE = 'preferences';
-/** A template attached nowhere, whose one field the state holds: the state's root refuses it. */
+/** A template attached nowhere: the root refuses it, as it overlaps the attached template's path. */
 const LOOSE_TEMPLATE = 'item-list';
 const TARGET_KIND = 'tool';
 const TARGET_NAME = 'studio_demo_echo';
@@ -439,7 +439,7 @@ test.describe('', { tag: needs('kind:states', 'mutable', 'setting:hooks') }, () 
         await dialog.getByLabel('Attachment path').click();
         await page.getByRole('option', { name: '(root)', exact: true }).click();
         const refusal = dialog.getByText(
-          `attach of template '${LOOSE_TEMPLATE}' at the root collides with existing property 'items'`,
+          `attach of template '${TEMPLATE}' at ['prefs'] overlaps attach of template '${LOOSE_TEMPLATE}' at []`,
         );
         await refusal.waitFor({ state: 'visible' });
         await refusal.scrollIntoViewIfNeeded();

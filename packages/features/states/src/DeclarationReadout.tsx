@@ -21,7 +21,9 @@ function BaseSchema({ schema }: { readonly schema: StateDetail['schema'] }): Rea
 }
 
 function retentionText(days: number | null): string {
-  if (days === null) return 'Records are kept forever.';
+  if (days === null) {
+    return "The deployment's default retention; with no default, records are kept forever.";
+  }
   return days === 1 ? '1 day' : `${String(days)} days`;
 }
 

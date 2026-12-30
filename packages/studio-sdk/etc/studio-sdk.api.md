@@ -453,6 +453,7 @@ export function BindingJqField(input: BindingJqFieldProps): ReactNode;
 export interface BindingJqFieldProps {
     // (undocumented)
     readonly description?: ReactNode;
+    readonly disabled?: boolean;
     // (undocumented)
     readonly error?: string;
     readonly hideLabel?: boolean;
@@ -1516,6 +1517,7 @@ export interface ExpressionFieldProps {
     readonly multiline?: boolean;
     // (undocumented)
     readonly onChange: (value: string) => void;
+    readonly readOnly?: boolean;
     // (undocumented)
     readonly shape?: ExpressionInputShape;
     // (undocumented)
@@ -2313,6 +2315,8 @@ export interface JsonSchema {
     readonly discriminator?: Discriminator;
     // (undocumented)
     readonly enum?: readonly unknown[];
+    // (undocumented)
+    readonly exclusiveMinimum?: number;
     // (undocumented)
     readonly format?: string;
     readonly inputMode?: FormInputMode;
@@ -5677,7 +5681,6 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown, option
 // @public
 export interface ValidateOptions {
     readonly emptyIsMissing?: boolean;
-    readonly emptyListIsGiven?: boolean;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     readonly maxUploadBytes?: number;
 }

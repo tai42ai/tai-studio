@@ -9,7 +9,7 @@
  *
  * A failure belongs to the `subject` it was raised for (the schema identity the
  * caller seeds from): when the same field later draws a different subject, the
- * failure is no longer reported. The next successful seed clears it.
+ * failure is no longer reported. The next successful seed, or `clear`, drops it.
  */
 import { useState } from 'react';
 
@@ -23,6 +23,8 @@ export interface SeedingAction {
   readonly failure: string | undefined;
   /** Run `make`, the seeding step; a {@link NoFiniteValueError} becomes the failure. */
   readonly seed: (make: () => unknown) => SeedOutcome;
+  /** Drop the failure, for a change of the field that seeds nothing. */
+  readonly clear: () => void;
 }
 
 export function useSeedingAction(subject: object): SeedingAction {
@@ -40,5 +42,11 @@ export function useSeedingAction(subject: object): SeedingAction {
     setFailed(undefined);
     return { ok: true, value };
   };
-  return { failure: failed?.subject === subject ? failed.message : undefined, seed };
+  return {
+    failure: failed?.subject === subject ? failed.message : undefined,
+    seed,
+    clear: () => {
+      setFailed(undefined);
+    },
+  };
 }

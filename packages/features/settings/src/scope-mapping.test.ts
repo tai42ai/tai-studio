@@ -43,11 +43,17 @@ describe('resolveDrop', () => {
     methods: [],
   });
 
-  it('maps a route chip onto a scope with a plain body', () => {
-    const action = resolveDrop(routeChip({ kind: 'unassigned' }), {
-      zone: { kind: 'scope', scopeId: 's1' },
-    });
-    expect(action).toEqual({ kind: 'assign', body: { scope_id: 's1', url: '/c' } });
+  it('tells the scope to keep the pattern the url of a route chip holds', () => {
+    for (const origin of [
+      { kind: 'scope', scopeId: 's1' },
+      { kind: 'public' },
+      { kind: 'unassigned' },
+    ] satisfies ZoneRef[]) {
+      expect(resolveDrop(routeChip(origin), { zone: { kind: 'scope', scopeId: 's2' } })).toEqual({
+        kind: 'assign',
+        body: { scope_id: 's2', url: '/c', keep_pattern: true },
+      });
+    }
   });
 
   it('carries the served access pattern for a sub-MCP chip dropped on a scope', () => {
@@ -78,23 +84,23 @@ describe('resolveDrop', () => {
     });
   });
 
-  it('pins a chip dropped on the Public zone (sub-MCP carries its pattern)', () => {
-    expect(resolveDrop(routeChip({ kind: 'unassigned' }), { zone: { kind: 'public' } })).toEqual({
-      kind: 'pin',
-      url: '/c',
-    });
-    expect(resolveDrop(subMcpChip({ kind: 'unassigned' }), { zone: { kind: 'public' } })).toEqual({
-      kind: 'pin',
-      url: SERVED_URL,
-      pattern: SERVED_PATTERN,
-    });
+  it('pins a route chip dropped on the Public zone, keeping the pattern its url holds', () => {
+    for (const origin of [
+      { kind: 'scope', scopeId: 's1' },
+      { kind: 'unassigned' },
+    ] satisfies ZoneRef[]) {
+      expect(resolveDrop(routeChip(origin), { zone: { kind: 'public' } })).toEqual({
+        kind: 'pin',
+        body: { url: '/c', keep_pattern: true },
+      });
+    }
   });
 
-  it('re-points a public chip into a scope as a plain assign', () => {
-    const action = resolveDrop(routeChip({ kind: 'public' }), {
-      zone: { kind: 'scope', scopeId: 's1' },
+  it('pins a sub-MCP chip dropped on the Public zone with its served pattern', () => {
+    expect(resolveDrop(subMcpChip({ kind: 'unassigned' }), { zone: { kind: 'public' } })).toEqual({
+      kind: 'pin',
+      body: { url: SERVED_URL, pattern: SERVED_PATTERN },
     });
-    expect(action).toEqual({ kind: 'assign', body: { scope_id: 's1', url: '/c' } });
   });
 
   it('is a no-op re-dropping a public chip onto the Public zone', () => {
@@ -128,7 +134,7 @@ describe('dropFromDragEvent', () => {
   it('maps a route chip dropped over a scope to an assign action', () => {
     expect(dropFromDragEvent(event(chip, { kind: 'scope', scopeId: 's1' }))).toEqual({
       kind: 'assign',
-      body: { scope_id: 's1', url: '/c' },
+      body: { scope_id: 's1', url: '/c', keep_pattern: true },
     });
   });
 
@@ -140,7 +146,10 @@ describe('dropFromDragEvent', () => {
   });
 
   it('resolves a drop over the Public zone to a pin action', () => {
-    expect(dropFromDragEvent(event(chip, { kind: 'public' }))).toEqual({ kind: 'pin', url: '/c' });
+    expect(dropFromDragEvent(event(chip, { kind: 'public' }))).toEqual({
+      kind: 'pin',
+      body: { url: '/c', keep_pattern: true },
+    });
   });
 
   it('is a no-op when released off any zone', () => {
@@ -166,8 +175,9 @@ describe('dispatchDrop', () => {
   it('routes a pin action to the pin handler (the confirm), never the assign mutation', () => {
     const assign = vi.fn();
     const pin = vi.fn();
-    dispatchDrop({ kind: 'pin', url: SERVED_URL, pattern: SERVED_PATTERN }, { assign, pin });
-    expect(pin).toHaveBeenCalledWith(SERVED_URL, SERVED_PATTERN);
+    const body = { url: SERVED_URL, pattern: SERVED_PATTERN };
+    dispatchDrop({ kind: 'pin', body }, { assign, pin });
+    expect(pin).toHaveBeenCalledWith(body);
     expect(assign).not.toHaveBeenCalled();
   });
 

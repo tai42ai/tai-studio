@@ -1,6 +1,7 @@
 /**
  * The array field renderer. Each item is a nested {@link FieldNode}; edits map
  * the list to a new array (add appends a seeded item, remove drops the item).
+ * One that may be left unset offers "Not set" above its rows, apart from the empty list.
  * An item's own field state (an upload in flight, a draft) stays with it when an earlier
  * item leaves.
  *
@@ -23,6 +24,7 @@ import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
 import { useListRows } from './list-rows';
+import { isNotSet, NotSetCheckbox } from './not-set';
 import { useSeedingAction } from './seeding-action';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
@@ -31,6 +33,7 @@ export function ArrayField({
   description,
   error,
   items,
+  mayBeUnset,
   root,
   value,
   onChange,
@@ -43,6 +46,7 @@ export function ArrayField({
   description: string | undefined;
   error: string | undefined;
   items: JsonSchema;
+  mayBeUnset: boolean;
   root: JsonSchema;
   value: unknown;
   onChange: (value: unknown) => void;
@@ -77,7 +81,10 @@ export function ArrayField({
       error={add.failure ?? error}
       atRoot={false}
     >
-      {list.length === 0 ? <span className="tai-field-hint">{noItems}</span> : null}
+      {mayBeUnset ? <NotSetCheckbox value={value} empty={[]} onChange={onChange} /> : null}
+      {list.length === 0 && !(mayBeUnset && isNotSet(value)) ? (
+        <span className="tai-field-hint">{noItems}</span>
+      ) : null}
       {listRows.rows.map(({ id, item }, index) => (
         <div key={id} className="tai-row">
           {/* The item takes the row's spare width; the Remove button keeps its own. */}

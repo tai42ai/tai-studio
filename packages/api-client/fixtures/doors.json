@@ -35,8 +35,8 @@
     {
       "name": "api:config",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "settings",
       "owner": "tai42_skeleton.routers.config"
     },
@@ -123,8 +123,8 @@
     {
       "name": "api:manifest",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "manifest",
       "owner": "tai42_skeleton.routers.manifest"
     },
@@ -155,8 +155,8 @@
     {
       "name": "api:presets",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "presets",
       "owner": "tai42_skeleton.routers.presets"
     },
@@ -211,16 +211,16 @@
     {
       "name": "api:states",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "states",
       "owner": "tai42_skeleton.routers.states"
     },
     {
       "name": "api:storage",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "storage",
       "owner": "tai42_skeleton.operations.storage"
     },
@@ -243,8 +243,8 @@
     {
       "name": "api:templates",
       "identity": "caller",
-      "thread": "one-shot",
-      "may_start": ["tool-run"],
+      "thread": "none",
+      "may_start": [],
       "studio_page": "storage",
       "owner": "tai42_skeleton.routers.templates"
     },

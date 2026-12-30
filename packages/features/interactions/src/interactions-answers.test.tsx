@@ -371,7 +371,7 @@ describe('InteractionsPage — cancel (withdraw) a pending question', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Cancel question' });
     expect(
       within(dialog).getByText(
-        "Withdraw this question without answering it? The ask ends unanswered: a run that asked it will not resume; a session's agent is told the question was withdrawn. This cannot be undone.",
+        "Withdraw this question without answering it? The ask ends unanswered: a run paused on it will not resume; a run that waits for the answer is told at once that it was cancelled, and goes on; a session's agent is told the question was withdrawn. This cannot be undone.",
       ),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Withdraw question' }));

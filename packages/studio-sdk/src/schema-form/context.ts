@@ -120,8 +120,8 @@ export interface ExpressionInputShape {
 }
 
 /**
- * Exactly the props the form hands an injected expression field — no more, so any
- * expression editor can satisfy the contract, and no less, so the form is free to
+ * Exactly the props the SDK hands an injected expression field — no more, so any
+ * expression editor can satisfy the contract, and no less, so the SDK is free to
  * pass all of them. The label/description/error slots are the door's own chrome:
  * an expression field brings its a11y-linked label and helper slots, so the form
  * does NOT wrap it in the usual `Field`.
@@ -135,6 +135,8 @@ export interface ExpressionFieldProps {
   readonly shape?: ExpressionInputShape;
   /** Render a multiline resting control; the form always asks for one. */
   readonly multiline?: boolean;
+  /** Show the expression without letting it be edited: the field is switched off. */
+  readonly readOnly?: boolean;
 }
 
 /**

@@ -229,6 +229,22 @@ describe('validateAgainstSchema — value/length/items bounds (parity with the s
     expect(validateAgainstSchema(schema, { count: 2 })).toEqual({});
   });
 
+  it('refuses a number that is not above exclusiveMinimum', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        count: { anyOf: [{ type: 'integer', exclusiveMinimum: 0 }, { type: 'null' }] },
+        rate: { type: 'number', exclusiveMinimum: 0 },
+      },
+    };
+    expect(validateAgainstSchema(schema, { count: 0, rate: 0 })).toEqual({
+      count: 'must be greater than 0',
+      rate: 'must be greater than 0',
+    });
+    expect(validateAgainstSchema(schema, { count: 1, rate: 0.5 })).toEqual({});
+    expect(validateAgainstSchema(schema, { count: null })).toEqual({});
+  });
+
   it('enforces minItems and maxItems on an array', () => {
     const schema: JsonSchema = {
       type: 'object',

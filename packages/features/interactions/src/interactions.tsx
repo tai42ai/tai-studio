@@ -82,9 +82,9 @@ function WithdrawQuestionDialog({
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
-        Withdraw this question without answering it? The ask ends unanswered: a run that asked it
-        will not resume; a session&apos;s agent is told the question was withdrawn. This cannot be
-        undone.
+        Withdraw this question without answering it? The ask ends unanswered: a run paused on it
+        will not resume; a run that waits for the answer is told at once that it was cancelled, and
+        goes on; a session&apos;s agent is told the question was withdrawn. This cannot be undone.
       </p>
     </ConfirmDialog>
   );

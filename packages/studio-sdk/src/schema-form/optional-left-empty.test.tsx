@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -98,5 +98,84 @@ describe('an optional field left empty', () => {
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await submit(user);
     expect(onSubmit).toHaveBeenCalledWith({});
+  });
+});
+
+describe('an optional field that takes null', () => {
+  const orNull = (schema: JsonSchema): JsonSchema => ({ anyOf: [schema, { type: 'null' }] });
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: {
+      lines: orNull(lines),
+      picks: orNull(picks),
+      env: orNull({ type: 'object', additionalProperties: text }),
+      home: orNull({ type: 'object', properties: { street: text } }),
+      office: { type: 'object', properties: { rooms: orNull(lines) } },
+    },
+  };
+  const none = { lines: [], picks: [], env: {}, home: {}, office: { rooms: [] } };
+
+  const notSet = (name: string): HTMLElement =>
+    within(screen.getByRole('group', { name })).getByRole('checkbox', { name: 'Not set' });
+
+  /** The answer a form gives once it is submitted, at each door a person fills one. */
+  const doors: [string, () => (user: ReturnType<typeof userEvent.setup>) => Promise<unknown>][] = [
+    [
+      'an elicitation',
+      () => {
+        const onSubmit = vi.fn();
+        render(<ElicitationForm message="Which?" schema={schema} onSubmit={onSubmit} />);
+        return async (user) => {
+          await submit(user);
+          return onSubmit.mock.lastCall?.[0] as unknown;
+        };
+      },
+    ],
+    [
+      "a question's card",
+      () => {
+        const answer = vi.fn().mockResolvedValue(undefined);
+        renderCard(
+          question({
+            interaction_id: 'q-none',
+            answer_format: 'form',
+            format_payload: { schema },
+          }),
+          { answer },
+        );
+        return async (user) => {
+          await submit(user);
+          await waitFor(() => {
+            expect(answer).toHaveBeenCalledOnce();
+          });
+          return (answer.mock.lastCall?.[1] as { answer: unknown }).answer;
+        };
+      },
+    ],
+  ];
+
+  it.each(doors)('is in the answer of %s as none once Not set is unticked', async (_, open) => {
+    const user = userEvent.setup();
+    const answered = open();
+    for (const name of ['lines', 'picks', 'env', 'home', 'rooms']) await user.click(notSet(name));
+    expect(await answered(user)).toEqual(none);
+  });
+
+  it.each(doors)('is not in the answer of %s with a blank row alone', async (_, open) => {
+    const user = userEvent.setup();
+    const answered = open();
+    for (const name of ['lines', 'rooms']) {
+      const list = within(screen.getByRole('group', { name }));
+      await user.click(list.getByRole('button', { name: 'Add item' }));
+    }
+    expect(await answered(user)).toEqual({});
+  });
+
+  it.each(doors)('is not in the answer of %s while Not set is marked', async (_, open) => {
+    const user = userEvent.setup();
+    const answered = open();
+    await user.click(notSet('lines'));
+    await user.click(notSet('lines'));
+    expect(await answered(user)).toEqual({});
   });
 });

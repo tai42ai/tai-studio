@@ -569,7 +569,7 @@ export const servedDocumentsJson = {
               "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -620,7 +620,7 @@ export const servedDocumentsJson = {
               "returns": "the extras mapping handed to the started target; null for no extras",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -804,7 +804,7 @@ export const servedDocumentsJson = {
                   ]
                 },
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -848,10 +848,10 @@ export const servedDocumentsJson = {
               "blurb": "the door's input document",
               "label": "resume expression",
               "language": "jq",
-              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1015,7 +1015,7 @@ export const servedDocumentsJson = {
               "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1177,7 +1177,7 @@ export const servedDocumentsJson = {
               "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1236,7 +1236,7 @@ export const servedDocumentsJson = {
               "returns": "the extras mapping handed to the started target; null for no extras",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1420,7 +1420,7 @@ export const servedDocumentsJson = {
                   ]
                 },
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1464,10 +1464,10 @@ export const servedDocumentsJson = {
               "blurb": "the door's input document",
               "label": "resume expression",
               "language": "jq",
-              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -1631,7 +1631,7 @@ export const servedDocumentsJson = {
               "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2080,7 +2080,7 @@ export const servedDocumentsJson = {
               "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2126,7 +2126,7 @@ export const servedDocumentsJson = {
               "returns": "the extras mapping handed to the started target; null for no extras",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2305,7 +2305,7 @@ export const servedDocumentsJson = {
                   ]
                 },
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2349,10 +2349,10 @@ export const servedDocumentsJson = {
               "blurb": "the door's input document",
               "label": "resume expression",
               "language": "jq",
-              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2481,7 +2481,7 @@ export const servedDocumentsJson = {
               "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2602,7 +2602,7 @@ export const servedDocumentsJson = {
               "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2656,7 +2656,7 @@ export const servedDocumentsJson = {
               "returns": "the extras mapping handed to the started target; null for no extras",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2843,7 +2843,7 @@ export const servedDocumentsJson = {
                   ]
                 },
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -2887,10 +2887,10 @@ export const servedDocumentsJson = {
               "blurb": "the door's input document",
               "label": "resume expression",
               "language": "jq",
-              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+              "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -3019,7 +3019,7 @@ export const servedDocumentsJson = {
               "returns": "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none",
               "variables": [
                 {
-                  "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+                  "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
                   "name": "parked",
                   "sample": [
                     {
@@ -3899,7 +3899,7 @@ export const servedDocumentsJson = {
           "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -3957,7 +3957,7 @@ export const servedDocumentsJson = {
           "returns": "the extras mapping handed to the started target; null for no extras",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4011,10 +4011,10 @@ export const servedDocumentsJson = {
           "blurb": "the door's input document",
           "label": "resume expression",
           "language": "jq",
-          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4113,7 +4113,7 @@ export const servedDocumentsJson = {
           "returns": "the object dispatched as the started target's kwargs; null starts nothing",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4659,7 +4659,7 @@ export const servedDocumentsJson = {
           "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4712,7 +4712,7 @@ export const servedDocumentsJson = {
           "returns": "the extras mapping handed to the started target; null for no extras",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4761,10 +4761,10 @@ export const servedDocumentsJson = {
           "blurb": "the door's input document",
           "label": "resume expression",
           "language": "jq",
-          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -4828,7 +4828,7 @@ export const servedDocumentsJson = {
           "returns": "the object dispatched as the started target's kwargs; null starts nothing",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -6695,7 +6695,7 @@ export const servedDocumentsJson = {
           "returns": "null (cancel nothing), a parked interaction id, or a list of ids to cancel",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -6731,7 +6731,7 @@ export const servedDocumentsJson = {
           "returns": "the extras mapping handed to the started target; null for no extras",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -6776,10 +6776,10 @@ export const servedDocumentsJson = {
           "blurb": "the door's input document",
           "label": "resume expression",
           "language": "jq",
-          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these",
+          "returns": "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -6842,7 +6842,7 @@ export const servedDocumentsJson = {
           "returns": "the object dispatched as the started target's kwargs; null starts nothing",
           "variables": [
             {
-              "blurb": "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields",
+              "blurb": "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone",
               "name": "parked",
               "sample": [
                 {
@@ -8145,7 +8145,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "A declared state: its identity, base schema, subject kinds, and optional retention.\n\nCarries its ``name``, human ``description``, base JSON ``schema`` (wire key ``schema``,\nattribute ``schema_``), the ``subject_kinds`` it serves (≥1, unique, each matching\n:data:`SUBJECT_KIND_RE`), the ``default_subject_kind`` a door's ambient subject resolves\nto (one of ``subject_kinds``), and an optional ``retention_days`` (a positive INT4, or\nunset to keep records forever).\n\n``effective_schema`` is the base ``schema`` composed with every attached template's\nfragment, and ``regimes`` are the absolute write-regime rules composed over the\nattachments (each ``{path, regime}``, the attachment path prefixed onto the template's regime\npaths). ``updated_at`` is the row's last-write timestamp. The platform computes all\nthree and serves them on every read; a client that supplies a non-``None`` value for\nany of them on a write is refused (``… is set/computed by the platform``), so none can\nbe forged across the wire.",
+    "description": "A declared state: its identity, base schema, subject kinds, and optional retention.\n\nCarries its ``name``, human ``description``, base JSON ``schema`` (wire key ``schema``,\nattribute ``schema_``), the ``subject_kinds`` it serves (≥1, unique, each matching\n:data:`SUBJECT_KIND_RE`), the ``default_subject_kind`` a door's ambient subject resolves\nto (one of ``subject_kinds``), and an optional ``retention_days`` (a positive INT4, or\nunset for the deployment's default retention; with no default, records are kept forever).\n\n``effective_schema`` is the base ``schema`` composed with every attached template's\nfragment, and ``regimes`` are the absolute write-regime rules composed over the\nattachments (each ``{path, regime}``, the attachment path prefixed onto the template's regime\npaths). ``updated_at`` is the row's last-write timestamp. The platform computes all\nthree and serves them on every read; a client that supplies a non-``None`` value for\nany of them on a write is refused (``… is set/computed by the platform``), so none can\nbe forged across the wire.",
     "properties": {
       "default_subject_kind": {
         "title": "Default Subject Kind",

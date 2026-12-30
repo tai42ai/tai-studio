@@ -1,11 +1,13 @@
 /**
  * Whether nothing is filled in a value of a form: no value, a blank text the field does not
  * list as a choice, a list or an object in which nothing is filled in. A yes/no and a number
- * are always filled in, and so is a null: whether it may stand is the schema's to say. A field
+ * are always filled in, and so is a null: whether it may stand is the schema's to say. So is a
+ * list of no item, and an object, of a field that offers "Not set": it was chosen beside it. A field
  * its object hides was not asked for, so it fills in nothing. A value whose schema is neither
  * its field's own, nor its map's, nor the one its list gives every item counts as filled in.
  */
 import { isRecord, ownValue } from '../guards';
+import { classifySchema, offersNotSet } from './classify';
 import { statedUnions, statedValues, wholeNode } from './resolve';
 import type { JsonSchema } from './types';
 import { isFieldVisible } from './visibility';
@@ -16,8 +18,6 @@ interface Reading {
   readonly root: JsonSchema;
   /** Whether a key typed into a map fills it in, its value blank or not. */
   readonly keyFills: boolean;
-  /** Whether a list of no item is filled in. */
-  readonly emptyListFills: boolean;
 }
 
 /**
@@ -37,12 +37,17 @@ function partsOf(schemas: readonly unknown[], root: JsonSchema): readonly JsonSc
   return [...parts];
 }
 
+/** Whether `value` is a list of no item, or an object, that `field` holds in place of "Not set". */
+function isChosen(value: unknown, field: JsonSchema, required: boolean, root: JsonSchema): boolean {
+  const choice = Array.isArray(value) ? value.length === 0 : isRecord(value);
+  return choice && offersNotSet(classifySchema(field, root), required);
+}
+
 function isListUnfilled(
   value: readonly unknown[],
   parts: readonly JsonSchema[],
   reading: Reading,
 ): boolean {
-  if (value.length === 0) return !reading.emptyListFills;
   const items = parts.filter((part) => !('prefixItems' in part)).map((part) => part.items);
   return value.every((item) => isUnfilledBy(item, items, reading));
 }
@@ -60,7 +65,14 @@ function isObjectUnfilled(
       .map((shape) => ownValue(shape, name))
       .filter((field) => field !== undefined);
     if (shapes.some((shape) => !isFieldVisible(name, shape ?? {}, value))) return true;
-    if (fields.length > 0) return isUnfilledBy(held, fields, reading);
+    if (fields.length > 0) {
+      const chosen = parts.some((part) => {
+        const field = ownValue(part.properties, name);
+        const required = part.required?.includes(name) === true;
+        return field !== undefined && isChosen(held, field, required, reading.root);
+      });
+      return !chosen && isUnfilledBy(held, fields, reading);
+    }
     return !reading.keyFills && isUnfilledBy(held, entries, reading);
   });
 }
@@ -80,18 +92,18 @@ function isUnfilledBy(value: unknown, schemas: readonly unknown[], reading: Read
 export function isUnfilled(
   value: unknown,
   schema: JsonSchema | undefined,
+  required: boolean,
   root: JsonSchema,
-  emptyListFills = false,
 ): boolean {
-  return isUnfilledBy(value, [schema], { root, keyFills: false, emptyListFills });
+  if (schema !== undefined && isChosen(value, schema, required, root)) return false;
+  return isUnfilledBy(value, [schema], { root, keyFills: false });
 }
 
-/** Whether `value` can be left out unnoticed: nothing is filled in it, and no key is typed. */
-export function isLeftEmpty(
-  value: unknown,
-  schema: JsonSchema,
-  root: JsonSchema,
-  emptyListFills = false,
-): boolean {
-  return isUnfilledBy(value, [schema], { root, keyFills: true, emptyListFills });
+/**
+ * Whether the `value` of an optional field can be left out unnoticed: nothing is filled in it,
+ * and no key is typed.
+ */
+export function isLeftEmpty(value: unknown, schema: JsonSchema, root: JsonSchema): boolean {
+  if (isChosen(value, schema, false, root)) return false;
+  return isUnfilledBy(value, [schema], { root, keyFills: true });
 }

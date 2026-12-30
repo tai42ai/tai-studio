@@ -2,7 +2,7 @@
  * A level of a self-referencing definition that the value does not hold: the
  * field's labelled group with one Add button, which seeds the definition's value
  * for that level. Drawn instead of the level's fields so the nesting stops at the
- * data (see `ExpandedShapesContext`).
+ * data (see `ExpandedShapesContext`). One that may be left unset has "Not set" above the button.
  */
 import type { ReactNode } from 'react';
 
@@ -19,6 +19,7 @@ export function CollapsedObjectField({
   definition,
   shape,
   root,
+  notSet,
   onChange,
 }: {
   heading: string;
@@ -29,6 +30,8 @@ export function CollapsedObjectField({
   /** The level's object model `shape`, the identity a failure belongs to. */
   shape: object;
   root: JsonSchema;
+  /** The level's "Not set" checkbox, where it may be left unset. */
+  notSet: ReactNode;
   onChange: (value: unknown) => void;
 }): ReactNode {
   const add = useSeedingAction(shape);
@@ -39,6 +42,7 @@ export function CollapsedObjectField({
       error={add.failure ?? error}
       atRoot={false}
     >
+      {notSet}
       <div>
         <Button
           type="button"
