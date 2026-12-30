@@ -17,7 +17,9 @@ if ! api "${BASE_URL}/api/config/profiles" | grep -q '"production"'; then
   die "the seeded 'production' profile is not in the profiles list — the Profiles-tab screen would be empty (PUT reply: ${profile_resp})"
 fi
 
-# The sandbox profile is made through the REAL create door; a rerun keeps the one that stands.
+# The sandbox profile is made through the REAL create door; a rerun keeps the one that stands. It
+# sets no CPU and no memory limit: the demo's process-based provider holds neither, so the door
+# refuses them.
 log "seeding the 'short-jobs' sandbox profile"
 create_or_keep "sandbox profile" short-jobs /api/sandbox/profiles \
-  '{"name":"short-jobs","description":"Short jobs with no network","network":"none","cpu":0.5,"memory_mb":512,"idle_seconds":600}'
+  '{"name":"short-jobs","description":"Short jobs with no network","network":"none","idle_seconds":600}'
