@@ -44,7 +44,7 @@ _SPEC = {
     # preview resolves (the skeleton refuses a spec whose contract_range excludes the
     # installed tai42-contract). Pinned to the current major the same way every
     # shipped plugin's tai-plugin.yml is, so it tracks the contract bump.
-    "contract": ">=42,<43",
+    "contract": ">=43,<44",
     "categories": ["channels"],
     "tags": ["alerts", "relay", "webhook"],
     "provides": [
@@ -152,7 +152,6 @@ _SEARCH_ROW = {
 _CATEGORIES = ["channels"]
 _KINDS = [
     "tool",
-    "agent",
     "agent-kind",
     "extension",
     "channel",
@@ -167,6 +166,7 @@ _KINDS = [
     "middleware",
     "mcp-server",
     "sandbox",
+    "skill",
 ]
 
 # The install-time pinning response (``POST .../resolve``): the pinned version, the
