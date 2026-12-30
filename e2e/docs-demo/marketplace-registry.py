@@ -42,9 +42,9 @@ _SPEC = {
     "repository": "https://github.com/acme/alerts-relay",
     # Range must include the docs-demo's running contract line so the install
     # preview resolves (the skeleton refuses a spec whose contract_range excludes the
-    # installed tai42-contract). Pinned to the current major the same way every
-    # shipped plugin's tai-plugin.yml is, so it tracks the contract bump.
-    "contract": ">=43,<44",
+    # installed tai42-contract). It names the majors it is served on, the same way
+    # every shipped plugin's tai-plugin.yml does, so it tracks the contract bump.
+    "contract": ">=43,<45",
     "categories": ["channels"],
     "tags": ["alerts", "relay", "webhook"],
     "provides": [
