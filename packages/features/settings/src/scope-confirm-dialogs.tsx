@@ -3,6 +3,7 @@
  * pin public, unpin public — and the host that renders whichever the mapper holds
  * open. Each names the cascade its mutation triggers and surfaces its error inline.
  */
+import type { PinRoutePublicBody } from '@tai42/api-client';
 import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -99,14 +100,12 @@ export function RemoveLastUrlDialog({
 }
 
 export function PinPublicDialog({
-  url,
-  pattern,
+  body,
   onFailed,
   onNoted,
   onClose,
 }: {
-  readonly url: string;
-  readonly pattern?: string;
+  readonly body: PinRoutePublicBody;
   /** Told every refusal of the write. */
   readonly onFailed: WriteLineEnds['failed'];
   /** Told the scope the pin left with no url. */
@@ -116,14 +115,14 @@ export function PinPublicDialog({
   const api = useApi();
   const scope = 'pin route public';
   const mutation = useRouteWrite({
-    mutationFn: () => api.pinRoutePublic(pattern === undefined ? { url } : { url, pattern }),
+    mutationFn: () => api.pinRoutePublic(body),
     scope,
     onNoted,
     onSuccess: () => {
       onClose();
     },
     onError: (error) => {
-      onFailed({ error, scope, about: `pin ${url} public` });
+      onFailed({ error, scope, about: `pin ${body.url} public` });
     },
   });
   return (
@@ -139,9 +138,9 @@ export function PinPublicDialog({
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
-        Pin <strong>{url}</strong> public? At enforcement, every request to it is served WITHOUT
-        API-key authentication and without any scope check — anyone who can reach the server can
-        call it. This is not a scope; it removes the route from access control entirely.
+        Pin <strong>{body.url}</strong> public? At enforcement, every request to it is served
+        WITHOUT API-key authentication and without any scope check — anyone who can reach the server
+        can call it. This is not a scope; it removes the route from access control entirely.
       </p>
     </ConfirmDialog>
   );
@@ -191,7 +190,7 @@ export function UnpinPublicDialog({
 
 /** The confirm the mapper holds open. */
 export type MapperDialog =
-  | { readonly kind: 'pin'; readonly url: string; readonly pattern?: string }
+  | { readonly kind: 'pin'; readonly body: PinRoutePublicBody }
   | { readonly kind: 'unpin'; readonly url: string }
   | { readonly kind: 'last-url'; readonly scopeId: string; readonly url: string }
   | { readonly kind: 'delete'; readonly scopeId: string; readonly itemCount: number };
@@ -216,8 +215,7 @@ export function MapperConfirmDialog({
       return (
         <PinPublicDialog
           key={key}
-          url={dialog.url}
-          pattern={dialog.pattern}
+          body={dialog.body}
           onFailed={onFailed}
           onNoted={lineEnds.noted}
           onClose={close}

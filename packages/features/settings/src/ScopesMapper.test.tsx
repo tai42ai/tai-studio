@@ -625,6 +625,29 @@ describe('ScopesMapper: a write that takes the last address of a scope', () => {
       ],
     ];
 
+  it('moves a dropped chip to its new scope with the pattern its url holds', async () => {
+    const addUrlToScope = vi.fn().mockResolvedValue(EMPTIED_NONE);
+    await renderMapper({ addUrlToScope });
+    drop({ kind: 'scope', scopeId: 's2' });
+    await waitFor(() => {
+      expect(addUrlToScope).toHaveBeenCalledWith({
+        scope_id: 's2',
+        url: '/a',
+        keep_pattern: true,
+      });
+    });
+  });
+
+  it('pins a dropped chip public with the pattern its url holds', async () => {
+    const pinRoutePublic = vi.fn().mockResolvedValue(EMPTIED_NONE);
+    await renderMapper({ pinRoutePublic });
+    drop({ kind: 'public' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Pin public' }));
+    await waitFor(() => {
+      expect(pinRoutePublic).toHaveBeenCalledWith({ url: '/a', keep_pattern: true });
+    });
+  });
+
   it.each(ACTS)(
     "says it on the page's line after %s, and reads the API keys again",
     async (_act, method, scope, send) => {

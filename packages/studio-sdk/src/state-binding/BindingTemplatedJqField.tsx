@@ -67,6 +67,7 @@ export function BindingTemplatedJqField({
           placeholder={placeholder}
           suggestions={suggestions}
           hideLabel={inlineHideLabel}
+          disabled={disabled}
         />
       )}
     />

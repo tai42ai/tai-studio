@@ -7,6 +7,8 @@
  * preserving the fields the outgoing value shares with the new variant (see
  * {@link switchVariantValue}).
  *
+ * One that may be left unset offers "Not set" first in the picker, which shows no variant.
+ *
  * The variant picked or edited stays shown until another owner sets the value: the
  * value alone may not tell it, as while it is cleared or holds no tag yet. The variant shown
  * is kept with the value, so what checks the value reads it by the fields on the screen.
@@ -22,6 +24,7 @@ import { FieldGroup } from './field-group';
 import type { FieldModel, UnionVariant } from './field-model';
 import { FieldNode } from './field-node';
 import { useNewestValue } from './newest-value';
+import { NOT_SET_OPTION, unsetKey } from './not-set';
 import { ObjectFields } from './object-fields';
 import { allowedValues, fixedValue, isAllowed, propertyValues, resolveRef } from './resolve';
 import { useSeedingAction } from './seeding-action';
@@ -155,6 +158,7 @@ export function UnionField({
   description,
   error,
   model,
+  mayBeUnset,
   root,
   value,
   onChange,
@@ -167,6 +171,7 @@ export function UnionField({
   description: string | undefined;
   error: string | undefined;
   model: Extract<FieldModel, { kind: 'union' }>;
+  mayBeUnset: boolean;
   root: JsonSchema;
   value: unknown;
   onChange: (value: unknown) => void;
@@ -179,12 +184,18 @@ export function UnionField({
   const editVariant = (next: unknown): void => {
     emit(index, next);
   };
-  const options = model.variants.map((variant, position) => ({
+  const variantOptions = model.variants.map((variant, position) => ({
     value: String(position),
     label: variant.label,
   }));
+  const options = mayBeUnset ? [NOT_SET_OPTION, ...variantOptions] : variantOptions;
   const switching = useSeedingAction(model.members);
   const selectVariant = (key: string): void => {
+    if (key === NOT_SET_OPTION.value) {
+      switching.clear();
+      emit(-1, undefined);
+      return;
+    }
     const position = Number(key);
     const variant = model.variants[position];
     if (variant === undefined) return;
@@ -208,7 +219,7 @@ export function UnionField({
       >
         <Select
           options={options}
-          value={index === -1 ? '' : String(index)}
+          value={index === -1 ? unsetKey(mayBeUnset, value) : String(index)}
           placeholder="Select a variant…"
           onValueChange={selectVariant}
         />

@@ -3,7 +3,12 @@
  * scope map and resolving what a drag-drop does.
  */
 import type { DragEndEvent } from '@dnd-kit/core';
-import type { AddUrlToScopeBody, AuthRoute, SubMcpMount } from '@tai42/api-client';
+import type {
+  AddUrlToScopeBody,
+  AuthRoute,
+  PinRoutePublicBody,
+  SubMcpMount,
+} from '@tai42/api-client';
 
 import type { ChipData, ZoneRef } from './ScopeItemChip';
 
@@ -34,7 +39,15 @@ export function mountForUrl(url: string, mounts: SubMcpMounts): SubMcpMount | nu
 export type DropAction =
   | { readonly kind: 'noop' }
   | { readonly kind: 'assign'; readonly body: AddUrlToScopeBody }
-  | { readonly kind: 'pin'; readonly url: string; readonly pattern?: string };
+  | { readonly kind: 'pin'; readonly body: PinRoutePublicBody };
+
+/**
+ * What a drop says of the pattern of the chip's url: a sub-MCP mount's by value, any other
+ * url's by the word to keep the one its row holds, which the chip does not know.
+ */
+function patternOf(active: ChipData): Pick<AddUrlToScopeBody, 'pattern' | 'keep_pattern'> {
+  return active.accessPattern === null ? { keep_pattern: true } : { pattern: active.accessPattern };
+}
 
 /**
  * Decide what a chip dropped over a zone does. Pure — the component turns an
@@ -46,21 +59,17 @@ export function resolveDrop(active: ChipData, over: { zone: ZoneRef } | null): D
   if (over === null) return { kind: 'noop' };
   const target = over.zone;
   if (target.kind === 'unassigned') return { kind: 'noop' };
-  const pattern = active.accessPattern ?? undefined;
   if (target.kind === 'public') {
     if (active.origin.kind === 'public') return { kind: 'noop' };
-    return pattern === undefined
-      ? { kind: 'pin', url: active.url }
-      : { kind: 'pin', url: active.url, pattern };
+    return { kind: 'pin', body: { url: active.url, ...patternOf(active) } };
   }
   if (active.origin.kind === 'scope' && active.origin.scopeId === target.scopeId) {
     return { kind: 'noop' };
   }
-  const body: AddUrlToScopeBody =
-    pattern === undefined
-      ? { scope_id: target.scopeId, url: active.url }
-      : { scope_id: target.scopeId, url: active.url, pattern };
-  return { kind: 'assign', body };
+  return {
+    kind: 'assign',
+    body: { scope_id: target.scopeId, url: active.url, ...patternOf(active) },
+  };
 }
 
 /**
@@ -86,11 +95,11 @@ export function dispatchDrop(
   action: DropAction,
   handlers: {
     readonly assign: (body: AddUrlToScopeBody) => void;
-    readonly pin: (url: string, pattern?: string) => void;
+    readonly pin: (body: PinRoutePublicBody) => void;
   },
 ): void {
   if (action.kind === 'assign') handlers.assign(action.body);
-  else if (action.kind === 'pin') handlers.pin(action.url, action.pattern);
+  else if (action.kind === 'pin') handlers.pin(action.body);
 }
 
 /**

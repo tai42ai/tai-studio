@@ -48,6 +48,8 @@ export interface BindingJqFieldProps {
    * bare use (a mapping row's jq) keeps its visible label.
    */
   readonly hideLabel?: boolean;
+  /** Take no edit: the injected editor is read-only, the textarea and the inserts disabled. */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -70,6 +72,7 @@ export function BindingJqField({
   shape,
   suggestions = [],
   hideLabel = false,
+  disabled = false,
 }: BindingJqFieldProps): ReactNode {
   const Door = useContext(ExpressionFieldContext);
   // A stable hook for e2e: the injected jq editor owns its own DOM, so the wrapper
@@ -96,12 +99,14 @@ export function BindingJqField({
           error={error}
           shape={shape}
           multiline
+          readOnly={disabled}
         />
       ) : (
         <Field label={label} hideLabel={hideLabel} description={description} error={error}>
           <Textarea
             value={value}
             placeholder={placeholder}
+            disabled={disabled}
             onChange={(event) => {
               onChange(event.target.value);
             }}
@@ -120,6 +125,7 @@ export function BindingJqField({
               key={suggestion.ref}
               type="button"
               variant="secondary"
+              disabled={disabled}
               // A compact outlined pill: the leading plus reads it as an insert
               // affordance so the monospace call text is a control, not stray code.
               style={{

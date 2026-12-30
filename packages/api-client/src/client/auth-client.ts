@@ -36,6 +36,8 @@ export interface AddUrlToScopeBody {
   readonly scope_id: string;
   readonly url: string;
   readonly pattern?: string;
+  /** Keep the pattern the url's row holds; never beside `pattern`. */
+  readonly keep_pattern?: boolean;
 }
 
 /**
@@ -71,6 +73,8 @@ export interface RoleUpdateBody {
 export interface PinRoutePublicBody {
   readonly url: string;
   readonly pattern?: string;
+  /** Keep the pattern the url's row holds; never beside `pattern`. */
+  readonly keep_pattern?: boolean;
 }
 
 /**

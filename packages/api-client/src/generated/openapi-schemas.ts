@@ -1225,7 +1225,7 @@ export type ProjectionResult = z.infer<typeof projectionResult>;
 export const pruneResult = z.object({ "held": heldPendingSaveList.optional(), "pruned": z.record(z.string(), z.number().int()) });
 export type PruneResult = z.infer<typeof pruneResult>;
 
-export const publicRoutePin = z.object({ "pattern": z.string().nullable().default(null), "url": z.string() });
+export const publicRoutePin = z.object({ "keep_pattern": z.boolean().default(false), "pattern": z.string().nullable().default(null), "url": z.string() });
 export type PublicRoutePin = z.infer<typeof publicRoutePin>;
 
 export const publicRouteUnpin = z.object({ "url": z.string() });
@@ -1390,7 +1390,7 @@ export type ScopeDeleteResult = z.infer<typeof scopeDeleteResult>;
 export const scopeUrlAck = z.object({ "emptied_scope": z.string().nullable(), "rewritten_keys": z.number().int(), "scope_id": z.string(), "url": z.string() });
 export type ScopeUrlAck = z.infer<typeof scopeUrlAck>;
 
-export const scopeUrlAdd = z.object({ "pattern": z.string().nullable().default(null), "scope_id": z.string(), "url": z.string() });
+export const scopeUrlAdd = z.object({ "keep_pattern": z.boolean().default(false), "pattern": z.string().nullable().default(null), "scope_id": z.string(), "url": z.string() });
 export type ScopeUrlAdd = z.infer<typeof scopeUrlAdd>;
 
 export const scopeUrlMap = z.record(z.string(), z.string());

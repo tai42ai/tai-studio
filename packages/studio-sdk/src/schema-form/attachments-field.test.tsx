@@ -82,4 +82,40 @@ describe('SchemaForm — an attachments field', () => {
     renderAttachmentForm({ attachments: ['m-0', { file: 'res-1' }] });
     expect(chipTexts()).toEqual(['m-0', 'res-1Stored file']);
   });
+
+  it('tells no attachments from a field not set, where it may be left unset', async () => {
+    const user = userEvent.setup();
+    const { value } = renderAttachmentForm(
+      {},
+      {
+        type: 'object',
+        properties: {
+          files: {
+            anyOf: [
+              { type: 'array', items: { 'x-tai42-attachment': true, type: 'string' } },
+              { type: 'null' },
+            ],
+            title: 'Files',
+          },
+        },
+      },
+    );
+    const notSet = screen.getByRole('checkbox', { name: 'Not set' });
+    expect(notSet).toBeChecked();
+
+    await user.type(
+      screen.getByRole('textbox', { name: 'Image URL or stored file' }),
+      'res-1{Enter}',
+    );
+    expect(value()).toEqual({ files: [{ file: 'res-1' }] });
+    expect(notSet).not.toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Remove res-1' }));
+    expect(value()).toEqual({ files: [] });
+    expect(notSet).not.toBeChecked();
+
+    await user.click(notSet);
+    expect(value()).toEqual({});
+    expect(notSet).toBeChecked();
+  });
 });

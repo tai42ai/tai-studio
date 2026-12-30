@@ -27,7 +27,9 @@ export type FormInputMode = 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | '
  * short its list; where a surface has no dropdown that takes several choices, an
  * `array` stays a checkbox group. `radio` draws the one choice of a `string` as a radio
  * group however long its list, and a `boolean` as a radio group of its two words in
- * place of a checkbox. `textarea` draws a `string` as a multi-line
+ * place of a checkbox. A field that may be left unset (it takes `null` and its object does not
+ * require it) has "Not set" as its first choice in each of these, and a `boolean` then draws
+ * its radio group with no `control`. `textarea` draws a `string` as a multi-line
  * text control instead of a single-line box. It changes what is DRAWN, never what
  * is accepted — the value and its validation stay the property's own.
  */
@@ -77,6 +79,7 @@ export interface JsonSchema {
   readonly discriminator?: Discriminator;
   readonly additionalProperties?: boolean | JsonSchema;
   readonly minimum?: number;
+  readonly exclusiveMinimum?: number;
   readonly maximum?: number;
   readonly minLength?: number;
   readonly maxLength?: number;
@@ -168,7 +171,8 @@ export type SchemaFormErrors = Readonly<Record<string, string>>;
  * A form field's own words, keyed by the root object's property name in a form's
  * `fieldWording`. Every member is optional; an unset one draws the SDK's own word.
  *
- * - `choiceLabel`: the placeholder of the field's select (in place of `Select…`).
+ * - `choiceLabel`: the placeholder of the field's select (in place of `Select…`); a field that may
+ *   be left unset shows "Not set" there.
  * - `invalid`: the sentence that replaces every shape error on the field and anything
  *   inside it (a format, pattern, length, bound, type or item error).
  * - `required`: the sentence shown when the field's required value is missing, at the

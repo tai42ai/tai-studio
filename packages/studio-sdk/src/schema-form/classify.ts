@@ -8,7 +8,7 @@
  * shapeless one is edited as the JSON it is rather than dead-ending on a badge.
  */
 import { isRecord } from '../guards';
-import type { ClassifiedField, DateConstraints, UnionVariant } from './field-model';
+import type { ClassifiedField, DateConstraints, FieldModel, UnionVariant } from './field-model';
 import {
   choicesOf,
   type EnumOption,
@@ -497,4 +497,28 @@ export function classifySchema(raw: JsonSchema, root: JsonSchema): ClassifiedFie
   if (members !== undefined) return classifyUnion(resolved, members, root, title, description);
   if (resolved.allOf !== undefined) return classifyAllOf(resolved, title, description);
   return classifyByType(resolved, root, title, description);
+}
+
+/** Whether a field of each kind that holds no value looks like one that holds an empty one. */
+const EMPTY_LOOKS_UNSET: Record<FieldModel['kind'], boolean> = {
+  boolean: true,
+  enum: true,
+  multiselect: true,
+  array: true,
+  record: true,
+  object: true,
+  union: true,
+  string: false,
+  number: false,
+  json: false,
+  'templated-text': false,
+  const: false,
+};
+
+/**
+ * Whether a field offers "Not set" as a choice: it takes `null`, its object does not ask for it,
+ * and its control does not tell no value from an empty one.
+ */
+export function offersNotSet({ model, nullable }: ClassifiedField, required: boolean): boolean {
+  return nullable && !required && EMPTY_LOOKS_UNSET[model.kind];
 }

@@ -10,7 +10,6 @@
   "backend_active_tasks",
   "backend_cancel_task",
   "backend_delete_schedule",
-  "backend_export_schedules",
   "backend_get_schedule",
   "backend_import_schedules",
   "backend_list_active_workers",

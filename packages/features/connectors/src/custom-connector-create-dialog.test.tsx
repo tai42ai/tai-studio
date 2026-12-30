@@ -335,6 +335,7 @@ describe('AddCustomConnectorDialog — a code tool', () => {
       within(screen.getByRole('group', { name: 'Connections (optional)' })).getByText('None'),
     ).toBeInTheDocument();
     expect(await variables().findByText('None')).toBeInTheDocument();
+    expect(screen.getByText(/Of a variable they read the name, never its value\.$/)).toBeVisible();
     expect(screen.getByRole('combobox', { name: 'Runs as' })).toHaveTextContent('None');
     expect(screen.getByRole('radio', { name: 'No credential' })).toBeChecked();
   });
@@ -399,6 +400,7 @@ describe('AddCustomConnectorDialog — a code tool', () => {
     const { client, user } = open({ types: [commandType()] });
     await press(user, 'Next');
     expect(box('Command')).toBeInTheDocument();
+    expect(screen.queryByText(/Of a variable/)).not.toBeInTheDocument();
     expect(client.listVariables).not.toHaveBeenCalled();
   });
 

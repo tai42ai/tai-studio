@@ -134,7 +134,7 @@ describe.each([
     const [inputMapPicker] = screen.getAllByRole('combobox', { name: 'Variant' });
     if (inputMapPicker === undefined) throw new Error('no variant picker');
     await user.click(inputMapPicker);
-    const [templatedOption] = await screen.findAllByRole('option');
+    const [, templatedOption] = await screen.findAllByRole('option');
     if (templatedOption === undefined) throw new Error('no variant option');
     await user.click(templatedOption);
 

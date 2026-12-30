@@ -14,6 +14,9 @@ import type { JsonSchema } from './types';
  * is the platform's served value, so a copy that differs from it does not compile. */
 export const BOOLEAN_WORDS: (typeof servedConstants)['BOOLEAN_WORDS'] = ['Yes', 'No'];
 
+/** The word of a field that holds no value, where the field offers that as a choice. */
+export const NOT_SET_WORD = 'Not set';
+
 /** The words a readback draws for a yes/no value; an unset one reads "Yes" / "No". */
 export interface ReadbackWords {
   readonly trueLabel?: string | null;

@@ -40,11 +40,10 @@ export interface ValidateOptions {
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
   /**
    * A value nothing is filled in counts as not given: a required one is missing, an
-   * optional one is judged as it stands.
+   * optional one is judged as it stands. A list of no item, and an object, held by a field
+   * that offers "Not set" is given.
    */
   readonly emptyIsMissing?: boolean;
-  /** A list of no item is itself a value that is given, whatever `emptyIsMissing` says. */
-  readonly emptyListIsGiven?: boolean;
 }
 
 /** The invariants every per-node validator shares while walking one value tree. */
@@ -60,8 +59,6 @@ interface ValidateCtx {
   readonly maxUploadBytes: number | undefined;
   /** Whether a value nothing is filled in counts as not given (see {@link ValidateOptions}). */
   readonly emptyIsMissing: boolean;
-  /** Whether a list of no item counts as given (see {@link ValidateOptions}). */
-  readonly emptyListIsGiven: boolean;
   /**
    * The root object's property the walk is inside, or `undefined` at the root itself
    * and inside a root that is not an object or record.
@@ -247,20 +244,30 @@ function validateArray(
 }
 
 /** Whether the `value` of a field is not given. */
-function isMissing(value: unknown, schema: JsonSchema | undefined, ctx: ValidateCtx): boolean {
+function isMissing(
+  value: unknown,
+  schema: JsonSchema | undefined,
+  required: boolean,
+  ctx: ValidateCtx,
+): boolean {
   return (
-    value === undefined ||
-    (ctx.emptyIsMissing && isUnfilled(value, schema, ctx.root, ctx.emptyListIsGiven))
+    value === undefined || (ctx.emptyIsMissing && isUnfilled(value, schema, required, ctx.root))
   );
 }
 
-/** Walk a value that is not demanded: one nothing is filled in is judged as it stands. */
-function walkOptional(schema: JsonSchema, value: unknown, path: string, ctx: ValidateCtx): void {
+/** Walk a value the form holds: one nothing is filled in is judged as it stands. */
+function walkHeld(
+  schema: JsonSchema,
+  value: unknown,
+  required: boolean,
+  path: string,
+  ctx: ValidateCtx,
+): void {
   walk(
     schema,
     value,
     path,
-    isMissing(value, schema, ctx) ? { ...ctx, emptyIsMissing: false } : ctx,
+    isMissing(value, schema, required, ctx) ? { ...ctx, emptyIsMissing: false } : ctx,
   );
 }
 
@@ -284,18 +291,18 @@ function validateObject(
     const childPath = joinPath(path, name);
     const childValue = ownValue(value, name);
     const inside = childCtx(ctx, path, name);
-    if (model.required.has(name) && isMissing(childValue, propSchema, ctx)) {
+    if (model.required.has(name) && isMissing(childValue, propSchema, true, ctx)) {
       // An object says itself which of its fields are missing, where it demands any.
       const known = Object.keys(ctx.errors).length;
       if (isRecord(childValue)) walk(propSchema, childValue, childPath, inside);
       if (Object.keys(ctx.errors).length === known) markRequired(childPath, name, inside);
     } else if (childValue !== undefined) {
-      walkOptional(propSchema, childValue, childPath, inside);
+      walkHeld(propSchema, childValue, model.required.has(name), childPath, inside);
     }
   }
   // Required keys naming a property that somehow isn't declared still count.
   for (const name of model.required) {
-    if (!propMap.has(name) && isMissing(ownValue(value, name), undefined, ctx)) {
+    if (!propMap.has(name) && isMissing(ownValue(value, name), undefined, true, ctx)) {
       markRequired(joinPath(path, name), name, childCtx(ctx, path, name));
     }
   }
@@ -438,8 +445,8 @@ function validateMultiselect(
 
 /**
  * The JSON-Schema value/length/items bounds the client mirrors from the server:
- * `minLength`/`maxLength`/`pattern` on a string, `minimum`/`maximum` on a number,
- * `minItems`/`maxItems` on an array. Applied only when the kind check found no type
+ * `minLength`/`maxLength`/`pattern` on a string, `minimum`/`exclusiveMinimum`/`maximum` on a
+ * number, `minItems`/`maxItems` on an array. Applied only when the kind check found no type
  * error. A `pattern` that cannot compile surfaces as a loud field error, never a silent
  * skip — the server validates every send's schema, so a well-formed form never hits it.
  */
@@ -501,6 +508,10 @@ function applyNumberBounds(
     shapeError(ctx, path, `must be at least ${String(schema.minimum)}`);
     return;
   }
+  if (typeof schema.exclusiveMinimum === 'number' && value <= schema.exclusiveMinimum) {
+    shapeError(ctx, path, `must be greater than ${String(schema.exclusiveMinimum)}`);
+    return;
+  }
   if (typeof schema.maximum === 'number' && value > schema.maximum) {
     shapeError(ctx, path, `must be at most ${String(schema.maximum)}`);
   }
@@ -532,7 +543,7 @@ function validateRecord(
     return;
   }
   for (const [key, entryValue] of Object.entries(value)) {
-    walkOptional(model.values, entryValue, joinPath(path, key), childCtx(ctx, path, key));
+    walkHeld(model.values, entryValue, true, joinPath(path, key), childCtx(ctx, path, key));
   }
 }
 
@@ -655,7 +666,6 @@ export function validateAgainstSchema(
     errors,
     maxUploadBytes: options?.maxUploadBytes,
     emptyIsMissing: options?.emptyIsMissing === true,
-    emptyListIsGiven: options?.emptyListIsGiven === true,
     field: undefined,
     shapeErrorFields,
     requiredFields,

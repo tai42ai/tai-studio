@@ -801,7 +801,11 @@ describe('its settings', () => {
     const shown = await settings();
     const list = (name: string) => within(shown.getByRole('group', { name }));
     expect(list('Image Mime Allowlist').getByText('None accepted')).toBeInTheDocument();
-    expect(list('Audio Mime Allowlist').getByText('No items')).toBeInTheDocument();
+    expect(
+      list('Image Mime Allowlist').getByRole('checkbox', { name: 'Not set' }),
+    ).not.toBeChecked();
+    expect(list('Audio Mime Allowlist').getByRole('checkbox', { name: 'Not set' })).toBeChecked();
+    expect(list('Audio Mime Allowlist').queryByText('None accepted')).not.toBeInTheDocument();
     type(shown.getByRole('spinbutton', { name: 'Max Image Bytes' }), '');
     await press('Save settings');
     expect(setConnectionSettings).toHaveBeenCalledExactlyOnceWith('conn-1', {
@@ -825,9 +829,36 @@ describe('its settings', () => {
     const images = within(shown.getByRole('group', { name: 'Image Mime Allowlist' }));
     if (stored.length === 0) fireEvent.click(images.getByRole('button', { name: 'Add item' }));
     fireEvent.click(images.getByRole('button', { name: 'Remove Item 1' }));
-    expect(images.getByText('No items')).toBeInTheDocument();
+    expect(images.getByRole('checkbox', { name: 'Not set' })).toBeChecked();
+    expect(images.queryByText('None accepted')).not.toBeInTheDocument();
     await press('Save settings');
     expect(setConnectionSettings).toHaveBeenCalledExactlyOnceWith('conn-1', { settings: {} });
+  });
+
+  it("keep the installation's list where a blank row alone is saved", async () => {
+    const setConnectionSettings = vi.fn().mockReturnValue(new Promise(() => undefined));
+    renderDetail({ getConnector: declaring(), setConnectionSettings });
+    const shown = await settings();
+    const images = within(shown.getByRole('group', { name: 'Image Mime Allowlist' }));
+    fireEvent.click(images.getByRole('button', { name: 'Add item' }));
+    expect(images.getByRole('textbox')).toHaveValue('');
+    await press('Save settings');
+    expect(setConnectionSettings).toHaveBeenCalledExactlyOnceWith('conn-1', { settings: {} });
+  });
+
+  it('accept none of a list whose Not set is unticked', async () => {
+    const setConnectionSettings = vi.fn().mockReturnValue(new Promise(() => undefined));
+    renderDetail({ getConnector: declaring(), setConnectionSettings });
+    const shown = await settings();
+    const images = within(shown.getByRole('group', { name: 'Image Mime Allowlist' }));
+    const notSet = images.getByRole('checkbox', { name: 'Not set' });
+    fireEvent.click(notSet);
+    expect(notSet).not.toBeChecked();
+    expect(images.getByText('None accepted')).toBeInTheDocument();
+    await press('Save settings');
+    expect(setConnectionSettings).toHaveBeenCalledExactlyOnceWith('conn-1', {
+      settings: { media: { image_mime_allowlist: [] } },
+    });
   });
 
   it('keep a change made while their save runs', async () => {

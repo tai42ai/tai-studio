@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 // @public
 export interface AddUrlToScopeBody {
+    readonly keep_pattern?: boolean;
     // (undocumented)
     readonly pattern?: string;
     // (undocumented)
@@ -18969,6 +18970,7 @@ const pinPublicResult: z.ZodObject<{
 
 // @public
 export interface PinRoutePublicBody {
+    readonly keep_pattern?: boolean;
     // (undocumented)
     readonly pattern?: string;
     // (undocumented)
@@ -22725,7 +22727,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -22767,7 +22769,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the extras mapping handed to the started target; null for no extras";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -22918,7 +22920,7 @@ export const servedDocumentsJson: {
                                     readonly question: "proceed?";
                                 }];
                             }, {
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -22951,9 +22953,9 @@ export const servedDocumentsJson: {
                             readonly blurb: "the door's input document";
                             readonly label: "resume expression";
                             readonly language: "jq";
-                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23079,7 +23081,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23201,7 +23203,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23248,7 +23250,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the extras mapping handed to the started target; null for no extras";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23399,7 +23401,7 @@ export const servedDocumentsJson: {
                                     readonly question: "proceed?";
                                 }];
                             }, {
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23432,9 +23434,9 @@ export const servedDocumentsJson: {
                             readonly blurb: "the door's input document";
                             readonly label: "resume expression";
                             readonly language: "jq";
-                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23560,7 +23562,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23902,7 +23904,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -23939,7 +23941,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the extras mapping handed to the started target; null for no extras";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24085,7 +24087,7 @@ export const servedDocumentsJson: {
                                     readonly question: "proceed?";
                                 }];
                             }, {
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24118,9 +24120,9 @@ export const servedDocumentsJson: {
                             readonly blurb: "the door's input document";
                             readonly label: "resume expression";
                             readonly language: "jq";
-                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24218,7 +24220,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24309,7 +24311,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24351,7 +24353,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "the extras mapping handed to the started target; null for no extras";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24502,7 +24504,7 @@ export const servedDocumentsJson: {
                                     readonly question: "proceed?";
                                 }];
                             }, {
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24535,9 +24537,9 @@ export const servedDocumentsJson: {
                             readonly blurb: "the door's input document";
                             readonly label: "resume expression";
                             readonly language: "jq";
-                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                            readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -24635,7 +24637,7 @@ export const servedDocumentsJson: {
                             readonly language: "jq";
                             readonly returns: "a tool target: the JSON object dispatched as the started run's kwargs, null starting nothing; an agent or a session target: the whole input {text, attachments, unseen}, null building none";
                             readonly variables: readonly [{
-                                readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                                readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                                 readonly name: "parked";
                                 readonly sample: readonly [{
                                     readonly answer_format: "confirm";
@@ -25352,7 +25354,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -25398,7 +25400,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the extras mapping handed to the started target; null for no extras";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -25441,9 +25443,9 @@ export const servedDocumentsJson: {
                     readonly blurb: "the door's input document";
                     readonly label: "resume expression";
                     readonly language: "jq";
-                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -25520,7 +25522,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the object dispatched as the started target's kwargs; null starts nothing";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -25967,7 +25969,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -26008,7 +26010,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the extras mapping handed to the started target; null for no extras";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -26046,9 +26048,9 @@ export const servedDocumentsJson: {
                     readonly blurb: "the door's input document";
                     readonly label: "resume expression";
                     readonly language: "jq";
-                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -26097,7 +26099,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the object dispatched as the started target's kwargs; null starts nothing";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -27646,7 +27648,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "null (cancel nothing), a parked interaction id, or a list of ids to cancel";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -27673,7 +27675,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the extras mapping handed to the started target; null for no extras";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -27707,9 +27709,9 @@ export const servedDocumentsJson: {
                     readonly blurb: "the door's input document";
                     readonly label: "resume expression";
                     readonly language: "jq";
-                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, a bare id to take a waiting outcome, or a list of these";
+                    readonly returns: "null (resume nothing), {id, payload} to resume an ask with an answer, or a list of these for the asks of one run; one bare id to take a waiting outcome";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -27757,7 +27759,7 @@ export const servedDocumentsJson: {
                     readonly language: "jq";
                     readonly returns: "the object dispatched as the started target's kwargs; null starts nothing";
                     readonly variables: readonly [{
-                        readonly blurb: "the run's currently parked interactions on the door's subject — the full entries list_parked() carries, each with its id, status, to, asked_by, question and answer-format fields";
+                        readonly blurb: "the run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone";
                         readonly name: "parked";
                         readonly sample: readonly [{
                             readonly answer_format: "confirm";
@@ -28843,7 +28845,7 @@ export const servedDocumentsJson: {
             };
         };
         readonly additionalProperties: false;
-        readonly description: "A declared state: its identity, base schema, subject kinds, and optional retention.\n\nCarries its ``name``, human ``description``, base JSON ``schema`` (wire key ``schema``,\nattribute ``schema_``), the ``subject_kinds`` it serves (≥1, unique, each matching\n:data:`SUBJECT_KIND_RE`), the ``default_subject_kind`` a door's ambient subject resolves\nto (one of ``subject_kinds``), and an optional ``retention_days`` (a positive INT4, or\nunset to keep records forever).\n\n``effective_schema`` is the base ``schema`` composed with every attached template's\nfragment, and ``regimes`` are the absolute write-regime rules composed over the\nattachments (each ``{path, regime}``, the attachment path prefixed onto the template's regime\npaths). ``updated_at`` is the row's last-write timestamp. The platform computes all\nthree and serves them on every read; a client that supplies a non-``None`` value for\nany of them on a write is refused (``… is set/computed by the platform``), so none can\nbe forged across the wire.";
+        readonly description: "A declared state: its identity, base schema, subject kinds, and optional retention.\n\nCarries its ``name``, human ``description``, base JSON ``schema`` (wire key ``schema``,\nattribute ``schema_``), the ``subject_kinds`` it serves (≥1, unique, each matching\n:data:`SUBJECT_KIND_RE`), the ``default_subject_kind`` a door's ambient subject resolves\nto (one of ``subject_kinds``), and an optional ``retention_days`` (a positive INT4, or\nunset for the deployment's default retention; with no default, records are kept forever).\n\n``effective_schema`` is the base ``schema`` composed with every attached template's\nfragment, and ``regimes`` are the absolute write-regime rules composed over the\nattachments (each ``{path, regime}``, the attachment path prefixed onto the template's regime\npaths). ``updated_at`` is the row's last-write timestamp. The platform computes all\nthree and serves them on every read; a client that supplies a non-``None`` value for\nany of them on a write is refused (``… is set/computed by the platform``), so none can\nbe forged across the wire.";
         readonly properties: {
             readonly default_subject_kind: {
                 readonly title: "Default Subject Kind";
@@ -31358,6 +31360,10 @@ const stateAttach: z.ZodObject<{
 export interface StateAttachBody extends StateAttachmentBody {
     // (undocumented)
     readonly migration?: StateMigrationBody;
+    // (undocumented)
+    readonly parameters?: Record<string, unknown>;
+    // (undocumented)
+    readonly path?: string[];
 }
 
 // @public (undocumented)
@@ -31403,10 +31409,6 @@ export interface StateAttachmentBody {
     readonly declarations?: Record<string, unknown>;
     // (undocumented)
     readonly options?: Record<string, unknown>;
-    // (undocumented)
-    readonly parameters?: Record<string, unknown>;
-    // (undocumented)
-    readonly path?: string[];
 }
 
 // @public (undocumented)
