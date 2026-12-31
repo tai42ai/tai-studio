@@ -131,7 +131,13 @@ export function RouteThreads({
                ending is the page's. */
             <div key={JSON.stringify([route, thread])} className="tai-stack tai-stack-3">
               <ThreadMode route={route} threadId={thread} line={ends.line} />
-              <Transcript route={route} threadId={thread} q={q} detailRef={focus.detailRef} />
+              <Transcript
+                route={route}
+                threadId={thread}
+                q={q}
+                detailRef={focus.detailRef}
+                line={ends.line}
+              />
               <ComposeMessage route={route} threadId={thread} line={ends.line} />
               <ThreadActions route={route} threadId={thread} q={q} ends={ends.threadActs} />
             </div>

@@ -560,7 +560,12 @@ describe('component sheet contract', () => {
       // decorative-boundary list, the rest by the rule below.
       expect(ELEVATED.length).toBeGreaterThanOrEqual(4);
       expect(FLOATING_SURFACES.length).toBeGreaterThanOrEqual(2);
-      for (const className of ['.tai-tooltip', '.tai-select-content', '.tai-action-menu-list']) {
+      for (const className of [
+        '.tai-tooltip',
+        '.tai-select-content',
+        '.tai-action-menu-list',
+        '.tai-popover',
+      ]) {
         expect([className, FLOATING_SURFACES.includes(className)]).toEqual([className, true]);
       }
       for (const className of ['.tai-dialog', '.tai-drawer']) {

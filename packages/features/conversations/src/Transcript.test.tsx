@@ -9,7 +9,14 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { makeMessage, pageNumberAfter, renderWithProviders, transcriptPage } from './test-utils';
+import {
+  makeMessage,
+  makeRoute,
+  pageNumberAfter,
+  PageWriteEnds,
+  renderWithProviders,
+  transcriptPage,
+} from './test-utils';
 import { dropMessageText } from './thread-act-ends';
 import {
   TAIL_INTERVAL_MS,
@@ -20,8 +27,25 @@ import {
 
 function renderTranscript(readConversationTranscript: unknown, q?: string) {
   return renderWithProviders(
-    <Transcript route="chat" threadId="svc-chat/+15551234567" q={q} detailRef={() => undefined} />,
-    { client: { readConversationTranscript } as never },
+    <PageWriteEnds route="chat" thread="svc-chat/+15551234567">
+      {(ends) => (
+        <Transcript
+          route="chat"
+          threadId="svc-chat/+15551234567"
+          q={q}
+          detailRef={() => undefined}
+          line={ends.line}
+        />
+      )}
+    </PageWriteEnds>,
+    {
+      client: {
+        readConversationTranscript,
+        listConversationRoutes: vi
+          .fn()
+          .mockResolvedValue({ items: [makeRoute()], total: 1, unreadable: 0 }),
+      } as never,
+    },
   );
 }
 

@@ -25,16 +25,13 @@ import { contributionCovered, usePluginContributions } from '@tai42/studio-sdk/h
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { conversationRoutesKey } from './keys';
+import { conversationRoutesQuery } from './routes-query';
 
 export function RoutePanels({ route }: { readonly route: string }): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
   const { status, contributions } = usePluginContributions();
-  const routes = useQuery({
-    queryKey: conversationRoutesKey,
-    queryFn: ({ signal }) => api.listConversationRoutes(signal),
-  });
+  const routes = useQuery(conversationRoutesQuery(api));
   useRegisterRefreshableRead(routes);
 
   // On the drill-in this slot is the only consumer of the route catalogue — the route

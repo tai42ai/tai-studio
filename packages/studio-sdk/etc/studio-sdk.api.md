@@ -3204,6 +3204,22 @@ export type PluginSearch = Record<string, unknown>;
 // @public
 export const PlusIcon: IconComponent;
 
+// @public (undocumented)
+export function Popover(input: PopoverProps): ReactNode;
+
+// @public (undocumented)
+export interface PopoverProps {
+    readonly align?: 'start' | 'center' | 'end';
+    // (undocumented)
+    readonly children?: ReactNode;
+    readonly label: string;
+    // (undocumented)
+    readonly onOpenChange: (open: boolean) => void;
+    // (undocumented)
+    readonly open: boolean;
+    readonly trigger: ReactElement;
+}
+
 // @public
 export const preservedManifestKey: readonly ["manifest", "preserved"];
 

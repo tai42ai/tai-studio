@@ -20,7 +20,7 @@ import {
 } from '@tai42/studio-sdk';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
-import { conversationRoutesKey } from './keys';
+import { conversationRoutesQuery } from './routes-query';
 import { type TargetPickers, useTargetPickers } from './use-target-pickers';
 
 export interface RoutePickers extends TargetPickers {
@@ -76,11 +76,7 @@ export function useRoutePickers({
     queryFn: ({ signal }) => api.listConnectors(signal),
     enabled: connected,
   });
-  const routes = useQuery({
-    queryKey: conversationRoutesKey,
-    queryFn: ({ signal }) => api.listConversationRoutes(signal),
-    enabled: creating,
-  });
+  const routes = useQuery({ ...conversationRoutesQuery(api), enabled: creating });
   const keys = useQuery({
     queryKey: tokensPayloadKey,
     queryFn: ({ signal }) => api.listTokensPayload(signal),

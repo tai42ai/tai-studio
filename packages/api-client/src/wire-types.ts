@@ -56,6 +56,7 @@ export type {
   ConversationDoor,
   ConversationFailedMessages,
   ConversationMessage,
+  ConversationMessageReacted,
   ConversationMessageSearchPage,
   ConversationMode,
   ConversationPersonDeleted,

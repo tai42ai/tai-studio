@@ -1508,6 +1508,10 @@ export const apiRoutes: {
         readonly method: "POST";
         readonly path: "/api/conversations/{route_name}/messages";
     };
+    readonly post_api_conversations_route_name_messages_message_id_reaction: {
+        readonly method: "POST";
+        readonly path: "/api/conversations/{route_name}/messages/{message_id}/reaction";
+    };
     readonly post_api_conversations_route_name_share: {
         readonly method: "POST";
         readonly path: "/api/conversations/{route_name}/share";
@@ -4881,6 +4885,20 @@ const conversationMessage: z.ZodObject<{
     unseen_pending: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
     updated_at: z.ZodNumber;
 }, z.core.$strip>;
+
+// @public (undocumented)
+export type ConversationMessageReacted = z.infer<typeof conversationMessageReacted>;
+
+// @public
+const conversationMessageReacted: z.ZodObject<{
+    reacted: z.ZodBoolean;
+}, z.core.$strip>;
+
+// @public
+export interface ConversationMessageReactionBody {
+    // (undocumented)
+    readonly emoji: string;
+}
 
 // @public (undocumented)
 export type ConversationMessageSearchPage = z.infer<typeof conversationMessageSearchPage>;
@@ -10238,6 +10256,9 @@ export function createApiClient(config: ApiConfig): {
     readonly sendConversationThreadMessage: (routeName: string, body: ConversationThreadMessageBody) => Promise<{
         message_id: string;
         thread_id: string;
+    }>;
+    readonly reactToConversationMessage: (routeName: string, messageId: string, body: ConversationMessageReactionBody) => Promise<{
+        reacted: boolean;
     }>;
     readonly getConversationThreadMode: (routeName: string, threadId: string, signal?: AbortSignal) => Promise<{
         mode: "agent" | "manual";
@@ -21942,6 +21963,8 @@ declare namespace schemas {
         ConversationThreadModeState,
         conversationThreadMessageSent,
         ConversationThreadMessageSent,
+        conversationMessageReacted,
+        ConversationMessageReacted,
         conversationConfigs,
         ConversationConfigs,
         conversationConfigWritten,

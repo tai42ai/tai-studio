@@ -33,6 +33,7 @@ import { TruncatedNotice } from './read-states';
 import { TranscriptBody } from './TranscriptBody';
 import { TranscriptTailStatus } from './TranscriptTailStatus';
 import { useTailingPager } from './useTailingPager';
+import type { WriteLineEnds } from './write-line';
 
 /**
  * Exchanges per request. Large on purpose: an ordinary thread arrives in one page,
@@ -86,6 +87,7 @@ export function Transcript({
   threadId,
   q,
   detailRef,
+  line,
 }: {
   readonly route: string;
   readonly threadId: string;
@@ -93,6 +95,8 @@ export function Transcript({
   readonly q: string | undefined;
   /** For this pane's heading, where the focus lands once the pane is opened. */
   readonly detailRef: RefCallback<HTMLElement>;
+  /** The page's write line, which outlives this pane. */
+  readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
   const now = useNow(RELATIVE_TICK_MS);
@@ -166,6 +170,7 @@ export function Transcript({
           loadOlderRef={loadOlderRef}
           onLoadOlder={pager.onLoadMore}
           onRetryOlder={() => void query.fetchNextPage()}
+          line={line}
         />
         <TranscriptTailStatus
           hasData={query.data !== undefined}

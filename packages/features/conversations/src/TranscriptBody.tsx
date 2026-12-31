@@ -13,6 +13,7 @@ import type { ReactNode, RefObject } from 'react';
 
 import { Exchange } from './Exchange';
 import { NoMatchYet, ReadFailure } from './read-states';
+import type { WriteLineEnds } from './write-line';
 
 /** The page's records as exchanges, each turn with the sends made during it. */
 function groupMidTurnSends(
@@ -59,6 +60,7 @@ export function TranscriptBody({
   loadOlderRef,
   onLoadOlder,
   onRetryOlder,
+  line,
 }: {
   readonly isPending: boolean;
   readonly isLoadingError: boolean;
@@ -77,6 +79,8 @@ export function TranscriptBody({
   readonly loadOlderRef: RefObject<HTMLButtonElement | null>;
   readonly onLoadOlder: () => void;
   readonly onRetryOlder: () => void;
+  /** The page's write line, for the React action of each exchange. */
+  readonly line: WriteLineEnds;
 }): ReactNode {
   if (isPending) return <Skeleton height={240} />;
   // Only the INITIAL-load failure blanks the transcript; query-core flags
@@ -131,7 +135,13 @@ export function TranscriptBody({
           style={{ listStyle: 'none', margin: 0, padding: 0 }}
         >
           {groupMidTurnSends(items).map(({ record, midTurn }) => (
-            <Exchange key={record.message_id} record={record} midTurn={midTurn} now={now} />
+            <Exchange
+              key={record.message_id}
+              record={record}
+              midTurn={midTurn}
+              now={now}
+              line={line}
+            />
           ))}
         </ol>
       ) : null}

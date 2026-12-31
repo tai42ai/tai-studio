@@ -28,6 +28,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { formatAbsoluteEpoch, formatRelativeEpoch } from './format';
 import { MediaAttachments } from './MediaAttachments';
+import { ReactPopover } from './ReactPopover';
 import {
   ANSWER_LABEL,
   ANSWER_VARIANT,
@@ -35,6 +36,7 @@ import {
   DELIVERY_VARIANT,
   isLoudDelivery,
 } from './status';
+import type { WriteLineEnds } from './write-line';
 
 type Speaker = 'visitor' | 'agent' | 'operator' | 'send';
 
@@ -278,8 +280,17 @@ function EventBubble({ event }: { readonly event: InboundEvent }): ReactNode {
   );
 }
 
-/** The visitor's own message: what it quotes, its text and its attachments. */
-function VisitorBubble({ record }: { readonly record: ConversationMessage }): ReactNode {
+/**
+ * The visitor's own message: what it quotes, its text and its attachments, and the React
+ * action on a message where the host gives the page's write line.
+ */
+function VisitorBubble({
+  record,
+  line,
+}: {
+  readonly record: ConversationMessage;
+  readonly line: WriteLineEnds | undefined;
+}): ReactNode {
   return (
     <Bubble speaker="visitor" label="Visitor">
       {record.inbound_reply_to === null ? null : <QuoteBlock quote={record.inbound_reply_to} />}
@@ -287,14 +298,23 @@ function VisitorBubble({ record }: { readonly record: ConversationMessage }): Re
       {record.inbound_attachments && record.inbound_attachments.length > 0 ? (
         <MediaAttachments items={record.inbound_attachments} />
       ) : null}
+      {line !== undefined && record.inbound_kind === 'message' ? (
+        <ReactPopover record={record} line={line} />
+      ) : null}
     </Bubble>
   );
 }
 
 /** What started the turn: an event, or the visitor's message. */
-function InboundBubble({ record }: { readonly record: ConversationMessage }): ReactNode {
+function InboundBubble({
+  record,
+  line,
+}: {
+  readonly record: ConversationMessage;
+  readonly line: WriteLineEnds | undefined;
+}): ReactNode {
   return record.inbound_event === null ? (
-    <VisitorBubble record={record} />
+    <VisitorBubble record={record} line={line} />
   ) : (
     <EventBubble event={record.inbound_event} />
   );
@@ -417,12 +437,15 @@ export function Exchange({
   record,
   now,
   midTurn = [],
+  line,
 }: {
   readonly record: ConversationMessage;
   /** The pane's ticking clock, so the relative label stays true while it is open. */
   readonly now?: number;
   /** The sends made during this turn, drawn between what started it and the answer. */
   readonly midTurn?: readonly ConversationMessage[];
+  /** The page's write line; a host that gives it draws the React action on its visitor bubbles. */
+  readonly line?: WriteLineEnds;
 }): ReactNode {
   const failed = isLoudDelivery(record.delivery_status);
   // An operator or send record has no visitor side (its `inbound_text` is empty):
@@ -440,7 +463,7 @@ export function Exchange({
         <SendBubbles record={record} />
       ) : (
         <>
-          {operator ? null : <InboundBubble record={record} />}
+          {operator ? null : <InboundBubble record={record} line={line} />}
           {midTurn.map((sent) => (
             <MidTurnSend key={sent.message_id} record={sent} now={now} />
           ))}
