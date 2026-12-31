@@ -4,8 +4,9 @@
  * read-only stored reference (never converted, dropped, or blanked) when storage
  * is absent.
  */
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 
+import { FormErrorWordsContext } from '../schema-form/context';
 import { Field } from './field';
 import { XCircleIcon } from './icons';
 import { Textarea } from './inputs';
@@ -86,6 +87,7 @@ function PresentStorageSource({
   onModeChange,
   onStoredChange,
 }: PresentStorageSourceProps): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   return (
     <>
       <RadioGroup
@@ -122,7 +124,7 @@ function PresentStorageSource({
 
       {unresolvedId !== undefined ? (
         <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-          {resolveError ?? `The stored template "${unresolvedId}" is not available.`}
+          {resolveError ?? errorWords.template_unavailable({ id: unresolvedId })}
         </p>
       ) : null}
     </>

@@ -13,10 +13,11 @@ import { Field, type FieldControlProps, useFieldControl } from '../components/fi
 import { XCircleIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
-import { MaxUploadBytesContext } from './context';
+import { FormErrorWordsContext, MaxUploadBytesContext } from './context';
+import { errorSentence, type FormError, type MediaErrorSource } from './error-words';
 import type { MediaUpload } from './field-model';
 import { useFormReadyHold } from './form-readiness';
-import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
+import { decodedByteSize, effectiveMaxBytes } from './media';
 
 /**
  * Add the upload error this module owns to the enclosing `Field`'s wiring.
@@ -166,9 +167,10 @@ export function MediaField({
 }): ReactNode {
   const pasteId = useId();
   const uploadErrorId = useId();
+  const errorWords = useContext(FormErrorWordsContext);
   const defaultMax = useContext(MaxUploadBytesContext);
   const maxBytes = effectiveMaxBytes(media.maxBytes, defaultMax);
-  const [uploadError, setUploadError] = useState<string | undefined>(undefined);
+  const [uploadError, setUploadError] = useState<FormError | undefined>(undefined);
   const [attached, setAttached] = useState<AttachedMedia | undefined>(undefined);
 
   const newestRead = useNewestRead();
@@ -176,9 +178,7 @@ export function MediaField({
   const accept = (files: readonly File[]): void => {
     if (files.length > 1) {
       newestRead.drop();
-      setUploadError(
-        `This field takes one file, and ${String(files.length)} were dropped. Drop one.`,
-      );
+      setUploadError({ kind: 'one_file', count: files.length });
       return;
     }
     const [file] = files;
@@ -192,7 +192,15 @@ export function MediaField({
       },
       failed: (reason) => {
         // Reject loudly; keep any previously accepted value untouched.
-        setUploadError(reason instanceof Error ? reason.message : String(reason));
+        setUploadError(
+          reason instanceof MediaRefusal
+            ? reason.refusal
+            : {
+                kind: 'file_unreadable',
+                name: file.name,
+                reason: reason instanceof Error ? reason.message : String(reason),
+              },
+        );
       },
     });
   };
@@ -228,7 +236,7 @@ export function MediaField({
       {uploadError !== undefined ? (
         <span id={uploadErrorId} role="alert" className="tai-field-error">
           <XCircleIcon />
-          {uploadError}
+          {errorSentence(errorWords, uploadError)}
         </span>
       ) : null}
 
@@ -351,7 +359,7 @@ function MediaPasteInput({
   maxBytes: number;
   /** Set while an upload error stands, so the input points at it and reads invalid. */
   uploadErrorId: string | undefined;
-  onReject: (message: string) => void;
+  onReject: (refusal: FormError) => void;
   onAccept: (value: string) => void;
 }): ReactNode {
   return (
@@ -369,10 +377,10 @@ function MediaPasteInput({
           const next = event.target.value;
           const size = decodedByteSize(next);
           if (size > maxBytes) {
-            onReject(overCapMessage('The pasted value', size, maxBytes));
+            onReject({ kind: 'max_bytes', source: { from: 'paste' }, size, max: maxBytes });
             return;
           }
-          const mismatch = typeMismatch('The pasted value', namedDataUrlType(next), mediaType);
+          const mismatch = typeMismatch({ from: 'paste' }, namedDataUrlType(next), mediaType);
           if (mismatch !== undefined) {
             onReject(mismatch);
             return;
@@ -394,12 +402,12 @@ function namedDataUrlType(value: string): string {
 
 /** The refusal of a value whose type `declared` does not take, or `undefined` when it does. */
 function typeMismatch(
-  subject: string,
+  source: MediaErrorSource,
   type: string,
   declared: string | undefined,
-): string | undefined {
+): FormError | undefined {
   if (declared === undefined || matchesMediaType(type, declared)) return undefined;
-  return `${subject} is ${type}, which does not match the required ${declared}.`;
+  return { kind: 'media_type', source, type, accepted: declared };
 }
 
 /** Compare a MIME type against a `contentMediaType` pattern (`image/*` etc.), either part of it a wildcard. */
@@ -414,6 +422,14 @@ function matchesMediaType(fileType: string, pattern: string): boolean {
   return patSub === '*' || patSub === fileSub;
 }
 
+/** The rejection of a chosen file, with what is wrong with it. */
+class MediaRefusal extends Error {
+  constructor(readonly refusal: FormError) {
+    super(refusal.kind);
+    this.name = 'MediaRefusal';
+  }
+}
+
 /**
  * Validate a chosen file against the media contract and read it into the encoded
  * string the schema expects. Rejects an over-cap file or a MIME that does not
@@ -424,15 +440,16 @@ async function readMediaFile(
   media: MediaUpload,
   maxBytes: number,
 ): Promise<{ value: string; previewUrl: string }> {
+  const source: MediaErrorSource = { from: 'file', name: file.name };
   if (file.size > maxBytes) {
-    throw new Error(overCapMessage(`"${file.name}"`, file.size, maxBytes));
+    throw new MediaRefusal({ kind: 'max_bytes', source, size: file.size, max: maxBytes });
   }
-  const mismatch = typeMismatch(`"${file.name}"`, file.type, media.mediaType);
-  if (mismatch !== undefined) throw new Error(mismatch);
+  const mismatch = typeMismatch(source, file.type, media.mediaType);
+  if (mismatch !== undefined) throw new MediaRefusal(mismatch);
   const dataUrl = await readAsDataUrl(file);
   const comma = dataUrl.indexOf(',');
   if (comma < 0) {
-    throw new Error(`Could not read "${file.name}" as an encoded value.`);
+    throw new MediaRefusal({ kind: 'file_not_encoded', name: file.name });
   }
   const body = dataUrl.slice(comma + 1);
   return { value: media.encoding === 'data-url' ? dataUrl : body, previewUrl: dataUrl };
@@ -447,11 +464,14 @@ function readAsDataUrl(file: File): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new Error(`Failed to read "${file.name}" as a data URL.`));
+        reject(new MediaRefusal({ kind: 'file_not_encoded', name: file.name }));
       }
     };
     reader.onerror = () => {
-      reject(reader.error ?? new Error(`Failed to read "${file.name}".`));
+      reject(
+        reader.error ??
+          new MediaRefusal({ kind: 'file_unreadable', name: file.name, reason: undefined }),
+      );
     };
     reader.readAsDataURL(file);
   });

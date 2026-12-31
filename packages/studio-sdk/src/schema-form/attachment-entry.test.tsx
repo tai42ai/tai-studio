@@ -2,7 +2,6 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { ATTACHMENT_ENTRY_REFUSAL } from './attachment-entry';
 import { png, renderAttachmentForm } from './test-attachment-form';
 
 const REFUSAL = "Type an image's http or https link or its data: URI, or a stored file's id.";
@@ -95,7 +94,6 @@ describe('the typed attachment entry', () => {
     const input = entryInput();
     await user.type(input, `${text}{Enter}`);
 
-    expect(ATTACHMENT_ENTRY_REFUSAL).toBe(REFUSAL);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(REFUSAL);
     expect(alert).toHaveClass('tai-field-error');

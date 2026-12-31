@@ -20,13 +20,15 @@
  * typed.
  */
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { Field } from '../components/field';
 import { Textarea } from '../components/inputs';
 import { errorMessage } from '../errors';
-import { inexactNumberError } from '../exact-json';
+import { inexactNumbers } from '../exact-json';
 import { isRecord } from '../guards';
+import { FormErrorWordsContext } from './context';
+import { errorSentence, type FormError } from './error-words';
 import { useFormReadyHold } from './form-readiness';
 import { useNewestValue } from './newest-value';
 
@@ -44,15 +46,27 @@ function serialize(value: unknown): string {
  * nullable — matching `validateAgainstSchema`, so the inline check and the
  * pre-submit check agree.
  */
-function containerError(value: unknown, jsonType: JsonType, nullable: boolean): string | undefined {
-  if (value === null) return nullable ? undefined : 'Must not be null.';
+function containerError(
+  value: unknown,
+  jsonType: JsonType,
+  nullable: boolean,
+): FormError | undefined {
+  if (value === null) {
+    return nullable ? undefined : { kind: 'json_type', expected: 'not_null' };
+  }
   if (jsonType === 'object' && !isRecord(value)) {
-    return 'Must be a JSON object (e.g. {"key": "value"}).';
+    return { kind: 'json_type', expected: jsonType };
   }
   if (jsonType === 'array' && !Array.isArray(value)) {
-    return 'Must be a JSON array (e.g. [1, 2, 3]).';
+    return { kind: 'json_type', expected: jsonType };
   }
   return undefined;
+}
+
+/** The first number of a valid JSON text that cannot be held exactly, or `undefined`. */
+function numberError(text: string): FormError | undefined {
+  const [number] = inexactNumbers(text);
+  return number === undefined ? undefined : { kind: 'json_number', number };
 }
 
 /** The muted hint's leading noun, so the user knows what a valid buffer must be. */
@@ -79,9 +93,10 @@ export function JsonField({
   value: unknown;
   onChange: (value: unknown) => void;
 }): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   const newest = useNewestValue(value, onChange);
   const [buffer, setBuffer] = useState<string>(() => serialize(value));
-  const [parseError, setParseError] = useState<string | null>(null);
+  const [parseError, setParseError] = useState<FormError | null>(null);
   if (newest.foreign) {
     setBuffer(serialize(value));
     setParseError(null);
@@ -103,10 +118,10 @@ export function JsonField({
       parsed = JSON.parse(text);
     } catch (thrown) {
       // Invalid JSON: surface it, and DO NOT commit — the last valid value stands.
-      setParseError(`Invalid JSON: ${errorMessage(thrown)}`);
+      setParseError({ kind: 'json_syntax', reason: errorMessage(thrown) });
       return;
     }
-    const refused = containerError(parsed, jsonType, nullable) ?? inexactNumberError(text);
+    const refused = containerError(parsed, jsonType, nullable) ?? numberError(text);
     if (refused !== undefined) {
       setParseError(refused);
       return;
@@ -116,7 +131,11 @@ export function JsonField({
   };
 
   return (
-    <Field label={heading} description={description} error={parseError ?? error}>
+    <Field
+      label={heading}
+      description={description}
+      error={parseError === null ? error : errorSentence(errorWords, parseError)}
+    >
       <Textarea
         value={buffer}
         onChange={(event) => {

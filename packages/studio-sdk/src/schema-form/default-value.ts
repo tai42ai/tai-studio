@@ -17,6 +17,7 @@
  * empty value may still fail its own value check (see the sibling's docstring).
  */
 import { classifySchema } from './classify';
+import { FORM_ERROR_WORDS } from './error-words';
 import type { ClassifiedField, FieldModel } from './field-model';
 import { schemaNode } from './resolve';
 import type { JsonSchema } from './types';
@@ -103,9 +104,7 @@ const NO_FINITE_VALUE: unique symbol = Symbol('no finite value');
  */
 export class NoFiniteValueError extends Error {
   constructor() {
-    super(
-      'SchemaForm: the schema admits no finite value: its required properties refer back to their own definition with no null accepted on the way',
-    );
+    super(FORM_ERROR_WORDS.no_finite_value({}));
     this.name = 'NoFiniteValueError';
   }
 }

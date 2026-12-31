@@ -1,14 +1,15 @@
 /**
  * Ambient React contexts for the schema-form tree: the optional argument
  * completion provider, the default media-upload byte cap, the record-entry value
- * renderer, the expression-field door, and the object shapes being drawn above a
- * field. A field deep in the tree reads these
+ * renderer, the expression-field door, the sentences of its errors, and the object
+ * shapes being drawn above a field. A field deep in the tree reads these
  * here rather than every intermediate node drilling the prop.
  */
 import type { ComponentType, ReactNode } from 'react';
 import { createContext } from 'react';
 
 import type { TemplatedTextCatalog } from '../state-binding/types';
+import { FORM_ERROR_WORDS, type FormErrorWords } from './error-words';
 import { DEFAULT_MAX_UPLOAD_BYTES } from './media';
 import type { CompletionProvider } from './SchemaForm';
 import type { JsonSchema } from './types';
@@ -28,6 +29,9 @@ export const ExpandedShapesContext = createContext<ReadonlySet<object>>(new Set(
 // Ambient default upload cap for the whole form; a media field reads it here so
 // intermediate object/array nodes never drill the prop.
 export const MaxUploadBytesContext = createContext<number>(DEFAULT_MAX_UPLOAD_BYTES);
+
+/** The sentences the form's controls draw for what they refuse; outside a form, the package's own. */
+export const FormErrorWordsContext = createContext<FormErrorWords>(FORM_ERROR_WORDS);
 
 /** What a list its value holds with no item says, in place of the words of one not set. */
 export const EmptyListWordContext = createContext<string | undefined>(undefined);

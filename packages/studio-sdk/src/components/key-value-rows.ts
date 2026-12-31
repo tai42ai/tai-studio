@@ -67,28 +67,51 @@ export function keyValueRowsToObject(rows: readonly KeyValueRow[]): Record<strin
   return out;
 }
 
+/** Why a row is left out of the object. */
+export interface KeyValueRowFault {
+  /** The row's place, from 1. */
+  readonly position: number;
+  /** The name a later row has too; `undefined` where this row has no name. */
+  readonly repeated: string | undefined;
+}
+
 /**
- * Why the row at `index` is left out of the object, naming it by `noun` (what one row holds) and
- * its place, or `undefined` for a row that is in it and for a blank one, which holds nothing to
- * lose.
+ * Why the row at `index` is left out of the object, or `undefined` for a row that is in it and
+ * for a blank one, which holds nothing to lose.
  */
+export function keyValueRowFault(
+  rows: readonly KeyValueRow[],
+  index: number,
+): KeyValueRowFault | undefined {
+  const row = rows[index];
+  if (row === undefined) return undefined;
+  const key = rowName(row);
+  const left =
+    key === undefined
+      ? row.value.trim() !== ''
+      : rows.slice(index + 1).some((later) => rowName(later) === key);
+  return left ? { position: index + 1, repeated: key } : undefined;
+}
+
+/** The sentence for a row's `fault`, naming the row by `noun` (what one row holds) and its place. */
+export function keyValueRowFaultSentence(
+  { position, repeated }: KeyValueRowFault,
+  noun: string,
+): string {
+  const named = `${noun} ${String(position)}`;
+  return repeated === undefined
+    ? `${named} has no name, so it is not used. Name it or remove it.`
+    : `${named} is not used: a later one is also named "${repeated}". Rename or remove it.`;
+}
+
+/** The sentence saying why the row at `index` is left out, or `undefined` where it is not. */
 export function keyValueRowOmission(
   rows: readonly KeyValueRow[],
   index: number,
   noun: string,
 ): string | undefined {
-  const row = rows[index];
-  if (row === undefined) return undefined;
-  const key = rowName(row);
-  const named = `${noun} ${String(index + 1)}`;
-  if (key === undefined) {
-    return row.value.trim() === ''
-      ? undefined
-      : `${named} has no name, so it is not used. Name it or remove it.`;
-  }
-  return rows.slice(index + 1).some((later) => rowName(later) === key)
-    ? `${named} is not used: a later one is also named "${key}". Rename or remove it.`
-    : undefined;
+  const fault = keyValueRowFault(rows, index);
+  return fault === undefined ? undefined : keyValueRowFaultSentence(fault, noun);
 }
 
 /** Seed rows from a stored object, each value as the text that is read back as that value. */

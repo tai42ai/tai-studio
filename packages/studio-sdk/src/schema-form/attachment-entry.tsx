@@ -4,17 +4,16 @@
  * never submits the enclosing form. A URL the attachment does not take stays in the
  * input with the refusal under it until the text changes, and holds the form not ready.
  */
-import { type KeyboardEvent, type ReactNode, type Ref, useId, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type Ref, useContext, useId, useState } from 'react';
 
 import { XCircleIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { isInputMethodKey } from '../input-method';
+import { FormErrorWordsContext } from './context';
 import { useFormReadyHold } from './form-readiness';
 import { readTypedAttachment, type TypedAttachment } from './typed-attachment';
 
 export const ATTACHMENT_ENTRY_LABEL = 'Image URL or stored file';
-export const ATTACHMENT_ENTRY_REFUSAL =
-  "Type an image's http or https link or its data: URI, or a stored file's id.";
 
 const LINE_STYLE = { margin: 0 } as const;
 
@@ -24,6 +23,7 @@ export interface AttachmentEntryProps {
 }
 
 export function AttachmentEntry({ onAdd, ref }: AttachmentEntryProps): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   const inputId = useId();
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-err`;
@@ -78,7 +78,7 @@ export function AttachmentEntry({ onAdd, ref }: AttachmentEntryProps): ReactNode
       {refused ? (
         <p id={errorId} role="alert" className="tai-field-error" style={LINE_STYLE}>
           <XCircleIcon />
-          {ATTACHMENT_ENTRY_REFUSAL}
+          {errorWords.attachment({})}
         </p>
       ) : null}
     </div>

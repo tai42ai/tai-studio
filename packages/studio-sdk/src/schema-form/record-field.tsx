@@ -19,12 +19,13 @@ import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { classifySchema } from './classify';
-import { RecordEntryRendererContext } from './context';
+import { FormErrorWordsContext, RecordEntryRendererContext } from './context';
 import { defaultValueForSchema } from './default-value';
+import type { FormErrorWords } from './error-words';
 import { FieldGroup } from './field-group';
 import { FieldNode } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
-import { useMapRows } from './map-rows';
+import { type MapRows, useMapRows } from './map-rows';
 import { isNotSet, NotSetCheckbox } from './not-set';
 import { useSeedingAction } from './seeding-action';
 import type { JsonSchema, SchemaFormErrors } from './types';
@@ -60,6 +61,7 @@ export function RecordField({
   const mapRows = useMapRows(value, onChange);
   const { rows, blankRowIds, duplicateRowIds } = mapRows;
 
+  const errorWords = useContext(FormErrorWordsContext);
   const renderEntry = useContext(RecordEntryRendererContext);
 
   const valueChangeFor = useKeyedCallbacks<number, unknown>(
@@ -71,7 +73,9 @@ export function RecordField({
     const entry = add.seed(() => newEntryValue(values, root));
     if (entry.ok) mapRows.add(entry.value);
   };
-  const summary = keyFaultSummary(blankRowIds.size, duplicateRowIds.size);
+  const unsaved = { blank: blankRowIds.size, duplicate: duplicateRowIds.size };
+  const summary =
+    unsaved.blank + unsaved.duplicate > 0 ? errorWords.unsaved_keys(unsaved) : undefined;
 
   return (
     <FieldGroup
@@ -91,7 +95,7 @@ export function RecordField({
       ) : null}
       {rows.map((row, index) => {
         const position = index + 1;
-        const keyFault = rowKeyFault(row.id, blankRowIds, duplicateRowIds);
+        const keyFault = rowKeyFault(row.id, mapRows, errorWords);
         const entryPath = path === '' ? row.key : `${path}.${row.key}`;
         const defaultField = (
           <FieldNode
@@ -163,21 +167,12 @@ export function RecordField({
 /** The inline key error for one row, or `undefined` when its key is fine. */
 function rowKeyFault(
   id: number,
-  blankRowIds: ReadonlySet<number>,
-  duplicateRowIds: ReadonlySet<number>,
+  { blankRowIds, duplicateRowIds }: Pick<MapRows, 'blankRowIds' | 'duplicateRowIds'>,
+  errorWords: FormErrorWords,
 ): string | undefined {
-  if (blankRowIds.has(id)) return 'Key is required';
-  if (duplicateRowIds.has(id)) return 'Duplicate key';
+  if (blankRowIds.has(id)) return errorWords.blank_key({});
+  if (duplicateRowIds.has(id)) return errorWords.duplicate_key({});
   return undefined;
-}
-
-/** A one-line summary of the map's key faults, or `undefined` when there are none. */
-function keyFaultSummary(blankCount: number, duplicateCount: number): string | undefined {
-  const parts: string[] = [];
-  if (blankCount > 0) parts.push(`${String(blankCount)} entry with a blank key`);
-  if (duplicateCount > 0) parts.push(`${String(duplicateCount)} entry with a duplicate key`);
-  if (parts.length === 0) return undefined;
-  return `${parts.join(' and ')} (not saved until fixed)`;
 }
 
 function newEntryValue(schema: JsonSchema, root: JsonSchema): unknown {

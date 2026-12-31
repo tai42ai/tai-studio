@@ -10,18 +10,14 @@ import { type KeyValueRow, keyValueRowsToObject } from './key-value-rows';
 export type Mode = 'inline' | 'stored';
 
 /**
- * Why every named parameter is left out, or `undefined` while the field holds a source for them:
- * an unset field (a `null` value) holds no parameters either.
+ * Whether every named parameter is left out for want of a source: an unset field (a `null`
+ * value) holds no parameters either.
  */
-export function sourcelessOmission(
+export function parametersLackSource(
   value: TemplatedText | null,
-  mode: Mode,
   rows: readonly KeyValueRow[],
-): string | undefined {
-  if (value !== null || Object.keys(keyValueRowsToObject(rows)).length === 0) return undefined;
-  return mode === 'stored'
-    ? 'These parameters are left out: no template is picked for them. Pick one or remove them.'
-    : 'These parameters are left out: there is no inline text for them. Write it or remove them.';
+): boolean {
+  return value === null && Object.keys(keyValueRowsToObject(rows)).length > 0;
 }
 
 /** The initial mode: stored when the seed carries an `id`, inline otherwise. */
@@ -32,7 +28,7 @@ export function initialMode(value: TemplatedText | null): Mode {
 /**
  * The normalized value for a given source/mode and kwargs. The two sources are
  * mutually exclusive by construction (`content` XOR `id`); an empty source emits
- * `null`, its kwargs left out ({@link sourcelessOmission} says so), unless `required`,
+ * `null`, its kwargs left out ({@link parametersLackSource} says so), unless `required`,
  * in which case an empty source is emitted so the schema guard refuses the save.
  */
 export function templatedValueFrom(

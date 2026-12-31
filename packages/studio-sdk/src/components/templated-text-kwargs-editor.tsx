@@ -3,11 +3,12 @@
  * (`KwargsEditor`) for editable values, and the read-only listing
  * (`ReadOnlyKwargs`) shown beside a read-only stored id.
  */
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useContext, useId, useState } from 'react';
 
+import { FormErrorWordsContext } from '../schema-form/context';
 import { CloseIcon } from './icons';
 import { TextInput } from './inputs';
-import { KEY_VALUE_HINT, type KeyValueRow, keyValueRowOmission } from './key-value-rows';
+import { KEY_VALUE_HINT, type KeyValueRow, keyValueRowFault } from './key-value-rows';
 import { Button } from './primitives';
 
 /** The add/remove kwargs editor, revealed on demand and open when kwargs already exist. */
@@ -25,6 +26,7 @@ export function KwargsEditor({
   readonly disabled: boolean;
   readonly onChange: (rows: KeyValueRow[]) => void;
 }): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   const [open, setOpen] = useState(rows.length > 0);
   const groupLabel = `${label} render parameters`;
   const idPrefix = useId();
@@ -66,7 +68,8 @@ export function KwargsEditor({
         {KEY_VALUE_HINT}
       </p>
       {rows.map((row, index) => {
-        const omission = keyValueRowOmission(rows, index, 'Parameter');
+        const fault = keyValueRowFault(rows, index);
+        const omission = fault === undefined ? undefined : errorWords.parameter_unused(fault);
         const omissionId = `${idPrefix}-${String(index)}`;
         return (
           <div key={index}>

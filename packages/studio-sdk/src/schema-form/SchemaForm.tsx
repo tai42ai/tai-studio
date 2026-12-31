@@ -57,8 +57,10 @@ import {
   CompletionProviderContext,
   EmptyListWordContext,
   ExpressionFieldContext,
+  FormErrorWordsContext,
   MaxUploadBytesContext,
 } from './context';
+import { FORM_ERROR_WORDS, type FormErrorWords } from './error-words';
 import { FieldNode } from './field-node';
 import { DEFAULT_MAX_UPLOAD_BYTES } from './media';
 import { stackClass } from './styles';
@@ -119,6 +121,13 @@ export interface SchemaFormProps {
    * says nothing while it is not set: its "Not set" is marked.
    */
   readonly emptyListWord?: string;
+  /**
+   * Optional. The sentences of the errors the form's own controls find, for every kind of
+   * them; omitted, the package's own. A field's `invalid` sentence, where a control reads it,
+   * comes first. The sentences of `errors` are the ones they were made with: pass the same
+   * table to `checkFormAnswer` or `validateAgainstSchema`.
+   */
+  readonly errorWords?: FormErrorWords;
 }
 
 /**
@@ -136,6 +145,7 @@ export function SchemaForm({
   expressionField,
   fieldWording,
   emptyListWord,
+  errorWords = FORM_ERROR_WORDS,
 }: SchemaFormProps): ReactNode {
   // The prop overrides the ambient door for this form only; omitted, the
   // enclosing one flows through unchanged (providing `undefined` would BLIND the
@@ -146,20 +156,22 @@ export function SchemaForm({
       <MaxUploadBytesContext.Provider value={maxUploadBytes}>
         <ExpressionFieldContext.Provider value={expressionField ?? ambientExpressionField}>
           <EmptyListWordContext.Provider value={emptyListWord}>
-            <div dir="auto" className={stackClass} data-testid={idPrefix}>
-              <FieldNode
-                schema={schema}
-                root={schema}
-                value={value}
-                onChange={onChange}
-                path=""
-                label={undefined}
-                required
-                errors={errors}
-                idPrefix={idPrefix}
-                fieldWording={fieldWording}
-              />
-            </div>
+            <FormErrorWordsContext.Provider value={errorWords}>
+              <div dir="auto" className={stackClass} data-testid={idPrefix}>
+                <FieldNode
+                  schema={schema}
+                  root={schema}
+                  value={value}
+                  onChange={onChange}
+                  path=""
+                  label={undefined}
+                  required
+                  errors={errors}
+                  idPrefix={idPrefix}
+                  fieldWording={fieldWording}
+                />
+              </div>
+            </FormErrorWordsContext.Provider>
           </EmptyListWordContext.Provider>
         </ExpressionFieldContext.Provider>
       </MaxUploadBytesContext.Provider>

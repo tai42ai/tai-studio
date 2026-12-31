@@ -7,11 +7,18 @@
  */
 import { isRecord, ownValue } from '../guards';
 import { jsonEqual } from '../json-equal';
+import { brokenBound } from './bounds';
 import { classifySchema } from './classify';
+import {
+  errorSentence,
+  FORM_ERROR_WORDS,
+  type FormError,
+  type FormErrorWords,
+} from './error-words';
 import type { DateConstraints, FieldModel } from './field-model';
 import { applyFieldWording } from './field-wording';
-import { DATE_RE, formatError } from './formats';
-import { decodedByteSize, effectiveMaxBytes, overCapMessage } from './media';
+import { brokenFormat, DATE_RE } from './formats';
+import { decodedByteSize, effectiveMaxBytes } from './media';
 import { rangeStartOf, writtenDate } from './range-ends';
 import { resolveRef, scalarLabel } from './resolve';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
@@ -39,6 +46,11 @@ export interface ValidateOptions {
    */
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
   /**
+   * The sentences of the errors, for every kind of them; omitted, the package's own. A field's
+   * own sentence in `fieldWording` comes first where it covers the error.
+   */
+  readonly errorWords?: FormErrorWords;
+  /**
    * A value nothing is filled in counts as not given: a required one is missing, an
    * optional one is judged as it stands. A list of no item, and an object, held by a field
    * that offers "Not set" is given.
@@ -55,6 +67,8 @@ interface ValidateCtx {
    * path that names a built-in object member (`toString`, `__proto__`) is an ordinary key.
    */
   readonly errors: Record<string, string>;
+  /** The sentences the errors are told in. */
+  readonly errorWords: FormErrorWords;
   /** The host's default media byte cap (a field's own cap still overrides it). */
   readonly maxUploadBytes: number | undefined;
   /** Whether a value nothing is filled in counts as not given (see {@link ValidateOptions}). */
@@ -80,8 +94,8 @@ interface ValidateCtx {
  * Record a shape error at `path`: the value breaks a shape the schema declares. Inside
  * a root property, that field's `invalid` sentence may replace it.
  */
-function shapeError(ctx: ValidateCtx, path: string, message: string): void {
-  ctx.errors[path] = message;
+function shapeError(ctx: ValidateCtx, path: string, error: FormError): void {
+  ctx.errors[path] = errorSentence(ctx.errorWords, error);
   ctx.requiredFields.delete(path);
   if (ctx.field === undefined) ctx.shapeErrorFields.delete(path);
   else ctx.shapeErrorFields.set(path, ctx.field);
@@ -91,8 +105,8 @@ function shapeError(ctx: ValidateCtx, path: string, message: string): void {
  * Record an error at `path` that is not a shape the value breaks (a missing required
  * value, a schema constraint that cannot run): a field's words never replace it.
  */
-function keptError(ctx: ValidateCtx, path: string, message: string): void {
-  ctx.errors[path] = message;
+function keptError(ctx: ValidateCtx, path: string, error: FormError): void {
+  ctx.errors[path] = errorSentence(ctx.errorWords, error);
   ctx.shapeErrorFields.delete(path);
   ctx.requiredFields.delete(path);
 }
@@ -118,9 +132,9 @@ function validateJson(
   ctx: ValidateCtx,
 ): void {
   if (model.jsonType === 'object' && !isRecord(value)) {
-    shapeError(ctx, path, 'must be a JSON object');
+    shapeError(ctx, path, { kind: 'type', type: 'object', json: true });
   } else if (model.jsonType === 'array' && !Array.isArray(value)) {
-    shapeError(ctx, path, 'must be a JSON array');
+    shapeError(ctx, path, { kind: 'type', type: 'array', json: true });
   }
 }
 
@@ -131,7 +145,7 @@ function validateConst(
   ctx: ValidateCtx,
 ): void {
   if (!jsonEqual(value, model.value))
-    shapeError(ctx, path, `must equal ${scalarLabel(model.value)}`);
+    shapeError(ctx, path, { kind: 'const', value: scalarLabel(model.value) });
 }
 
 function validateEnum(
@@ -141,7 +155,7 @@ function validateEnum(
   ctx: ValidateCtx,
 ): void {
   const allowed = model.options.some((option) => jsonEqual(option.value, value));
-  if (!allowed) shapeError(ctx, path, 'must be one of the allowed values');
+  if (!allowed) shapeError(ctx, path, { kind: 'enum' });
 }
 
 function validateString(
@@ -151,7 +165,7 @@ function validateString(
   ctx: ValidateCtx,
 ): void {
   if (typeof value !== 'string') {
-    shapeError(ctx, path, 'must be a string');
+    shapeError(ctx, path, { kind: 'type', type: 'string', json: false });
     return;
   }
   // A media-annotated string carries a byte cap; enforce it on the value's
@@ -162,22 +176,22 @@ function validateString(
     const cap = effectiveMaxBytes(model.media.maxBytes, ctx.maxUploadBytes);
     const size = decodedByteSize(value);
     if (size > cap) {
-      shapeError(ctx, path, overCapMessage('The value', size, cap));
+      shapeError(ctx, path, { kind: 'max_bytes', source: { from: 'value' }, size, max: cap });
       return;
     }
   }
   if (model.format !== undefined) {
-    const message = formatError(model.format, value);
-    if (message !== undefined) {
-      shapeError(ctx, path, message);
+    const format = brokenFormat(model.format, value);
+    if (format !== undefined) {
+      shapeError(ctx, path, { kind: 'format', format });
       return;
     }
   }
   // Date bounds and unavailable days. Range span/ordering needs the sibling
   // start field, so it is enforced at the object level (see validateDateRanges).
   if (model.date !== undefined) {
-    const message = dateConstraintError(model.date, value);
-    if (message !== undefined) shapeError(ctx, path, message);
+    const error = dateConstraintError(model.date, value);
+    if (error !== undefined) shapeError(ctx, path, error);
   }
 }
 
@@ -191,14 +205,14 @@ function isUnavailableDay(unavailable: readonly string[], value: string): boolea
 }
 
 /** The inclusive bound/unavailable-day violation on a date value, or `undefined`. */
-function dateConstraintError(date: DateConstraints, value: string): string | undefined {
+function dateConstraintError(date: DateConstraints, value: string): FormError | undefined {
   // `YYYY-MM-DD` strings compare lexicographically in chronological order, so the bounds
   // are plain string comparisons. A value that is not a well-formed date is left to the
   // `format` check above; this runs only for a syntactically valid date.
   if (!DATE_RE.test(value)) return undefined;
-  if (date.min !== undefined && value < date.min) return `must be on or after ${date.min}`;
-  if (date.max !== undefined && value > date.max) return `must be on or before ${date.max}`;
-  if (isUnavailableDay(date.unavailable, value)) return 'is not an available date';
+  if (date.min !== undefined && value < date.min) return { kind: 'min_date', min: date.min };
+  if (date.max !== undefined && value > date.max) return { kind: 'max_date', max: date.max };
+  if (isUnavailableDay(date.unavailable, value)) return { kind: 'date_unavailable' };
   return undefined;
 }
 
@@ -209,21 +223,26 @@ function validateNumber(
   ctx: ValidateCtx,
 ): void {
   if (typeof value !== 'number' || Number.isNaN(value)) {
-    shapeError(ctx, path, model.integer ? 'must be an integer' : 'must be a number');
+    shapeError(ctx, path, {
+      kind: 'type',
+      type: model.integer ? 'integer' : 'number',
+      json: false,
+    });
     return;
   }
   if (!model.integer) return;
   if (!Number.isInteger(value)) {
-    shapeError(ctx, path, 'must be an integer');
+    shapeError(ctx, path, { kind: 'type', type: 'integer', json: false });
   } else if (!Number.isSafeInteger(value)) {
     // Past this range a typed integer may already be rounded to another one.
     const [min, max] = [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
-    shapeError(ctx, path, `must be between ${String(min)} and ${String(max)}`);
+    shapeError(ctx, path, { kind: 'integer_range', min, max });
   }
 }
 
 function validateBoolean(value: unknown, path: string, ctx: ValidateCtx): void {
-  if (typeof value !== 'boolean') shapeError(ctx, path, 'must be true or false');
+  if (typeof value !== 'boolean')
+    shapeError(ctx, path, { kind: 'type', type: 'boolean', json: false });
 }
 
 function validateArray(
@@ -233,12 +252,12 @@ function validateArray(
   ctx: ValidateCtx,
 ): void {
   if (!Array.isArray(value)) {
-    shapeError(ctx, path, 'must be an array');
+    shapeError(ctx, path, { kind: 'type', type: 'array', json: false });
     return;
   }
   value.forEach((item, index) => {
     const itemPath = `${path}[${String(index)}]`;
-    if (item === undefined) markRequired(itemPath, `Item ${String(index + 1)}`, ctx);
+    if (item === undefined) markRequired(itemPath, index + 1, ctx);
     else walk(model.items, item, itemPath, ctx);
   });
 }
@@ -278,7 +297,7 @@ function validateObject(
   ctx: ValidateCtx,
 ): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, 'must be an object');
+    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
     return;
   }
   const propMap = new Map(model.properties);
@@ -310,12 +329,12 @@ function validateObject(
 }
 
 /**
- * Record a missing required value at `path`. `ctx` is the missing child's own context,
- * so inside a root property the field's `required` sentence may replace the message
- * (never its `invalid` sentence).
+ * Record a missing required value at `path`: `name` is its property's name, or its place in its
+ * list from 1. `ctx` is the missing child's own context, so inside a root property the field's
+ * `required` sentence may replace the message (never its `invalid` sentence).
  */
-function markRequired(path: string, name: string, ctx: ValidateCtx): void {
-  keptError(ctx, path, `"${name}" is required`);
+function markRequired(path: string, name: string | number, ctx: ValidateCtx): void {
+  keptError(ctx, path, { kind: 'required', name });
   if (ctx.field !== undefined) ctx.requiredFields.set(path, ctx.field);
 }
 
@@ -375,8 +394,8 @@ function validateDateRanges(
     if (endDate === start.date && timeOrderError(model, value, path, ctx, start.name, name)) {
       continue;
     }
-    const message = dateRangeMessage(resolved, start.date, endDate);
-    if (message !== undefined) shapeError(childCtx(ctx, path, name), childPath, message);
+    const error = dateRangeError(resolved, start.date, endDate);
+    if (error !== undefined) shapeError(childCtx(ctx, path, name), childPath, error);
   }
 }
 
@@ -403,25 +422,23 @@ function timeOrderError(
   }
   const timePath = joinPath(path, endTimeName);
   if (ctx.errors[timePath] === undefined) {
-    shapeError(childCtx(ctx, path, endTimeName), timePath, 'must be on or after the start time');
+    shapeError(childCtx(ctx, path, endTimeName), timePath, { kind: 'range_order', by: 'time' });
   }
   return true;
 }
 
 /** The ordering/span violation on a range END field, or `undefined` when it holds. */
-function dateRangeMessage(
+function dateRangeError(
   resolved: JsonSchema,
   startValue: string,
   endValue: string,
-): string | undefined {
-  if (endValue < startValue) return 'must be on or after the start date';
+): FormError | undefined {
+  if (endValue < startValue) return { kind: 'range_order', by: 'date' };
   const days = inclusiveDayCount(startValue, endValue);
-  const minDays = typeof resolved.minDays === 'number' ? resolved.minDays : undefined;
-  const maxDays = typeof resolved.maxDays === 'number' ? resolved.maxDays : undefined;
-  if (minDays !== undefined && days < minDays)
-    return `must span at least ${String(minDays)} day(s)`;
-  if (maxDays !== undefined && days > maxDays) return `must span at most ${String(maxDays)} day(s)`;
-  return undefined;
+  const min = typeof resolved.minDays === 'number' ? resolved.minDays : undefined;
+  const max = typeof resolved.maxDays === 'number' ? resolved.maxDays : undefined;
+  const outside = (min !== undefined && days < min) || (max !== undefined && days > max);
+  return outside ? { kind: 'range_span', days, min, max } : undefined;
 }
 
 function validateMultiselect(
@@ -431,105 +448,24 @@ function validateMultiselect(
   ctx: ValidateCtx,
 ): void {
   if (!Array.isArray(value)) {
-    shapeError(ctx, path, 'must be an array');
+    shapeError(ctx, path, { kind: 'type', type: 'array', json: false });
     return;
   }
   const allowed = new Set(model.options.map((option) => option.value));
   for (const item of value) {
     if (!allowed.has(item)) {
-      shapeError(ctx, path, 'must be one of the allowed values');
+      shapeError(ctx, path, { kind: 'enum' });
       return;
     }
   }
 }
 
-/**
- * The JSON-Schema value/length/items bounds the client mirrors from the server:
- * `minLength`/`maxLength`/`pattern` on a string, `minimum`/`exclusiveMinimum`/`maximum` on a
- * number, `minItems`/`maxItems` on an array. Applied only when the kind check found no type
- * error. A `pattern` that cannot compile surfaces as a loud field error, never a silent
- * skip — the server validates every send's schema, so a well-formed form never hits it.
- */
+/** Record the bound the value breaks: a `pattern` that cannot compile is the schema's own fault. */
 function applyBounds(schema: JsonSchema, value: unknown, path: string, ctx: ValidateCtx): void {
-  if (typeof value === 'string') applyStringBounds(schema, value, path, ctx);
-  else if (typeof value === 'number') applyNumberBounds(schema, value, path, ctx);
-  else if (Array.isArray(value)) applyArrayBounds(schema, value, path, ctx);
-}
-
-/** `source` as a regular expression under `flags`, or `undefined` when they cannot read it. */
-function compiledPattern(source: string, flags: string): RegExp | undefined {
-  try {
-    return new RegExp(source, flags);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * A schema's `pattern` as a regular expression: read by code points, as JSON Schema says,
- * or, where that reading refuses it (a needless escape such as `\-`), by the looser one.
- * `undefined` when neither reads it.
- */
-function patternOf(source: string): RegExp | undefined {
-  return compiledPattern(source, 'u') ?? compiledPattern(source, '');
-}
-
-function applyStringBounds(
-  schema: JsonSchema,
-  value: string,
-  path: string,
-  ctx: ValidateCtx,
-): void {
-  const length = Array.from(value).length;
-  if (typeof schema.minLength === 'number' && length < schema.minLength) {
-    shapeError(ctx, path, `must be at least ${String(schema.minLength)} character(s)`);
-    return;
-  }
-  if (typeof schema.maxLength === 'number' && length > schema.maxLength) {
-    shapeError(ctx, path, `must be at most ${String(schema.maxLength)} character(s)`);
-    return;
-  }
-  if (typeof schema.pattern !== 'string' || schema.pattern === '') return;
-  const pattern = patternOf(schema.pattern);
-  if (pattern === undefined) {
-    keptError(ctx, path, 'has an invalid pattern constraint');
-    return;
-  }
-  if (!pattern.test(value)) shapeError(ctx, path, 'must match the required pattern');
-}
-
-function applyNumberBounds(
-  schema: JsonSchema,
-  value: number,
-  path: string,
-  ctx: ValidateCtx,
-): void {
-  if (typeof schema.minimum === 'number' && value < schema.minimum) {
-    shapeError(ctx, path, `must be at least ${String(schema.minimum)}`);
-    return;
-  }
-  if (typeof schema.exclusiveMinimum === 'number' && value <= schema.exclusiveMinimum) {
-    shapeError(ctx, path, `must be greater than ${String(schema.exclusiveMinimum)}`);
-    return;
-  }
-  if (typeof schema.maximum === 'number' && value > schema.maximum) {
-    shapeError(ctx, path, `must be at most ${String(schema.maximum)}`);
-  }
-}
-
-function applyArrayBounds(
-  schema: JsonSchema,
-  value: readonly unknown[],
-  path: string,
-  ctx: ValidateCtx,
-): void {
-  if (typeof schema.minItems === 'number' && value.length < schema.minItems) {
-    shapeError(ctx, path, `must have at least ${String(schema.minItems)} item(s)`);
-    return;
-  }
-  if (typeof schema.maxItems === 'number' && value.length > schema.maxItems) {
-    shapeError(ctx, path, `must have at most ${String(schema.maxItems)} item(s)`);
-  }
+  const error = brokenBound(schema, value);
+  if (error === undefined) return;
+  if (error.kind === 'invalid_pattern') keptError(ctx, path, error);
+  else shapeError(ctx, path, error);
 }
 
 function validateRecord(
@@ -539,7 +475,7 @@ function validateRecord(
   ctx: ValidateCtx,
 ): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, 'must be an object');
+    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
     return;
   }
   for (const [key, entryValue] of Object.entries(value)) {
@@ -553,7 +489,7 @@ function validateRecord(
  */
 function validateTemplatedText(value: unknown, path: string, ctx: ValidateCtx): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, 'must be an object');
+    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
     return;
   }
   const content = ownValue(value, 'content');
@@ -561,15 +497,16 @@ function validateTemplatedText(value: unknown, path: string, ctx: ValidateCtx): 
   const hasContent = typeof content === 'string';
   const hasId = typeof id === 'string';
   if (hasContent === hasId) {
-    shapeError(ctx, path, 'must set exactly one of inline content or a stored template id');
+    shapeError(ctx, path, { kind: 'templated_text', problem: 'not_one_source' });
     return;
   }
   if ((hasContent ? content : id) === '') {
-    shapeError(ctx, path, 'needs inline content or a stored template');
+    shapeError(ctx, path, { kind: 'templated_text', problem: 'empty_source' });
     return;
   }
   const kwargs = ownValue(value, 'kwargs');
-  if (kwargs !== undefined && !isRecord(kwargs)) shapeError(ctx, path, 'kwargs must be an object');
+  if (kwargs !== undefined && !isRecord(kwargs))
+    shapeError(ctx, path, { kind: 'templated_text', problem: 'parameters' });
 }
 
 function validateUnion(
@@ -581,7 +518,7 @@ function validateUnion(
   const index = shownVariantIndex(value, model, ctx.root);
   const variant = index === -1 ? undefined : model.variants[index];
   if (variant === undefined) {
-    shapeError(ctx, path, 'does not match any allowed variant');
+    shapeError(ctx, path, { kind: 'variant' });
     return;
   }
   walk(variant.schema, value, path, ctx);
@@ -591,7 +528,7 @@ function walk(schema: JsonSchema, value: unknown, path: string, ctx: ValidateCtx
   const classified = classifySchema(schema, ctx.root);
 
   if (value === null) {
-    if (!classified.nullable) shapeError(ctx, path, 'must not be null');
+    if (!classified.nullable) shapeError(ctx, path, { kind: 'null' });
     return;
   }
 
@@ -650,6 +587,7 @@ function dispatchKind(model: FieldModel, value: unknown, path: string, ctx: Vali
  * `options.fieldWording` puts a field's own `invalid` sentence in place of the
  * SDK's word for any shape error on that field, and its own `required` sentence in
  * place of the SDK's message for a missing required value at or inside that field.
+ * `options.errorWords` gives every other error its sentence, in place of the SDK's.
  * `options.emptyIsMissing` reads the value as a form's answer: a required field nothing is
  * filled in is missing.
  */
@@ -664,6 +602,7 @@ export function validateAgainstSchema(
   walk(schema, value, '', {
     root: schema,
     errors,
+    errorWords: options?.errorWords ?? FORM_ERROR_WORDS,
     maxUploadBytes: options?.maxUploadBytes,
     emptyIsMissing: options?.emptyIsMissing === true,
     field: undefined,
