@@ -19,6 +19,7 @@
  * Polling stops while the tab is in the background (TanStack's default), so a
  * parked Studio tab never holds the reader open.
  */
+import type { ConversationRouteView } from '@tai42/api-client';
 import { type ApiClient, Card, useApi, useComposedRefs } from '@tai42/studio-sdk';
 import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefCallback, useRef } from 'react';
@@ -87,6 +88,7 @@ export function Transcript({
   threadId,
   q,
   detailRef,
+  routes,
   line,
 }: {
   readonly route: string;
@@ -95,6 +97,8 @@ export function Transcript({
   readonly q: string | undefined;
   /** For this pane's heading, where the focus lands once the pane is opened. */
   readonly detailRef: RefCallback<HTMLElement>;
+  /** The page's route list, for the React action; undefined until read. */
+  readonly routes: readonly ConversationRouteView[] | undefined;
   /** The page's write line, which outlives this pane. */
   readonly line: WriteLineEnds;
 }): ReactNode {
@@ -170,6 +174,7 @@ export function Transcript({
           loadOlderRef={loadOlderRef}
           onLoadOlder={pager.onLoadMore}
           onRetryOlder={() => void query.fetchNextPage()}
+          routes={routes}
           line={line}
         />
         <TranscriptTailStatus

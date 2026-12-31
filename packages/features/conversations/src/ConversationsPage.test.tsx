@@ -105,7 +105,7 @@ describe('drill levels', () => {
     const client = fullClient();
     renderWithProviders(
       <ConversationsPage search={{ route: 'chat', thread: 'svc-chat/+15551234567' }} />,
-      { client },
+      { client, projection: fullProjection() },
     );
 
     expect(await screen.findByTestId('conversation-transcript')).toBeInTheDocument();
@@ -119,6 +119,9 @@ describe('drill levels', () => {
       expect.anything(),
     );
     expect(screen.getByTestId('conversation-threads-table')).toBeInTheDocument();
+    // The drill-in's one read of the route list reaches the visitor's message.
+    expect(await screen.findByRole('button', { name: 'React to message m1' })).toBeInTheDocument();
+    expect(client.listConversationRoutes).toHaveBeenCalledOnce();
   });
 });
 

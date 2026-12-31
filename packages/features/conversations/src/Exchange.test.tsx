@@ -7,10 +7,9 @@
 import { apiRoutes, type ConversationMessage, type ConversationRouteView } from '@tai42/api-client';
 import { useCapabilities } from '@tai42/studio-sdk';
 import { fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Exchange } from './Exchange';
-import { conversationRoutesKey } from './keys';
 import {
   fullProjection,
   makeMessage,
@@ -919,7 +918,7 @@ describe('Exchange — the React action', () => {
     return state.status === 'ready' ? <li>grant read</li> : null;
   }
 
-  /** Renders `record` with the page's write line, the route list and the grant read. */
+  /** Renders `record` with the page's write line, `routes` its route list, once the grant is read. */
   async function renderReact(
     record: ConversationMessage,
     {
@@ -930,18 +929,14 @@ describe('Exchange — the React action', () => {
       readonly projection?: ReturnType<typeof fullProjection>;
     } = {},
   ): Promise<void> {
-    const list = { items: routes, total: routes.length, unreadable: 0 };
     renderWithProviders(
       <>
-        <Exchange record={record} line={LINE} />
+        <Exchange record={record} routes={routes} line={LINE} />
         <GrantRead />
       </>,
       {
-        client: { listConversationRoutes: vi.fn().mockResolvedValue(list) },
+        client: {},
         projection,
-        seed: (queryClient) => {
-          queryClient.setQueryData(conversationRoutesKey, list);
-        },
       },
     );
     await screen.findByText('grant read');

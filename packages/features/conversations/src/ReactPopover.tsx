@@ -8,7 +8,12 @@
  * A refusal shows under the field while the popover is open and on the page's line once it is
  * gone. A reaction sent leaves no mark in the transcript: the platform records none.
  */
-import { apiRoutes, type ConversationMessage, isChannelRoute } from '@tai42/api-client';
+import {
+  apiRoutes,
+  type ConversationMessage,
+  type ConversationRouteView,
+  isChannelRoute,
+} from '@tai42/api-client';
 import {
   Button,
   Field,
@@ -17,16 +22,17 @@ import {
   useApi,
   useCanWrite,
   useOpenDialog,
-  useRegisterRefreshableRead,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
 
-import { conversationRoutesQuery } from './routes-query';
 import { failedOnPage, type WriteLineEnds } from './write-line';
 
-const REACT = { kind: 'react' } as const;
+/** One opening of the popover: each is an object of its own, which its request's ending names. */
+interface ReactDialog {
+  readonly kind: 'react';
+}
 
 const triggerStyle: CSSProperties = {
   alignSelf: 'flex-start',
@@ -94,31 +100,32 @@ function ReactForm({
 
 export function ReactPopover({
   record,
+  routes,
   line,
 }: {
   readonly record: ConversationMessage;
+  /** The page's route list, undefined until read. */
+  readonly routes: readonly ConversationRouteView[] | undefined;
   /** The page's write line, which outlives the popover. */
   readonly line: WriteLineEnds;
 }): ReactNode {
-  const api = useApi();
-  const routes = useQuery(conversationRoutesQuery(api));
-  useRegisterRefreshableRead(routes);
   const canReact = useCanWrite(
     apiRoutes.post_api_conversations_route_name_messages_message_id_reaction.path,
   );
-  const dialogs = useOpenDialog<typeof REACT>();
+  const dialogs = useOpenDialog<ReactDialog>();
+  const { dialog } = dialogs;
 
-  const row = routes.data?.items.find((item) => item.route_name === record.route_name);
+  const row = routes?.find((item) => item.route_name === record.route_name);
   if (!canReact || row === undefined || !isChannelRoute(row)) return null;
 
   const label = `React to message ${record.message_id}`;
   return (
     <Popover
       label={label}
-      open={dialogs.dialog !== null}
+      open={dialog !== null}
       onOpenChange={(open) => {
-        if (open) dialogs.open(REACT);
-        else dialogs.close(REACT);
+        if (open) dialogs.open({ kind: 'react' });
+        else if (dialog !== null) dialogs.close(dialog);
       }}
       trigger={
         <button type="button" className="tai-link-button" aria-label={label} style={triggerStyle}>
@@ -126,23 +133,25 @@ export function ReactPopover({
         </button>
       }
     >
-      <ReactForm
-        key={dialogs.key}
-        record={record}
-        label={label}
-        line={line}
-        onSent={() => {
-          dialogs.close(REACT);
-        }}
-        onFailed={dialogs.failureOfDialogAct(
-          REACT,
-          failedOnPage(line, (error: unknown) => ({
-            scope: 'react to message',
-            about: `react to message ${record.message_id}`,
-            error,
-          })),
-        )}
-      />
+      {dialog === null ? null : (
+        <ReactForm
+          key={dialogs.key}
+          record={record}
+          label={label}
+          line={line}
+          onSent={() => {
+            dialogs.close(dialog);
+          }}
+          onFailed={dialogs.failureOfDialogAct(
+            dialog,
+            failedOnPage(line, (error: unknown) => ({
+              scope: 'react to message',
+              about: `react to message ${record.message_id}`,
+              error,
+            })),
+          )}
+        />
+      )}
     </Popover>
   );
 }

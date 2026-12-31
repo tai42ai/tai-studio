@@ -7,7 +7,7 @@
 import type { ConversationMessage } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
 import { type ComponentProps, createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   fullProjection,
@@ -41,17 +41,14 @@ function renderBody(
           loadOlderRef={createRef<HTMLButtonElement>()}
           onLoadOlder={() => undefined}
           onRetryOlder={() => undefined}
+          routes={[makeRoute()]}
           line={ends.line}
           {...scan}
         />
       )}
     </PageWriteEnds>,
     {
-      client: {
-        listConversationRoutes: vi
-          .fn()
-          .mockResolvedValue({ items: [makeRoute()], total: 1, unreadable: 0 }),
-      },
+      client: {},
       projection: fullProjection(),
     },
   );

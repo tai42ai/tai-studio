@@ -23,12 +23,7 @@ type Reacted = Awaited<ReturnType<ApiClient['reactToConversationMessage']>>;
 const NAME = 'React to message m1';
 
 function clientOf(react: ApiClient['reactToConversationMessage']) {
-  return {
-    listConversationRoutes: vi
-      .fn()
-      .mockResolvedValue({ items: [makeRoute()], total: 1, unreadable: 0 }),
-    reactToConversationMessage: react,
-  };
+  return { reactToConversationMessage: react };
 }
 
 function stubLine() {
@@ -42,10 +37,13 @@ function stubLine() {
 /** The popover open over `react`, its ends told to `line`. */
 async function openPopover(react: ApiClient['reactToConversationMessage'], line = stubLine()) {
   const user = userEvent.setup();
-  const view = renderWithProviders(<ReactPopover record={makeMessage()} line={line} />, {
-    client: clientOf(react),
-    projection: fullProjection(),
-  });
+  const view = renderWithProviders(
+    <ReactPopover record={makeMessage()} routes={[makeRoute()]} line={line} />,
+    {
+      client: clientOf(react),
+      projection: fullProjection(),
+    },
+  );
   const trigger = await screen.findByRole('button', { name: NAME });
   await user.click(trigger);
   const popover = within(screen.getByRole('dialog', { name: NAME }));
@@ -71,10 +69,13 @@ describe('ReactPopover', () => {
 
   it('opens from the keyboard', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<ReactPopover record={makeMessage()} line={stubLine()} />, {
-      client: clientOf(vi.fn()),
-      projection: fullProjection(),
-    });
+    renderWithProviders(
+      <ReactPopover record={makeMessage()} routes={[makeRoute()]} line={stubLine()} />,
+      {
+        client: clientOf(vi.fn()),
+        projection: fullProjection(),
+      },
+    );
     await screen.findByRole('button', { name: NAME });
     await user.tab();
     expect(screen.getByRole('button', { name: NAME })).toHaveFocus();
@@ -179,6 +180,41 @@ describe('ReactPopover', () => {
     });
   });
 
+  /** A request sent and left by Escape, and the popover opened again with text in its field. */
+  async function reopenedOver(reply: Promise<Reacted>) {
+    const opened = await openPopover(() => reply);
+    const { user, field, trigger } = opened;
+    await user.type(field, '👍{Enter}');
+    await user.keyboard('{Escape}');
+    await user.click(trigger);
+    await user.type(screen.getByRole('textbox', { name: 'Emoji' }), 'thumbs');
+    return opened;
+  }
+
+  it("gives a refusal of an earlier opening's request to the page's line, the one opened since left open", async () => {
+    const reply = deferred<Reacted>();
+    const { line } = await reopenedOver(reply.promise);
+    reply.reject(new ApiError('the channel takes no reactions', 501));
+    await waitFor(() => {
+      expect(line.failed).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ seat: null, about: 'react to message m1' }),
+      );
+    });
+    expect(screen.getByRole('textbox', { name: 'Emoji' })).toHaveValue('thumbs');
+    expect(screen.queryByText('the channel takes no reactions')).toBeNull();
+  });
+
+  it("leaves the popover opened since open on a 200 of an earlier opening's request", async () => {
+    const reply = deferred<Reacted>();
+    const { queryClient, line } = await reopenedOver(reply.promise);
+    reply.resolve({ reacted: true });
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+    });
+    expect(screen.getByRole('textbox', { name: 'Emoji' })).toHaveValue('thumbs');
+    expect(line.failed).not.toHaveBeenCalled();
+  });
+
   it("reads on the page's line as the message it failed on, until the next reaction starts", async () => {
     const user = userEvent.setup();
     const first = deferred<Reacted>();
@@ -188,7 +224,7 @@ describe('ReactPopover', () => {
       .mockResolvedValue({ reacted: true });
     renderWithProviders(
       <PageWriteEnds route="chat" thread="t">
-        {(ends) => <ReactPopover record={makeMessage()} line={ends.line} />}
+        {(ends) => <ReactPopover record={makeMessage()} routes={[makeRoute()]} line={ends.line} />}
       </PageWriteEnds>,
       { client: clientOf(react), projection: fullProjection() },
     );

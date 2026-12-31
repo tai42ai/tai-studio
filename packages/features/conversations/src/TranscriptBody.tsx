@@ -7,7 +7,7 @@
  * exchange when the turn is on the page, in the order it was sent; otherwise it is
  * an exchange of its own.
  */
-import type { ConversationMessage } from '@tai42/api-client';
+import type { ConversationMessage, ConversationRouteView } from '@tai42/api-client';
 import { Button, EmptyState, errorMessage, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode, RefObject } from 'react';
 
@@ -60,6 +60,7 @@ export function TranscriptBody({
   loadOlderRef,
   onLoadOlder,
   onRetryOlder,
+  routes,
   line,
 }: {
   readonly isPending: boolean;
@@ -79,6 +80,8 @@ export function TranscriptBody({
   readonly loadOlderRef: RefObject<HTMLButtonElement | null>;
   readonly onLoadOlder: () => void;
   readonly onRetryOlder: () => void;
+  /** The page's route list, for the React action of each exchange; undefined until read. */
+  readonly routes: readonly ConversationRouteView[] | undefined;
   /** The page's write line, for the React action of each exchange. */
   readonly line: WriteLineEnds;
 }): ReactNode {
@@ -140,6 +143,7 @@ export function TranscriptBody({
               record={record}
               midTurn={midTurn}
               now={now}
+              routes={routes}
               line={line}
             />
           ))}

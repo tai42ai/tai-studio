@@ -22,7 +22,7 @@
  * exchange takes the error rule down its leading edge on top of the danger chip,
  * so the failure is visible without relying on the chip's colour alone.
  */
-import type { ConversationMessage } from '@tai42/api-client';
+import type { ConversationMessage, ConversationRouteView } from '@tai42/api-client';
 import { Badge, CodeBlock, Markdown } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
@@ -286,9 +286,11 @@ function EventBubble({ event }: { readonly event: InboundEvent }): ReactNode {
  */
 function VisitorBubble({
   record,
+  routes,
   line,
 }: {
   readonly record: ConversationMessage;
+  readonly routes: readonly ConversationRouteView[] | undefined;
   readonly line: WriteLineEnds | undefined;
 }): ReactNode {
   return (
@@ -299,7 +301,7 @@ function VisitorBubble({
         <MediaAttachments items={record.inbound_attachments} />
       ) : null}
       {line !== undefined && record.inbound_kind === 'message' ? (
-        <ReactPopover record={record} line={line} />
+        <ReactPopover record={record} routes={routes} line={line} />
       ) : null}
     </Bubble>
   );
@@ -308,13 +310,15 @@ function VisitorBubble({
 /** What started the turn: an event, or the visitor's message. */
 function InboundBubble({
   record,
+  routes,
   line,
 }: {
   readonly record: ConversationMessage;
+  readonly routes: readonly ConversationRouteView[] | undefined;
   readonly line: WriteLineEnds | undefined;
 }): ReactNode {
   return record.inbound_event === null ? (
-    <VisitorBubble record={record} line={line} />
+    <VisitorBubble record={record} routes={routes} line={line} />
   ) : (
     <EventBubble event={record.inbound_event} />
   );
@@ -437,6 +441,7 @@ export function Exchange({
   record,
   now,
   midTurn = [],
+  routes,
   line,
 }: {
   readonly record: ConversationMessage;
@@ -444,6 +449,8 @@ export function Exchange({
   readonly now?: number;
   /** The sends made during this turn, drawn between what started it and the answer. */
   readonly midTurn?: readonly ConversationMessage[];
+  /** The page's route list, for the React action; undefined until read. */
+  readonly routes?: readonly ConversationRouteView[];
   /** The page's write line; a host that gives it draws the React action on its visitor bubbles. */
   readonly line?: WriteLineEnds;
 }): ReactNode {
@@ -463,7 +470,7 @@ export function Exchange({
         <SendBubbles record={record} />
       ) : (
         <>
-          {operator ? null : <InboundBubble record={record} line={line} />}
+          {operator ? null : <InboundBubble record={record} routes={routes} line={line} />}
           {midTurn.map((sent) => (
             <MidTurnSend key={sent.message_id} record={sent} now={now} />
           ))}

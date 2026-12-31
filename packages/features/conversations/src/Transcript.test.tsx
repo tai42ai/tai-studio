@@ -34,17 +34,13 @@ function renderTranscript(readConversationTranscript: unknown, q?: string) {
           threadId="svc-chat/+15551234567"
           q={q}
           detailRef={() => undefined}
+          routes={[makeRoute()]}
           line={ends.line}
         />
       )}
     </PageWriteEnds>,
     {
-      client: {
-        readConversationTranscript,
-        listConversationRoutes: vi
-          .fn()
-          .mockResolvedValue({ items: [makeRoute()], total: 1, unreadable: 0 }),
-      } as never,
+      client: { readConversationTranscript } as never,
     },
   );
 }
