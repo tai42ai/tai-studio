@@ -18,6 +18,9 @@
  *   and a send whose outcome is unknown, both open delivery details showing, via forced
  *   transcript records the demo backend never produces. Captured as the whole transcript card,
  *   which runs past the viewport.
+ * - conversation-message-react — a visitor message with its React action pressed: the popover open
+ *   at the message's foot, its Emoji field empty and Send disabled, via a forced one-turn
+ *   transcript on a channel route.
  * - conversation-bulk-reset-{select,confirm,result} — the thread list's bulk reset over a forced
  *   route and its three threads: every row ticked through the header checkbox with the "Reset
  *   selected (3)" action, the confirm dialog naming the count, and the per-item result (two
@@ -93,13 +96,16 @@ async function fillWebDoor(page, dialog) {
 // The inbound-attachments transcript is FORCED through a route override: the live demo
 // backend mints no byte-backed inbound attachments, so the transcript record, its thread
 // and its served-media bitmap are all stubbed to render the attachment states
-// deterministically. The record is stamped `ATTACHMENT_MINUTES_AGO` before the capture, so
-// its relative time label reads the same on every run.
+// deterministically. The record is stamped `minutesAgo` before the capture, so its relative
+// time label reads the same on every run.
 const ATTACHMENT_TRANSCRIPT_ROUTE = 'assistant-line';
 
 const ATTACHMENT_TRANSCRIPT_THREAD = 'assistant-line-demo';
 
 const ATTACHMENT_TRANSCRIPT_ADDRESS = '+10000000000';
+
+/** The page's deep link to the forced transcript. */
+const FORCED_TRANSCRIPT_PATH = `/conversations?route=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_ROUTE)}&thread=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_THREAD)}`;
 
 const ATTACHMENT_IMAGE_URL = `/api/interactions/media/${'b'.repeat(43)}`;
 
@@ -124,9 +130,8 @@ const ATTACHMENT_TRANSCRIPT_RECORD = {
   answer: 'Thanks — received.',
   successor_id: null,
   delivery_status: 'delivered',
+  minutesAgo: 8,
 };
-
-const ATTACHMENT_MINUTES_AGO = 8;
 
 // The sends transcript is FORCED on the same stubbed thread: the demo backend runs no channel
 // that records platform sends, so the turn, the send made during it, the sends made outside any
@@ -272,9 +277,27 @@ const REPLY_TO_TRANSCRIPT_RECORDS = [
   },
 ];
 
-/** The sends transcript stamped against `nowSeconds`, oldest first. */
-function sendsTranscriptRecords(nowSeconds) {
-  return SENDS_TRANSCRIPT_RECORDS.map(({ minutesAgo, ...record }) => {
+// The react transcript is FORCED on the same stubbed thread: one answered turn, whose visitor
+// message carries the action. The record is stamped `minutesAgo` before the capture.
+const REACT_TRANSCRIPT_RECORD = {
+  ...SENDS_RECORD_BASE,
+  message_id: 'm-501',
+  origin: 'client',
+  inbound_text: 'the new report looks great, thank you',
+  answer_status: 'answered',
+  answer: 'Glad it helps. The next one is ready on Monday.',
+  successor_id: null,
+  delivery_status: 'delivered',
+  minutesAgo: 6,
+};
+
+/** The accessible name the React action of that message and its popover share. */
+const REACT_ACTION = `React to message ${REACT_TRANSCRIPT_RECORD.message_id}`;
+
+/** `records` with each `minutesAgo` turned into the instants it stands for, against now. */
+function stampedRecords(records) {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  return records.map(({ minutesAgo, ...record }) => {
     const at = nowSeconds - minutesAgo * 60;
     const stamped = { ...record, created_at: at, updated_at: at };
     if (record.ask_reply) {
@@ -344,6 +367,42 @@ const STUB_CHANNEL_ROUTE = {
   locale: null,
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 };
+
+/** Serve the forced thread on the forced channel route with `records` (oldest first, each
+ * stamped by its `minutesAgo`) as its whole transcript. */
+async function stubForcedTranscript(page, records) {
+  const stamped = stampedRecords(records);
+  const newest = stamped[stamped.length - 1];
+  await stubGet(page, '/api/conversations', pageOf([STUB_CHANNEL_ROUTE]));
+  await stubGet(
+    page,
+    `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/threads`,
+    pageOf([
+      {
+        thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
+        client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
+        last_activity_at: newest.created_at,
+        message_count: stamped.length,
+        last_delivery_status: newest.delivery_status,
+      },
+    ]),
+  );
+  await stubGet(page, `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/thread/mode`, {
+    mode: 'agent',
+    source: 'route',
+    thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
+  });
+  // The transcript door reads newest first; the page reverses it to reading order.
+  await stubGet(
+    page,
+    `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/transcript`,
+    pageOf([...stamped].reverse(), {
+      order: 'desc',
+      person_id: null,
+      person_addresses: null,
+    }),
+  );
+}
 
 // The bulk-reset frames select over three threads on the forced channel route above: enough
 // for the header select-all, a multi-count action, and a result that mixes resets with one
@@ -711,38 +770,10 @@ export const AUTHED_FRAMES = [
     // backend mints none). The record is stamped relative to the capture, so the frame is
     // the same on every run.
     name: 'conversation-inbound-attachments',
-    path: `/conversations?route=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_ROUTE)}&thread=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_THREAD)}`,
+    path: FORCED_TRANSCRIPT_PATH,
     wait: '[data-testid="media-document"]',
     setup: async (page) => {
-      const at = Math.floor(Date.now() / 1000) - ATTACHMENT_MINUTES_AGO * 60;
-      await stubGet(page, '/api/conversations', pageOf([STUB_CHANNEL_ROUTE]));
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/threads`,
-        pageOf([
-          {
-            thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-            client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
-            last_activity_at: at,
-            message_count: 1,
-            last_delivery_status: 'delivered',
-          },
-        ]),
-      );
-      await stubGet(page, `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/thread/mode`, {
-        mode: 'agent',
-        source: 'route',
-        thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-      });
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/transcript`,
-        pageOf([{ ...ATTACHMENT_TRANSCRIPT_RECORD, created_at: at, updated_at: at }], {
-          order: 'desc',
-          person_id: null,
-          person_addresses: null,
-        }),
-      );
+      await stubForcedTranscript(page, [ATTACHMENT_TRANSCRIPT_RECORD]);
       await page.route(
         (url) => url.pathname.startsWith('/api/interactions/media/'),
         async (route) => {
@@ -764,44 +795,10 @@ export const AUTHED_FRAMES = [
     // transcript card, which runs past the viewport. The records are stamped relative to the
     // capture, so the frame is the same on every run.
     name: 'conversation-inbound-reply-to',
-    path: `/conversations?route=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_ROUTE)}&thread=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_THREAD)}`,
+    path: FORCED_TRANSCRIPT_PATH,
     wait: '[data-testid="exchange-quote"][data-status="not_found"]',
     setup: async (page) => {
-      const now = Math.floor(Date.now() / 1000);
-      const records = REPLY_TO_TRANSCRIPT_RECORDS.map(({ minutesAgo, ...record }) => {
-        const at = now - minutesAgo * 60;
-        return { ...record, created_at: at, updated_at: at };
-      });
-      const newest = records[records.length - 1];
-      await stubGet(page, '/api/conversations', pageOf([STUB_CHANNEL_ROUTE]));
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/threads`,
-        pageOf([
-          {
-            thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-            client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
-            last_activity_at: newest.created_at,
-            message_count: records.length,
-            last_delivery_status: newest.delivery_status,
-          },
-        ]),
-      );
-      await stubGet(page, `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/thread/mode`, {
-        mode: 'agent',
-        source: 'route',
-        thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-      });
-      // The transcript door reads newest first; the page reverses it to reading order.
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/transcript`,
-        pageOf([...records].reverse(), {
-          order: 'desc',
-          person_id: null,
-          person_addresses: null,
-        }),
-      );
+      await stubForcedTranscript(page, REPLY_TO_TRANSCRIPT_RECORDS);
     },
     frame: (page) =>
       page
@@ -816,40 +813,10 @@ export const AUTHED_FRAMES = [
     // viewport. The records are stamped relative to the capture, so the frame is the same on
     // every run.
     name: 'conversation-transcript-sends',
-    path: `/conversations?route=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_ROUTE)}&thread=${encodeURIComponent(ATTACHMENT_TRANSCRIPT_THREAD)}`,
+    path: FORCED_TRANSCRIPT_PATH,
     wait: '[data-testid="exchange-mid-turn-send"]',
     setup: async (page) => {
-      const records = sendsTranscriptRecords(Math.floor(Date.now() / 1000));
-      const newest = records[records.length - 1];
-      await stubGet(page, '/api/conversations', pageOf([STUB_CHANNEL_ROUTE]));
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/threads`,
-        pageOf([
-          {
-            thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-            client_address: ATTACHMENT_TRANSCRIPT_ADDRESS,
-            last_activity_at: newest.created_at,
-            message_count: records.length,
-            last_delivery_status: newest.delivery_status,
-          },
-        ]),
-      );
-      await stubGet(page, `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/thread/mode`, {
-        mode: 'agent',
-        source: 'route',
-        thread_id: ATTACHMENT_TRANSCRIPT_THREAD,
-      });
-      // The transcript door reads newest first; the page reverses it to reading order.
-      await stubGet(
-        page,
-        `/api/conversations/${ATTACHMENT_TRANSCRIPT_ROUTE}/transcript`,
-        pageOf([...records].reverse(), {
-          order: 'desc',
-          person_id: null,
-          person_addresses: null,
-        }),
-      );
+      await stubForcedTranscript(page, SENDS_TRANSCRIPT_RECORDS);
     },
     action: async (page) => {
       await openDeliveryDetail(page, 'Your weekly summary is ready.');
@@ -864,6 +831,29 @@ export const AUTHED_FRAMES = [
         .locator('.tai-card')
         .filter({ has: page.getByTestId('conversation-transcript') })
         .last(),
+  },
+  {
+    // A visitor message's React action and the popover it opens, on a one-turn transcript
+    // forced through route overrides. The popover is drawn outside the transcript card, so the
+    // shot is the viewport. Nothing is sent. The record is stamped relative to the capture, so
+    // the frame is the same on every run.
+    name: 'conversation-message-react',
+    path: FORCED_TRANSCRIPT_PATH,
+    wait: `role=button[name="${REACT_ACTION}"]`,
+    setup: async (page) => {
+      await stubForcedTranscript(page, [REACT_TRANSCRIPT_RECORD]);
+    },
+    action: async (page) => {
+      const react = page.getByRole('button', { name: REACT_ACTION });
+      await react.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await react.click();
+      await page
+        .getByRole('dialog', { name: REACT_ACTION })
+        .getByRole('textbox', { name: 'Emoji' })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      // Move the pointer off the action so it wears no hover style.
+      await page.mouse.move(0, 0);
+    },
   },
   {
     // The thread list's multi-select surface over the forced route's three threads: the header
