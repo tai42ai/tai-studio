@@ -39,19 +39,18 @@ onlyBuiltDependencies:
   - msw
 
 overrides:
-  # minimatch DoS and escape() advisories reach through 11.0.7, patched at 11.0.8;
-  # the 10.x line has no patched release. typescript-estree (^10.2.2) and
-  # @microsoft/api-extractor (10.2.3) ask for the 10.x line; both call only the
-  # minimatch() function, which 11.x keeps. Dev-only.
-  'minimatch@10': '>=11.0.8 <12'
+  # minimatch DoS and escape() advisories reach through 11.0.24, patched at 11.0.25;
+  # the 10.x line has no patched release. typescript-estree (^10.2.2) asks for it and
+  # calls only the minimatch() function, which 11.x keeps. Dev-only.
+  'minimatch@10': '>=11.0.25 <12'
   # cross-spawn Windows command- and argument-injection advisories in the 7.x line,
   # patched at 7.1.1. Dev-only, reached transitively through eslint (^7.0.6).
   'cross-spawn@7': '>=7.1.1 <8'
   # Pin both brace-expansion lines to their DoS-patched releases: 5.x (minimatch@11,
-  # via typescript-eslint and api-extractor) at >=5.0.12, the floor minimatch@11 asks
+  # via typescript-eslint and api-extractor) at >=5.1.6, the floor minimatch@11 asks
   # for, and 1.x (minimatch@3, via eslint-plugin-jsx-a11y, which cannot move to 5.x
   # without breaking its default-export minimatch import) at >=1.1.21. Dev-only.
-  'brace-expansion@5': '>=5.0.12 <6'
+  'brace-expansion@5': '>=5.1.6 <6'
   'brace-expansion@1': '>=1.1.21 <2'
   # postcss source-map path traversal, patched at 8.5.18.
   postcss: '>=8.5.18'
