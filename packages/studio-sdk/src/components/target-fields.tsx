@@ -3,13 +3,16 @@
  * draws: the "Target kind" select over the kinds the form offers and, under it, the picker
  * of the picked kind (the tools, the agents, or the caller's sessions), each with its line.
  * Presentational: the host owns each read and hands it in, and configures the tool picker
- * with the tool list it offers. A kind change clears the name, so the name is only ever one
+ * with the tool list it offers. A form whose record calls its tool target draws the retry
+ * choice under the tool picker. A kind change clears the name, so the name is only ever one
  * the picker chose for the kind on screen.
  */
+import type { RetryLevel } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
 import { type AgentListQuery, AgentPicker } from './agent-picker';
 import { Field } from './field';
+import { RetryField } from './retry-field';
 import { Select } from './select';
 import { type SessionListQuery, SessionPicker } from './session-picker';
 import { ToolPicker, type ToolPickerProps } from './tool-picker';
@@ -34,6 +37,8 @@ export const TARGET_NAME_REQUIRED: Readonly<Record<TargetKind, string>> = {
 export interface TargetChoice {
   target_kind?: TargetKind;
   target_name?: string;
+  /** A tool target's retry choice; absent is the default. */
+  retry?: RetryLevel;
 }
 
 /** The host's tool picker: everything but what the target's value and error decide. */
@@ -50,6 +55,8 @@ export interface TargetFieldsProps<T extends TargetChoice> {
   readonly kindError?: string | undefined;
   /** The picker's error: the form's own, or the server's refusal of the target. */
   readonly nameError?: string | undefined;
+  /** Whether the record calls its tool target, and so carries a retry choice. */
+  readonly offersRetry?: boolean | undefined;
   readonly tool: TargetToolPicker;
   readonly agents: AgentListQuery;
   /** The line under the Agent picker, if the form gives one. */
@@ -66,6 +73,7 @@ export function TargetFields<T extends TargetChoice>({
   description,
   kindError,
   nameError,
+  offersRetry = false,
   tool,
   agents,
   agentLine,
@@ -94,6 +102,14 @@ export function TargetFields<T extends TargetChoice>({
       </Field>
       {kind === 'tool' ? (
         <ToolPicker {...tool} value={name} onChange={setName} label="Tool" error={nameError} />
+      ) : null}
+      {kind === 'tool' && offersRetry ? (
+        <RetryField
+          value={value.retry}
+          onChange={(retry) => {
+            onChange({ ...value, retry });
+          }}
+        />
       ) : null}
       {kind === 'agent' ? (
         <AgentPicker

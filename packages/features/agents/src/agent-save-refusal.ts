@@ -41,6 +41,7 @@ const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentFiel
   skills: 'skills',
   tools: 'tools',
   sandbox_profile: 'sandboxProfile',
+  retry: null,
   keep_running: null,
   retention_seconds: 'retentionSeconds',
   kind_folders: 'kindFolders',

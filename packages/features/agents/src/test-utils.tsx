@@ -165,6 +165,7 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
     skills: [],
     kind_folders: [],
     tools: null,
+    retry: 'never_reached',
     sandbox_profile: null,
     keep_running: false,
     retention_seconds: null,

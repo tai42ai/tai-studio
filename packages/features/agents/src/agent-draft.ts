@@ -17,6 +17,7 @@ import type {
   AgentTemplate,
   AgentTemplateBody,
   AgentTemplateTools,
+  RetryLevel,
 } from '@tai42/api-client';
 
 export interface AgentPackages {
@@ -85,6 +86,8 @@ export interface AgentDraft {
   readonly tools: AgentTemplateTools;
   /** The deployment default this copy follows while its tools are unchanged; `null` where the copy pins its tools. */
   readonly defaultTools: AgentTemplateTools | null;
+  /** When a failed call of the agent's tools is made again; `undefined` for a new agent's default. */
+  readonly retry: RetryLevel | undefined;
   /** The sandbox profile's name; `null` for the deployment's default. */
   readonly sandboxProfile: string | null;
   readonly keepRunning: boolean;
@@ -107,6 +110,7 @@ export function newAgentDraft(defaults: AgentDefaults): AgentDraft {
     skills: [],
     tools: defaults.tools,
     defaultTools: defaults.tools,
+    retry: undefined,
     sandboxProfile: null,
     keepRunning: false,
     retentionSeconds: '',
@@ -130,6 +134,7 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
     skills: template.skills.map(draftSkill),
     tools: template.tools ?? defaults.tools,
     defaultTools: template.tools === null ? defaults.tools : null,
+    retry: template.retry,
     sandboxProfile: template.sandbox_profile,
     keepRunning: template.keep_running,
     retentionSeconds: template.retention_seconds === null ? '' : String(template.retention_seconds),
@@ -181,6 +186,7 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
       : typeof draft.tools === 'string'
         ? draft.tools
         : [...draft.tools],
+    ...(draft.retry !== undefined ? { retry: draft.retry } : {}),
     sandbox_profile: draft.sandboxProfile,
     keep_running: draft.keepRunning,
     retention_seconds: draft.retentionSeconds === '' ? null : Number(draft.retentionSeconds),

@@ -258,6 +258,7 @@ export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
         kindError={errors?.target}
         nameError={errors?.['target.target_name']}
         pickers={pickers}
+        offersRetry
         kinds={ROUTE_TARGET_KINDS}
       />
       <DoorFields value={value} onChange={onChange} errors={errors} pickers={pickers} />

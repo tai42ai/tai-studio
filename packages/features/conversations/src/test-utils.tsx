@@ -284,6 +284,7 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     transferred_by: null,
     target_kind: 'agent',
     target_name: 'assistant',
+    retry: 'never_reached',
     start_expr: null,
     reply_expr: null,
     cancel_expr: null,

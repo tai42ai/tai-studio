@@ -151,7 +151,7 @@ describe('buildScheduleBody', () => {
   const toolFire = (
     kwargs: Record<string, unknown> = {},
     contract: ScheduleDoorContract = NO_CONTRACT,
-  ): ScheduleFire => ({ kind: 'tool', kwargs, contract });
+  ): ScheduleFire => ({ kind: 'tool', kwargs, retry: undefined, contract });
   const base = {
     targetName: 'run_report',
     fire: toolFire({ a: 1 }),

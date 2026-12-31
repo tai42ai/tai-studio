@@ -305,6 +305,35 @@ describe('RouteFormDialog — create', () => {
     });
   });
 
+  it('sends the retry choice picked for a tool target', async () => {
+    const user = userEvent.setup({ delay: null });
+    const createOrReplaceConversationRoute = vi.fn().mockResolvedValue({
+      created: true,
+      route_name: 'events',
+      route: makeRoute(),
+      callback_secret: null,
+    });
+    renderDialog({ client: { createOrReplaceConversationRoute } });
+
+    await user.type(screen.getByRole('textbox', { name: 'Route name' }), 'events');
+    await pickTarget(user, 'Tool', 'lookup_record');
+    expect(screen.getByRole('radio', { name: 'Only if the tool was never reached' })).toBeChecked();
+    await user.click(
+      screen.getByRole('radio', { name: 'Also when it is not known whether the tool ran' }),
+    );
+    // A change in the form's other fields keeps the choice.
+    await user.type(screen.getByRole('textbox', { name: 'Start expression' }), '.message');
+    await pickChannelDoor(user, 'whatsapp', '+15550000000');
+    await pickKey(user);
+    await user.click(screen.getByRole('button', { name: 'Create route' }));
+
+    await waitFor(() => {
+      expect(createOrReplaceConversationRoute).toHaveBeenCalledWith(
+        expect.objectContaining({ target_kind: 'tool', retry: 'not_known' }),
+      );
+    });
+  });
+
   it('shows the typed programs again when the target is switched back to a tool', async () => {
     const user = userEvent.setup({ delay: null });
     renderDialog();

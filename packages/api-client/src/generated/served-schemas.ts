@@ -21,19 +21,22 @@ export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
 export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_code_own_conversation": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
-export const apiConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const retryLevel = z.enum(["never","never_reached","not_known","returned_failure"]);
+export type RetryLevel = z.infer<typeof retryLevel>;
+
+export const apiConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRoute = z.infer<typeof apiConversationRoute>;
 
-export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRouteCreate = z.infer<typeof apiConversationRouteCreate>;
 
-export const callbackSchema = z.object({ "carried_kwargs": z.record(z.string(), z.unknown()).default({}), "condition": templatedText.nullable().default(null), "expr": templatedText.nullable().default(null), "tool": z.string().default("") });
+export const callbackSchema = z.object({ "carried_kwargs": z.record(z.string(), z.unknown()).default({}), "condition": templatedText.nullable().default(null), "expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "tool": z.string().default("") });
 export type CallbackSchema = z.infer<typeof callbackSchema>;
 
-export const channelConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const channelConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRoute = z.infer<typeof channelConversationRoute>;
 
-export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteCreate = z.infer<typeof channelConversationRouteCreate>;
 
 export const channelTemplate = z.object({ "language": z.string(), "name": z.string(), "parameters": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
@@ -78,10 +81,10 @@ export type StateAttach = z.infer<typeof stateAttach>;
 export const stateBinding = z.object({ "states": z.array(stateAttach).min(1) }).strict();
 export type StateBinding = z.infer<typeof stateBinding>;
 
-export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
+export const hookParams = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "owner": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private") }).strict();
 export type HookParams = z.infer<typeof hookParams>;
 
-export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
+export const hookRegister = z.object({ "cancel_expr": templatedText.nullable().default(null), "condition": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "name": z.string().min(1), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "run_max_attempts": z.number().int().gte(1).nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": hookSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}), "topic": z.string().min(1) }).strict();
 export type HookRegister = z.infer<typeof hookRegister>;
 
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
@@ -105,7 +108,7 @@ export type RoleDefinition = z.infer<typeof roleDefinition>;
 export const stateSubject = z.object({ "key": z.string(), "kind": z.string(), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1) }).strict();
 export type StateSubject = z.infer<typeof stateSubject>;
 
-export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "runs_as": z.string().min(1).nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}) }).strict();
+export const scheduleCreate = z.object({ "cadence": z.discriminatedUnion("kind", [intervalCadence, crontabCadence]).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "extras_expr": templatedText.nullable().default(null), "input": sessionInput.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "runs_as": z.string().min(1).nullable().default(null), "schedule_name": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "state_binding": stateBinding.nullable().default(null), "subject": stateSubject.nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "tool_kwargs": z.record(z.string(), z.unknown()).default({}) }).strict();
 export type ScheduleCreate = z.infer<typeof scheduleCreate>;
 
 export const scheduleRowError = z.object({ "at_iso": z.string().nullable().default(null), "message": z.string() }).strict();
@@ -376,6 +379,17 @@ export const servedDocumentsJson = {
   },
   "CallbackSchema": {
     "$defs": {
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
+      },
       "TemplatedText": {
         "additionalProperties": false,
         "description": "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.",
@@ -465,6 +479,11 @@ export const servedDocumentsJson = {
           "returns": "an object — the follow-up tool's kwargs",
           "sample": {}
         }
+      },
+      "retry": {
+        "$ref": "#/$defs/RetryLevel",
+        "default": "never_reached",
+        "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
       },
       "tool": {
         "default": "",
@@ -869,6 +888,11 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "retry": {
+            "$ref": "#/$defs/RetryLevel",
+            "default": "never_reached",
+            "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
           },
           "route_name": {
             "pattern": "^[a-z0-9-]+$",
@@ -1486,6 +1510,11 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "retry": {
+            "$ref": "#/$defs/RetryLevel",
+            "default": "never_reached",
+            "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
+          },
           "route_name": {
             "pattern": "^[a-z0-9-]+$",
             "title": "Route Name",
@@ -1979,6 +2008,17 @@ export const servedDocumentsJson = {
         "title": "ReplyTexts",
         "type": "object"
       },
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
+      },
       "TemplatedText": {
         "additionalProperties": false,
         "description": "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.",
@@ -2370,6 +2410,11 @@ export const servedDocumentsJson = {
                 }
               ]
             }
+          },
+          "retry": {
+            "$ref": "#/$defs/RetryLevel",
+            "default": "never_reached",
+            "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
           },
           "route_name": {
             "pattern": "^[a-z0-9-]+$",
@@ -2909,6 +2954,11 @@ export const servedDocumentsJson = {
               ]
             }
           },
+          "retry": {
+            "$ref": "#/$defs/RetryLevel",
+            "default": "never_reached",
+            "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
+          },
           "route_name": {
             "pattern": "^[a-z0-9-]+$",
             "title": "Route Name",
@@ -3330,6 +3380,17 @@ export const servedDocumentsJson = {
         "title": "ReplyTexts",
         "type": "object"
       },
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
+      },
       "TemplatedText": {
         "additionalProperties": false,
         "description": "A renderable text: its source plus the parameters its render takes.\n\nEXACTLY ONE source is set — ``content`` (the text inline) or ``id`` (the id of a\nstored resource holding the text); neither and both are refused at construction.\n``kwargs`` are the render parameters for the TEXT and apply either way, so moving a\ntext from inline to stored (or back) leaves its parameters untouched.",
@@ -3510,6 +3571,17 @@ export const servedDocumentsJson = {
         ],
         "title": "HookSubject",
         "type": "object"
+      },
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
       },
       "SessionInput": {
         "additionalProperties": false,
@@ -4033,6 +4105,11 @@ export const servedDocumentsJson = {
           ]
         }
       },
+      "retry": {
+        "$ref": "#/$defs/RetryLevel",
+        "default": "never_reached",
+        "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
+      },
       "run_max_attempts": {
         "anyOf": [
           {
@@ -4270,6 +4347,17 @@ export const servedDocumentsJson = {
         ],
         "title": "HookSubject",
         "type": "object"
+      },
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
       },
       "SessionInput": {
         "additionalProperties": false,
@@ -4640,7 +4728,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.",
+    "description": "The client-facing register-a-hook request body: the fields a caller supplies.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, ``retry`` and the four :class:`ParkableDoorMixin` jqs\n(``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` / ``resume_expr`` act on the\nrun's parked interactions; ``extras_expr`` builds the started run's extras), each evaluated\nover the event payload with the run's parked interactions bound as ``$parked``. A ``session``\nor ``agent`` target takes ``input``, the input each fire delivers where no program builds\none, optional, and ``start_expr`` alone.\n\n``runs_as_fingerprint`` is server-derived at bind and deliberately absent\nhere; :class:`HookParams` is this shape plus that one stored field. A key it does not\ndeclare — an ownership field the platform writes among them — is refused.",
     "properties": {
       "cancel_expr": {
         "anyOf": [
@@ -4782,6 +4870,11 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "retry": {
+        "$ref": "#/$defs/RetryLevel",
+        "default": "never_reached",
+        "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
       },
       "run_max_attempts": {
         "anyOf": [
@@ -6244,6 +6337,17 @@ export const servedDocumentsJson = {
         "title": "IntervalCadence",
         "type": "object"
       },
+      "RetryLevel": {
+        "description": "After which failures a tool call is made once more, each level admitting what the ones before it admit.",
+        "enum": [
+          "never",
+          "never_reached",
+          "not_known",
+          "returned_failure"
+        ],
+        "title": "RetryLevel",
+        "type": "string"
+      },
       "SessionInput": {
         "additionalProperties": false,
         "description": "One input: its text and its attachments; the input seam refuses one that carries neither.",
@@ -6649,7 +6753,7 @@ export const servedDocumentsJson = {
       }
     },
     "additionalProperties": false,
-    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — and the four :class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's\nkwargs; ``cancel_expr`` / ``resume_expr`` act on the run's parked interactions; ``extras_expr``\nbuilds the started run's extras), each evaluated over the fired tool's arguments with the run's\nparked interactions bound as ``$parked``. A ``session`` or ``agent`` target takes ``input``, the\ninput each fire delivers, required, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments or input, the\nsubject, the binding, the expressions and the cadence.",
+    "description": "Create a schedule that fires its target on ``cadence``, or once now when no cadence is given.\n\n``target_kind`` and ``target_name`` name what each fire reaches: a ``tool`` gets a run, a\n``session`` (by its id) or an ``agent`` (by its template's name) gets an input.\n\nA ``tool`` target takes ``tool_kwargs``, the arguments each fire passes to the tool, the tool's\nalone and forwarded untouched — a tool whose OWN argument is named ``subject`` carries it here like\nany argument — ``retry``, the choice each fire's call is made at, and the four\n:class:`ParkableDoorMixin` jqs (``start_expr`` builds the fired tool's kwargs; ``cancel_expr`` /\n``resume_expr`` act on the run's parked interactions; ``extras_expr`` builds the started run's\nextras), each evaluated over the fired tool's arguments with the run's parked interactions bound as\n``$parked``. A ``session`` or ``agent`` target takes ``input``, the input each fire delivers,\nrequired, and ``start_expr`` alone.\n\n``subject`` is the OPTIONAL top-level door field naming the ``schedule``-door state context each\nfire re-establishes: the create door stamps it onto the job, and the fire keys its state writes and\nparks on it (it never reaches the base tool). ``state_binding`` is the OPTIONAL door-layer binding\nthe fire applies around the started tool alone (never the base tool's). ``schedule_name`` names a\nrecurring schedule; without it the door derives one from the target, its arguments or input, the\nsubject, the binding, the expressions and the cadence.",
     "properties": {
       "cadence": {
         "anyOf": [
@@ -6797,6 +6901,11 @@ export const servedDocumentsJson = {
             }
           ]
         }
+      },
+      "retry": {
+        "$ref": "#/$defs/RetryLevel",
+        "default": "never_reached",
+        "description": "Whether the call is made once more after a failure, by what is known of the failed call: `never`; `never_reached`, only where the tool was never reached; `not_known`, also where it is not known whether the tool ran; `returned_failure`, also where the tool returned a failure. Each admits the ones before it. A tool made again may act twice."
       },
       "runs_as": {
         "anyOf": [

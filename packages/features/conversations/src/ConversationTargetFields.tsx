@@ -26,6 +26,8 @@ export interface ConversationTargetFieldsProps<T extends TargetChoice> {
   readonly kindError: string | undefined;
   readonly nameError: string | undefined;
   readonly pickers: TargetPickers;
+  /** Whether the record calls its tool target, and so carries a retry choice. */
+  readonly offersRetry?: boolean;
   /** The target kinds the form offers, in their listed order. */
   readonly kinds: readonly TargetKind[];
 }
@@ -54,6 +56,7 @@ export function ConversationTargetFields<T extends TargetChoice>({
   kindError,
   nameError,
   pickers,
+  offersRetry = false,
   kinds,
 }: ConversationTargetFieldsProps<T>): ReactNode {
   // The opening failure is the tool field's description; a failed re-read is the host's line.
@@ -67,6 +70,7 @@ export function ConversationTargetFields<T extends TargetChoice>({
       description={description}
       kindError={kindError}
       nameError={nameError}
+      offersRetry={offersRetry}
       tool={{
         query: pickers.tools,
         unlistedLabel: TOOL_UNLISTED_LABEL,

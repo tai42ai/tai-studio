@@ -359,6 +359,16 @@ describe('ConfigFormDialog — target picked on create', () => {
     SUBMIT_FLOW_TIMEOUT_MS,
   );
 
+  it('offers no retry choice for a tool target: a config calls no tool', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {
+      client: bindingClient(),
+    });
+    await pickOption(user, 'Target kind', 'Tool');
+    expect(screen.getByRole('combobox', { name: 'Tool' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Try again if the tool fails' })).toBeNull();
+  });
+
   it('clears the chosen name when the target kind changes', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(<ConfigFormDialog onClose={vi.fn()} onFailed={vi.fn()} />, {

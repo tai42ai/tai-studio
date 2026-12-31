@@ -66,7 +66,11 @@ function identitySeed(initial?: HookParams): IdentitySeed {
   return {
     name: initial.name,
     topic: initial.topic,
-    target: { target_kind: initial.target_kind, target_name: initial.target_name },
+    target: {
+      target_kind: initial.target_kind,
+      target_name: initial.target_name,
+      retry: initial.retry,
+    },
     toolKwargs: serializeJsonObject(initial.tool_kwargs),
     input: serializeJsonObject(initial.input),
     maxAttempts: initial.run_max_attempts === null ? '' : String(initial.run_max_attempts),

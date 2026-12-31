@@ -228,6 +228,7 @@ export type {
   RefusedField,
   ReloadConfigResult,
   ResolvedSpanValue,
+  RetryLevel,
   RoleAuditEvent,
   RoleBody,
   RoleGrants,

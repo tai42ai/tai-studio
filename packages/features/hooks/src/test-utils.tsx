@@ -146,6 +146,7 @@ export function hook(overrides: Partial<HookParams> = {}): HookParams {
     tool_kwargs: {},
     input: null,
     run_max_attempts: null,
+    retry: 'never_reached',
     subject: null,
     condition: null,
     start_expr: null,

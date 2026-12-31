@@ -1,13 +1,19 @@
 /**
  * Assemble the register body from the form's raw field values. The body carries the target
- * kind's own members alone: a tool target its `tool_kwargs` and four door-contract jqs, an
- * agent or a session target its `input` (blank sends none) and start expression; what was
- * typed under another kind is not sent. Parses the kind's JSON field and validates the
- * optional subject; a bad value returns a field-scoped error rather than a thrown exception,
+ * kind's own members alone: a tool target its `tool_kwargs`, retry choice and four
+ * door-contract jqs, an agent or a session target its `input` (blank sends none) and start
+ * expression; what was typed under another kind is not sent. Parses the kind's JSON field and
+ * validates the optional subject; a bad value returns a field-scoped error rather than a thrown exception,
  * so the form can place the message under the offending control and fire no request. An
  * untouched subject is omitted; a partially-filled one is refused loudly.
  */
-import type { HookRegister, HookSubject, StateBinding, TemplatedText } from '@tai42/api-client';
+import type {
+  HookRegister,
+  HookSubject,
+  RetryLevel,
+  StateBinding,
+  TemplatedText,
+} from '@tai42/api-client';
 import { errorMessage, parseSessionInput, type TargetKind } from '@tai42/studio-sdk';
 
 import { parseJsonObject } from './jsonObjectField';
@@ -22,6 +28,8 @@ export interface HookFormValues {
   readonly executionKey: string | undefined;
   /** A tool target's arguments, as typed. */
   readonly toolKwargs: string;
+  /** A tool target's retry choice; `undefined` sends none. */
+  readonly retry: RetryLevel | undefined;
   /** An agent or a session target's input, as typed. */
   readonly input: string;
   /** The hook's own attempts, as typed; empty sends `null`. */
@@ -88,6 +96,7 @@ function fireMembers(values: HookFormValues): FireMembers {
       ok: true,
       members: {
         tool_kwargs: toolKwargs,
+        ...(values.retry !== undefined ? { retry: values.retry } : {}),
         start_expr: values.startExpr,
         cancel_expr: values.cancelExpr,
         resume_expr: values.resumeExpr,

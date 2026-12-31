@@ -5,7 +5,7 @@ import { COMPOSITION_ENTERS } from '@tai42/test-support';
 import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { AgentToolsSection } from './AgentToolsSection';
 import { renderWithProviders, stubClient } from './test-utils';
@@ -17,6 +17,8 @@ function Host() {
       tools={tools}
       onChange={setTools}
       followsDefault={false}
+      retry={undefined}
+      onRetryChange={vi.fn()}
       error={undefined}
       disabled={false}
     />

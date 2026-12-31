@@ -2,7 +2,13 @@
  * Pure model, validation, and submit-body assembly for the add-schedule form —
  * no React, so the branchy parts are unit-testable apart from the dialog.
  */
-import type { ScheduleCreate, SessionInput, StateBinding, TemplatedText } from '@tai42/api-client';
+import type {
+  RetryLevel,
+  ScheduleCreate,
+  SessionInput,
+  StateBinding,
+  TemplatedText,
+} from '@tai42/api-client';
 import {
   buildSubject,
   errorMessage,
@@ -139,13 +145,15 @@ export interface ScheduleDoorContract {
 export type ScheduleBody = ScheduleCreate;
 
 /**
- * What each fire carries, by the target's kind: a tool's arguments and its four door jqs, or
+ * What each fire carries, by the target's kind: a tool's arguments, its retry choice
+ * (`undefined` sends none) and its four door jqs, or
  * the input an agent or a session receives and the start expression building it.
  */
 export type ScheduleFire =
   | {
       readonly kind: 'tool';
       readonly kwargs: Record<string, unknown>;
+      readonly retry: RetryLevel | undefined;
       readonly contract: ScheduleDoorContract;
     }
   | {
@@ -180,10 +188,14 @@ function doorContractBody(contract: ScheduleDoorContract): Partial<ScheduleBody>
   };
 }
 
-/** The fire's wire fields: a tool's arguments and set door jqs, or an input and its start. */
+/** The fire's wire fields: a tool's arguments, retry choice and set door jqs, or an input and its start. */
 function fireBody(fire: ScheduleFire): Partial<ScheduleBody> {
   if (fire.kind === 'tool') {
-    return { tool_kwargs: { ...fire.kwargs }, ...doorContractBody(fire.contract) };
+    return {
+      tool_kwargs: { ...fire.kwargs },
+      ...(fire.retry !== undefined ? { retry: fire.retry } : {}),
+      ...doorContractBody(fire.contract),
+    };
   }
   return {
     input: fire.input,

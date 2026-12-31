@@ -81,7 +81,8 @@ export function useAddSchedule({
         setKwargsError(kwargs.message);
         return { ok: false };
       }
-      return { ok: true, fire: { kind, kwargs: kwargs.value, contract: request.contract } };
+      const { retry } = request.target;
+      return { ok: true, fire: { kind, kwargs: kwargs.value, retry, contract: request.contract } };
     }
     const input = parseSessionInput(request.input, { required: true });
     if (!input.ok) {

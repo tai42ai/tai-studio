@@ -1,9 +1,10 @@
 /**
  * `TargetFields`: the kinds a form offers, the picker and line of the kind picked, a kind
- * change clearing the name, and the name error under the picker on screen.
+ * change clearing the name, the retry choice of a form that offers it under the tool picker
+ * alone, and the name error under the picker on screen.
  */
 import type { AgentListing, SessionListing } from '@tai42/api-client';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +33,7 @@ function renderFields(
   value: TargetChoice,
   kinds: readonly TargetKind[] = ['tool', 'agent', 'session'],
   nameError?: string,
+  offersRetry?: boolean,
 ) {
   const onChange = vi.fn();
   renderWithNavigation(
@@ -40,6 +42,7 @@ function renderFields(
       onChange={onChange}
       kinds={kinds}
       nameError={nameError}
+      offersRetry={offersRetry}
       tool={{ query: stubQuery({ data: ['notify'] }), emptyNote: 'No tools.' }}
       agents={stubQuery({ data: AGENTS })}
       agentLine="The agent line."
@@ -90,6 +93,30 @@ describe('TargetFields', () => {
     await user.click(screen.getByRole('combobox', { name: 'Agent' }));
     await user.click(screen.getByRole('option', { name: 'assistant v4' }));
     expect(onChange).toHaveBeenCalledWith({ target_kind: 'agent', target_name: 'assistant' });
+  });
+
+  it('draws the retry choice for a tool target of a form that offers it, and reports the pick', async () => {
+    const value: TargetChoice = { target_kind: 'tool', target_name: 'notify', retry: 'not_known' };
+    const { onChange } = renderFields(value, undefined, undefined, true);
+    const retry = within(screen.getByRole('group', { name: 'Try again if the tool fails' }));
+    expect(retry.getByRole('radio', { checked: true })).toHaveAccessibleName(
+      'Also when it is not known whether the tool ran',
+    );
+    await userEvent.setup().click(retry.getByRole('radio', { name: 'Never' }));
+    expect(onChange).toHaveBeenCalledWith({ ...value, retry: 'never' });
+  });
+
+  it.each<TargetKind>(['agent', 'session'])(
+    'draws no retry choice for a target of kind %s',
+    (kind) => {
+      renderFields({ target_kind: kind, retry: 'never' }, undefined, undefined, true);
+      expect(screen.queryByRole('group', { name: 'Try again if the tool fails' })).toBeNull();
+    },
+  );
+
+  it('draws no retry choice in a form that offers none', () => {
+    renderFields({ target_kind: 'tool' });
+    expect(screen.queryByRole('group', { name: 'Try again if the tool fails' })).toBeNull();
   });
 
   it('shows the name error under the picker on screen', () => {

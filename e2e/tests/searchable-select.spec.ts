@@ -71,7 +71,9 @@ test.describe('', { tag: needs() }, () => {
     await search(page).press('ArrowDown');
     await search(page).press('Tab');
     await expect(search(page)).toBeHidden();
-    await expect(dialog.getByRole('combobox', { name: 'Door', exact: true })).toBeFocused();
+    await expect(
+      dialog.getByRole('radio', { name: 'Only if the tool was never reached' }),
+    ).toBeFocused();
     await expect(trigger).not.toContainText('tool_');
 
     await trigger.click();

@@ -43,6 +43,20 @@ describe('RadioGroup', () => {
     );
   });
 
+  it('draws every option as a card where any has a description, and none where none has', () => {
+    const { container, rerender } = render(
+      <RadioGroup options={[...OPTIONS, { value: 'c', label: 'Cherry', description: 'Red.' }]} />,
+    );
+    for (const name of ['Apple', 'Banana', 'Cherry']) {
+      expect(screen.getByRole('radio', { name }).closest('.tai-card')).not.toBeNull();
+    }
+    expect(screen.getByRole('radio', { name: 'Apple' })).not.toHaveAttribute('aria-describedby');
+    expect(container.querySelectorAll('.tai-field-hint')).toHaveLength(1);
+
+    rerender(<RadioGroup options={OPTIONS} />);
+    expect(container.querySelector('.tai-card')).toBeNull();
+  });
+
   it('a refused option takes no press, by pointer or by arrow key, and says why in its tooltip', async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();

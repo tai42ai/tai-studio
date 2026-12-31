@@ -38,6 +38,7 @@ import {
   type ConversationRouteView,
   doorChannel,
   isChannelRoute,
+  type RetryLevel,
   type TemplatedText,
 } from '@tai42/api-client';
 import { type JsonSchema, RUNS_AS_LABEL, runsAsDescription } from '@tai42/studio-sdk';
@@ -440,6 +441,8 @@ export interface RouteFormValue extends OwnSettingsValue {
   target?: {
     target_kind?: RouteTargetKind;
     target_name?: string;
+    // A tool target's retry choice, kept while another kind is picked.
+    retry?: RetryLevel;
     // The target's jq fields, each inline jq or a stored template; an unset field is absent.
     // Every kind carries the start and reply; the other three are a tool's. All five stay in
     // the value while another kind is picked, so picking the tool kind again shows them.
@@ -465,12 +468,13 @@ export function blankRouteValue(): RouteFormValue {
   return { initial_mode: 'agent' };
 }
 
-/** The target sub-value prefilled from a stored route: its kind/name plus each set door
- * jq as the route stores it (inline or a stored template, with its kwargs). */
+/** The target sub-value prefilled from a stored route: its kind/name, its retry choice and each
+ * set door jq as the route stores it (inline or a stored template, with its kwargs). */
 function routeTargetValue(route: ConversationRouteView): NonNullable<RouteFormValue['target']> {
   const target: NonNullable<RouteFormValue['target']> = {
     target_kind: route.target_kind,
     target_name: route.target_name,
+    retry: route.retry,
   };
   for (const key of DOOR_EXPR_KEYS) {
     const expr = route[key];
@@ -509,13 +513,14 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
 
 /** The target-kind/name fields plus the five door-contract jq expressions. An unset
  * expression rides the wire as `null`, as do the three parked-run programs of a target that
- * is no tool. */
+ * is no tool; a tool target's retry choice rides only once one is made. */
 function targetBodyFields(
   target: NonNullable<RouteFormValue['target']>,
 ): Pick<
   ConversationRouteCreate,
   | 'target_kind'
   | 'target_name'
+  | 'retry'
   | 'start_expr'
   | 'reply_expr'
   | 'cancel_expr'
@@ -529,6 +534,7 @@ function targetBodyFields(
   return {
     target_kind: target.target_kind ?? 'agent',
     target_name: target.target_name ?? '',
+    ...(target.target_kind === 'tool' && target.retry !== undefined ? { retry: target.retry } : {}),
     start_expr: target.start_expr ?? null,
     reply_expr: target.reply_expr ?? null,
     cancel_expr: parked.cancel_expr ?? null,

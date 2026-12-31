@@ -57,6 +57,7 @@ import { Ref } from 'react';
 import { RefCallback } from 'react';
 import { ReferenceHolder } from '@tai42/api-client';
 import { RefObject } from 'react';
+import { RetryLevel } from '@tai42/api-client';
 import { RunAnswer } from '@tai42/api-client';
 import { RunOutcome } from '@tai42/api-client';
 import { SandboxProfile } from '@tai42/api-client';
@@ -266,6 +267,7 @@ export function agentVersionsQuery(api: ApiClient, name: string): {
             }[];
             kind_settings: Record<string, unknown>;
             retention_seconds: number | null;
+            retry: "never" | "never_reached" | "not_known" | "returned_failure";
             sandbox_profile: string | null;
             skills: {
                 files: string[] | null;
@@ -3576,6 +3578,21 @@ export interface ResumableStreamDeps<Frame extends ResumableFrame> {
 }
 
 // @public (undocumented)
+export function RetryField(input: RetryFieldProps): ReactNode;
+
+// @public (undocumented)
+export interface RetryFieldProps {
+    // (undocumented)
+    readonly disabled?: boolean | undefined;
+    readonly label?: string | undefined;
+    // (undocumented)
+    readonly onChange: (next: RetryLevel) => void;
+    readonly value: RetryLevel | undefined;
+}
+
+export { RetryLevel }
+
+// @public (undocumented)
 export function RevealInput(input: RevealInputProps): JSX.Element;
 
 // @public (undocumented)
@@ -4936,6 +4953,7 @@ export const TARGET_NAME_REQUIRED: Readonly<Record<TargetKind, string>>;
 
 // @public
 export interface TargetChoice {
+    retry?: RetryLevel;
     // (undocumented)
     target_kind?: TargetKind;
     // (undocumented)
@@ -4965,6 +4983,7 @@ export interface TargetFieldsProps<T extends TargetChoice> {
     readonly kindError?: string | undefined;
     readonly kinds: readonly TargetKind[];
     readonly nameError?: string | undefined;
+    readonly offersRetry?: boolean | undefined;
     // (undocumented)
     readonly onChange: (next: T) => void;
     readonly sessionLine: string;

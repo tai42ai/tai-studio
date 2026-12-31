@@ -53,6 +53,7 @@ function version(number: number, isCurrent: boolean): AgentTemplateVersion {
       skills: [],
       kind_folders: [],
       tools: null,
+      retry: 'never_reached',
       sandbox_profile: null,
       keep_running: false,
       retention_seconds: null,
@@ -575,6 +576,36 @@ describe('the editor of an existing agent', () => {
       retention_seconds: 600,
       kind_settings: { model: 'large' },
     });
+  });
+
+  it('opens on the stored retry choice, keeps it through a save that leaves it, and saves the one picked', async () => {
+    const saveAgentVersion = vi.fn((name: string, _body: AgentTemplateBody) =>
+      Promise.resolve(template({ name, retry: 'never' })),
+    );
+    renderWithProviders(
+      <AgentsPage search={{ agent: 'writer' }} />,
+      stubClient({
+        getAgent: (name: string) => Promise.resolve(template({ name, retry: 'never' })),
+        saveAgentVersion,
+      }),
+      asOwner,
+    );
+    const user = userEvent.setup();
+    expect(await screen.findByRole('radio', { name: 'Never' })).toBeChecked();
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(1);
+    });
+    expect(saveAgentVersion.mock.calls[0]?.[1].retry).toBe('never');
+
+    await user.click(
+      await screen.findByRole('radio', { name: 'Also after the tool returned a failure' }),
+    );
+    await user.click(await enabledSave('Save as v3'));
+    await waitFor(() => {
+      expect(saveAgentVersion).toHaveBeenCalledTimes(2);
+    });
+    expect(saveAgentVersion.mock.calls[1]?.[1].retry).toBe('returned_failure');
   });
 
   it('opens on the stored retention, keeps it through a save that leaves it, and saves none once cleared', async () => {

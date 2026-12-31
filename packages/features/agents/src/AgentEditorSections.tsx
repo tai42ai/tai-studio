@@ -113,6 +113,10 @@ export function AgentEditorSections({
           change({ tools });
         }}
         followsDefault={keepsDefaultTools(draft)}
+        retry={draft.retry}
+        onRetryChange={(retry) => {
+          change({ retry });
+        }}
         error={fieldError(refusal, 'tools')}
         disabled={disabled}
       />

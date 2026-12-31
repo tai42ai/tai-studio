@@ -35,7 +35,7 @@ export interface RadioOption {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
-  /** What a `list` option is, under its label: the option is then a card. */
+  /** What a `list` option is, under its label: every option of the group is then a card. */
   readonly description?: ReactNode;
   /**
    * Why a `list` option cannot be picked: it takes no press, says why in a tooltip and as its
@@ -112,6 +112,8 @@ export function RadioGroup({
         ? 'tai-row'
         : 'tai-stack tai-stack-2';
 
+  const asCards = options.some((option) => option.description !== undefined);
+
   const group = (
     <RadixRadioGroup.Root
       className={rootClassName}
@@ -177,17 +179,18 @@ export function RadioGroup({
               <OptionLabel option={option} />
             </label>
           );
-          const row =
-            description === undefined ? (
-              choice
-            ) : (
-              <div key={option.value} className="tai-card">
-                {choice}
+          const row = asCards ? (
+            <div key={option.value} className="tai-card">
+              {choice}
+              {description === undefined ? null : (
                 <div id={descriptionId} className="tai-field-hint">
                   {description}
                 </div>
-              </div>
-            );
+              )}
+            </div>
+          ) : (
+            choice
+          );
           if (refusal === undefined) return row;
           return (
             <Fragment key={option.value}>
