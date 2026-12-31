@@ -4,7 +4,8 @@
  * without leaving the page.
  *
  * Radix owns the behaviour: Escape and a press outside close it, focus moves into the content
- * on open and returns to the trigger on close, and the content is mounted only while open.
+ * on open and returns to the trigger on close unless a press or a focus outside closed it, and
+ * the content is mounted only while open.
  */
 import * as RadixPopover from '@radix-ui/react-popover';
 import type { ReactElement, ReactNode } from 'react';

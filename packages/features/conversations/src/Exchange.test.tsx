@@ -4,7 +4,12 @@
  * message and an agent's answer both reach the screen as escaped text, never as
  * live markup.
  */
-import { apiRoutes, type ConversationMessage, type ConversationRouteView } from '@tai42/api-client';
+import {
+  API_ROUTE_DOOR,
+  apiRoutes,
+  type ConversationMessage,
+  type ConversationRouteView,
+} from '@tai42/api-client';
 import { useCapabilities } from '@tai42/studio-sdk';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -910,7 +915,7 @@ describe('Exchange — the React action', () => {
     started: () => undefined,
     failed: () => undefined,
   };
-  const API_ROUTE = makeRoute({ route_name: 'relay', door: 'api' });
+  const API_ROUTE = makeRoute({ route_name: 'relay', door: API_ROUTE_DOOR });
 
   /** Says once the caller's grant is read, so an action absent then is not one still to come. */
   function GrantRead() {
@@ -982,7 +987,7 @@ describe('Exchange — the React action', () => {
   });
 
   it.each([
-    ['a message of an api route', makeMessage({ route_name: 'relay', door: 'api' })],
+    ['a message of an api route', makeMessage({ route_name: 'relay', door: API_ROUTE_DOOR })],
     ['a message whose route the list does not hold', makeMessage({ route_name: 'gone' })],
     [
       'an event',
