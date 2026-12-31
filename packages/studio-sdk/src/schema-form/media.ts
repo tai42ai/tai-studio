@@ -10,8 +10,6 @@
  * boundary. The SERVER MUST independently validate the decoded size of any
  * uploaded content.
  */
-import { formatBytes } from '../format';
-
 /**
  * Default cap for a media-upload field when neither the schema's `contentMaxBytes`
  * nor the host's `maxUploadBytes` prop pins one. 10 MiB comfortably fits a typical
@@ -50,13 +48,4 @@ export function decodedByteSize(value: string): number {
   if (compact === '') return 0;
   const padding = compact.endsWith('==') ? 2 : compact.endsWith('=') ? 1 : 0;
   return Math.floor((compact.length * 3) / 4) - padding;
-}
-
-/**
- * The loud, user-visible over-cap message, identical across the picker, the paste
- * fallback, and validation. `subject` names the rejected input (e.g. a quoted
- * filename, or `"The pasted value"`).
- */
-export function overCapMessage(subject: string, actualBytes: number, maxBytes: number): string {
-  return `${subject} is ${formatBytes(actualBytes)}, over the ${formatBytes(maxBytes)} limit.`;
 }

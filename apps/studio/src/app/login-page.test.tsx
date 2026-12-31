@@ -2,7 +2,8 @@
  * The credential screen's own design-system contract, as opposed to the metadata
  * behaviour `login-renderer.test.tsx` covers: a button method renders as an
  * anchor styled like a secondary `Button`, and that anchor is a CONTROL, so its
- * only boundary may not be the decorative border token.
+ * only boundary may not be the decorative border token. The anchor leaves the page, so it
+ * also carries the page's return.
  */
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -64,5 +65,27 @@ describe('login page — control boundaries', () => {
     // own token gate guarantees — rather than a bespoke inline boundary here.
     const sso = screen.getByRole('link', { name: /Continue with SSO/ });
     expect(sso.className).toContain('tai-btn-secondary');
+  });
+});
+
+describe('login page — the return of a button method', () => {
+  it("carries the page's return on the link that leaves the page", async () => {
+    server.use(buttonMethod());
+    renderStudio({ initialPath: '/login?redirect=%2Fauthorize%3Frequest%3Dreq-1' });
+
+    expect(await screen.findByRole('link', { name: /Continue with SSO/ })).toHaveAttribute(
+      'href',
+      '/api/login/sso/start?redirect=%2Fauthorize%3Frequest%3Dreq-1',
+    );
+  });
+
+  it('carries the root for a return that leaves the Studio', async () => {
+    server.use(buttonMethod());
+    renderStudio({ initialPath: '/login?redirect=https%3A%2F%2Fevil.example' });
+
+    expect(await screen.findByRole('link', { name: /Continue with SSO/ })).toHaveAttribute(
+      'href',
+      '/api/login/sso/start?redirect=%2F',
+    );
   });
 });

@@ -1866,6 +1866,9 @@ export type FoldersChanged = () => Promise<void>;
 export function foldersForView(folders: readonly Folder[], rows: readonly Pick<ToolMetaRecord, 'tool_name' | 'folder_id'>[], population: ReadonlySet<string>): Folder[];
 
 // @public
+export const FORM_ERROR_WORDS: FormErrorWords;
+
+// @public
 export interface FormAnswerCheck {
     // (undocumented)
     readonly answer: unknown;
@@ -1932,6 +1935,141 @@ export interface FormDialogProps extends DialogFormProps {
     // (undocumented)
     readonly title: string;
 }
+
+// @public
+export type FormErrorKind = keyof FormErrorValues;
+
+// @public
+export interface FormErrorValues {
+    readonly attachment: object;
+    readonly blank_key: object;
+    readonly const: {
+        readonly value: string;
+    };
+    // (undocumented)
+    readonly date_unavailable: object;
+    readonly duplicate_key: object;
+    readonly enum: object;
+    readonly exclusive_minimum: {
+        readonly min: number;
+    };
+    readonly file_not_encoded: {
+        readonly name: string;
+    };
+    readonly file_unreadable: {
+        readonly name: string;
+        readonly reason: string | undefined;
+    };
+    readonly format: {
+        readonly format: 'email' | 'uri' | 'uuid' | 'date' | 'time' | 'date-time';
+    };
+    readonly integer_range: {
+        readonly min: number;
+        readonly max: number;
+    };
+    readonly invalid_pattern: object;
+    readonly json_number: {
+        readonly number: string;
+    };
+    readonly json_syntax: {
+        readonly reason: string;
+    };
+    readonly json_type: {
+        readonly expected: 'object' | 'array' | 'not_null';
+    };
+    readonly max_bytes: {
+        readonly source: MediaErrorSource;
+        readonly size: number;
+        readonly max: number;
+    };
+    readonly max_date: {
+        readonly max: string;
+    };
+    // (undocumented)
+    readonly max_items: {
+        readonly max: number;
+    };
+    // (undocumented)
+    readonly max_length: {
+        readonly max: number;
+    };
+    // (undocumented)
+    readonly maximum: {
+        readonly max: number;
+    };
+    readonly media_type: {
+        readonly source: MediaErrorSource;
+        readonly type: string;
+        readonly accepted: string;
+    };
+    readonly min_date: {
+        readonly min: string;
+    };
+    // (undocumented)
+    readonly min_items: {
+        readonly min: number;
+    };
+    // (undocumented)
+    readonly min_length: {
+        readonly min: number;
+    };
+    // (undocumented)
+    readonly minimum: {
+        readonly min: number;
+    };
+    readonly no_finite_value: object;
+    readonly null: object;
+    readonly one_file: {
+        readonly count: number;
+    };
+    readonly parameter_unused: KeyValueRowFault;
+    readonly parameters_unused: {
+        readonly source: 'inline' | 'stored';
+    };
+    readonly pattern: object;
+    readonly range_order: {
+        readonly by: 'date' | 'time';
+    };
+    readonly range_span: {
+        readonly broken: 'min' | 'max';
+        readonly days: number;
+        readonly min: number | undefined;
+        readonly max: number | undefined;
+    };
+    readonly required: {
+        readonly name: string | number;
+    };
+    readonly suggestions_failed: {
+        readonly reason: string;
+    };
+    readonly template_unavailable: {
+        readonly id: string;
+    };
+    readonly templated_text: {
+        readonly problem: 'not_one_source' | 'empty_source' | 'parameters';
+    };
+    readonly type: {
+        readonly type: 'string' | 'integer' | 'number' | 'boolean' | 'array' | 'object';
+        readonly json: boolean;
+    };
+    readonly unfinished: {
+        readonly input: 'date' | 'time' | 'datetime-local' | 'number';
+    };
+    readonly unsaved_keys: {
+        readonly blank: number;
+        readonly duplicate: number;
+    };
+    readonly upload_failed: {
+        readonly name: string;
+        readonly reason: string;
+    };
+    readonly variant: object;
+}
+
+// @public
+export type FormErrorWords = {
+    readonly [K in FormErrorKind]: (values: FormErrorValues[K]) => string;
+};
 
 // @public
 export type FormInputMode = 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url';
@@ -2394,6 +2532,12 @@ export interface KeyValueRow {
 }
 
 // @public
+export interface KeyValueRowFault {
+    readonly position: number;
+    readonly repeated: string | undefined;
+}
+
+// @public
 export function keyValueRowOmission(rows: readonly KeyValueRow[], index: number, noun: string): string | undefined;
 
 // @public
@@ -2566,6 +2710,14 @@ export interface MediaDocumentProps {
 }
 
 // @public
+export type MediaErrorSource = {
+    readonly from: 'value' | 'paste';
+} | {
+    readonly from: 'file';
+    readonly name: string;
+};
+
+// @public
 function MediaImage_2(input: MediaImageProps): ReactNode;
 export { MediaImage_2 as MediaImage }
 
@@ -2720,7 +2872,7 @@ export const MyThingsIcon: IconComponent;
 export const myThingsKey: readonly ["my-things"];
 
 // @public
-export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconComponent>>;
+export const NAV_ICONS: Readonly<Record<PageToken, IconComponent>>;
 
 // @public (undocumented)
 export interface NavEntryContribution {
@@ -3041,7 +3193,7 @@ export interface PageProps<T extends RouteToken> {
 }
 
 // @public
-export type PageToken = Exclude<RouteToken, 'login'>;
+export type PageToken = Exclude<RouteToken, 'login' | 'authorize'>;
 
 // @public
 export function parseAdapter(jq: string): MappingRow[] | null;
@@ -3203,6 +3355,22 @@ export type PluginSearch = Record<string, unknown>;
 
 // @public
 export const PlusIcon: IconComponent;
+
+// @public (undocumented)
+export function Popover(input: PopoverProps): ReactNode;
+
+// @public (undocumented)
+export interface PopoverProps {
+    readonly align?: 'start' | 'center' | 'end';
+    // (undocumented)
+    readonly children?: ReactNode;
+    readonly label: string;
+    // (undocumented)
+    readonly onOpenChange: (open: boolean) => void;
+    // (undocumented)
+    readonly open: boolean;
+    readonly trigger: ReactElement;
+}
 
 // @public
 export const preservedManifestKey: readonly ["manifest", "preserved"];
@@ -3702,6 +3870,10 @@ export interface RouteSearchByToken {
         q?: string;
     };
     // (undocumented)
+    authorize: {
+        request?: string;
+    };
+    // (undocumented)
     connectors: {
         connector?: string;
         connect?: 1;
@@ -3965,6 +4137,7 @@ export interface SchemaFormProps {
     readonly emptyListWord?: string;
     // (undocumented)
     readonly errors?: SchemaFormErrors;
+    readonly errorWords?: FormErrorWords;
     readonly expressionField?: ExpressionFieldComponent;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     // (undocumented)
@@ -5700,6 +5873,7 @@ export function validateAgainstSchema(schema: JsonSchema, value: unknown, option
 // @public
 export interface ValidateOptions {
     readonly emptyIsMissing?: boolean;
+    readonly errorWords?: FormErrorWords;
     readonly fieldWording?: Readonly<Record<string, FieldWords>>;
     readonly maxUploadBytes?: number;
 }

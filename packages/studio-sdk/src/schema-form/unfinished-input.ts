@@ -4,21 +4,22 @@
  * not ready meanwhile, and the field says what is missing.
  */
 import type { FocusEvent, KeyboardEvent, RefCallback, SyntheticEvent } from 'react';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 
+import { FormErrorWordsContext } from './context';
+import type { FormErrorValues } from './error-words';
 import { useFormReadyHold } from './form-readiness';
 import type { FieldWords } from './types';
 
-/** What a control holding only a part of its value is told, by its input type. */
-const UNFINISHED = {
-  date: 'Enter a date',
-  time: 'Enter a time',
-  'datetime-local': 'Enter a date and a time',
-  number: 'Enter a number',
-} as const;
-
 /** The input types whose control can hold a part of a value. */
-type PartialInputType = keyof typeof UNFINISHED;
+type PartialInputType = FormErrorValues['unfinished']['input'];
+
+const PARTIAL_INPUT_TYPES: Record<PartialInputType, true> = {
+  date: true,
+  time: true,
+  'datetime-local': true,
+  number: true,
+};
 
 export interface UnfinishedInput {
   /** The field's own error, else the one it was given. */
@@ -36,7 +37,7 @@ export interface UnfinishedInput {
 }
 
 function isPartialInputType(type: string): type is PartialInputType {
-  return Object.hasOwn(UNFINISHED, type);
+  return Object.hasOwn(PARTIAL_INPUT_TYPES, type);
 }
 
 /**
@@ -51,6 +52,7 @@ export function useUnfinishedInput(
   words: FieldWords | undefined,
   error: string | undefined,
 ): UnfinishedInput {
+  const errorWords = useContext(FormErrorWordsContext);
   const [state, setState] = useState<'whole' | 'unfinished' | 'told'>('whole');
   const box = useRef<HTMLInputElement>(null);
   const ref = useCallback((input: HTMLInputElement | null) => {
@@ -81,7 +83,9 @@ export function useUnfinishedInput(
   };
   return {
     error:
-      state === 'told' && isPartialInputType(type) ? (words?.invalid ?? UNFINISHED[type]) : error,
+      state === 'told' && isPartialInputType(type)
+        ? (words?.invalid ?? errorWords.unfinished({ input: type }))
+        : error,
     unfinished: state !== 'whole',
     watch: {
       ref,

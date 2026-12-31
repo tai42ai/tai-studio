@@ -5,7 +5,7 @@
  * An upload in flight or failed holds the form not ready. One that may be left unset offers
  * "Not set" first, apart from the empty list.
  */
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   AttachmentChip,
@@ -15,6 +15,7 @@ import {
 } from '../components/attachment-picker';
 import { AttachmentEntry } from './attachment-entry';
 import { attachedIds, attachmentList, settleUploads, shownUploads } from './attachments-value';
+import { FormErrorWordsContext } from './context';
 import { FieldGroup } from './field-group';
 import { useFormReadyHold } from './form-readiness';
 import { useNewestValue } from './newest-value';
@@ -75,6 +76,7 @@ export function AttachmentsField({
   value,
   onChange,
 }: AttachmentsFieldProps): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   const [uploads, setUploads] = useState<readonly AttachmentItem[]>([]);
   const uploadsRef = useRef(uploads);
   // Uploads settle after the render that started them, so a change reads the newest value.
@@ -84,6 +86,11 @@ export function AttachmentsField({
 
   const shown = shownUploads(uploads, value);
   useFormReadyHold(attachmentsReady(shown));
+  const worded = shown.map((item) =>
+    item.state === 'failed'
+      ? { ...item, error: errorWords.upload_failed({ name: item.name, reason: item.error }) }
+      : item,
+  );
   const list = attachmentList(value);
   const chips = heldChips(list, shown);
 
@@ -121,7 +128,7 @@ export function AttachmentsField({
     <FieldGroup heading={heading} description={description} error={error} atRoot={false}>
       {mayBeUnset ? <NotSetCheckbox value={value} empty={[]} onChange={newest.emit} /> : null}
       <div ref={rootRef} className="tai-stack tai-stack-2">
-        <AttachmentPicker items={shown} onItemsChange={onItemsChange}>
+        <AttachmentPicker items={worded} onItemsChange={onItemsChange}>
           {chips.map((chip, position) => (
             <AttachmentChip
               key={chip.key}

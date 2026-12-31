@@ -45,9 +45,12 @@ export function inexactNumbers(json: string): string[] {
  */
 export function inexactNumberError(json: string): string | undefined {
   const [first] = inexactNumbers(json);
-  return first === undefined
-    ? undefined
-    : `The number ${first} cannot be kept exactly, so another one would be sent.`;
+  return first === undefined ? undefined : inexactNumberSentence(first);
+}
+
+/** The sentence refusing a text for its `number`, one that reading it would change. */
+export function inexactNumberSentence(number: string): string {
+  return `The number ${number} cannot be kept exactly, so another one would be sent.`;
 }
 
 /**

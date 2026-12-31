@@ -46,6 +46,7 @@ import { conversationRoutesKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
+import { conversationRoutesQuery } from './routes-query';
 import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
 
 export { routeRowLabel } from './RouteRow';
@@ -153,10 +154,7 @@ export function RoutesTable({
   readonly line: WriteLineEnds;
 }): ReactNode {
   const api = useApi();
-  const routes = useQuery({
-    queryKey: conversationRoutesKey,
-    queryFn: ({ signal }) => api.listConversationRoutes(signal),
-  });
+  const routes = useQuery(conversationRoutesQuery(api));
   useRegisterConversationRead(routes);
 
   // Create and edit ride the one UPSERT door (`POST /api/conversations/{route_name}`);

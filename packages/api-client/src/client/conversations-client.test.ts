@@ -812,6 +812,39 @@ describe('thread message send transport', () => {
   });
 });
 
+describe('message reaction transport', () => {
+  it('POSTs the reaction door of the route and message with the emoji in the BODY', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: { reacted: true } }));
+    const out = await client.reactToConversationMessage('chat', 'm1', { emoji: '👍' });
+    expect(captured[0]?.method).toBe('POST');
+    expect(captured[0]?.url).toBe('/api/conversations/chat/messages/m1/reaction');
+    expect(captured[0]?.body).toEqual({ emoji: '👍' });
+    expect(out).toEqual({ reacted: true });
+  });
+
+  it('encodes a route name and a message id that are not URL-safe', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: { reacted: true } }));
+    await client.reactToConversationMessage('a b/c', 'm/1?', { emoji: 'thumbsup' });
+    expect(captured[0]?.url).toBe('/api/conversations/a%20b%2Fc/messages/m%2F1%3F/reaction');
+  });
+
+  it("throws the server's words on a refusal", async () => {
+    const { client } = harness(() =>
+      jsonResponse({ error: 'the channel takes no reactions' }, 501),
+    );
+    await expect(
+      client.reactToConversationMessage('chat', 'm1', { emoji: '👍' }),
+    ).rejects.toMatchObject({ message: 'the channel takes no reactions', status: 501 });
+  });
+
+  it('throws ApiSchemaError LOUDLY on a reply missing its verdict', async () => {
+    const { client } = harness(() => jsonResponse({ data: {} }));
+    await expect(
+      client.reactToConversationMessage('chat', 'm1', { emoji: '👍' }),
+    ).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+});
+
 describe('conversation config transport', () => {
   const config = {
     target_kind: 'agent',

@@ -164,6 +164,10 @@ export type ConversationThreadModeState = z.infer<typeof conversationThreadModeS
 export const conversationThreadMessageSent = openapi.threadMessageAck;
 export type ConversationThreadMessageSent = z.infer<typeof conversationThreadMessageSent>;
 
+/** The reply once the channel took an emoji put on a participant's message. */
+export const conversationMessageReacted = openapi.messageReactionAck;
+export type ConversationMessageReacted = z.infer<typeof conversationMessageReacted>;
+
 /** Every stored per-target config (`GET /api/conversation-configs`). */
 export const conversationConfigs = openapi.conversationConfigListEnvelope;
 export type ConversationConfigs = z.infer<typeof conversationConfigs>;

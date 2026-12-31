@@ -53,6 +53,7 @@ export type {
   ConnectorCreateBody,
   ConnectorEditBody,
   ConnectWayArgs,
+  ConversationMessageReactionBody,
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
   ConversationThreadMessageBody,

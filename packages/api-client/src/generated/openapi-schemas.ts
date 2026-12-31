@@ -928,6 +928,12 @@ export type MemberRow = z.infer<typeof memberRow>;
 export const memberDirectory = z.object({ "invites": z.array(inviteRow), "members": z.array(memberRow) }).strict();
 export type MemberDirectory = z.infer<typeof memberDirectory>;
 
+export const messageReactionAck = z.object({ "reacted": z.boolean() });
+export type MessageReactionAck = z.infer<typeof messageReactionAck>;
+
+export const messageReactionSend = z.object({ "emoji": z.string().regex(new RegExp("\\S")).min(1) });
+export type MessageReactionSend = z.infer<typeof messageReactionSend>;
+
 export const messageSearchEnvelope = z.object({ "examined": z.number().int(), "items": z.array(conversationRecordView), "next_cursor": z.string().nullable(), "page_size": z.number().int(), "total": z.number().int(), "truncated": z.boolean(), "unreadable": z.number().int().default(0) });
 export type MessageSearchEnvelope = z.infer<typeof messageSearchEnvelope>;
 
@@ -2091,6 +2097,7 @@ export const responseSchemas = {
   post_api_conversations_route_name: conversationRouteCreateResult,
   post_api_conversations_route_name_events: conversationTurnAck,
   post_api_conversations_route_name_messages: conversationTurnAck,
+  post_api_conversations_route_name_messages_message_id_reaction: messageReactionAck,
   post_api_conversations_route_name_share: sharedRecordView,
   post_api_conversations_route_name_thread_messages: threadMessageAck,
   post_api_conversations_route_name_unshare: sharedRecordView,

@@ -29,6 +29,7 @@
  * completion provider, the injected expression door — would be different objects
  * from the ones the host provides.
  */
+export type { KeyValueRowFault } from '../components/key-value-rows';
 export type { TemplatedTextTemplateOption } from '../components/templated-text-field';
 export type { TemplatedTextCatalog } from '../state-binding/types';
 export { changedTopLevelKeys } from './changed-fields';
@@ -48,6 +49,13 @@ export { dateRangePairs } from './date-range-field';
 export { defaultValueForSchema, NoFiniteValueError } from './default-value';
 export type { FormPageFields } from './error-pages';
 export { errorPathField, firstPageWithError } from './error-pages';
+export type {
+  FormErrorKind,
+  FormErrorValues,
+  FormErrorWords,
+  MediaErrorSource,
+} from './error-words';
+export { FORM_ERROR_WORDS } from './error-words';
 export type { FormAnswerCheck } from './form-answer-check';
 export { checkFormAnswer } from './form-answer-check';
 export type { FormReadiness, HoldFormReady } from './form-readiness';

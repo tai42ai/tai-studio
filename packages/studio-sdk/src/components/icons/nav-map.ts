@@ -1,9 +1,8 @@
 /**
- * The canonical route-token → icon mapping. Exhaustive over {@link RouteToken}
- * (bar `login`, which is not a listed destination), so adding a route fails the
- * build here until it has a mark.
+ * The canonical route-token → icon mapping. Exhaustive over {@link PageToken},
+ * so adding a page fails the build here until it has a mark.
  */
-import type { RouteToken } from '../../navigation/types';
+import type { PageToken } from '../../navigation/route-labels';
 import type { IconComponent } from './icon-frame';
 import {
   AgentsIcon,
@@ -31,11 +30,10 @@ import {
 } from './nav-marks';
 
 /**
- * The canonical mark for every navigable route token. `login` is excluded: it is
- * not a destination the navigation surfaces list. Keyed by the token type, so
- * adding a route to {@link RouteToken} fails the build here until it gets a mark.
+ * The canonical mark for every page the navigation surfaces list. Keyed by the token
+ * type, so adding a page to {@link PageToken} fails the build here until it gets a mark.
  */
-export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconComponent>> = {
+export const NAV_ICONS: Readonly<Record<PageToken, IconComponent>> = {
   observability: DashboardIcon,
   tools: ToolsIcon,
   agents: AgentsIcon,

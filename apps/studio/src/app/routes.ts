@@ -16,6 +16,7 @@ import {
  */
 export const PATH: Record<RouteToken, string> = {
   login: '/login',
+  authorize: '/authorize',
   tools: '/tools',
   agents: '/agents',
   sessions: '/sessions',
@@ -75,7 +76,7 @@ export const DOORS_SECTION_LABEL = 'Doors' satisfies NavEntrySection;
 /** The Doors page: a session reaches it exactly when it reaches the door registry. */
 export const DOORS_TOKEN = 'doors' as const satisfies RouteToken;
 
-/** A page the shell mounts: every route token except `login`. */
+/** A page the shell mounts inside its signed-in layout. */
 export type FeatureToken = PageToken;
 
 /** The pages the nav lists without the door registry, in nav order: Dashboard, then each section's. */

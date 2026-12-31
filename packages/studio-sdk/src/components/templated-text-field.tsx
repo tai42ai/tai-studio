@@ -26,14 +26,15 @@
  * `storagePresenceLoading`.
  */
 import type { TemplatedText } from '@tai42/api-client';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
+import { FormErrorWordsContext } from '../schema-form/context';
 import { Field } from './field';
 import { type KeyValueRow, objectToKeyValueRows } from './key-value-rows';
 import {
   initialMode,
   type Mode,
-  sourcelessOmission,
+  parametersLackSource,
   templatedValueFrom,
 } from './templated-text-kwargs';
 import { KwargsEditor, ReadOnlyKwargs } from './templated-text-kwargs-editor';
@@ -142,6 +143,7 @@ export function TemplatedTextField({
   disabled = false,
   placeholder,
 }: TemplatedTextFieldProps): ReactNode {
+  const errorWords = useContext(FormErrorWordsContext);
   const [mode, setMode] = useState<Mode>(() => initialMode(value));
   const [inlineDraft, setInlineDraft] = useState(() => value?.content ?? '');
   const [storedDraft, setStoredDraft] = useState(() => value?.id ?? '');
@@ -225,7 +227,11 @@ export function TemplatedTextField({
         <KwargsEditor
           label={label}
           rows={kwargsRows}
-          omission={sourcelessOmission(value, mode, kwargsRows)}
+          omission={
+            parametersLackSource(value, kwargsRows)
+              ? errorWords.parameters_unused({ source: mode })
+              : undefined
+          }
           disabled={disabled}
           onChange={changeKwargs}
         />

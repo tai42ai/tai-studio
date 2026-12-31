@@ -30,7 +30,11 @@ import { AlertTriangleIcon } from '../components/icons';
 import { Textarea, TextInput } from '../components/inputs';
 import { errorMessage } from '../errors';
 import { clockOfInstant, instantOfClock } from '../local-date-time';
-import { CompletionProviderContext, ExpressionFieldContext } from './context';
+import {
+  CompletionProviderContext,
+  ExpressionFieldContext,
+  FormErrorWordsContext,
+} from './context';
 import { ExpressionField } from './expression-field';
 import type { DateConstraints, ExpressionAnnotation, MediaUpload } from './field-model';
 import { MediaField } from './media-field';
@@ -273,6 +277,7 @@ function CompletionField({
   // input AND to the console with the field's path, because the two audiences
   // need different things: the reason the suggestions are gone, and which field
   // and which throw produced it.
+  const errorWords = useContext(FormErrorWordsContext);
   const [failure, setFailure] = useState<string | null>(null);
   const onError = (error: unknown): void => {
     console.error(`SchemaForm: completion fetch failed for field "${argName}"`, error);
@@ -298,7 +303,7 @@ function CompletionField({
       {failure === null ? null : (
         <p role="status" className="tai-field-hint" style={{ margin: 0 }}>
           <AlertTriangleIcon />
-          {`Suggestions are unavailable: ${failure}`}
+          {errorWords.suggestions_failed({ reason: failure })}
         </p>
       )}
     </>

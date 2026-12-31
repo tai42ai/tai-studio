@@ -1,5 +1,5 @@
 /** Public login-method aggregator and login-result schemas. */
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import * as openapi from '../generated/openapi-schemas';
 
@@ -32,7 +32,25 @@ export const loginMethods = openapi.loginMethodsListing;
  */
 export const loginResult = openapi.claimExchangeResult;
 
+// The sign-in request's two shapes are hand-written: its routes are a login plugin's, which the
+// core spec does not publish.
+
+/**
+ * An app's sign-in request, as the person deciding it reads it: the app's shown name, the host
+ * the browser returns to, and the absolute URL of the endpoint the app will use.
+ */
+export const signInRequest = z.object({
+  client_name: z.string(),
+  redirect_host: z.string(),
+  resource: z.string(),
+});
+
+/** The answer to either decision on a sign-in request: where the browser goes next. */
+export const signInDecision = z.object({ redirect_to: z.string() });
+
 export type LoginFormField = z.infer<typeof loginFormField>;
 export type LoginMethod = z.infer<typeof loginMethod>;
 export type LoginMethods = z.infer<typeof loginMethods>;
 export type LoginResult = z.infer<typeof loginResult>;
+export type SignInRequest = z.infer<typeof signInRequest>;
+export type SignInDecision = z.infer<typeof signInDecision>;

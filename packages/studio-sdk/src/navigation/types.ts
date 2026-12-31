@@ -28,6 +28,8 @@ import type {
  */
 export interface RouteSearchByToken {
   login: Record<string, never>;
+  // `request` names the sign-in request the page asks about.
+  authorize: { request?: string };
   tools: { tool?: string; tags?: string[]; q?: string };
   // `agent` opens one agent template's editor page and `create` the editor of a new one;
   // `kind` and `visibility` filter the agents explorer, and `tags` and `q` filter it as on

@@ -35,19 +35,18 @@ export function MultiSelectField({
   const selected = Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : [];
-  // Toggle keeps the selection in the OPTIONS' declared order, so the emitted array reads
-  // the way the form lists the choices rather than the order the boxes were clicked.
+  // The emitted array holds each picked choice once, in the OPTIONS' declared order: it reads
+  // the way the form lists the choices, and a choice the list repeats is one answer.
+  const emit = (picked: readonly string[]): void => {
+    const choices = new Set(model.options.map((option) => String(option.value)));
+    onChange([...choices].filter((choice) => picked.includes(choice)));
+  };
   const toggle = (optionValue: string, checked: boolean): void => {
-    const next = checked ? [...selected, optionValue] : selected.filter((v) => v !== optionValue);
-    const ordered = model.options
-      .map((option) => String(option.value))
-      .filter((candidate) => next.includes(candidate));
-    onChange(ordered);
+    emit(checked ? [...selected, optionValue] : selected.filter((v) => v !== optionValue));
   };
 
   // `control: chips` draws the multi-select as a toggle-chip grid in place of the
-  // checkbox group. The chips emit the selection in the OPTIONS' declared order. Chips of
-  // one repeated choice are pressed and released together.
+  // checkbox group. Chips of one repeated choice are pressed and released together.
   if (model.control === 'chips') {
     const chips = model.options.map((option, index) => ({
       value: String(index),
@@ -70,10 +69,10 @@ export function MultiSelectField({
             }
             const valueOf = (key: string): string => String(model.options[Number(key)]?.value);
             const released = pressed.filter((key) => !next.includes(key)).map(valueOf);
-            onChange(
-              chips
-                .filter((chip) => next.includes(chip.value))
-                .map((chip) => valueOf(chip.value))
+            emit(
+              next
+                .filter((key) => key !== NOT_SET_OPTION.value)
+                .map(valueOf)
                 .filter((choice) => !released.includes(choice)),
             );
           }}

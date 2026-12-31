@@ -3,13 +3,14 @@
  * each route's `validateSearch` (from `route-search`) lands its parsed shape on the
  * match, and a malformed hand-edited URL is tolerated rather than thrown. The deep
  * links that name one row (a preset version, a hook, a schedule, a config) parse here too,
- * and a session's own address lands on its detail.
+ * a session's own address lands on its detail, and `/authorize` is matched signed out.
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createPluginLoader } from './plugin-loader';
+import { safeInternalPath } from './route-search';
 import { buildRouter } from './router';
 
 describe('observability search parsing', () => {
@@ -168,26 +169,26 @@ describe('deep-link search parsing', () => {
   });
 });
 
-describe("a session's own address", () => {
-  function routerAt(url: string, initiallySignedIn: boolean) {
-    const auth = { signedIn: initiallySignedIn };
-    const router = buildRouter({
-      plugins: createPluginLoader({
-        api: { listStudioPlugins: () => Promise.resolve([]) },
-        importModule: () => Promise.resolve(undefined),
-        loadStylesheet: () => Promise.resolve(() => undefined),
-      }),
-      getAuth: () => ({
-        token: auth.signedIn ? 't' : null,
-        isAuthenticated: auth.signedIn,
-        login: () => undefined,
-        logout: () => undefined,
-      }),
-      history: createMemoryHistory({ initialEntries: [url] }),
-    });
-    return { router, auth };
-  }
+function routerAt(url: string, initiallySignedIn: boolean) {
+  const auth = { signedIn: initiallySignedIn };
+  const router = buildRouter({
+    plugins: createPluginLoader({
+      api: { listStudioPlugins: () => Promise.resolve([]) },
+      importModule: () => Promise.resolve(undefined),
+      loadStylesheet: () => Promise.resolve(() => undefined),
+    }),
+    getAuth: () => ({
+      token: auth.signedIn ? 't' : null,
+      isAuthenticated: auth.signedIn,
+      login: () => undefined,
+      logout: () => undefined,
+    }),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+  return { router, auth };
+}
 
+describe("a session's own address", () => {
   it('is replaced in history by the detail, once and with no read', async () => {
     const { router } = routerAt('/sessions/ses-1', true);
     const replace = vi.spyOn(router.history, 'replace');
@@ -213,5 +214,34 @@ describe("a session's own address", () => {
     expect(router.state.location.pathname).toBe('/sessions');
     expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
     expect(router.history.length).toBe(1);
+  });
+});
+
+describe('the consent page address', () => {
+  it('is public: a signed-out person is not redirected by the route', async () => {
+    const { router } = routerAt('/authorize?request=req-1', false);
+    await router.load();
+    expect(router.state.location.pathname).toBe('/authorize');
+    expect(router.state.matches.at(-1)?.search).toEqual({ request: 'req-1' });
+  });
+
+  it.each(['/authorize', '/authorize?request=', '/authorize?request=%5B1%5D'])(
+    'names no request at %s',
+    async (url) => {
+      const { router } = routerAt(url, true);
+      await router.load();
+      expect(router.state.matches.at(-1)?.search).toEqual({ request: undefined });
+    },
+  );
+
+  it("survives the login page's return path", async () => {
+    const { router, auth } = routerAt('/login?redirect=%2Fauthorize%3Frequest%3Dreq-1', false);
+    await router.load();
+    const { redirect } = router.state.matches.at(-1)?.search as { redirect?: string };
+
+    auth.signedIn = true;
+    await router.navigate({ href: safeInternalPath(redirect), replace: true });
+    expect(router.state.location.href).toBe('/authorize?request=req-1');
+    expect(router.state.matches.at(-1)?.search).toEqual({ request: 'req-1' });
   });
 });

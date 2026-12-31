@@ -1508,6 +1508,10 @@ export const apiRoutes: {
         readonly method: "POST";
         readonly path: "/api/conversations/{route_name}/messages";
     };
+    readonly post_api_conversations_route_name_messages_message_id_reaction: {
+        readonly method: "POST";
+        readonly path: "/api/conversations/{route_name}/messages/{message_id}/reaction";
+    };
     readonly post_api_conversations_route_name_share: {
         readonly method: "POST";
         readonly path: "/api/conversations/{route_name}/share";
@@ -4883,6 +4887,20 @@ const conversationMessage: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type ConversationMessageReacted = z.infer<typeof conversationMessageReacted>;
+
+// @public
+const conversationMessageReacted: z.ZodObject<{
+    reacted: z.ZodBoolean;
+}, z.core.$strip>;
+
+// @public
+export interface ConversationMessageReactionBody {
+    // (undocumented)
+    readonly emoji: string;
+}
+
+// @public (undocumented)
 export type ConversationMessageSearchPage = z.infer<typeof conversationMessageSearchPage>;
 
 // @public
@@ -7682,6 +7700,17 @@ export function createApiClient(config: ApiConfig): {
         login_path: string | null;
         owner_user_id: string;
     }>;
+    readonly getSignInRequest: (requestId: string) => Promise<{
+        client_name: string;
+        redirect_host: string;
+        resource: string;
+    }>;
+    readonly approveSignInRequest: (requestId: string) => Promise<{
+        redirect_to: string;
+    }>;
+    readonly denySignInRequest: (requestId: string) => Promise<{
+        redirect_to: string;
+    }>;
     readonly getMe: (signal?: AbortSignal) => Promise<{
         access_control_enabled: boolean;
         admin: boolean;
@@ -10238,6 +10267,9 @@ export function createApiClient(config: ApiConfig): {
     readonly sendConversationThreadMessage: (routeName: string, body: ConversationThreadMessageBody) => Promise<{
         message_id: string;
         thread_id: string;
+    }>;
+    readonly reactToConversationMessage: (routeName: string, messageId: string, body: ConversationMessageReactionBody) => Promise<{
+        reacted: boolean;
     }>;
     readonly getConversationThreadMode: (routeName: string, threadId: string, signal?: AbortSignal) => Promise<{
         mode: "agent" | "manual";
@@ -21942,6 +21974,8 @@ declare namespace schemas {
         ConversationThreadModeState,
         conversationThreadMessageSent,
         ConversationThreadMessageSent,
+        conversationMessageReacted,
+        ConversationMessageReacted,
         conversationConfigs,
         ConversationConfigs,
         conversationConfigWritten,
@@ -22087,10 +22121,14 @@ declare namespace schemas {
         loginMethod,
         loginMethods,
         loginResult,
+        signInRequest,
+        signInDecision,
         LoginFormField,
         LoginMethod,
         LoginMethods,
         LoginResult,
+        SignInRequest,
+        SignInDecision,
         connectorRef,
         ConnectorRef,
         manifestMcpEntry,
@@ -31430,6 +31468,24 @@ export type ShareRequest = z.infer<typeof shareRequest>;
 const shareRequest: z.ZodObject<{
     with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">]>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type SignInDecision = z.infer<typeof signInDecision>;
+
+// @public
+const signInDecision: z.ZodObject<{
+    redirect_to: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type SignInRequest = z.infer<typeof signInRequest>;
+
+// @public
+const signInRequest: z.ZodObject<{
+    client_name: z.ZodString;
+    redirect_host: z.ZodString;
+    resource: z.ZodString;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type SpanKind = z.infer<typeof spanKind>;

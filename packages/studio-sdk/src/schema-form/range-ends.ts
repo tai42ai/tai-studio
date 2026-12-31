@@ -4,7 +4,7 @@
  * and the END's drawn lower bound read a range through this one reading.
  */
 import { ownValue } from '../guards';
-import { formatError } from './formats';
+import { brokenFormat } from './formats';
 import { resolveRef } from './resolve';
 import type { JsonSchema } from './types';
 import { isFieldVisible } from './visibility';
@@ -18,8 +18,9 @@ const WRITTEN_DATE_RE = /^(\d{4}-\d{2}-\d{2})[Tt]/;
  */
 export function writtenDate(schema: JsonSchema, value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  if (schema.format === 'date') return formatError('date', value) === undefined ? value : undefined;
-  if (schema.format === 'date-time' && formatError('date-time', value) === undefined) {
+  if (schema.format === 'date')
+    return brokenFormat('date', value) === undefined ? value : undefined;
+  if (schema.format === 'date-time' && brokenFormat('date-time', value) === undefined) {
     return WRITTEN_DATE_RE.exec(value)?.[1];
   }
   return undefined;

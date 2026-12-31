@@ -15,9 +15,11 @@ import {
   ArrowLeftIcon,
   Card,
   EmptyState,
+  useApi,
   useBreakpoint,
   useDetailFocus,
 } from '@tai42/studio-sdk';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode, RefCallback } from 'react';
 
 import { ComposeMessage } from './ComposeMessage';
@@ -25,6 +27,7 @@ import { ConversationFilters } from './ConversationFilters';
 import { MessageSearch } from './MessageSearch';
 import type { PageEnds } from './page-ends';
 import { RoutePanels } from './RoutePanels';
+import { conversationRoutesQuery } from './routes-query';
 import type { ConversationsSearch } from './search';
 import { ThreadActions } from './ThreadActions';
 import { ThreadList, threadRowLabel } from './ThreadList';
@@ -53,6 +56,9 @@ export function RouteThreads({
   /** The page's ends of every write here, which outlive the list and the thread's pane. */
   readonly ends: PageEnds;
 }): ReactNode {
+  const api = useApi();
+  // Read once here for the transcript's React action; `RoutePanels` says this read's failure.
+  const routes = useQuery(conversationRoutesQuery(api));
   const { isSinglePane } = useBreakpoint();
   const focus = useDetailFocus(thread, (id) => `[aria-label="${CSS.escape(threadRowLabel(id))}"]`);
   const pane = thread !== undefined || q !== undefined ? 'detail' : 'list';
@@ -131,7 +137,14 @@ export function RouteThreads({
                ending is the page's. */
             <div key={JSON.stringify([route, thread])} className="tai-stack tai-stack-3">
               <ThreadMode route={route} threadId={thread} line={ends.line} />
-              <Transcript route={route} threadId={thread} q={q} detailRef={focus.detailRef} />
+              <Transcript
+                route={route}
+                threadId={thread}
+                q={q}
+                detailRef={focus.detailRef}
+                routes={routes.data?.items}
+                line={ends.line}
+              />
               <ComposeMessage route={route} threadId={thread} line={ends.line} />
               <ThreadActions route={route} threadId={thread} q={q} ends={ends.threadActs} />
             </div>

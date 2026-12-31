@@ -11,6 +11,7 @@ import { type SyntheticEvent, useState } from 'react';
 import { type Mock, vi } from 'vitest';
 
 import { ApiProvider } from '../hooks/useApi';
+import type { FormErrorWords } from './error-words';
 import { FormReadyScope, useFormReadiness } from './form-readiness';
 import { SchemaForm } from './SchemaForm';
 import type { JsonSchema } from './types';
@@ -94,10 +95,12 @@ function heldUploads() {
 function Harness({
   schema,
   initial,
+  errorWords,
   onSubmit,
 }: {
   readonly schema: JsonSchema;
   readonly initial: unknown;
+  readonly errorWords: FormErrorWords | undefined;
   readonly onSubmit: () => void;
 }) {
   const [value, setValue] = useState<unknown>(initial);
@@ -110,7 +113,7 @@ function Harness({
       }}
     >
       <FormReadyScope value={readiness.hold}>
-        <SchemaForm schema={schema} value={value} onChange={setValue} />
+        <SchemaForm schema={schema} value={value} onChange={setValue} errorWords={errorWords} />
       </FormReadyScope>
       <button type="submit">Submit</button>
       <output data-testid="value">{JSON.stringify(value)}</output>
@@ -130,16 +133,17 @@ export interface AttachmentForm {
   readonly ready: () => string;
 }
 
-/** Render the form of `schema` around `initial`, its uploads held. */
+/** Render the form of `schema` around `initial`, its uploads held, its errors told in `errorWords`. */
 export function renderAttachmentForm(
   initial: unknown = { attachments: [] },
   schema: JsonSchema = ATTACHMENT_FORM_SCHEMA,
+  errorWords?: FormErrorWords,
 ): AttachmentForm {
   const held = heldUploads();
   const submit = vi.fn();
   const { container } = render(
     <ApiProvider value={held.client}>
-      <Harness schema={schema} initial={initial} onSubmit={submit} />
+      <Harness schema={schema} initial={initial} errorWords={errorWords} onSubmit={submit} />
     </ApiProvider>,
   );
   const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');

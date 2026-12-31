@@ -1941,6 +1941,43 @@ describe('SchemaForm — chips control', () => {
   });
 });
 
+describe('SchemaForm — a choice the list repeats', () => {
+  it.each([
+    ['checkboxes', undefined, 'checkbox'],
+    ['chips', 'chips', 'button'],
+  ] as const)(
+    'is answered once from %s, beside another choice and alone',
+    async (_, control, role) => {
+      const user = userEvent.setup();
+      const schema: JsonSchema = {
+        type: 'object',
+        properties: {
+          tags: {
+            type: 'array',
+            control,
+            items: { type: 'string', enum: ['red', 'red', 'green'] },
+            title: 'Tags',
+          },
+        },
+      };
+      render(<Harness schema={schema} initial={{ tags: ['red'] }} />);
+      const green = screen.getByRole(role, { name: 'green' });
+      const [red] = screen.getAllByRole(role, { name: 'red' });
+      if (red === undefined) throw new Error('the repeated choice is not drawn');
+
+      await user.click(green);
+      expect(emitted()).toBe('{"tags":["red","green"]}');
+
+      await user.click(red);
+      expect(emitted()).toBe('{"tags":["green"]}');
+
+      await user.click(green);
+      await user.click(red);
+      expect(emitted()).toBe('{"tags":["red"]}');
+    },
+  );
+});
+
 describe('SchemaForm — textarea control and drawn length bound', () => {
   it('draws a `control: textarea` string as the DS Textarea with a live counter', () => {
     const schema: JsonSchema = {

@@ -1,14 +1,21 @@
 /**
  * The transcript body's grouping: a send made during a turn is drawn inside that turn's
  * exchange when the turn is on the page, and as an exchange of its own otherwise. And its
- * empty states: nothing matched yet, nothing matches.
+ * empty states: nothing matched yet, nothing matches. And the React action of its visitor
+ * bubbles.
  */
 import type { ConversationMessage } from '@tai42/api-client';
 import { screen, within } from '@testing-library/react';
 import { type ComponentProps, createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import { makeMessage, renderWithProviders } from './test-utils';
+import {
+  fullProjection,
+  makeMessage,
+  makeRoute,
+  PageWriteEnds,
+  renderWithProviders,
+} from './test-utils';
 import { TranscriptBody } from './TranscriptBody';
 
 function renderBody(
@@ -16,25 +23,34 @@ function renderBody(
   scan: Partial<ComponentProps<typeof TranscriptBody>> = {},
 ): void {
   renderWithProviders(
-    <TranscriptBody
-      isPending={false}
-      isLoadingError={false}
-      error={null}
-      onRetry={() => undefined}
-      items={items}
-      q={undefined}
-      now={1_800_000_100_000}
-      examined={items.length}
-      truncated={false}
-      hasOlder={false}
-      loadingOlder={false}
-      pageFailed={false}
-      loadOlderRef={createRef<HTMLButtonElement>()}
-      onLoadOlder={() => undefined}
-      onRetryOlder={() => undefined}
-      {...scan}
-    />,
-    { client: {} },
+    <PageWriteEnds route="chat" thread="svc-chat/+15551234567">
+      {(ends) => (
+        <TranscriptBody
+          isPending={false}
+          isLoadingError={false}
+          error={null}
+          onRetry={() => undefined}
+          items={items}
+          q={undefined}
+          now={1_800_000_100_000}
+          examined={items.length}
+          truncated={false}
+          hasOlder={false}
+          loadingOlder={false}
+          pageFailed={false}
+          loadOlderRef={createRef<HTMLButtonElement>()}
+          onLoadOlder={() => undefined}
+          onRetryOlder={() => undefined}
+          routes={[makeRoute()]}
+          line={ends.line}
+          {...scan}
+        />
+      )}
+    </PageWriteEnds>,
+    {
+      client: {},
+      projection: fullProjection(),
+    },
   );
 }
 
@@ -95,6 +111,16 @@ describe('TranscriptBody — sends made during a turn', () => {
     renderBody([makeMessage(), outOfTurn]);
 
     expect(screen.getAllByTestId('conversation-exchange')).toHaveLength(2);
+  });
+});
+
+describe('TranscriptBody — the React action', () => {
+  it("draws it on each visitor's message and on no send", async () => {
+    renderBody([makeMessage(), midTurnSend, makeMessage({ message_id: 'm2' })]);
+
+    expect(await screen.findByRole('button', { name: 'React to message m1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'React to message m2' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^React to message/ })).toHaveLength(2);
   });
 });
 

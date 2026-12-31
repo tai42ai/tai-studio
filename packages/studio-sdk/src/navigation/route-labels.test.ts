@@ -10,9 +10,10 @@ describe('the route labels', () => {
     expect(ROUTE_LABELS.doors).toBe('Doors');
   });
 
-  it('holds a page token and refuses login, an unknown token and an inherited key', () => {
+  it('holds a page token and refuses login, authorize, an unknown token and an inherited key', () => {
     expect(isPageToken('hooks')).toBe(true);
     expect(isPageToken('login')).toBe(false);
+    expect(isPageToken('authorize')).toBe(false);
     expect(isPageToken('relayLines')).toBe(false);
     expect(isPageToken('sessions')).toBe(true);
     expect(isPageToken('toString')).toBe(false);

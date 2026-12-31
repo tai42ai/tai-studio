@@ -1,9 +1,9 @@
 /**
  * The SHELL-owned route tree, built code-first. Feature packages export page
- * components + typed search contracts; they never define routes. Every data route
+ * components + typed search contracts; they never define routes. Every feature route
  * lives under a single pathless auth-layout route whose `beforeLoad` redirects to
  * `/login` (capturing the requested location as `redirect`) when unauthenticated —
- * the returnTo pin. `/login` and nothing else is public within the SPA.
+ * the returnTo pin. `/login` and `/authorize` are the public routes, outside that layout.
  *
  * Studio-plugin pages mount under the shell-owned catch-all `/plugins/$pluginId/$`,
  * resolved from the runtime registry — never part of the compile-time typed tree.
@@ -33,13 +33,14 @@ export interface BuildRouterOptions {
 
 export function buildRouter(options: BuildRouterOptions) {
   const { plugins, getAuth } = options;
-  const { rootRoute, loginRoute, authedLayout, indexRoute } = buildShellRoutes({
+  const { rootRoute, loginRoute, authorizeRoute, authedLayout, indexRoute } = buildShellRoutes({
     plugins,
     getAuth,
   });
 
   const routeTree = rootRoute.addChildren([
     loginRoute,
+    authorizeRoute,
     authedLayout.addChildren([indexRoute, ...buildFeatureRoutes(authedLayout, plugins)]),
   ]);
 
