@@ -151,6 +151,9 @@ export interface FieldWords {
 export function firstPageWithError(pages: readonly FormPageFields[], errors: SchemaFormErrors): number;
 
 // @public
+export const FORM_ERROR_WORDS: FormErrorWords;
+
+// @public
 export interface FormAnswerCheck {
     // (undocumented)
     readonly answer: unknown;
@@ -272,6 +275,7 @@ export interface FormErrorValues {
         readonly by: 'date' | 'time';
     };
     readonly range_span: {
+        readonly broken: 'min' | 'max';
         readonly days: number;
         readonly min: number | undefined;
         readonly max: number | undefined;

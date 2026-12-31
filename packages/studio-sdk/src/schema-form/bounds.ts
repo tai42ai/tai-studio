@@ -38,36 +38,36 @@ function patternOf(source: string): RegExp | undefined {
 function brokenStringBound(schema: JsonSchema, value: string): FormError | undefined {
   const length = Array.from(value).length;
   if (typeof schema.minLength === 'number' && length < schema.minLength) {
-    return { kind: 'min_length', min: schema.minLength };
+    return { kind: 'min_length', values: { min: schema.minLength } };
   }
   if (typeof schema.maxLength === 'number' && length > schema.maxLength) {
-    return { kind: 'max_length', max: schema.maxLength };
+    return { kind: 'max_length', values: { max: schema.maxLength } };
   }
   if (typeof schema.pattern !== 'string' || schema.pattern === '') return undefined;
   const pattern = patternOf(schema.pattern);
-  if (pattern === undefined) return { kind: 'invalid_pattern' };
-  return pattern.test(value) ? undefined : { kind: 'pattern' };
+  if (pattern === undefined) return { kind: 'invalid_pattern', values: {} };
+  return pattern.test(value) ? undefined : { kind: 'pattern', values: {} };
 }
 
 function brokenNumberBound(schema: JsonSchema, value: number): FormError | undefined {
   if (typeof schema.minimum === 'number' && value < schema.minimum) {
-    return { kind: 'minimum', min: schema.minimum };
+    return { kind: 'minimum', values: { min: schema.minimum } };
   }
   if (typeof schema.exclusiveMinimum === 'number' && value <= schema.exclusiveMinimum) {
-    return { kind: 'exclusive_minimum', min: schema.exclusiveMinimum };
+    return { kind: 'exclusive_minimum', values: { min: schema.exclusiveMinimum } };
   }
   if (typeof schema.maximum === 'number' && value > schema.maximum) {
-    return { kind: 'maximum', max: schema.maximum };
+    return { kind: 'maximum', values: { max: schema.maximum } };
   }
   return undefined;
 }
 
 function brokenArrayBound(schema: JsonSchema, value: readonly unknown[]): FormError | undefined {
   if (typeof schema.minItems === 'number' && value.length < schema.minItems) {
-    return { kind: 'min_items', min: schema.minItems };
+    return { kind: 'min_items', values: { min: schema.minItems } };
   }
   if (typeof schema.maxItems === 'number' && value.length > schema.maxItems) {
-    return { kind: 'max_items', max: schema.maxItems };
+    return { kind: 'max_items', values: { max: schema.maxItems } };
   }
   return undefined;
 }

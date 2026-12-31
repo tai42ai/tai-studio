@@ -1866,6 +1866,9 @@ export type FoldersChanged = () => Promise<void>;
 export function foldersForView(folders: readonly Folder[], rows: readonly Pick<ToolMetaRecord, 'tool_name' | 'folder_id'>[], population: ReadonlySet<string>): Folder[];
 
 // @public
+export const FORM_ERROR_WORDS: FormErrorWords;
+
+// @public
 export interface FormAnswerCheck {
     // (undocumented)
     readonly answer: unknown;
@@ -2028,6 +2031,7 @@ export interface FormErrorValues {
         readonly by: 'date' | 'time';
     };
     readonly range_span: {
+        readonly broken: 'min' | 'max';
         readonly days: number;
         readonly min: number | undefined;
         readonly max: number | undefined;

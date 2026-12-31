@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { FORM_ERROR_WORDS, type FormErrorKind, type FormErrorWords } from './error-words';
 import { checkFormAnswer } from './form-answer-check';
 import { FormReadyScope, useFormReadiness } from './form-readiness';
+import { FORM_ERROR_WORDS, type FormErrorKind, type FormErrorWords } from './index';
 import { SchemaForm, type SchemaFormProps } from './SchemaForm';
 import { png, refuseTypedEntry, renderAttachmentForm } from './test-attachment-form';
 import type { JsonSchema } from './types';
@@ -16,7 +16,7 @@ import { validateAgainstSchema } from './validate';
 const TOLD = Object.fromEntries(
   Object.keys(FORM_ERROR_WORDS).map((kind) => [
     kind,
-    ({ kind: _, ...values }: Record<string, unknown>) => `${kind} ${JSON.stringify(values)}`,
+    (values: object) => `${kind} ${JSON.stringify(values)}`,
   ]),
 ) as unknown as FormErrorWords;
 
@@ -224,10 +224,28 @@ describe('errorWords in the check of a form', () => {
       'its span',
       { from: '2026-01-01', to: '2026-01-09' },
       'to',
-      told('range_span', { days: 9, min: 2, max: 3 }),
+      told('range_span', { broken: 'max', days: 9, min: 2, max: 3 }),
+    ],
+    [
+      'its short span',
+      { from: '2026-01-01', to: '2026-01-01' },
+      'to',
+      told('range_span', { broken: 'min', days: 1, min: 2, max: 3 }),
     ],
   ])('tells a range broken by %s', (_case, value, path, sentence) => {
     expect(validateAgainstSchema(RANGE, value, { errorWords: TOLD })).toEqual({ [path]: sentence });
+  });
+
+  it("leaves a kind the host has no words for to the package's own sentence", () => {
+    const errorWords: FormErrorWords = { ...FORM_ERROR_WORDS, pattern: () => 'Not a code.' };
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: { a: { type: 'string', pattern: '^x$' }, b: { type: 'string', format: 'uuid' } },
+    };
+    expect(validateAgainstSchema(schema, { a: 'y', b: 'y' }, { errorWords })).toEqual({
+      a: 'Not a code.',
+      b: 'must be a valid UUID',
+    });
   });
 
   it("puts a field's own sentence first, then the host's", () => {

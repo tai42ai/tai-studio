@@ -55,8 +55,9 @@ export interface FormErrorValues {
   readonly date_unavailable: object;
   /** A range ends before it starts, by its dates or, on one date, by its times. */
   readonly range_order: { readonly by: 'date' | 'time' };
-  /** A range spans `days`, outside the bounds the schema sets. */
+  /** A range spans `days`, past the `broken` one of the bounds the schema sets. */
   readonly range_span: {
+    readonly broken: 'min' | 'max';
     readonly days: number;
     readonly min: number | undefined;
     readonly max: number | undefined;
@@ -124,7 +125,7 @@ export type FormErrorWords = {
 
 /** One thing wrong in a form: its kind and that kind's values. */
 export type FormError<K extends FormErrorKind = FormErrorKind> = {
-  readonly [P in K]: { readonly kind: P } & FormErrorValues[P];
+  readonly [P in K]: { readonly kind: P; readonly values: FormErrorValues[P] };
 }[K];
 
 /** The sentence `words` give `error`. */
@@ -132,7 +133,7 @@ export function errorSentence<K extends FormErrorKind>(
   words: FormErrorWords,
   error: FormError<K>,
 ): string {
-  return words[error.kind](error);
+  return words[error.kind](error.values);
 }
 
 const TYPE_SENTENCES: Record<FormErrorValues['type']['type'], string> = {
@@ -192,7 +193,10 @@ function unsavedKeys({ blank, duplicate }: FormErrorValues['unsaved_keys']): str
   return `${parts.join(' and ')} (not saved until fixed)`;
 }
 
-/** The package's own sentences, drawn where the host gives none. */
+/**
+ * The package's own sentences, drawn where the host gives no table. A host with words for some
+ * kinds alone spreads it under its own.
+ */
 export const FORM_ERROR_WORDS: FormErrorWords = {
   required: ({ name }) =>
     `"${typeof name === 'number' ? `Item ${String(name)}` : name}" is required`,
@@ -216,8 +220,8 @@ export const FORM_ERROR_WORDS: FormErrorWords = {
   max_date: ({ max }) => `must be on or before ${max}`,
   date_unavailable: () => 'is not an available date',
   range_order: ({ by }) => `must be on or after the start ${by}`,
-  range_span: ({ days, min, max }) =>
-    min !== undefined && days < min
+  range_span: ({ broken, min, max }) =>
+    broken === 'min'
       ? `must span at least ${String(min)} day(s)`
       : `must span at most ${String(max)} day(s)`,
   unfinished: ({ input }) => UNFINISHED_SENTENCES[input],

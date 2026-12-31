@@ -178,7 +178,7 @@ export function MediaField({
   const accept = (files: readonly File[]): void => {
     if (files.length > 1) {
       newestRead.drop();
-      setUploadError({ kind: 'one_file', count: files.length });
+      setUploadError({ kind: 'one_file', values: { count: files.length } });
       return;
     }
     const [file] = files;
@@ -197,8 +197,10 @@ export function MediaField({
             ? reason.refusal
             : {
                 kind: 'file_unreadable',
-                name: file.name,
-                reason: reason instanceof Error ? reason.message : String(reason),
+                values: {
+                  name: file.name,
+                  reason: reason instanceof Error ? reason.message : String(reason),
+                },
               },
         );
       },
@@ -377,7 +379,10 @@ function MediaPasteInput({
           const next = event.target.value;
           const size = decodedByteSize(next);
           if (size > maxBytes) {
-            onReject({ kind: 'max_bytes', source: { from: 'paste' }, size, max: maxBytes });
+            onReject({
+              kind: 'max_bytes',
+              values: { source: { from: 'paste' }, size, max: maxBytes },
+            });
             return;
           }
           const mismatch = typeMismatch({ from: 'paste' }, namedDataUrlType(next), mediaType);
@@ -407,7 +412,7 @@ function typeMismatch(
   declared: string | undefined,
 ): FormError | undefined {
   if (declared === undefined || matchesMediaType(type, declared)) return undefined;
-  return { kind: 'media_type', source, type, accepted: declared };
+  return { kind: 'media_type', values: { source, type, accepted: declared } };
 }
 
 /** Compare a MIME type against a `contentMediaType` pattern (`image/*` etc.), either part of it a wildcard. */
@@ -442,14 +447,17 @@ async function readMediaFile(
 ): Promise<{ value: string; previewUrl: string }> {
   const source: MediaErrorSource = { from: 'file', name: file.name };
   if (file.size > maxBytes) {
-    throw new MediaRefusal({ kind: 'max_bytes', source, size: file.size, max: maxBytes });
+    throw new MediaRefusal({
+      kind: 'max_bytes',
+      values: { source, size: file.size, max: maxBytes },
+    });
   }
   const mismatch = typeMismatch(source, file.type, media.mediaType);
   if (mismatch !== undefined) throw new MediaRefusal(mismatch);
   const dataUrl = await readAsDataUrl(file);
   const comma = dataUrl.indexOf(',');
   if (comma < 0) {
-    throw new MediaRefusal({ kind: 'file_not_encoded', name: file.name });
+    throw new MediaRefusal({ kind: 'file_not_encoded', values: { name: file.name } });
   }
   const body = dataUrl.slice(comma + 1);
   return { value: media.encoding === 'data-url' ? dataUrl : body, previewUrl: dataUrl };
@@ -464,13 +472,16 @@ function readAsDataUrl(file: File): Promise<string> {
       if (typeof reader.result === 'string') {
         resolve(reader.result);
       } else {
-        reject(new MediaRefusal({ kind: 'file_not_encoded', name: file.name }));
+        reject(new MediaRefusal({ kind: 'file_not_encoded', values: { name: file.name } }));
       }
     };
     reader.onerror = () => {
       reject(
         reader.error ??
-          new MediaRefusal({ kind: 'file_unreadable', name: file.name, reason: undefined }),
+          new MediaRefusal({
+            kind: 'file_unreadable',
+            values: { name: file.name, reason: undefined },
+          }),
       );
     };
     reader.readAsDataURL(file);

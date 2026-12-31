@@ -52,13 +52,13 @@ function containerError(
   nullable: boolean,
 ): FormError | undefined {
   if (value === null) {
-    return nullable ? undefined : { kind: 'json_type', expected: 'not_null' };
+    return nullable ? undefined : { kind: 'json_type', values: { expected: 'not_null' } };
   }
   if (jsonType === 'object' && !isRecord(value)) {
-    return { kind: 'json_type', expected: jsonType };
+    return { kind: 'json_type', values: { expected: jsonType } };
   }
   if (jsonType === 'array' && !Array.isArray(value)) {
-    return { kind: 'json_type', expected: jsonType };
+    return { kind: 'json_type', values: { expected: jsonType } };
   }
   return undefined;
 }
@@ -66,7 +66,7 @@ function containerError(
 /** The first number of a valid JSON text that cannot be held exactly, or `undefined`. */
 function numberError(text: string): FormError | undefined {
   const [number] = inexactNumbers(text);
-  return number === undefined ? undefined : { kind: 'json_number', number };
+  return number === undefined ? undefined : { kind: 'json_number', values: { number } };
 }
 
 /** The muted hint's leading noun, so the user knows what a valid buffer must be. */
@@ -118,7 +118,7 @@ export function JsonField({
       parsed = JSON.parse(text);
     } catch (thrown) {
       // Invalid JSON: surface it, and DO NOT commit — the last valid value stands.
-      setParseError({ kind: 'json_syntax', reason: errorMessage(thrown) });
+      setParseError({ kind: 'json_syntax', values: { reason: errorMessage(thrown) } });
       return;
     }
     const refused = containerError(parsed, jsonType, nullable) ?? numberError(text);

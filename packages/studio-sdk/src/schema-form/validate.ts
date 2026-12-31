@@ -132,9 +132,9 @@ function validateJson(
   ctx: ValidateCtx,
 ): void {
   if (model.jsonType === 'object' && !isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'object', json: true });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: true } });
   } else if (model.jsonType === 'array' && !Array.isArray(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'array', json: true });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: true } });
   }
 }
 
@@ -145,7 +145,7 @@ function validateConst(
   ctx: ValidateCtx,
 ): void {
   if (!jsonEqual(value, model.value))
-    shapeError(ctx, path, { kind: 'const', value: scalarLabel(model.value) });
+    shapeError(ctx, path, { kind: 'const', values: { value: scalarLabel(model.value) } });
 }
 
 function validateEnum(
@@ -155,7 +155,7 @@ function validateEnum(
   ctx: ValidateCtx,
 ): void {
   const allowed = model.options.some((option) => jsonEqual(option.value, value));
-  if (!allowed) shapeError(ctx, path, { kind: 'enum' });
+  if (!allowed) shapeError(ctx, path, { kind: 'enum', values: {} });
 }
 
 function validateString(
@@ -165,7 +165,7 @@ function validateString(
   ctx: ValidateCtx,
 ): void {
   if (typeof value !== 'string') {
-    shapeError(ctx, path, { kind: 'type', type: 'string', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'string', json: false } });
     return;
   }
   // A media-annotated string carries a byte cap; enforce it on the value's
@@ -176,14 +176,17 @@ function validateString(
     const cap = effectiveMaxBytes(model.media.maxBytes, ctx.maxUploadBytes);
     const size = decodedByteSize(value);
     if (size > cap) {
-      shapeError(ctx, path, { kind: 'max_bytes', source: { from: 'value' }, size, max: cap });
+      shapeError(ctx, path, {
+        kind: 'max_bytes',
+        values: { source: { from: 'value' }, size, max: cap },
+      });
       return;
     }
   }
   if (model.format !== undefined) {
     const format = brokenFormat(model.format, value);
     if (format !== undefined) {
-      shapeError(ctx, path, { kind: 'format', format });
+      shapeError(ctx, path, { kind: 'format', values: { format } });
       return;
     }
   }
@@ -210,9 +213,11 @@ function dateConstraintError(date: DateConstraints, value: string): FormError | 
   // are plain string comparisons. A value that is not a well-formed date is left to the
   // `format` check above; this runs only for a syntactically valid date.
   if (!DATE_RE.test(value)) return undefined;
-  if (date.min !== undefined && value < date.min) return { kind: 'min_date', min: date.min };
-  if (date.max !== undefined && value > date.max) return { kind: 'max_date', max: date.max };
-  if (isUnavailableDay(date.unavailable, value)) return { kind: 'date_unavailable' };
+  if (date.min !== undefined && value < date.min)
+    return { kind: 'min_date', values: { min: date.min } };
+  if (date.max !== undefined && value > date.max)
+    return { kind: 'max_date', values: { max: date.max } };
+  if (isUnavailableDay(date.unavailable, value)) return { kind: 'date_unavailable', values: {} };
   return undefined;
 }
 
@@ -225,24 +230,23 @@ function validateNumber(
   if (typeof value !== 'number' || Number.isNaN(value)) {
     shapeError(ctx, path, {
       kind: 'type',
-      type: model.integer ? 'integer' : 'number',
-      json: false,
+      values: { type: model.integer ? 'integer' : 'number', json: false },
     });
     return;
   }
   if (!model.integer) return;
   if (!Number.isInteger(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'integer', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'integer', json: false } });
   } else if (!Number.isSafeInteger(value)) {
     // Past this range a typed integer may already be rounded to another one.
     const [min, max] = [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER];
-    shapeError(ctx, path, { kind: 'integer_range', min, max });
+    shapeError(ctx, path, { kind: 'integer_range', values: { min, max } });
   }
 }
 
 function validateBoolean(value: unknown, path: string, ctx: ValidateCtx): void {
   if (typeof value !== 'boolean')
-    shapeError(ctx, path, { kind: 'type', type: 'boolean', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'boolean', json: false } });
 }
 
 function validateArray(
@@ -252,7 +256,7 @@ function validateArray(
   ctx: ValidateCtx,
 ): void {
   if (!Array.isArray(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'array', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: false } });
     return;
   }
   value.forEach((item, index) => {
@@ -297,7 +301,7 @@ function validateObject(
   ctx: ValidateCtx,
 ): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
     return;
   }
   const propMap = new Map(model.properties);
@@ -334,7 +338,7 @@ function validateObject(
  * `required` sentence may replace the message (never its `invalid` sentence).
  */
 function markRequired(path: string, name: string | number, ctx: ValidateCtx): void {
-  keptError(ctx, path, { kind: 'required', name });
+  keptError(ctx, path, { kind: 'required', values: { name } });
   if (ctx.field !== undefined) ctx.requiredFields.set(path, ctx.field);
 }
 
@@ -422,7 +426,10 @@ function timeOrderError(
   }
   const timePath = joinPath(path, endTimeName);
   if (ctx.errors[timePath] === undefined) {
-    shapeError(childCtx(ctx, path, endTimeName), timePath, { kind: 'range_order', by: 'time' });
+    shapeError(childCtx(ctx, path, endTimeName), timePath, {
+      kind: 'range_order',
+      values: { by: 'time' },
+    });
   }
   return true;
 }
@@ -433,12 +440,15 @@ function dateRangeError(
   startValue: string,
   endValue: string,
 ): FormError | undefined {
-  if (endValue < startValue) return { kind: 'range_order', by: 'date' };
+  if (endValue < startValue) return { kind: 'range_order', values: { by: 'date' } };
   const days = inclusiveDayCount(startValue, endValue);
   const min = typeof resolved.minDays === 'number' ? resolved.minDays : undefined;
   const max = typeof resolved.maxDays === 'number' ? resolved.maxDays : undefined;
-  const outside = (min !== undefined && days < min) || (max !== undefined && days > max);
-  return outside ? { kind: 'range_span', days, min, max } : undefined;
+  if (min !== undefined && days < min)
+    return { kind: 'range_span', values: { broken: 'min', days, min, max } };
+  if (max !== undefined && days > max)
+    return { kind: 'range_span', values: { broken: 'max', days, min, max } };
+  return undefined;
 }
 
 function validateMultiselect(
@@ -448,13 +458,13 @@ function validateMultiselect(
   ctx: ValidateCtx,
 ): void {
   if (!Array.isArray(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'array', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: false } });
     return;
   }
   const allowed = new Set(model.options.map((option) => option.value));
   for (const item of value) {
     if (!allowed.has(item)) {
-      shapeError(ctx, path, { kind: 'enum' });
+      shapeError(ctx, path, { kind: 'enum', values: {} });
       return;
     }
   }
@@ -475,7 +485,7 @@ function validateRecord(
   ctx: ValidateCtx,
 ): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
     return;
   }
   for (const [key, entryValue] of Object.entries(value)) {
@@ -489,7 +499,7 @@ function validateRecord(
  */
 function validateTemplatedText(value: unknown, path: string, ctx: ValidateCtx): void {
   if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', type: 'object', json: false });
+    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
     return;
   }
   const content = ownValue(value, 'content');
@@ -497,16 +507,16 @@ function validateTemplatedText(value: unknown, path: string, ctx: ValidateCtx): 
   const hasContent = typeof content === 'string';
   const hasId = typeof id === 'string';
   if (hasContent === hasId) {
-    shapeError(ctx, path, { kind: 'templated_text', problem: 'not_one_source' });
+    shapeError(ctx, path, { kind: 'templated_text', values: { problem: 'not_one_source' } });
     return;
   }
   if ((hasContent ? content : id) === '') {
-    shapeError(ctx, path, { kind: 'templated_text', problem: 'empty_source' });
+    shapeError(ctx, path, { kind: 'templated_text', values: { problem: 'empty_source' } });
     return;
   }
   const kwargs = ownValue(value, 'kwargs');
   if (kwargs !== undefined && !isRecord(kwargs))
-    shapeError(ctx, path, { kind: 'templated_text', problem: 'parameters' });
+    shapeError(ctx, path, { kind: 'templated_text', values: { problem: 'parameters' } });
 }
 
 function validateUnion(
@@ -518,7 +528,7 @@ function validateUnion(
   const index = shownVariantIndex(value, model, ctx.root);
   const variant = index === -1 ? undefined : model.variants[index];
   if (variant === undefined) {
-    shapeError(ctx, path, { kind: 'variant' });
+    shapeError(ctx, path, { kind: 'variant', values: {} });
     return;
   }
   walk(variant.schema, value, path, ctx);
@@ -528,7 +538,7 @@ function walk(schema: JsonSchema, value: unknown, path: string, ctx: ValidateCtx
   const classified = classifySchema(schema, ctx.root);
 
   if (value === null) {
-    if (!classified.nullable) shapeError(ctx, path, { kind: 'null' });
+    if (!classified.nullable) shapeError(ctx, path, { kind: 'null', values: {} });
     return;
   }
 

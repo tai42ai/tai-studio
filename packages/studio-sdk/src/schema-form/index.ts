@@ -55,6 +55,7 @@ export type {
   FormErrorWords,
   MediaErrorSource,
 } from './error-words';
+export { FORM_ERROR_WORDS } from './error-words';
 export type { FormAnswerCheck } from './form-answer-check';
 export { checkFormAnswer } from './form-answer-check';
 export type { FormReadiness, HoldFormReady } from './form-readiness';
