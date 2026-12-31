@@ -54,9 +54,6 @@ overrides:
   'brace-expansion@1': '>=1.1.21 <2'
   # postcss source-map path traversal, patched at 8.5.18.
   postcss: '>=8.5.18'
-  # js-yaml prototype-pollution / special-key handling in the 4.x line, patched
-  # at 4.3.2. Dev-only, reached transitively through eslint -> @eslint/eslintrc.
-  'js-yaml@4': '4.3.2'
   # baseline-browser-mapping data-integrity advisory in the 2.x line, patched at
   # 2.11.0. Dev-only, reached transitively through browserslist.
   'baseline-browser-mapping': '>=2.11.0'
@@ -76,6 +73,9 @@ overrides:
   # semver range-parsing ReDoS in the 6.x line, patched at 6.3.2. Dev-only, reached
   # transitively through @babel/core -> @babel/helper-compilation-targets.
   'semver@6': '>=6.3.2 <7'
+  # The same ReDoS in the 7.x line, patched at 7.8.6. Dev-only, reached transitively
+  # through @microsoft/api-extractor and @rushstack/node-core-library (~7.7.4).
+  'semver@7.7': '>=7.8.6 <8'
 
 minimumReleaseAgeExclude:
   - '@tai42/e2e-playwright-target@2.0.0'
