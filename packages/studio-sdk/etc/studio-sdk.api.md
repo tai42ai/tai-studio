@@ -2720,7 +2720,7 @@ export const MyThingsIcon: IconComponent;
 export const myThingsKey: readonly ["my-things"];
 
 // @public
-export const NAV_ICONS: Readonly<Record<Exclude<RouteToken, 'login'>, IconComponent>>;
+export const NAV_ICONS: Readonly<Record<PageToken, IconComponent>>;
 
 // @public (undocumented)
 export interface NavEntryContribution {
@@ -3041,7 +3041,7 @@ export interface PageProps<T extends RouteToken> {
 }
 
 // @public
-export type PageToken = Exclude<RouteToken, 'login'>;
+export type PageToken = Exclude<RouteToken, 'login' | 'authorize'>;
 
 // @public
 export function parseAdapter(jq: string): MappingRow[] | null;
@@ -3700,6 +3700,10 @@ export interface RouteSearchByToken {
         visibility?: AgentVisibility;
         tags?: string[];
         q?: string;
+    };
+    // (undocumented)
+    authorize: {
+        request?: string;
     };
     // (undocumented)
     connectors: {

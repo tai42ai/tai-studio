@@ -3,7 +3,8 @@
  * `getLoginMethods` union parse (and its loud rejection of an unknown method
  * shape), `submitLoginForm`'s flat POST body + relative-`/api/` path guard + the
  * 401/4xx → `ApiLoginFailedError` mapping (vs 5xx rethrown as `ApiError`),
- * `exchangeSsoCode`'s `{ code }` body, and `getAuthCapabilities`. A fake `fetch`
+ * `exchangeSsoCode`'s `{ code }` body, the app sign-in request's three calls, and
+ * `getAuthCapabilities`. A fake `fetch`
  * records each request and returns a canned body.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -210,6 +211,63 @@ describe('exchangeSsoCode client transport', () => {
     const error = await client.exchangeSsoCode('stale').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiLoginFailedError);
     expect((error as ApiLoginFailedError).status).toBe(400);
+  });
+});
+
+describe('app sign-in request client transport', () => {
+  const request = {
+    client_name: 'Acme Editor',
+    redirect_host: 'localhost:4000',
+    resource: 'https://studio.example/mcp',
+  };
+  type Client = ReturnType<typeof harness>['client'];
+  const calls: [string, string, string, unknown, (client: Client) => Promise<unknown>][] = [
+    ['reads', 'GET', '', request, (client) => client.getSignInRequest('req/1')],
+    [
+      'approves',
+      'POST',
+      '/approve',
+      { redirect_to: 'http://localhost:4000/callback?code=c' },
+      (client) => client.approveSignInRequest('req/1'),
+    ],
+    [
+      'denies',
+      'POST',
+      '/deny',
+      { redirect_to: 'http://localhost:4000/callback?error=access_denied' },
+      (client) => client.denySignInRequest('req/1'),
+    ],
+  ];
+
+  it.each(calls)('%s the request on its route', async (_name, method, suffix, data, call) => {
+    const { client, captured } = harness(() => jsonResponse({ data }));
+    expect(await call(client)).toEqual(data);
+    expect(captured).toEqual([
+      {
+        url: `/api/login/oauth/request/req%2F1${suffix}`,
+        method,
+        body: undefined,
+        hasAuthHeader: true,
+      },
+    ]);
+  });
+
+  it.each(calls)('%s: an answer of another shape is refused', async (...row) => {
+    const { client } = harness(() => jsonResponse({ data: { client_name: 5 } }));
+    await expect(row[4](client)).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it.each(
+    calls.flatMap(([name, , , , call]) =>
+      [404, 403, 503].map((status) => [name, status, call] as const),
+    ),
+  )('%s: a %i passes as the ApiError with its message', async (_name, status, call) => {
+    const { client } = harness(() => jsonResponse({ error: 'the reason' }, status));
+    const error = await call(client).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(ApiLoginFailedError);
+    expect((error as ApiError).status).toBe(status);
+    expect((error as ApiError).message).toBe('the reason');
   });
 });
 

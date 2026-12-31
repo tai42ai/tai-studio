@@ -277,6 +277,8 @@ export type {
   ShareAudience,
   SharedRecord,
   ShareRequest,
+  SignInDecision,
+  SignInRequest,
   SpanKind,
   StartConnectResult,
   StateAttach,

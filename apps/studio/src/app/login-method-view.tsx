@@ -10,17 +10,27 @@ import type { ReactNode } from 'react';
 
 import { errorStyle, type MethodsState, sectionStyle } from './login-methods';
 
+/** A button method's target, carrying where the sign-in returns to. */
+function withReturn(href: string, returnTo: string): string {
+  const url = new URL(href, window.location.origin);
+  url.searchParams.set('redirect', returnTo);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 /** One rendered login method — a `form` (fields + submit) or a `button`
  * (full-page-navigation anchor). An invalid `/api/` target renders a loud inline
  * error card naming the method id; the other methods still render. */
 export function MethodView({
   method,
+  returnTo,
   submitting,
   values,
   onFieldChange,
   onSubmit,
 }: {
   method: LoginMethod;
+  /** The internal location the sign-in returns to. */
+  returnTo: string;
   submitting: boolean;
   values: Record<string, string>;
   onFieldChange: (name: string, value: string) => void;
@@ -33,7 +43,7 @@ export function MethodView({
         {/* A full-page navigation — the sign-in flow leaves the SPA — so the Button
             link variant renders a plain same-origin anchor for this `/api/` path,
             not a router link. */}
-        <Button href={method.href} variant="secondary">
+        <Button href={withReturn(method.href, returnTo)} variant="secondary">
           {method.icon !== null ? (
             <img
               src={`data:image/svg+xml;utf8,${encodeURIComponent(method.icon)}`}

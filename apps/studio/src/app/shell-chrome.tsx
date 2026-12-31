@@ -18,6 +18,7 @@ import {
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import { type MouseEvent, type ReactNode, useCallback } from 'react';
 
+import { BrandMark } from './brand-mark';
 import { IntegrityBanner } from './integrity';
 import { RouteCapabilityBoundary } from './route-capability-boundary';
 
@@ -49,12 +50,10 @@ export function useGuardedChromeLink(href: string): (event: MouseEvent<HTMLAncho
  * is decorative; the label hides in the 72 px rail, so the link carries an explicit
  * accessible name that survives that collapse. */
 export function Brand(): ReactNode {
-  const { theme } = useTheme();
   const onGuardedClick = useGuardedChromeLink('/');
-  const src = theme === 'dark' ? '/tai42-logo-icon-dark.png' : '/tai42-logo-icon.png';
   return (
     <Link to="/" className="tai-brand" aria-label="TAI42 Studio home" onClick={onGuardedClick}>
-      <img className="tai-brand-mark" src={src} alt="" width={24} height={24} />
+      <BrandMark className="tai-brand-mark" size={24} />
       <span className="tai-brand-label">TAI42 Studio</span>
     </Link>
   );

@@ -1,12 +1,12 @@
 /**
  * The label the Studio gives each page token, the one name the nav and every link to a
- * page read. Keyed by the token type, so adding a route to {@link RouteToken} fails the
+ * page read. Keyed by the token type, so adding a page to {@link PageToken} fails the
  * build here until it gets a label.
  */
 import type { RouteToken } from './types';
 
-/** A token the Studio has a page for: every route token but `login`. */
-export type PageToken = Exclude<RouteToken, 'login'>;
+/** A token of a page inside the shell: every route token but the public `login` and `authorize`. */
+export type PageToken = Exclude<RouteToken, 'login' | 'authorize'>;
 
 export const ROUTE_LABELS: Readonly<Record<PageToken, string>> = {
   observability: 'Dashboard',

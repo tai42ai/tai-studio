@@ -70,7 +70,7 @@ describe('login renderer', () => {
     renderStudio({ initialPath: '/login' });
 
     const link = await screen.findByRole('link', { name: /Continue with SSO/ });
-    expect(link).toHaveAttribute('href', '/api/login/sso/start');
+    expect(link).toHaveAttribute('href', '/api/login/sso/start?redirect=%2F');
     const img = link.querySelector('img');
     expect(img?.getAttribute('src')?.startsWith('data:image/svg+xml')).toBe(true);
     // The SVG markup never became live DOM.

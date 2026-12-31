@@ -1,17 +1,18 @@
 /**
- * The shell's structural routes: the root, the public `/login`, the pathless authed
- * layout whose `beforeLoad` redirects to `/login` when unauthenticated (the returnTo
- * pin), and the capability-gated landing index. The feature routes hang off the
+ * The shell's structural routes: the root, the public `/login` and `/authorize`, the
+ * pathless authed layout whose `beforeLoad` redirects to `/login` when unauthenticated (the
+ * returnTo pin), and the capability-gated landing index. The feature routes hang off the
  * returned `authedLayout` (see `feature-routes`).
  */
-import type { AuthState } from '@tai42/studio-sdk';
+import type { AuthState, RouteSearch } from '@tai42/studio-sdk';
 import { createRootRoute, createRoute, Outlet, redirect, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { AuthorizePage } from './authorize-page';
 import { LandingRoute } from './landing-route';
 import { LoginPage } from './login-page';
 import type { PluginLoader } from './plugin-loader';
-import { safeInternalPath } from './route-search';
+import { parseName, safeInternalPath } from './route-search';
 import { ShellLayout } from './shell-layout';
 
 export interface ShellRoutesOptions {
@@ -50,6 +51,17 @@ export function buildShellRoutes(options: ShellRoutesOptions) {
     },
   });
 
+  const authorizeRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/authorize',
+    validateSearch: (search: Record<string, unknown>): RouteSearch<'authorize'> => ({
+      request: parseName(search.request),
+    }),
+    component: function AuthorizeRoute(): ReactNode {
+      return <AuthorizePage request={useSearch({ from: '/authorize' }).request} />;
+    },
+  });
+
   const authedLayout = createRoute({
     getParentRoute: () => rootRoute,
     id: 'authed',
@@ -73,7 +85,7 @@ export function buildShellRoutes(options: ShellRoutesOptions) {
     component: (): ReactNode => <LandingRoute />,
   });
 
-  return { rootRoute, loginRoute, authedLayout, indexRoute };
+  return { rootRoute, loginRoute, authorizeRoute, authedLayout, indexRoute };
 }
 
 /** The pathless authed layout route the feature routes parent onto. */

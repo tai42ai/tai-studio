@@ -17,6 +17,7 @@
  * context has already flipped before the guarded destination re-evaluates, and it
  * replaces `/login` in history so Back never returns to the credential screen. A page
  * opened by a sign-in link, an invite link or an SSO return holds a remembered key back.
+ * A button method leaves the page, so its link carries `returnTo`.
  *
  * Method discovery, the SSO hand-back, the claim hand-off, and the key-paste
  * verification each run in a dedicated hook; the method/notice/key-paste views are
@@ -25,10 +26,11 @@
  * relative `/api/` path (checked in the method view) or it renders a loud error
  * card instead of a credential-leaking off-origin request.
  */
-import { Card, Checkbox, useAuth, useTheme } from '@tai42/studio-sdk';
+import { Checkbox, useAuth } from '@tai42/studio-sdk';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { CardPage } from './card-page';
 import { KeyPasteForm, LoginNotices, MethodView } from './login-method-view';
 import { SIGN_OUT_NOTICE, visibleMethods } from './login-methods';
 import { SetupEntry } from './setup-entry';
@@ -50,12 +52,7 @@ export function LoginPage({
   inviteToken?: string;
 }): ReactNode {
   const { isAuthenticated } = useAuth();
-  const { theme } = useTheme();
   const navigate = useNavigate();
-  // The brand mark, matched to the active theme: the light mark's gradient runs to
-  // near-black and is illegible on the dark card ground, so dark theme takes the
-  // dark variant.
-  const brandMark = theme === 'dark' ? '/tai42-logo-icon-dark.png' : '/tai42-logo-icon.png';
   const [key, setKey] = useState('');
   const [remember, setRemember] = useState(false);
   // Mirror the live `remember` state into a ref every render, so the SSO exchange's
@@ -115,91 +112,75 @@ export function LoginPage({
   const keyPasteExpanded = !hasMethods || keyPasteOpen;
 
   return (
-    <main
-      style={{
-        minHeight: '100%',
-        display: 'grid',
-        placeItems: 'center',
-        padding: 'var(--tai-space-6)',
-      }}
-    >
-      <Card style={{ width: 'min(28rem, 100%)' }}>
-        <img
-          src={brandMark}
-          alt=""
-          width={40}
-          height={40}
-          style={{ display: 'block', borderRadius: 'var(--tai-radius-tile)' }}
+    <CardPage>
+      {methods.status === 'ready' && methods.data.needs_setup ? (
+        <SetupEntry
+          setupLogin={methods.data.setup_login}
+          remember={remember}
+          onRememberChange={setRemember}
+          keyValue={key}
+          onKeyChange={setKey}
+          keyPasteOpen={keyPasteOpen}
+          onKeyPasteOpen={() => {
+            setKeyPasteOpen(true);
+          }}
+          keyError={loginError}
+          keySubmitting={keySubmitting}
+          onKeySubmit={() => {
+            void submitKey(key);
+          }}
+          onSignedIn={onSignedIn}
         />
+      ) : (
+        <>
+          <h1 style={{ margin: 'var(--tai-space-4) 0 0' }}>Sign in to the Studio</h1>
 
-        {methods.status === 'ready' && methods.data.needs_setup ? (
-          <SetupEntry
-            setupLogin={methods.data.setup_login}
-            remember={remember}
-            onRememberChange={setRemember}
-            keyValue={key}
-            onKeyChange={setKey}
-            keyPasteOpen={keyPasteOpen}
-            onKeyPasteOpen={() => {
-              setKeyPasteOpen(true);
-            }}
-            keyError={loginError}
-            keySubmitting={keySubmitting}
-            onKeySubmit={() => {
-              void submitKey(key);
-            }}
-            onSignedIn={onSignedIn}
+          <LoginNotices
+            methods={methods}
+            loginError={loginError}
+            signOutNotice={signOutNotice}
+            claiming={claiming}
           />
-        ) : (
-          <>
-            <h1 style={{ margin: 'var(--tai-space-4) 0 0' }}>Sign in to the Studio</h1>
 
-            <LoginNotices
-              methods={methods}
-              loginError={loginError}
-              signOutNotice={signOutNotice}
-              claiming={claiming}
-            />
-
-            {shown.map((method) => (
-              <MethodView
-                key={method.id}
-                method={method}
-                submitting={submitting === method.id}
-                values={formValues[method.id] ?? {}}
-                onFieldChange={(name, value) => {
-                  setFieldValue(method.id, name, value);
-                }}
-                onSubmit={() => {
-                  if (method.shape === 'form') void submitForm(method);
-                }}
-              />
-            ))}
-
-            <div style={{ marginTop: 'var(--tai-space-4)' }}>
-              <Checkbox
-                label="Remember on this device (this browser session)"
-                checked={remember}
-                onCheckedChange={setRemember}
-              />
-            </div>
-
-            <KeyPasteForm
-              hasMethods={hasMethods}
-              expanded={keyPasteExpanded}
-              keyValue={key}
-              onKeyChange={setKey}
-              submitting={keySubmitting}
-              onOpen={() => {
-                setKeyPasteOpen(true);
+          {shown.map((method) => (
+            <MethodView
+              key={method.id}
+              method={method}
+              returnTo={returnTo}
+              submitting={submitting === method.id}
+              values={formValues[method.id] ?? {}}
+              onFieldChange={(name, value) => {
+                setFieldValue(method.id, name, value);
               }}
               onSubmit={() => {
-                void submitKey(key);
+                if (method.shape === 'form') void submitForm(method);
               }}
             />
-          </>
-        )}
-      </Card>
-    </main>
+          ))}
+
+          <div style={{ marginTop: 'var(--tai-space-4)' }}>
+            <Checkbox
+              label="Remember on this device (this browser session)"
+              checked={remember}
+              onCheckedChange={setRemember}
+            />
+          </div>
+
+          <KeyPasteForm
+            hasMethods={hasMethods}
+            expanded={keyPasteExpanded}
+            keyValue={key}
+            onKeyChange={setKey}
+            submitting={keySubmitting}
+            onOpen={() => {
+              setKeyPasteOpen(true);
+            }}
+            onSubmit={() => {
+              void submitKey(key);
+            }}
+          />
+        </>
+      )}
+    </CardPage>
   );
 }

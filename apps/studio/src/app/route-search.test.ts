@@ -24,6 +24,7 @@ describe('safeInternalPath', () => {
       '/observability?tab=runs&outcome=error',
       '/plugins/acme/dashboard',
       '/settings#section',
+      '/authorize?request=req-1',
       '/x/%2Fnot-a-separator', // a percent-encoded slash stays a path segment
     ]) {
       expect(safeInternalPath(path)).toBe(path);

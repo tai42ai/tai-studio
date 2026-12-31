@@ -328,9 +328,10 @@ describe('the sort pair', () => {
 });
 
 describe('NAV_ICONS', () => {
-  it('covers every route token except login', () => {
+  it('covers every page token, and neither public page', () => {
     expect(Object.keys(NAV_ICONS).sort()).toEqual([...ROUTE_TOKENS].sort());
     expect(Object.keys(NAV_ICONS)).not.toContain('login');
+    expect(Object.keys(NAV_ICONS)).not.toContain('authorize');
   });
 
   it.each(ROUTE_TOKENS)('maps %s to an exported icon component', (token) => {

@@ -1,4 +1,4 @@
-/** Public sign-in aggregator and session-logout sub-clients. */
+/** Public sign-in aggregator, app sign-in request and session-logout sub-clients. */
 import {
   ApiError,
   ApiLoginFailedError,
@@ -6,6 +6,7 @@ import {
   ApiUnauthorizedError,
 } from '../errors';
 import { apiRoutes } from '../generated/api-routes';
+import { encodeSegment } from '../http';
 import type { SetupBody } from '../schemas';
 import * as s from '../schemas';
 import type { Transport } from './transport';
@@ -74,6 +75,11 @@ function asSetupError(error: unknown): never {
   throw error;
 }
 
+/** An app's sign-in request on the login plugin's routes. */
+function signInRequestPath(requestId: string): string {
+  return `/api/login/oauth/request/${encodeSegment(requestId)}`;
+}
+
 export function loginClient(t: Transport) {
   const { req } = t;
   return {
@@ -139,6 +145,13 @@ export function loginClient(t: Transport) {
         return asSetupError(error);
       }
     },
+    // An app's sign-in request and the two decisions on it. AUTHED: the person decides as
+    // themselves. A request that is unknown, expired or already decided is an `ApiError` 404.
+    getSignInRequest: (requestId: string) => req(signInRequestPath(requestId), s.signInRequest),
+    approveSignInRequest: (requestId: string) =>
+      req(`${signInRequestPath(requestId)}/approve`, s.signInDecision, { method: 'POST' }),
+    denySignInRequest: (requestId: string) =>
+      req(`${signInRequestPath(requestId)}/deny`, s.signInDecision, { method: 'POST' }),
   };
 }
 

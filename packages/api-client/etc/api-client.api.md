@@ -7682,6 +7682,17 @@ export function createApiClient(config: ApiConfig): {
         login_path: string | null;
         owner_user_id: string;
     }>;
+    readonly getSignInRequest: (requestId: string) => Promise<{
+        client_name: string;
+        redirect_host: string;
+        resource: string;
+    }>;
+    readonly approveSignInRequest: (requestId: string) => Promise<{
+        redirect_to: string;
+    }>;
+    readonly denySignInRequest: (requestId: string) => Promise<{
+        redirect_to: string;
+    }>;
     readonly getMe: (signal?: AbortSignal) => Promise<{
         access_control_enabled: boolean;
         admin: boolean;
@@ -22087,10 +22098,14 @@ declare namespace schemas {
         loginMethod,
         loginMethods,
         loginResult,
+        signInRequest,
+        signInDecision,
         LoginFormField,
         LoginMethod,
         LoginMethods,
         LoginResult,
+        SignInRequest,
+        SignInDecision,
         connectorRef,
         ConnectorRef,
         manifestMcpEntry,
@@ -31430,6 +31445,24 @@ export type ShareRequest = z.infer<typeof shareRequest>;
 const shareRequest: z.ZodObject<{
     with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">]>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type SignInDecision = z.infer<typeof signInDecision>;
+
+// @public
+const signInDecision: z.ZodObject<{
+    redirect_to: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type SignInRequest = z.infer<typeof signInRequest>;
+
+// @public
+const signInRequest: z.ZodObject<{
+    client_name: z.ZodString;
+    redirect_host: z.ZodString;
+    resource: z.ZodString;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type SpanKind = z.infer<typeof spanKind>;
