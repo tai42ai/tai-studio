@@ -2660,7 +2660,7 @@
         "type": "object"
       },
       "ApplyResponse": {
-        "description": "The standard mutation-op response: this worker's local reload result merged with the fleet fan-out summary.\n\n``env_keys`` is the count of env keys the reload loaded. ``recycle`` is the fleet recycle roll\nthe change ran — ``null`` when it had no worker to visit: every worker's reload confirmed no\nrecycle-class key moved off its bound value, or the only ones naming one were refused at their epoch\nbuild or are the writer whose own restart cannot follow as its exit. ``awaiting_respawn`` is the\noperation's verdict: the workers still awaiting a respawn after it (name + keys) — when the roll\nconverged and this worker recycles itself, only the workers whose reload was refused at their epoch\nbuild: the stored config did not build on them and a restart may fail the same way, so the roll\nleaves them running and lists them; a worker the roll did not reach keeps its keys.\n``roll_deferred`` is ``true``\nwhen the roll is not judged in this reply: ``roll_deferred_to`` then names the worker that\ncarries it out after the reply (``recycle`` is ``null`` and ``awaiting_respawn`` empty), and\nis ``null`` otherwise. ``span_release_error`` is ``null`` when the config store released its\nexclusive write span after the persist; otherwise the store's error — the change landed and\nthe reload, broadcast and roll reported here still ran, but the store may still hold its write\nspan until the writer process exits, so a later write can block or be refused until then.",
+        "description": "The standard mutation-op response: this worker's build of the change merged with the fleet fan-out summary.\n\n``env_keys`` is the count of env keys the reload loaded. ``recycle`` is the fleet recycle roll\nthe change ran — ``null`` when it had no worker to visit: every worker's reload confirmed no\nrecycle-class key moved off its bound value, or the only ones naming one were refused at their epoch\nbuild or are the writer whose own restart cannot follow as its exit. ``awaiting_respawn`` is the\noperation's verdict: the workers still awaiting a respawn after it (name + keys) — when the roll\nconverged and this worker recycles itself, only the workers whose reload was refused at their epoch\nbuild: the stored config did not build on them and a restart may fail the same way, so the roll\nleaves them running and lists them; a worker the roll did not reach keeps its keys.\n``roll_deferred`` is ``true``\nwhen the roll is not judged in this reply: ``roll_deferred_to`` then names the worker that\ncarries it out after the reply (``recycle`` is ``null`` and ``awaiting_respawn`` empty), and\nis ``null`` otherwise. ``span_release_error`` is ``null`` when the config store released its\nexclusive write span after the persist; otherwise the store's error — the change landed and\nthe reload, broadcast and roll reported here still ran, but the store may still hold its write\nspan until the writer process exits, so a later write can block or be refused until then.",
         "properties": {
           "awaiting_respawn": {
             "items": {
@@ -14564,6 +14564,37 @@
           "lines"
         ],
         "title": "MemoryAppended",
+        "type": "object"
+      },
+      "MessageReactionAck": {
+        "description": "An emoji the channel put on a participant's message.",
+        "properties": {
+          "reacted": {
+            "title": "Reacted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reacted"
+        ],
+        "title": "MessageReactionAck",
+        "type": "object"
+      },
+      "MessageReactionSend": {
+        "description": "The message-reaction door's JSON body ``{emoji}``.\n\n``emoji`` holds at least one non-whitespace character.\n\nSpec metadata only — the door parses this body at the HTTP edge.",
+        "properties": {
+          "emoji": {
+            "description": "The emoji to put, as the channel takes it: a character, or a name where the channel names its emoji.",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Emoji",
+            "type": "string"
+          }
+        },
+        "required": [
+          "emoji"
+        ],
+        "title": "MessageReactionSend",
         "type": "object"
       },
       "MessageSearchEnvelope": {
@@ -37291,7 +37322,7 @@
         ]
       },
       "post": {
-        "description": "Merge env changes into the stored env and reload this worker and the fleet.\n\nA hot-class key is re-read in place. A recycle-class key rolls a worker recycle across the\nfleet: the response's ``recycle`` carries the roll's rows (``null`` when the roll had no worker\nto visit: every worker's reload confirmed no recycle-class key moved off its bound value, or the\nonly ones naming one were refused at their epoch build or are the writer whose own restart cannot\nfollow as its exit), and when the roll converged and this worker needs its own restart, it\nrecycles itself after replying — on the HTTP edge and on every projected tool door alike\n(a post-reply graceful self-exit its supervisor respawns). A write run under a bound the roll's\nwaits can outlast (a dispatched job's budget, an armed turn budget) hands the roll to the bus\nmember it acts for, which carries it out after the reply and departs itself last, once the roll\nconverged, when it needs its own restart: ``roll_deferred`` is then ``true`` and\n``roll_deferred_to`` names that member, ``recycle`` ``null`` and ``awaiting_respawn`` empty.\nA change that cannot take effect is refused with a 400 before anything is written, naming\nthe key, under any spelling of its name: a key that locates the worker bus (a bus URL or the\nbus namespace), a deployment / boot-identity (X-band) key no editor may set, a key the\ndeployment sets (set it in the deployment's environment and restart; removing its stored\ncopy is allowed), and a value its settings group refuses. A fault the group finds in its\nsettings as a whole is named by the group. What was already stored is not held against a write:\na group that could not be read before it refuses only what it names of the settings this write\nchanges. The few settings the server reads to check a write at all, the worker bus's among them,\nrefuse every write while a bad value is stored there, until it is mended.\n\n``secret_keys`` (when not ``None``) replaces the operator's secret marks in the same write;\nthe marks variable itself is never accepted as an ``env`` key.\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.\n\nCalled over MCP, the reload answers on the session that called it and then retires that session with\nthe generation it ran on: a later call on the same session fails (streamable HTTP answers it 404,\nand an SSE session's stream closes), so the client starts a new session to go on.",
+        "description": "Merge env changes into the stored env and reload this worker and the fleet.\n\nA hot-class key is re-read in place. A recycle-class key rolls a worker recycle across the\nfleet: the response's ``recycle`` carries the roll's rows (``null`` when the roll had no worker\nto visit: every worker's reload confirmed no recycle-class key moved off its bound value, or the\nonly ones naming one were refused at their epoch build or are the writer whose own restart cannot\nfollow as its exit), and when the roll converged and this worker needs its own restart, it\nrecycles itself after replying — on the HTTP edge and on every projected tool door alike\n(a post-reply graceful self-exit its supervisor respawns). A write run under a bound the roll's\nwaits can outlast (a dispatched job's budget, an armed turn budget) hands the roll to the bus\nmember it acts for, which carries it out after the reply and departs itself last, once the roll\nconverged, when it needs its own restart: ``roll_deferred`` is then ``true`` and\n``roll_deferred_to`` names that member, ``recycle`` ``null`` and ``awaiting_respawn`` empty.\nA change that cannot take effect is refused with a 400 before anything is written, naming\nthe key, under any spelling of its name: a key that locates the worker bus (a bus URL or the\nbus namespace), a deployment / boot-identity (X-band) key no editor may set, a key the\ndeployment sets (set it in the deployment's environment and restart; removing its stored\ncopy is allowed), and a value its settings group refuses. A fault the group finds in its\nsettings as a whole is named by the group. A group that could not be read before the write\nrefuses only what it names of the settings this write changes. A config the server cannot start\nwith is refused with a 400 naming the cause, nothing written, also where the cause is a value\nalready stored. The few settings the server reads to check a write at all, the worker bus's among them,\nrefuse every write while a bad value is stored there, until it is mended.\n\n``secret_keys`` (when not ``None``) replaces the operator's secret marks in the same write;\nthe marks variable itself is never accepted as an ``env`` key.\nAn ``mcp`` selection list whose ``!ENV`` marker would resolve so that a tool something still\nuses stops being picked is refused with a 409 naming the holders, a 503 with ``code``\n``mcp-server-starting`` while the server's start is in progress or ``mcp-server-not-loaded``\nwhile this worker has not loaded the server, or a 502 with the recorded cause when this worker\nholds no listing for the server and its last start or bind failed, before anything is written.\n\nCalled over MCP, the reload answers on the session that called it and then retires that session with\nthe generation it ran on: a later call on the same session fails (streamable HTTP answers it 404,\nand an SSE session's stream closes), so the client starts a new session to go on.",
         "operationId": "post_api_config_env",
         "requestBody": {
           "content": {
@@ -42360,6 +42391,130 @@
         ]
       }
     },
+    "/api/conversations/{route_name}/messages/{message_id}/reaction": {
+      "post": {
+        "description": "Put ``emoji`` on the participant's message the record ``message_id`` of ``route_name`` holds.\n\nIn a turn, the two are the payload's ``route`` and ``turn.id``. ``emoji`` is in the channel's own form: a\ncharacter, or a name where the channel names its emoji. The reaction goes out as the route's account, on the\nconnection the route names, and nothing of it is recorded.\n\nReturns ``{\"reacted\": true}`` once the channel took it. An unknown route, and a record that is missing or on\nanother route, is a 404. A blank ``emoji``, a record with no medium message (an API-door message, an event, a\nmessage the platform sent), a channel no longer registered and an emoji the channel refuses are each a 400. A\nchannel without message reactions is a 501. A transient delivery failure is a 503, carrying the medium's\n``retry_after`` when it named one. A permanent one is a 502, as is a connection the route's owner may not use\nand a route that answers on another channel or as another account now, where the channel is not called.",
+        "operationId": "post_api_conversations_route_name_messages_message_id_reaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "route_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageReactionSend"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MessageReactionAck"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Malformed request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Missing or invalid api key."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource not found."
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error."
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The server cannot serve this request right now; retry shortly."
+          }
+        },
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "summary": "Put an emoji on a participant's message",
+        "tags": [
+          "conversations"
+        ],
+        "x-destructive": true
+      }
+    },
     "/api/conversations/{route_name}/share": {
       "post": {
         "description": "Share the route ``route_name`` with the principals named, or with ``*``, its owner's act.",
@@ -46982,7 +47137,7 @@
     },
     "/api/manifest/replace": {
       "post": {
-        "description": "Replace the WHOLE manifest fleet-wide and persist it.\n\nThe posted ``manifest_text`` is the PRESERVED view (``!ENV`` markers intact); the\nserver loads it to the preserved document and pushes it through the pipeline —\nvalidate the RESOLVED projection, persist verbatim (no secret bakes to disk),\nreload locally, and broadcast the reload so every worker re-reads the persisted\nstore. The response embeds the per-worker fleet report as its ``fanout`` summary.\nA persisted replacement reaches the whole fleet, so there is no ``targets``.\n\nAuthority-changing — the manifest governs ``api_tools`` + module loading — so it\nis off the default MCP surface (tier 2), projectable via an explicit\n``api_tools.include``.",
+        "description": "Replace the WHOLE manifest fleet-wide and persist it.\n\nThe posted ``manifest_text`` is the PRESERVED view (``!ENV`` markers intact); the\nserver loads it to the preserved document and pushes it through the pipeline —\nvalidate the RESOLVED projection, build it on this worker, persist verbatim (no secret\nbakes to disk), and broadcast the reload so every worker re-reads the persisted\nstore. A config the server cannot start with is refused with a 400 naming the cause,\nnothing written. The response embeds the per-worker fleet report as its ``fanout`` summary.\nA persisted replacement reaches the whole fleet, so there is no ``targets``.\n\nAuthority-changing — the manifest governs ``api_tools`` + module loading — so it\nis off the default MCP surface (tier 2), projectable via an explicit\n``api_tools.include``.",
         "operationId": "post_api_manifest_replace",
         "requestBody": {
           "content": {
@@ -48240,7 +48395,7 @@
     },
     "/api/mcp-config": {
       "post": {
-        "description": "Replace the manifest's ``mcp`` section through the pipeline and hot-reload the fleet.\n\nThe mutator edits the PRESERVED document in place, then ConfigService validates, persists,\nreloads locally, and broadcasts the reload to the whole fleet. A malformed entry fails\nvalidation inside the transaction (nothing persisted) and maps to a loud 400.",
+        "description": "Replace the manifest's ``mcp`` section through the pipeline and hot-reload the fleet.\n\nThe mutator edits the PRESERVED document in place, then ConfigService validates, builds,\npersists, and broadcasts the reload to the whole fleet. A malformed entry fails\nvalidation before anything is persisted and maps to a loud 400.",
         "operationId": "post_api_mcp_config",
         "requestBody": {
           "content": {
@@ -63502,7 +63657,7 @@
         ]
       },
       "post": {
-        "description": "Author all of a tool's extension combos through the pipeline (persist, reload, broadcast).\n\nOwner resolution, the consolidation-conflict check, the contract's combo rules and the\nregistry combo validation all run BEFORE the pipeline (nothing persisted on a reject). The\nmutator then upserts the providing config's ``extensions`` entry, and\nConfigService validates the whole document, persists, reloads locally, and\nbroadcasts the reload so every worker rebinds; the per-worker fleet report rides\nthe response as its ``fanout`` summary. The persist + local reload have already\nlanded, so re-running the apply (or a ``reload_config``) is the recovery for a\nsibling that did not converge. A tool of a connector's mounted server has its combos\nwritten to the server's settings, judged the same, and the connector's servers re-mounted;\na custom connector's are its maker's to write, anyone else's write a 404.",
+        "description": "Author all of a tool's extension combos through the pipeline (build, persist, broadcast).\n\nOwner resolution, the consolidation-conflict check, the contract's combo rules and the\nregistry combo validation all run BEFORE the pipeline (nothing persisted on a reject). The\nmutator then upserts the providing config's ``extensions`` entry, and\nConfigService validates the whole document, builds it, persists, and\nbroadcasts the reload so every worker rebinds; the per-worker fleet report rides\nthe response as its ``fanout`` summary. The build and the persist have already\nlanded, so re-running the apply (or a ``reload_config``) is the recovery for a\nsibling that did not converge. A tool of a connector's mounted server has its combos\nwritten to the server's settings, judged the same, and the connector's servers re-mounted;\na custom connector's are its maker's to write, anyone else's write a 404.",
         "operationId": "post_api_tools_name_extensions",
         "parameters": [
           {

@@ -2666,6 +2666,18 @@
     display: none;
   }
 
+  /* -- Popover: a small non-modal surface drawn in a portal beside its trigger. -- */
+  .tai-popover {
+    z-index: var(--tai-z-popover);
+    box-sizing: border-box;
+    max-width: min(20rem, calc(100vw - 2 * var(--tai-space-4)));
+    padding: var(--tai-space-3);
+    border: 1px solid var(--tai-color-control-border);
+    border-radius: var(--tai-radius-md);
+    background: var(--tai-color-surface-raised);
+    box-shadow: var(--tai-shadow-lift);
+  }
+
   /* -- ActionMenu: an overflow menu drawn in a portal beside its trigger. -- */
   .tai-action-menu-list {
     z-index: var(--tai-z-popover);

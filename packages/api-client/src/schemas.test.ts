@@ -1246,6 +1246,16 @@ describe('conversation thread message-sent schema', () => {
   });
 });
 
+describe('conversation message-reacted schema', () => {
+  it('parses the reply', () => {
+    expect(schemas.conversationMessageReacted.parse({ reacted: true })).toEqual({ reacted: true });
+  });
+
+  it('rejects a reply missing its verdict', () => {
+    expect(() => schemas.conversationMessageReacted.parse({})).toThrow();
+  });
+});
+
 describe('run row schema — one runs-index row', () => {
   it('parses a facts-only row, defaulting what a whole read alone carries', () => {
     const parsed = schemas.run.parse({

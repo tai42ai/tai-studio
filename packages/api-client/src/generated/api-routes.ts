@@ -231,6 +231,7 @@ export const apiRoutes = {
   post_api_conversations_route_name: { method: "POST", path: "/api/conversations/{route_name}" },
   post_api_conversations_route_name_events: { method: "POST", path: "/api/conversations/{route_name}/events" },
   post_api_conversations_route_name_messages: { method: "POST", path: "/api/conversations/{route_name}/messages" },
+  post_api_conversations_route_name_messages_message_id_reaction: { method: "POST", path: "/api/conversations/{route_name}/messages/{message_id}/reaction" },
   post_api_conversations_route_name_share: { method: "POST", path: "/api/conversations/{route_name}/share" },
   post_api_conversations_route_name_thread_messages: { method: "POST", path: "/api/conversations/{route_name}/thread/messages" },
   post_api_conversations_route_name_unshare: { method: "POST", path: "/api/conversations/{route_name}/unshare" },

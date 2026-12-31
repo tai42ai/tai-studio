@@ -65,6 +65,7 @@ export type {
 } from './connections-client';
 export type { ConnectorCreateBody, ConnectorEditBody, VendorAppBody } from './connectors-client';
 export type {
+  ConversationMessageReactionBody,
   ConversationMessageSearchQuery,
   ConversationThreadFilters,
   ConversationThreadMessageBody,

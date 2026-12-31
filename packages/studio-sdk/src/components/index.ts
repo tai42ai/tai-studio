@@ -160,6 +160,8 @@ export type {
 export { Page, PageHeader, Stack } from './page-header';
 export type { DirectoryRead, PersonOptions, PersonPickerProps } from './person-picker';
 export { personOptions, PersonPicker } from './person-picker';
+export type { PopoverProps } from './popover';
+export { Popover } from './popover';
 export type {
   ButtonActionProps,
   ButtonProps,

@@ -25,21 +25,18 @@ import { contributionCovered, usePluginContributions } from '@tai42/studio-sdk/h
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { conversationRoutesKey } from './keys';
+import { conversationRoutesQuery } from './routes-query';
 
 export function RoutePanels({ route }: { readonly route: string }): ReactNode {
   const api = useApi();
   const { state } = useCapabilities();
   const { status, contributions } = usePluginContributions();
-  const routes = useQuery({
-    queryKey: conversationRoutesKey,
-    queryFn: ({ signal }) => api.listConversationRoutes(signal),
-  });
+  const routes = useQuery(conversationRoutesQuery(api));
   useRegisterRefreshableRead(routes);
 
-  // On the drill-in this slot is the only consumer of the route catalogue — the route
-  // picker that otherwise surfaces this read's failure is unmounted here — so its error
-  // is surfaced rather than swallowed: walling the slot when nothing was read, and on the
+  // On the drill-in this slot is the reader that surfaces the route catalogue's failure: the
+  // route picker is unmounted here, and the transcript, which shares the read, draws no React
+  // action without it. The error walls the slot when nothing was read, and shows on the
   // screen's line over a catalogue already read.
   if (routes.isLoadingError) {
     return (

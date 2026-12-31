@@ -4,12 +4,25 @@
  * message and an agent's answer both reach the screen as escaped text, never as
  * live markup.
  */
-import type { ConversationMessage } from '@tai42/api-client';
+import {
+  API_ROUTE_DOOR,
+  apiRoutes,
+  type ConversationMessage,
+  type ConversationRouteView,
+} from '@tai42/api-client';
+import { useCapabilities } from '@tai42/studio-sdk';
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Exchange } from './Exchange';
-import { makeMessage, renderWithProviders } from './test-utils';
+import {
+  fullProjection,
+  makeMessage,
+  makeRoute,
+  renderWithProviders,
+  scopedProjection,
+} from './test-utils';
+import type { WriteLineEnds } from './write-line';
 
 function bubble(speaker: 'visitor' | 'agent' | 'operator' | 'send'): HTMLElement {
   const node = document.querySelector<HTMLElement>(`[data-speaker="${speaker}"]`);
@@ -892,5 +905,135 @@ describe('Exchange — event turns', () => {
 
     expect(document.querySelectorAll('[data-speaker]')).toHaveLength(1);
     expect(bubble('operator')).toHaveTextContent('It completes tomorrow.');
+  });
+});
+
+describe('Exchange — the React action', () => {
+  const REACTION = apiRoutes.post_api_conversations_route_name_messages_message_id_reaction;
+  const LINE: WriteLineEnds = {
+    line: null,
+    started: () => undefined,
+    failed: () => undefined,
+  };
+  const API_ROUTE = makeRoute({ route_name: 'relay', door: API_ROUTE_DOOR });
+
+  /** Says once the caller's grant is read, so an action absent then is not one still to come. */
+  function GrantRead() {
+    const { state } = useCapabilities();
+    return state.status === 'ready' ? <li>grant read</li> : null;
+  }
+
+  /** Renders `record` with the page's write line, `routes` its route list, once the grant is read. */
+  async function renderReact(
+    record: ConversationMessage,
+    {
+      routes = [makeRoute()],
+      projection = fullProjection(),
+    }: {
+      readonly routes?: ConversationRouteView[];
+      readonly projection?: ReturnType<typeof fullProjection>;
+    } = {},
+  ): Promise<void> {
+    renderWithProviders(
+      <>
+        <Exchange record={record} routes={routes} line={LINE} />
+        <GrantRead />
+      </>,
+      {
+        client: {},
+        projection,
+      },
+    );
+    await screen.findByText('grant read');
+  }
+
+  const action = () => screen.queryByRole('button', { name: /^React to message/ });
+
+  it("sits at the foot of a visitor's message of a channel route", async () => {
+    await renderReact(makeMessage());
+
+    const react = within(bubble('visitor')).getByRole('button', {
+      name: 'React to message m1',
+    });
+    expect(react).toHaveTextContent('React');
+    expect(bubble('visitor').lastElementChild).toBe(react);
+  });
+
+  it('shows for a scoped holder of the reaction route', async () => {
+    await renderReact(makeMessage(), {
+      projection: scopedProjection({ routes: [{ path: REACTION.path, methods: ['POST'] }] }),
+    });
+    expect(screen.getByRole('button', { name: 'React to message m1' })).toBeInTheDocument();
+  });
+
+  it('is withheld from a reader without the reaction route', async () => {
+    await renderReact(makeMessage(), {
+      projection: scopedProjection({
+        routes: [{ path: apiRoutes.get_api_conversations.path, methods: ['GET'] }],
+      }),
+    });
+    expect(action()).toBeNull();
+  });
+
+  it('reads the door from the route list where the record withholds its own', async () => {
+    await renderReact(makeMessage({ door: null }));
+    expect(screen.getByRole('button', { name: 'React to message m1' })).toBeInTheDocument();
+  });
+
+  it("reads the door of the record's own route, not of another in the list", async () => {
+    const routes = [API_ROUTE, makeRoute({ route_name: 'mail' })];
+    await renderReact(makeMessage({ route_name: 'mail' }), { routes });
+    expect(screen.getByRole('button', { name: 'React to message m1' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['a message of an api route', makeMessage({ route_name: 'relay', door: API_ROUTE_DOOR })],
+    ['a message whose route the list does not hold', makeMessage({ route_name: 'gone' })],
+    [
+      'an event',
+      makeMessage({
+        inbound_text: '',
+        inbound_kind: 'event',
+        inbound_event: { event_id: 'e1', kind: 'reaction', payload: { emoji: '👍' } },
+      }),
+    ],
+    ["an operator's message", makeMessage({ origin: 'operator', inbound_text: '' })],
+    [
+      'a sent question and its reply',
+      makeMessage({
+        origin: 'send',
+        inbound_text: '',
+        answer_status: null,
+        sent_by: 'ask',
+        ask_reply: { answer: 'Tuesday', answered_at: '2027-01-15T08:00:00Z' },
+      }),
+    ],
+  ])('is absent on %s', async (_, record) => {
+    await renderReact(record, { routes: [makeRoute(), API_ROUTE] });
+    expect(action()).toBeNull();
+  });
+
+  it('is absent where the host gives no write line', async () => {
+    renderWithProviders(
+      <>
+        <Exchange record={makeMessage()} />
+        <GrantRead />
+      </>,
+      { client: {}, projection: fullProjection() },
+    );
+    await screen.findByText('grant read');
+    expect(action()).toBeNull();
+  });
+
+  it('draws a reaction event as every event: its kind and its payload', async () => {
+    await renderReact(
+      makeMessage({
+        inbound_text: '',
+        inbound_kind: 'event',
+        inbound_event: { event_id: 'e1', kind: 'reaction', payload: { emoji: '👍' } },
+      }),
+    );
+    expect(within(bubble('send')).getByText('Event · reaction')).toBeInTheDocument();
+    expect(bubble('send').querySelector('pre')?.textContent).toBe('{\n  "emoji": "👍"\n}');
   });
 });

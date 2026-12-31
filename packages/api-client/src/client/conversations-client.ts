@@ -66,6 +66,15 @@ export interface ConversationThreadMessageBody {
   readonly address?: string;
 }
 
+/**
+ * Body for putting an emoji on a participant's message (POST
+ * `/api/conversations/{route}/messages/{message_id}/reaction`). `emoji` is what the
+ * route's channel takes: a character, or a name where the channel names its emoji.
+ */
+export interface ConversationMessageReactionBody {
+  readonly emoji: string;
+}
+
 /** Route CRUD: the stored routing rows and their create/replace/delete doors. */
 function conversationRouteMethods(t: Transport) {
   const { req } = t;
@@ -118,8 +127,8 @@ function conversationRouteMethods(t: Transport) {
   };
 }
 
-/** Thread reads and writes: listings, transcript, message search, send, reply mode. */
-function conversationThreadMethods(t: Transport) {
+/** Thread reads: listings, transcript, message search. */
+function conversationThreadReadMethods(t: Transport) {
   const { req } = t;
   return {
     // One route's threads, newest activity first, read by the route's owner and
@@ -177,6 +186,13 @@ function conversationThreadMethods(t: Transport) {
         s.conversationMessageSearchPage,
         { signal, query: { q: query.q, cursor: query.cursor, page_size: query.pageSize } },
       ),
+  };
+}
+
+/** What a human sends into a thread: a message, or an emoji on the participant's message. */
+function conversationThreadSendMethods(t: Transport) {
+  const { req } = t;
+  return {
     // Send a human message into a thread. The `thread_id` rides the BODY (a POST,
     // never a path segment) — same encode-once reasoning as the transcript read.
     sendConversationThreadMessage: (routeName: string, body: ConversationThreadMessageBody) =>
@@ -187,6 +203,27 @@ function conversationThreadMethods(t: Transport) {
         s.conversationThreadMessageSent,
         { method: 'POST', body },
       ),
+    // Put an emoji on the participant's message a record holds, on its own route.
+    reactToConversationMessage: (
+      routeName: string,
+      messageId: string,
+      body: ConversationMessageReactionBody,
+    ) =>
+      req(
+        buildPath(apiRoutes.post_api_conversations_route_name_messages_message_id_reaction.path, {
+          route_name: routeName,
+          message_id: messageId,
+        }),
+        s.conversationMessageReacted,
+        { method: 'POST', body },
+      ),
+  };
+}
+
+/** A thread's reply mode: its read and its flip. */
+function conversationThreadModeMethods(t: Transport) {
+  const { req } = t;
+  return {
     // Read a thread's reply mode (`agent`/`manual`) and where it comes from. The
     // `thread_id` rides the QUERY value, encoded once, as the transcript read does.
     getConversationThreadMode: (routeName: string, threadId: string, signal?: AbortSignal) =>
@@ -317,7 +354,9 @@ export function conversationsClient(t: Transport) {
   return {
     ...conversationFailureAndErasureMethods(t),
     ...conversationConfigMethods(t),
-    ...conversationThreadMethods(t),
+    ...conversationThreadModeMethods(t),
+    ...conversationThreadSendMethods(t),
+    ...conversationThreadReadMethods(t),
     ...conversationRouteMethods(t),
   };
 }

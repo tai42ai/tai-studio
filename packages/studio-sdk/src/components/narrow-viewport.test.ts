@@ -870,6 +870,7 @@ describe('narrow-viewport contract', () => {
     ['.tai-dialog', 'width'],
     ['.tai-drawer', 'width'],
     ['.tai-tooltip', 'max-width'],
+    ['.tai-popover', 'max-width'],
   ])('caps %s against the viewport, not just its own size', (selector, property) => {
     // Read through `declaredValues`, which anchors the property name to the start
     // of a declaration. Un-anchored, a `min-width:` above the `width:` shadowed
