@@ -620,3 +620,35 @@ jobs:
           repository: ${{ github.repository_owner }}/tai42
           event-type: fleet-e2e
           client-payload: ${{ steps.payload.outputs.json }}
+
+  # The one result for the whole workflow: green only when every job above succeeded or
+  # was skipped by its own condition. It runs whatever the others did, since a required
+  # check that is itself skipped counts as passed.
+  ci-ok:
+    needs:
+      - reuse
+      - changes
+      - check
+      - router-invariant
+      - docs-demo-contract-pin
+      - api-client-contract-pin
+      - manifest-parity
+      - docs-demo-monitoring-plugin
+      - first-party-npm-majors
+      - e2e
+      - trigger-e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          # The jobs whose own condition may skip them.
+          MAY_SKIP: '["changes", "check", "router-invariant", "docs-demo-contract-pin", "api-client-contract-pin", "manifest-parity", "docs-demo-monitoring-plugin", "first-party-npm-majors", "e2e", "trigger-e2e"]'
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS"
+          jq -e --argjson may_skip "$MAY_SKIP" \
+            'all(to_entries[]; .value.result == "success"
+              or (.value.result == "skipped" and (.key | IN($may_skip[]))))' <<<"$NEEDS" >/dev/null \
+            || { echo "::error::a job failed, was cancelled, or was skipped without leave"; exit 1; }
