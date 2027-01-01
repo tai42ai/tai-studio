@@ -241,7 +241,7 @@ export function SandboxProfilesTab({ lineEnds }: SandboxProfilesTabProps): React
           {...(dialog.kind === 'edit' ? { profile: dialog.profile } : {})}
           onSaved={() => {
             // A save that lands after its dialog left says nothing over what was opened since.
-            if (dialogs.close(dialog)) setEdited(dialog.kind === 'edit');
+            if (ends.onClose()) setEdited(dialog.kind === 'edit');
           }}
           {...ends}
         />
