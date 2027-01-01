@@ -6,7 +6,7 @@
  *
  * The document's own constraints — the route-name slug, each door's delivery fields (an
  * `api` door's optional absolute-https `callback_url`; a `channel:<channel>` door's
- * `:`-free channel name and its account), the reply-text bounds, the bounds
+ * `:`-free channel name and its account), the bounds
  * of the route's own settings and of the overlap policy — are read from it, so the SDK validator
  * refuses what the server refuses, in-form (`route-form-errors` shows those errors). The two discriminated unions keep an invalid
  * target-kind/door combination unauthorable:
@@ -36,8 +36,10 @@ import {
   type ConversationMode,
   type ConversationRouteCreate,
   type ConversationRouteView,
+  type ConversionLine,
   doorChannel,
   isChannelRoute,
+  type ReplyTexts,
   type RetryLevel,
   type TemplatedText,
 } from '@tai42/api-client';
@@ -56,12 +58,7 @@ import {
   type OwnSettingsValue,
   ownSettingsValue,
 } from './route-own-settings';
-import {
-  replyTextsBody,
-  replyTextsProperty,
-  type ReplyTextsValue,
-  replyTextsValue,
-} from './route-reply-texts';
+import { replyTextsBody } from './route-reply-texts';
 
 /** Whether a text field is unset or whitespace-only. */
 export function isBlank(candidate: string | undefined): boolean {
@@ -384,7 +381,6 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
       runs_as: runsAsProperty(),
       initial_mode: initialModeProperty(),
       ...ownSettingsProperties(),
-      reply_texts: replyTextsProperty(),
     },
   };
 }
@@ -393,8 +389,9 @@ export function routeFormSchema(fixedRouteName?: string): JsonSchema {
  * The part of the route form a `SchemaForm` renders: once a target kind is picked, its jq
  * fields (grouped under `target` as "Expressions": a tool's five, another kind's start and
  * reply, each with its kind's text), then the overlap
- * policy, the initial mode, the route's own settings and the reply texts. The route name,
- * the target kind and name, the door and its delivery fields, and the execution key are
+ * policy, the initial mode and the route's own settings. The route name,
+ * the target kind and name, the door and its delivery fields, the execution key and the
+ * reply texts are
  * authored by the dialog's own fields; `routeFormSchema` stays the whole value's
  * validation schema.
  */
@@ -415,7 +412,6 @@ export function routeSettingsSchema(targetKind: RouteTargetKind | undefined): Js
       overlap: overlapProperty(),
       initial_mode: initialModeProperty(),
       ...ownSettingsProperties(),
-      reply_texts: replyTextsProperty(),
     },
   };
 }
@@ -429,10 +425,13 @@ export interface RouteFormValue extends OwnSettingsValue {
   // Absent when access control is off: the route then runs as the deployment.
   runs_as?: string;
   initial_mode?: ConversationMode;
-  reply_texts?: ReplyTextsValue;
+  // The route's own texts by reply code; a code just added holds none yet.
+  reply_texts?: ReplyTexts;
   // The route locale the platform keys, not authored by this form; carried through an
   // edit so an upsert never drops one set elsewhere.
   locale?: string | null;
+  // The route's conversion lines, not authored by this form; absent on a new route.
+  conversions?: readonly ConversionLine[];
   overlap?: {
     running?: 'continue' | 'cancel';
     deliver?: 'one' | 'all';
@@ -497,8 +496,9 @@ export function routeToFormValue(route: ConversationRouteView): RouteFormValue {
       settle_seconds: route.overlap.settle_seconds,
     },
     ...(route.locale !== null ? { locale: route.locale } : {}),
+    conversions: route.conversions,
     ...ownSettingsValue(route),
-    ...(route.reply_texts !== null ? { reply_texts: replyTextsValue(route.reply_texts) } : {}),
+    ...(route.reply_texts !== null ? { reply_texts: route.reply_texts } : {}),
     target: routeTargetValue(route),
     delivery: isChannelRoute(route)
       ? {
@@ -548,7 +548,13 @@ function scalarBodyFields(
   value: RouteFormValue,
 ): Pick<
   ConversationRouteCreate,
-  'route_name' | 'initial_mode' | 'runs_as' | 'reply_texts' | 'locale' | keyof OwnSettingsValue
+  | 'route_name'
+  | 'initial_mode'
+  | 'runs_as'
+  | 'reply_texts'
+  | 'locale'
+  | 'conversions'
+  | keyof OwnSettingsValue
 > {
   return {
     route_name: value.route_name ?? '',
@@ -559,6 +565,8 @@ function scalarBodyFields(
     // Carried through unchanged — the form does not author the locale, and the upsert
     // replaces the whole row, so echoing it back keeps one set elsewhere.
     locale: value.locale ?? null,
+    // Carried through unchanged, as the locale is.
+    ...(value.conversions !== undefined ? { conversions: [...value.conversions] } : {}),
   };
 }
 

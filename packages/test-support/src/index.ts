@@ -9,6 +9,7 @@ import { expect, type Mock, onTestFinished, vi } from 'vitest';
 
 export { connectionView, connectorView } from './connector-records';
 export { sandboxProfile } from './sandbox-records';
+export { openSelect, pickOption } from './select-controls';
 export { toolTagRow } from './tool-records';
 
 const {

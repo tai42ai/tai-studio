@@ -51,7 +51,7 @@ export interface SessionColumnsProps {
   readonly grants: SessionGrants;
   readonly acts: SessionActs;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
-  /** The page's line of a message refused once this screen is gone. */
+  /** The page's write line. */
   readonly lineEnds: WriteLineEnds;
 }
 
@@ -123,6 +123,8 @@ export function SessionColumns({
           kinds={reads.kinds}
           files={files}
           uploadGranted={grants.upload}
+          publishGranted={grants.publish}
+          lineEnds={lineEnds}
         />
       </Stack>
     </div>

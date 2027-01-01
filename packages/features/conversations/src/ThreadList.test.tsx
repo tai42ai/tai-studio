@@ -341,9 +341,8 @@ describe('ThreadList', () => {
     expect(screen.getByText('Failed')).toBeInTheDocument();
   });
 
-  // The words are the same both times, and identical text twice in a row is one
-  // change inside the region — so the recovery has to give the region back, or
-  // the second failure is silent while its notice is on screen.
+  // The recovery empties the region, so it does not go on saying what is over, and the
+  // second failure is said anew in the same words.
   it('says a failed refresh again when the list recovered in between', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

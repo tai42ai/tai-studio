@@ -19,7 +19,11 @@ import {
   callerSessionsKey,
   membersKey,
   myLimitsKey,
+  myThingsKey,
   principalsKey,
+  publicationKey,
+  publicationsListKey,
+  publishingKey,
   rolesKey,
   storedFilesKey,
   teamThingsKey,
@@ -163,6 +167,46 @@ export function variablesQuery(api: ApiClient) {
     queryKey: variablesKey,
     queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listVariables(signal),
   };
+}
+
+/** The publications the caller reads (`GET /api/publications`). */
+export function publicationsQuery(api: ApiClient) {
+  return {
+    queryKey: publicationsListKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.listPublications(signal),
+  };
+}
+
+/** One publication with its live version and its settings (`GET /api/publications/{name}`). */
+export function publicationQuery(api: ApiClient, name: string) {
+  return {
+    queryKey: publicationKey(name),
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.getPublication(name, signal),
+  };
+}
+
+/** The publish domain in force and the page kinds (`GET /api/publishing`). */
+export function publishingQuery(api: ApiClient) {
+  return {
+    queryKey: publishingKey,
+    queryFn: ({ signal }: { readonly signal: AbortSignal }) => api.getPublishing(signal),
+  };
+}
+
+/**
+ * Read again what a landed write of the publication `name` changes: the publications' list, the
+ * publication with the reads under it, and the caller's counts and own things, which a publish
+ * under a new name adds to.
+ */
+export async function readAgainAfterPublicationWrite(
+  queryClient: QueryReads,
+  name: string,
+): Promise<void> {
+  await Promise.all(
+    [publicationsListKey, publicationKey(name), myLimitsKey, myThingsKey].map((key) =>
+      readAgain(queryClient, key),
+    ),
+  );
 }
 
 /** The stored files' ids, a `select` over {@link storedFilesQuery}. */

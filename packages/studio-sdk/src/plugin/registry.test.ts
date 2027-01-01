@@ -662,18 +662,21 @@ describe('plugin registry — holder links', () => {
     ).toEqual({ pagePath: 'reports', params: 'f' });
   });
 
-  it('throws on a core kind, committing nothing', async () => {
-    await expect(
-      loadPlugin(
-        'acme',
-        (ctx) => {
-          ctx.registerHolderLink({ ...reportNode, kind: 'preset' });
-        },
-        NO_HOST_INPUTS,
-      ),
-    ).rejects.toThrow('holder kind “preset” is a core kind; the shell links it');
-    expect(getContributions().holderLinks.size).toBe(0);
-  });
+  it.each(['preset', 'jq library file'])(
+    'throws on the core kind “%s”, committing nothing',
+    async (kind) => {
+      await expect(
+        loadPlugin(
+          'acme',
+          (ctx) => {
+            ctx.registerHolderLink({ ...reportNode, kind });
+          },
+          NO_HOST_INPUTS,
+        ),
+      ).rejects.toThrow(`holder kind “${kind}” is a core kind; no plugin may link it`);
+      expect(getContributions().holderLinks.size).toBe(0);
+    },
+  );
 
   it('throws on a kind registered twice inside one plugin', async () => {
     await expect(

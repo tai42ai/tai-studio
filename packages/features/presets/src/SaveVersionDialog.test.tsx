@@ -35,6 +35,7 @@ const detail = {
   input_map: null,
   output_map: null,
   state_binding: null,
+  conversions: [],
   seeded_as: null,
   conflicted: false,
   conflicted_reason: null,
@@ -746,6 +747,67 @@ describe('SaveVersionDialog', () => {
     expect(savePresetVersion).toHaveBeenCalledWith('paris_weather', {
       input_schema: inputSchema,
       input_map: { content: '.town' },
+    });
+  });
+
+  it('says how to mark a file and how a map reads its conversion, with no control for conversions', async () => {
+    renderWithProviders(
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={detail}
+        onClose={vi.fn()}
+      />,
+      { projection: fullProjection(), client: client() },
+    );
+
+    expect(
+      await screen.findByText(
+        "An optional jq program that turns the caller's input (.) into the base tool's arguments. $fixed holds the fixed kwargs. $converted holds the converted files: {text: $converted[.document].text} gives the tool, as its argument text, the text of the file given as document.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'An optional JSON Schema for what callers send. An input map needs one. Most tools take a schema only together with an input map. To mark an input as a file, give it "x-tai42-attachment": true, for example {"type": "object", "properties": {"document": {"type": "string", "x-tai42-attachment": true}}}. Clear it to drop the schema; leave it to carry the current one forward.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/conver/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /conver/i })).not.toBeInTheDocument();
+  });
+
+  it('leaves the conversions the preset holds out of a saved version', async () => {
+    const user = userEvent.setup({ delay: null });
+    const savePresetVersion = vi.fn().mockResolvedValue({
+      version: 3,
+      body: detail,
+      tags: [],
+      created_at: 'now',
+      is_current: true,
+      notes: [],
+    });
+    const converting = {
+      ...detail,
+      conversions: [{ from_format: 'application/pdf', to_format: 'text/plain' }],
+    };
+    renderWithProviders(
+      <SaveVersionDialog
+        onFailed={vi.fn()}
+        onNoted={vi.fn()}
+        onOwed={vi.fn()}
+        detail={converting}
+        onClose={vi.fn()}
+      />,
+      { client: client({ savePresetVersion }) },
+    );
+
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    await user.clear(description);
+    await user.type(description, 'Weather in Paris');
+    await user.click(screen.getByRole('button', { name: 'Save as new version' }));
+
+    expect(savePresetVersion).toHaveBeenCalledWith('paris_weather', {
+      description: 'Weather in Paris',
     });
   });
 

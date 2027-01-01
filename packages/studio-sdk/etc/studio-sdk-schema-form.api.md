@@ -128,6 +128,8 @@ export function fieldNamesOf(elements: readonly PageElement[]): string[];
 // @public
 export interface FieldWords {
     // (undocumented)
+    readonly addEntry?: string;
+    // (undocumented)
     readonly addItem?: string;
     // (undocumented)
     readonly choiceLabel?: string;
@@ -137,6 +139,8 @@ export interface FieldWords {
     readonly invalid?: string;
     // (undocumented)
     readonly itemLabel?: string;
+    // (undocumented)
+    readonly keyLabel?: string;
     // (undocumented)
     readonly noItems?: string;
     // (undocumented)
@@ -186,13 +190,17 @@ export type FormErrorKind = keyof FormErrorValues;
 // @public
 export interface FormErrorValues {
     readonly attachment: object;
-    readonly blank_key: object;
+    readonly blank_key: {
+        readonly key: string | undefined;
+    };
     readonly const: {
         readonly value: string;
     };
     // (undocumented)
     readonly date_unavailable: object;
-    readonly duplicate_key: object;
+    readonly duplicate_key: {
+        readonly key: string | undefined;
+    };
     readonly enum: object;
     readonly exclusive_minimum: {
         readonly min: number;
@@ -300,6 +308,7 @@ export interface FormErrorValues {
         readonly input: 'date' | 'time' | 'datetime-local' | 'number';
     };
     readonly unsaved_keys: {
+        readonly key: string | undefined;
         readonly blank: number;
         readonly duplicate: number;
     };

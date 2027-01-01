@@ -1,6 +1,6 @@
 /** The session another one was forked from, and the point of its conversation the fork took. */
 import type { schemas } from '@tai42/api-client';
-import { AppLink } from '@tai42/studio-sdk';
+import { AppLink, sessionSearch } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import type { SessionsFilter } from '../../keys';
@@ -16,8 +16,8 @@ export function ForkedFrom({
   return (
     <>
       <AppLink
-        to="sessions"
-        search={{ ...filter, session: source.session }}
+        to="agents"
+        search={{ ...filter, ...sessionSearch(source.session) }}
         className="tai-link tai-mono"
       >
         {source.session}

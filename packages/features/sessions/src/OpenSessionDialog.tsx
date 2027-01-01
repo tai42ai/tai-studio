@@ -7,6 +7,7 @@ import type { schemas } from '@tai42/api-client';
 import {
   FormDialog,
   type RouteSearch,
+  sessionSearch,
   useApi,
   useAppNavigate,
   type WriteLineEnds,
@@ -23,7 +24,7 @@ import { VersionField } from './VersionField';
 const SCOPE = 'open a session';
 
 export interface OpenSessionDialogProps {
-  readonly search: RouteSearch<'sessions'>;
+  readonly search: RouteSearch<'agents'>;
   /** Called once, on any close gesture and after an open. */
   readonly onClose: () => void;
   /** Told a refused open; the dialog shows it itself while it is on screen. */
@@ -54,9 +55,9 @@ export function OpenSessionDialog({
     // Before the move to the session, so Back from it returns to the list without the dialog.
     if (search.open !== undefined) {
       const { open: _open, ...rest } = search;
-      navigate('sessions', rest, { replace: true });
+      navigate('agents', rest, { replace: true });
     }
-    if (opened.current !== null) navigate('sessions', { session: opened.current.id });
+    if (opened.current !== null) navigate('agents', sessionSearch(opened.current.id));
     onClose();
   };
 

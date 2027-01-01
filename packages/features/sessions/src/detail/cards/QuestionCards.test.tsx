@@ -484,6 +484,7 @@ describe('the focus', () => {
           url: 'https://example.com/plan',
           caption: 'The plan',
           filename: null,
+          converted: null,
         },
       },
     ];

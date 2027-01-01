@@ -1,6 +1,7 @@
 /** Preset CRUD, versioning and validation sub-client. */
 import { apiRoutes, buildPath } from '../generated/api-routes';
 import type {
+  ConversionLine,
   PresetExtensionElement,
   PresetHolderAction,
   StateBinding,
@@ -20,7 +21,8 @@ import type { Transport } from './transport';
  * the optional jq program that turns the caller's input into the base tool's
  * arguments (it needs an `input_schema`); `output_map` is the optional jq program that
  * reshapes the base tool's result before the output schema is checked. Each map is
- * inline `content` or a stored template `id` (a plain string is inline jq). Each combo
+ * inline `content` or a stored template `id` (a plain string is inline jq).
+ * `conversions` are the lines that say which files a run converts, none when omitted. Each combo
  * element is a bare extension name or a `{ name, config }` mapping. Categorization
  * tags live in the tool_meta overlay, written after a successful create — never in
  * this body.
@@ -37,6 +39,7 @@ export interface CreatePresetBody {
   readonly output_map?: TemplatedText | string | null;
   // The optional door-layer state binding applied around every run of this preset.
   readonly state_binding?: StateBinding | null;
+  readonly conversions?: readonly ConversionLine[];
 }
 
 /**

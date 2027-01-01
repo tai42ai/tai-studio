@@ -114,6 +114,10 @@ export type AgentTemplate = z.infer<typeof agentTemplate>;
 
 // @public
 export const agentTemplate: z.ZodObject<{
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     enabled: z.ZodBoolean;
     environment: z.ZodOptional<z.ZodObject<{
         image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -167,6 +171,10 @@ export type AgentTemplateBody = z.input<typeof agentTemplateBody>;
 
 // @public
 export const agentTemplateBody: z.ZodObject<{
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     environment: z.ZodOptional<z.ZodObject<{
         image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -205,6 +213,10 @@ export type AgentTemplateCreate = z.input<typeof agentTemplateCreate>;
 
 // @public
 export const agentTemplateCreate: z.ZodObject<{
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     environment: z.ZodOptional<z.ZodObject<{
         image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -283,6 +295,10 @@ export type AgentTemplateVersion = z.infer<typeof agentTemplateVersion>;
 // @public
 export const agentTemplateVersion: z.ZodObject<{
     body: z.ZodObject<{
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         environment: z.ZodOptional<z.ZodObject<{
             image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -328,6 +344,10 @@ export const agentTemplateVersion: z.ZodObject<{
 // @public (undocumented)
 export const agentTemplateVersionList: z.ZodArray<z.ZodObject<{
     body: z.ZodObject<{
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         environment: z.ZodOptional<z.ZodObject<{
             image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             packages: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -424,12 +444,6 @@ const answerPageWording: z.ZodObject<{
         heading: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$strip>>>;
-    form: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-        failed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        network_error: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        choose_one: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        date_unavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>>>;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -442,8 +456,6 @@ const answerWording: z.ZodObject<{
     decline: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     submit: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     reply_hint: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    rejected: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    rejected_final: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
 
 // @public
@@ -481,6 +493,10 @@ const apiConversationRouteCreate: z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNull>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodLiteral<"api:conversations-messages">;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -512,24 +528,7 @@ const apiConversationRouteCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -602,7 +601,7 @@ export type ApiOperationId = keyof typeof apiRoutes;
 export type ApiPathPrefix = (typeof apiPathPrefixes)[number];
 
 // @public
-export const apiPathPrefixes: readonly ["/api", "/api/agents-config", "/api/auth", "/api/auth/api-keys/{user_id}/policy", "/api/backup", "/api/checkpoints", "/api/config", "/api/connections/oauth", "/api/connections/tokens", "/api/conversation-configs/{target_kind}", "/api/conversations/messages", "/api/conversations/persons", "/api/fleet", "/api/hooks/topics", "/api/hooks/topics/{topic}", "/api/interactions/callback", "/api/interactions/media", "/api/interactions/{interaction_id}", "/api/jq-library", "/api/jq-library/files/{key:path}", "/api/limits", "/api/login", "/api/marketplace", "/api/marketplace/plugins", "/api/marketplace/plugins/{ns}", "/api/mcp-status/{title}", "/api/me", "/api/observability", "/api/observability/runs", "/api/observability/runs/{trace_id}", "/api/observability/runs/{trace_id}/spans", "/api/observability/runs/{trace_id}/spans/{span_id}", "/api/ownership", "/api/ownership/team-things/{kind}", "/api/ownership/team-things/{kind}/{name:path}", "/api/plugins/{name}", "/api/plugins/{name}/studio", "/api/resources", "/api/sessions/{session_id}/files", "/api/state-retention", "/api/states/{name}/records", "/api/states/{name}/records/{target_kind}", "/api/states/{name}/records/{target_kind}/{target_name}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}/template-jq", "/api/storage/dirs", "/api/storage/entries", "/api/system", "/api/tool-meta/tools", "/api/tools-config", "/api/tools/{name}", "/api/tools/{tool_name}"];
+export const apiPathPrefixes: readonly ["/api", "/api/agents-config", "/api/auth", "/api/auth/api-keys/{user_id}/policy", "/api/backup", "/api/checkpoints", "/api/config", "/api/connections/oauth", "/api/connections/tokens", "/api/conversation-configs/{target_kind}", "/api/conversations/messages", "/api/conversations/persons", "/api/fleet", "/api/hooks/topics", "/api/hooks/topics/{topic}", "/api/interactions/callback", "/api/interactions/media", "/api/interactions/{interaction_id}", "/api/jq-library", "/api/jq-library/files/{key:path}", "/api/limits", "/api/login", "/api/marketplace", "/api/marketplace/plugins", "/api/marketplace/plugins/{ns}", "/api/mcp-status/{title}", "/api/me", "/api/media-formats/conversions/{from_format}", "/api/media-formats/conversions/{from_format}/{to_format}", "/api/media-formats/my-conversions/{from_format}", "/api/media-formats/my-conversions/{from_format}/{to_format}", "/api/media-formats/places/{kind}", "/api/observability", "/api/observability/runs", "/api/observability/runs/{trace_id}", "/api/observability/runs/{trace_id}/spans", "/api/observability/runs/{trace_id}/spans/{span_id}", "/api/ownership", "/api/ownership/team-things/{kind}", "/api/ownership/team-things/{kind}/{name:path}", "/api/plugins/{name}", "/api/plugins/{name}/studio", "/api/resources", "/api/sessions/{session_id}/files", "/api/state-retention", "/api/states/{name}/records", "/api/states/{name}/records/{target_kind}", "/api/states/{name}/records/{target_kind}/{target_name}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}", "/api/states/{name}/records/{target_kind}/{target_name}/{kind}/{key}/template-jq", "/api/storage/dirs", "/api/storage/entries", "/api/system", "/api/tool-meta/tools", "/api/tools-config", "/api/tools/{name}", "/api/tools/{tool_name}"];
 
 // @public (undocumented)
 export type ApiPathTemplate = (typeof apiRoutes)[ApiOperationId]['path'];
@@ -696,9 +695,21 @@ export const apiRoutes: {
         readonly method: "DELETE";
         readonly path: "/api/mcp-config/entries/{title}";
     };
+    readonly delete_api_media_formats_conversions_from_format_to_format_tool: {
+        readonly method: "DELETE";
+        readonly path: "/api/media-formats/conversions/{from_format}/{to_format}/{tool}";
+    };
+    readonly delete_api_media_formats_my_conversions_from_format_to_format_tool: {
+        readonly method: "DELETE";
+        readonly path: "/api/media-formats/my-conversions/{from_format}/{to_format}/{tool}";
+    };
     readonly delete_api_presets_name: {
         readonly method: "DELETE";
         readonly path: "/api/presets/{name}";
+    };
+    readonly delete_api_publications_name: {
+        readonly method: "DELETE";
+        readonly path: "/api/publications/{name}";
     };
     readonly delete_api_sandbox_profiles_name: {
         readonly method: "DELETE";
@@ -836,6 +847,10 @@ export const apiRoutes: {
         readonly method: "GET";
         readonly path: "/api/backend";
     };
+    readonly get_api_backup_publication_files: {
+        readonly method: "GET";
+        readonly path: "/api/backup/publication-files";
+    };
     readonly get_api_backup_sections: {
         readonly method: "GET";
         readonly path: "/api/backup/sections";
@@ -903,6 +918,10 @@ export const apiRoutes: {
     readonly get_api_conversation_configs_target_kind_target_name: {
         readonly method: "GET";
         readonly path: "/api/conversation-configs/{target_kind}/{target_name}";
+    };
+    readonly get_api_conversation_reply_codes: {
+        readonly method: "GET";
+        readonly path: "/api/conversation-reply-codes";
     };
     readonly get_api_conversations: {
         readonly method: "GET";
@@ -1056,6 +1075,18 @@ export const apiRoutes: {
         readonly method: "GET";
         readonly path: "/api/me/limits";
     };
+    readonly get_api_media_formats: {
+        readonly method: "GET";
+        readonly path: "/api/media-formats";
+    };
+    readonly get_api_media_formats_conversions: {
+        readonly method: "GET";
+        readonly path: "/api/media-formats/conversions";
+    };
+    readonly get_api_media_formats_places: {
+        readonly method: "GET";
+        readonly path: "/api/media-formats/places";
+    };
     readonly get_api_notifications: {
         readonly method: "GET";
         readonly path: "/api/notifications";
@@ -1119,6 +1150,34 @@ export const apiRoutes: {
     readonly get_api_presets_name_versions_version: {
         readonly method: "GET";
         readonly path: "/api/presets/{name}/versions/{version}";
+    };
+    readonly get_api_publications: {
+        readonly method: "GET";
+        readonly path: "/api/publications";
+    };
+    readonly get_api_publications_name: {
+        readonly method: "GET";
+        readonly path: "/api/publications/{name}";
+    };
+    readonly get_api_publications_name_app: {
+        readonly method: "GET";
+        readonly path: "/api/publications/{name}/app";
+    };
+    readonly get_api_publications_name_versions: {
+        readonly method: "GET";
+        readonly path: "/api/publications/{name}/versions";
+    };
+    readonly get_api_publications_name_versions_version: {
+        readonly method: "GET";
+        readonly path: "/api/publications/{name}/versions/{version}";
+    };
+    readonly get_api_publishing: {
+        readonly method: "GET";
+        readonly path: "/api/publishing";
+    };
+    readonly get_api_publishing_tls_ask: {
+        readonly method: "GET";
+        readonly path: "/api/publishing/tls-ask";
     };
     readonly get_api_resources_get: {
         readonly method: "GET";
@@ -1420,6 +1479,10 @@ export const apiRoutes: {
         readonly method: "POST";
         readonly path: "/api/backup/import";
     };
+    readonly post_api_backup_publication_files: {
+        readonly method: "POST";
+        readonly path: "/api/backup/publication-files";
+    };
     readonly post_api_checkpoints_sweep: {
         readonly method: "POST";
         readonly path: "/api/checkpoints/sweep";
@@ -1648,6 +1711,14 @@ export const apiRoutes: {
         readonly method: "POST";
         readonly path: "/api/media";
     };
+    readonly post_api_media_formats_conversions: {
+        readonly method: "POST";
+        readonly path: "/api/media-formats/conversions";
+    };
+    readonly post_api_media_formats_my_conversions: {
+        readonly method: "POST";
+        readonly path: "/api/media-formats/my-conversions";
+    };
     readonly post_api_model_call: {
         readonly method: "POST";
         readonly path: "/api/model-call";
@@ -1699,6 +1770,30 @@ export const apiRoutes: {
     readonly post_api_presets_validate: {
         readonly method: "POST";
         readonly path: "/api/presets/validate";
+    };
+    readonly post_api_publications: {
+        readonly method: "POST";
+        readonly path: "/api/publications";
+    };
+    readonly post_api_publications_name_live: {
+        readonly method: "POST";
+        readonly path: "/api/publications/{name}/live";
+    };
+    readonly post_api_publications_name_rename: {
+        readonly method: "POST";
+        readonly path: "/api/publications/{name}/rename";
+    };
+    readonly post_api_publications_name_share: {
+        readonly method: "POST";
+        readonly path: "/api/publications/{name}/share";
+    };
+    readonly post_api_publications_name_unshare: {
+        readonly method: "POST";
+        readonly path: "/api/publications/{name}/unshare";
+    };
+    readonly post_api_publications_name_versions: {
+        readonly method: "POST";
+        readonly path: "/api/publications/{name}/versions";
     };
     readonly post_api_render_template: {
         readonly method: "POST";
@@ -1960,9 +2055,25 @@ export const apiRoutes: {
         readonly method: "PUT";
         readonly path: "/api/mcp-config/entries/{title}/tool-filter";
     };
+    readonly put_api_media_formats_conversions_from_format_to_format_default: {
+        readonly method: "PUT";
+        readonly path: "/api/media-formats/conversions/{from_format}/{to_format}/default";
+    };
+    readonly put_api_media_formats_my_conversions_from_format_to_format_default: {
+        readonly method: "PUT";
+        readonly path: "/api/media-formats/my-conversions/{from_format}/{to_format}/default";
+    };
+    readonly put_api_media_formats_places_kind_name: {
+        readonly method: "PUT";
+        readonly path: "/api/media-formats/places/{kind}/{name}";
+    };
     readonly put_api_presets_name_versions_version_tags: {
         readonly method: "PUT";
         readonly path: "/api/presets/{name}/versions/{version}/tags";
+    };
+    readonly put_api_publications_name_settings: {
+        readonly method: "PUT";
+        readonly path: "/api/publications/{name}/settings";
     };
     readonly put_api_sandbox_profiles_name: {
         readonly method: "PUT";
@@ -2050,6 +2161,13 @@ export type AttachmentMediaItem = z.infer<typeof attachmentMediaItem>;
 // @public
 const attachmentMediaItem: z.ZodObject<{
     caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>>;
     filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     kind: z.ZodEnum<{
         image: "image";
@@ -2420,6 +2538,10 @@ const channelConversationRouteCreate: z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodString;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -2451,24 +2573,7 @@ const channelConversationRouteCreate: z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -2627,8 +2732,8 @@ const connectableConnectorView: z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -3064,8 +3169,8 @@ const connectorDetail: z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -3152,8 +3257,8 @@ const connectorDiscovery: z.ZodObject<{
     name_hint: z.ZodString;
     sign_in: z.ZodNullable<z.ZodObject<{
         automatic_client: z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>;
         issuer: z.ZodString;
@@ -3269,8 +3374,8 @@ const connectorEdited: z.ZodObject<{
         }, z.core.$strip>>;
         ways: z.ZodArray<z.ZodObject<{
             automatic_client: z.ZodNullable<z.ZodEnum<{
-                none: "none";
                 document: "document";
+                none: "none";
                 dynamic: "dynamic";
             }>>;
             fields: z.ZodArray<z.ZodObject<{
@@ -3362,8 +3467,8 @@ const connectorRead: z.ZodUnion<readonly [z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -3454,8 +3559,8 @@ const connectorRead: z.ZodUnion<readonly [z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -3636,8 +3741,8 @@ const connectors: z.ZodObject<{
         }, z.core.$strip>>;
         ways: z.ZodArray<z.ZodObject<{
             automatic_client: z.ZodNullable<z.ZodEnum<{
-                none: "none";
                 document: "document";
+                none: "none";
                 dynamic: "dynamic";
             }>>;
             fields: z.ZodArray<z.ZodObject<{
@@ -3699,8 +3804,8 @@ const connectors: z.ZodObject<{
         }, z.core.$strip>>;
         ways: z.ZodArray<z.ZodObject<{
             automatic_client: z.ZodNullable<z.ZodEnum<{
-                none: "none";
                 document: "document";
+                none: "none";
                 dynamic: "dynamic";
             }>>;
             fields: z.ZodArray<z.ZodObject<{
@@ -3965,8 +4070,8 @@ const connectorView: z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -3995,8 +4100,8 @@ export type ConnectorWayView = z.infer<typeof connectorWayView>;
 // @public
 const connectorWayView: z.ZodObject<{
     automatic_client: z.ZodNullable<z.ZodEnum<{
-        none: "none";
         document: "document";
+        none: "none";
         dynamic: "dynamic";
     }>>;
     fields: z.ZodArray<z.ZodObject<{
@@ -4200,8 +4305,8 @@ export type ConversationDeliveryStatus = z.infer<typeof conversationDeliveryStat
 // @public
 const conversationDeliveryStatus: z.ZodEnum<{
     superseded: "superseded";
-    failed: "failed";
     sending: "sending";
+    failed: "failed";
     silent: "silent";
     merged: "merged";
     accepted: "accepted";
@@ -4239,6 +4344,13 @@ const conversationFailedMessages: z.ZodObject<{
             form_tag: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -4257,6 +4369,13 @@ const conversationFailedMessages: z.ZodObject<{
             }, z.core.$strict>>>;
             media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -4321,8 +4440,6 @@ const conversationFailedMessages: z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
@@ -4339,12 +4456,6 @@ const conversationFailedMessages: z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     }, z.core.$strict>>>;
-                    form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                        choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    }, z.core.$strict>>>;
                     submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4358,7 +4469,6 @@ const conversationFailedMessages: z.ZodObject<{
                 form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                         add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4376,7 +4486,6 @@ const conversationFailedMessages: z.ZodObject<{
                     step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
                 lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4397,7 +4506,6 @@ const conversationFailedMessages: z.ZodObject<{
                     expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>>>;
@@ -4437,8 +4545,8 @@ const conversationFailedMessages: z.ZodObject<{
         created_at: z.ZodNumber;
         delivery_status: z.ZodDefault<z.ZodEnum<{
             superseded: "superseded";
-            failed: "failed";
             sending: "sending";
+            failed: "failed";
             silent: "silent";
             merged: "merged";
             accepted: "accepted";
@@ -4453,6 +4561,13 @@ const conversationFailedMessages: z.ZodObject<{
         error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         inbound_attachments: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -4574,6 +4689,13 @@ const conversationMessage: z.ZodObject<{
         form_tag: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -4592,6 +4714,13 @@ const conversationMessage: z.ZodObject<{
         }, z.core.$strict>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -4656,8 +4785,6 @@ const conversationMessage: z.ZodObject<{
                 confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
@@ -4674,12 +4801,6 @@ const conversationMessage: z.ZodObject<{
                     heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
-                form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                    choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                }, z.core.$strict>>>;
                 submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4693,7 +4814,6 @@ const conversationMessage: z.ZodObject<{
             form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                     add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4711,7 +4831,6 @@ const conversationMessage: z.ZodObject<{
                 step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
             lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -4732,7 +4851,6 @@ const conversationMessage: z.ZodObject<{
                 expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>>;
@@ -4772,8 +4890,8 @@ const conversationMessage: z.ZodObject<{
     created_at: z.ZodNumber;
     delivery_status: z.ZodDefault<z.ZodEnum<{
         superseded: "superseded";
-        failed: "failed";
         sending: "sending";
+        failed: "failed";
         silent: "silent";
         merged: "merged";
         accepted: "accepted";
@@ -4788,6 +4906,13 @@ const conversationMessage: z.ZodObject<{
     error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     inbound_attachments: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
         caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strict>>>>;
         filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         kind: z.ZodEnum<{
             image: "image";
@@ -4922,6 +5047,13 @@ const conversationMessageSearchPage: z.ZodObject<{
             form_tag: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -4940,6 +5072,13 @@ const conversationMessageSearchPage: z.ZodObject<{
             }, z.core.$strict>>>;
             media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -5004,8 +5143,6 @@ const conversationMessageSearchPage: z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
@@ -5022,12 +5159,6 @@ const conversationMessageSearchPage: z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     }, z.core.$strict>>>;
-                    form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                        choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    }, z.core.$strict>>>;
                     submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5041,7 +5172,6 @@ const conversationMessageSearchPage: z.ZodObject<{
                 form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                         add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5059,7 +5189,6 @@ const conversationMessageSearchPage: z.ZodObject<{
                     step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
                 lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -5080,7 +5209,6 @@ const conversationMessageSearchPage: z.ZodObject<{
                     expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>>>;
@@ -5120,8 +5248,8 @@ const conversationMessageSearchPage: z.ZodObject<{
         created_at: z.ZodNumber;
         delivery_status: z.ZodDefault<z.ZodEnum<{
             superseded: "superseded";
-            failed: "failed";
             sending: "sending";
+            failed: "failed";
             silent: "silent";
             merged: "merged";
             accepted: "accepted";
@@ -5136,6 +5264,13 @@ const conversationMessageSearchPage: z.ZodObject<{
         error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         inbound_attachments: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -5284,6 +5419,29 @@ const conversationRecordOrigin: z.ZodEnum<{
 }>;
 
 // @public (undocumented)
+export type ConversationReplyCodes = z.infer<typeof conversationReplyCodes>;
+
+// @public
+const conversationReplyCodes: z.ZodObject<{
+    channel: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        default: z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>;
+        description: z.ZodString;
+        plural_token: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        required_tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
+    platform: z.ZodArray<z.ZodObject<{
+        code: z.ZodString;
+        default: z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>;
+        description: z.ZodString;
+        plural_token: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        required_tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type ConversationRoute = z.infer<typeof conversationRoute>;
 
 // @public (undocumented)
@@ -5297,6 +5455,10 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNull>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodLiteral<"api:conversations-messages">;
     enabled: z.ZodDefault<z.ZodBoolean>;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5330,24 +5492,7 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -5393,6 +5538,10 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodString;
     enabled: z.ZodDefault<z.ZodBoolean>;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5426,24 +5575,7 @@ const conversationRoute: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -5494,6 +5626,10 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNull>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodLiteral<"api:conversations-messages">;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -5525,24 +5661,7 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -5579,6 +5698,10 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
     connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodString;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
@@ -5610,24 +5733,7 @@ const conversationRouteCreate: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -5685,6 +5791,10 @@ const conversationRoutes: z.ZodObject<{
             refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strip>>>;
         connection_id: z.ZodDefault<z.ZodNull>;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         door: z.ZodLiteral<"api:conversations-messages">;
         enabled: z.ZodDefault<z.ZodBoolean>;
         extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5718,24 +5828,7 @@ const conversationRoutes: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
-        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        }, z.core.$strict>>>;
+        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
@@ -5785,6 +5878,10 @@ const conversationRoutes: z.ZodObject<{
             refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strip>>>;
         connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         door: z.ZodString;
         enabled: z.ZodDefault<z.ZodBoolean>;
         extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5818,24 +5915,7 @@ const conversationRoutes: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
-        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        }, z.core.$strict>>>;
+        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
@@ -5894,6 +5974,10 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strip>>>;
     connection_id: z.ZodDefault<z.ZodNull>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodLiteral<"api:conversations-messages">;
     enabled: z.ZodDefault<z.ZodBoolean>;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -5927,24 +6011,7 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -5994,6 +6061,10 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strip>>>;
     connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     door: z.ZodString;
     enabled: z.ZodDefault<z.ZodBoolean>;
     extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -6027,24 +6098,7 @@ const conversationRouteView: z.ZodXor<readonly [z.ZodObject<{
         id: z.ZodOptional<z.ZodString>;
         kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
     }, z.core.$strict>>>;
-    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-        error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-    }, z.core.$strict>>>;
+    reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
     resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         content: z.ZodOptional<z.ZodString>;
         id: z.ZodOptional<z.ZodString>;
@@ -6103,6 +6157,10 @@ const conversationRouteWritten: z.ZodObject<{
             refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strip>>>;
         connection_id: z.ZodDefault<z.ZodNull>;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         door: z.ZodLiteral<"api:conversations-messages">;
         enabled: z.ZodDefault<z.ZodBoolean>;
         extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -6136,24 +6194,7 @@ const conversationRouteWritten: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
-        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        }, z.core.$strict>>>;
+        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
@@ -6203,6 +6244,10 @@ const conversationRouteWritten: z.ZodObject<{
             refusal: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strip>>>;
         connection_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         door: z.ZodString;
         enabled: z.ZodDefault<z.ZodBoolean>;
         extras_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
@@ -6236,24 +6281,7 @@ const conversationRouteWritten: z.ZodObject<{
             id: z.ZodOptional<z.ZodString>;
             kwargs: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
         }, z.core.$strict>>>;
-        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-            error: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_invalid: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_code_own_conversation: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_link_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_not_linked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlink_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            pairing_unlinked: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_choice_unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_could_not_receive: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_too_large: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unreadable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            rejected_unsupported_type: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            slow_down: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
-        }, z.core.$strict>>>;
+        reply_texts: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>>>;
         resume_expr: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             content: z.ZodOptional<z.ZodString>;
             id: z.ZodOptional<z.ZodString>;
@@ -6312,8 +6340,8 @@ const conversationThread: z.ZodObject<{
     last_activity_at: z.ZodNumber;
     last_delivery_status: z.ZodEnum<{
         superseded: "superseded";
-        failed: "failed";
         sending: "sending";
+        failed: "failed";
         silent: "silent";
         merged: "merged";
         accepted: "accepted";
@@ -6401,8 +6429,8 @@ const conversationThreadsPage: z.ZodObject<{
         last_activity_at: z.ZodNumber;
         last_delivery_status: z.ZodEnum<{
             superseded: "superseded";
-            failed: "failed";
             sending: "sending";
+            failed: "failed";
             silent: "silent";
             merged: "merged";
             accepted: "accepted";
@@ -6444,6 +6472,13 @@ const conversationTranscriptPage: z.ZodObject<{
             form_tag: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -6462,6 +6497,13 @@ const conversationTranscriptPage: z.ZodObject<{
             }, z.core.$strict>>>;
             media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
                 caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                    error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                    url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                }, z.core.$strict>>>>;
                 filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 kind: z.ZodEnum<{
                     image: "image";
@@ -6526,8 +6568,6 @@ const conversationTranscriptPage: z.ZodObject<{
                     confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
@@ -6544,12 +6584,6 @@ const conversationTranscriptPage: z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     }, z.core.$strict>>>;
-                    form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                        choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                        network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    }, z.core.$strict>>>;
                     submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                         heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -6563,7 +6597,6 @@ const conversationTranscriptPage: z.ZodObject<{
                 form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                         add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                         choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -6581,7 +6614,6 @@ const conversationTranscriptPage: z.ZodObject<{
                     step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
                 lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -6602,7 +6634,6 @@ const conversationTranscriptPage: z.ZodObject<{
                     expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>>>;
@@ -6642,8 +6673,8 @@ const conversationTranscriptPage: z.ZodObject<{
         created_at: z.ZodNumber;
         delivery_status: z.ZodDefault<z.ZodEnum<{
             superseded: "superseded";
-            failed: "failed";
             sending: "sending";
+            failed: "failed";
             silent: "silent";
             merged: "merged";
             accepted: "accepted";
@@ -6658,6 +6689,13 @@ const conversationTranscriptPage: z.ZodObject<{
         error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         inbound_attachments: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -6789,6 +6827,66 @@ export interface ConversationTranscriptQuery {
     // (undocumented)
     readonly threadId: string;
 }
+
+// @public (undocumented)
+export type ConversionLine = z.infer<typeof conversionLine>;
+
+// @public
+const conversionLine: z.ZodObject<{
+    from_format: z.ZodString;
+    to_format: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ConversionPlace = z.infer<typeof conversionPlace>;
+
+// @public
+const conversionPlace: z.ZodObject<{
+    conversions: z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        loaded: z.ZodBoolean;
+        to_format: z.ZodString;
+        tool: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+    editable: z.ZodBoolean;
+    kind: z.ZodString;
+    name: z.ZodString;
+    owner: z.ZodString;
+    owner_display_name: z.ZodString;
+    target: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ConversionPlaceLine = z.infer<typeof conversionPlaceLine>;
+
+// @public
+const conversionPlaceLine: z.ZodObject<{
+    from_format: z.ZodString;
+    loaded: z.ZodBoolean;
+    to_format: z.ZodString;
+    tool: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ConversionPlaceList = z.infer<typeof conversionPlaceList>;
+
+// @public
+const conversionPlaceList: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        conversions: z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            loaded: z.ZodBoolean;
+            to_format: z.ZodString;
+            tool: z.ZodNullable<z.ZodString>;
+        }, z.core.$strict>>;
+        editable: z.ZodBoolean;
+        kind: z.ZodString;
+        name: z.ZodString;
+        owner: z.ZodString;
+        owner_display_name: z.ZodString;
+        target: z.ZodNullable<z.ZodString>;
+    }, z.core.$strict>>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type CountdownWording = z.infer<typeof countdownWording>;
@@ -8020,7 +8118,7 @@ export function createApiClient(config: ApiConfig): {
                 secret: boolean;
                 type: string;
                 value: unknown;
-                value_source: "deployment" | "stored" | "default_namespace" | "field_default" | null;
+                value_source: "stored" | "deployment" | "default_namespace" | "field_default" | null;
             }[];
             module: string;
             name: string;
@@ -8028,6 +8126,115 @@ export function createApiClient(config: ApiConfig): {
         }[];
     }>;
     readonly getMcpConfigSchema: (signal?: AbortSignal) => Promise<Record<string, unknown>>;
+    readonly listMediaFormats: (signal?: AbortSignal) => Promise<{
+        items: {
+            format: string;
+            kind: "image" | "link" | "document" | "video" | "audio";
+            label: string;
+        }[];
+    }>;
+    readonly listMediaConversions: (signal?: AbortSignal) => Promise<{
+        items: {
+            declared_at: string;
+            declared_by: string;
+            file_argument: string;
+            from_format: string;
+            in_reach: boolean;
+            is_default: boolean;
+            loaded: boolean;
+            owner: string | null;
+            to_format: string;
+            tool: string;
+        }[];
+    }>;
+    readonly listConversionPlaces: (signal?: AbortSignal) => Promise<{
+        items: {
+            conversions: {
+                from_format: string;
+                loaded: boolean;
+                to_format: string;
+                tool: string | null;
+            }[];
+            editable: boolean;
+            kind: string;
+            name: string;
+            owner: string;
+            owner_display_name: string;
+            target: string | null;
+        }[];
+    }>;
+    readonly declareMediaConversion: (body: MediaConversionDeclare) => Promise<{
+        declared_at: string;
+        declared_by: string;
+        file_argument: string;
+        from_format: string;
+        in_reach: boolean;
+        is_default: boolean;
+        loaded: boolean;
+        owner: string | null;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly setDefaultMediaConversion: (input: ConversionLine, tool: string) => Promise<{
+        declared_at: string;
+        declared_by: string;
+        file_argument: string;
+        from_format: string;
+        in_reach: boolean;
+        is_default: boolean;
+        loaded: boolean;
+        owner: string | null;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly removeMediaConversion: (input: ConversionLine, tool: string) => Promise<{
+        from_format: string;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly declareMyMediaConversion: (body: MediaConversionDeclare) => Promise<{
+        declared_at: string;
+        declared_by: string;
+        file_argument: string;
+        from_format: string;
+        in_reach: boolean;
+        is_default: boolean;
+        loaded: boolean;
+        owner: string | null;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly setMyDefaultMediaConversion: (input: ConversionLine, tool: string) => Promise<{
+        declared_at: string;
+        declared_by: string;
+        file_argument: string;
+        from_format: string;
+        in_reach: boolean;
+        is_default: boolean;
+        loaded: boolean;
+        owner: string | null;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly removeMyMediaConversion: (input: ConversionLine, tool: string) => Promise<{
+        from_format: string;
+        to_format: string;
+        tool: string;
+    }>;
+    readonly setPlaceConversions: (kind: string, name: string, body: PlaceConversionsBody) => Promise<{
+        conversions: {
+            from_format: string;
+            loaded: boolean;
+            to_format: string;
+            tool: string | null;
+        }[];
+        editable: boolean;
+        kind: string;
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        target: string | null;
+    }>;
     readonly listVariables: (signal?: AbortSignal) => Promise<{
         items: {
             created_at: string;
@@ -8270,6 +8477,716 @@ export function createApiClient(config: ApiConfig): {
         shared_with: string[] | "*" | null;
         visibility: "private" | "shared";
     }>;
+    readonly listPublications: (signal?: AbortSignal) => Promise<{
+        items: {
+            address: string;
+            app_state: "nothing published" | "starting" | "up" | "failed" | "asleep" | null;
+            domain: string | null;
+            enabled: boolean;
+            files: {
+                bytes: number;
+                count: number;
+            } | null;
+            kind: string;
+            live_version: number;
+            name: string;
+            owner: string;
+            owner_display_name: string;
+            shared_with: string[] | "*" | null;
+            test_version: number | null;
+            visibility: "private" | "shared";
+        }[];
+    }>;
+    readonly createPublication: (body: PublicationCreate) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly getPublication: (name: string, signal?: AbortSignal) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly deletePublication: (name: string) => Promise<{
+        name: string;
+    }>;
+    readonly listPublicationVersions: (name: string, signal?: AbortSignal) => Promise<{
+        body: {
+            environment: {
+                base_image: string | null;
+                home_path: string;
+                image: string | null;
+                packages?: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | undefined;
+            } | null;
+            files: {
+                bytes: number;
+                count: number;
+            } | null;
+            kind: string;
+            port: number | null;
+            preview: string | null;
+            source: {
+                agent: string;
+                agent_version: number;
+                kind: "session";
+                path: string;
+                session: string;
+            } | {
+                kind: "stored";
+                stored: string;
+            } | {
+                kind: "upload";
+            } | null;
+            start: string | null;
+            store: string;
+        };
+        created_at: string;
+        is_live: boolean;
+        is_test: boolean;
+        preview_address: string | null;
+        preview_answers: boolean;
+        version: number;
+    }[]>;
+    readonly publishVersion: (name: string, body: VersionPublish | VersionUploadBody) => Promise<{
+        address: string;
+        body: {
+            environment: {
+                base_image: string | null;
+                home_path: string;
+                image: string | null;
+                packages?: {
+                    apt: string[];
+                    npm: string[];
+                    pip: string[];
+                } | undefined;
+            } | null;
+            files: {
+                bytes: number;
+                count: number;
+            } | null;
+            kind: string;
+            port: number | null;
+            preview: string | null;
+            source: {
+                agent: string;
+                agent_version: number;
+                kind: "session";
+                path: string;
+                session: string;
+            } | {
+                kind: "stored";
+                stored: string;
+            } | {
+                kind: "upload";
+            } | null;
+            start: string | null;
+            store: string;
+        };
+        created_at: string;
+        is_live: boolean;
+        is_test: boolean;
+        preview_address: string | null;
+        preview_answers: boolean;
+        version: number;
+    }>;
+    readonly goLive: (name: string, body: VersionGoLive) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly renamePublication: (name: string, body: PublicationRename) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly savePublicationSettings: (name: string, body: PublicationSettingsSave) => Promise<{
+        domain: string | null;
+        runs_as: string | null;
+        sandbox_profile: string | null;
+        target: string | null;
+        tools: string[];
+    }>;
+    readonly sharePublication: (name: string, body: ShareRequest) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly unsharePublication: (name: string) => Promise<{
+        address: string;
+        enabled: boolean;
+        kind: string;
+        live: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            version: number;
+        };
+        name: string;
+        owner: string;
+        owner_display_name: string;
+        runs_as: string | null;
+        settings: {
+            domain: string | null;
+            sandbox_profile: string | null;
+            target: string | null;
+            tools: string[];
+        };
+        shared_with: string[] | "*" | null;
+        test: {
+            body: {
+                environment: {
+                    base_image: string | null;
+                    home_path: string;
+                    image: string | null;
+                    packages?: {
+                        apt: string[];
+                        npm: string[];
+                        pip: string[];
+                    } | undefined;
+                } | null;
+                files: {
+                    bytes: number;
+                    count: number;
+                } | null;
+                kind: string;
+                port: number | null;
+                preview: string | null;
+                source: {
+                    agent: string;
+                    agent_version: number;
+                    kind: "session";
+                    path: string;
+                    session: string;
+                } | {
+                    kind: "stored";
+                    stored: string;
+                } | {
+                    kind: "upload";
+                } | null;
+                start: string | null;
+                store: string;
+            };
+            created_at: string;
+            is_live: boolean;
+            is_test: boolean;
+            preview_address: string | null;
+            preview_answers: boolean;
+            version: number;
+        } | null;
+        visibility: "private" | "shared";
+    }>;
+    readonly getPublicationApp: (name: string, signal?: AbortSignal) => Promise<{
+        live: {
+            held_profile: string | null;
+            held_version: number | null;
+            start_error: string | null;
+            start_output: string | null;
+            started_at: string | null;
+            state: "nothing published" | "starting" | "up" | "failed" | "asleep";
+            version: number | null;
+        };
+        sandbox_profile: string | null;
+        test: {
+            held_profile: string | null;
+            held_version: number | null;
+            start_error: string | null;
+            start_output: string | null;
+            started_at: string | null;
+            state: "nothing published" | "starting" | "up" | "failed" | "asleep";
+            version: number | null;
+        };
+    }>;
+    readonly getPublishing: (signal?: AbortSignal) => Promise<{
+        base_url: string;
+        domain: string;
+        kinds: {
+            label: string;
+            name: string;
+            target_help: string;
+        }[];
+        platform_host: string;
+        scheme: string;
+        source: "platform_host" | "setting";
+    }>;
     readonly getSandbox: (signal?: AbortSignal) => Promise<{
         egress_allow_list: boolean;
         module: string | null;
@@ -8373,7 +9290,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8415,7 +9332,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -8426,7 +9343,7 @@ export function createApiClient(config: ApiConfig): {
             agent_version: number;
             built_version: number | null;
             closed_at: string | null;
-            compute: "running" | "none" | "creating" | "asleep";
+            compute: "running" | "none" | "asleep" | "creating";
             compute_cause: "sleep" | "recovered" | null;
             compute_detail: string | null;
             cpu: number | null;
@@ -8468,7 +9385,7 @@ export function createApiClient(config: ApiConfig): {
             sandbox_session_id: string | null;
             shared_with: string[] | "*" | null;
             started_builds: number[];
-            state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+            state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
             transferred_at: string | null;
             transferred_by: string | null;
             visibility: "private" | "shared";
@@ -8480,7 +9397,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8522,7 +9439,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         usage: {
@@ -8546,7 +9463,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8588,7 +9505,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -8598,7 +9515,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8640,7 +9557,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -8650,7 +9567,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8692,7 +9609,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -8702,7 +9619,7 @@ export function createApiClient(config: ApiConfig): {
         agent_version: number;
         built_version: number | null;
         closed_at: string | null;
-        compute: "running" | "none" | "creating" | "asleep";
+        compute: "running" | "none" | "asleep" | "creating";
         compute_cause: "sleep" | "recovered" | null;
         compute_detail: string | null;
         cpu: number | null;
@@ -8744,7 +9661,7 @@ export function createApiClient(config: ApiConfig): {
         sandbox_session_id: string | null;
         shared_with: string[] | "*" | null;
         started_builds: number[];
-        state: "running" | "failed" | "closed" | "expired" | "opening" | "idle" | "waiting" | "closing";
+        state: "running" | "closed" | "expired" | "failed" | "opening" | "idle" | "waiting" | "closing";
         transferred_at: string | null;
         transferred_by: string | null;
         visibility: "private" | "shared";
@@ -8834,37 +9751,59 @@ export function createApiClient(config: ApiConfig): {
             limit: number;
             used: number;
         };
+        max_apps: {
+            limit: number;
+            used: number;
+        };
         max_lifetime_seconds: number;
         max_open_sessions: {
             limit: number;
             used: number;
         };
+        max_publication_version_bytes: number;
+        max_publications: {
+            limit: number;
+            used: number;
+        };
         network_reach: "open" | "tools-only";
+        publish_not_live: boolean;
         share_with_everyone: boolean;
     }>;
     readonly getLimits: (person: string, signal?: AbortSignal) => Promise<{
         defaults: {
             environment_reach: "custom" | "base";
             max_agents: number;
+            max_apps: number;
             max_lifetime_seconds: number;
             max_open_sessions: number;
+            max_publication_version_bytes: number;
+            max_publications: number;
             network_reach: "open" | "tools-only";
+            publish_not_live: boolean;
             share_with_everyone: boolean;
         };
         effective: {
             environment_reach: "custom" | "base";
             max_agents: number;
+            max_apps: number;
             max_lifetime_seconds: number;
             max_open_sessions: number;
+            max_publication_version_bytes: number;
+            max_publications: number;
             network_reach: "open" | "tools-only";
+            publish_not_live: boolean;
             share_with_everyone: boolean;
         };
         override: {
             environment_reach: "custom" | "base" | null;
             max_agents: number | null;
+            max_apps: number | null;
             max_lifetime_seconds: number | null;
             max_open_sessions: number | null;
+            max_publication_version_bytes: number | null;
+            max_publications: number | null;
             network_reach: "open" | "tools-only" | null;
+            publish_not_live: boolean | null;
             share_with_everyone: boolean | null;
         };
         person: string;
@@ -8873,25 +9812,37 @@ export function createApiClient(config: ApiConfig): {
         defaults: {
             environment_reach: "custom" | "base";
             max_agents: number;
+            max_apps: number;
             max_lifetime_seconds: number;
             max_open_sessions: number;
+            max_publication_version_bytes: number;
+            max_publications: number;
             network_reach: "open" | "tools-only";
+            publish_not_live: boolean;
             share_with_everyone: boolean;
         };
         effective: {
             environment_reach: "custom" | "base";
             max_agents: number;
+            max_apps: number;
             max_lifetime_seconds: number;
             max_open_sessions: number;
+            max_publication_version_bytes: number;
+            max_publications: number;
             network_reach: "open" | "tools-only";
+            publish_not_live: boolean;
             share_with_everyone: boolean;
         };
         override: {
             environment_reach: "custom" | "base" | null;
             max_agents: number | null;
+            max_apps: number | null;
             max_lifetime_seconds: number | null;
             max_open_sessions: number | null;
+            max_publication_version_bytes: number | null;
+            max_publications: number | null;
             network_reach: "open" | "tools-only" | null;
+            publish_not_live: boolean | null;
             share_with_everyone: boolean | null;
         };
         person: string;
@@ -8909,6 +9860,10 @@ export function createApiClient(config: ApiConfig): {
         total: number;
     }>;
     readonly getAgent: (name: string, signal?: AbortSignal) => Promise<{
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -8949,6 +9904,10 @@ export function createApiClient(config: ApiConfig): {
         } | undefined;
     }>;
     readonly createAgent: (body: AgentTemplateCreate) => Promise<{
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -8992,6 +9951,10 @@ export function createApiClient(config: ApiConfig): {
         valid: true;
     }>;
     readonly saveAgentVersion: (name: string, body: AgentTemplateBody) => Promise<{
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -9033,6 +9996,10 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly listAgentVersions: (name: string, signal?: AbortSignal) => Promise<{
         body: {
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             instructions: string;
             keep_running: boolean;
             kind: string;
@@ -9071,6 +10038,10 @@ export function createApiClient(config: ApiConfig): {
     }[]>;
     readonly getAgentVersion: (name: string, version: number, signal?: AbortSignal) => Promise<{
         body: {
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             instructions: string;
             keep_running: boolean;
             kind: string;
@@ -9113,6 +10084,10 @@ export function createApiClient(config: ApiConfig): {
         version: number;
     }>;
     readonly rollbackAgent: (name: string, version: number) => Promise<{
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -9153,6 +10128,10 @@ export function createApiClient(config: ApiConfig): {
         } | undefined;
     }>;
     readonly renameAgent: (name: string, body: AgentTemplateRename) => Promise<{
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         enabled: boolean;
         instructions: string;
         keep_running: boolean;
@@ -9250,6 +10229,13 @@ export function createApiClient(config: ApiConfig): {
             footer: string | null;
             header: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -9264,6 +10250,13 @@ export function createApiClient(config: ApiConfig): {
             } | null;
             media: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -9316,8 +10309,6 @@ export function createApiClient(config: ApiConfig): {
                     confirm: string | null;
                     decline: string | null;
                     open: string | null;
-                    rejected: string | null;
-                    rejected_final: string | null;
                     reply_hint: string | null;
                     submit: string | null;
                 } | null;
@@ -9334,12 +10325,6 @@ export function createApiClient(config: ApiConfig): {
                         heading: string | null;
                         text: string | null;
                     } | null;
-                    form: {
-                        choose_one: string | null;
-                        date_unavailable: string | null;
-                        failed: string | null;
-                        network_error: string | null;
-                    } | null;
                     submitted: {
                         heading: string | null;
                         text: string | null;
@@ -9353,7 +10338,6 @@ export function createApiClient(config: ApiConfig): {
                 form: {
                     back: string | null;
                     cancel: string | null;
-                    error_line: string | null;
                     fields: Record<string, {
                         add_item: string | null;
                         choice_label: string | null;
@@ -9371,7 +10355,6 @@ export function createApiClient(config: ApiConfig): {
                     step_progress: string | null;
                     submit: string | null;
                     title: string | null;
-                    update_failed: string | null;
                 } | null;
                 lines: {
                     answer_link: string | null;
@@ -9392,7 +10375,6 @@ export function createApiClient(config: ApiConfig): {
                     expired: string | null;
                     sending: string | null;
                     sent: string | null;
-                    unavailable: string | null;
                 } | null;
             } | null;
         }[];
@@ -9412,6 +10394,10 @@ export function createApiClient(config: ApiConfig): {
                 refusal: string | null;
             } | null;
             connection_id: null;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             door: "api:conversations-messages";
             enabled: boolean;
             extras_expr: {
@@ -9436,24 +10422,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
-            reply_texts: {
-                error: Record<string, string> | null;
-                pairing_code: Record<string, string> | null;
-                pairing_code_invalid: Record<string, string> | null;
-                pairing_code_own_conversation: Record<string, string> | null;
-                pairing_link_unavailable: Record<string, string> | null;
-                pairing_linked: Record<string, string> | null;
-                pairing_not_linked: Record<string, string> | null;
-                pairing_unlink_unavailable: Record<string, string> | null;
-                pairing_unlinked: Record<string, string> | null;
-                rejected_choice_unavailable: Record<string, string> | null;
-                rejected_could_not_receive: Record<string, string> | null;
-                rejected_too_large: Record<string, string> | null;
-                rejected_unreadable: Record<string, string> | null;
-                rejected_unsupported_type: Record<string, string> | null;
-                slow_down: Record<string, string> | null;
-                unavailable: Record<string, string> | null;
-            } | null;
+            reply_texts: Record<string, Record<string, string | Record<string, string>>> | null;
             resume_expr: {
                 content?: string | undefined;
                 id?: string | undefined;
@@ -9491,6 +10460,10 @@ export function createApiClient(config: ApiConfig): {
                 refusal: string | null;
             } | null;
             connection_id: string | null;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             door: string;
             enabled: boolean;
             extras_expr: {
@@ -9515,24 +10488,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
-            reply_texts: {
-                error: Record<string, string> | null;
-                pairing_code: Record<string, string> | null;
-                pairing_code_invalid: Record<string, string> | null;
-                pairing_code_own_conversation: Record<string, string> | null;
-                pairing_link_unavailable: Record<string, string> | null;
-                pairing_linked: Record<string, string> | null;
-                pairing_not_linked: Record<string, string> | null;
-                pairing_unlink_unavailable: Record<string, string> | null;
-                pairing_unlinked: Record<string, string> | null;
-                rejected_choice_unavailable: Record<string, string> | null;
-                rejected_could_not_receive: Record<string, string> | null;
-                rejected_too_large: Record<string, string> | null;
-                rejected_unreadable: Record<string, string> | null;
-                rejected_unsupported_type: Record<string, string> | null;
-                slow_down: Record<string, string> | null;
-                unavailable: Record<string, string> | null;
-            } | null;
+            reply_texts: Record<string, Record<string, string | Record<string, string>>> | null;
             resume_expr: {
                 content?: string | undefined;
                 id?: string | undefined;
@@ -9560,6 +10516,24 @@ export function createApiClient(config: ApiConfig): {
         total: number;
         unreadable: number;
     }>;
+    readonly listConversationReplyCodes: (door: string | undefined, signal?: AbortSignal) => Promise<{
+        channel: {
+            code: string;
+            default: string | Record<string, string>;
+            description: string;
+            plural_token: string | null;
+            required_tokens: string[];
+            tokens: string[];
+        }[];
+        platform: {
+            code: string;
+            default: string | Record<string, string>;
+            description: string;
+            plural_token: string | null;
+            required_tokens: string[];
+            tokens: string[];
+        }[];
+    }>;
     readonly createOrReplaceConversationRoute: (route: ConversationRouteCreate) => Promise<{
         callback_secret: string | null;
         created: boolean;
@@ -9577,6 +10551,10 @@ export function createApiClient(config: ApiConfig): {
                 refusal: string | null;
             } | null;
             connection_id: null;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             door: "api:conversations-messages";
             enabled: boolean;
             extras_expr: {
@@ -9601,24 +10579,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
-            reply_texts: {
-                error: Record<string, string> | null;
-                pairing_code: Record<string, string> | null;
-                pairing_code_invalid: Record<string, string> | null;
-                pairing_code_own_conversation: Record<string, string> | null;
-                pairing_link_unavailable: Record<string, string> | null;
-                pairing_linked: Record<string, string> | null;
-                pairing_not_linked: Record<string, string> | null;
-                pairing_unlink_unavailable: Record<string, string> | null;
-                pairing_unlinked: Record<string, string> | null;
-                rejected_choice_unavailable: Record<string, string> | null;
-                rejected_could_not_receive: Record<string, string> | null;
-                rejected_too_large: Record<string, string> | null;
-                rejected_unreadable: Record<string, string> | null;
-                rejected_unsupported_type: Record<string, string> | null;
-                slow_down: Record<string, string> | null;
-                unavailable: Record<string, string> | null;
-            } | null;
+            reply_texts: Record<string, Record<string, string | Record<string, string>>> | null;
             resume_expr: {
                 content?: string | undefined;
                 id?: string | undefined;
@@ -9656,6 +10617,10 @@ export function createApiClient(config: ApiConfig): {
                 refusal: string | null;
             } | null;
             connection_id: string | null;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             door: string;
             enabled: boolean;
             extras_expr: {
@@ -9680,24 +10645,7 @@ export function createApiClient(config: ApiConfig): {
                 id?: string | undefined;
                 kwargs?: Record<string, unknown> | undefined;
             } | null;
-            reply_texts: {
-                error: Record<string, string> | null;
-                pairing_code: Record<string, string> | null;
-                pairing_code_invalid: Record<string, string> | null;
-                pairing_code_own_conversation: Record<string, string> | null;
-                pairing_link_unavailable: Record<string, string> | null;
-                pairing_linked: Record<string, string> | null;
-                pairing_not_linked: Record<string, string> | null;
-                pairing_unlink_unavailable: Record<string, string> | null;
-                pairing_unlinked: Record<string, string> | null;
-                rejected_choice_unavailable: Record<string, string> | null;
-                rejected_could_not_receive: Record<string, string> | null;
-                rejected_too_large: Record<string, string> | null;
-                rejected_unreadable: Record<string, string> | null;
-                rejected_unsupported_type: Record<string, string> | null;
-                slow_down: Record<string, string> | null;
-                unavailable: Record<string, string> | null;
-            } | null;
+            reply_texts: Record<string, Record<string, string | Record<string, string>>> | null;
             resume_expr: {
                 content?: string | undefined;
                 id?: string | undefined;
@@ -9743,7 +10691,7 @@ export function createApiClient(config: ApiConfig): {
         items: {
             client_address: string;
             last_activity_at: number;
-            last_delivery_status: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
+            last_delivery_status: "superseded" | "sending" | "failed" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
             message_count: number;
             thread_id: string;
         }[];
@@ -9771,6 +10719,13 @@ export function createApiClient(config: ApiConfig): {
                 form_tag: string | null;
                 header: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -9783,6 +10738,13 @@ export function createApiClient(config: ApiConfig): {
                 } | null;
                 media: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -9834,8 +10796,6 @@ export function createApiClient(config: ApiConfig): {
                         confirm: string | null;
                         decline: string | null;
                         open: string | null;
-                        rejected: string | null;
-                        rejected_final: string | null;
                         reply_hint: string | null;
                         submit: string | null;
                     } | null;
@@ -9852,12 +10812,6 @@ export function createApiClient(config: ApiConfig): {
                             heading: string | null;
                             text: string | null;
                         } | null;
-                        form: {
-                            choose_one: string | null;
-                            date_unavailable: string | null;
-                            failed: string | null;
-                            network_error: string | null;
-                        } | null;
                         submitted: {
                             heading: string | null;
                             text: string | null;
@@ -9871,7 +10825,6 @@ export function createApiClient(config: ApiConfig): {
                     form: {
                         back: string | null;
                         cancel: string | null;
-                        error_line: string | null;
                         fields: Record<string, {
                             add_item: string | null;
                             choice_label: string | null;
@@ -9889,7 +10842,6 @@ export function createApiClient(config: ApiConfig): {
                         step_progress: string | null;
                         submit: string | null;
                         title: string | null;
-                        update_failed: string | null;
                     } | null;
                     lines: {
                         answer_link: string | null;
@@ -9910,7 +10862,6 @@ export function createApiClient(config: ApiConfig): {
                         expired: string | null;
                         sending: string | null;
                         sent: string | null;
-                        unavailable: string | null;
                     } | null;
                 } | null;
             }[] | null;
@@ -9937,12 +10888,19 @@ export function createApiClient(config: ApiConfig): {
             caller_principal: string | null;
             client_address: string;
             created_at: number;
-            delivery_status: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
+            delivery_status: "superseded" | "sending" | "failed" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
             door: string | null;
             engine_originated: boolean;
             error: string | null;
             inbound_attachments: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -10031,6 +10989,13 @@ export function createApiClient(config: ApiConfig): {
                 form_tag: string | null;
                 header: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -10043,6 +11008,13 @@ export function createApiClient(config: ApiConfig): {
                 } | null;
                 media: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -10094,8 +11066,6 @@ export function createApiClient(config: ApiConfig): {
                         confirm: string | null;
                         decline: string | null;
                         open: string | null;
-                        rejected: string | null;
-                        rejected_final: string | null;
                         reply_hint: string | null;
                         submit: string | null;
                     } | null;
@@ -10112,12 +11082,6 @@ export function createApiClient(config: ApiConfig): {
                             heading: string | null;
                             text: string | null;
                         } | null;
-                        form: {
-                            choose_one: string | null;
-                            date_unavailable: string | null;
-                            failed: string | null;
-                            network_error: string | null;
-                        } | null;
                         submitted: {
                             heading: string | null;
                             text: string | null;
@@ -10131,7 +11095,6 @@ export function createApiClient(config: ApiConfig): {
                     form: {
                         back: string | null;
                         cancel: string | null;
-                        error_line: string | null;
                         fields: Record<string, {
                             add_item: string | null;
                             choice_label: string | null;
@@ -10149,7 +11112,6 @@ export function createApiClient(config: ApiConfig): {
                         step_progress: string | null;
                         submit: string | null;
                         title: string | null;
-                        update_failed: string | null;
                     } | null;
                     lines: {
                         answer_link: string | null;
@@ -10170,7 +11132,6 @@ export function createApiClient(config: ApiConfig): {
                         expired: string | null;
                         sending: string | null;
                         sent: string | null;
-                        unavailable: string | null;
                     } | null;
                 } | null;
             }[] | null;
@@ -10197,12 +11158,19 @@ export function createApiClient(config: ApiConfig): {
             caller_principal: string | null;
             client_address: string;
             created_at: number;
-            delivery_status: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
+            delivery_status: "superseded" | "sending" | "failed" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
             door: string | null;
             engine_originated: boolean;
             error: string | null;
             inbound_attachments: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -10477,6 +11445,13 @@ export function createApiClient(config: ApiConfig): {
                 form_tag: string | null;
                 header: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -10489,6 +11464,13 @@ export function createApiClient(config: ApiConfig): {
                 } | null;
                 media: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -10540,8 +11522,6 @@ export function createApiClient(config: ApiConfig): {
                         confirm: string | null;
                         decline: string | null;
                         open: string | null;
-                        rejected: string | null;
-                        rejected_final: string | null;
                         reply_hint: string | null;
                         submit: string | null;
                     } | null;
@@ -10558,12 +11538,6 @@ export function createApiClient(config: ApiConfig): {
                             heading: string | null;
                             text: string | null;
                         } | null;
-                        form: {
-                            choose_one: string | null;
-                            date_unavailable: string | null;
-                            failed: string | null;
-                            network_error: string | null;
-                        } | null;
                         submitted: {
                             heading: string | null;
                             text: string | null;
@@ -10577,7 +11551,6 @@ export function createApiClient(config: ApiConfig): {
                     form: {
                         back: string | null;
                         cancel: string | null;
-                        error_line: string | null;
                         fields: Record<string, {
                             add_item: string | null;
                             choice_label: string | null;
@@ -10595,7 +11568,6 @@ export function createApiClient(config: ApiConfig): {
                         step_progress: string | null;
                         submit: string | null;
                         title: string | null;
-                        update_failed: string | null;
                     } | null;
                     lines: {
                         answer_link: string | null;
@@ -10616,7 +11588,6 @@ export function createApiClient(config: ApiConfig): {
                         expired: string | null;
                         sending: string | null;
                         sent: string | null;
-                        unavailable: string | null;
                     } | null;
                 } | null;
             }[] | null;
@@ -10643,12 +11614,19 @@ export function createApiClient(config: ApiConfig): {
             caller_principal: string | null;
             client_address: string;
             created_at: number;
-            delivery_status: "superseded" | "failed" | "sending" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
+            delivery_status: "superseded" | "sending" | "failed" | "silent" | "merged" | "accepted" | "pending_delivery" | "provisional" | "delivered" | "shed" | "outcome_unknown";
             door: string | null;
             engine_originated: boolean;
             error: string | null;
             inbound_attachments: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -10751,8 +11729,6 @@ export function createApiClient(config: ApiConfig): {
             back?: string | null | undefined;
             submit?: string | null | undefined;
             review_empty?: string | null | undefined;
-            error_line?: string | null | undefined;
-            update_failed?: string | null | undefined;
             step_progress?: string | null | undefined;
             fields?: Record<string, {
             choice_label?: string | null | undefined;
@@ -10778,8 +11754,6 @@ export function createApiClient(config: ApiConfig): {
             decline?: string | null | undefined;
             submit?: string | null | undefined;
             reply_hint?: string | null | undefined;
-            rejected?: string | null | undefined;
-            rejected_final?: string | null | undefined;
             } | null | undefined;
             lines?: {
             answer_link?: string | null | undefined;
@@ -10804,12 +11778,6 @@ export function createApiClient(config: ApiConfig): {
             heading?: string | null | undefined;
             text?: string | null | undefined;
             } | null | undefined;
-            form?: {
-            failed?: string | null | undefined;
-            network_error?: string | null | undefined;
-            choose_one?: string | null | undefined;
-            date_unavailable?: string | null | undefined;
-            } | null | undefined;
             } | null | undefined;
             status?: {
             sending?: string | null | undefined;
@@ -10817,7 +11785,6 @@ export function createApiClient(config: ApiConfig): {
             expired?: string | null | undefined;
             closed?: string | null | undefined;
             sent?: string | null | undefined;
-            unavailable?: string | null | undefined;
             countdown?: {
             seconds_left?: string | null | undefined;
             one_second_left?: string | null | undefined;
@@ -10877,6 +11844,13 @@ export function createApiClient(config: ApiConfig): {
                 readonly malformed: false;
                 readonly value: {
                     caption: string | null;
+                    converted: Readonly<{
+                        error: string | null;
+                        format: string | null;
+                        text: string | null;
+                        tool: string | null;
+                        url: string | null;
+                    }> | null;
                     filename: string | null;
                     kind: "image" | "link" | "document" | "video" | "audio";
                     url: string;
@@ -10919,7 +11893,7 @@ export function createApiClient(config: ApiConfig): {
     }[]>;
     readonly listDoors: (signal?: AbortSignal) => Promise<{
         doors: {
-            identity: "record" | "caller" | "continuation" | "platform" | "public";
+            identity: "record" | "caller" | "platform" | "continuation" | "public";
             may_start: ("model-call" | "tool-run" | "tool-submit")[];
             name: string;
             owner: string;
@@ -10947,7 +11921,7 @@ export function createApiClient(config: ApiConfig): {
     }>;
     readonly getVendorAppDiscovery: (connector: string, signal?: AbortSignal) => Promise<{
         authorization_servers: string[];
-        automatic_client: "none" | "document" | "dynamic";
+        automatic_client: "document" | "none" | "dynamic";
         client_set: boolean;
         redirect_uris: string[];
     }>;
@@ -10988,7 +11962,7 @@ export function createApiClient(config: ApiConfig): {
                 title: string;
             }[];
             ways: {
-                automatic_client: "none" | "document" | "dynamic" | null;
+                automatic_client: "document" | "none" | "dynamic" | null;
                 fields: {
                     key: string;
                     label: string;
@@ -11051,7 +12025,7 @@ export function createApiClient(config: ApiConfig): {
                 title: string;
             }[];
             ways: {
-                automatic_client: "none" | "document" | "dynamic" | null;
+                automatic_client: "document" | "none" | "dynamic" | null;
                 fields: {
                     key: string;
                     label: string;
@@ -11129,7 +12103,7 @@ export function createApiClient(config: ApiConfig): {
             title: string;
         }[];
         ways: {
-            automatic_client: "none" | "document" | "dynamic" | null;
+            automatic_client: "document" | "none" | "dynamic" | null;
             fields: {
                 key: string;
                 label: string;
@@ -11199,7 +12173,7 @@ export function createApiClient(config: ApiConfig): {
             sub_service: string;
         }[];
         ways: {
-            automatic_client: "none" | "document" | "dynamic" | null;
+            automatic_client: "document" | "none" | "dynamic" | null;
             fields: {
                 key: string;
                 label: string;
@@ -11261,7 +12235,7 @@ export function createApiClient(config: ApiConfig): {
     readonly discoverConnector: (url: string, signal?: AbortSignal) => Promise<{
         name_hint: string;
         sign_in: {
-            automatic_client: "none" | "document" | "dynamic";
+            automatic_client: "document" | "none" | "dynamic";
             issuer: string;
             resource: string;
             scopes: string[];
@@ -11316,7 +12290,7 @@ export function createApiClient(config: ApiConfig): {
             title: string;
         }[];
         ways: {
-            automatic_client: "none" | "document" | "dynamic" | null;
+            automatic_client: "document" | "none" | "dynamic" | null;
             fields: {
                 key: string;
                 label: string;
@@ -11381,7 +12355,7 @@ export function createApiClient(config: ApiConfig): {
                 title: string;
             }[];
             ways: {
-                automatic_client: "none" | "document" | "dynamic" | null;
+                automatic_client: "document" | "none" | "dynamic" | null;
                 fields: {
                     key: string;
                     label: string;
@@ -11450,7 +12424,7 @@ export function createApiClient(config: ApiConfig): {
             title: string;
         }[];
         ways: {
-            automatic_client: "none" | "document" | "dynamic" | null;
+            automatic_client: "document" | "none" | "dynamic" | null;
             fields: {
                 key: string;
                 label: string;
@@ -11514,7 +12488,7 @@ export function createApiClient(config: ApiConfig): {
             title: string;
         }[];
         ways: {
-            automatic_client: "none" | "document" | "dynamic" | null;
+            automatic_client: "document" | "none" | "dynamic" | null;
             fields: {
                 key: string;
                 label: string;
@@ -13741,6 +14715,10 @@ export function createApiClient(config: ApiConfig): {
         base_tool: string;
         conflicted: boolean;
         conflicted_reason: string | null;
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         description: string;
         displaced_from: string | null;
         enabled: boolean;
@@ -13834,6 +14812,10 @@ export function createApiClient(config: ApiConfig): {
         base_tool: string;
         conflicted: boolean;
         conflicted_reason: string | null;
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         description: string;
         displaced_from: string | null;
         enabled: boolean;
@@ -13927,6 +14909,10 @@ export function createApiClient(config: ApiConfig): {
         base_tool: string;
         conflicted: boolean;
         conflicted_reason: string | null;
+        conversions: {
+            from_format: string;
+            to_format: string;
+        }[];
         description: string;
         displaced_from: string | null;
         enabled: boolean;
@@ -14023,6 +15009,10 @@ export function createApiClient(config: ApiConfig): {
         version: number;
         body: {
             base_tool: string;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             description: string;
             extensions: (string | Record<string, unknown>)[][];
             fixed_kwargs: Record<string, unknown>;
@@ -14104,6 +15094,10 @@ export function createApiClient(config: ApiConfig): {
         version: number;
         body: {
             base_tool: string;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             description: string;
             extensions: (string | Record<string, unknown>)[][];
             fixed_kwargs: Record<string, unknown>;
@@ -14185,6 +15179,10 @@ export function createApiClient(config: ApiConfig): {
         version: number;
         body: {
             base_tool: string;
+            conversions: {
+                from_format: string;
+                to_format: string;
+            }[];
             description: string;
             extensions: (string | Record<string, unknown>)[][];
             fixed_kwargs: Record<string, unknown>;
@@ -14591,6 +15589,8 @@ export interface CreatePresetBody {
     // (undocumented)
     readonly base_tool: string;
     // (undocumented)
+    readonly conversions?: readonly ConversionLine[];
+    // (undocumented)
     readonly description: string;
     // (undocumented)
     readonly extensions?: readonly PresetExtensionElement[][];
@@ -14717,8 +15717,8 @@ const doorDeclaration: z.ZodObject<{
     identity: z.ZodEnum<{
         record: "record";
         caller: "caller";
-        continuation: "continuation";
         platform: "platform";
+        continuation: "continuation";
         public: "public";
     }>;
     may_start: z.ZodDefault<z.ZodArray<z.ZodEnum<{
@@ -14745,8 +15745,8 @@ const doorListing: z.ZodObject<{
         identity: z.ZodEnum<{
             record: "record";
             caller: "caller";
-            continuation: "continuation";
             platform: "platform";
+            continuation: "continuation";
             public: "public";
         }>;
         may_start: z.ZodDefault<z.ZodArray<z.ZodEnum<{
@@ -15270,17 +16270,6 @@ const formPages: z.ZodArray<z.ZodObject<{
 }, z.core.$strict>>;
 
 // @public (undocumented)
-type FormPageWording = z.infer<typeof formPageWording>;
-
-// @public
-const formPageWording: z.ZodObject<{
-    failed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    network_error: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    choose_one: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    date_unavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-}, z.core.$strip>;
-
-// @public (undocumented)
 export type FormReactions = z.infer<typeof formReactions>;
 
 // @public
@@ -15317,8 +16306,6 @@ const formWording: z.ZodObject<{
     back: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     submit: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     review_empty: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    error_line: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    update_failed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     step_progress: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     fields: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodObject<{
         choice_label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -15878,6 +16865,13 @@ const interaction: z.ZodPipe<z.ZodObject<{
         readonly malformed: false;
         readonly value: {
             caption: string | null;
+            converted: Readonly<{
+                error: string | null;
+                format: string | null;
+                text: string | null;
+                tool: string | null;
+                url: string | null;
+            }> | null;
             filename: string | null;
             kind: "image" | "link" | "document" | "video" | "audio";
             url: string;
@@ -15895,8 +16889,6 @@ const interaction: z.ZodPipe<z.ZodObject<{
             back?: string | null | undefined;
             submit?: string | null | undefined;
             review_empty?: string | null | undefined;
-            error_line?: string | null | undefined;
-            update_failed?: string | null | undefined;
             step_progress?: string | null | undefined;
             fields?: Record<string, {
                 choice_label?: string | null | undefined;
@@ -15922,8 +16914,6 @@ const interaction: z.ZodPipe<z.ZodObject<{
             decline?: string | null | undefined;
             submit?: string | null | undefined;
             reply_hint?: string | null | undefined;
-            rejected?: string | null | undefined;
-            rejected_final?: string | null | undefined;
         } | null | undefined;
         lines?: {
             answer_link?: string | null | undefined;
@@ -15948,12 +16938,6 @@ const interaction: z.ZodPipe<z.ZodObject<{
                 heading?: string | null | undefined;
                 text?: string | null | undefined;
             } | null | undefined;
-            form?: {
-                failed?: string | null | undefined;
-                network_error?: string | null | undefined;
-                choose_one?: string | null | undefined;
-                date_unavailable?: string | null | undefined;
-            } | null | undefined;
         } | null | undefined;
         status?: {
             sending?: string | null | undefined;
@@ -15961,7 +16945,6 @@ const interaction: z.ZodPipe<z.ZodObject<{
             expired?: string | null | undefined;
             closed?: string | null | undefined;
             sent?: string | null | undefined;
-            unavailable?: string | null | undefined;
             countdown?: {
                 seconds_left?: string | null | undefined;
                 one_second_left?: string | null | undefined;
@@ -16021,6 +17004,13 @@ const interaction: z.ZodPipe<z.ZodObject<{
         readonly malformed: false;
         readonly value: {
             caption: string | null;
+            converted: Readonly<{
+                error: string | null;
+                format: string | null;
+                text: string | null;
+                tool: string | null;
+                url: string | null;
+            }> | null;
             filename: string | null;
             kind: "image" | "link" | "document" | "video" | "audio";
             url: string;
@@ -16048,6 +17038,13 @@ const interaction: z.ZodPipe<z.ZodObject<{
         readonly malformed: false;
         readonly value: {
             caption: string | null;
+            converted: Readonly<{
+                error: string | null;
+                format: string | null;
+                text: string | null;
+                tool: string | null;
+                url: string | null;
+            }> | null;
             filename: string | null;
             kind: "image" | "link" | "document" | "video" | "audio";
             url: string;
@@ -16119,6 +17116,13 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16136,8 +17140,6 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         back?: string | null | undefined;
         submit?: string | null | undefined;
         review_empty?: string | null | undefined;
-        error_line?: string | null | undefined;
-        update_failed?: string | null | undefined;
         step_progress?: string | null | undefined;
         fields?: Record<string, {
         choice_label?: string | null | undefined;
@@ -16163,8 +17165,6 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         decline?: string | null | undefined;
         submit?: string | null | undefined;
         reply_hint?: string | null | undefined;
-        rejected?: string | null | undefined;
-        rejected_final?: string | null | undefined;
         } | null | undefined;
         lines?: {
         answer_link?: string | null | undefined;
@@ -16189,12 +17189,6 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         heading?: string | null | undefined;
         text?: string | null | undefined;
         } | null | undefined;
-        form?: {
-        failed?: string | null | undefined;
-        network_error?: string | null | undefined;
-        choose_one?: string | null | undefined;
-        date_unavailable?: string | null | undefined;
-        } | null | undefined;
         } | null | undefined;
         status?: {
         sending?: string | null | undefined;
@@ -16202,7 +17196,6 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         expired?: string | null | undefined;
         closed?: string | null | undefined;
         sent?: string | null | undefined;
-        unavailable?: string | null | undefined;
         countdown?: {
         seconds_left?: string | null | undefined;
         one_second_left?: string | null | undefined;
@@ -16262,6 +17255,13 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16289,6 +17289,13 @@ export const interactionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16317,6 +17324,13 @@ export type InteractionMediaItem = z.infer<typeof interactionMediaItem>;
 // @public
 const interactionMediaItem: z.ZodObject<{
     caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+        error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    }, z.core.$strict>>>>;
     filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     kind: z.ZodEnum<{
         image: "image";
@@ -16390,6 +17404,13 @@ const interactionsPage: z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16407,8 +17428,6 @@ const interactionsPage: z.ZodObject<{
                 back?: string | null | undefined;
                 submit?: string | null | undefined;
                 review_empty?: string | null | undefined;
-                error_line?: string | null | undefined;
-                update_failed?: string | null | undefined;
                 step_progress?: string | null | undefined;
                 fields?: Record<string, {
                     choice_label?: string | null | undefined;
@@ -16434,8 +17453,6 @@ const interactionsPage: z.ZodObject<{
                 decline?: string | null | undefined;
                 submit?: string | null | undefined;
                 reply_hint?: string | null | undefined;
-                rejected?: string | null | undefined;
-                rejected_final?: string | null | undefined;
             } | null | undefined;
             lines?: {
                 answer_link?: string | null | undefined;
@@ -16460,12 +17477,6 @@ const interactionsPage: z.ZodObject<{
                     heading?: string | null | undefined;
                     text?: string | null | undefined;
                 } | null | undefined;
-                form?: {
-                    failed?: string | null | undefined;
-                    network_error?: string | null | undefined;
-                    choose_one?: string | null | undefined;
-                    date_unavailable?: string | null | undefined;
-                } | null | undefined;
             } | null | undefined;
             status?: {
                 sending?: string | null | undefined;
@@ -16473,7 +17484,6 @@ const interactionsPage: z.ZodObject<{
                 expired?: string | null | undefined;
                 closed?: string | null | undefined;
                 sent?: string | null | undefined;
-                unavailable?: string | null | undefined;
                 countdown?: {
                     seconds_left?: string | null | undefined;
                     one_second_left?: string | null | undefined;
@@ -16533,6 +17543,13 @@ const interactionsPage: z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16560,6 +17577,13 @@ const interactionsPage: z.ZodObject<{
             readonly malformed: false;
             readonly value: {
                 caption: string | null;
+                converted: Readonly<{
+                    error: string | null;
+                    format: string | null;
+                    text: string | null;
+                    tool: string | null;
+                    url: string | null;
+                }> | null;
                 filename: string | null;
                 kind: "image" | "link" | "document" | "video" | "audio";
                 url: string;
@@ -16749,8 +17773,8 @@ const listedConnector: z.ZodUnion<readonly [z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -16812,8 +17836,8 @@ const listedConnector: z.ZodUnion<readonly [z.ZodObject<{
     }, z.core.$strip>>;
     ways: z.ZodArray<z.ZodObject<{
         automatic_client: z.ZodNullable<z.ZodEnum<{
-            none: "none";
             document: "document";
+            none: "none";
             dynamic: "dynamic";
         }>>;
         fields: z.ZodArray<z.ZodObject<{
@@ -16853,6 +17877,12 @@ const listedPrincipal: z.ZodObject<{
     role: z.ZodNullable<z.ZodString>;
     user_id: z.ZodString;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
+
+// @public
+const localizedReplyText: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>;
 
 // @public (undocumented)
 export type LoginFormField = z.infer<typeof loginFormField>;
@@ -18096,6 +19126,95 @@ const mediaAccepted: z.ZodObject<{
 }, z.core.$strip>;
 
 // @public (undocumented)
+export type MediaConversion = z.infer<typeof mediaConversion>;
+
+// @public
+const mediaConversion: z.ZodObject<{
+    declared_at: z.ZodString;
+    declared_by: z.ZodString;
+    file_argument: z.ZodString;
+    from_format: z.ZodString;
+    in_reach: z.ZodBoolean;
+    is_default: z.ZodBoolean;
+    loaded: z.ZodBoolean;
+    owner: z.ZodNullable<z.ZodString>;
+    to_format: z.ZodString;
+    tool: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type MediaConversionDeclare = z.input<typeof mediaConversionDeclare>;
+
+// @public
+const mediaConversionDeclare: z.ZodObject<{
+    file_argument: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    from_format: z.ZodString;
+    make_default: z.ZodDefault<z.ZodBoolean>;
+    to_format: z.ZodString;
+    tool: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type MediaConversionList = z.infer<typeof mediaConversionList>;
+
+// @public
+const mediaConversionList: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        declared_at: z.ZodString;
+        declared_by: z.ZodString;
+        file_argument: z.ZodString;
+        from_format: z.ZodString;
+        in_reach: z.ZodBoolean;
+        is_default: z.ZodBoolean;
+        loaded: z.ZodBoolean;
+        owner: z.ZodNullable<z.ZodString>;
+        to_format: z.ZodString;
+        tool: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+const mediaConversionRemoved: z.ZodObject<{
+    from_format: z.ZodString;
+    to_format: z.ZodString;
+    tool: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type MediaFormat = z.infer<typeof mediaFormat>;
+
+// @public
+const mediaFormat: z.ZodObject<{
+    format: z.ZodString;
+    kind: z.ZodEnum<{
+        image: "image";
+        link: "link";
+        document: "document";
+        video: "video";
+        audio: "audio";
+    }>;
+    label: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type MediaFormatList = z.infer<typeof mediaFormatList>;
+
+// @public (undocumented)
+const mediaFormatList: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        format: z.ZodString;
+        kind: z.ZodEnum<{
+            image: "image";
+            link: "link";
+            document: "document";
+            video: "video";
+            audio: "audio";
+        }>;
+        label: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
 export type MediaKind = z.infer<typeof mediaKind>;
 
 // @public
@@ -18126,8 +19245,17 @@ const meLimits: z.ZodObject<{
         limit: z.ZodNumber;
         used: z.ZodNumber;
     }, z.core.$strict>;
+    max_apps: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
     max_lifetime_seconds: z.ZodNumber;
     max_open_sessions: z.ZodObject<{
+        limit: z.ZodNumber;
+        used: z.ZodNumber;
+    }, z.core.$strict>;
+    max_publication_version_bytes: z.ZodNumber;
+    max_publications: z.ZodObject<{
         limit: z.ZodNumber;
         used: z.ZodNumber;
     }, z.core.$strict>;
@@ -18135,6 +19263,7 @@ const meLimits: z.ZodObject<{
         open: "open";
         "tools-only": "tools-only";
     }>;
+    publish_not_live: z.ZodBoolean;
     share_with_everyone: z.ZodBoolean;
 }, z.core.$strict>;
 
@@ -18399,6 +19528,13 @@ const notification: z.ZodObject<{
     footer: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strict>>>>;
         filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         kind: z.ZodEnum<{
             image: "image";
@@ -18419,6 +19555,13 @@ const notification: z.ZodObject<{
     }, z.core.$strict>>>;
     media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
         caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        }, z.core.$strict>>>>;
         filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         kind: z.ZodEnum<{
             image: "image";
@@ -18484,8 +19627,6 @@ const notification: z.ZodObject<{
             confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
@@ -18502,12 +19643,6 @@ const notification: z.ZodObject<{
                 heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
-            form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            }, z.core.$strict>>>;
             submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18521,7 +19656,6 @@ const notification: z.ZodObject<{
         form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                 add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18539,7 +19673,6 @@ const notification: z.ZodObject<{
             step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18560,7 +19693,6 @@ const notification: z.ZodObject<{
             expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-            unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
     }, z.core.$strict>>>;
 }, z.core.$strip>;
@@ -18594,6 +19726,13 @@ const notifications: z.ZodObject<{
         footer: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         header: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -18614,6 +19753,13 @@ const notifications: z.ZodObject<{
         }, z.core.$strict>>>;
         media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodObject<{
             caption: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            converted: z.ZodReadonly<z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                tool: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                url: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            }, z.core.$strict>>>>;
             filename: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             kind: z.ZodEnum<{
                 image: "image";
@@ -18679,8 +19825,6 @@ const notifications: z.ZodObject<{
                 confirm: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 decline: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 open: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                rejected: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                rejected_final: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 reply_hint: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
@@ -18697,12 +19841,6 @@ const notifications: z.ZodObject<{
                     heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 }, z.core.$strict>>>;
-                form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
-                    choose_one: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    date_unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                    network_error: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                }, z.core.$strict>>>;
                 submitted: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                     heading: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18716,7 +19854,6 @@ const notifications: z.ZodObject<{
             form: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 back: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 cancel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                error_line: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 fields: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
                     add_item: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                     choice_label: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18734,7 +19871,6 @@ const notifications: z.ZodObject<{
                 step_progress: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 submit: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 title: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                update_failed: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
             lines: z.ZodDefault<z.ZodNullable<z.ZodObject<{
                 answer_link: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -18755,7 +19891,6 @@ const notifications: z.ZodObject<{
                 expired: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 sending: z.ZodDefault<z.ZodNullable<z.ZodString>>;
                 sent: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-                unavailable: z.ZodDefault<z.ZodNullable<z.ZodString>>;
             }, z.core.$strict>>>;
         }, z.core.$strict>>>;
     }, z.core.$strip>>;
@@ -18820,6 +19955,9 @@ const pageCopy: z.ZodObject<{
     heading: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
+
+// @public
+export type PageKind = PublishingFacts['kinds'][number];
 
 // @public (undocumented)
 export type ParkedCallerAsk = z.infer<typeof parkedCallerAsk>;
@@ -19067,12 +20205,16 @@ const personLimits: z.ZodObject<{
             base: "base";
         }>;
         max_agents: z.ZodNumber;
+        max_apps: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
         max_open_sessions: z.ZodNumber;
+        max_publication_version_bytes: z.ZodNumber;
+        max_publications: z.ZodNumber;
         network_reach: z.ZodEnum<{
             open: "open";
             "tools-only": "tools-only";
         }>;
+        publish_not_live: z.ZodBoolean;
         share_with_everyone: z.ZodBoolean;
     }, z.core.$strict>;
     effective: z.ZodObject<{
@@ -19081,12 +20223,16 @@ const personLimits: z.ZodObject<{
             base: "base";
         }>;
         max_agents: z.ZodNumber;
+        max_apps: z.ZodNumber;
         max_lifetime_seconds: z.ZodNumber;
         max_open_sessions: z.ZodNumber;
+        max_publication_version_bytes: z.ZodNumber;
+        max_publications: z.ZodNumber;
         network_reach: z.ZodEnum<{
             open: "open";
             "tools-only": "tools-only";
         }>;
+        publish_not_live: z.ZodBoolean;
         share_with_everyone: z.ZodBoolean;
     }, z.core.$strict>;
     override: z.ZodObject<{
@@ -19095,12 +20241,16 @@ const personLimits: z.ZodObject<{
             base: "base";
         }>>>;
         max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_apps: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         max_open_sessions: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_publication_version_bytes: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        max_publications: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
         network_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             open: "open";
             "tools-only": "tools-only";
         }>>>;
+        publish_not_live: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
         share_with_everyone: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
     }, z.core.$strict>;
     person: z.ZodString;
@@ -19116,12 +20266,16 @@ const personLimitsOverride: z.ZodObject<{
         base: "base";
     }>>>;
     max_agents: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_apps: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_lifetime_seconds: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     max_open_sessions: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_publication_version_bytes: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    max_publications: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
     network_reach: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         open: "open";
         "tools-only": "tools-only";
     }>>>;
+    publish_not_live: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
     share_with_everyone: z.ZodDefault<z.ZodNullable<z.ZodBoolean>>;
 }, z.core.$strict>;
 
@@ -19140,6 +20294,17 @@ export interface PinRoutePublicBody {
     // (undocumented)
     readonly url: string;
 }
+
+// @public (undocumented)
+export type PlaceConversionsBody = z.input<typeof placeConversionsBody>;
+
+// @public
+const placeConversionsBody: z.ZodObject<{
+    conversions: z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
 
 // @public (undocumented)
 export type PolicyBody = z.infer<typeof policyBody>;
@@ -19204,6 +20369,10 @@ export type PresetBody = z.input<typeof presetBody>;
 // @public (undocumented)
 const presetBody: z.ZodObject<{
     base_tool: z.ZodString;
+    conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>>;
     description: z.ZodString;
     extensions: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>>>;
     fixed_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -19311,6 +20480,10 @@ const presetDetail: z.ZodObject<{
     base_tool: z.ZodString;
     conflicted: z.ZodBoolean;
     conflicted_reason: z.ZodNullable<z.ZodString>;
+    conversions: z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>;
     description: z.ZodString;
     displaced_from: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
@@ -19431,6 +20604,10 @@ const presetList: z.ZodArray<z.ZodObject<{
     base_tool: z.ZodString;
     conflicted: z.ZodBoolean;
     conflicted_reason: z.ZodNullable<z.ZodString>;
+    conversions: z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>;
     description: z.ZodString;
     displaced_from: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
@@ -19535,6 +20712,10 @@ const presetRecord: z.ZodObject<{
     base_tool: z.ZodString;
     conflicted: z.ZodBoolean;
     conflicted_reason: z.ZodNullable<z.ZodString>;
+    conversions: z.ZodArray<z.ZodObject<{
+        from_format: z.ZodString;
+        to_format: z.ZodString;
+    }, z.core.$strict>>;
     description: z.ZodString;
     displaced_from: z.ZodNullable<z.ZodString>;
     enabled: z.ZodDefault<z.ZodBoolean>;
@@ -19697,6 +20878,10 @@ const presetVersion: z.ZodObject<{
     version: z.ZodNumber;
     body: z.ZodObject<{
         base_tool: z.ZodString;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         description: z.ZodString;
         extensions: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>>>;
         fixed_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -19783,6 +20968,10 @@ const presetVersionList: z.ZodArray<z.ZodObject<{
     version: z.ZodNumber;
     body: z.ZodObject<{
         base_tool: z.ZodString;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         description: z.ZodString;
         extensions: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>>>;
         fixed_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -19869,6 +21058,10 @@ const presetVersionSaved: z.ZodObject<{
     version: z.ZodNumber;
     body: z.ZodObject<{
         base_tool: z.ZodString;
+        conversions: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            from_format: z.ZodString;
+            to_format: z.ZodString;
+        }, z.core.$strict>>>;
         description: z.ZodString;
         extensions: z.ZodDefault<z.ZodArray<z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>]>>>>;
         fixed_kwargs: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -20151,8 +21344,421 @@ const profileApplyResponse: z.ZodObject<{
     }, z.core.$strip>], "mode">;
 }, z.core.$strip>;
 
+// @public (undocumented)
+export type Publication = z.infer<typeof publication>;
+
+// @public
+const publication: z.ZodObject<{
+    address: z.ZodString;
+    enabled: z.ZodBoolean;
+    kind: z.ZodString;
+    live: z.ZodObject<{
+        body: z.ZodObject<{
+            environment: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                base_image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                home_path: z.ZodString;
+                image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                packages: z.ZodOptional<z.ZodObject<{
+                    apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                    npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                    pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>>;
+            files: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                bytes: z.ZodNumber;
+                count: z.ZodNumber;
+            }, z.core.$strict>>>;
+            kind: z.ZodString;
+            port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+            preview: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            source: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                agent: z.ZodString;
+                agent_version: z.ZodNumber;
+                kind: z.ZodDefault<z.ZodLiteral<"session">>;
+                path: z.ZodString;
+                session: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodDefault<z.ZodLiteral<"stored">>;
+                stored: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodDefault<z.ZodLiteral<"upload">>;
+            }, z.core.$strict>], "kind">>>;
+            start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            store: z.ZodString;
+        }, z.core.$strict>;
+        version: z.ZodNumber;
+    }, z.core.$strip>;
+    name: z.ZodString;
+    owner: z.ZodString;
+    owner_display_name: z.ZodString;
+    runs_as: z.ZodNullable<z.ZodString>;
+    settings: z.ZodObject<{
+        domain: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        target: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    }, z.core.$strict>;
+    shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
+    test: z.ZodNullable<z.ZodObject<{
+        body: z.ZodObject<{
+            environment: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                base_image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                home_path: z.ZodString;
+                image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+                packages: z.ZodOptional<z.ZodObject<{
+                    apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                    npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                    pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                }, z.core.$strict>>;
+            }, z.core.$strict>>>;
+            files: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+                bytes: z.ZodNumber;
+                count: z.ZodNumber;
+            }, z.core.$strict>>>;
+            kind: z.ZodString;
+            port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+            preview: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            source: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                agent: z.ZodString;
+                agent_version: z.ZodNumber;
+                kind: z.ZodDefault<z.ZodLiteral<"session">>;
+                path: z.ZodString;
+                session: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodDefault<z.ZodLiteral<"stored">>;
+                stored: z.ZodString;
+            }, z.core.$strict>, z.ZodObject<{
+                kind: z.ZodDefault<z.ZodLiteral<"upload">>;
+            }, z.core.$strict>], "kind">>>;
+            start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            store: z.ZodString;
+        }, z.core.$strict>;
+        created_at: z.ZodString;
+        is_live: z.ZodBoolean;
+        is_test: z.ZodBoolean;
+        preview_address: z.ZodNullable<z.ZodString>;
+        preview_answers: z.ZodBoolean;
+        version: z.ZodNumber;
+    }, z.core.$strip>>;
+    visibility: z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type PublicationApp = z.infer<typeof publicationApp>;
+
+// @public
+const publicationApp: z.ZodObject<{
+    live: z.ZodObject<{
+        held_profile: z.ZodNullable<z.ZodString>;
+        held_version: z.ZodNullable<z.ZodNumber>;
+        start_error: z.ZodNullable<z.ZodString>;
+        start_output: z.ZodNullable<z.ZodString>;
+        started_at: z.ZodNullable<z.ZodString>;
+        state: z.ZodEnum<{
+            "nothing published": "nothing published";
+            starting: "starting";
+            up: "up";
+            failed: "failed";
+            asleep: "asleep";
+        }>;
+        version: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+    sandbox_profile: z.ZodNullable<z.ZodString>;
+    test: z.ZodObject<{
+        held_profile: z.ZodNullable<z.ZodString>;
+        held_version: z.ZodNullable<z.ZodNumber>;
+        start_error: z.ZodNullable<z.ZodString>;
+        start_output: z.ZodNullable<z.ZodString>;
+        started_at: z.ZodNullable<z.ZodString>;
+        state: z.ZodEnum<{
+            "nothing published": "nothing published";
+            starting: "starting";
+            up: "up";
+            failed: "failed";
+            asleep: "asleep";
+        }>;
+        version: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+
+// @public
+export type PublicationAppLane = PublicationApp['live'];
+
+// @public
+export type PublicationAppState = PublicationAppLane['state'];
+
+// @public (undocumented)
+export type PublicationCreate = z.input<typeof publicationCreate>;
+
+// @public
+const publicationCreate: z.ZodObject<{
+    domain: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    kind: z.ZodString;
+    name: z.ZodString;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    target: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public
+const publicationDeleted: z.ZodObject<{
+    name: z.ZodString;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type PublicationEntry = z.infer<typeof publicationEntry>;
+
+// @public
+const publicationEntry: z.ZodObject<{
+    address: z.ZodString;
+    app_state: z.ZodNullable<z.ZodEnum<{
+        "nothing published": "nothing published";
+        starting: "starting";
+        up: "up";
+        failed: "failed";
+        asleep: "asleep";
+    }>>;
+    domain: z.ZodNullable<z.ZodString>;
+    enabled: z.ZodBoolean;
+    files: z.ZodNullable<z.ZodObject<{
+        bytes: z.ZodNumber;
+        count: z.ZodNumber;
+    }, z.core.$strict>>;
+    kind: z.ZodString;
+    live_version: z.ZodNumber;
+    name: z.ZodString;
+    owner: z.ZodString;
+    owner_display_name: z.ZodString;
+    shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
+    test_version: z.ZodNullable<z.ZodNumber>;
+    visibility: z.ZodEnum<{
+        private: "private";
+        shared: "shared";
+    }>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type PublicationListing = z.infer<typeof publicationListing>;
+
+// @public
+const publicationListing: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        address: z.ZodString;
+        app_state: z.ZodNullable<z.ZodEnum<{
+            "nothing published": "nothing published";
+            starting: "starting";
+            up: "up";
+            failed: "failed";
+            asleep: "asleep";
+        }>>;
+        domain: z.ZodNullable<z.ZodString>;
+        enabled: z.ZodBoolean;
+        files: z.ZodNullable<z.ZodObject<{
+            bytes: z.ZodNumber;
+            count: z.ZodNumber;
+        }, z.core.$strict>>;
+        kind: z.ZodString;
+        live_version: z.ZodNumber;
+        name: z.ZodString;
+        owner: z.ZodString;
+        owner_display_name: z.ZodString;
+        shared_with: z.ZodUnion<readonly [z.ZodArray<z.ZodString>, z.ZodLiteral<"*">, z.ZodNull]>;
+        test_version: z.ZodNullable<z.ZodNumber>;
+        visibility: z.ZodEnum<{
+            private: "private";
+            shared: "shared";
+        }>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type PublicationRename = z.input<typeof publicationRename>;
+
+// @public (undocumented)
+const publicationRename: z.ZodObject<{
+    new_name: z.ZodString;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type PublicationSettingsSave = z.input<typeof publicationSettingsSave>;
+
+// @public
+const publicationSettingsSave: z.ZodObject<{
+    domain: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    target: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public
+export type PublicationSource = NonNullable<PublicationVersionBody['source']>;
+
+// @public (undocumented)
+export type PublicationVersion = z.infer<typeof publicationVersion>;
+
+// @public
+const publicationVersion: z.ZodObject<{
+    body: z.ZodObject<{
+        environment: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            base_image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            home_path: z.ZodString;
+            image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            packages: z.ZodOptional<z.ZodObject<{
+                apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        files: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            bytes: z.ZodNumber;
+            count: z.ZodNumber;
+        }, z.core.$strict>>>;
+        kind: z.ZodString;
+        port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        preview: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        source: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            agent: z.ZodString;
+            agent_version: z.ZodNumber;
+            kind: z.ZodDefault<z.ZodLiteral<"session">>;
+            path: z.ZodString;
+            session: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"stored">>;
+            stored: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"upload">>;
+        }, z.core.$strict>], "kind">>>;
+        start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        store: z.ZodString;
+    }, z.core.$strict>;
+    created_at: z.ZodString;
+    is_live: z.ZodBoolean;
+    is_test: z.ZodBoolean;
+    preview_address: z.ZodNullable<z.ZodString>;
+    preview_answers: z.ZodBoolean;
+    version: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public
+export type PublicationVersionBody = PublicationVersion['body'];
+
+// @public
+const publicationVersions: z.ZodArray<z.ZodObject<{
+    body: z.ZodObject<{
+        environment: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            base_image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            home_path: z.ZodString;
+            image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            packages: z.ZodOptional<z.ZodObject<{
+                apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        files: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            bytes: z.ZodNumber;
+            count: z.ZodNumber;
+        }, z.core.$strict>>>;
+        kind: z.ZodString;
+        port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        preview: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        source: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            agent: z.ZodString;
+            agent_version: z.ZodNumber;
+            kind: z.ZodDefault<z.ZodLiteral<"session">>;
+            path: z.ZodString;
+            session: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"stored">>;
+            stored: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"upload">>;
+        }, z.core.$strict>], "kind">>>;
+        start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        store: z.ZodString;
+    }, z.core.$strict>;
+    created_at: z.ZodString;
+    is_live: z.ZodBoolean;
+    is_test: z.ZodBoolean;
+    preview_address: z.ZodNullable<z.ZodString>;
+    preview_answers: z.ZodBoolean;
+    version: z.ZodNumber;
+}, z.core.$strip>>;
+
 // @public
 const publicRoutes: z.ZodArray<z.ZodString>;
+
+// @public (undocumented)
+export type PublishedVersion = z.infer<typeof publishedVersion>;
+
+// @public
+const publishedVersion: z.ZodObject<{
+    address: z.ZodString;
+    body: z.ZodObject<{
+        environment: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            base_image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            home_path: z.ZodString;
+            image: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+            packages: z.ZodOptional<z.ZodObject<{
+                apt: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                npm: z.ZodDefault<z.ZodArray<z.ZodString>>;
+                pip: z.ZodDefault<z.ZodArray<z.ZodString>>;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        files: z.ZodDefault<z.ZodNullable<z.ZodObject<{
+            bytes: z.ZodNumber;
+            count: z.ZodNumber;
+        }, z.core.$strict>>>;
+        kind: z.ZodString;
+        port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        preview: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        source: z.ZodDefault<z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            agent: z.ZodString;
+            agent_version: z.ZodNumber;
+            kind: z.ZodDefault<z.ZodLiteral<"session">>;
+            path: z.ZodString;
+            session: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"stored">>;
+            stored: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodDefault<z.ZodLiteral<"upload">>;
+        }, z.core.$strict>], "kind">>>;
+        start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        store: z.ZodString;
+    }, z.core.$strict>;
+    created_at: z.ZodString;
+    is_live: z.ZodBoolean;
+    is_test: z.ZodBoolean;
+    preview_address: z.ZodNullable<z.ZodString>;
+    preview_answers: z.ZodBoolean;
+    version: z.ZodNumber;
+}, z.core.$strip>;
+
+// @public (undocumented)
+export type PublishingFacts = z.infer<typeof publishingFacts>;
+
+// @public
+const publishingFacts: z.ZodObject<{
+    base_url: z.ZodString;
+    domain: z.ZodString;
+    kinds: z.ZodArray<z.ZodObject<{
+        label: z.ZodString;
+        name: z.ZodString;
+        target_help: z.ZodString;
+    }, z.core.$strip>>;
+    platform_host: z.ZodString;
+    scheme: z.ZodString;
+    source: z.ZodEnum<{
+        platform_host: "platform_host";
+        setting: "setting";
+    }>;
+}, z.core.$strip>;
 
 // @public (undocumented)
 export type ReactionEvent = z.infer<typeof reactionEvent>;
@@ -20473,6 +22079,25 @@ const removeUrlFromScopeResult: z.ZodObject<{
     rewritten_keys: z.ZodNumber;
     url: z.ZodString;
 }, z.core.$strip>;
+
+// @public (undocumented)
+export type ReplyTextDeclaration = z.infer<typeof replyTextDeclaration>;
+
+// @public
+const replyTextDeclaration: z.ZodObject<{
+    code: z.ZodString;
+    default: z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>;
+    description: z.ZodString;
+    plural_token: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    required_tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+    tokens: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type ReplyTexts = z.infer<typeof replyTexts>;
+
+// @public
+const replyTexts: z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>]>>>;
 
 // @public (undocumented)
 export interface RequestOptions {
@@ -21534,6 +23159,18 @@ const sandboxProfileList: z.ZodObject<{
     }, z.core.$strip>>;
 }, z.core.$strip>;
 
+// @public (undocumented)
+export type SavedPublicationSettings = z.infer<typeof savedPublicationSettings>;
+
+// @public
+const savedPublicationSettings: z.ZodObject<{
+    domain: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    runs_as: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    sandbox_profile: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    target: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    tools: z.ZodDefault<z.ZodArray<z.ZodString>>;
+}, z.core.$strict>;
+
 // @public
 export interface SavePresetVersionBody {
     // (undocumented)
@@ -21952,6 +23589,14 @@ declare namespace schemas {
         ConversationRouteView,
         conversationRoutes,
         ConversationRoutes,
+        replyTexts,
+        ReplyTexts,
+        localizedReplyText,
+        LocalizedReplyText,
+        replyTextDeclaration,
+        ReplyTextDeclaration,
+        conversationReplyCodes,
+        ConversationReplyCodes,
         conversationRouteWritten,
         ConversationRouteWritten,
         conversationRouteDeleted,
@@ -22080,8 +23725,6 @@ declare namespace schemas {
         LineWording,
         pageCopy,
         PageCopy,
-        formPageWording,
-        FormPageWording,
         answerPageWording,
         AnswerPageWording,
         countdownWording,
@@ -22211,6 +23854,27 @@ declare namespace schemas {
         marketplaceInstallPreviewRequest,
         marketplaceUpdate,
         marketplaceUninstall,
+        mediaFormat,
+        MediaFormat,
+        mediaFormatList,
+        MediaFormatList,
+        mediaConversion,
+        MediaConversion,
+        mediaConversionList,
+        MediaConversionList,
+        mediaConversionDeclare,
+        MediaConversionDeclare,
+        mediaConversionRemoved,
+        conversionLine,
+        ConversionLine,
+        conversionPlaceLine,
+        ConversionPlaceLine,
+        conversionPlace,
+        ConversionPlace,
+        conversionPlaceList,
+        ConversionPlaceList,
+        placeConversionsBody,
+        PlaceConversionsBody,
         memberActionScope,
         MemberActionScope,
         memberPrincipalState,
@@ -22333,6 +23997,39 @@ declare namespace schemas {
         settingsProfileVersionList,
         settingsProfileVersion,
         SettingsProfileVersion,
+        publicationEntry,
+        PublicationEntry,
+        publicationListing,
+        PublicationListing,
+        publication,
+        Publication,
+        publicationVersion,
+        PublicationVersion,
+        publicationVersions,
+        publishedVersion,
+        PublishedVersion,
+        PublicationVersionBody,
+        PublicationSource,
+        publicationApp,
+        PublicationApp,
+        PublicationAppLane,
+        PublicationAppState,
+        savedPublicationSettings,
+        SavedPublicationSettings,
+        publicationDeleted,
+        publishingFacts,
+        PublishingFacts,
+        PageKind,
+        publicationCreate,
+        PublicationCreate,
+        publicationRename,
+        PublicationRename,
+        versionGoLive,
+        VersionGoLive,
+        publicationSettingsSave,
+        PublicationSettingsSave,
+        versionPublish,
+        VersionPublish,
         grantLevel,
         GrantLevel,
         roleGrants,
@@ -22946,6 +24643,14 @@ export const servedDocumentsJson: {
                         readonly title: "Connection Id";
                         readonly type: "null";
                     };
+                    readonly conversions: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly $ref: "#/$defs/ConversionLine";
+                        };
+                        readonly title: "Conversions";
+                        readonly type: "array";
+                    };
                     readonly door: {
                         readonly const: "api:conversations-messages";
                         readonly title: "Door";
@@ -23261,7 +24966,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "the caller-set opaque per-send form tag, present only when the submission carried one";
                                 readonly name: "form_tag";
                             }, {
-                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some";
+                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}";
                                 readonly name: "attachments";
                             }, {
                                 readonly gloss: "a geographic point the participant shared, present only when the inbound carried one";
@@ -23431,6 +25136,14 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly title: "Connection Id";
+                    };
+                    readonly conversions: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly $ref: "#/$defs/ConversionLine";
+                        };
+                        readonly title: "Conversions";
+                        readonly type: "array";
                     };
                     readonly door: {
                         readonly pattern: "^channel:[^:]*[^:\\s][^:]*$";
@@ -23747,7 +25460,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "the caller-set opaque per-send form tag, present only when the submission carried one";
                                 readonly name: "form_tag";
                             }, {
-                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some";
+                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}";
                                 readonly name: "attachments";
                             }, {
                                 readonly gloss: "a geographic point the participant shared, present only when the inbound carried one";
@@ -23857,14 +25570,37 @@ export const servedDocumentsJson: {
                 readonly title: "ChannelConversationRoute";
                 readonly type: "object";
             };
+            readonly ConversionLine: {
+                readonly additionalProperties: false;
+                readonly description: "One pair of formats set on a place; it names no tool.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format"];
+                readonly title: "ConversionLine";
+                readonly type: "object";
+            };
             readonly LocalizedReplyText: {
                 readonly additionalProperties: {
-                    readonly maxLength: 2000;
-                    readonly minLength: 1;
-                    readonly pattern: "\\S";
-                    readonly type: "string";
+                    readonly anyOf: readonly [{
+                        readonly maxLength: 2000;
+                        readonly minLength: 1;
+                        readonly pattern: "\\S";
+                        readonly type: "string";
+                    }, {
+                        readonly $ref: "#/$defs/PluralForms";
+                    }];
                 };
-                readonly description: "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
+                readonly description: "One reply in each language it is written in: BCP 47 tag to its text or plural forms, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
                 readonly minProperties: 1;
                 readonly title: "LocalizedReplyText";
                 readonly type: "object";
@@ -23896,139 +25632,27 @@ export const servedDocumentsJson: {
                 readonly title: "OverlapPolicy";
                 readonly type: "object";
             };
-            readonly ReplyTexts: {
-                readonly additionalProperties: false;
-                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.";
-                readonly properties: {
-                    readonly error: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code_invalid: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code_own_conversation: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_link_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_linked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_not_linked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_unlink_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_unlinked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_choice_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_could_not_receive: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_too_large: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_unreadable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_unsupported_type: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly slow_down: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
+            readonly PluralForms: {
+                readonly additionalProperties: {
+                    readonly maxLength: 2000;
+                    readonly minLength: 1;
+                    readonly pattern: "\\S";
+                    readonly type: "string";
                 };
+                readonly description: "One text in the forms its language counts in, by CLDR plural category; ``other`` is required. Frozen.\n\nA category the language uses and the forms leave out reads as ``other``.";
+                readonly propertyNames: {
+                    readonly enum: readonly ["zero", "one", "two", "few", "many", "other"];
+                };
+                readonly required: readonly ["other"];
+                readonly title: "PluralForms";
+                readonly type: "object";
+            };
+            readonly ReplyTexts: {
+                readonly additionalProperties: {
+                    readonly $ref: "#/$defs/LocalizedReplyText";
+                };
+                readonly description: "The caller's own texts for the replies of one route: a reply's code to its text per language. Frozen.\n\nThe codes are those the route's door admits, each stated by its :class:`ReplyTextDeclaration`; which they\nare, and which ``{token}`` marks a text may carry, is the route write's check. A person reads the text of\nthe conversation's language, falling back as the platform orders its languages; where the code is absent\nor holds none of them, the declaration's built-in text. An empty catalogue names nothing and is refused.";
+                readonly minProperties: 1;
                 readonly title: "ReplyTexts";
                 readonly type: "object";
             };
@@ -24138,6 +25762,14 @@ export const servedDocumentsJson: {
                         readonly default: null;
                         readonly title: "Connection Id";
                         readonly type: "null";
+                    };
+                    readonly conversions: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly $ref: "#/$defs/ConversionLine";
+                        };
+                        readonly title: "Conversions";
+                        readonly type: "array";
                     };
                     readonly door: {
                         readonly const: "api:conversations-messages";
@@ -24416,7 +26048,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "the caller-set opaque per-send form tag, present only when the submission carried one";
                                 readonly name: "form_tag";
                             }, {
-                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some";
+                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}";
                                 readonly name: "attachments";
                             }, {
                                 readonly gloss: "a geographic point the participant shared, present only when the inbound carried one";
@@ -24555,6 +26187,14 @@ export const servedDocumentsJson: {
                         }];
                         readonly default: null;
                         readonly title: "Connection Id";
+                    };
+                    readonly conversions: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly $ref: "#/$defs/ConversionLine";
+                        };
+                        readonly title: "Conversions";
+                        readonly type: "array";
                     };
                     readonly door: {
                         readonly pattern: "^channel:[^:]*[^:\\s][^:]*$";
@@ -24838,7 +26478,7 @@ export const servedDocumentsJson: {
                                 readonly gloss: "the caller-set opaque per-send form tag, present only when the submission carried one";
                                 readonly name: "form_tag";
                             }, {
-                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some";
+                                readonly gloss: "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}";
                                 readonly name: "attachments";
                             }, {
                                 readonly gloss: "a geographic point the participant shared, present only when the inbound carried one";
@@ -24922,14 +26562,37 @@ export const servedDocumentsJson: {
                 readonly title: "ChannelConversationRouteCreate";
                 readonly type: "object";
             };
+            readonly ConversionLine: {
+                readonly additionalProperties: false;
+                readonly description: "One pair of formats set on a place; it names no tool.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format"];
+                readonly title: "ConversionLine";
+                readonly type: "object";
+            };
             readonly LocalizedReplyText: {
                 readonly additionalProperties: {
-                    readonly maxLength: 2000;
-                    readonly minLength: 1;
-                    readonly pattern: "\\S";
-                    readonly type: "string";
+                    readonly anyOf: readonly [{
+                        readonly maxLength: 2000;
+                        readonly minLength: 1;
+                        readonly pattern: "\\S";
+                        readonly type: "string";
+                    }, {
+                        readonly $ref: "#/$defs/PluralForms";
+                    }];
                 };
-                readonly description: "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
+                readonly description: "One reply in each language it is written in: BCP 47 tag to its text or plural forms, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.";
                 readonly minProperties: 1;
                 readonly title: "LocalizedReplyText";
                 readonly type: "object";
@@ -24961,139 +26624,27 @@ export const servedDocumentsJson: {
                 readonly title: "OverlapPolicy";
                 readonly type: "object";
             };
-            readonly ReplyTexts: {
-                readonly additionalProperties: false;
-                readonly description: "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.";
-                readonly properties: {
-                    readonly error: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code_invalid: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_code_own_conversation: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_link_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_linked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_not_linked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_unlink_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly pairing_unlinked: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_choice_unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_could_not_receive: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_too_large: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_unreadable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly rejected_unsupported_type: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly slow_down: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
-                    readonly unavailable: {
-                        readonly anyOf: readonly [{
-                            readonly $ref: "#/$defs/LocalizedReplyText";
-                        }, {
-                            readonly type: "null";
-                        }];
-                        readonly default: null;
-                    };
+            readonly PluralForms: {
+                readonly additionalProperties: {
+                    readonly maxLength: 2000;
+                    readonly minLength: 1;
+                    readonly pattern: "\\S";
+                    readonly type: "string";
                 };
+                readonly description: "One text in the forms its language counts in, by CLDR plural category; ``other`` is required. Frozen.\n\nA category the language uses and the forms leave out reads as ``other``.";
+                readonly propertyNames: {
+                    readonly enum: readonly ["zero", "one", "two", "few", "many", "other"];
+                };
+                readonly required: readonly ["other"];
+                readonly title: "PluralForms";
+                readonly type: "object";
+            };
+            readonly ReplyTexts: {
+                readonly additionalProperties: {
+                    readonly $ref: "#/$defs/LocalizedReplyText";
+                };
+                readonly description: "The caller's own texts for the replies of one route: a reply's code to its text per language. Frozen.\n\nThe codes are those the route's door admits, each stated by its :class:`ReplyTextDeclaration`; which they\nare, and which ``{token}`` marks a text may carry, is the route write's check. A person reads the text of\nthe conversation's language, falling back as the platform orders its languages; where the code is absent\nor holds none of them, the declaration's built-in text. An empty catalogue names nothing and is refused.";
+                readonly minProperties: 1;
                 readonly title: "ReplyTexts";
                 readonly type: "object";
             };
@@ -25145,6 +26696,84 @@ export const servedDocumentsJson: {
             readonly $ref: "#/$defs/ChannelConversationRouteCreate";
         }];
         readonly title: "ConversationRouteCreateBody";
+    };
+    readonly ConversionPlace: {
+        readonly $defs: {
+            readonly ConversionPlaceLine: {
+                readonly additionalProperties: false;
+                readonly description: "A place's line as it is read.\n\n``tool`` is the default that counts for the place's owner, null where the pair has no conversion;\n``loaded`` says that this tool is registered in the deployment.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly loaded: {
+                        readonly title: "Loaded";
+                        readonly type: "boolean";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                    readonly tool: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly title: "Tool";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format", "tool", "loaded"];
+                readonly title: "ConversionPlaceLine";
+                readonly type: "object";
+            };
+        };
+        readonly additionalProperties: false;
+        readonly description: "A place that hands files on, with its lines.\n\n``owner_display_name`` is the owner's name, or their id where no name is kept. ``editable`` says that\nthe caller may set the lines. ``target`` is what the place hands its files to, null for a kind of\nplace that names none.";
+        readonly properties: {
+            readonly conversions: {
+                readonly items: {
+                    readonly $ref: "#/$defs/ConversionPlaceLine";
+                };
+                readonly title: "Conversions";
+                readonly type: "array";
+            };
+            readonly editable: {
+                readonly title: "Editable";
+                readonly type: "boolean";
+            };
+            readonly kind: {
+                readonly title: "Kind";
+                readonly type: "string";
+            };
+            readonly name: {
+                readonly title: "Name";
+                readonly type: "string";
+            };
+            readonly owner: {
+                readonly minLength: 1;
+                readonly title: "Owner";
+                readonly type: "string";
+            };
+            readonly owner_display_name: {
+                readonly title: "Owner Display Name";
+                readonly type: "string";
+            };
+            readonly target: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly title: "Target";
+            };
+        };
+        readonly required: readonly ["kind", "name", "owner", "owner_display_name", "conversions", "editable", "target"];
+        readonly title: "ConversionPlace";
+        readonly type: "object";
     };
     readonly FormReactionEvent: {
         readonly $defs: {
@@ -26478,8 +28107,184 @@ export const servedDocumentsJson: {
         readonly title: "HookSubject";
         readonly type: "object";
     };
+    readonly MediaConversion: {
+        readonly additionalProperties: false;
+        readonly description: "A conversion as it is read.\n\n``loaded`` says that its tool is registered in the deployment, ``in_reach`` that the tool is in\nthe caller's reach.";
+        readonly properties: {
+            readonly declared_at: {
+                readonly format: "date-time";
+                readonly title: "Declared At";
+                readonly type: "string";
+            };
+            readonly declared_by: {
+                readonly title: "Declared By";
+                readonly type: "string";
+            };
+            readonly file_argument: {
+                readonly title: "File Argument";
+                readonly type: "string";
+            };
+            readonly from_format: {
+                readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                readonly title: "From Format";
+                readonly type: "string";
+            };
+            readonly in_reach: {
+                readonly title: "In Reach";
+                readonly type: "boolean";
+            };
+            readonly is_default: {
+                readonly title: "Is Default";
+                readonly type: "boolean";
+            };
+            readonly loaded: {
+                readonly title: "Loaded";
+                readonly type: "boolean";
+            };
+            readonly owner: {
+                readonly anyOf: readonly [{
+                    readonly minLength: 1;
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly title: "Owner";
+            };
+            readonly to_format: {
+                readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                readonly title: "To Format";
+                readonly type: "string";
+            };
+            readonly tool: {
+                readonly title: "Tool";
+                readonly type: "string";
+            };
+        };
+        readonly required: readonly ["from_format", "to_format", "owner", "tool", "file_argument", "is_default", "declared_by", "declared_at", "loaded", "in_reach"];
+        readonly title: "MediaConversion";
+        readonly type: "object";
+    };
+    readonly MediaConversionDeclare: {
+        readonly additionalProperties: false;
+        readonly description: "A conversion as a person declares it, its two formats as they wrote them.\n\n``file_argument`` names the tool's argument that takes the file, null where the tool has one that\ncan. ``make_default`` makes the tool the pair's default where the list has another already.";
+        readonly properties: {
+            readonly file_argument: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "File Argument";
+            };
+            readonly from_format: {
+                readonly title: "From Format";
+                readonly type: "string";
+            };
+            readonly make_default: {
+                readonly default: false;
+                readonly title: "Make Default";
+                readonly type: "boolean";
+            };
+            readonly to_format: {
+                readonly title: "To Format";
+                readonly type: "string";
+            };
+            readonly tool: {
+                readonly title: "Tool";
+                readonly type: "string";
+            };
+        };
+        readonly required: readonly ["from_format", "to_format", "tool"];
+        readonly title: "MediaConversionDeclare";
+        readonly type: "object";
+    };
+    readonly MediaFormat: {
+        readonly $defs: {
+            readonly MediaKind: {
+                readonly description: "How a media item renders: an inline image, a file bubble, or a labelled link.";
+                readonly enum: readonly ["image", "link", "document", "video", "audio"];
+                readonly title: "MediaKind";
+                readonly type: "string";
+            };
+        };
+        readonly additionalProperties: false;
+        readonly description: "One format a person may choose, with its label and the kind of media it is.";
+        readonly properties: {
+            readonly format: {
+                readonly title: "Format";
+                readonly type: "string";
+            };
+            readonly kind: {
+                readonly $ref: "#/$defs/MediaKind";
+            };
+            readonly label: {
+                readonly title: "Label";
+                readonly type: "string";
+            };
+        };
+        readonly required: readonly ["format", "label", "kind"];
+        readonly title: "MediaFormat";
+        readonly type: "object";
+    };
+    readonly PlaceConversions: {
+        readonly $defs: {
+            readonly ConversionLine: {
+                readonly additionalProperties: false;
+                readonly description: "One pair of formats set on a place; it names no tool.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format"];
+                readonly title: "ConversionLine";
+                readonly type: "object";
+            };
+        };
+        readonly additionalProperties: false;
+        readonly description: "The lines a save sets on a place, all of them; an empty list takes the place's lines away.";
+        readonly properties: {
+            readonly conversions: {
+                readonly items: {
+                    readonly $ref: "#/$defs/ConversionLine";
+                };
+                readonly title: "Conversions";
+                readonly type: "array";
+            };
+        };
+        readonly required: readonly ["conversions"];
+        readonly title: "PlaceConversionsBody";
+        readonly type: "object";
+    };
     readonly PresetBody: {
         readonly $defs: {
+            readonly ConversionLine: {
+                readonly additionalProperties: false;
+                readonly description: "One pair of formats set on a place; it names no tool.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format"];
+                readonly title: "ConversionLine";
+                readonly type: "object";
+            };
             readonly StateAttach: {
                 readonly additionalProperties: false;
                 readonly description: "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.";
@@ -26768,11 +28573,19 @@ export const servedDocumentsJson: {
                 };
             };
         };
-        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
+        readonly description: "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed`` and\nthe outcomes of the preset's ``conversions`` as ``$converted``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\n``conversions`` are the pairs of formats the caller's files are converted by; an empty\nlist converts nothing.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back, and dropping\n``conversions`` would leave the caller's files unconverted.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
         readonly properties: {
             readonly base_tool: {
                 readonly title: "Base Tool";
                 readonly type: "string";
+            };
+            readonly conversions: {
+                readonly default: readonly [];
+                readonly items: {
+                    readonly $ref: "#/$defs/ConversionLine";
+                };
+                readonly title: "Conversions";
+                readonly type: "array";
             };
             readonly description: {
                 readonly title: "Description";
@@ -26825,6 +28638,18 @@ export const servedDocumentsJson: {
                         readonly name: "fixed";
                         readonly sample: {
                             readonly limit: 10;
+                        };
+                    }, {
+                        readonly blurb: "what the preset's conversions made of the caller's files, keyed by each file's media id or served reference as the caller wrote it; a file whose format no conversion names has no key";
+                        readonly name: "converted";
+                        readonly sample: {
+                            readonly "<media id>": {
+                                readonly error: null;
+                                readonly format: "text/plain";
+                                readonly text: "<the whole text>";
+                                readonly tool: "document_link_to_text";
+                                readonly url: "<the result's served reference>";
+                            };
                         };
                     }];
                 };
@@ -26891,6 +28716,25 @@ export const servedDocumentsJson: {
     };
     readonly PresetSeed: {
         readonly $defs: {
+            readonly ConversionLine: {
+                readonly additionalProperties: false;
+                readonly description: "One pair of formats set on a place; it names no tool.";
+                readonly properties: {
+                    readonly from_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "From Format";
+                        readonly type: "string";
+                    };
+                    readonly to_format: {
+                        readonly pattern: "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$";
+                        readonly title: "To Format";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["from_format", "to_format"];
+                readonly title: "ConversionLine";
+                readonly type: "object";
+            };
             readonly PresetSeedToolMeta: {
                 readonly description: "The optional display metadata a :class:`PresetSeed` seeds onto its preset's tool_meta.\n\nEach field is applied only where the preset's tool_meta leaves it absent — a seed never overwrites\nan operator-set display value.\n\n``display_name`` is the human tool title; ``tags`` label it in listings;\n``folder_path`` is a ``/``-style path the applier resolves into the tool_meta\nfolder tree (creating missing segments), never a raw stored string.";
                 readonly properties: {
@@ -27216,11 +29060,19 @@ export const servedDocumentsJson: {
                 };
             };
         };
-        readonly description: "A declared default preset a plugin ships for import-time seeding.\n\nA seed names the preset (``name``), its human ``description``, the\n``base_tool`` it binds, and the ``fixed_kwargs`` baked in — the same body a\n:class:`PresetBody` carries — plus the optional author ``input_schema`` /\n``output_schema``, ``input_map`` / ``output_map`` and optional ``tool_meta`` display seed. The applier creates\nor upgrades the preset from this shape; the contract holds only the SHAPE,\nnever the applier logic.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
+        readonly description: "A declared default preset a plugin ships for import-time seeding.\n\nA seed names the preset (``name``), its human ``description``, the\n``base_tool`` it binds, and the ``fixed_kwargs`` baked in — the same body a\n:class:`PresetBody` carries — plus the optional author ``input_schema`` /\n``output_schema``, ``input_map`` / ``output_map``, the ``conversions`` of the caller's files and\noptional ``tool_meta`` display seed. The applier creates the preset from this\nshape where it is absent; the contract holds only the SHAPE, never the applier logic.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.";
         readonly properties: {
             readonly base_tool: {
                 readonly title: "Base Tool";
                 readonly type: "string";
+            };
+            readonly conversions: {
+                readonly default: readonly [];
+                readonly items: {
+                    readonly $ref: "#/$defs/ConversionLine";
+                };
+                readonly title: "Conversions";
+                readonly type: "array";
             };
             readonly description: {
                 readonly title: "Description";
@@ -27257,6 +29109,18 @@ export const servedDocumentsJson: {
                         readonly name: "fixed";
                         readonly sample: {
                             readonly limit: 10;
+                        };
+                    }, {
+                        readonly blurb: "what the preset's conversions made of the caller's files, keyed by each file's media id or served reference as the caller wrote it; a file whose format no conversion names has no key";
+                        readonly name: "converted";
+                        readonly sample: {
+                            readonly "<media id>": {
+                                readonly error: null;
+                                readonly format: "text/plain";
+                                readonly text: "<the whole text>";
+                                readonly tool: "document_link_to_text";
+                                readonly url: "<the result's served reference>";
+                            };
                         };
                     }];
                 };
@@ -27338,6 +29202,289 @@ export const servedDocumentsJson: {
         readonly description: "The rollback snapshot's name.";
         readonly title: "PreviousProfileName";
         readonly type: "string";
+    };
+    readonly PublicationSettings: {
+        readonly additionalProperties: false;
+        readonly description: "What a person changes of a publication without publishing.\n\n``tools`` are the names a published page may call. ``sandbox_profile``, an app's alone, absent is the\ndeployment's default profile; ``target`` is a page kind's alone; ``domain`` is the custom domain.";
+        readonly properties: {
+            readonly domain: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Domain";
+            };
+            readonly sandbox_profile: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Sandbox Profile";
+            };
+            readonly target: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Target";
+            };
+            readonly tools: {
+                readonly default: readonly [];
+                readonly items: {
+                    readonly type: "string";
+                };
+                readonly title: "Tools";
+                readonly type: "array";
+            };
+        };
+        readonly title: "PublicationSettings";
+        readonly type: "object";
+    };
+    readonly PublicationVersionBody: {
+        readonly $defs: {
+            readonly PreparedEnvironment: {
+                readonly additionalProperties: false;
+                readonly description: "An environment a provider prepares once and caches: an image, or a base image and its packages.\n\n``cache_key`` is the platform's digest of the definition, never the caller's and never written with it: a\nchanged definition is a new key.";
+                readonly properties: {
+                    readonly base_image: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                        readonly title: "Base Image";
+                    };
+                    readonly home_path: {
+                        readonly title: "Home Path";
+                        readonly type: "string";
+                    };
+                    readonly image: {
+                        readonly anyOf: readonly [{
+                            readonly type: "string";
+                        }, {
+                            readonly type: "null";
+                        }];
+                        readonly default: null;
+                        readonly title: "Image";
+                    };
+                    readonly packages: {
+                        readonly $ref: "#/$defs/PreparedEnvironmentPackages";
+                    };
+                };
+                readonly required: readonly ["home_path"];
+                readonly title: "PreparedEnvironment";
+                readonly type: "object";
+            };
+            readonly PreparedEnvironmentPackages: {
+                readonly additionalProperties: false;
+                readonly description: "The packages a prepared environment installs on its base image, per package manager.";
+                readonly properties: {
+                    readonly apt: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly type: "string";
+                        };
+                        readonly title: "Apt";
+                        readonly type: "array";
+                    };
+                    readonly npm: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly type: "string";
+                        };
+                        readonly title: "Npm";
+                        readonly type: "array";
+                    };
+                    readonly pip: {
+                        readonly default: readonly [];
+                        readonly items: {
+                            readonly type: "string";
+                        };
+                        readonly title: "Pip";
+                        readonly type: "array";
+                    };
+                };
+                readonly title: "PreparedEnvironmentPackages";
+                readonly type: "object";
+            };
+            readonly PublishedFiles: {
+                readonly additionalProperties: false;
+                readonly description: "The measure of what a publish took: how many files, and their sizes in bytes summed.";
+                readonly properties: {
+                    readonly bytes: {
+                        readonly minimum: 0;
+                        readonly title: "Bytes";
+                        readonly type: "integer";
+                    };
+                    readonly count: {
+                        readonly minimum: 0;
+                        readonly title: "Count";
+                        readonly type: "integer";
+                    };
+                };
+                readonly required: readonly ["count", "bytes"];
+                readonly title: "PublishedFiles";
+                readonly type: "object";
+            };
+            readonly SessionSource: {
+                readonly additionalProperties: false;
+                readonly description: "Content copied from ``path``, a folder or a file of a session's workspace, and the agent that session ran.";
+                readonly properties: {
+                    readonly agent: {
+                        readonly title: "Agent";
+                        readonly type: "string";
+                    };
+                    readonly agent_version: {
+                        readonly minimum: 1;
+                        readonly title: "Agent Version";
+                        readonly type: "integer";
+                    };
+                    readonly kind: {
+                        readonly const: "session";
+                        readonly default: "session";
+                        readonly title: "Kind";
+                        readonly type: "string";
+                    };
+                    readonly path: {
+                        readonly title: "Path";
+                        readonly type: "string";
+                    };
+                    readonly session: {
+                        readonly title: "Session";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["session", "agent", "agent_version", "path"];
+                readonly title: "SessionSource";
+                readonly type: "object";
+            };
+            readonly StoredSource: {
+                readonly additionalProperties: false;
+                readonly description: "Content copied from storage: ``stored`` is a stored file's id, or a folder of them.";
+                readonly properties: {
+                    readonly kind: {
+                        readonly const: "stored";
+                        readonly default: "stored";
+                        readonly title: "Kind";
+                        readonly type: "string";
+                    };
+                    readonly stored: {
+                        readonly title: "Stored";
+                        readonly type: "string";
+                    };
+                };
+                readonly required: readonly ["stored"];
+                readonly title: "StoredSource";
+                readonly type: "object";
+            };
+            readonly UploadSource: {
+                readonly additionalProperties: false;
+                readonly description: "Content sent in the publish request itself.";
+                readonly properties: {
+                    readonly kind: {
+                        readonly const: "upload";
+                        readonly default: "upload";
+                        readonly title: "Kind";
+                        readonly type: "string";
+                    };
+                };
+                readonly title: "UploadSource";
+                readonly type: "object";
+            };
+        };
+        readonly additionalProperties: false;
+        readonly description: "The record of one publish.\n\n``kind`` is ``files``, ``app`` or a page kind's name, and ``store`` the key of the place of the\npublication's bytes; both are the same in every version. ``preview``, the version's own token,\n``files`` and ``source`` are absent on a version with no content. ``environment``, ``start`` and\n``port`` are an app version's alone.";
+        readonly properties: {
+            readonly environment: {
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/PreparedEnvironment";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+            };
+            readonly files: {
+                readonly anyOf: readonly [{
+                    readonly $ref: "#/$defs/PublishedFiles";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+            };
+            readonly kind: {
+                readonly minLength: 1;
+                readonly title: "Kind";
+                readonly type: "string";
+            };
+            readonly port: {
+                readonly anyOf: readonly [{
+                    readonly maximum: 65535;
+                    readonly minimum: 1;
+                    readonly type: "integer";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Port";
+            };
+            readonly preview: {
+                readonly anyOf: readonly [{
+                    readonly pattern: "^[a-z0-9]{8}$";
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Preview";
+            };
+            readonly source: {
+                readonly anyOf: readonly [{
+                    readonly discriminator: {
+                        readonly mapping: {
+                            readonly session: "#/$defs/SessionSource";
+                            readonly stored: "#/$defs/StoredSource";
+                            readonly upload: "#/$defs/UploadSource";
+                        };
+                        readonly propertyName: "kind";
+                    };
+                    readonly oneOf: readonly [{
+                        readonly $ref: "#/$defs/SessionSource";
+                    }, {
+                        readonly $ref: "#/$defs/StoredSource";
+                    }, {
+                        readonly $ref: "#/$defs/UploadSource";
+                    }];
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Source";
+            };
+            readonly start: {
+                readonly anyOf: readonly [{
+                    readonly type: "string";
+                }, {
+                    readonly type: "null";
+                }];
+                readonly default: null;
+                readonly title: "Start";
+            };
+            readonly store: {
+                readonly minLength: 1;
+                readonly title: "Store";
+                readonly type: "string";
+            };
+        };
+        readonly required: readonly ["kind", "store"];
+        readonly title: "PublicationVersionBody";
+        readonly type: "object";
     };
     readonly RoleDefinition: {
         readonly $defs: {
@@ -30324,8 +32471,8 @@ const session: z.ZodObject<{
     compute: z.ZodEnum<{
         running: "running";
         none: "none";
-        creating: "creating";
         asleep: "asleep";
+        creating: "creating";
     }>;
     compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         sleep: "sleep";
@@ -30385,9 +32532,9 @@ const session: z.ZodObject<{
     started_builds: z.ZodArray<z.ZodNumber>;
     state: z.ZodEnum<{
         running: "running";
-        failed: "failed";
         closed: "closed";
         expired: "expired";
+        failed: "failed";
         opening: "opening";
         idle: "idle";
         waiting: "waiting";
@@ -30416,8 +32563,8 @@ export type SessionCompute = z.infer<typeof sessionCompute>;
 const sessionCompute: z.ZodEnum<{
     running: "running";
     none: "none";
-    creating: "creating";
     asleep: "asleep";
+    creating: "creating";
 }>;
 
 // @public (undocumented)
@@ -30432,8 +32579,8 @@ const sessionDetail: z.ZodObject<{
     compute: z.ZodEnum<{
         running: "running";
         none: "none";
-        creating: "creating";
         asleep: "asleep";
+        creating: "creating";
     }>;
     compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
         sleep: "sleep";
@@ -30493,9 +32640,9 @@ const sessionDetail: z.ZodObject<{
     started_builds: z.ZodArray<z.ZodNumber>;
     state: z.ZodEnum<{
         running: "running";
-        failed: "failed";
         closed: "closed";
         expired: "expired";
+        failed: "failed";
         opening: "opening";
         idle: "idle";
         waiting: "waiting";
@@ -30539,17 +32686,18 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodString;
         state: z.ZodEnum<{
             running: "running";
-            failed: "failed";
             closed: "closed";
             expired: "expired";
+            failed: "failed";
             opening: "opening";
             idle: "idle";
             waiting: "waiting";
             closing: "closing";
         }>;
+        sandbox_profile: z.ZodString;
+        agent_version: z.ZodNumber;
         key: z.ZodNullable<z.ZodString>;
         keep_running: z.ZodBoolean;
-        sandbox_profile: z.ZodString;
         expires_at: z.ZodString;
         origin: z.ZodNullable<z.ZodObject<{
             key: z.ZodString;
@@ -30571,7 +32719,6 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
             internal: "internal";
             egress: "egress";
         }>;
-        agent_version: z.ZodNumber;
         built_version: z.ZodNullable<z.ZodNumber>;
         closed_at: z.ZodNullable<z.ZodString>;
         expiry_cause: z.ZodEnum<{
@@ -30782,9 +32929,9 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
         }, z.core.$strip>>;
         cause: z.ZodEnum<{
             superseded: "superseded";
-            failed: "failed";
             closed: "closed";
             expired: "expired";
+            failed: "failed";
             "key revoked": "key revoked";
             "engine gone": "engine gone";
             "no input": "no input";
@@ -30995,9 +33142,9 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
     data: z.ZodObject<{
         ask_id: z.ZodString;
         cause: z.ZodEnum<{
-            failed: "failed";
             closed: "closed";
             expired: "expired";
+            failed: "failed";
             cancelled: "cancelled";
             "engine gone": "engine gone";
             stopped: "stopped";
@@ -31042,9 +33189,9 @@ export const sessionEvent: z.ZodDiscriminatedUnion<[z.ZodObject<{
     data: z.ZodObject<{
         work_id: z.ZodString;
         cause: z.ZodEnum<{
-            failed: "failed";
             closed: "closed";
             expired: "expired";
+            failed: "failed";
             "engine gone": "engine gone";
         }>;
     }, z.core.$strip>;
@@ -31116,8 +33263,8 @@ const sessionListing: z.ZodObject<{
         compute: z.ZodEnum<{
             running: "running";
             none: "none";
-            creating: "creating";
             asleep: "asleep";
+            creating: "creating";
         }>;
         compute_cause: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
             sleep: "sleep";
@@ -31177,9 +33324,9 @@ const sessionListing: z.ZodObject<{
         started_builds: z.ZodArray<z.ZodNumber>;
         state: z.ZodEnum<{
             running: "running";
-            failed: "failed";
             closed: "closed";
             expired: "expired";
+            failed: "failed";
             opening: "opening";
             idle: "idle";
             waiting: "waiting";
@@ -31227,9 +33374,9 @@ export type SessionState = z.infer<typeof sessionState>;
 // @public
 const sessionState: z.ZodEnum<{
     running: "running";
-    failed: "failed";
     closed: "closed";
     expired: "expired";
+    failed: "failed";
     opening: "opening";
     idle: "idle";
     waiting: "waiting";
@@ -31396,8 +33543,8 @@ const settingsSchema: z.ZodObject<{
             type: z.ZodString;
             value: z.ZodUnknown;
             value_source: z.ZodNullable<z.ZodEnum<{
-                deployment: "deployment";
                 stored: "stored";
+                deployment: "deployment";
                 default_namespace: "default_namespace";
                 field_default: "field_default";
             }>>;
@@ -32768,7 +34915,6 @@ const statusWording: z.ZodObject<{
     expired: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     closed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     sent: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    unavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     countdown: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         seconds_left: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         one_second_left: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -34130,8 +36276,8 @@ export type VendorAppDiscovery = z.infer<typeof vendorAppDiscovery>;
 const vendorAppDiscovery: z.ZodObject<{
     authorization_servers: z.ZodArray<z.ZodString>;
     automatic_client: z.ZodEnum<{
-        none: "none";
         document: "document";
+        none: "none";
         dynamic: "dynamic";
     }>;
     client_set: z.ZodBoolean;
@@ -34149,6 +36295,42 @@ const vendorAppRequest: z.ZodObject<{
         client_secret_basic: "client_secret_basic";
     }>>>;
 }, z.core.$strict>;
+
+// @public (undocumented)
+export type VersionGoLive = z.input<typeof versionGoLive>;
+
+// @public (undocumented)
+const versionGoLive: z.ZodObject<{
+    version: z.ZodNumber;
+}, z.core.$strict>;
+
+// @public (undocumented)
+export type VersionPublish = z.input<typeof versionPublish>;
+
+// @public
+const versionPublish: z.ZodObject<{
+    kind: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    live: z.ZodDefault<z.ZodBoolean>;
+    path: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    port: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    session: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    start: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    stored: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}, z.core.$strict>;
+
+// @public
+export interface VersionUploadBody extends Pick<VersionPublish, 'live' | 'kind' | 'start' | 'port'> {
+    // (undocumented)
+    readonly files: readonly VersionUploadFile[];
+}
+
+// @public
+export interface VersionUploadFile {
+    // (undocumented)
+    readonly content: Blob;
+    // (undocumented)
+    readonly path: string;
+}
 
 // @public (undocumented)
 export type VisitOutcome = z.infer<typeof visitOutcome>;
@@ -34216,8 +36398,6 @@ const wording: z.ZodObject<{
         back: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         submit: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         review_empty: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        error_line: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        update_failed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         step_progress: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         fields: z.ZodOptional<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodObject<{
             choice_label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -34243,8 +36423,6 @@ const wording: z.ZodObject<{
         decline: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         submit: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         reply_hint: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        rejected: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        rejected_final: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     }, z.core.$strip>>>;
     lines: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         answer_link: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -34269,12 +36447,6 @@ const wording: z.ZodObject<{
             heading: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             text: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$strip>>>;
-        form: z.ZodOptional<z.ZodNullable<z.ZodObject<{
-            failed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            network_error: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            choose_one: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-            date_unavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        }, z.core.$strip>>>;
     }, z.core.$strip>>>;
     status: z.ZodOptional<z.ZodNullable<z.ZodObject<{
         sending: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -34282,7 +36454,6 @@ const wording: z.ZodObject<{
         expired: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         closed: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         sent: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-        unavailable: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         countdown: z.ZodOptional<z.ZodNullable<z.ZodObject<{
             seconds_left: z.ZodOptional<z.ZodNullable<z.ZodString>>;
             one_second_left: z.ZodOptional<z.ZodNullable<z.ZodString>>;

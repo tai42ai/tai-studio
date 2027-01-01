@@ -60,7 +60,7 @@ describe.each([
       await answer.promise;
     });
     await gone();
-    expect(view.navigate.mock.calls).toEqual([['sessions', { session: 'ses-9' }]]);
+    expect(view.navigate.mock.calls).toEqual([['agents', { tab: 'sessions', session: 'ses-9' }]]);
   });
 
   it('keeps the dialog with the refusal of a fork past its window', async () => {

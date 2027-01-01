@@ -3,7 +3,7 @@
  * each route's `validateSearch` (from `route-search`) lands its parsed shape on the
  * match, and a malformed hand-edited URL is tolerated rather than thrown. The deep
  * links that name one row (a preset version, a hook, a schedule, a config) parse here too,
- * a session's own address lands on its detail, and `/authorize` is matched signed out.
+ * a session's own address lands on its page, and `/authorize` is matched signed out.
  */
 import type { RouteSearch } from '@tai42/studio-sdk';
 import { createMemoryHistory } from '@tanstack/react-router';
@@ -161,6 +161,14 @@ describe('deep-link search parsing', () => {
     expect(await loadSearch('/hooks')).toEqual({ hook: undefined });
   });
 
+  it('parses the publication opened and the publishing tab', async () => {
+    expect(await loadSearch('/publishing?publication=notes&q=no')).toEqual({
+      publication: 'notes',
+      q: 'no',
+    });
+    expect(await loadSearch('/publishing?tab=domain')).toEqual({ tab: 'domain' });
+  });
+
   it('parses the named conversation config', async () => {
     expect(await loadSearch('/conversations?config=agent%3Aassistant')).toMatchObject({
       config: 'agent:assistant',
@@ -189,7 +197,7 @@ function routerAt(url: string, initiallySignedIn: boolean) {
 }
 
 describe("a session's own address", () => {
-  it('is replaced in history by the detail, once and with no read', async () => {
+  it("is replaced in history by the session's page, once and with no read", async () => {
     const { router } = routerAt('/sessions/ses-1', true);
     const replace = vi.spyOn(router.history, 'replace');
     const fetched = vi.spyOn(globalThis, 'fetch');
@@ -197,13 +205,13 @@ describe("a session's own address", () => {
     expect(replace).toHaveBeenCalledTimes(1);
     expect(fetched).not.toHaveBeenCalled();
     fetched.mockRestore();
-    expect(router.state.location.pathname).toBe('/sessions');
-    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.state.location.pathname).toBe('/agents');
+    expect(router.state.matches.at(-1)?.search).toEqual({ tab: 'sessions', session: 'ses-1' });
     expect(router.history.length).toBe(1);
     expect(router.history.canGoBack()).toBe(false);
   });
 
-  it('sends a signed-out person to sign in and back to the detail', async () => {
+  it('sends a signed-out person to sign in and back to the session', async () => {
     const { router, auth } = routerAt('/sessions/ses-1', false);
     await router.load();
     expect(router.state.location.pathname).toBe('/login');
@@ -211,8 +219,8 @@ describe("a session's own address", () => {
 
     auth.signedIn = true;
     await router.navigate({ href: '/sessions/ses-1', replace: true });
-    expect(router.state.location.pathname).toBe('/sessions');
-    expect(router.state.matches.at(-1)?.search).toEqual({ session: 'ses-1' });
+    expect(router.state.location.pathname).toBe('/agents');
+    expect(router.state.matches.at(-1)?.search).toEqual({ tab: 'sessions', session: 'ses-1' });
     expect(router.history.length).toBe(1);
   });
 });

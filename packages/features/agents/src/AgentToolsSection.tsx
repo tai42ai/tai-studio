@@ -12,6 +12,7 @@ import {
   CloseIcon,
   Field,
   isInputMethodKey,
+  MultiToolPicker,
   RetryField,
   TextInput,
   toolsListKey,
@@ -22,7 +23,6 @@ import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { EditorSection } from './EditorSection';
-import { MultiToolPicker } from './MultiToolPicker';
 
 export const DEFAULT_TOOLS_LINE = "Deployment default; change it to pin this agent's tools";
 

@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 
 function renderDialog(
-  search: RouteSearch<'sessions'> = {},
+  search: RouteSearch<'agents'> = {},
   seed?: Parameters<typeof renderWithProviders>[1]['seed'],
 ) {
   const onClose = vi.fn();
@@ -387,7 +387,11 @@ describe('an agent that leaves the listing', () => {
 
 describe('the open', () => {
   it('leaves the address without `open`, then moves to the session', async () => {
-    const { user, navigate, onClose, onFailed } = renderDialog({ open: 'writer', state: 'idle' });
+    const { user, navigate, onClose, onFailed } = renderDialog({
+      tab: 'sessions',
+      open: 'writer',
+      state: 'idle',
+    });
     await versionControl();
     await user.click(openButton());
     await waitFor(() => {
@@ -395,8 +399,8 @@ describe('the open', () => {
     });
     expect(api.openSession).toHaveBeenCalledWith({ agent: 'writer', agent_version: 3 });
     expect(navigate.mock.calls).toEqual([
-      ['sessions', { state: 'idle' }, { replace: true }],
-      ['sessions', { session: 'ses-9' }],
+      ['agents', { tab: 'sessions', state: 'idle' }, { replace: true }],
+      ['agents', { tab: 'sessions', session: 'ses-9' }],
     ]);
     expect(onFailed).not.toHaveBeenCalled();
   });
@@ -465,11 +469,17 @@ describe('the open', () => {
 
 describe('the close', () => {
   it('on Escape takes `open` out of the address and keeps the filters', async () => {
-    const { user, navigate, onClose } = renderDialog({ open: 'writer', agent: 'reader' });
+    const { user, navigate, onClose } = renderDialog({
+      tab: 'sessions',
+      open: 'writer',
+      agent: 'reader',
+    });
     await versionControl();
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(navigate.mock.calls).toEqual([['sessions', { agent: 'reader' }, { replace: true }]]);
+    expect(navigate.mock.calls).toEqual([
+      ['agents', { tab: 'sessions', agent: 'reader' }, { replace: true }],
+    ]);
   });
 
   it('leaves the address also where its host throws on being told', async () => {
@@ -480,12 +490,12 @@ describe('the close', () => {
     onTestFinished(() => {
       globalThis.removeEventListener('error', thrown);
     });
-    const { user, navigate, onClose } = renderDialog({ open: 'writer' });
+    const { user, navigate, onClose } = renderDialog({ tab: 'sessions', open: 'writer' });
     onClose.mockImplementation(() => {
       throw new Error('host broke');
     });
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(navigate.mock.calls).toEqual([['sessions', {}, { replace: true }]]);
+    expect(navigate.mock.calls).toEqual([['agents', { tab: 'sessions' }, { replace: true }]]);
     expect(thrown.mock.calls[0]?.[0].message).toContain('host broke');
   });
 

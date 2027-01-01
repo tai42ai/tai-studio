@@ -17,6 +17,7 @@ import type {
   AgentTemplate,
   AgentTemplateBody,
   AgentTemplateTools,
+  ConversionLine,
   RetryLevel,
 } from '@tai42/api-client';
 
@@ -95,6 +96,8 @@ export interface AgentDraft {
   readonly retentionSeconds: string;
   readonly kindFolders: readonly DraftStoredFolder[];
   readonly kindSettings: Readonly<Record<string, unknown>>;
+  /** The template's conversion lines, which the form does not show; `undefined` for a new agent. */
+  readonly conversions: readonly ConversionLine[] | undefined;
 }
 
 const NO_PACKAGES: AgentPackages = { apt: [], pip: [], npm: [] };
@@ -116,6 +119,7 @@ export function newAgentDraft(defaults: AgentDefaults): AgentDraft {
     retentionSeconds: '',
     kindFolders: [],
     kindSettings: {},
+    conversions: undefined,
   };
 }
 
@@ -140,6 +144,7 @@ export function templateDraft(template: AgentTemplate, defaults: AgentDefaults):
     retentionSeconds: template.retention_seconds === null ? '' : String(template.retention_seconds),
     kindFolders: template.kind_folders.map(draftKindFolder),
     kindSettings: template.kind_settings,
+    conversions: template.conversions,
   };
 }
 
@@ -191,6 +196,8 @@ export function agentBody(draft: AgentDraft, context: BodyContext): AgentTemplat
     keep_running: draft.keepRunning,
     retention_seconds: draft.retentionSeconds === '' ? null : Number(draft.retentionSeconds),
     kind_settings: { ...draft.kindSettings },
+    // A save replaces the whole version, so the lines go back as held.
+    ...(draft.conversions !== undefined ? { conversions: [...draft.conversions] } : {}),
   };
 }
 

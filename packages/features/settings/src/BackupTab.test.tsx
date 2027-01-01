@@ -56,6 +56,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A caller who may read the sections, and neither export nor import. */
+const SECTIONS_ONLY = scopedProjection({
+  routes: [{ path: '/api/backup/sections', methods: ['GET'] }],
+});
+
 /** The tab under the page's import. */
 function BackupTabOnPage({ readOnly }: { readonly readOnly: boolean }): ReactNode {
   return <BackupTab readOnly={readOnly} backupImport={useBackupImport()} />;
@@ -534,6 +539,30 @@ describe('BackupTab', () => {
     expect(within(roll).queryByText(/did not converge/)).toBeNull();
   });
 
+  it.each([
+    ['a caller who may export', fullProjection(), false],
+    ['a caller who may export, on a read-only deployment', fullProjection(), true],
+    ['a caller who may not', SECTIONS_ONLY, false],
+    ['a caller who may not, on a read-only deployment', SECTIONS_ONLY, true],
+  ])(
+    'says in the Export card that published files are apart, to %s',
+    async (_who, projection, readOnly) => {
+      renderWithProviders(<BackupTabOnPage readOnly={readOnly} />, {
+        client: baseStub(),
+        projection,
+      });
+
+      const heading = await screen.findByRole('heading', { name: 'Export' });
+      const notes = screen
+        .getAllByRole('note')
+        .filter((note) => note.parentElement === heading.parentElement);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]).toHaveTextContent(
+        /^Published files are not in this document\. Export and import them with tai backup export-files and tai backup import-files\.$/,
+      );
+    },
+  );
+
   it('fronts the import surface with a danger-zone note and a danger restore button', async () => {
     const user = userEvent.setup();
     renderWithProviders(<BackupTabOnPage readOnly={false} />, {
@@ -584,10 +613,6 @@ describe('BackupTab', () => {
   });
 
   describe('the admin-only export and import doors', () => {
-    const SECTIONS_ONLY = scopedProjection({
-      routes: [{ path: '/api/backup/sections', methods: ['GET'] }],
-    });
-
     it('lists the sections and names both admin actions to a caller without them', async () => {
       renderWithProviders(<BackupTabOnPage readOnly />, {
         client: baseStub(),

@@ -19,26 +19,6 @@ import {
 } from './route-schema';
 import { makeRoute } from './test-utils';
 
-/** A catalogue with every member the form authors unset. */
-const NO_REPLY_TEXTS = {
-  error: null,
-  unavailable: null,
-  slow_down: null,
-  pairing_code: null,
-  pairing_code_invalid: null,
-  pairing_code_own_conversation: null,
-  pairing_linked: null,
-  pairing_unlinked: null,
-  pairing_not_linked: null,
-  pairing_link_unavailable: null,
-  pairing_unlink_unavailable: null,
-  rejected_unsupported_type: null,
-  rejected_too_large: null,
-  rejected_could_not_receive: null,
-  rejected_unreadable: null,
-  rejected_choice_unavailable: null,
-};
-
 const DOOR_EXPR_FIELDS = [
   'start_expr',
   'reply_expr',
@@ -161,7 +141,6 @@ describe('routeToFormValue', () => {
         initial_mode: 'manual',
         turns_per_hour_override: 30,
         reply_texts: {
-          ...NO_REPLY_TEXTS,
           error: { en: 'sorry', de: 'Entschuldigung' },
           slow_down: { en: 'One moment.' },
         },
@@ -172,6 +151,7 @@ describe('routeToFormValue', () => {
       runs_as: 'svc-chat',
       initial_mode: 'manual',
       overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
+      conversions: [],
       turns_per_hour_override: 30,
       reply_texts: {
         error: { en: 'sorry', de: 'Entschuldigung' },
@@ -514,49 +494,6 @@ describe('reply texts', () => {
     delivery: { door: 'api', callback_url },
   });
 
-  it('groups one optional map per member the form authors, its texts under the document bounds', () => {
-    const group = routeFormSchema().properties?.reply_texts;
-    expect(group).toMatchObject({ type: 'object', title: 'Reply texts' });
-    expect(group?.required).toBeUndefined();
-    expect(Object.keys(group?.properties ?? {}).sort()).toEqual(Object.keys(NO_REPLY_TEXTS).sort());
-    for (const field of Object.values(group?.properties ?? {})) {
-      expect(field).toMatchObject({
-        type: 'object',
-        propertyNames: { examples: ['de'] },
-        additionalProperties: {
-          type: 'string',
-          minLength: 1,
-          maxLength: 2000,
-          pattern: '\\S',
-          control: 'textarea',
-        },
-      });
-      expect(field.title).toEqual(expect.any(String));
-      expect(field.description).toEqual(expect.any(String));
-    }
-  });
-
-  it("names the pairing-code reply's two tokens", () => {
-    const field = routeFormSchema().properties?.reply_texts?.properties?.pairing_code;
-    expect(field?.description).toContain('{pairing_code}');
-    expect(field?.description).toContain('{expires_at}');
-  });
-
-  it("words the reply to a person's own code after the refused code's", () => {
-    const members = routeFormSchema().properties?.reply_texts?.properties ?? {};
-    const names = Object.keys(members);
-    expect(names[names.indexOf('pairing_code_invalid') + 1]).toBe('pairing_code_own_conversation');
-    expect(members.pairing_code_own_conversation).toMatchObject({
-      title: 'Own code',
-      description: 'Sent when a pairing code is sent back in the conversation it was minted for.',
-    });
-  });
-
-  it("places the group last, after the route's own settings", () => {
-    const keys = Object.keys(routeFormSchema().properties ?? {});
-    expect(keys.at(-1)).toBe('reply_texts');
-  });
-
   it('sends a catalogue whose replies hold no text as null, never an empty object', () => {
     const body = formValueToBody({
       ...apiRoute('https://sink.example/cb'),
@@ -565,35 +502,15 @@ describe('reply texts', () => {
     expect(body.reply_texts).toBeNull();
   });
 
-  it('carries a stored member the form does not draw through an edit unchanged', () => {
+  it('round-trips a stored catalogue through the form unchanged, whatever its codes', () => {
     const stored = {
-      ...NO_REPLY_TEXTS,
-      unavailable: { en: 'Back on Monday.' },
-      error: { en: 'Sorry.', de: 'Entschuldigung.' },
-    };
-    const value = routeToFormValue(makeRoute({ reply_texts: stored }));
-    expect(value.reply_texts).toEqual({
-      unavailable: { en: 'Back on Monday.' },
-      error: { en: 'Sorry.', de: 'Entschuldigung.' },
-    });
-    expect(formValueToBody(value).reply_texts).toEqual({
-      unavailable: { en: 'Back on Monday.' },
-      error: { en: 'Sorry.', de: 'Entschuldigung.' },
-    });
-  });
-
-  it('round-trips a stored catalogue through the form unchanged', () => {
-    const stored = {
-      ...NO_REPLY_TEXTS,
-      unavailable: null,
       pairing_linked: { en: 'Linked.' },
       rejected_too_large: { en: 'Too big.', 'pt-BR': 'Grande demais.' },
+      session_ended: { de: 'Die Sitzung ist beendet.' },
+      field_min_length: { en: { one: 'At least {min} letter', other: 'At least {min} letters' } },
     };
     const value = routeToFormValue(makeRoute({ reply_texts: stored }));
-    expect(formValueToBody(value).reply_texts).toEqual({
-      pairing_linked: { en: 'Linked.' },
-      rejected_too_large: { en: 'Too big.', 'pt-BR': 'Grande demais.' },
-    });
+    expect(formValueToBody(value).reply_texts).toEqual(stored);
   });
 });
 
@@ -656,7 +573,6 @@ describe('routeSettingsSchema', () => {
       'max_outbound_chunks',
       'pair_code_ttl_seconds',
       'owed_greeting_ttl_seconds',
-      'reply_texts',
     ]);
   });
 
@@ -687,7 +603,6 @@ describe('routeSettingsSchema', () => {
       'max_outbound_chunks',
       'pair_code_ttl_seconds',
       'owed_greeting_ttl_seconds',
-      'reply_texts',
     ]);
     const target = schema.properties?.target;
     expect(target?.title).toBe('Expressions');
@@ -722,5 +637,35 @@ describe('the retry choice of a route', () => {
     const value = routeToFormValue(stored);
     const moved = { ...value, target: { ...value.target, target_kind: 'agent' as const } };
     expect(formValueToBody(moved)).not.toHaveProperty('retry');
+  });
+});
+
+describe('the conversion lines of a route', () => {
+  const lines = [
+    { from_format: 'application/pdf', to_format: 'text/plain' },
+    { from_format: 'audio/mpeg', to_format: 'text/plain' },
+  ];
+  const channelRoute = makeRoute({ conversions: lines });
+  const apiRoute = makeRoute({
+    door: 'api:conversations-messages',
+    our_identity: null,
+    conversions: lines,
+  });
+
+  it.each([
+    { door: 'channel', stored: channelRoute },
+    { door: 'api', stored: apiRoute },
+  ])('go back as loaded in a save of an edited $door route', ({ stored }) => {
+    const edited: RouteFormValue = { ...routeToFormValue(stored), initial_mode: 'manual' };
+    expect(formValueToBody(edited)).toMatchObject({ initial_mode: 'manual', conversions: lines });
+  });
+
+  it('are not sent for a new route', () => {
+    expect(formValueToBody(blankRouteValue())).not.toHaveProperty('conversions');
+  });
+
+  it('have no control on the form', () => {
+    expect(routeFormSchema('chat').properties).not.toHaveProperty('conversions');
+    expect(routeSettingsSchema('tool').properties).not.toHaveProperty('conversions');
   });
 });

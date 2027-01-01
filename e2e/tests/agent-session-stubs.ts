@@ -5,6 +5,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { SESSIONS_ROUTE } from './helpers';
 import { stubRead } from './session-stubs';
 
 /** One of `owner`'s agents, `assistant` at version 2 unless overridden. */
@@ -123,6 +124,10 @@ export async function stubOpenSessionsLimit(
       network_reach: 'open',
       environment_reach: 'custom',
       share_with_everyone: true,
+      max_publications: { limit: 20, used: 0 },
+      max_apps: { limit: 5, used: 0 },
+      max_publication_version_bytes: 104857600,
+      publish_not_live: true,
     },
   });
 }
@@ -165,7 +170,7 @@ export function sessionsOfEveryState(owner: string): readonly Record<string, unk
 }
 
 /**
- * Open the Sessions page on a session of every state with its open dialog on the agent
+ * Open the Sessions tab on a session of every state with its open dialog on the agent
  * `assistant`, every field of it drawn. The reads are served here, so the frame needs no agent
  * and writes nothing. `onList` sees the list before the dialog covers it.
  */
@@ -181,7 +186,7 @@ export async function openSessionDialog(
     { version: 2, active: true, tags: ['stable'] },
     { version: 1 },
   ]);
-  await page.goto('/sessions');
+  await page.goto(SESSIONS_ROUTE);
   await expect(page.getByRole('link', { name: /^Open session ses-closed,/ })).toBeVisible();
   await onList();
   await page.getByRole('button', { name: 'Open a session' }).click();
@@ -432,7 +437,7 @@ export async function openWaitingSession(page: Page): Promise<SessionLog> {
     ],
     questions: [question],
   });
-  await page.goto('/sessions?session=ses-e2e');
+  await page.goto(`${SESSIONS_ROUTE}&session=ses-e2e`);
   await expect(page.getByTestId('interaction-card')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
   return log;

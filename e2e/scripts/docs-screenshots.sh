@@ -177,6 +177,9 @@ PLUGINS_INSTALL_DIR="${TMPDIR:-/tmp}/tai-docs-demo-plugins"
 rm -rf "${PLUGINS_INSTALL_DIR}"
 mkdir -p "${PLUGINS_INSTALL_DIR}"
 export TAI_PLUGINS_DIR="${PLUGINS_INSTALL_DIR}"
+# Publish domain: publishing is off under an address, and the boot's base URL is one, so the
+# publications stand under a name.
+export TAI_PUBLICATIONS_DOMAIN="${TAI_PUBLICATIONS_DOMAIN:-localhost}"
 # Prometheus multiproc dir (absolute — the validator rejects relative paths).
 export PROMETHEUS_MULTIPROC_DIR="${PROM_DIR}"
 # Marketplace registry: point the skeleton's outbound RegistryClient at the minimal
@@ -357,6 +360,23 @@ create_or_keep() {
       ;;
     *) die "creating the ${what} was refused (HTTP ${status}): ${reply}" ;;
   esac
+}
+
+# seed_preset <name> <base-tool> <fixed-kwargs> <description> [<more-fields>]: create a preset, or
+# keep the one that stands. The kwargs and the further fields of its body are JSON objects.
+seed_preset() {
+  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4" more='{}' body
+  [[ $# -lt 5 ]] || more="$5"
+  body="$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" MORE="${more}" python3 -c '
+import json, os
+print(json.dumps({
+    "name": os.environ["NAME"],
+    "base_tool": os.environ["BASE_TOOL"],
+    "description": os.environ["DESC"],
+    "fixed_kwargs": json.loads(os.environ["KWARGS"]),
+    **json.loads(os.environ["MORE"]),
+}))')" || die "building the preset '${name}' body failed"
+  create_or_keep preset "${name}" /api/presets "${body}"
 }
 
 # --- 6. Initialize the owner + seed a realistic membership (login + Members) ---
@@ -543,8 +563,8 @@ else
 fi
 
 # Each screen's seed runs in this shell: it writes through `api` (the owner's key),
-# `create_or_keep` (the same key) and `owned_api` (the owned key), stops the run through
-# `die`, reads BASE_URL, E2E_DIR, DEMO_USER_ID, MEMBER_USER_ID, SETUP_OWNER_ID,
+# `create_or_keep` and `seed_preset` (the same key) and `owned_api` (the owned key), stops the
+# run through `die`, reads BASE_URL, E2E_DIR, DEMO_USER_ID, MEMBER_USER_ID, SETUP_OWNER_ID,
 # SETUP_KEY_ID, OWNER_EMAIL and DEMO_PASSWORD, and exports what its screen's frames read.
 for seed_file in "${E2E_DIR}"/docs-demo/seed/*.sh; do
   # shellcheck source=/dev/null

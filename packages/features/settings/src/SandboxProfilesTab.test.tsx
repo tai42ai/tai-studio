@@ -251,7 +251,7 @@ describe('SandboxProfilesTab: its acts', () => {
     expect(dialog.getByRole('heading', { name: 'Delete small?' })).toBeInTheDocument();
     expect(
       dialog.getByText(
-        'Agents, code tools and servers by command under this profile fail at their next open or start.',
+        'Agents, code tools, servers by command and published apps under this profile fail at their next open or start.',
       ),
     ).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Delete' }));

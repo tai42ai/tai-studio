@@ -1,8 +1,6 @@
 /**
  * One session's screen: its record, its timeline and what the person does with them. The page
- * keys it by the session, which what it holds belongs to. A write refused while the screen stands
- * is said where it was made, and once the screen is gone on the page's line, which stands under the
- * header of the screen the person is on then.
+ * keys it by the session, which what it holds belongs to.
  */
 import type { schemas } from '@tai42/api-client';
 import {
@@ -33,7 +31,11 @@ import { useSessionGrants } from './use-session-grants';
 function BackToSessions({ filter }: { readonly filter: SessionsFilter }): ReactNode {
   return (
     <div>
-      <AppLink to="sessions" search={filter} className="tai-btn tai-btn-ghost">
+      <AppLink
+        to="agents"
+        search={{ tab: 'sessions', ...filter }}
+        className="tai-btn tai-btn-ghost"
+      >
         <ArrowLeftIcon />
         Back to sessions
       </AppLink>
@@ -77,7 +79,7 @@ export interface SessionDetailProps {
   /** The list's filters, which the way back keeps. */
   readonly filter: SessionsFilter;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
-  /** The page's line of a write refused once this screen is gone. */
+  /** The page's write line. */
   readonly lineEnds: WriteLineEnds;
   /** That line, on this screen. */
   readonly refusalLine: WriteFailureProps | null;

@@ -31,6 +31,7 @@ const PRESET = {
   description: 'The weather of one city.',
   active_version: 1,
   state_binding: null,
+  conversions: [],
   conflicted: false,
   conflicted_reason: null,
   displaced_from: null,

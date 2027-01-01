@@ -24,6 +24,7 @@ import { loginClient, logoutClient } from './login-client';
 import { manifestClient, manifestSecretEnvClient, mcpServersClient } from './manifest-client';
 import { marketplaceClient } from './marketplace-client';
 import { mcpConfigSchemaClient } from './mcp-config-schema-client';
+import { mediaFormatsClient } from './media-formats-client';
 import { notificationsClient } from './notifications-client';
 import { observabilityClient } from './observability-client';
 import { ownershipClient } from './ownership-client';
@@ -31,6 +32,7 @@ import { pluginsClient } from './plugins-client';
 import { policyClient } from './policy-client';
 import { presetsClient } from './presets-client';
 import { profilesClient } from './profiles-client';
+import { publicationsClient } from './publications-client';
 import { runsClient } from './runs-client';
 import { sandboxClient } from './sandbox-client';
 import { schedulesClient } from './schedules-client';
@@ -85,6 +87,7 @@ export type { MetricsQuery } from './observability-client';
 export type { MyThingsQuery, TeamThingsQuery } from './ownership-client';
 export type { ValidateConditionBody } from './policy-client';
 export type { CreatePresetBody, SavePresetVersionBody } from './presets-client';
+export type { VersionUploadBody, VersionUploadFile } from './publications-client';
 export type { RunsPageQuery, RunsQuery } from './runs-client';
 export type { SessionsQuery } from './sessions-client';
 export type {
@@ -154,9 +157,11 @@ export function createApiClient(config: ApiConfig) {
     ...ownershipClient(t),
     ...sessionsClient(t),
     ...sandboxClient(t),
+    ...publicationsClient(t),
     ...hooksClient(t),
     ...triggerLinksClient(t),
     ...variablesClient(t),
+    ...mediaFormatsClient(t),
     ...mcpConfigSchemaClient(t),
     ...settingsSchemaClient(t),
     ...authClient(t),

@@ -1,4 +1,4 @@
-/** The files panel: the session's workspace, one directory at a time, and what is put into it. */
+/** The files panel: the session's workspace, one directory at a time, what is put into it and what is published of it. */
 import type { schemas } from '@tai42/api-client';
 import {
   Button,
@@ -9,7 +9,9 @@ import {
   Spinner,
   Stack,
   useFocusReturnOnLeave,
+  useOpenDialog,
   useRegisterRefreshableReads,
+  type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useId, useRef } from 'react';
 
@@ -18,6 +20,7 @@ import { stateRow } from '../state/state-table';
 import { SANDBOX_OFF, SANDBOX_STARTING } from '../state/state-text';
 import { EntriesTable } from './EntriesTable';
 import { PathBreadcrumb } from './PathBreadcrumb';
+import { PublishFromSession } from './PublishFromSession';
 import { UploadActs } from './UploadActs';
 import { UploadList } from './UploadList';
 import type { WorkspaceFiles } from './use-workspace-files';
@@ -28,6 +31,10 @@ export interface FilesPanelProps extends Pick<DetailReads, 'kinds'> {
   readonly files: WorkspaceFiles;
   /** Whether the caller may put a file into the workspace. */
   readonly uploadGranted: boolean;
+  /** Whether the caller may write publications. */
+  readonly publishGranted: boolean;
+  /** The page's line of a publish refused once its dialog is gone. */
+  readonly lineEnds: WriteLineEnds;
 }
 
 function Line({ children }: { readonly children: ReactNode }): ReactNode {
@@ -71,13 +78,25 @@ function Down({
   );
 }
 
+/** Publish the open directory. */
+function PublishAct({ onPublish }: { readonly onPublish: () => void }): ReactNode {
+  const root = useRef<HTMLButtonElement>(null);
+  useFocusReturnOnLeave(root);
+  return (
+    <Button ref={root} type="button" onClick={onPublish}>
+      Publish…
+    </Button>
+  );
+}
+
 interface PanelBodyProps {
   readonly sessionId: string;
   readonly files: WorkspaceFiles;
   readonly listing: WorkspaceListingRead;
+  readonly onPublish: ((path: string) => void) | undefined;
 }
 
-function PanelBody({ sessionId, files, listing }: PanelBodyProps): ReactNode {
+function PanelBody({ sessionId, files, listing, onPublish }: PanelBodyProps): ReactNode {
   const { view, read, ask } = listing;
   switch (view.is) {
     case 'removed':
@@ -121,14 +140,29 @@ function PanelBody({ sessionId, files, listing }: PanelBodyProps): ReactNode {
           folder={files.path}
           entries={view.entries}
           onOpen={files.open}
+          onPublish={onPublish}
         />
       );
   }
 }
 
-export function FilesPanel({ session, kinds, files, uploadGranted }: FilesPanelProps): ReactNode {
+export function FilesPanel({
+  session,
+  kinds,
+  files,
+  uploadGranted,
+  publishGranted,
+  lineEnds,
+}: FilesPanelProps): ReactNode {
   const { body, uploads: takesUploads } = stateRow(session.state).files(session.compute);
   const uploads = takesUploads && uploadGranted;
+  const publishes = publishGranted && body !== 'opening' && body !== 'removed';
+  const publishing = useOpenDialog<{ readonly path: string }>();
+  const { dialog: publishDialog } = publishing;
+  const openPublish = (path: string): void => {
+    lineEnds.opened();
+    publishing.open({ path });
+  };
   const listing = useWorkspaceListing(session.id, files.path, body);
   useRegisterRefreshableReads(listing.view.is === 'listing' ? [listing.read] : []);
   const skillsLineId = useId();
@@ -152,6 +186,13 @@ export function FilesPanel({ session, kinds, files, uploadGranted }: FilesPanelP
             >
               Refresh
             </Button>
+            {publishes ? (
+              <PublishAct
+                onPublish={() => {
+                  openPublish(files.path);
+                }}
+              />
+            ) : null}
           </div>
         </div>
         {uploads && skillsPath !== undefined ? (
@@ -161,7 +202,23 @@ export function FilesPanel({ session, kinds, files, uploadGranted }: FilesPanelP
           </p>
         ) : null}
         <UploadList uploads={files.uploads} onRetry={uploads ? files.retry : undefined} />
-        <PanelBody sessionId={session.id} files={files} listing={listing} />
+        <PanelBody
+          sessionId={session.id}
+          files={files}
+          listing={listing}
+          onPublish={publishes ? openPublish : undefined}
+        />
+        {publishDialog === null ? null : (
+          <PublishFromSession
+            key={publishing.key}
+            sessionId={session.id}
+            path={publishDialog.path}
+            onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
+            onClose={() => {
+              publishing.close(publishDialog);
+            }}
+          />
+        )}
       </Stack>
     </Card>
   );

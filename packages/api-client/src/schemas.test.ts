@@ -133,7 +133,13 @@ describe('interaction add-frame schema — media', () => {
     expect(parsed.media).toEqual([
       {
         malformed: false,
-        value: { kind: 'image', url: 'https://x/y.png', caption: null, filename: null },
+        value: {
+          kind: 'image',
+          url: 'https://x/y.png',
+          caption: null,
+          filename: null,
+          converted: null,
+        },
       },
       { malformed: true, reason: 'url: Invalid input: expected string, received number' },
       { malformed: true, reason: 'Invalid input: expected object, received string' },
@@ -567,21 +573,17 @@ describe('form per-send data schemas — applied by the form preview', () => {
 
   it('wording carries the web-only chapters the inbox does not draw (lines, answer_page, status)', () => {
     const parsed = schemas.wording.parse({
-      answer: { rejected: 'Not quite: {reason}', rejected_final: 'Closed now.' },
       lines: { answer_link: 'Answer here: {url}', deadline: 'By {deadline}' },
       answer_page: {
         confirm: { heading: 'Confirm', text: 'Click to submit.' },
-        form: { failed: 'It did not send.', choose_one: 'Choose at least one.' },
       },
       status: {
         answered: 'Answered',
         countdown: { seconds_left: '{seconds} seconds left', under_minute: 'Under a minute' },
       },
     });
-    expect(parsed.answer?.rejected).toBe('Not quite: {reason}');
     expect(parsed.lines?.answer_link).toBe('Answer here: {url}');
     expect(parsed.answer_page?.confirm?.heading).toBe('Confirm');
-    expect(parsed.answer_page?.form?.failed).toBe('It did not send.');
     expect(parsed.status?.answered).toBe('Answered');
     expect(parsed.status?.countdown?.seconds_left).toBe('{seconds} seconds left');
   });

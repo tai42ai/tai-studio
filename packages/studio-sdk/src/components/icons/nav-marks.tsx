@@ -32,15 +32,6 @@ export const AgentsIcon: IconComponent = (props) => (
   </Icon>
 );
 
-/** Sessions: two stacked speech lines over a terminal caret. */
-export const SessionsIcon: IconComponent = (props) => (
-  <Icon {...props}>
-    <path d="M4 4.5h16" />
-    <path d="M4 9.5h11" />
-    <path d="M4 14l3.5 3.25L4 20.5" />
-  </Icon>
-);
-
 /** Presets: three sliders, each with its knob at a different stop. */
 export const PresetsIcon: IconComponent = (props) => (
   <Icon {...props}>
@@ -53,6 +44,15 @@ export const PresetsIcon: IconComponent = (props) => (
     <path d="M3 17.2h4.5" />
     <path d="M11.5 17.2H21" />
     <circle cx="9.5" cy="17.2" r="2" />
+  </Icon>
+);
+
+/** Media formats: two files, the front one with its corner folded. */
+export const MediaFormatsIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <path d="M11 16H4V3h6l3 3v2.5" />
+    <path d="M11 8.5h5l4 4V21h-9z" />
+    <path d="M16 8.5v4h4" />
   </Icon>
 );
 
@@ -216,6 +216,16 @@ export const SystemIcon: IconComponent = (props) => (
     <path d="M3 14.5h3.5" />
     <path d="M17.5 9.5H21" />
     <path d="M17.5 14.5H21" />
+  </Icon>
+);
+
+/** Publishing: a globe — its rim, equator and one meridian. */
+export const PublishingIcon: IconComponent = (props) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18" />
+    <path d="M12 3c5 5.2 5 12.8 0 18" />
+    <path d="M12 3c-5 5.2-5 12.8 0 18" />
   </Icon>
 );
 

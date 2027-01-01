@@ -29,17 +29,23 @@ import { walkAddConnector } from './added-server-stubs';
 import { openSessionDialog, openWaitingSession } from './agent-session-stubs';
 import {
   CONNECTOR_ROUTE,
+  CONVERTING_PLACE,
   FEATURE_ROUTES,
   horizontalOverflow,
+  openAddConversion,
   openConnectDialog,
   openHeldPresetDelete,
+  openMediaFormats,
+  openPlaceLines,
   openRouteDialog,
   openSandboxProfileDialog,
   openSandboxProfiles,
   openVariableDialog,
   seedCredential,
   serveConnector,
+  SESSIONS_ROUTE,
 } from './helpers';
+import { walkPublishing } from './publishing-stubs';
 import { openRunsTab } from './runs-stubs';
 
 /** The A + AA rule tags across WCAG 2.0 and 2.1 — this repository's conformance target. */
@@ -128,7 +134,7 @@ test.describe('', { tag: needs() }, () => {
           );
           expect(theme, `data-theme did not resolve to ${scheme} on ${route}`).toBe(scheme);
           await audit(route);
-          if (route === '/sessions') {
+          if (route === SESSIONS_ROUTE) {
             // The list with a session of every state, then the open dialog with its fields drawn.
             await openSessionDialog(page, async () => {
               await waitForFeaturePage(page);
@@ -159,6 +165,21 @@ test.describe('', { tag: needs() }, () => {
             await openHeldPresetDelete(page);
             await audit(`${route} (delete preset, held)`);
           }
+          if (route === '/media-formats') {
+            // The three tables with rows, then the dialog that adds a conversion and the one
+            // that sets a place's lines.
+            await openMediaFormats(page);
+            await waitForFeaturePage(page);
+            await audit(`${route} (with rows)`);
+            await openAddConversion(page);
+            await audit(`${route} (add conversion)`);
+            await page.keyboard.press('Escape');
+            const lines = await openPlaceLines(page);
+            await expect(lines.getByRole('group', { name: 'Line 2', exact: true })).toBeVisible();
+            await audit(`${route} (a place's lines)`);
+            // The screens after it are audited over the live server's own reads.
+            await page.unrouteAll();
+          }
           if (route === '/variables') {
             // The dialog that adds a variable, its fields and their help drawn.
             await openVariableDialog(page);
@@ -168,6 +189,16 @@ test.describe('', { tag: needs() }, () => {
             // The route create dialog with its target and door pickers drawn.
             await openRouteDialog(page);
             await audit(`${route} (create route, pickers drawn)`);
+          }
+          if (route === '/publishing') {
+            // The boot has no publish domain, so the route itself shows the off note; its
+            // tables, cards and dialogs are drawn over served publications.
+            await walkPublishing(page, async (view) => {
+              await waitForFeaturePage(page);
+              await audit(`${route} (${view})`);
+            });
+            // The screens after it are audited over the live server's own reads.
+            await page.unrouteAll();
           }
           if (route === '/settings') {
             // The Sandbox profiles tab with its rows, then the dialog that adds one.
@@ -189,6 +220,74 @@ test.describe('', { tag: needs() }, () => {
         mkdirSync(evidenceDir, { recursive: true });
         writeFileSync(join(evidenceDir, `a11y-${scheme}.json`), JSON.stringify(report, null, 2));
         expect(blocking, blocking.join('\n')).toEqual([]);
+      });
+    });
+  }
+
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the Media formats page by keyboard (${scheme})`, () => {
+      test.use({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+
+      /** With the focus on a box, open it, find `option` by its name and take it. */
+      const chooseByKeyboard = async (page: Page, option: string): Promise<void> => {
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('listbox')).toBeVisible();
+        await page.keyboard.type(option);
+        await expect(page.getByRole('option', { name: option, exact: true })).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('listbox')).toHaveCount(0);
+      };
+
+      test('the dialog that adds a conversion is filled and left', async ({ page }) => {
+        await seedCredential(page);
+        await openMediaFormats(page);
+        const add = page
+          .getByTestId('conversions-own')
+          .getByRole('button', { name: 'Add conversion', exact: true });
+        await add.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Add your own conversion' });
+        const from = dialog.getByRole('combobox', { name: 'From', exact: true });
+        const to = dialog.getByRole('combobox', { name: 'To', exact: true });
+        await dialog.getByRole('combobox', { name: 'Tool', exact: true }).focus();
+        await page.keyboard.press('Tab');
+        await expect(from).toBeFocused();
+        await chooseByKeyboard(page, 'PDF');
+        await expect(from).toHaveText('PDF');
+        await expect(from).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(to).toBeFocused();
+        await chooseByKeyboard(page, 'Text');
+        await expect(to).toHaveText('Text');
+        await expect(dialog.getByText('PDF to Text is done by acme_notes today.')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(add).toBeFocused();
+      });
+
+      test("a place's lines are walked, one is added, and the dialog is left", async ({ page }) => {
+        await seedCredential(page);
+        await openMediaFormats(page);
+        const edit = page.getByRole('button', { name: `Edit ${CONVERTING_PLACE}`, exact: true });
+        await edit.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: `Conversions of ${CONVERTING_PLACE}` });
+        await dialog.getByRole('combobox', { name: 'Line 2, from', exact: true }).focus();
+        for (const stop of [
+          dialog.getByRole('combobox', { name: 'Line 2, to', exact: true }),
+          dialog.getByRole('button', { name: 'Remove line 2', exact: true }),
+          dialog.getByRole('button', { name: 'Add line', exact: true }),
+        ]) {
+          await page.keyboard.press('Tab');
+          await expect(stop).toBeFocused();
+        }
+        await page.keyboard.press('Enter');
+        await expect(
+          dialog.getByRole('combobox', { name: 'Line 3, from', exact: true }),
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        await expect(edit).toBeFocused();
       });
     });
   }

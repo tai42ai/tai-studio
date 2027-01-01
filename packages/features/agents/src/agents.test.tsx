@@ -4,9 +4,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AgentsPage, limitsLine } from './agents';
 import {
   agent,
+  AgentsPage,
   findAgentNames,
   fullProjection,
   limits,
@@ -311,30 +311,5 @@ describe('AgentsPage through a re-read', () => {
     rerender(<AgentsPage search={{}} />);
     expect(await findRefreshNotice()).toHaveTextContent('bad gateway');
     expect(await findAgentNames()).toEqual(['writer', 'planner']);
-  });
-});
-
-describe('limitsLine', () => {
-  const read = (
-    over: Partial<Parameters<typeof limitsLine>[0]>,
-  ): Parameters<typeof limitsLine>[0] => ({
-    isLoadingError: false,
-    error: null,
-    data: undefined,
-    ...over,
-  });
-
-  it("states the caller's templates against its limit", () => {
-    expect(limitsLine(read({ data: limits(3, 5) }))).toBe('3 of 5 agents');
-  });
-
-  it('states a failed opening read', () => {
-    expect(limitsLine(read({ isLoadingError: true, error: new Error('limits store down') }))).toBe(
-      'Your agent limit could not be loaded: limits store down',
-    );
-  });
-
-  it('says nothing while the read is pending', () => {
-    expect(limitsLine(read({}))).toBeUndefined();
   });
 });

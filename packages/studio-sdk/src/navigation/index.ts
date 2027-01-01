@@ -9,8 +9,10 @@ export {
   usePluginNavigation,
   useResolvePath,
 } from './context';
+export type { HandedTab, HandedTabPageProps, HandedTabProps } from './handed-tab';
 export type { PageToken } from './route-labels';
 export { isPageToken, noPageLabel, ROUTE_LABELS } from './route-labels';
+export { sessionSearch } from './session-search';
 export type {
   NavigateOptions,
   NavigationContextValue,

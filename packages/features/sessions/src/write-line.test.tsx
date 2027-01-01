@@ -1,10 +1,9 @@
 /**
- * The Sessions page's write line: an open, an act on a session or a message refused once what sent
+ * The page's line of a refused write, as the tab tells it: an open, an act on a session, a message or a publish refused once what sent
  * it is gone is said under the header of the screen the person is on, until the next act; a refusal
  * still shown where it was sent stays there.
  */
 import { ApiError, type schemas } from '@tai42/api-client';
-import type { RouteSearch } from '@tai42/studio-sdk';
 import { heldWrite } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -14,27 +13,27 @@ import { scriptedInbox } from './detail/cards/test-utils';
 import { sessionFrame } from './detail/fold/test-utils';
 import { connectionListing, kindListing, makeDetail } from './detail/reads/test-utils';
 import { openConnection } from './detail/stream/test-utils';
-import { SessionsPage } from './SessionsPage';
 import {
   agentListing,
   agentVersion,
   makeSession,
+  publishReads,
   renderWithProviders,
   sessionsProjection,
+  type SessionsSearch,
+  SessionsTabHost,
 } from './test-utils';
-
-type Search = RouteSearch<'sessions'>;
 
 const TURN = sessionFrame('turn.started', { input_id: 'in-1' }, { turn: 1 });
 const AWAY = new ApiError('the store is away', 503);
 const user = userEvent.setup({ delay: null });
 
 function renderPage(
-  initial: Search,
+  initial: SessionsSearch,
   write: Record<string, unknown>,
   state: schemas.Session['state'] = 'idle',
 ) {
-  const { rerender } = renderWithProviders(<SessionsPage search={initial} />, {
+  const { rerender } = renderWithProviders(<SessionsTabHost search={initial} />, {
     client: {
       getSession: vi.fn((id: string) => Promise.resolve(makeDetail({ id, state }))),
       streamSessionEvents: vi.fn(() => Promise.resolve(openConnection(TURN))),
@@ -47,15 +46,15 @@ function renderPage(
       listAgents: vi.fn(() => Promise.resolve(agentListing({ name: 'writer' }))),
       listSessionDir: vi.fn(() => Promise.resolve({ entries: [] })),
       listSessions: vi.fn(() => Promise.resolve({ items: [makeSession()], total: 1 })),
-      getMyLimits: vi.fn(() => new Promise<never>(() => undefined)),
+      ...publishReads,
       ...scriptedInbox().client,
       ...write,
     },
     projection: { ...sessionsProjection('GET', 'POST'), admin: true },
   });
   return {
-    go: (search: Search) => {
-      rerender(<SessionsPage search={search} />);
+    go: (search: SessionsSearch) => {
+      rerender(<SessionsTabHost search={search} />);
     },
   };
 }
@@ -133,6 +132,18 @@ const ACTS: readonly Act[] = [
     },
     said: 'Could not send the message to session ses-1: the store is away',
   },
+  {
+    act: 'publish',
+    method: 'publishVersion',
+    start: async () => {
+      await press('Publish…');
+      const dialog = within(await screen.findByRole('dialog'));
+      await user.type(await dialog.findByRole('textbox', { name: 'Path' }), 'notes');
+      await user.type(dialog.getByRole('textbox', { name: 'Name' }), 'status');
+      await confirm('Publish');
+    },
+    said: 'Could not publish status: the store is away',
+  },
 ];
 
 /** Start `act` on session ses-1 and wait until its write is sent. */
@@ -146,7 +157,7 @@ async function startOn({ method, state, start }: Act) {
   return { ...held, ...page };
 }
 
-describe('SessionsPage write line', () => {
+describe("the page's line and the tab's writes", () => {
   it('says a refused open on the page of the session opened since, under its header', async () => {
     const held = heldWrite();
     const { go } = renderPage({ open: 'writer' }, { openSession: held.write });

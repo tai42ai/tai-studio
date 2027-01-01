@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { agentEntries } from './agent-entries';
 import { AgentEntryCard } from './AgentEntryView';
-import { AgentsPage } from './agents';
 import {
   agent,
+  AgentsPage,
   fullProjection,
   renderWithProviders,
   scopedProjection,
@@ -38,7 +38,7 @@ describe('AgentEntryCard', () => {
 
     const act = screen.getByRole('link', { name: 'Open a session with writer' });
     expect(act).toHaveTextContent(/^Open a session$/);
-    expect(act).toHaveAttribute('href', '/sessions?open=writer');
+    expect(act).toHaveAttribute('href', '/agents?tab=sessions&open=writer');
   });
 
   it('follows the act from the keyboard', async () => {
@@ -50,7 +50,7 @@ describe('AgentEntryCard', () => {
     await user.tab();
     expect(screen.getByRole('link', { name: 'Open a session with writer' })).toHaveFocus();
     await user.keyboard('{Enter}');
-    expect(navigate.mock.calls).toEqual([['sessions', { open: 'writer' }]]);
+    expect(navigate.mock.calls).toEqual([['agents', { tab: 'sessions', open: 'writer' }]]);
   });
 
   it('marks a disabled agent Disabled, keeps its editor link and offers no act', () => {
@@ -96,7 +96,7 @@ describe.each(['List view', 'Card view'] as const)('the "Open a session" act in 
     const { navigate } = await renderAgents(view, fullProjection());
 
     await userEvent.setup().click(await screen.findByRole('link', OPEN_WRITER));
-    expect(navigate.mock.calls).toEqual([['sessions', { open: 'writer' }]]);
+    expect(navigate.mock.calls).toEqual([['agents', { tab: 'sessions', open: 'writer' }]]);
     expect(screen.getAllByText('Open a session')).toHaveLength(1);
   });
 
@@ -114,6 +114,7 @@ describe.each(['List view', 'Card view'] as const)('the "Open a session" act in 
       view,
       scopedProjection({
         routes: [
+          { path: '/api/agents', methods: ['GET'] },
           { path: '/api/sessions', methods: ['GET'] },
           { path: '/api/tool-meta/folders/{folder_id}', methods: ['DELETE'] },
         ],

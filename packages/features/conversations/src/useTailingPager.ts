@@ -6,13 +6,13 @@
  * The differing copy (noun, the loaded/resumed sentences, the paused notice) is
  * injected so one hook backs both panes.
  */
+import type { LiveRegion } from '@tai42/studio-sdk';
 import { useEffect, useRef } from 'react';
 
 import type { FocusHandoff } from './focus';
-import type { LiveRegion } from './live-region';
-import { useStandingNotice } from './live-region';
 import { dedupeBy, scanReach, withinRefreshWindow } from './paging';
 import { staleReadMessage } from './read-states';
+import { useStandingNotice } from './use-standing-notice';
 
 /** The infinite-query surface the pager reads, narrowed to what it uses. */
 interface TailQuery<Item> {

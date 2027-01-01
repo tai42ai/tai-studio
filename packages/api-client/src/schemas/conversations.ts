@@ -72,6 +72,25 @@ export type ConversationRouteView = z.infer<typeof conversationRouteView>;
 export const conversationRoutes = openapi.conversationRouteListEnvelope;
 export type ConversationRoutes = z.infer<typeof conversationRoutes>;
 
+/** A route's own texts for the replies a person reads, by reply code and language. */
+export const replyTexts = openapi.replyTexts;
+export type ReplyTexts = z.infer<typeof replyTexts>;
+
+/** One reply in each language it is written in, whole or by plural form. */
+export const localizedReplyText = openapi.localizedReplyText;
+export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
+
+/**
+ * One reply a route may word: when a person reads it, its built-in English text, and the
+ * `{token}` marks a text of it may and must carry. A `plural_token` marks a reply that counts.
+ */
+export const replyTextDeclaration = openapi.replyTextDeclaration;
+export type ReplyTextDeclaration = z.infer<typeof replyTextDeclaration>;
+
+/** The replies a door admits: the platform's, and those the door's channel declares. */
+export const conversationReplyCodes = openapi.conversationReplyCodes;
+export type ConversationReplyCodes = z.infer<typeof conversationReplyCodes>;
+
 /**
  * The create/replace reply: whether THIS call created the row (vs. replaced an
  * existing one), the row itself (its `callback_secret` withheld), and the

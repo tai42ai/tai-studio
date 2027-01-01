@@ -20,6 +20,7 @@ const record = {
   input_map: null,
   output_map: null,
   state_binding: null,
+  conversions: [],
   conflicted: false,
   conflicted_reason: null,
   displaced_from: null,

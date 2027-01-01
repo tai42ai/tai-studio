@@ -33,11 +33,13 @@ export interface DialogFormProps {
    */
   readonly onSubmit: () => void | Promise<void>;
   /**
-   * Called on Cancel and on a successful submit. The form does not latch it: the
+   * Called on Cancel and, where `closesOnSubmit`, on a successful submit. The form does not latch it: the
    * dialog around it passes the close {@link useCloseOnce} returns, shared with its
    * own dismiss.
    */
   readonly onClose: () => void;
+  /** `false` where the dialog shows what the submit made in the form's place. */
+  readonly closesOnSubmit?: boolean;
   /** Blocks submission by click and by Enter while incomplete (a disabled default button is not an implicit-submission target). */
   readonly submitDisabled?: boolean;
   readonly submitVariant?: 'primary' | 'danger';
@@ -87,6 +89,7 @@ export function DialogForm({
   pendingLabel,
   onSubmit,
   onClose,
+  closesOnSubmit = true,
   submitDisabled = false,
   submitVariant = 'primary',
   cancelLabel = 'Cancel',
@@ -127,7 +130,7 @@ export function DialogForm({
         () => {
           if (!mountedRef.current) return;
           setIsPending(false);
-          onClose();
+          if (closesOnSubmit) onClose();
         },
         (reason: unknown) => {
           if (!mountedRef.current) return;

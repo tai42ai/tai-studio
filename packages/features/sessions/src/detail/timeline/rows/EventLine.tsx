@@ -8,6 +8,7 @@ import {
   formatLatencyMs,
   formatTimestamp,
   formatTokenCount,
+  sessionSearch,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -28,7 +29,7 @@ function ForkedLine({
   return (
     <SystemLine owner={row}>
       Forked into session{' '}
-      <AppLink to="sessions" search={{ session: to.session }} className="tai-link tai-mono">
+      <AppLink to="agents" search={sessionSearch(to.session)} className="tai-link tai-mono">
         {to.session}
       </AppLink>
       {to.turn === null ? ' as it stood' : ` from before turn ${String(to.turn)}`}

@@ -24,18 +24,6 @@ case "${env_resp}" in
 esac
 
 log "seeding the demo presets (studio_demo_echo variants + a saved model call)"
-seed_preset() {
-  local name="$1" base_tool="$2" fixed_kwargs="$3" description="$4" body
-  body="$(NAME="${name}" BASE_TOOL="${base_tool}" KWARGS="${fixed_kwargs}" DESC="${description}" python3 -c '
-import json, os
-print(json.dumps({
-    "name": os.environ["NAME"],
-    "base_tool": os.environ["BASE_TOOL"],
-    "description": os.environ["DESC"],
-    "fixed_kwargs": json.loads(os.environ["KWARGS"]),
-}))')" || die "building the preset '${name}' body failed"
-  create_or_keep preset "${name}" /api/presets "${body}"
-}
 seed_preset "morning_greeting" studio_demo_echo \
   '{"message": "Good morning — your daily summary is ready."}' "Posts the morning greeting."
 seed_preset "shift_handover" studio_demo_echo \

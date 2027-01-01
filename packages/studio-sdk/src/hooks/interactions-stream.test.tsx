@@ -60,7 +60,13 @@ describe('interactions-stream — events, overlay and count', () => {
         media: [
           {
             malformed: false,
-            value: { kind: 'link', url: 'https://example.com', caption: null, filename: null },
+            value: {
+              kind: 'link',
+              url: 'https://example.com',
+              caption: null,
+              filename: null,
+              converted: null,
+            },
           },
         ],
       },

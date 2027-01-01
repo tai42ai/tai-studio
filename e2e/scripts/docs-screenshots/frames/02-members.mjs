@@ -71,6 +71,10 @@ const DOCS_MEMBER_LIMITS = {
     network_reach: null,
     environment_reach: null,
     share_with_everyone: null,
+    max_publications: null,
+    max_apps: null,
+    max_publication_version_bytes: null,
+    publish_not_live: null,
   },
   defaults: {
     max_open_sessions: 5,
@@ -79,6 +83,10 @@ const DOCS_MEMBER_LIMITS = {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 268435456,
+    publish_not_live: false,
   },
   effective: {
     max_open_sessions: 5,
@@ -87,6 +95,10 @@ const DOCS_MEMBER_LIMITS = {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 268435456,
+    publish_not_live: false,
   },
 };
 
@@ -99,8 +111,9 @@ const DOCS_TEAM_THINGS = [
 export const AUTHED_FRAMES = [
   {
     // A member's "Limits…" dialog: its rows, each with its deployment default shown in
-    // it, and the lines under the network reach, the environment reach and the sharing
-    // switch. The members list and the person's limits are stubbed; nothing is saved.
+    // it, and the lines under the largest version, the network reach, the environment
+    // reach and the two switches. The members list and the person's limits are stubbed;
+    // nothing is saved.
     name: 'members-limits',
     path: '/members',
     wait: 'button:has-text("Limits…")',

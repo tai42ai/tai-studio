@@ -3,7 +3,7 @@
  * output schema and the output map. Each is optional; the pairing, compile and render
  * rules are the server's. The schema descriptions vary by dialog (a create states what
  * the field is; a new version also says how to carry or drop the current value), so the
- * caller supplies them.
+ * caller supplies them, the input schema's from {@link INPUT_SCHEMA_DESCRIPTION}.
  */
 import type { TemplatedText } from '@tai42/api-client';
 import {
@@ -13,6 +13,19 @@ import {
   type TemplatedTextCatalog,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
+
+/** What the input schema is, in every dialog's words. */
+export const INPUT_SCHEMA_DESCRIPTION =
+  'An optional JSON Schema for what callers send. An input map needs one. ' +
+  'Most tools take a schema only together with an input map. ' +
+  'To mark an input as a file, give it "x-tai42-attachment": true, for example ' +
+  '{"type": "object", "properties": {"document": {"type": "string", "x-tai42-attachment": true}}}.';
+
+const INPUT_MAP_DESCRIPTION =
+  "An optional jq program that turns the caller's input (.) into the base tool's arguments. " +
+  '$fixed holds the fixed kwargs. $converted holds the converted files: ' +
+  '{text: $converted[.document].text} gives the tool, as its argument text, ' +
+  'the text of the file given as document.';
 
 export interface PresetIoFieldsProps {
   readonly inputSchema: SchemaEditorDraft;
@@ -60,7 +73,7 @@ export function PresetIoFields({
         label="Input map"
         value={inputMap}
         onChange={onInputMapChange}
-        description="An optional jq program that turns the caller's input (.) into the base tool's arguments. $fixed holds the fixed kwargs."
+        description={INPUT_MAP_DESCRIPTION}
         templates={templates}
       />
 

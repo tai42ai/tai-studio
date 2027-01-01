@@ -19,9 +19,12 @@ import {
   ApiProvider,
   AuthProvider,
   CapabilityProvider,
+  type HandedTab,
   NavigationProvider,
+  PageHeader,
   SystemKindsProvider,
   ThemeProvider,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { sandboxProfile } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,8 +32,38 @@ import { render, type RenderResult, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { type Mock, vi } from 'vitest';
 
+import { AgentsPage as Page, type AgentsPageProps } from './agents';
+
 /** The session key `AuthProvider` seeds from, set so `CapabilityProvider` fetches. */
 const SESSION_KEY = 'tai-studio.apiKey';
+
+/** A tab another feature hands the page, each of its pieces named by `name`. */
+export function handedTab(name: string, over: Partial<HandedTab> = {}): HandedTab {
+  return {
+    Description: () => `${name} limit line`,
+    Actions: () => <button type="button">{`${name} action`}</button>,
+    Content: () => <p>{`${name} content`}</p>,
+    Page: ({ titleRef, refusalLine }) => (
+      <>
+        <PageHeader title={`${name} item`} titleRef={titleRef} />
+        {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
+      </>
+    ),
+    ...over,
+  };
+}
+
+const SESSIONS = handedTab('sessions');
+const APPS = handedTab('apps');
+
+/** The page as the shell mounts it, with stand-ins for the tabs a test does not hand it. */
+export function AgentsPage({
+  search,
+  sessions = SESSIONS,
+  apps = APPS,
+}: Pick<AgentsPageProps, 'search'> & Partial<AgentsPageProps>): ReactNode {
+  return <Page search={search} sessions={sessions} apps={apps} />;
+}
 
 export function renderWithProviders(
   ui: ReactNode,
@@ -170,6 +203,7 @@ export function template(overrides: Partial<AgentTemplate> = {}): AgentTemplate 
     keep_running: false,
     retention_seconds: null,
     kind_settings: {},
+    conversions: [],
     owner: 'u-test',
     visibility: 'private',
     shared_with: null,
@@ -208,6 +242,10 @@ export function limits(used = 12, limit = 20): MeLimits {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: { limit: 20, used: 0 },
+    max_apps: { limit: 5, used: 0 },
+    max_publication_version_bytes: 104857600,
+    publish_not_live: true,
   };
 }
 

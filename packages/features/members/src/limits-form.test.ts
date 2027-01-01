@@ -16,6 +16,10 @@ const NONE = {
   network_reach: null,
   environment_reach: null,
   share_with_everyone: null,
+  max_publications: null,
+  max_apps: null,
+  max_publication_version_bytes: null,
+  publish_not_live: null,
 } as const;
 
 const DEFAULTS = {
@@ -25,6 +29,10 @@ const DEFAULTS = {
   network_reach: 'open',
   environment_reach: 'custom',
   share_with_everyone: true,
+  max_publications: 20,
+  max_apps: 5,
+  max_publication_version_bytes: 268435456,
+  publish_not_live: false,
 } as const;
 
 describe('the limits form', () => {
@@ -91,7 +99,39 @@ describe('the limits form', () => {
       network_reach: 'Default: Internet',
       environment_reach: 'Default: Packages and images',
       share_with_everyone: 'Default: on',
+      max_publications: 'Default: 20',
+      max_apps: 'Default: 5',
+      max_publication_version_bytes: 'Default: 256 MiB',
+      publish_not_live: 'Default: off',
     });
+  });
+
+  it('shows the largest version in MiB and sends it in bytes', () => {
+    expect(draftOf({ ...NONE, max_publication_version_bytes: 134217728 })).toMatchObject({
+      max_publication_version_bytes: '128',
+    });
+    expect(editedMembers({ max_publication_version_bytes: '128' })).toEqual({
+      max_publication_version_bytes: 134217728,
+    });
+    expect(editedMembers({ max_publication_version_bytes: '' })).toEqual({
+      max_publication_version_bytes: null,
+    });
+  });
+
+  it.each([1, 1500000, 268435455])(
+    'sends a stored largest version of %i bytes back as it was',
+    (bytes) => {
+      const draft = draftOf({ ...NONE, max_publication_version_bytes: bytes });
+      expect(
+        editedMembers({ max_publication_version_bytes: draft.max_publication_version_bytes }),
+      ).toEqual({ max_publication_version_bytes: bytes });
+    },
+  );
+
+  it('sends the publication and app counts and the not-live switch as set', () => {
+    expect(editedMembers({ max_publications: '8', max_apps: '2', publish_not_live: true })).toEqual(
+      { max_publications: 8, max_apps: 2, publish_not_live: true },
+    );
   });
 
   it('reads a stored environment reach, blank where unset', () => {

@@ -54,6 +54,7 @@ const record = {
   input_map: null,
   output_map: null,
   state_binding: null,
+  conversions: [],
   conflicted: false,
   conflicted_reason: null,
   displaced_from: null,
@@ -123,6 +124,18 @@ describe('preset client transport', () => {
     expect(captured[0]?.body).toMatchObject({
       input_schema: { type: 'object', properties: { city: { type: 'string' } } },
     });
+  });
+
+  it('createPreset sends the conversion lines it is given', async () => {
+    const { client, captured } = harness(() => jsonResponse({ data: record }));
+    const conversions = [{ from_format: 'application/pdf', to_format: 'text/plain' }];
+    await client.createPreset({
+      name: 'paris_weather',
+      base_tool: 'weather',
+      description: 'Paris weather',
+      conversions,
+    });
+    expect(captured[0]?.body).toMatchObject({ conversions });
   });
 
   it('createPreset omits input_schema from the body when not provided', async () => {

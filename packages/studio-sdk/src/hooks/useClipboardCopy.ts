@@ -40,6 +40,17 @@ export interface ClipboardCopyMessages {
   readonly writeFailed: (reason: unknown) => string;
 }
 
+/** A control's failure messages, each ending with `byHand`, how the value is copied without the control. */
+export function copyFailureWords(byHand: string): ClipboardCopyMessages {
+  return {
+    noClipboard: `This browser will not write to the clipboard here. ${byHand}`,
+    writeFailed: (reason) => {
+      const detail = reason instanceof Error ? reason.message : String(reason);
+      return `Copy failed: ${detail}. ${byHand}`;
+    },
+  };
+}
+
 export interface ClipboardCopy {
   /** Whether the confirmed window is currently open. */
   readonly copied: boolean;

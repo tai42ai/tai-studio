@@ -47,10 +47,22 @@ describe('TOKEN_REQUIREMENTS map', () => {
     expect(tokenCovered(projection, 'settings')).toBe(true);
   });
 
+  it('tokenCovered: agents is reachable via the list of any of the page’s tabs', () => {
+    expect(tokenCovered(scoped(['/api/agents']), 'agents')).toBe(true);
+    expect(tokenCovered(scoped(['/api/sessions']), 'agents')).toBe(true);
+    expect(tokenCovered(scoped(['/api/publications']), 'agents')).toBe(true);
+    expect(tokenCovered(scoped(['/api/publishing']), 'agents')).toBe(false);
+  });
+
   it('tokenCovered: connectors is reachable via either of the page’s reads', () => {
     expect(tokenCovered(scoped(['/api/connections']), 'connectors')).toBe(true);
     expect(tokenCovered(scoped(['/api/connectors']), 'connectors')).toBe(true);
     expect(tokenCovered(scoped(['/api/tools']), 'connectors')).toBe(false);
+  });
+
+  it('tokenCovered: Media formats is reachable via the read of the places', () => {
+    expect(tokenCovered(scoped(['/api/media-formats/places']), 'media-formats')).toBe(true);
+    expect(tokenCovered(scoped(['/api/tools']), 'media-formats')).toBe(false);
   });
 
   it('tokenCovered: Variables is reachable via its own read', () => {
@@ -72,6 +84,11 @@ describe('TOKEN_REQUIREMENTS map', () => {
   it('tokenCovered: doors is reachable via the registry read', () => {
     expect(tokenCovered(scoped(['/api/doors']), 'doors')).toBe(true);
     expect(tokenCovered(scoped(['/api/tools']), 'doors')).toBe(false);
+  });
+
+  it('tokenCovered: publishing is reachable via the publications read', () => {
+    expect(tokenCovered(scoped(['/api/publications']), 'publishing')).toBe(true);
+    expect(tokenCovered(scoped(['/api/publishing']), 'publishing')).toBe(false);
   });
 
   it('tokenCovered: storage keys off the MANAGEMENT surface, not the always-mounted presence read', () => {
@@ -118,6 +135,13 @@ describe('capability-gated nav', () => {
     expect(screen.queryByRole('link', { name: 'System' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Marketplace' })).toBeNull();
+  });
+
+  it('renders Media formats for a session that is no administrator', async () => {
+    server.use(meHandler(scoped(['/api/media-formats/places'])), okPlugins, okChannels);
+    renderStudio({ initialPath: '/interactions', sessionKey: 'k-cap' });
+
+    expect(await screen.findByRole('link', { name: 'Media formats' })).toBeInTheDocument();
   });
 
   it('renders Connectors for a session reaching the services read alone', async () => {
@@ -173,9 +197,9 @@ describe('grouped nav structure', () => {
   const SECTIONS = ['Capabilities', 'Connections', 'Doors', 'Activity', 'Administration'] as const;
 
   const SECTION_LINKS: Record<(typeof SECTIONS)[number], readonly string[]> = {
-    Capabilities: ['Tools', 'Agents', 'Sessions', 'Presets', 'Variables', 'My things'],
+    Capabilities: ['Tools', 'Agents', 'Presets', 'Media formats', 'Variables', 'My things'],
     Connections: ['Connectors'],
-    Doors: ['Doors', 'Conversations', 'Scheduling', 'Served endpoints', 'Hooks'],
+    Doors: ['Doors', 'Conversations', 'Publishing', 'Scheduling', 'Served endpoints', 'Hooks'],
     Activity: ['Interactions', 'Notifications', 'States'],
     Administration: ['Members', 'Settings', 'Storage', 'Marketplace', 'Manifest', 'System'],
   };

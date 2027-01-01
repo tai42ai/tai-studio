@@ -9,8 +9,13 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { AgentsPage } from './agents';
-import { fullProjection, renderWithProviders, stubClient, template } from './test-utils';
+import {
+  AgentsPage,
+  fullProjection,
+  renderWithProviders,
+  stubClient,
+  template,
+} from './test-utils';
 
 const AWAY = new ApiError('the store is away', 503);
 const user = userEvent.setup({ delay: null });

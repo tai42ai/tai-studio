@@ -107,6 +107,8 @@ export { FleetReport } from './fleet-report';
 export { useFocusReturnOnLeave } from './focus-return';
 export type { DialogFormProps, FormDialogProps } from './form-dialog';
 export { DialogForm, FormDialog, useCloseOnce } from './form-dialog';
+export type { GoLiveDialogProps } from './go-live-dialog';
+export { GoLiveDialog, goLiveRefusalLine } from './go-live-dialog';
 export { isCountHolder } from './holder-kinds';
 export type {
   HolderHref,
@@ -140,6 +142,8 @@ export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';
 export { McpListingRefusal, mcpListingRefusalOf } from './mcp-listing-refusal';
+export type { MultiToolPickerProps } from './multi-tool-picker';
+export { MultiToolPicker } from './multi-tool-picker';
 export type { ListReadFlags } from './named-list-picker';
 export type { OpenTargetOptions, OpenTargetProps } from './open-target';
 export { openTargetProps } from './open-target';
@@ -197,6 +201,26 @@ export {
 } from './principal-action-menu';
 export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
+export type { PublicationVersionCellProps } from './publication-version-cell';
+export { PublicationVersionCell } from './publication-version-cell';
+export type { ContentKind, PublicationKindChoice } from './publication-words';
+export {
+  CONTENT_KIND_HELP,
+  isContentKind,
+  publicationKindChoices,
+  publicationKindLabel,
+  publicationNameHelp,
+  publicationStateLabel,
+  publishedFilesLabel,
+} from './publication-words';
+export { PublishDialog } from './publish/publish-dialog';
+export type {
+  PublishDialogProps,
+  PublishRead,
+  PublishSource,
+} from './publish/publish-dialog-props';
+export type { PublishCalls, UseSharedRead } from './publish/use-publish-calls';
+export { usePublishCalls } from './publish/use-publish-calls';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { RadioGroup } from './radio-group';
 export type { RecordShareDialogProps, ShareRefusal } from './record-share-dialog';
@@ -378,6 +402,7 @@ export {
   InteractionsIcon,
   ManifestIcon,
   MarketplaceIcon,
+  MediaFormatsIcon,
   MembersIcon,
   MenuIcon,
   MinusIcon,
@@ -390,10 +415,10 @@ export {
   PluginIcon,
   PlusIcon,
   PresetsIcon,
+  PublishingIcon,
   SchedulingIcon,
   SearchIcon,
   ServedEndpointsIcon,
-  SessionsIcon,
   SettingsIcon,
   SignOutIcon,
   SortAscIcon,

@@ -1,6 +1,6 @@
 /** The Storage list: the ids of the {@link StoredList} explored through
  * {@link ResourceExplorer} (each stored file with its visibility), the `?q=` filter
- * commit, and the per-directory delete. */
+ * commit, and each folder's acts: its publish and its delete. */
 import {
   Card,
   errorMessage,
@@ -18,6 +18,7 @@ import {
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 
 import { liesUnder } from './folders';
+import { PublishStoredDialog } from './PublishStored';
 import { ResourceExplorer } from './resource-views';
 import { DeleteDirDialog } from './storage-dialogs';
 import { SEARCH_LABEL } from './storage-view';
@@ -27,6 +28,7 @@ import type { StoredList } from './use-stored-list';
 export function ResourceBrowser({
   list,
   deleteDoor,
+  canPublish,
   canUpload,
   selected,
   committedQuery,
@@ -35,6 +37,8 @@ export function ResourceBrowser({
   readonly list: StoredList;
   /** The door a folder's delete goes through; `null` where none is offered. */
   readonly deleteDoor: StorageDoor | null;
+  /** Whether a folder's Publish… is offered. */
+  readonly canPublish: boolean;
   /** Whether the page offers Upload. */
   readonly canUpload: boolean;
   readonly selected: string | undefined;
@@ -50,6 +54,8 @@ export function ResourceBrowser({
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const deleting = useOpenDialog<{ readonly dir: string }>();
   const { dialog: deleteDialog } = deleting;
+  const publishing = useOpenDialog<{ readonly dir: string }>();
+  const { dialog: publishDialog } = publishing;
   const leaveDeletedDir = useLeaveWhereStillOn(
     selected ?? null,
     () => {
@@ -104,6 +110,14 @@ export function ResourceBrowser({
         onOpen={(id) => {
           navigate('storage', { id, q: preserveQuery });
         }}
+        onPublishDir={
+          canPublish
+            ? (dir) => {
+                lineEnds.opened();
+                publishing.open({ dir });
+              }
+            : null
+        }
         onDeleteDir={
           deleteDoor === null
             ? null
@@ -125,6 +139,16 @@ export function ResourceBrowser({
         <h2 className="tai-card-title">All resources</h2>
         {body}
       </div>
+      {publishDialog !== null ? (
+        <PublishStoredDialog
+          key={publishing.key}
+          stored={publishDialog.dir}
+          onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
+          onClose={() => {
+            publishing.close(publishDialog);
+          }}
+        />
+      ) : null}
       {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteDirDialog
           key={deleting.key}

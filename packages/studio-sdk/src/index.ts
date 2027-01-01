@@ -100,6 +100,8 @@ export {
   useExecutionKeyBinding,
 } from './hooks/useCapabilities';
 export type { ClientRead } from './hooks/useClientRead';
+export type { ClipboardCopy, ClipboardCopyMessages } from './hooks/useClipboardCopy';
+export { COPIED_LABEL, copyFailureWords, useClipboardCopy } from './hooks/useClipboardCopy';
 export type { DetailFocus } from './hooks/useDetailFocus';
 export { useDetailFocus } from './hooks/useDetailFocus';
 export { useEveryoneRefusal } from './hooks/useEveryoneRefusal';
@@ -109,6 +111,8 @@ export { useFollowCopy } from './hooks/useFollowCopy';
 export { useGone } from './hooks/useGone';
 export { useLandedOn } from './hooks/useLandedOn';
 export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
+export type { LiveRegion } from './hooks/useLiveRegion';
+export { useLiveRegion } from './hooks/useLiveRegion';
 export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
 export { useOpenDialog } from './hooks/useOpenDialog';
 export type { OwedEnd } from './hooks/useOwedCompletion';
@@ -173,11 +177,13 @@ export { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from './fe
 export {
   agentKindsKey,
   agentsListKey,
+  agentTemplateKey,
   agentVersionsKey,
   callerSessionsKey,
   channelsListKey,
   connectionsKey,
   connectorsKey,
+  conversationRoutesKey,
   doorsListKey,
   envConfigKey,
   extensionsQueryKey,
@@ -196,6 +202,9 @@ export {
   presetsListKey,
   presetVersionsKey,
   principalsKey,
+  publicationKey,
+  publicationsListKey,
+  publishingKey,
   rolesKey,
   sandboxKey,
   stateAttachmentsKey,
@@ -224,7 +233,11 @@ export {
   myLimitsQuery,
   ownSessionRowsQuery,
   principalsQuery,
+  publicationQuery,
+  publicationsQuery,
+  publishingQuery,
   readAgainAfterPrincipalCreated,
+  readAgainAfterPublicationWrite,
   rolesQuery,
   sessionPickerQuery,
   storedFileIds,

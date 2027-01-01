@@ -1,9 +1,9 @@
 /**
  * One stored object's detail, read through the entry door: its id, content type,
  * size and kind, its content (text and documents), the render preview (text on the
- * templates doors), and the actions row (Download, Share…, Delete). The actions row
+ * templates doors), and the actions row (Download, Share…, Publish…, Delete). The actions row
  * needs only the id, so it renders whatever the entry read answers: an object the
- * server refuses to show keeps its Download and Delete. A stored file shows its
+ * server refuses to show keeps its Download, Publish… and Delete. A stored file shows its
  * visibility by its id; its Share… and Delete are its owner's alone.
  */
 import { ApiError, type StoredEntry, type TemplateEntry } from '@tai42/api-client';
@@ -34,6 +34,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useId } from 'react';
 
 import { storageEntryKey } from './keys';
+import { PublishStoredDialog } from './PublishStored';
 import { RenderPreview } from './RenderPreview';
 import { DeleteResourceDialog } from './storage-dialogs';
 import { basename } from './storage-view';
@@ -178,6 +179,8 @@ export function StorageDetail({
   const headingId = useId();
   const deleting = useOpenDialog<{ readonly kind: 'delete' }>();
   const { dialog: deleteDialog } = deleting;
+  const publishing = useOpenDialog<{ readonly kind: 'publish' }>();
+  const { dialog: publishDialog } = publishing;
   const leaveDeleted = useLeaveWhereStillOn(id, () => {
     navigate('storage', { q: filter });
   });
@@ -211,7 +214,7 @@ export function StorageDetail({
           </span>
         )}
         <EntryRead id={id} doors={doors} filter={filter} />
-        {doors.download || shareRow !== null || deleteDoor !== null ? (
+        {doors.download || shareRow !== null || doors.publish || deleteDoor !== null ? (
           <div style={{ display: 'flex', gap: 'var(--tai-space-2)', flexWrap: 'wrap' }}>
             {doors.download ? (
               <Button
@@ -226,6 +229,17 @@ export function StorageDetail({
               </Button>
             ) : null}
             {shareRow !== null ? <StoredFileShareAction row={shareRow} ends={lineEnds} /> : null}
+            {doors.publish ? (
+              <Button
+                aria-label={`Publish ${id}`}
+                onClick={() => {
+                  lineEnds.opened();
+                  publishing.open({ kind: 'publish' });
+                }}
+              >
+                Publish…
+              </Button>
+            ) : null}
             {deleteDoor !== null ? (
               <Button
                 variant="ghost"
@@ -242,6 +256,16 @@ export function StorageDetail({
         ) : null}
         {download.isError ? <ErrorState message={errorMessage(download.error)} /> : null}
       </section>
+      {publishDialog !== null ? (
+        <PublishStoredDialog
+          key={publishing.key}
+          stored={id}
+          onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
+          onClose={() => {
+            publishing.close(publishDialog);
+          }}
+        />
+      ) : null}
       {deleteDialog !== null && deleteDoor !== null ? (
         <DeleteResourceDialog
           key={deleting.key}

@@ -88,12 +88,14 @@ lower ever imports something higher).
 - **`packages/api-client`** — the typed, zod-validated client for the skeleton's
   HTTP API. One schema per endpoint; every response is validated and every
   drift or failure throws. It holds no server state of its own.
-- **`packages/features/*`** — one package per page surface (tools, agents,
-  sessions, presets, hooks, interactions, connectors, my-things, conversations,
-  doors, members, notifications, settings, states, system, observability,
-  scheduling, manifest, marketplace, storage, variables).
-  Each exports its page component and imports only `@tai42/studio-sdk`,
-  `@tai42/api-client`, and TanStack Query.
+- **`packages/features/*`** — one package per page surface or tab (tools, agents,
+  sessions, presets, media-formats, hooks, interactions, connectors, my-things,
+  conversations, doors, members, notifications, settings, states, system,
+  observability, scheduling, manifest, marketplace, storage, publishing,
+  variables).
+  Each exports its page component, but sessions, which exports its tab of the
+  Agents page. Each imports only `@tai42/studio-sdk`, `@tai42/api-client`, and
+  TanStack Query.
 - **`e2e`** — Playwright specs that drive the built Studio against a real running
   skeleton backend, plus a reference plugin exercising the plugin boundary.
 

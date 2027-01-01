@@ -62,7 +62,7 @@ interface FieldNodeProps {
   readonly fieldWording?: Readonly<Record<string, FieldWords>>;
   /** This field's own picker placeholder, when it draws as a select. */
   readonly choiceLabel?: string;
-  /** This field's own words, which a list and the two radios of a yes/no field draw. */
+  /** This field's own words, which a list, a map and the two radios of a yes/no field draw. */
   readonly words?: FieldWords;
 }
 
@@ -348,6 +348,7 @@ function renderCompositeField(
           path={path}
           errors={errors}
           idPrefix={idPrefix}
+          words={args.words}
         />
       );
     case 'union':

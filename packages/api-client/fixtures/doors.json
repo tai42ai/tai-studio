@@ -169,6 +169,22 @@
       "owner": "tai42_skeleton.routers.principals"
     },
     {
+      "name": "api:publications",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": "publishing",
+      "owner": "tai42_skeleton.routers.publications"
+    },
+    {
+      "name": "api:publishing",
+      "identity": "caller",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.publications"
+    },
+    {
       "name": "api:runs",
       "identity": "caller",
       "thread": "none",
@@ -197,7 +213,7 @@
       "identity": "caller",
       "thread": "session",
       "may_start": [],
-      "studio_page": "sessions",
+      "studio_page": "agents",
       "owner": "tai42_skeleton.operations.sessions.doors"
     },
     {
@@ -309,7 +325,7 @@
       "identity": "record",
       "thread": "session",
       "may_start": [],
-      "studio_page": "sessions",
+      "studio_page": "agents",
       "owner": "tai42_skeleton.sessions.engine_door"
     },
     {
@@ -359,6 +375,14 @@
       "may_start": ["tool-run"],
       "studio_page": null,
       "owner": "tai42_skeleton.app.lifecycle.lifespan"
+    },
+    {
+      "name": "tls-ask",
+      "identity": "public",
+      "thread": "none",
+      "may_start": [],
+      "studio_page": null,
+      "owner": "tai42_skeleton.routers.publications"
     },
     {
       "name": "trigger-link",

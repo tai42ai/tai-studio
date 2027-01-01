@@ -1,15 +1,13 @@
 /** TanStack Query keys for the agents feature. */
 
-/**
- * The agents list, the installed kinds, a template's version history and the caller's limits,
- * each read by other features too.
- */
-export { agentKindsKey, agentsListKey, agentVersionsKey, myLimitsKey } from '@tai42/studio-sdk';
-
-/** One template's active version (`GET /api/agents/{name}`). */
-export function agentTemplateKey(name: string) {
-  return ['agents', 'template', name] as const;
-}
+/** The keys other features read or refresh too. */
+export {
+  agentKindsKey,
+  agentsListKey,
+  agentTemplateKey,
+  agentVersionsKey,
+  myLimitsKey,
+} from '@tai42/studio-sdk';
 
 /** The installed skills a template may name (`GET /api/skills`). */
 export const installedSkillsKey = ['agents', 'skills'] as const;

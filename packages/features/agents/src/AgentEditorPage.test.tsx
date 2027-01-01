@@ -18,9 +18,9 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AgentsPage } from './agents';
 import { DEFAULT_TOOLS_LINE } from './AgentToolsSection';
 import {
+  AgentsPage,
   DEFAULT_AGENT_FILE,
   defaults,
   fullProjection,
@@ -58,6 +58,7 @@ function version(number: number, isCurrent: boolean): AgentTemplateVersion {
       keep_running: false,
       retention_seconds: null,
       kind_settings: {},
+      conversions: [],
     },
     is_current: isCurrent,
     created_at: '2026-01-02T00:00:00Z',

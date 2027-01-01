@@ -6,7 +6,7 @@
  * flat (path-matched, order-independent), so grouping is a code-shape choice only.
  */
 import { schemas } from '@tai42/api-client';
-import { AgentsPage } from '@tai42/feature-agents';
+import { AgentsPage, appsTab } from '@tai42/feature-agents';
 import { ConnectionsPage } from '@tai42/feature-connectors';
 import { ConversationsPage } from '@tai42/feature-conversations';
 import { DoorsPage } from '@tai42/feature-doors';
@@ -14,20 +14,27 @@ import { HooksPage } from '@tai42/feature-hooks';
 import { InteractionsPage } from '@tai42/feature-interactions';
 import { ManifestPage, ServedEndpointsPage } from '@tai42/feature-manifest';
 import { MarketplacePage } from '@tai42/feature-marketplace';
+import { MediaFormatsPage } from '@tai42/feature-media-formats';
 import { MembersPage } from '@tai42/feature-members';
 import { MyThingsPage } from '@tai42/feature-my-things';
 import { NotificationsPage } from '@tai42/feature-notifications';
 import { ObservabilityPage } from '@tai42/feature-observability';
 import { PresetsPage } from '@tai42/feature-presets';
+import {
+  DeletePublicationDialog,
+  NewPublicationDialog,
+  PublicationPage,
+  PublishingPage,
+} from '@tai42/feature-publishing';
 import { SchedulingPage } from '@tai42/feature-scheduling';
-import { SessionsPage } from '@tai42/feature-sessions';
+import { sessionsTab } from '@tai42/feature-sessions';
 import { SettingsPage } from '@tai42/feature-settings';
 import { StatesPage } from '@tai42/feature-states';
 import { StoragePage } from '@tai42/feature-storage';
 import { SystemPage } from '@tai42/feature-system';
 import { ToolsPage } from '@tai42/feature-tools';
 import { VariablesPage } from '@tai42/feature-variables';
-import type { RouteSearch } from '@tai42/studio-sdk';
+import { type RouteSearch, sessionSearch } from '@tai42/studio-sdk';
 import { createRoute, redirect, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -40,12 +47,18 @@ import {
   parseMarketplaceSearch,
   parseNumber,
   parseObservabilitySearch,
-  parseSessionsSearch,
+  parsePublishingSearch,
   parseTags,
 } from './route-search';
 import type { AuthedLayoutRoute } from './shell-routes';
 
-/** The authoring surfaces: tools, agents, sessions, presets, variables, states; and what the caller owns. */
+/** The Agents page's Apps tab, over the publishing feature's dialogs and page. */
+const APPS_TAB = appsTab({ NewPublicationDialog, DeletePublicationDialog, PublicationPage });
+
+/**
+ * The authoring surfaces: tools, agents, presets, media formats, variables, states;
+ * and what the caller owns.
+ */
 function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   const toolsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -65,27 +78,25 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     path: '/agents',
     validateSearch: parseAgentsSearch,
     component: function AgentsRoute(): ReactNode {
-      return <AgentsPage search={useSearch({ from: '/authed/agents' })} />;
+      return (
+        <AgentsPage
+          search={useSearch({ from: '/authed/agents' })}
+          sessions={sessionsTab}
+          apps={APPS_TAB}
+        />
+      );
     },
   });
 
-  const sessionsRoute = createRoute({
-    getParentRoute: () => authedLayout,
-    path: '/sessions',
-    validateSearch: parseSessionsSearch,
-    component: function SessionsRoute(): ReactNode {
-      return <SessionsPage search={useSearch({ from: '/authed/sessions' })} />;
-    },
-  });
-  // A session's own address, which a channel's link carries: the session's detail on the
-  // Sessions screen.
+  // A session's own address, which a channel's link carries: that session's page on
+  // the Agents screen's Sessions tab.
   const sessionAddressRoute = createRoute({
     getParentRoute: () => authedLayout,
     path: '/sessions/$session',
     beforeLoad: ({ params }) => {
       // TanStack's redirect() is a control-flow signal designed to be thrown.
       // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw redirect({ to: '/sessions', search: { session: params.session }, replace: true });
+      throw redirect({ to: '/agents', search: sessionSearch(params.session), replace: true });
     },
   });
 
@@ -101,6 +112,12 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     component: function PresetsRoute(): ReactNode {
       return <PresetsPage search={useSearch({ from: '/authed/presets' })} />;
     },
+  });
+
+  const mediaFormatsRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/media-formats',
+    component: (): ReactNode => <MediaFormatsPage search={{}} />,
   });
 
   const variablesRoute = createRoute({
@@ -139,9 +156,9 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
   return [
     toolsRoute,
     agentsRoute,
-    sessionsRoute,
     sessionAddressRoute,
     presetsRoute,
+    mediaFormatsRoute,
     variablesRoute,
     statesRoute,
     myThingsRoute,
@@ -193,7 +210,7 @@ function buildActivityRoutes(authedLayout: AuthedLayoutRoute) {
   return [interactionsRoute, notificationsRoute, conversationsRoute, observabilityRoute];
 }
 
-/** The integration surfaces: connectors, doors, served endpoints, hooks, storage, manifest. */
+/** The integration surfaces: connectors, doors, publishing, served endpoints, hooks, storage, manifest. */
 function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
   const connectorsRoute = createRoute({
     getParentRoute: () => authedLayout,
@@ -224,6 +241,15 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     getParentRoute: () => authedLayout,
     path: '/doors',
     component: (): ReactNode => <DoorsPage search={{}} />,
+  });
+
+  const publishingRoute = createRoute({
+    getParentRoute: () => authedLayout,
+    path: '/publishing',
+    validateSearch: parsePublishingSearch,
+    component: function PublishingRoute(): ReactNode {
+      return <PublishingPage search={useSearch({ from: '/authed/publishing' })} />;
+    },
   });
 
   const servedEndpointsRoute = createRoute({
@@ -265,6 +291,7 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     connectorsRoute,
     connectorAddressRoute,
     doorsRoute,
+    publishingRoute,
     servedEndpointsRoute,
     hooksRoute,
     storageRoute,

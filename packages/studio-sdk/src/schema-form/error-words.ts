@@ -92,12 +92,16 @@ export interface FormErrorValues {
   readonly upload_failed: { readonly name: string; readonly reason: string };
   /** The typed attachment is neither an image's link nor a stored file's id. */
   readonly attachment: object;
-  /** A map's entry has no key. */
-  readonly blank_key: object;
-  /** A map's entry repeats the key of an earlier one. */
-  readonly duplicate_key: object;
-  /** How many of a map's entries are left out of it, by the fault of their key. */
-  readonly unsaved_keys: { readonly blank: number; readonly duplicate: number };
+  /** A map's entry has no key; `key` is what the field's words call one, where they do. */
+  readonly blank_key: { readonly key: string | undefined };
+  /** A map's entry repeats the key of an earlier one; `key` as for `blank_key`. */
+  readonly duplicate_key: { readonly key: string | undefined };
+  /** How many of a map's entries are left out of it, by the fault of their key; `key` as for `blank_key`. */
+  readonly unsaved_keys: {
+    readonly key: string | undefined;
+    readonly blank: number;
+    readonly duplicate: number;
+  };
   /** A templated text has not exactly one source, its one source is empty, or its parameters are no object. */
   readonly templated_text: { readonly problem: 'not_one_source' | 'empty_source' | 'parameters' };
   /** The stored template picked for a templated text is not offered. */
@@ -186,10 +190,11 @@ function mediaSubject(source: MediaErrorSource): string {
   return source.from === 'paste' ? 'The pasted value' : 'The value';
 }
 
-function unsavedKeys({ blank, duplicate }: FormErrorValues['unsaved_keys']): string {
+function unsavedKeys({ key = 'key', blank, duplicate }: FormErrorValues['unsaved_keys']): string {
+  const noun = key.toLowerCase();
   const parts: string[] = [];
-  if (blank > 0) parts.push(`${String(blank)} entry with a blank key`);
-  if (duplicate > 0) parts.push(`${String(duplicate)} entry with a duplicate key`);
+  if (blank > 0) parts.push(`${String(blank)} entry with a blank ${noun}`);
+  if (duplicate > 0) parts.push(`${String(duplicate)} entry with a duplicate ${noun}`);
   return `${parts.join(' and ')} (not saved until fixed)`;
 }
 
@@ -238,8 +243,8 @@ export const FORM_ERROR_WORDS: FormErrorWords = {
   file_not_encoded: ({ name }) => `Could not read "${name}" as an encoded value.`,
   upload_failed: ({ reason }) => reason,
   attachment: () => "Type an image's http or https link or its data: URI, or a stored file's id.",
-  blank_key: () => 'Key is required',
-  duplicate_key: () => 'Duplicate key',
+  blank_key: ({ key = 'Key' }) => `${key} is required`,
+  duplicate_key: ({ key = 'key' }) => `Duplicate ${key.toLowerCase()}`,
   unsaved_keys: unsavedKeys,
   templated_text: ({ problem }) => TEMPLATED_TEXT_SENTENCES[problem],
   template_unavailable: ({ id }) => `The stored template "${id}" is not available.`,

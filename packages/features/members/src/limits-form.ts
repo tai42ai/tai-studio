@@ -16,6 +16,10 @@ export type LimitMember = keyof PersonLimitsOverride;
 export const LIMIT_MEMBERS: readonly LimitMember[] = [
   'max_open_sessions',
   'max_agents',
+  'max_publications',
+  'max_apps',
+  'max_publication_version_bytes',
+  'publish_not_live',
   'max_lifetime_seconds',
   'network_reach',
   'environment_reach',
@@ -32,6 +36,11 @@ export interface DurationDraft {
 export interface LimitsDraft {
   readonly max_open_sessions: string;
   readonly max_agents: string;
+  readonly max_publications: string;
+  readonly max_apps: string;
+  /** In MiB. */
+  readonly max_publication_version_bytes: string;
+  readonly publish_not_live: boolean | null;
   readonly max_lifetime_seconds: DurationDraft;
   readonly network_reach: NetworkReach | '';
   readonly environment_reach: EnvironmentReach | '';
@@ -40,6 +49,7 @@ export interface LimitsDraft {
 
 const SECONDS_PER_HOUR = 3600;
 const HOURS_PER_DAY = 24;
+const BYTES_PER_MIB = 1048576;
 
 /** Whole days and the hours left over; a lifetime of no whole hours keeps its seconds as fractional hours. */
 function durationDraft(seconds: number | null): DurationDraft {
@@ -51,10 +61,18 @@ function durationDraft(seconds: number | null): DurationDraft {
 
 const countDraft = (value: number | null): string => (value === null ? '' : String(value));
 
+const mibText = (bytes: number): string => String(bytes / BYTES_PER_MIB);
+
+const mibDraft = (bytes: number | null): string => (bytes === null ? '' : mibText(bytes));
+
 export function draftOf(override: PersonLimitsOverride): LimitsDraft {
   return {
     max_open_sessions: countDraft(override.max_open_sessions),
     max_agents: countDraft(override.max_agents),
+    max_publications: countDraft(override.max_publications),
+    max_apps: countDraft(override.max_apps),
+    max_publication_version_bytes: mibDraft(override.max_publication_version_bytes),
+    publish_not_live: override.publish_not_live,
     max_lifetime_seconds: durationDraft(override.max_lifetime_seconds),
     network_reach: override.network_reach ?? '',
     environment_reach: override.environment_reach ?? '',
@@ -66,6 +84,10 @@ export function draftOf(override: PersonLimitsOverride): LimitsDraft {
 export const DEFAULT_DRAFT: LimitsDraft = draftOf({
   max_open_sessions: null,
   max_agents: null,
+  max_publications: null,
+  max_apps: null,
+  max_publication_version_bytes: null,
+  publish_not_live: null,
   max_lifetime_seconds: null,
   network_reach: null,
   environment_reach: null,
@@ -76,6 +98,12 @@ export const DEFAULT_DRAFT: LimitsDraft = draftOf({
 function typedNumber(text: string): number | null {
   if (text.trim() === '') return null;
   return Math.round(Number(text));
+}
+
+/** Typed MiB as the wire's whole bytes. */
+function mibBytes(text: string): number | null {
+  if (text.trim() === '') return null;
+  return Math.round(Number(text) * BYTES_PER_MIB);
 }
 
 function lifetimeSeconds({ days, hours }: DurationDraft): number | null {
@@ -89,6 +117,10 @@ function overrideOf(draft: LimitsDraft): PersonLimitsOverride {
   return {
     max_open_sessions: typedNumber(draft.max_open_sessions),
     max_agents: typedNumber(draft.max_agents),
+    max_publications: typedNumber(draft.max_publications),
+    max_apps: typedNumber(draft.max_apps),
+    max_publication_version_bytes: mibBytes(draft.max_publication_version_bytes),
+    publish_not_live: draft.publish_not_live,
     max_lifetime_seconds: lifetimeSeconds(draft.max_lifetime_seconds),
     network_reach: draft.network_reach === '' ? null : draft.network_reach,
     environment_reach: draft.environment_reach === '' ? null : draft.environment_reach,
@@ -135,15 +167,24 @@ function durationText(seconds: number): string {
   return parts.length === 0 ? '0 hours' : parts.join(' ');
 }
 
+/** "<n> MiB", a version's size in the unit its field takes. */
+export const versionSizeText = (bytes: number): string => `${mibText(bytes)} MiB`;
+
+const switchText = (on: boolean): string => (on ? 'on' : 'off');
+
 /** Each row's placeholder: "Default: <value>", the deployment default the read answers. */
 export function defaultPlaceholders(limits: PersonLimits): Record<LimitMember, string> {
   const { defaults } = limits;
   return {
     max_open_sessions: `Default: ${String(defaults.max_open_sessions)}`,
     max_agents: `Default: ${String(defaults.max_agents)}`,
+    max_publications: `Default: ${String(defaults.max_publications)}`,
+    max_apps: `Default: ${String(defaults.max_apps)}`,
+    max_publication_version_bytes: `Default: ${versionSizeText(defaults.max_publication_version_bytes)}`,
+    publish_not_live: `Default: ${switchText(defaults.publish_not_live)}`,
     max_lifetime_seconds: `Default: ${durationText(defaults.max_lifetime_seconds)}`,
     network_reach: `Default: ${NETWORK_LABEL[defaults.network_reach]}`,
     environment_reach: `Default: ${ENVIRONMENT_LABEL[defaults.environment_reach]}`,
-    share_with_everyone: `Default: ${defaults.share_with_everyone ? 'on' : 'off'}`,
+    share_with_everyone: `Default: ${switchText(defaults.share_with_everyone)}`,
   };
 }

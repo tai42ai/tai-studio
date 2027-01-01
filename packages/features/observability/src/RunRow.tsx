@@ -15,6 +15,7 @@ import {
   formatTokenCount,
   openTargetProps,
   RunIdCell,
+  sessionSearch,
   TD,
   TR,
   useAppNavigate,
@@ -93,7 +94,7 @@ function SessionCell({ run }: { readonly run: Run }): ReactNode {
   if (kind !== 'turn' || session === null || turn === null) return <TD>{EMPTY_PLACEHOLDER}</TD>;
   return (
     <TD style={NOWRAP}>
-      <AppLink to="sessions" search={{ session }} className="tai-link">
+      <AppLink to="agents" search={sessionSearch(session)} className="tai-link">
         {`Turn ${String(turn)}`}
       </AppLink>
     </TD>

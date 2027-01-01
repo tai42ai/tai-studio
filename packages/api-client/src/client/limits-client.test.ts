@@ -23,6 +23,10 @@ function clientAnswering(body: unknown) {
 const LIMITS = {
   max_open_sessions: { limit: 5, used: 1 },
   max_agents: { limit: 20, used: 12 },
+  max_publications: { limit: 20, used: 3 },
+  max_apps: { limit: 5, used: 1 },
+  max_publication_version_bytes: 104857600,
+  publish_not_live: false,
   max_lifetime_seconds: 86400,
   network_reach: 'open',
   environment_reach: 'base',
@@ -35,6 +39,10 @@ describe('limits client transport', () => {
     const out = await client.getMyLimits();
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/me/limits');
     expect(out.max_agents).toEqual({ limit: 20, used: 12 });
+    expect(out.max_publications).toEqual({ limit: 20, used: 3 });
+    expect(out.max_apps).toEqual({ limit: 5, used: 1 });
+    expect(out.max_publication_version_bytes).toBe(104857600);
+    expect(out.publish_not_live).toBe(false);
     expect(out.environment_reach).toBe('base');
     expect(out.share_with_everyone).toBe(true);
   });
@@ -61,10 +69,16 @@ const PERSON = {
   person: 'm-1',
   override: {
     max_agents: 30,
+    max_publications: 40,
+    publish_not_live: false,
     environment_reach: 'custom',
     share_with_everyone: false,
   },
   defaults: {
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 104857600,
+    publish_not_live: true,
     max_open_sessions: 5,
     max_agents: 20,
     max_lifetime_seconds: 86400,
@@ -73,6 +87,10 @@ const PERSON = {
     share_with_everyone: true,
   },
   effective: {
+    max_publications: 40,
+    max_apps: 5,
+    max_publication_version_bytes: 104857600,
+    publish_not_live: false,
     max_open_sessions: 5,
     max_agents: 30,
     max_lifetime_seconds: 86400,
@@ -92,6 +110,11 @@ describe('person limits client transport', () => {
     expect(out.defaults.max_agents).toBe(20);
     expect(out.override.environment_reach).toBe('custom');
     expect(out.override.network_reach).toBeNull();
+    expect(out.override.max_publications).toBe(40);
+    expect(out.override.max_apps).toBeNull();
+    expect(out.override.publish_not_live).toBe(false);
+    expect(out.defaults.publish_not_live).toBe(true);
+    expect(out.effective.max_publications).toBe(40);
     expect(out.override.share_with_everyone).toBe(false);
     expect(out.defaults.share_with_everyone).toBe(true);
     expect(out.effective.share_with_everyone).toBe(false);
@@ -103,6 +126,10 @@ describe('person limits client transport', () => {
       max_open_sessions: null,
       max_agents: 30,
       max_lifetime_seconds: null,
+      max_publications: 40,
+      max_apps: null,
+      max_publication_version_bytes: 52428800,
+      publish_not_live: false,
       network_reach: 'tools-only' as const,
       environment_reach: 'custom' as const,
       share_with_everyone: false,

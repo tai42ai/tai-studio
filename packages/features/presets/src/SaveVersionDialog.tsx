@@ -21,7 +21,7 @@ import {
 import type { ReactNode, SyntheticEvent } from 'react';
 
 import { ExtensionsField } from './ExtensionsField';
-import { PresetIoFields } from './PresetIoFields';
+import { INPUT_SCHEMA_DESCRIPTION, PresetIoFields } from './PresetIoFields';
 import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { usePresetEnvKeys } from './usePresetEnvKeys';
 import { useSaveVersionDraft } from './useSaveVersionDraft';
@@ -114,7 +114,7 @@ export function SaveVersionDialog({
           onOutputSchemaChange={draft.setOutputSchema}
           outputMap={draft.outputMap}
           onOutputMapChange={draft.setOutputMap}
-          inputSchemaDescription="An optional JSON Schema for what callers send. An input map needs one. Clear it to drop the schema; leave it to carry the current one forward."
+          inputSchemaDescription={`${INPUT_SCHEMA_DESCRIPTION} Clear it to drop the schema; leave it to carry the current one forward.`}
           outputSchemaDescription="The JSON Schema enforced on this tool's structured output. Clear it to drop the schema; leave it to carry the current one forward."
           templates={binding.templatedTextTemplates}
           idPrefix="save-version"

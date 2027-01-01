@@ -29,6 +29,10 @@ const NONE = {
   network_reach: null,
   environment_reach: null,
   share_with_everyone: null,
+  max_publications: null,
+  max_apps: null,
+  max_publication_version_bytes: null,
+  publish_not_live: null,
 } as const;
 
 const DEFAULTS = {
@@ -38,6 +42,10 @@ const DEFAULTS = {
   network_reach: 'open',
   environment_reach: 'custom',
   share_with_everyone: true,
+  max_publications: 20,
+  max_apps: 5,
+  max_publication_version_bytes: 268435456,
+  publish_not_live: false,
 } as const;
 
 const LIMITS: PersonLimits = {

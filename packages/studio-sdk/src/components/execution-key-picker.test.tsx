@@ -398,6 +398,37 @@ describe('ExecutionKeyPicker — a record that may run as no key', () => {
   });
 });
 
+describe('ExecutionKeyPicker — a publication', () => {
+  const PUBLICATION = { optional: true, recordKind: 'publication' } as const;
+
+  it('opens on the account and lists the keys after it', async () => {
+    renderPicker(loaded([apiKey()]), ACCOUNT, '', PUBLICATION);
+    const select = screen.getByRole('combobox', { name: 'Runs as' });
+    expect(select).toHaveTextContent('You (your account)');
+    expect(select).toHaveAccessibleDescription(
+      "Visitors' calls run as you. Pick a key of yours to run them under its grants instead.",
+    );
+    expect(await optionLabels()).toEqual([
+      'You (your account)',
+      'svc-events — events service key · fp-events',
+    ]);
+  });
+
+  it('answers the account as the empty value', async () => {
+    const { onValueChange } = renderPicker(loaded([apiKey()]), ACCOUNT, 'svc-events', PUBLICATION);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Runs as' }));
+    await user.click(screen.getByRole('option', { name: 'You (your account)' }));
+    expect(onValueChange).toHaveBeenCalledWith('');
+  });
+
+  it('tells an account with no key where to mint one, never that it needs one', () => {
+    renderPicker(loaded([]), ACCOUNT, '', PUBLICATION);
+    expect(screen.getByText(KEY_EMPTY_NOTE)).toBeInTheDocument();
+    expect(screen.queryByText(ACCOUNT_EMPTY_NOTE)).toBeNull();
+  });
+});
+
 describe('canHoldExecutionKey', () => {
   const lists = [pending(), failed(), forbidden(), loaded([]), loaded([apiKey()])];
 

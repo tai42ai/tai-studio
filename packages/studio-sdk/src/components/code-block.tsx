@@ -15,7 +15,7 @@
  */
 import type { CSSProperties } from 'react';
 
-import { COPIED_LABEL, useClipboardCopy } from '../hooks/useClipboardCopy';
+import { COPIED_LABEL, copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
 import { CheckIcon, CopyIcon, XCircleIcon } from './icons';
 import { useOverflowRegion } from './scroll-region';
 
@@ -31,15 +31,7 @@ const DEFAULT_LABEL = 'Code';
 /** The button's resting accessible name; whichever face shows is also its name. */
 const COPY_LABEL = 'Copy code';
 
-/** Shown when the browser offers no clipboard at all (any non-secure context). */
-const NO_CLIPBOARD =
-  'This browser will not write to the clipboard here. Select the code and copy it.';
-
-/** Shown when the write is offered and refused. */
-function writeFailed(reason: unknown): string {
-  const detail = reason instanceof Error ? reason.message : String(reason);
-  return `Copy failed: ${detail}. Select the code and copy it.`;
-}
+const COPY_FAILURES = copyFailureWords('Select the code and copy it.');
 
 /** The frame the copy button is pinned to, over the top-right of the code. */
 const frameStyle: CSSProperties = { position: 'relative' };
@@ -55,15 +47,7 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   // needs the `<pre>`, and this component publishes no `ref` prop.
   const region = useOverflowRegion(undefined, language ?? DEFAULT_LABEL);
 
-  const {
-    copied,
-    error: copyError,
-    announcement,
-    copy,
-  } = useClipboardCopy({
-    noClipboard: NO_CLIPBOARD,
-    writeFailed,
-  });
+  const { copied, error: copyError, announcement, copy } = useClipboardCopy(COPY_FAILURES);
 
   const handleCopy = (): void => {
     void copy(() => code);

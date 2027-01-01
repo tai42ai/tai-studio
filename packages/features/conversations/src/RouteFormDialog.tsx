@@ -6,14 +6,15 @@
  * URL key).
  *
  * The route name, the target, the door and the execution key are authored by
- * `RouteBindingFields`, whose pickers choose each name from the deployment's own lists;
+ * `RouteBindingFields`, whose pickers choose each name from the deployment's own lists, and its
+ * reply texts by `ReplyTextsFields`, from the replies the picked door admits;
  * the rest of the route is authored through the SDK's `SchemaForm` over
  * `routeSettingsSchema`. The whole value is checked against the schema built from the
  * contract's published `ConversationRouteCreate` document (see `route-schema`), so the
  * document's constraints are refused in-form with each field's own text. What only the server checks (the residual callback-URL
  * rule, the overlap rule, the attach-check refusals a target's bind validator raises)
  * surfaces via `ErrorState`; a refusal naming the execution key, the target, the channel's
- * account or a program shows under its control while that control is on screen. Every target kind carries the
+ * account, a program or a reply shows under its control while that control is on screen. Every target kind carries the
  * start and reply programs (`start_expr`/`reply_expr`) and a tool target the three parked-run
  * ones (`cancel_expr`/`resume_expr`/`extras_expr`), each a templated text with
  * `x-tai42-expression`; the host's ambient `ExpressionFieldContext` renders the visual jq
@@ -50,7 +51,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SyntheticEvent, useMemo, useState } from 'react';
 
 import { conversationRoutesKey } from './keys';
+import { ReplyTextsFields } from './ReplyTextsFields';
 import { routeFormErrors } from './route-form-errors';
+import { refusedReplyPath, replyPath } from './route-reply-texts';
 import {
   blankRouteValue,
   formValueToBody,
@@ -122,12 +125,14 @@ function accountOnScreen(
  * that field's control is on screen. Both are the latest submit's; a submit its own checks
  * block carries no refusal. A refusal naming no member, or one whose control is off
  * screen, shows under the form; a field error whose control is off screen is not shown, since
- * the next submit checks the value as it then stands.
+ * the next submit checks the value as it then stands. Every reply `value`
+ * words is on screen; a refusal names one in its message.
  */
 function placeSaveRefusal(
   error: unknown,
   errors: SchemaFormErrors | undefined,
   onScreen: (field: string) => boolean,
+  value: RouteFormValue,
 ): { readonly errors: SchemaFormErrors | undefined; readonly general: string | null } {
   const shown =
     errors === undefined
@@ -136,9 +141,13 @@ function placeSaveRefusal(
   const membersOnScreen = Object.entries(MEMBER_FIELDS)
     .filter(([, field]) => onScreen(field))
     .map(([member]) => member);
-  const placed = placeRefusal(error, refusedFieldFromError(error), membersOnScreen);
+  const placed = placeRefusal(error, refusedFieldFromError(error) ?? refusedReplyPath(error), [
+    ...membersOnScreen,
+    ...Object.keys(value.reply_texts ?? {}).map(replyPath),
+  ]);
   if (placed === null) return { errors: shown, general: null };
-  const field = placed.member === null ? undefined : MEMBER_FIELDS[placed.member];
+  const field =
+    placed.member === null ? undefined : (MEMBER_FIELDS[placed.member] ?? placed.member);
   return field === undefined
     ? { errors: shown, general: placed.message }
     : { errors: { ...shown, [field]: placed.message }, general: null };
@@ -209,6 +218,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
       (field !== TARGET_NAME_FIELD || targetKind === submittedKind) &&
       programOnScreen(field, targetKind) &&
       accountOnScreen(field, door, pickers.connectorId),
+    value,
   );
 
   const title =
@@ -260,6 +270,7 @@ export function RouteFormDialog({ initial, onClose }: RouteFormDialogProps): Rea
               errors={placed.errors}
               idPrefix="route-form"
             />
+            <ReplyTextsFields value={value} onChange={setValue} errors={placed.errors} />
           </FormReadyScope>
           {placed.general === null ? null : <ErrorState message={placed.general} />}
           <div className="tai-dialog-actions">

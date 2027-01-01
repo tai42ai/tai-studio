@@ -46,6 +46,7 @@ const MEMBER_FIELDS: Readonly<Record<keyof AgentTemplateBody | 'name', AgentFiel
   retention_seconds: 'retentionSeconds',
   kind_folders: 'kindFolders',
   kind_settings: 'kindSettings',
+  conversions: null,
 };
 
 /**

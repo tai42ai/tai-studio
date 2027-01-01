@@ -29,9 +29,9 @@ export type TokenRequirement = 'always' | { readonly anyOf: readonly string[] };
  */
 export const TOKEN_REQUIREMENTS = {
   tools: { anyOf: ['/api/tools'] },
-  agents: { anyOf: ['/api/agents'] },
-  sessions: { anyOf: ['/api/sessions'] },
+  agents: { anyOf: ['/api/agents', '/api/sessions', '/api/publications'] },
   presets: { anyOf: ['/api/presets'] },
+  'media-formats': { anyOf: ['/api/media-formats/places'] },
   variables: { anyOf: ['/api/variables'] },
   myThings: { anyOf: ['/api/ownership/my-things'] },
   states: { anyOf: ['/api/states', '/api/state-templates'] },
@@ -40,6 +40,7 @@ export const TOKEN_REQUIREMENTS = {
   conversations: { anyOf: ['/api/conversations'] },
   connectors: { anyOf: ['/api/connections', '/api/connectors'] },
   doors: { anyOf: ['/api/doors'] },
+  publishing: { anyOf: ['/api/publications'] },
   servedEndpoints: { anyOf: ['/api/sub-mcp'] },
   hooks: { anyOf: ['/api/hooks'] },
   // Either grant's list opens the screen. The presence read `/api/storage` is

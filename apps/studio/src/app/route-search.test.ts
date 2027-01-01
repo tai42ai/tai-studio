@@ -4,13 +4,13 @@
  * backslash, protocol-relative, control-character, or absolute-URL variant a browser could
  * normalize into a cross-origin open redirect must fall back to the root `/`, where the
  * capability-gated landing route picks the destination — the tags parser and the
- * `/agents` and `/sessions` search parsers.
+ * `/agents` and `/publishing` search parsers.
  */
 import { describe, expect, it } from 'vitest';
 
 import {
   parseAgentsSearch,
-  parseSessionsSearch,
+  parsePublishingSearch,
   parseTags,
   safeInternalPath,
 } from './route-search';
@@ -94,55 +94,83 @@ describe('parseTags', () => {
 });
 
 describe('parseAgentsSearch', () => {
-  it('parses the template opened, the create flag, the kind and the visibility', () => {
-    expect(
-      parseAgentsSearch({ agent: 'planner', kind: 'claude-code', visibility: 'shared' }),
-    ).toStrictEqual({
+  it("parses the tab and every tab's members", () => {
+    const members = {
+      tab: 'sessions',
       agent: 'planner',
-      create: undefined,
+      create: true,
       kind: 'claude-code',
       visibility: 'shared',
-      tags: undefined,
-      q: undefined,
-    });
-    expect(parseAgentsSearch({ create: true }).create).toBe(true);
+      tags: ['text'],
+      q: 'plan',
+      session: 'ses-1',
+      state: 'waiting',
+      open: 'reader',
+      app: 'notes',
+    };
+    expect(parseAgentsSearch(members)).toStrictEqual(members);
   });
 
-  it('drops an agent, a create flag, a kind or a visibility that is not its shape', () => {
-    expect(
-      parseAgentsSearch({ agent: 5, create: 'yes', kind: 7, visibility: 'public' }),
-    ).toStrictEqual({
-      agent: undefined,
-      create: undefined,
-      kind: undefined,
-      visibility: undefined,
-      tags: undefined,
-      q: undefined,
-    });
-    expect(parseAgentsSearch({ create: false }).create).toBeUndefined();
-  });
-});
-
-describe('parseSessionsSearch', () => {
-  const NOTHING = { session: undefined, state: undefined, agent: undefined, open: undefined };
-
-  it('parses the session opened, the two filters and the agent the dialog opens on', () => {
-    expect(
-      parseSessionsSearch({ session: 'ses-1', state: 'waiting', agent: 'writer', open: 'reader' }),
-    ).toStrictEqual({ session: 'ses-1', state: 'waiting', agent: 'writer', open: 'reader' });
+  it.each(['agents', 'sessions', 'apps'])('knows the tab %s', (tab) => {
+    expect(parseAgentsSearch({ tab }).tab).toBe(tab);
   });
 
   it.each(['opening', 'idle', 'running', 'waiting', 'failed', 'expired', 'closing', 'closed'])(
-    'knows the state %s',
+    'knows the session state %s',
     (state) => {
-      expect(parseSessionsSearch({ state }).state).toBe(state);
+      expect(parseAgentsSearch({ state }).state).toBe(state);
     },
   );
 
-  it('drops a state the server does not have, a value that is no string and an empty one', () => {
+  const NOTHING = {
+    tab: undefined,
+    agent: undefined,
+    create: undefined,
+    kind: undefined,
+    visibility: undefined,
+    tags: undefined,
+    q: undefined,
+    session: undefined,
+    state: undefined,
+    open: undefined,
+    app: undefined,
+  };
+
+  it('drops a value of the wrong shape', () => {
     expect(
-      parseSessionsSearch({ session: 5, state: 'asleep', agent: '', open: true }),
+      parseAgentsSearch({
+        tab: 'runs',
+        agent: 5,
+        create: 'yes',
+        kind: 7,
+        visibility: 'public',
+        tags: 3,
+        q: 5,
+        session: 5,
+        state: 'asleep',
+        open: true,
+        app: 9,
+      }),
     ).toStrictEqual(NOTHING);
-    expect(parseSessionsSearch({})).toStrictEqual(NOTHING);
+    expect(parseAgentsSearch({ create: false })).toStrictEqual(NOTHING);
+  });
+
+  it('drops an empty name, which names nothing', () => {
+    expect(parseAgentsSearch({ agent: '', session: '', open: '', app: '' })).toStrictEqual(NOTHING);
+  });
+});
+
+describe('parsePublishingSearch', () => {
+  it('parses the tab, the publication opened and the two filters', () => {
+    expect(
+      parsePublishingSearch({ tab: 'domain', publication: 'notes', kind: 'files', q: 'no' }),
+    ).toStrictEqual({ tab: 'domain', publication: 'notes', kind: 'files', q: 'no' });
+    expect(parsePublishingSearch({ tab: 'published' }).tab).toBe('published');
+  });
+
+  it('drops a value of the wrong shape', () => {
+    expect(
+      parsePublishingSearch({ tab: 'versions', publication: '', kind: 7, q: 5 }),
+    ).toStrictEqual({ tab: undefined, publication: undefined, kind: undefined, q: undefined });
   });
 });

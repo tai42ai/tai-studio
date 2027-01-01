@@ -4,8 +4,14 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
-import { AgentsPage } from './agents';
-import { fullProjection, kind, renderWithProviders, stubClient, template } from './test-utils';
+import {
+  AgentsPage,
+  fullProjection,
+  kind,
+  renderWithProviders,
+  stubClient,
+  template,
+} from './test-utils';
 
 const settings = { type: 'object', properties: { extra: { type: 'object', title: 'Extra' } } };
 

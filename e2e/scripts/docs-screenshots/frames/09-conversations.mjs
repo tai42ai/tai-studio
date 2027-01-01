@@ -30,8 +30,8 @@
  *   the `web` channel door, framing the execution key (the first listed one) and the five
  *   door-contract jq fields.
  * - conversation-route-reply-texts — the CREATE dialog for the `status-digest` agent template
- *   (forced) framing its Reply texts group, with the failed-turn and pairing-code words filled
- *   in.
+ *   (forced) framing its Reply texts group on the `web` door, with the failed-turn and
+ *   pairing-code replies added and worded.
  * - conversation-route-channel-hint — the CREATE dialog's Door group on the `web` channel, with
  *   that channel's identity hint under "Our identity".
  * - conversation-route-no-grant — the CREATE dialog's Target group when `GET /api/agents` answers
@@ -524,9 +524,9 @@ export const AUTHED_FRAMES = [
   },
   {
     // The CREATE dialog for an agent target framing its Reply texts group: the route's own
-    // words for the platform's fixed participant replies, one text per language, a reply with
-    // no text being the built-in English. The action fills the required fields and gives two
-    // of the replies a text. Nothing is submitted, so no backend state is touched and the frame
+    // words for replies the `web` door admits, one text per language, a reply not shown being
+    // the built-in English. The action fills the required fields, adds two of the platform's
+    // replies and gives each a text. Nothing is submitted, so no backend state is touched and the frame
     // is deterministic.
     name: 'conversation-route-reply-texts',
     path: '/conversations',
@@ -538,16 +538,21 @@ export const AUTHED_FRAMES = [
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
       const addText = async (reply, tag, text) => {
+        await pickRouteOption(page, dialog, 'Add a platform reply', reply);
         const group = replyTexts.getByRole('group', { name: reply, exact: true });
-        await group.getByRole('button', { name: 'Add entry' }).click();
-        await group.getByRole('textbox', { name: 'Key 1' }).fill(tag);
+        await group.getByRole('button', { name: 'Add a language' }).click();
+        await group.getByRole('textbox', { name: 'Language' }).fill(tag);
         const field = group.getByRole('textbox', { name: 'Text' });
         await field.fill(text);
         return field;
       };
-      await addText('Failed turn', 'en', 'Something went wrong, please try again.');
+      await addText(
+        'A message the person sent could not be handled.',
+        'en',
+        'Something went wrong, please try again.',
+      );
       const pairingCode = await addText(
-        'Pairing code',
+        'The person asked to link another conversation and is given a pairing code.',
         'en',
         'Your code is {pairing_code}. It works until {expires_at}.',
       );

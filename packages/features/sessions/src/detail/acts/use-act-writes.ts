@@ -2,6 +2,7 @@
 import type { schemas } from '@tai42/api-client';
 import {
   readAgain,
+  sessionSearch,
   useApi,
   useAppNavigate,
   type useOpenDialog,
@@ -125,7 +126,7 @@ export function useActWrites({
         write(
           () => fork(turn),
           ({ id }) => {
-            navigate('sessions', { session: id });
+            navigate('agents', sessionSearch(id));
           },
         ),
       move: (version) =>
