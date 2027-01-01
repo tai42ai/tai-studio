@@ -18,9 +18,6 @@ export const allToolSchemas = openapi.toolsSchemaMap;
 export const runAnswer = openapi.runAnswerResponse;
 export type RunAnswer = z.infer<typeof runAnswer>;
 
-/** @alias a published name; it leaves with the next major version */
-export const runToolResult = runAnswer;
-
 /** The lifecycle status a parked interaction on a run's subject carries: a pending ask, an
  * ask whose continuation is resuming, or a resolved run's waiting outcome (clean/failed). */
 export const parkedStatus = openapi.parkedEntry.shape.status;
