@@ -1,8 +1,7 @@
 /**
- * Renders the property fields of an object schema, one {@link FieldNode} per
- * property, and records the object's `shape` as expanded for every field below it
- * (see {@link ExpandedShapesContext}). Each child's edits are folded back into an immutable copy of the
- * object value; an optional `skip` omits a property (used for a union's
+ * Renders the property fields of an object schema, one `node` per property, and records
+ * the object's `shape` as expanded for every field below it (see
+ * {@link ExpandedShapesContext}). Each child's edits are folded back into an immutable copy of the object value; an optional `skip` omits a property (used for a union's
  * discriminator tag, which the variant picker owns). The first edit in an object the
  * value does not hold brings the object's required fixed values, which nobody can type.
  */
@@ -12,7 +11,7 @@ import { isRecord, ownValue } from '../guards';
 import { ExpandedShapesContext } from './context';
 import { DateRangeField, dateRangePairs } from './date-range-field';
 import { requiredFixedValues } from './default-value';
-import { FieldNode } from './field-node';
+import type { FieldNodeComponent } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
 import { useNewestValue } from './newest-value';
 import { fieldDrawingOrder } from './page-elements';
@@ -21,6 +20,7 @@ import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { isFieldVisible } from './visibility';
 
 export function ObjectFields({
+  node: FieldNode,
   properties: declaredProperties,
   shape,
   requiredKeys,
@@ -34,6 +34,7 @@ export function ObjectFields({
   markRequired = false,
   fieldWording,
 }: {
+  node: FieldNodeComponent;
   properties: readonly (readonly [string, JsonSchema])[];
   /** The object model's `shape`: the group a field's visibility is judged in, recorded as
    *  expanded for the fields below. */

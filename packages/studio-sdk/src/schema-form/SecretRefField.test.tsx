@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RecordEntryRenderer } from './context';
 import { RecordEntryRendererContext } from './context';
+import { FieldNode } from './field-node';
 import { RecordField } from './record-field';
 import type { SecretRef } from './SecretRefField';
 import { SecretRefField } from './SecretRefField';
@@ -185,6 +186,7 @@ describe('SecretRefField', () => {
     render(
       <RecordEntryRendererContext.Provider value={renderEntry}>
         <RecordField
+          node={FieldNode}
           heading="Headers"
           description={undefined}
           error={undefined}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultValueForSchema, skeletonValueForSchema } from './default-value';
+import {
+  defaultValueForSchema,
+  newRowValueForSchema,
+  skeletonValueForSchema,
+} from './default-value';
 import type { JsonSchema } from './types';
 
 describe('defaultValueForSchema', () => {
@@ -201,5 +205,16 @@ describe('a `true` and a `false` schema', () => {
       expect(defaultValueForSchema(schema)).toEqual({});
       expect(skeletonValueForSchema(schema)).toEqual({});
     }
+  });
+});
+
+describe('newRowValueForSchema', () => {
+  it.each<[string, JsonSchema, unknown]>([
+    ['the default a schema carries', { type: 'string', default: 'draft' }, 'draft'],
+    ['an empty text for a string', { type: 'string' }, ''],
+    ['false for a boolean', { type: 'boolean' }, false],
+    ['nothing for a number', { type: 'number' }, undefined],
+  ])('starts a row with %s', (_case, schema, started) => {
+    expect(newRowValueForSchema(schema, schema)).toBe(started);
   });
 });

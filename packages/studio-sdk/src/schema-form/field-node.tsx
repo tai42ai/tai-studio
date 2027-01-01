@@ -1,22 +1,19 @@
 /**
  * The recursive dispatcher: classifies a single schema node and renders the
- * matching field component for its model kind (const/number/boolean render
- * inline; every other kind delegates to a dedicated field component). Object,
- * array, and union renderers recurse back through here for their children.
+ * field component for its model kind. A container (array, object, record,
+ * union) draws each child with the `node` it is handed, this component, so no
+ * field module imports the dispatcher back.
  */
-import { memo, type ReactNode, useContext } from 'react';
+import { type ComponentType, memo, type ReactNode, useContext } from 'react';
 
-import { Checkbox } from '../components/checkbox';
-import { Field } from '../components/field';
-import { TextInput, WordedNumberInput } from '../components/inputs';
-import { RadioGroup } from '../components/radio-group';
 import { isRecord, ownValue } from '../guards';
 import { useApiIfProvided } from '../hooks/useApi';
-import { jsonEqual } from '../json-equal';
 import { ArrayField } from './array-field';
 import { AttachmentsField } from './attachments-field';
+import { BooleanField } from './boolean-field';
 import { classifySchema, offersNotSet } from './classify';
 import { CollapsedObjectField } from './collapsed-object-field';
+import { ConstField } from './const-field';
 import { ExpandedShapesContext } from './context';
 import { requiredFixedValues } from './default-value';
 import { EnumField } from './enum-field';
@@ -24,17 +21,16 @@ import { FieldGroup } from './field-group';
 import type { FieldModel } from './field-model';
 import { JsonField } from './json-field';
 import { MultiSelectField } from './multiselect-field';
-import { NOT_SET_OPTION, NotSetCheckbox, unsetKey } from './not-set';
+import { NotSetCheckbox } from './not-set';
+import { NumberField } from './number-field';
 import { ObjectFields } from './object-fields';
 import { RecordField } from './record-field';
-import { scalarLabel } from './resolve';
 import { StringField } from './string-field';
 import { TemplatedField } from './templated-field';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 import { UnionField } from './union-field';
-import { BOOLEAN_WORDS } from './value-text';
 
-interface FieldNodeProps {
+export interface FieldNodeProps {
   readonly schema: JsonSchema;
   readonly root: JsonSchema;
   readonly value: unknown;
@@ -65,6 +61,9 @@ interface FieldNodeProps {
   /** This field's own words, which a list, a map and the two radios of a yes/no field draw. */
   readonly words?: FieldWords;
 }
+
+/** What a container draws each of its children with. */
+export type FieldNodeComponent = ComponentType<FieldNodeProps>;
 
 function labelText(title: string | undefined, props: FieldNodeProps): string {
   const { label } = props;
@@ -108,6 +107,8 @@ function FieldNodeImpl(props: FieldNodeProps): ReactNode {
     words: props.words,
   });
 }
+
+export const FieldNode = memo(FieldNodeImpl);
 
 /** The props the per-kind renderer needs, computed once by {@link FieldNodeImpl}. */
 interface RenderFieldArgs {
@@ -276,6 +277,7 @@ function renderCompositeField(
       }
       return (
         <ArrayField
+          node={FieldNode}
           heading={heading}
           description={description}
           error={error}
@@ -318,6 +320,7 @@ function renderCompositeField(
         <FieldGroup heading={heading} description={description} error={error} atRoot={path === ''}>
           {notSet}
           <ObjectFields
+            node={FieldNode}
             properties={model.properties}
             shape={model.shape}
             requiredKeys={model.required}
@@ -336,6 +339,7 @@ function renderCompositeField(
     case 'record':
       return (
         <RecordField
+          node={FieldNode}
           heading={heading}
           description={description}
           error={error}
@@ -354,6 +358,7 @@ function renderCompositeField(
     case 'union':
       return (
         <UnionField
+          node={FieldNode}
           heading={heading}
           description={description}
           error={error}
@@ -369,130 +374,4 @@ function renderCompositeField(
         />
       );
   }
-}
-
-export const FieldNode = memo(FieldNodeImpl);
-
-/** The label/description/error chrome every scalar leaf field shares. */
-interface ScalarFieldChrome {
-  readonly heading: string;
-  readonly description: string | undefined;
-  readonly error: string | undefined;
-}
-
-/**
- * A `const`-pinned value, shown as the form holds it: read-only when required, else a
- * checkbox that sets the one value or leaves it out.
- */
-function ConstField({
-  heading,
-  description,
-  error,
-  constValue,
-  value,
-  required,
-  onChange,
-}: ScalarFieldChrome & {
-  constValue: unknown;
-  value: unknown;
-  required: boolean;
-  onChange: (value: unknown) => void;
-}): ReactNode {
-  if (required) {
-    return (
-      <Field label={heading} description={description} error={error}>
-        <TextInput value={value === undefined ? '' : scalarLabel(value)} readOnly disabled />
-      </Field>
-    );
-  }
-  return (
-    <Field label={heading} description={description} error={error}>
-      <Checkbox
-        label={scalarLabel(constValue)}
-        checked={jsonEqual(value, constValue)}
-        onCheckedChange={(checked) => {
-          onChange(checked ? constValue : undefined);
-        }}
-      />
-    </Field>
-  );
-}
-
-/** A number/integer field; an empty input clears the value to `undefined`. */
-function NumberField({
-  heading,
-  description,
-  error,
-  integer,
-  words,
-  value,
-  onChange,
-}: ScalarFieldChrome & {
-  integer: boolean;
-  words: FieldWords | undefined;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}): ReactNode {
-  return (
-    <Field label={heading} description={description} error={error}>
-      <WordedNumberInput
-        words={words}
-        step={integer ? '1' : 'any'}
-        value={typeof value === 'number' ? value : ''}
-        onChange={(event) => {
-          const raw = event.target.value;
-          onChange(raw === '' ? undefined : Number(raw));
-        }}
-      />
-    </Field>
-  );
-}
-
-/**
- * A boolean field: a checkbox, or with `radio` its two words as a radio group. One that may be
- * left unset is the radio group with "Not set" first.
- */
-function BooleanField({
-  heading,
-  description,
-  error,
-  mayBeUnset,
-  radio,
-  words,
-  value,
-  onChange,
-}: ScalarFieldChrome & {
-  mayBeUnset: boolean;
-  radio: boolean;
-  words: FieldWords | undefined;
-  value: unknown;
-  onChange: (value: unknown) => void;
-}): ReactNode {
-  if (radio || mayBeUnset) {
-    return (
-      <Field label={heading} description={description} error={error} group>
-        <RadioGroup
-          options={[
-            ...(mayBeUnset ? [NOT_SET_OPTION] : []),
-            { value: 'true', label: words?.trueLabel ?? BOOLEAN_WORDS[0] },
-            { value: 'false', label: words?.falseLabel ?? BOOLEAN_WORDS[1] },
-          ]}
-          value={typeof value === 'boolean' ? String(value) : unsetKey(mayBeUnset, value)}
-          onValueChange={(next) => {
-            onChange(next === NOT_SET_OPTION.value ? undefined : next === 'true');
-          }}
-        />
-      </Field>
-    );
-  }
-  return (
-    <Field label={heading} description={description} error={error}>
-      <Checkbox
-        checked={value === true}
-        onCheckedChange={(checked) => {
-          onChange(checked);
-        }}
-      />
-    </Field>
-  );
 }

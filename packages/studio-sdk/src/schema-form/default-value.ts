@@ -15,6 +15,7 @@
  * union variant switch): same walk, but every required field with a known empty
  * value is minted, so the committed seed has no missing required field. A minted
  * empty value may still fail its own value check (see the sibling's docstring).
+ * `newRowValueForSchema` is the entry for a row a user adds to a list or a map.
  */
 import { classifySchema } from './classify';
 import { FORM_ERROR_WORDS } from './error-words';
@@ -67,6 +68,23 @@ export function defaultValueForSchema(schema: JsonSchema, root: JsonSchema = sch
  */
 export function skeletonValueForSchema(schema: JsonSchema, root: JsonSchema = schema): unknown {
   return finiteSeed(seedValue(schema, root, true, new Set()));
+}
+
+/**
+ * The value a row a user adds to a list or a map starts with: what `defaultValueForSchema`
+ * gives, else `''` for a string and `false` for a boolean, else nothing.
+ */
+export function newRowValueForSchema(schema: JsonSchema, root: JsonSchema): unknown {
+  const seeded = defaultValueForSchema(schema, root);
+  if (seeded !== undefined) return seeded;
+  switch (classifySchema(schema, root).model.kind) {
+    case 'string':
+      return '';
+    case 'boolean':
+      return false;
+    default:
+      return undefined;
+  }
 }
 
 /**
