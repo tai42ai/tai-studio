@@ -4,8 +4,6 @@
  * The map takes the rows of a key of their own; a blank key and a later duplicate stay in the
  * rows alone, and are told by their ids.
  */
-import { useRef } from 'react';
-
 import { isRecord, ownValue } from '../guards';
 import { type FocusAfterRemove, useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
 import { useNewestRows } from './newest-value';
@@ -45,6 +43,23 @@ function analyzeRows(rows: readonly MapRow[]): Analysis {
   return { value, blankRowIds, duplicateRowIds };
 }
 
+/** The rows in order, and the id the next new row takes: one no row had. */
+interface HeldRows {
+  readonly rows: readonly MapRow[];
+  readonly nextId: number;
+}
+
+/** The rows of a map: an entry keeps the id of the held row of its key, and a new one takes its own. */
+function rowsFromValue(source: unknown, held: HeldRows = { rows: [], nextId: 0 }): HeldRows {
+  let { nextId } = held;
+  const rows = Object.entries(isRecord(source) ? source : {}).map(([key, value]) => ({
+    id: held.rows.find((row) => row.key === key)?.id ?? nextId++,
+    key,
+    value,
+  }));
+  return { rows, nextId };
+}
+
 export interface MapRows extends Pick<Analysis, 'blankRowIds' | 'duplicateRowIds'> {
   readonly rows: readonly MapRow[];
   /** Add an entry of `value` whose key is still blank. */
@@ -58,31 +73,21 @@ export interface MapRows extends Pick<Analysis, 'blankRowIds' | 'duplicateRowIds
 }
 
 export function useMapRows(value: unknown, onChange: (value: unknown) => void): MapRows {
-  const nextId = useRef(0);
-  const rowsFromValue = (source: unknown, held: readonly MapRow[] | undefined): MapRow[] =>
-    isRecord(source)
-      ? Object.entries(source).map(([key, entryValue]) => ({
-          id: held?.find((row) => row.key === key)?.id ?? nextId.current++,
-          key,
-          value: entryValue,
-        }))
-      : [];
-
   const newest = useNewestRows(value, onChange, rowsFromValue);
-  const { rows } = newest;
+  const { rows } = newest.rows;
 
-  const commit = (nextRows: MapRow[]): void => {
-    newest.commit(nextRows, analyzeRows(nextRows).value);
+  const commit = (nextRows: readonly MapRow[], nextId = newest.read().rows.nextId): void => {
+    newest.commit({ rows: nextRows, nextId }, analyzeRows(nextRows).value);
   };
   const setKey = (id: number, key: string): void => {
-    commit(newest.read().rows.map((row) => (row.id === id ? { ...row, key } : row)));
+    commit(newest.read().rows.rows.map((row) => (row.id === id ? { ...row, key } : row)));
   };
   const setValue = (id: number, next: unknown): void => {
-    commit(newest.read().rows.map((row) => (row.id === id ? { ...row, value: next } : row)));
+    commit(newest.read().rows.rows.map((row) => (row.id === id ? { ...row, value: next } : row)));
   };
   const focus = useFocusAfterRemove(rows.map((row) => row.id));
   const remove = (id: number): void => {
-    const current = newest.read().rows;
+    const current = newest.read().rows.rows;
     focus.removed(current.findIndex((row) => row.id === id));
     commit(current.filter((row) => row.id !== id));
   };
@@ -100,7 +105,8 @@ export function useMapRows(value: unknown, onChange: (value: unknown) => void): 
     blankRowIds,
     duplicateRowIds,
     add: (entry) => {
-      commit([...newest.read().rows, { id: nextId.current++, key: '', value: entry }]);
+      const held = newest.read().rows;
+      commit([...held.rows, { id: held.nextId, key: '', value: entry }], held.nextId + 1);
     },
     setKey,
     setValue,

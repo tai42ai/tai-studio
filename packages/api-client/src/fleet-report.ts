@@ -347,7 +347,7 @@ function summarizeWith(
     .map((entry) => ({
       name: entry.name,
       outcome: entry.outcome as FleetFailureOutcome,
-      message: entry.error ?? entry.detail ?? null,
+      message: entry.error ?? entry.detail,
       withheld: withheld.has(entry.name),
     }));
   return {

@@ -22,8 +22,7 @@ export function safeInternalPath(raw: string | undefined): string {
   // Reject backslashes (browsers fold `\` to `/`) and C0 control chars + DEL
   // (browsers strip tab/newline/CR from URLs), either of which can turn a
   // `/…`-looking value into a protocol-relative `//host` cross-origin redirect.
-  // eslint-disable-next-line no-control-regex -- rejecting control chars is the point.
-  if (/[\\\x00-\x1f\x7f]/.test(raw)) return '/';
+  if (Array.from(raw).some((char) => char === '\\' || char < ' ' || char === '\x7f')) return '/';
   // Root-relative only, and never protocol-relative (`//host`).
   if (!raw.startsWith('/') || raw.startsWith('//')) return '/';
   return raw;

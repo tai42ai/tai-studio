@@ -50,6 +50,8 @@
  *   after a failed re-read of the tool descriptions and the states catalog (forced 503s): the
  *   dialog's failed-refresh line with its Retry.
  */
+/** @import { Locator, Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { placeholderPng } from '../../placeholder-png.mjs';
 import { stubAgentTemplates } from '../shared/agent-stubs.mjs';
 import { WAIT_TIMEOUT } from '../shared/capture-target.mjs';
@@ -65,19 +67,31 @@ import { pageOf, stubGet } from '../shared/route-stubs.mjs';
 
 /** The seeded conversation route and the thread inside it the Conversations shot
  * deep-links to. Both exist only at runtime — the route is created and its threads are
- * opened by real turns after boot — so the seed exports them; there is no static fallback. */
-const CONVERSATION_ROUTE = process.env.STUDIO_CONVERSATION_ROUTE;
-const CONVERSATION_THREAD = process.env.STUDIO_CONVERSATION_THREAD;
+ * opened by real turns after boot — so the seed exports them; an empty one is a variable left
+ * unset, which stops a run that holds the frame. */
+const CONVERSATION_ROUTE = process.env.STUDIO_CONVERSATION_ROUTE ?? '';
+const CONVERSATION_THREAD = process.env.STUDIO_CONVERSATION_THREAD ?? '';
 
-/** A route dialog field's whole block (label, description, control and lines): a single
- * field's label is a `label`, a group's a `span`. */
+/**
+ * A route dialog field's whole block (label, description, control and lines): a single
+ * field's label is a `label`, a group's a `span`.
+ *
+ * @param {Page} page
+ * @param {string} label
+ * @param {{ group?: boolean }} [options]
+ */
 function routeDialogField(page, label, { group = false } = {}) {
   return page
     .getByRole('dialog')
     .locator(`.tai-field:has(> ${group ? 'span' : 'label'}:text-is("${label}"))`);
 }
 
-/** Open the route CREATE dialog and pick the target kind (`Agent`, `Tool` or `Session`). */
+/**
+ * Open the route CREATE dialog and pick the target kind (`Agent`, `Tool` or `Session`).
+ *
+ * @param {Page} page
+ * @param {string} targetKind
+ */
 async function openRouteDialog(page, targetKind) {
   await page.getByRole('button', { name: 'Create route' }).click();
   const dialog = page.getByRole('dialog');
@@ -86,7 +100,12 @@ async function openRouteDialog(page, targetKind) {
   return dialog;
 }
 
-/** Fill the channel door on the demo's `web` channel. */
+/**
+ * Fill the channel door on the demo's `web` channel.
+ *
+ * @param {Page} page
+ * @param {Locator} dialog
+ */
 async function fillWebDoor(page, dialog) {
   await pickRouteOption(page, dialog, 'Door', 'Channel');
   await pickRouteOption(page, dialog, 'Channel', 'web');
@@ -294,22 +313,38 @@ const REACT_TRANSCRIPT_RECORD = {
 /** The accessible name the React action of that message and its popover share. */
 const REACT_ACTION = `React to message ${REACT_TRANSCRIPT_RECORD.message_id}`;
 
-/** `records` with each `minutesAgo` turned into the instants it stands for, against now. */
+/**
+ * A forced transcript record, its instants given as the minutes before the capture.
+ *
+ * @typedef {object} ForcedRecord
+ * @property {number} minutesAgo
+ * @property {string} delivery_status
+ * @property {{ answer: null, answeredMinutesAgo: number, medium_message_id: string }} [ask_reply]
+ */
+
+/**
+ * `records` with each `minutesAgo` turned into the instants it stands for, against now.
+ *
+ * @param {ForcedRecord[]} records
+ */
 function stampedRecords(records) {
   const nowSeconds = Math.floor(Date.now() / 1000);
-  return records.map(({ minutesAgo, ...record }) => {
+  return records.map(({ minutesAgo, ask_reply: askReply, ...record }) => {
     const at = nowSeconds - minutesAgo * 60;
     const stamped = { ...record, created_at: at, updated_at: at };
-    if (record.ask_reply) {
-      const { answeredMinutesAgo, ...reply } = record.ask_reply;
-      const answeredAt = new Date((nowSeconds - answeredMinutesAgo * 60) * 1000);
-      stamped.ask_reply = { ...reply, answered_at: answeredAt.toISOString() };
-    }
-    return stamped;
+    if (!askReply) return stamped;
+    const { answeredMinutesAgo, ...reply } = askReply;
+    const answeredAt = new Date((nowSeconds - answeredMinutesAgo * 60) * 1000);
+    return { ...stamped, ask_reply: { ...reply, answered_at: answeredAt.toISOString() } };
   });
 }
 
-/** Open the delivery detail of the transcript exchange whose text includes `text`. */
+/**
+ * Open the delivery detail of the transcript exchange whose text includes `text`.
+ *
+ * @param {Page} page
+ * @param {string} text
+ */
 async function openDeliveryDetail(page, text) {
   await page
     .getByTestId('conversation-exchange')
@@ -323,6 +358,10 @@ async function openDeliveryDetail(page, text) {
  * Answer every later `GET` on `pathnames` with a 503 carrying `message`, then re-read every
  * stale read on the page as its return to the foreground does: a read already on screen
  * keeps its data and its re-read fails.
+ *
+ * @param {Page} page
+ * @param {string[]} pathnames
+ * @param {string} message
  */
 async function failRereads(page, pathnames, message) {
   await page.route(
@@ -368,11 +407,17 @@ const STUB_CHANNEL_ROUTE = {
   overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
 };
 
-/** Serve the forced thread on the forced channel route with `records` (oldest first, each
- * stamped by its `minutesAgo`) as its whole transcript. */
+/**
+ * Serve the forced thread on the forced channel route with `records` (oldest first, each
+ * stamped by its `minutesAgo`) as its whole transcript.
+ *
+ * @param {Page} page
+ * @param {ForcedRecord[]} records
+ */
 async function stubForcedTranscript(page, records) {
   const stamped = stampedRecords(records);
-  const newest = stamped[stamped.length - 1];
+  const newest = stamped.at(-1);
+  if (newest === undefined) throw new Error('a forced transcript holds no record');
   await stubGet(page, '/api/conversations', pageOf([STUB_CHANNEL_ROUTE]));
   await stubGet(
     page,
@@ -410,15 +455,21 @@ async function stubForcedTranscript(page, records) {
 // ages), so the list's relative "last spoke" labels read the same on every run.
 const BULK_RESET_ROUTE = STUB_CHANNEL_ROUTE.route_name;
 
+/** The thread id of the visitor at `address` on that route. */
+const bulkResetThreadId = (/** @type {string} */ address) => `${BULK_RESET_ROUTE}/${address}`;
+
+/** The address whose thread's reset the result frame fails. */
+const BULK_RESET_FAILED_ADDRESS = '+10000000003';
+
 const BULK_RESET_THREADS = [
   { address: '+10000000001', minutesAgo: 12, messages: 4, delivery: 'delivered' },
   { address: '+10000000002', minutesAgo: 3 * 60, messages: 2, delivery: 'delivered' },
-  { address: '+10000000003', minutesAgo: 2 * 24 * 60, messages: 7, delivery: 'failed' },
-].map((thread) => ({ ...thread, thread_id: `${BULK_RESET_ROUTE}/${thread.address}` }));
+  { address: BULK_RESET_FAILED_ADDRESS, minutesAgo: 2 * 24 * 60, messages: 7, delivery: 'failed' },
+].map((thread) => ({ ...thread, thread_id: bulkResetThreadId(thread.address) }));
 
-/** The thread whose reset the result frame fails: a turn is in flight on it, so its DELETE
+/** That address's thread: a turn is in flight on it, so its DELETE
  * answers 409 with the skeleton's `{ error }` message. */
-const BULK_RESET_FAILED_THREAD = BULK_RESET_THREADS[2].thread_id;
+const BULK_RESET_FAILED_THREAD = bulkResetThreadId(BULK_RESET_FAILED_ADDRESS);
 
 const BULK_RESET_FAILURE = 'This thread has a turn in flight; try again once it settles.';
 
@@ -427,7 +478,11 @@ const BULK_RESET_ACTION = `Reset selected (${BULK_RESET_THREADS.length})`;
 
 const BULK_RESET_CONFIRM = `Reset ${BULK_RESET_THREADS.length} threads`;
 
-/** The threads page the bulk-reset frames list, keeping only the threads in `present`. */
+/**
+ * The threads page the bulk-reset frames list, keeping only the threads in `present`.
+ *
+ * @param {Set<string>} present
+ */
 function bulkResetThreadsPage(present) {
   const nowSeconds = Math.floor(Date.now() / 1000);
   return pageOf(
@@ -446,6 +501,9 @@ function bulkResetThreadsPage(present) {
  * from a live set. With `answerDeletes`, the per-thread DELETE door is answered too: every
  * thread but the failing one resets and drops from the set, the failing one answers 409, and
  * no request reaches the live skeleton.
+ *
+ * @param {Page} page
+ * @param {{ answerDeletes: boolean }} options
  */
 async function stubBulkResetDoors(page, { answerDeletes }) {
   const present = new Set(BULK_RESET_THREADS.map((thread) => thread.thread_id));
@@ -483,7 +541,11 @@ async function stubBulkResetDoors(page, { answerDeletes }) {
   );
 }
 
-/** Tick every loaded thread through the header checkbox, then wait for the count action. */
+/**
+ * Tick every loaded thread through the header checkbox, then wait for the count action.
+ *
+ * @param {Page} page
+ */
 async function selectAllThreads(page) {
   await page.getByRole('checkbox', { name: 'Select all threads' }).click();
   await page
@@ -491,6 +553,7 @@ async function selectAllThreads(page) {
     .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The conversation-route CREATE dialog for a TOOL target, framing the door-contract
@@ -537,7 +600,11 @@ export const AUTHED_FRAMES = [
       await pickRouteOption(page, dialog, 'Agent', 'status-digest v3');
       await fillWebDoor(page, dialog);
       const replyTexts = dialog.getByRole('group', { name: 'Reply texts' });
-      const addText = async (reply, tag, text) => {
+      const addText = async (
+        /** @type {string} */ reply,
+        /** @type {string} */ tag,
+        /** @type {string} */ text,
+      ) => {
         await pickRouteOption(page, dialog, 'Add a platform reply', reply);
         const group = replyTexts.getByRole('group', { name: reply, exact: true });
         await group.getByRole('button', { name: 'Add a language' }).click();
@@ -722,7 +789,7 @@ export const AUTHED_FRAMES = [
     wait: 'button:has-text("Create route")',
     action: async (page) => {
       await page.getByRole('tab', { name: 'Per-target configs' }).click();
-      const read = (pathname) =>
+      const read = (/** @type {string} */ pathname) =>
         page.waitForResponse(
           (response) =>
             new URL(response.url()).pathname === pathname &&
@@ -912,4 +979,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

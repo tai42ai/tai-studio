@@ -23,7 +23,6 @@ import { renderInline } from './markdown-inline';
 
 export type { HeadingLevel, MarkdownBlock } from './markdown-blocks';
 export { parseMarkdown } from './markdown-blocks';
-export { scanInline } from './markdown-inline';
 
 export interface MarkdownProps {
   /** The markdown source. Rendered as an escaped-by-construction React tree. */

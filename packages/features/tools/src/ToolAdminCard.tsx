@@ -24,9 +24,10 @@ import {
   Badge,
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   Field,
   FleetReport,
+  heldDialog,
   readAgain,
   Stack,
   TextInput,
@@ -89,23 +90,20 @@ function RemoveToolDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Remove app tool"
       confirmLabel="Remove tool"
       pendingLabel={`Removing ${tool.name}`}
-      onConfirm={() => {
-        remove.mutate();
-      }}
       onClose={onClose}
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope }}
+      write={remove}
+      scope={scope}
     >
       <p style={{ margin: 0 }}>
         Remove <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{tool.name}</strong> (kind{' '}
         <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{tool.kind}</strong>) from the live
         registry? Reload it to bring it back.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -127,8 +125,8 @@ export function ToolAdminCard(): ReactNode {
   const [kind, setKind] = useState('');
   const [name, setName] = useState('');
   const dialogs = useOpenDialog<ToolAdminArgs>();
-  const { dialog } = dialogs;
   const { ends, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(dialogs, ends.failed);
   const [removal, setRemoval] = useState<RemovalReport | null>(null);
 
   const reload = useMutation({
@@ -224,19 +222,18 @@ export function ToolAdminCard(): ReactNode {
         {removal === null ? null : <FleetReport {...removal} action="remove" />}
         {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       </Stack>
-      {dialog !== null ? (
+      {held !== null ? (
         <RemoveToolDialog
-          key={dialogs.key}
-          tool={dialog}
+          key={held.key}
+          tool={held.dialog}
           onRemoved={(result) => {
             const summary = summarizeFleetResult(result);
             // A converged removal says nothing, so it leaves an earlier removal's report.
-            if (isFleetReportFailure(summary)) setRemoval({ scope: removalOf(dialog), summary });
+            if (isFleetReportFailure(summary))
+              setRemoval({ scope: removalOf(held.dialog), summary });
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

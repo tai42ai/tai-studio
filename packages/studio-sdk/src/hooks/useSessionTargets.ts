@@ -13,6 +13,7 @@ import {
   sessionTargetsOf,
   type TargetedRecord,
 } from '../session-target';
+import { useNow } from './useNow';
 
 /** The caller's-sessions read a list makes, as its query returns it. */
 export type SessionsRead = CallerSessionsRead & RefreshableRead;
@@ -22,5 +23,5 @@ export function useSessionTargets<R extends TargetedRecord>(
   sessions: SessionsRead,
 ): SessionTargets<R> {
   useRegisterRefreshableRead(sessions);
-  return sessionTargetsOf(owned, sessions, Date.now());
+  return sessionTargetsOf(owned, sessions, useNow());
 }

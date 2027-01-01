@@ -8,6 +8,8 @@
  */
 import type { MouseEvent, ReactNode } from 'react';
 
+import { isPlainClick } from '../navigation/plain-click';
+
 /** One section of the form, as its nav entry names it. */
 export interface FormPageSection {
   /** The section element's id, the anchor its nav entry links to; the element takes focus (`tabIndex={-1}`). */
@@ -26,8 +28,7 @@ export interface SectionedFormPageProps {
 
 /** Scroll to the section and focus it, in place of the fragment navigation a link makes. */
 function goToSection(event: MouseEvent<HTMLAnchorElement>, id: string): void {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-    return;
+  if (!isPlainClick(event)) return;
   const target = document.getElementById(id);
   if (target === null) return;
   event.preventDefault();

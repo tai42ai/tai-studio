@@ -14,9 +14,10 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  mergeSearch,
   PageHeader,
   type PageProps,
-  Skeleton,
+  SkeletonRows,
   Stack,
   Tabs,
   useApi,
@@ -28,7 +29,7 @@ import {
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo } from 'react';
 
-import { activeTab, type MarketplaceSearch, mergeSearch, searchParams } from './filters';
+import { activeTab, type MarketplaceSearch, searchParams } from './filters';
 import { InstalledTab } from './InstalledTab';
 import { marketplaceSearchKey } from './keys';
 import { BROWSE_VIEW_SURFACE, ListingResults } from './listing-views';
@@ -117,11 +118,7 @@ function BrowseSection({ search }: { readonly search: MarketplaceSearch }): Reac
       ) : null}
 
       {query.isPending ? (
-        <div className="tai-stack tai-stack-2">
-          <Skeleton height={32} />
-          <Skeleton height={32} />
-          <Skeleton height={32} />
-        </div>
+        <SkeletonRows height={32} />
       ) : query.isLoadingError ? (
         // Only the initial-load failure (no pages loaded) blanks the list. Once
         // pages are loaded, the retained results stay: a failed re-read is the

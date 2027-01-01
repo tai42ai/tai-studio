@@ -18,23 +18,50 @@
  * - session-publish — the publish dialog opened from a session's workspace on the folder it shows,
  *   a new publication named in it (the session and the caller's limits forced).
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { stubAgentKinds, stubOwnLimits } from '../shared/agent-stubs.mjs';
-import { WAIT_TIMEOUT, fitPage } from '../shared/capture-target.mjs';
+import { fitPage, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { pickRouteOption } from '../shared/form-acts.mjs';
 import { DOCS_SESSION } from '../shared/open-session.mjs';
 import { pageOf, stubGet } from '../shared/route-stubs.mjs';
 
+/**
+ * What a session's page reads of its record.
+ *
+ * @typedef {{ id: string, agent: string, agent_version: number, last_turn_at: string }}
+ *   SessionRecord
+ */
+
+/**
+ * The events of a session's log.
+ *
+ * @typedef {{ input_tokens: number, output_tokens: number, cost_usd: number }} Usage
+ * @typedef {{ event: 'usage', turn: number, data: Usage }} UsageEvent
+ * @typedef {object} WorkEvent
+ * @property {'session.opened' | 'session.expired' | 'input.received' | 'turn.started' |
+ *   'turn.ended' | 'tool.call' | 'tool.result' | 'bridge.call' | 'bridge.result' |
+ *   'background.started' | 'background.finished' | 'message.final' | 'ask'} event
+ * @property {number} [turn]
+ * @property {string} [work_id]
+ * @property {object} data
+ * @typedef {UsageEvent | WorkEvent} SessionEvent
+ */
+
+/** The running session a route opened (forced). */
+const RELAY_SESSION = {
+  ...DOCS_SESSION,
+  id: 'ses-relay',
+  state: 'running',
+  compute: 'running',
+  opened_at: '2026-12-03T14:05:00Z',
+  last_turn_at: '2026-12-03T14:20:00Z',
+  origin: { key: '+15550000001', record: { kind: 'route', name: 'chat-line' } },
+};
+
 /** The sessions the `sessions` frame lists, newest first, with fixed times (forced). */
 const LISTED_SESSIONS = [
-  {
-    ...DOCS_SESSION,
-    id: 'ses-relay',
-    state: 'running',
-    compute: 'running',
-    opened_at: '2026-12-03T14:05:00Z',
-    last_turn_at: '2026-12-03T14:20:00Z',
-    origin: { key: '+15550000001', record: { kind: 'route', name: 'chat-line' } },
-  },
+  RELAY_SESSION,
   {
     ...DOCS_SESSION,
     id: 'ses-digest',
@@ -54,7 +81,7 @@ const LISTED_SESSIONS = [
 
 /** The running session of the `session-detail` frame: its second turn runs beside a work of its first. */
 const RUNNING_SESSION = {
-  ...LISTED_SESSIONS[0],
+  ...RELAY_SESSION,
   kind: 'echo',
   expires_at: '2026-12-04T14:05:00Z',
   network: 'egress',
@@ -73,19 +100,34 @@ const SESSION_QUESTION = {
   sensitive: false,
 };
 
-/** A message of the line the session was opened by, as the first event of its turn's log. */
+/**
+ * A message of the line the session was opened by, as the first event of its turn's log.
+ *
+ * @param {string} inputId
+ * @param {string} text
+ * @returns {SessionEvent}
+ */
 const lineMessage = (inputId, text) => ({
   event: 'input.received',
   data: { input_id: inputId, text, attachments: [], door: 'channel:web' },
 });
 
-/** The session's record as its log opens with it: without its compute. */
+/**
+ * The session's record as its log opens with it: without its compute.
+ *
+ * @param {object} session
+ * @returns {SessionEvent}
+ */
 const openedEvent = (session) => ({
   event: 'session.opened',
   data: { ...session, compute: undefined },
 });
 
-/** One whole turn over the alerts, up to its end. */
+/**
+ * One whole turn over the alerts, up to its end.
+ *
+ * @type {SessionEvent[]}
+ */
 const ALERTS_TURN = [
   lineMessage('in-1', 'Which relays raised an alert today?'),
   { event: 'turn.started', turn: 1, data: { input_id: 'in-1' } },
@@ -115,6 +157,7 @@ const ALERTS_TURN = [
   { event: 'turn.ended', turn: 1, data: { stopped: false, duration_ms: 4200 } },
 ];
 
+/** @type {SessionEvent[]} */
 const RUNNING_SESSION_EVENTS = [
   openedEvent(RUNNING_SESSION),
   ...ALERTS_TURN,
@@ -146,6 +189,7 @@ const EXPIRED_SESSION = {
   last_turn_at: '2026-12-01T09:30:00Z',
 };
 
+/** @type {SessionEvent[]} */
 const EXPIRED_SESSION_EVENTS = [
   openedEvent(EXPIRED_SESSION),
   ...ALERTS_TURN,
@@ -175,6 +219,7 @@ const CODE_TOOL_SESSION = {
 
 const CODE_TOOL_CALL = { call_id: 'call-1', name: 'word_count__word_count' };
 
+/** @type {SessionEvent[]} */
 const CODE_TOOL_SESSION_EVENTS = [
   openedEvent(CODE_TOOL_SESSION),
   lineMessage('in-1', 'How many words are in "The relay is back and every alert is closed"?'),
@@ -217,6 +262,10 @@ const NOTES_FILES = [
  * Answer every read of the event stream at `pathname` with the log of `events`, left open after
  * them as a live stream is. A routed answer is whole, so its stream would end and the page would
  * say it reconnects: the page's own `fetch` is what answers here.
+ *
+ * @param {Page} page
+ * @param {string} pathname
+ * @param {{ event: string }[]} events
  */
 async function stubEventStream(page, pathname, events) {
   const body = events
@@ -243,10 +292,15 @@ async function stubEventStream(page, pathname, events) {
   );
 }
 
-/** What a session's log adds up to: the turns it started and the usage they reported. */
+/**
+ * What a session's log adds up to: the turns it started and the usage they reported.
+ *
+ * @param {SessionEvent[]} events
+ */
 function usageOf(events) {
   const reported = events.filter((event) => event.event === 'usage').map((event) => event.data);
-  const sum = (field) => reported.reduce((total, data) => total + data[field], 0);
+  const sum = (/** @type {keyof Usage} */ field) =>
+    reported.reduce((total, data) => total + data[field], 0);
   return {
     turns: events.filter((event) => event.event === 'turn.started').length,
     input_tokens: sum('input_tokens'),
@@ -259,6 +313,11 @@ function usageOf(events) {
  * Serve every read the page of `session` makes: its record and usage, the stream of `events`, its
  * workspace's root, the caller's pending `questions`, and what words its kind and its agent's
  * versions.
+ *
+ * @param {Page} page
+ * @param {SessionRecord} session
+ * @param {SessionEvent[]} events
+ * @param {object[]} [questions]
  */
 async function stubSessionPage(page, session, events, questions = []) {
   const path = `/api/sessions/${session.id}`;
@@ -290,12 +349,21 @@ async function stubSessionPage(page, session, events, questions = []) {
   );
 }
 
-/** Serve the page of the running session, its question waiting. */
+/**
+ * Serve the page of the running session, its question waiting.
+ *
+ * @param {Page} page
+ */
 async function stubRunningSessionPage(page) {
   await stubSessionPage(page, RUNNING_SESSION, RUNNING_SESSION_EVENTS, [SESSION_QUESTION]);
 }
 
-/** Wait until the stream of `session`'s page is live and its files are listed, then frame it whole. */
+/**
+ * Wait until the stream of `session`'s page is live and its files are listed, then frame it whole.
+ *
+ * @param {Page} page
+ * @param {SessionRecord} session
+ */
 async function settleSessionPage(page, session) {
   await page
     .getByRole('heading', { level: 1, name: `${session.agent} v${session.agent_version}` })
@@ -309,6 +377,7 @@ async function settleSessionPage(page, session) {
   await fitPage(page);
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The sessions list: three sessions in three states under the count of open ones. The
@@ -410,4 +479,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

@@ -217,7 +217,7 @@ function DateTimeInput({
   const { clock, step } = typed?.value === value ? typed : drawnClock(clockOfInstant(value));
   return (
     <TextInput
-      ref={watch.ref}
+      {...watch}
       type={DATE_TIME_TYPE}
       min={date?.min === undefined ? undefined : `${date.min}T00:00`}
       max={date?.max === undefined ? undefined : `${date.max}T23:59`}
@@ -232,9 +232,6 @@ function DateTimeInput({
         setTyped(undefined);
         watch.onBlur(event);
       }}
-      onInput={watch.onInput}
-      onKeyDown={watch.onKeyDown}
-      onKeyUp={watch.onKeyUp}
     />
   );
 }

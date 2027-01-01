@@ -18,6 +18,7 @@ import {
   formatLatencyMs,
   formatTimestamp,
   formatTokenCount,
+  mergeSearch,
   Select,
   Skeleton,
   useApi,
@@ -30,7 +31,6 @@ import { type ReactNode, useState } from 'react';
 import { AreaChart, type AreaPoint, type BarItem, BarList } from './charts';
 import {
   type Granularity,
-  mergeSearch,
   metricsParams,
   type ObservabilitySearch,
   rangeToPatch,

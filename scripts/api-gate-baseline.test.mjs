@@ -3,11 +3,11 @@
 // gate supplies as its old side (the release's newest published tag, the pull request's
 // check that tag and its base).
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
 
 import {
   packageNameForReport,
@@ -17,25 +17,33 @@ import {
   runGate,
 } from './api-gate.mjs';
 import {
-  KEPT_ONLY,
-  MANIFEST,
-  PACKAGES,
-  REPORTS_AT_TAG,
-  WITH_SYMBOL,
   commit,
   gateOverReports,
   git,
   gitBackedDeps,
   gitCommitting,
+  KEPT_ONLY,
+  MANIFEST,
   manifestOf,
   mergeCheckoutRemoving,
+  PACKAGES,
   producedAsListed,
+  REPORTS_AT_TAG,
+  WITH_SYMBOL,
   writeFile,
 } from './api-gate-git-fixtures.mjs';
 import { GateError } from './gate-error.mjs';
 import { check } from './release-label-check.mjs';
 
-// A repository with `etc/<name>` committed and tagged `v1.0.0`.
+/** @import { GateDeps } from './api-gate.mjs' */
+/** @import { RepoChange } from './api-gate-git-fixtures.mjs' */
+
+/**
+ * A repository with `etc/<name>` committed and tagged `v1.0.0`.
+ *
+ * @param {string} name
+ * @param {string} text
+ */
 function taggedRepo(name, text) {
   const root = mkdtempSync(join(tmpdir(), 'api-gate-baseline-'));
   mkdirSync(join(root, 'etc'));
@@ -84,11 +92,15 @@ test('on a merge checkout the moved base holds the unreleased break, so it does 
 
 // The report every stubbed gate below lists at each ref it is asked about.
 const LISTED = { dir: 'packages/sdk/etc', name: 'sdk.api.md' };
+/** @param {string} ref */
 const listedAt = (ref) => [{ ...LISTED, ref }];
 
 test('the release gate diffs each report against its newest published tag', () => {
+  /** @type {string[]} */
   const reads = [];
+  /** @type {string[]} */
   const lines = [];
+  /** @type {GateDeps} */
   const deps = {
     mode: 'label-honesty',
     tags: ['v18.2.0', 'v18.2.1'],
@@ -108,11 +120,13 @@ test('the release gate diffs each report against its newest published tag', () =
   assert.ok(lines.some((line) => line.includes('skipping unpublished tag(s) v18.2.1')));
   assert.ok(lines.some((line) => line.includes('18.2.0 -> 18.3.0 (minor bump')));
   assert.ok(failReasons.length > 0);
-  assert.match(failReasons[0], /is a minor bump but carries breaking surface changes/);
+  assert.match(failReasons[0] ?? '', /is a minor bump but carries breaking surface changes/);
 });
 
 test('a first publish has no baseline to diff and passes', () => {
+  /** @type {string[]} */
   const lines = [];
+  /** @type {GateDeps} */
   const deps = {
     mode: 'label-honesty',
     tags: [],
@@ -132,11 +146,17 @@ test('a first publish has no baseline to diff and passes', () => {
 // the listed report is the same at each tag and at the release.
 const GONE = { dir: 'packages/studio-sdk/etc', name: 'studio-sdk-gone.api.md' };
 
-function goneReportGate(version, { tags, published, heldAt, lines = [] }) {
+/**
+ * @param {string} version
+ * @param {{ tags: string[], published: string[], heldAt: string[] }} history
+ */
+function goneReportGate(version, { tags, published, heldAt }) {
+  /** @param {string} ref */
   const listReportsAtRef = (ref) => [
     ...listedAt(ref),
     ...(heldAt.includes(ref) ? [{ ...GONE, ref }] : []),
   ];
+  /** @type {GateDeps} */
   const deps = {
     mode: 'label-honesty',
     tags,
@@ -146,7 +166,7 @@ function goneReportGate(version, { tags, published, heldAt, lines = [] }) {
     readReportAtWorktree: () => KEPT_ONLY,
     listReportsAtRef,
     producedReports: producedAsListed(listReportsAtRef),
-    log: (line) => lines.push(line),
+    log: () => undefined,
   };
   return runGate(version, publishedBaseline(version, deps), deps);
 }
@@ -158,8 +178,8 @@ test('the release gate refuses a patch that lost a report its published tag hold
     heldAt: ['v1.0.0'],
   });
   assert.equal(failReasons.length, 1);
-  assert.match(failReasons[0], /is a patch bump but carries breaking surface changes/);
-  assert.ok(failReasons[0].includes(`${GONE.name}: report was removed`));
+  assert.match(failReasons[0] ?? '', /is a patch bump but carries breaking surface changes/);
+  assert.ok(failReasons[0]?.includes(`${GONE.name}: report was removed`));
 });
 
 test('the release gate lets a major lose a report', () => {
@@ -199,12 +219,15 @@ test('with no published version a lost report passes as a first publish', () => 
 });
 
 test('a report added after the baseline tag does not fail', () => {
+  /** @type {string[]} */
   const lines = [];
   const added = { dir: LISTED.dir, name: 'sdk-added.api.md' };
+  /** @param {string} ref */
   const listReportsAtRef = (ref) => [
     ...listedAt(ref),
     ...(ref === 'HEAD' ? [{ ...added, ref }] : []),
   ];
+  /** @type {GateDeps} */
   const deps = {
     mode: 'label-honesty',
     tags: ['v1.0.0'],
@@ -222,6 +245,7 @@ test('a report added after the baseline tag does not fail', () => {
 
 // -------------------------------- a deletion read through git, on a real merge checkout
 
+/** @type {{ what: string, report: string, remove: RepoChange }[]} */
 const REMOVALS = [
   {
     what: 'a report',
@@ -249,18 +273,25 @@ for (const { what, report, remove } of REMOVALS) {
   test(`deleting ${what}: the release gate refuses a patch and carries a major`, (t) => {
     const root = mergeCheckoutRemoving(remove);
     t.after(() => rmSync(root, { recursive: true, force: true }));
+    /** @param {string} version */
     const gate = (version) =>
       runGate(version, publishedBaseline(version, gitBackedDeps(root)), gitBackedDeps(root));
     const failReasons = gate('1.0.1');
     assert.equal(failReasons.length, 1);
-    assert.ok(failReasons[0].includes(`${report}: report was removed`));
+    assert.ok(failReasons[0]?.includes(`${report}: report was removed`));
     assert.deepEqual(gate('2.0.0'), []);
   });
 }
 
 // ----------------------------------------------------------- a report the release keeps
 
-// A merge checkout whose tag holds `path` at `tagText` and whose topic side leaves `headText`.
+/**
+ * A merge checkout whose tag holds `path` at `tagText` and whose topic side leaves `headText`.
+ *
+ * @param {string} path
+ * @param {string} tagText
+ * @param {string} headText
+ */
 function checkoutKeeping(path, tagText, headText) {
   return mergeCheckoutRemoving(
     (checkout) => {
@@ -277,7 +308,7 @@ test('a report kept in its folder with a symbol dropped is refused by both gates
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const { tagGate, labelCheck } = gateOverReports(root);
   const symbolRemoved = 'gone.api.md :: dropped: symbol was removed';
-  assert.ok(tagGate('1.0.1')[0].includes(symbolRemoved));
+  assert.ok(tagGate('1.0.1')[0]?.includes(symbolRemoved));
   assert.throws(
     () => labelCheck('fix: a fix'),
     (err) => err instanceof GateError && err.message.includes(symbolRemoved),
@@ -304,6 +335,7 @@ for (const { what, path, text, refusal } of UNJUDGEABLE_REPORTS) {
     const root = checkoutKeeping(path, text, text);
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const { tagGate, labelCheck } = gateOverReports(root);
+    /** @param {unknown} err */
     const namesIt = (err) => err instanceof GateError && err.message.includes(refusal);
     assert.throws(() => tagGate('1.0.1'), namesIt);
     assert.throws(() => labelCheck('fix: a fix'), namesIt);
@@ -311,6 +343,7 @@ for (const { what, path, text, refusal } of UNJUDGEABLE_REPORTS) {
 }
 
 test('a refused tag holding a report no package owns does not block the next release', (t) => {
+  /** @type {RepoChange} */
   const refusedTag = (root) => {
     writeFile(root, 'packages/features/etc/x.api.md', KEPT_ONLY);
     commit(root, 'report with no package');
@@ -371,12 +404,17 @@ test('deleting the one published package is refused beside a never-published one
   });
   const failReasons = tagGate('1.0.1');
   assert.equal(failReasons.length, 1);
-  assert.ok(failReasons[0].includes('extra.api.md: report was removed'));
+  assert.ok(failReasons[0]?.includes('extra.api.md: report was removed'));
   assert.throws(() => labelCheck('fix: a fix'), GateError);
 });
 
 // ------------------------------------------------------- a report moved to another folder
 
+/**
+ * @param {string} root
+ * @param {string} from
+ * @param {string} to
+ */
 const moveFolder = (root, from, to) => renameSync(join(root, from), join(root, to));
 
 test('a package moved to another folder under the same name is not a removed report', (t) => {
@@ -398,6 +436,7 @@ test('a package moved out of a folder another package now takes is not a removed
   assert.deepEqual(gateOverReports(root).tagGate('1.0.1'), []);
 });
 
+/** @type {{ what: string, change: RepoChange }[]} */
 const NOT_MOVES = [
   {
     what: 'a moved package whose npm name changed',
@@ -435,7 +474,7 @@ for (const { what, change } of NOT_MOVES) {
     const { tagGate, labelCheck } = gateOverReports(root);
     const failReasons = tagGate('1.0.1');
     assert.equal(failReasons.length, 1);
-    assert.ok(failReasons[0].includes('extra.api.md: report was removed'));
+    assert.ok(failReasons[0]?.includes('extra.api.md: report was removed'));
     assert.throws(
       () => labelCheck('fix: a fix'),
       (err) => err instanceof GateError && err.message.includes('extra.api.md: report was removed'),
@@ -454,16 +493,18 @@ test('a report lost from a package renamed in place is judged under its publishe
   });
   const failReasons = tagGate('1.0.1');
   assert.equal(failReasons.length, 1);
-  assert.ok(failReasons[0].includes('extra.api.md: report was removed'));
+  assert.ok(failReasons[0]?.includes('extra.api.md: report was removed'));
 });
 
 // ---------------------------------- a report matched across sides by what it is, not where
 
+/** @type {RepoChange} */
 const moveExtraOnBase = (root) => {
   moveFolder(root, 'packages/extra', 'packages/extra-next');
   commit(root, 'move on base');
 };
 
+/** @type {{ what: string, remove: RepoChange }[]} */
 const DELETIONS_AFTER_A_MOVE_ON_BASE = [
   {
     what: 'the moved package',
@@ -489,6 +530,7 @@ for (const { what, remove } of DELETIONS_AFTER_A_MOVE_ON_BASE) {
 }
 
 test('a pull request only moving a package renamed unreleased on base is not breaking', (t) => {
+  /** @type {RepoChange} */
   const renameOnBase = (root) => {
     writeFile(root, 'packages/api-client/package.json', manifestOf('@acme/renamed'));
     commit(root, 'rename on base');
@@ -499,6 +541,7 @@ test('a pull request only moving a package renamed unreleased on base is not bre
     renameOnBase,
   );
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /** @type {string[]} */
   const lines = [];
   const { tagGate, labelCheck } = gateOverReports(root, {
     publishedVersionsFor: (name) => (name === '@acme/renamed' ? [] : ['1.0.0']),
@@ -516,7 +559,7 @@ test('a pull request only moving a package renamed unreleased on base is not bre
   // The published name is gone from the release, which is what the tag gate judges.
   const failReasons = tagGate('1.0.1');
   assert.equal(failReasons.length, 1);
-  assert.ok(failReasons[0].includes('report was removed from @acme/packages/api-client'));
+  assert.ok(failReasons[0]?.includes('report was removed from @acme/packages/api-client'));
 });
 
 test('a package renamed in place loses its report under the published name', (t) => {
@@ -525,7 +568,7 @@ test('a package renamed in place loses its report under the published name', (t)
   );
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const { tagGate, labelCheck } = gateOverReports(root);
-  assert.ok(tagGate('1.0.1')[0].includes('extra.api.md: report was removed from @acme/extra'));
+  assert.ok(tagGate('1.0.1')[0]?.includes('extra.api.md: report was removed from @acme/extra'));
   assert.throws(() => labelCheck('fix: a fix'), GateError);
 });
 
@@ -542,7 +585,7 @@ test('a moved report is diffed against its old text in both gates', (t) => {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const { tagGate, labelCheck } = gateOverReports(root);
   const symbolRemoved = 'api-client.api.md :: dropped: symbol was removed';
-  assert.ok(tagGate('1.0.1')[0].includes(symbolRemoved));
+  assert.ok(tagGate('1.0.1')[0]?.includes(symbolRemoved));
   assert.throws(
     () => labelCheck('fix: a fix'),
     (err) => err instanceof GateError && err.message.includes(symbolRemoved),
@@ -550,6 +593,7 @@ test('a moved report is diffed against its old text in both gates', (t) => {
 });
 
 test('a package a published major dropped counts for no later release', (t) => {
+  /** @type {RepoChange} */
   const dropExtraAtMajor = (root) => {
     rmSync(join(root, 'packages/extra'), { recursive: true });
     commit(root, 'drop extra');
@@ -569,6 +613,7 @@ test('a package a published major dropped counts for no later release', (t) => {
 });
 
 test('the baseline resolves package names through its production seams', () => {
+  /** @type {string[]} */
   const asked = [];
   const baseline = publishedBaseline('1.0.0', {
     tags: ['v0.9.0'],
@@ -626,9 +671,14 @@ const NEW_REPORT = 'packages/new/etc/new.api.md';
 const SDK_MANIFEST = 'packages/sdk/package.json';
 const CLIENT_MANIFEST = 'packages/client/package.json';
 
-// A repository whose commits each take a tag: `files` (path to text) is the first commit's
-// tree and every further step changes the tree before its tag. The checkout is one commit past
-// the last tag, which is the release under judgment.
+/**
+ * A repository whose commits each take a tag: `files` (path to text) is the first commit's
+ * tree and every further step changes the tree before its tag. The checkout is one commit past
+ * the last tag, which is the release under judgment.
+ *
+ * @param {Record<string, string>} files
+ * @param {{ tag: string, change?: RepoChange }[]} steps
+ */
 function taggedHistory(files, steps) {
   const root = mkdtempSync(join(tmpdir(), 'api-gate-walk-'));
   for (const [path, text] of Object.entries(files)) writeFile(root, path, text);
@@ -650,13 +700,16 @@ const TWO_PACKAGES = {
   [CLIENT_REPORT]: KEPT_ONLY,
   [CLIENT_MANIFEST]: manifestOf('@acme/client'),
 };
+/** @type {RepoChange} */
 const deleteEveryReport = (root) => {
   rmSync(join(root, SDK_REPORT));
   rmSync(join(root, CLIENT_REPORT));
 };
+/** @type {(name: string) => string[]} */
 const publishedAtFirstTag = (name) =>
   ['@acme/sdk', '@acme/client'].includes(name) ? ['1.0.0'] : [];
 
+/** @type {{ what: string, change: RepoChange }[]} */
 const REFUSED_TAG_NAMING_NO_PUBLISHED_PACKAGE = [
   { what: 'every report deleted', change: deleteEveryReport },
   {
@@ -716,7 +769,7 @@ test('a package deleted on a refused tag stays judged when the rest have an olde
   for (const version of ['1.1.1', '1.1.2']) {
     const failReasons = tagGate(version);
     assert.equal(failReasons.length, 1, version);
-    assert.ok(failReasons[0].includes('new.api.md: report was removed'), version);
+    assert.ok(failReasons[0]?.includes('new.api.md: report was removed'), version);
   }
   assert.deepEqual(tagGate('2.0.0'), []);
 });
@@ -737,7 +790,7 @@ test('one package left by a major: its reports deleted are refused on the tag af
   });
   const failReasons = tagGate('2.0.2');
   assert.equal(failReasons.length, 1);
-  assert.ok(failReasons[0].includes('sdk.api.md: report was removed'));
+  assert.ok(failReasons[0]?.includes('sdk.api.md: report was removed'));
 });
 
 for (const { what, published } of [
@@ -767,6 +820,7 @@ test('the walk ignores a pre-release tag, whatever it holds', (t) => {
     { tag: 'v1.0.1-rc.1', change: deleteEveryReport },
   ]);
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /** @type {string[]} */
   const asked = [];
   const { tagGate } = gateOverReports(root, {
     tags: ['v1.0.0', 'v1.0.1-rc.1'],
@@ -783,6 +837,7 @@ test('the walk ignores a pre-release tag, whatever it holds', (t) => {
 test('with no tags every report passes as a first publish', (t) => {
   const root = taggedHistory(TWO_PACKAGES, []);
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /** @type {string[]} */
   const lines = [];
   const { tagGate } = gateOverReports(root, {
     tags: [],

@@ -14,22 +14,13 @@
  * `ErrorState` with `retry` in the nav region — never an optimistic full nav on
  * error. The UI fails closed exactly as the server would.
  */
-import type { MeProjection } from '@tai42/api-client';
-import type { ReactNode } from 'react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { createElement } from 'react';
+import type { ApiClient, MeProjection } from '@tai42/api-client';
+import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from 'react';
 
 import { isUnauthorizedError } from '../errors';
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
+import { type ReadCall, type ReadOutcome, useSettledRead } from './useSettledRead';
 
 export type CapabilityState =
   | { readonly status: 'loading' }
@@ -44,56 +35,47 @@ export interface CapabilityContextValue {
 
 const CapabilityContext = createContext<CapabilityContextValue | null>(null);
 
+/** The projection read; a failure is logged, but for a 401, on which the client ends the sign-in. */
+function projectionRead(api: ApiClient): ReadCall<MeProjection> {
+  return async (signal) => {
+    try {
+      return await api.getMe(signal);
+    } catch (error) {
+      if (!signal.aborted && !isUnauthorizedError(error)) console.error(error);
+      throw error;
+    }
+  };
+}
+
+/** A 401 stays `loading`: the sign-in it ends takes the projection with it. */
+function capabilityState(outcome: ReadOutcome<MeProjection>): CapabilityState {
+  if (outcome.status === 'ready') return { status: 'ready', projection: outcome.data };
+  if (outcome.status === 'failed' && isUnauthorizedError(outcome.error)) {
+    return { status: 'loading' };
+  }
+  return outcome;
+}
+
 export function CapabilityProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, token } = useAuth();
   const api = useApi();
-  const [state, setState] = useState<CapabilityState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
 
   // Re-project when the ACTIVE CREDENTIAL changes, not only on the authenticated
   // flip: a credential swap that stays authenticated (a fresh key pasted over a
-  // live session) must drop the prior identity's projection. Track the token via a
-  // ref and expose only a monotonic version to the fetch effect, so the raw secret
-  // never rides the effect's dependency array.
-  const tokenRef = useRef(token);
-  const [credentialVersion, setCredentialVersion] = useState(0);
-  if (tokenRef.current !== token) {
-    tokenRef.current = token;
-    setCredentialVersion((v) => v + 1);
+  // live session) must drop the prior identity's projection.
+  const [credential, setCredential] = useState({ token, version: 0 });
+  if (credential.token !== token) {
+    setCredential({ token, version: credential.version + 1 });
   }
 
-  const retry = useCallback(() => {
-    setAttempt((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      // No credential → nothing to project. Reset to the neutral `loading` state
-      // so the next sign-in re-fetches cleanly; the shell renders the login page
-      // (not the capability-gated nav) while unauthenticated.
-      setState({ status: 'loading' });
-      return;
-    }
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-    api.getMe(controller.signal).then(
-      (projection) => {
-        if (controller.signal.aborted) return;
-        setState({ status: 'ready', projection });
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        // The client ended the sign-in on this 401: this effect runs again unauthenticated
-        // and resets the state.
-        if (isUnauthorizedError(error)) return;
-        setState({ status: 'failed', error });
-        console.error(error);
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [api, isAuthenticated, credentialVersion, attempt]);
+  // No credential, nothing to project: the shell renders the login page (not the
+  // capability-gated nav) while unauthenticated.
+  const read = useMemo(
+    () => (isAuthenticated ? projectionRead(api) : null),
+    [api, isAuthenticated],
+  );
+  const { outcome, readAgain: retry } = useSettledRead(read, credential.version);
+  const state = useMemo(() => capabilityState(outcome), [outcome]);
 
   const value = useMemo<CapabilityContextValue>(() => ({ state, retry }), [state, retry]);
 

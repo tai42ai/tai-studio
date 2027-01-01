@@ -28,7 +28,7 @@ import {
   errorMessage,
   ErrorState,
   type OwedEnd,
-  Skeleton,
+  SkeletonRows,
   useApi,
   useCapabilities,
   useRegisterRefreshableRead,
@@ -104,12 +104,7 @@ export function PresetVersions({
 
   useRegisterRefreshableRead(versionsQuery);
   if (versionsQuery.isPending) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    return <SkeletonRows count={2} height={32} />;
   }
   if (versionsQuery.isLoadingError) {
     return (

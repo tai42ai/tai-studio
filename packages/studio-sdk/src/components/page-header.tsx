@@ -89,6 +89,7 @@ export interface StackProps extends LayoutElementProps {
   readonly children: ReactNode;
   /** The gap step; 4 is the default and needs no modifier class. */
   readonly gap?: 2 | 3 | 4 | 6;
+  readonly 'data-testid'?: string;
 }
 
 /** The modifier class per non-default gap step; gap 4 is `.tai-stack`'s own gap. */
@@ -99,12 +100,19 @@ const STACK_GAP_CLASS: Record<2 | 3 | 6, string> = {
 };
 
 /** A vertical flex column on the spacing scale. */
-export function Stack({ children, gap = 4, className, style, ref }: StackProps): ReactElement {
+export function Stack({
+  children,
+  gap = 4,
+  className,
+  style,
+  ref,
+  'data-testid': testId,
+}: StackProps): ReactElement {
   const classes = ['tai-stack'];
   if (gap !== 4) classes.push(STACK_GAP_CLASS[gap]);
   if (className !== undefined) classes.push(className);
   return (
-    <div className={classes.join(' ')} style={style} ref={ref}>
+    <div className={classes.join(' ')} style={style} ref={ref} data-testid={testId}>
       {children}
     </div>
   );

@@ -3,7 +3,9 @@
  *
  * - served-endpoints — the Served endpoints registry: the sub-MCP list (empty) above its inline create form.
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The Served endpoints registry: the sub-MCP list above its inline create form. No
@@ -14,4 +16,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

@@ -15,9 +15,11 @@
  * - scoped-tools — `/tools` under the owned key: the trimmed nav plus the catalog filtered to the
  *   projection's tools (one shot for both).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { OWNED_KEY, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { holdPostForPageLife } from '../shared/route-stubs.mjs';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   // The ExplorerView count summary ("N tools") proves the catalog rendered populated.
   // A specific tool NAME is not used as the marker: the explorer paginates at 24/page
@@ -99,4 +101,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

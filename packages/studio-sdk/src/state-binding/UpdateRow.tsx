@@ -25,6 +25,7 @@ import {
   type PlatformSetInput,
 } from './AdapterMapping';
 import type { TemplateJqSuggestion } from './BindingJqField';
+import { BindingRowList } from './BindingRowList';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import { programOptions } from './select-options';
@@ -358,31 +359,21 @@ export function UpdateList({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      {list.rows.map(({ id, item: update }, index) => (
+    <BindingRowList
+      list={list}
+      addLabel="Add update"
+      onAdd={add}
+      renderRow={({ item, ...row }) => (
         <UpdateRowEditor
-          key={id}
-          removeRef={list.removeRef(id)}
-          update={update}
-          index={index}
+          {...row}
+          update={item}
           updateJq={updateJq}
           outcomeOnlyOnTurn={outcomeOnlyOnTurn}
           sources={sources}
           suggestions={suggestions}
           templates={templates}
-          onChange={(next) => {
-            list.set(id, next);
-          }}
-          onRemove={() => {
-            list.remove(id);
-          }}
         />
-      ))}
-      <div>
-        <Button ref={list.addRef} type="button" variant="ghost" onClick={add}>
-          Add update
-        </Button>
-      </div>
-    </div>
+      )}
+    />
   );
 }

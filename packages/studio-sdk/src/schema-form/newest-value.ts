@@ -4,28 +4,38 @@
  * derives from the value (ids, entries) survive its own emissions, which the parent
  * hands back equal, and a value another owner set is matched against the rows held.
  */
-import { useRef, useState } from 'react';
+import { useInsertionEffect, useRef, useState } from 'react';
 
+import { useLatest } from '../hooks/useLatest';
 import { jsonEqual } from '../json-equal';
 
 export interface NewestValue {
-  /** True in a render whose prop does not equal the newest value: another owner set it. */
+  /**
+   * True where the prop does not equal the newest value: another owner set it. React renders
+   * the field again at once, no longer foreign, so what follows from it is a state set here.
+   */
   readonly foreign: boolean;
   readonly read: () => unknown;
   readonly emit: (next: unknown) => void;
 }
 
 export function useNewestValue(value: unknown, onChange: (value: unknown) => void): NewestValue {
-  const newest = useRef({ value, onChange });
-  newest.current.onChange = onChange;
-  const foreign = !jsonEqual(value, newest.current.value);
-  newest.current.value = value;
+  // The value the field holds itself to: the last one it was given or emitted.
+  const [held, setHeld] = useState({ value });
+  const foreign = !jsonEqual(value, held.value);
+  if (foreign) setHeld({ value });
+  const newest = useRef(value);
+  useInsertionEffect(() => {
+    newest.current = value;
+  });
+  const latestOnChange = useLatest(onChange);
   return {
     foreign,
-    read: () => newest.current.value,
+    read: () => newest.current,
     emit: (next) => {
-      newest.current.value = next;
-      newest.current.onChange(next);
+      newest.current = next;
+      setHeld({ value: next });
+      latestOnChange.current(next);
     },
   };
 }
@@ -44,13 +54,12 @@ export function useNewestRows<Rows>(
 ): NewestRows<Rows> {
   const newest = useNewestValue(value, onChange);
   const [rows, setRows] = useState<Rows>(() => rowsOf(value, undefined));
-  const rowsRef = useRef(rows);
-  let shown = rows;
-  if (newest.foreign) {
-    shown = rowsOf(value, rowsRef.current);
+  const shown = newest.foreign ? rowsOf(value, rows) : rows;
+  if (newest.foreign) setRows(shown);
+  const rowsRef = useRef(shown);
+  useInsertionEffect(() => {
     rowsRef.current = shown;
-    setRows(shown);
-  }
+  });
   return {
     rows: shown,
     read: () => ({ value: newest.read(), rows: rowsRef.current }),

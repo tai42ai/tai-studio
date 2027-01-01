@@ -10,12 +10,14 @@ import {
   type ActionMenuItem,
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   coversOwnerAct,
   EmptyState,
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  heldDialog,
+  LoadingTableFrame,
   OutsideAccessNote,
   OwnershipBadges,
   readAgain,
@@ -24,7 +26,7 @@ import {
   sandboxProfilesKey,
   sandboxProfilesQuery,
   shareRefusalLine,
-  Skeleton,
+  TableFrame,
   TD,
   TH,
   TR,
@@ -39,7 +41,6 @@ import { type ReactNode, useState } from 'react';
 
 import { cardHeaderStyle, headingStyle } from './card-styles';
 import { SandboxProfileDialog } from './SandboxProfileDialog';
-import { TableFrame } from './TableFrame';
 
 const COLUMNS = [
   'Name',
@@ -154,22 +155,19 @@ function DeleteProfileDialog({ profile, onFailed, onClose }: ProfileActDialogPro
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Delete ${name}?`}
       confirmLabel="Delete"
       pendingLabel="Deleting"
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope }}
-      onConfirm={() => {
-        remove.mutate();
-      }}
+      write={remove}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         Agents, code tools, servers by command and published apps under this profile fail at their
         next open or start.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -185,15 +183,7 @@ function ProfilesBody({
   const listing = useQuery(sandboxProfilesQuery(useApi()));
   let body: ReactNode;
   if (listing.isPending) {
-    body = (
-      <TableFrame label="Sandbox profiles" columns={COLUMNS}>
-        <TR>
-          <TD colSpan={COLUMNS.length}>
-            <Skeleton height={120} />
-          </TD>
-        </TR>
-      </TableFrame>
-    );
+    body = <LoadingTableFrame label="Sandbox profiles" columns={COLUMNS} />;
   } else if (listing.isLoadingError) {
     body = (
       <ErrorState message={errorMessage(listing.error)} onRetry={() => void listing.refetch()} />
@@ -229,7 +219,6 @@ export interface SandboxProfilesTabProps {
 export function SandboxProfilesTab({ lineEnds }: SandboxProfilesTabProps): ReactNode {
   const canAdd = useCanWrite(apiRoutes.post_api_sandbox_profiles.path);
   const dialogs = useOpenDialog<ProfileDialog>();
-  const { dialog } = dialogs;
   const [edited, setEdited] = useState(false);
   const open = (next: ProfileDialog): void => {
     lineEnds.opened();
@@ -238,25 +227,21 @@ export function SandboxProfilesTab({ lineEnds }: SandboxProfilesTabProps): React
   };
 
   let shown: ReactNode = null;
-  if (dialog !== null) {
-    const ends = {
-      onFailed: dialogs.failureOfDialogAct(dialog, lineEnds.failed),
-      onClose: () => {
-        dialogs.close(dialog);
-      },
-    };
+  const held = heldDialog(dialogs, lineEnds.failed);
+  if (held !== null) {
+    const { dialog, key, ...ends } = held;
     if (dialog.kind === 'share') {
-      shown = <ShareProfileDialog key={dialogs.key} profile={dialog.profile} {...ends} />;
+      shown = <ShareProfileDialog key={key} profile={dialog.profile} {...ends} />;
     } else if (dialog.kind === 'delete') {
-      shown = <DeleteProfileDialog key={dialogs.key} profile={dialog.profile} {...ends} />;
+      shown = <DeleteProfileDialog key={key} profile={dialog.profile} {...ends} />;
     } else {
       shown = (
         <SandboxProfileDialog
-          key={dialogs.key}
+          key={key}
           {...(dialog.kind === 'edit' ? { profile: dialog.profile } : {})}
           onSaved={() => {
             // A save that lands after its dialog left says nothing over what was opened since.
-            if (dialogs.close(dialog)) setEdited(dialog.kind === 'edit');
+            if (ends.onClose()) setEdited(dialog.kind === 'edit');
           }}
           {...ends}
         />

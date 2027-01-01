@@ -1,17 +1,21 @@
 /** Forced agent templates and kinds, and the caller's own limits. */
+/** @import { Page } from '@playwright/test' */
 import { stubGet } from './route-stubs.mjs';
+
+/** A private agent template of the explorer's, the one the editor frames open. */
+export const STATUS_DIGEST_TEMPLATE = {
+  name: 'status-digest',
+  kind: 'echo',
+  version: 3,
+  owner: 'alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+};
 
 /** The agent templates the agents explorer frame draws (forced: the demo seeds one). */
 export const AGENT_TEMPLATES = [
-  {
-    name: 'status-digest',
-    kind: 'echo',
-    version: 3,
-    owner: 'alice',
-    visibility: 'private',
-    shared_with: null,
-    enabled: true,
-  },
+  STATUS_DIGEST_TEMPLATE,
   {
     name: 'release-notes',
     kind: 'echo',
@@ -32,7 +36,11 @@ export const AGENT_TEMPLATES = [
   },
 ];
 
-/** Serve the agent kinds: `echo` alone. */
+/**
+ * Serve the agent kinds: `echo` alone.
+ *
+ * @param {Page} page
+ */
 export async function stubAgentKinds(page) {
   await stubGet(page, '/api/agent-kinds', {
     items: [
@@ -49,14 +57,23 @@ export async function stubAgentKinds(page) {
   });
 }
 
-/** Serve the agent templates, the kinds and the caller's limits. */
+/**
+ * Serve the agent templates, the kinds and the caller's limits.
+ *
+ * @param {Page} page
+ */
 export async function stubAgentTemplates(page) {
   await stubGet(page, '/api/agents', { items: AGENT_TEMPLATES, total: AGENT_TEMPLATES.length });
   await stubAgentKinds(page);
   await stubOwnLimits(page, 1);
 }
 
-/** Serve the caller's own limits with `openSessions` of its five sessions open. */
+/**
+ * Serve the caller's own limits with `openSessions` of its five sessions open.
+ *
+ * @param {Page} page
+ * @param {number} openSessions
+ */
 export async function stubOwnLimits(page, openSessions) {
   await stubGet(page, '/api/me/limits', {
     max_open_sessions: { limit: 5, used: openSessions },

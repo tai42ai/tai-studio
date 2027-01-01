@@ -1,7 +1,13 @@
 /** Acts on the forms and dialogs of more than one screen. */
+/** @import { Locator, Page } from '@playwright/test' */
 import { VIEWPORT } from './capture-target.mjs';
 
-/** Take the FIRST listed execution key inside `scope`. */
+/**
+ * Take the FIRST listed execution key inside `scope`.
+ *
+ * @param {Page} page
+ * @param {Locator} scope
+ */
 export async function pickFirstExecutionKey(page, scope) {
   await scope.getByRole('combobox', { name: 'Runs as' }).click();
   await page.getByRole('option').first().click();
@@ -13,6 +19,10 @@ export async function pickFirstExecutionKey(page, scope) {
  * `first` is scrolled to the body's top. An element shot of content taller than the body
  * would take in the header drawn over it. A dialog that fits the viewport has no scrolling
  * body, and its content is whole as it stands.
+ *
+ * @param {Page} page
+ * @param {Locator} first
+ * @param {Locator} last
  */
 export async function fitInDialogBody(page, first, last) {
   const top = await first.evaluate((el) => el.getBoundingClientRect().top);
@@ -33,7 +43,14 @@ export async function fitInDialogBody(page, first, last) {
   });
 }
 
-/** Pick `option` in the combobox named `name` of the form or dialog `dialog`. */
+/**
+ * Pick `option` in the combobox named `name` of the form or dialog `dialog`.
+ *
+ * @param {Page} page
+ * @param {Locator} dialog
+ * @param {string} name
+ * @param {string | RegExp} option
+ */
 export async function pickRouteOption(page, dialog, name, option) {
   await dialog.getByRole('combobox', { name, exact: true }).click();
   await page.getByRole('option', { name: option, exact: true }).click();

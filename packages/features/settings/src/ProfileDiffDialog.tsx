@@ -5,7 +5,6 @@
  * information.
  */
 import {
-  Button,
   Dialog,
   errorMessage,
   ErrorState,
@@ -17,6 +16,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
 
+import { DialogCloseRow } from './DialogCloseRow';
 import { settingsProfileKey } from './keys';
 import { maskedDiffSides, type ProfileDiff } from './profile-secrets';
 
@@ -85,11 +85,7 @@ export function DiffDialog({
     >
       <div className="tai-stack">
         {body}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button type="button" onClick={onClose}>
-            Close
-          </Button>
-        </div>
+        <DialogCloseRow onClose={onClose} />
       </div>
     </Dialog>
   );

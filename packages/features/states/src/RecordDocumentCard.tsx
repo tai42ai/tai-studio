@@ -9,7 +9,7 @@ import { apiRoutes, type StateRecord, type StateSubjectRef } from '@tai42/api-cl
 import {
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   EmptyState,
   errorMessage,
   ErrorState,
@@ -22,6 +22,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { DocumentEditor } from './DocumentEditor';
 import { subjectIdentity } from './keys';
+import { SectionHead } from './SectionHead';
 import type { StateRecordController } from './useStateRecord';
 
 const RECORD_SAVE = apiRoutes.put_api_states_name_records_target_kind_target_name_kind_key;
@@ -150,19 +151,11 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
     <>
       <Card>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 'var(--tai-space-2)',
-            }}
-          >
-            <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Document</h3>
+          <SectionHead title="Document">
             {record !== null && editor.mode === 'closed' ? (
               <RecordActs rec={rec} canSave={canSave} />
             ) : null}
-          </div>
+          </SectionHead>
 
           <FoldedIntoLine subject={subject} record={record} />
 
@@ -204,23 +197,20 @@ export function RecordDocumentCard({ subject, rec }: RecordDocumentCardProps): R
       </Card>
 
       {rec.eraseOpen ? (
-        <ConfirmDialog
+        <ConfirmWriteDialog
           title="Erase record"
           confirmLabel="Erase"
           pendingLabel="Erasing"
           confirmVariant="danger"
           cancelDisabled={rec.eraseMutation.isPending}
-          isPending={rec.eraseMutation.isPending}
-          failure={{ error: rec.eraseMutation.error, scope: 'erase record' }}
-          onConfirm={() => {
-            rec.eraseMutation.mutate();
-          }}
+          write={rec.eraseMutation}
+          scope="erase record"
           onClose={() => {
             if (!rec.eraseMutation.isPending) rec.setEraseOpen(false);
           }}
         >
           <EraseConfirmText subject={subject} record={record} />
-        </ConfirmDialog>
+        </ConfirmWriteDialog>
       ) : null}
     </>
   );

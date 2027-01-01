@@ -7,8 +7,10 @@
  *   private ones. The owner's sessions, whose names carry the time they were opened, stand in
  *   the rows past the viewport.
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     name: 'my-things',
@@ -30,4 +32,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

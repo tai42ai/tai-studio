@@ -45,4 +45,4 @@ export function draftToPatch(draft: FilterDraft): Partial<ObservabilitySearch> {
 }
 
 /** The draft with no filter set: what Clear folds back into the URL. */
-export const EMPTY_DRAFT: FilterDraft = draftFromSearch({});
+export const EMPTY_DRAFT = draftFromSearch({});

@@ -15,6 +15,7 @@ import {
   PluginIcon,
   type RegisteredNavEntry,
   Skeleton,
+  takePlainClick,
   usePluginNavigation,
 } from '@tai42/studio-sdk';
 import { Link, useLocation } from '@tanstack/react-router';
@@ -106,11 +107,9 @@ function PluginNavItem({
   const Icon = entry.icon;
   const onClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      navigatePlugin(entry.pluginId, entry.path);
+      takePlainClick(event, () => {
+        navigatePlugin(entry.pluginId, entry.path);
+      });
     },
     [navigatePlugin, entry.pluginId, entry.path],
   );

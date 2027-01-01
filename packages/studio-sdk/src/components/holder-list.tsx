@@ -9,6 +9,7 @@ import { type MouseEvent, type ReactNode, useCallback } from 'react';
 
 import { errorMessage } from '../errors';
 import { useNavigation } from '../navigation/context';
+import { takePlainClick } from '../navigation/plain-click';
 import { coreHolderRoute, isCountHolder } from './holder-kinds';
 import { Spinner } from './primitives';
 import { ScrollRegion } from './scroll-region';
@@ -73,12 +74,10 @@ function HolderLink({
 }): ReactNode {
   const onClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      onNavigate?.();
-      link.navigate();
+      takePlainClick(event, () => {
+        onNavigate?.();
+        link.navigate();
+      });
     },
     [link, onNavigate],
   );

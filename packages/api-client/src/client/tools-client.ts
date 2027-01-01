@@ -38,7 +38,7 @@ export function toolsClient(t: Transport) {
     getAllToolSchemas: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_tools_schema.path, s.allToolSchemas, { signal }),
     runTool: (args: RunToolArgs, signal?: AbortSignal) =>
-      req(apiRoutes.post_api_run_tool.path, s.runToolResult, {
+      req(apiRoutes.post_api_run_tool.path, s.runAnswer, {
         method: 'POST',
         // The backend's `/api/run-tool` door reads `{tool_name, arguments, subject}`
         // (the shape `read_tool_call` enforces and the background `/api/tool-runs`

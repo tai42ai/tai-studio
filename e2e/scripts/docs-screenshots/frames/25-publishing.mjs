@@ -13,10 +13,12 @@
  *   with the output of its start (forced).
  * - publishing-domain — the Domain tab over the demo's own publish domain.
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { WAIT_TIMEOUT, fitPage } from '../shared/capture-target.mjs';
+import { fitPage, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { fitInDialogBody } from '../shared/form-acts.mjs';
 import {
   FRAMED_SESSION_FIELDS,
@@ -25,19 +27,28 @@ import {
 } from '../shared/framed-session.mjs';
 import { answerGet, liveData, stubGet } from '../shared/route-stubs.mjs';
 
-const visible = { state: 'visible', timeout: WAIT_TIMEOUT };
+const visible = /** @type {const} */ ({ state: 'visible', timeout: WAIT_TIMEOUT });
 
 /** The files the `publishing-upload` frame chooses. */
 const SITE_DIR = fileURLToPath(new URL('../../../docs-demo/site/', import.meta.url));
 
-/** When each version of `handbook` was written, by its number (forced). */
+/**
+ * When each version of `handbook` was written, by its number (forced).
+ *
+ * @type {Record<number, string>}
+ */
 const HANDBOOK_WRITTEN_AT = {
   1: '2026-12-01T09:00:00Z',
   2: '2026-12-02T14:30:00Z',
   3: '2026-12-03T10:15:00Z',
 };
 
-/** The body of a version of the `status-board` app, published from a session (forced). */
+/**
+ * The body of a version of the `status-board` app, published from a session (forced).
+ *
+ * @param {string} preview
+ * @param {{ count: number, bytes: number }} files
+ */
 const appVersionBody = (preview, files) => ({
   kind: 'app',
   store: 'k3m9x2p7',
@@ -115,7 +126,11 @@ const APP_LANES = {
   sandbox_profile: null,
 };
 
-/** Serve every read the page of `status-board` makes of the app. */
+/**
+ * Serve every read the page of `status-board` makes of the app.
+ *
+ * @param {Page} page
+ */
 async function stubApp(page) {
   const path = `/api/publications/${APP.name}`;
   await stubSessionFields(page, FRAMED_SESSION_FIELDS);
@@ -124,10 +139,16 @@ async function stubApp(page) {
   await stubGet(page, `${path}/app`, APP_LANES);
 }
 
-/** The table row that holds the text `text` whole. */
+/**
+ * The table row that holds the text `text` whole.
+ *
+ * @param {Page} page
+ * @param {string} text
+ */
 const rowOf = (page, text) =>
   page.getByRole('row').filter({ has: page.getByText(text, { exact: true }) });
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The live list: a page kind reads by its label once the publishing facts have landed.
@@ -135,12 +156,12 @@ export const AUTHED_FRAMES = [
     path: '/publishing',
     wait: 'a[aria-label="Open publication handbook"]',
     action: async (page) => {
-      for (const [name, shown] of [
+      for (const [name, shown] of /** @type {const} */ ([
         ['chat-line', 'Chat'],
         ['handbook', 'Serving'],
         ['release-calendar', 'Nothing published'],
         ['release-notes', 'Shared with 1'],
-      ]) {
+      ])) {
         await rowOf(page, name).getByText(shown, { exact: true }).waitFor(visible);
       }
     },
@@ -176,12 +197,14 @@ export const AUTHED_FRAMES = [
     wait: 'text=Published from Storage: follow-up.md',
     setup: async (page) => {
       const path = '/api/publications/handbook/versions';
-      await answerGet(page, path, async (route) =>
-        (await liveData(route, path)).map((version) => ({
+      await answerGet(page, path, async (route) => {
+        /** @type {{ version: number }[]} */
+        const versions = await liveData(route, path);
+        return versions.map((version) => ({
           ...version,
           created_at: HANDBOOK_WRITTEN_AT[version.version],
-        })),
-      );
+        }));
+      });
     },
     action: async (page) => {
       await rowOf(page, 'v3').getByRole('button', { name: 'Go live…' }).waitFor(visible);
@@ -217,4 +240,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

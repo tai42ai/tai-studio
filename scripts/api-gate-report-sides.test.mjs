@@ -2,38 +2,47 @@
 // holders of one identity do, how often a ref is listed in a run, and how a release's report is
 // read. Each runs against a throwaway git repository.
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { test } from 'node:test';
 
 import { producedReportsAtWorktree, reportAtWorktree, reportsAtRef } from './api-gate.mjs';
 import {
-  KEPT_ONLY,
-  REPORTS_AT_TAG,
-  WITH_SYMBOL,
   commit,
   gateOverReports,
   git,
   gitBackedDeps,
+  KEPT_ONLY,
   manifestOf,
   mergeCheckoutRemoving,
+  REPORTS_AT_TAG,
+  WITH_SYMBOL,
   writeFile,
 } from './api-gate-git-fixtures.mjs';
 import { GateError } from './gate-error.mjs';
 import { check, loadPackages } from './release-label-check.mjs';
 
+/** @import { RepoChange } from './api-gate-git-fixtures.mjs' */
+
 const STRAY = 'packages/features/etc/x.api.md';
 const STRAY_MANIFEST = 'packages/features/package.json';
 
+/** @type {RepoChange} */
 const addStray = (root) => {
   writeFile(root, STRAY, KEPT_ONLY);
   commit(root, 'report with no package');
 };
+/** @type {RepoChange} */
 const removeStray = (root) => rmSync(join(root, STRAY));
+/** @type {RepoChange} */
 const nameStray = (root) => writeFile(root, STRAY_MANIFEST, manifestOf('@acme/features'));
 
+/**
+ * @param {string[]} lines
+ * @param {string} ref
+ */
 const notJudged = (lines, ref) =>
   lines.some(
     (line) => line.includes('not judged') && line.includes(STRAY) && line.includes(`at ${ref}`),
@@ -48,6 +57,7 @@ for (const { what, change } of [
   test(`a pull request that ${what} passes a base report no package owns, logged`, (t) => {
     const root = mergeCheckoutRemoving(change, {}, addStray);
     t.after(() => rmSync(root, { recursive: true, force: true }));
+    /** @type {string[]} */
     const lines = [];
     const { labelCheck } = gateOverReports(root, { log: (line) => lines.push(line) });
     assert.doesNotThrow(() => labelCheck('fix: repair the report'));
@@ -84,6 +94,7 @@ test('a report no package owns kept from base to head is refused for the head', 
 test('a published tag holding a report no package owns does not refuse its removal', (t) => {
   const root = mergeCheckoutRemoving(removeStray, { [STRAY]: KEPT_ONLY });
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /** @type {string[]} */
   const lines = [];
   const { tagGate, labelCheck } = gateOverReports(root, { log: (line) => lines.push(line) });
   assert.deepEqual(tagGate('1.0.1'), []);
@@ -93,6 +104,7 @@ test('a published tag holding a report no package owns does not refuse its remov
 
 test('two base reports no package owns under one name are each logged, not a collision', (t) => {
   const other = 'packages/other/etc/x.api.md';
+  /** @type {RepoChange} */
   const addStrays = (root) => {
     writeFile(root, STRAY, KEPT_ONLY);
     writeFile(root, other, KEPT_ONLY);
@@ -107,6 +119,7 @@ test('two base reports no package owns under one name are each logged, not a col
     addStrays,
   );
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /** @type {string[]} */
   const lines = [];
   const { labelCheck } = gateOverReports(root, { log: (line) => lines.push(line) });
   assert.doesNotThrow(() => labelCheck('fix: remove the reports'));
@@ -118,10 +131,12 @@ test('two base reports no package owns under one name are each logged, not a col
 
 const KEPT = 'packages/extra/etc/extra.api.md';
 const COPY = 'packages/zz-copy/etc/extra.api.md';
+/** @type {RepoChange} */
 const addCopy = (root) => {
   writeFile(root, COPY, KEPT_ONLY);
   writeFile(root, 'packages/zz-copy/package.json', manifestOf('@acme/extra'));
 };
+/** @param {unknown} err */
 const namesBothPaths = (err) =>
   err instanceof GateError && err.message.includes(KEPT) && err.message.includes(COPY);
 
@@ -155,6 +170,7 @@ test('two paths of one identity on the published tag fail, naming both', (t) => 
 });
 
 test('two paths of one identity on the base fail the label check, naming both', (t) => {
+  /** @type {RepoChange} */
   const copyOnBase = (root) => {
     addCopy(root);
     commit(root, 'copy');
@@ -190,10 +206,13 @@ test('a refused tag holding two paths of one identity does not block the next re
 
 // ----------------------------------------------------------- one owner of a run's listings
 
+/** @param {string} root */
 const countingListings = (root) => {
+  /** @type {Map<string, number>} */
   const listed = new Map();
   return {
     listed,
+    /** @param {string} ref */
     listReportsAtRef: (ref) => {
       listed.set(ref, (listed.get(ref) ?? 0) + 1);
       return reportsAtRef(ref, root);
@@ -201,6 +220,10 @@ const countingListings = (root) => {
   };
 };
 
+/**
+ * @param {Map<string, number>} listed
+ * @param {string[]} refs
+ */
 const assertListedOnce = (listed, refs) => {
   assert.deepEqual([...listed.keys()].sort(), [...refs].sort());
   for (const [ref, count] of listed) assert.equal(count, 1, ref);
@@ -236,6 +259,7 @@ test('one label check run projecting two releases lists each ref once', (t) => {
 // ------------------------------------------------- a report no api-extractor config produces
 
 const ORPHAN = 'packages/studio-sdk/etc/studio-sdk-testing.api.md';
+/** @param {string | null} path */
 const producedWithout = (path) => () =>
   [
     ...REPORTS_AT_TAG,
@@ -252,6 +276,7 @@ test('a report the release holds that no config produces fails both gates, namin
   const { tagGate, labelCheck } = gateOverReports(root, {
     producedReports: producedWithout(ORPHAN),
   });
+  /** @param {unknown} err */
   const namesOrphan = (err) =>
     err instanceof GateError &&
     err.message.includes(`${ORPHAN}: no api-extractor config produces this report`);
@@ -273,6 +298,10 @@ test('a release whose every report a config produces passes both gates', (t) => 
 test('the produced reports are where api-extractor resolves each config to write them', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'api-gate-produced-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  /**
+   * @param {string} path
+   * @param {object} body
+   */
   const config = (path, body) => writeFile(root, path, JSON.stringify(body));
   writeFile(root, 'packages/sdk/package.json', manifestOf('@acme/sdk'));
   writeFile(root, 'packages/sdk/config/tsconfig.api.json', '{}');
@@ -315,6 +344,6 @@ test('any other read failure in the checkout surfaces', (t) => {
   mkdirSync(join(root, 'etc', 'folder.api.md'), { recursive: true });
   assert.throws(
     () => reportAtWorktree('etc', 'folder.api.md', root),
-    (err) => err.code === 'EISDIR',
+    (err) => err instanceof Error && 'code' in err && err.code === 'EISDIR',
   );
 });

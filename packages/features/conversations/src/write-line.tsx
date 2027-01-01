@@ -43,13 +43,13 @@ export interface WriteLineEnds {
   readonly failed: (ending: WriteLine) => void;
 }
 
-/** The `onFailed` of a write with no seat of its own: its refusal is the page's line, `lineOf` naming it. */
+/** The `onFailed` of a write with no seat of its own: its refusal is handed to `failed`, `lineOf` naming it. */
 export function failedOnPage<F>(
-  line: WriteLineEnds,
+  failed: WriteLineEnds['failed'],
   lineOf: (failure: F) => Omit<WriteLine, 'seat'>,
 ): (failure: F) => void {
   return (failure) => {
-    line.failed({ seat: null, ...lineOf(failure) });
+    failed({ seat: null, ...lineOf(failure) });
   };
 }
 
@@ -66,12 +66,7 @@ export function shownUnder(
   place: ThreadPlace,
   control: WriteControl,
 ): boolean {
-  return (
-    line !== null &&
-    line.seat !== null &&
-    line.seat.control === control &&
-    onPlace(place, line.seat.place)
-  );
+  return line?.seat?.control === control && onPlace(place, line.seat.place);
 }
 
 /** Whether `line` shows on the page's line of `view`: its control is not on that view. */

@@ -8,39 +8,55 @@
  * changes — while each call runs the fold of the container's latest render through
  * a ref, never the one the handler was minted with.
  *
- * The cache is bounded by `liveKeys`, the container's current key set: every
- * render evicts each cached handler whose key is not live, so a mounted form that
- * adds and drops entries holds at most one handler per live key (the record
- * field keys by a monotonic row id, so without eviction it would leak one dead
- * handler per id ever created). Eviction runs during render on the ref-held Map —
- * no effect, no extra render — and never touches a live key's handler, so
- * identity stays stable for every key that survives the render.
+ * The handlers are bounded by `liveKeys`, the container's current key set: each
+ * commit evicts every handler whose key is not live, so a mounted form that adds
+ * and drops entries holds at most one handler per live key (the record field keys
+ * by a monotonic row id, so without eviction it would leak one dead handler per
+ * id ever created). Eviction never touches a live key's handler, so identity
+ * stays stable for every key that survives.
  */
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
+
+import { useLatest } from '../hooks/useLatest';
+
+/** One handler per key, made when it is first asked for. */
+class KeyedHandlers<K, A> {
+  private readonly handlers = new Map<K, (arg: A) => void>();
+
+  constructor(private readonly run: (key: K, arg: A) => void) {}
+
+  of(key: K): (arg: A) => void {
+    const held = this.handlers.get(key);
+    if (held !== undefined) return held;
+    const handler = (arg: A): void => {
+      this.run(key, arg);
+    };
+    this.handlers.set(key, handler);
+    return handler;
+  }
+
+  keepOnly(live: ReadonlySet<K>): void {
+    for (const key of this.handlers.keys()) {
+      if (!live.has(key)) this.handlers.delete(key);
+    }
+  }
+}
 
 export function useKeyedCallbacks<K, A>(
   fold: (key: K, arg: A) => void,
   liveKeys: Iterable<K>,
 ): (key: K) => (arg: A) => void {
-  const foldRef = useRef(fold);
-  foldRef.current = fold;
-  // The cache lives in a ref, lazily initialised, so its identity is HARD-stable
-  // for the component's whole life: a `useMemo(() => new Map(), [])` cache is only
-  // a hint React may discard, which would drop every cached handler and re-render
-  // every sibling — the regression the memo is here to prevent.
-  const cacheRef = useRef<Map<K, (arg: A) => void> | undefined>(undefined);
-  const cache = (cacheRef.current ??= new Map<K, (arg: A) => void>());
-  const live = new Set<K>(liveKeys);
-  for (const key of cache.keys()) {
-    if (!live.has(key)) cache.delete(key);
-  }
-  return (key: K) => {
-    const cached = cache.get(key);
-    if (cached !== undefined) return cached;
-    const handler = (arg: A): void => {
-      foldRef.current(key, arg);
-    };
-    cache.set(key, handler);
-    return handler;
-  };
+  const latestFold = useLatest(fold);
+  // State, not `useMemo`: a memo is a hint React may discard, which would drop every handler
+  // and render every sibling again.
+  const [handlers] = useState(
+    () =>
+      new KeyedHandlers<K, A>((key, arg) => {
+        latestFold.current(key, arg);
+      }),
+  );
+  useEffect(() => {
+    handlers.keepOnly(new Set(liveKeys));
+  });
+  return (key) => handlers.of(key);
 }

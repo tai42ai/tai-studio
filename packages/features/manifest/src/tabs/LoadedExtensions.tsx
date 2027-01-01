@@ -12,13 +12,14 @@ import {
   ErrorState,
   extensionsQueryKey,
   groupByKind,
-  isForbiddenError,
-  Skeleton,
+  SkeletonRows,
   useApi,
-  useRegisterRefreshableRead,
+  useForbiddenRead,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useMemo } from 'react';
+
+import { ReadFailure } from '../ReadFailure';
 
 type Grouping = { readonly groups: ExtensionKindGroup[] } | { readonly error: string };
 
@@ -48,11 +49,7 @@ function LoadedExtensionsBody(): ReactNode {
     queryKey: extensionsQueryKey,
     queryFn: ({ signal }) => api.listExtensions(signal),
   });
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !isForbiddenError(query.error),
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = useForbiddenRead(query);
   const grouping = useMemo<Grouping | undefined>(() => {
     if (query.data === undefined) return undefined;
     try {
@@ -62,16 +59,8 @@ function LoadedExtensionsBody(): ReactNode {
     }
   }, [query.data]);
 
-  if (query.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2">
-        <Skeleton height={16} />
-        <Skeleton height={16} />
-        <Skeleton height={16} />
-      </div>
-    );
-  }
-  if (query.isError && isForbiddenError(query.error)) {
+  if (query.isPending) return <SkeletonRows height={16} />;
+  if (refused) {
     return (
       <EmptyState
         title="Loaded extensions are not available to this session"
@@ -79,9 +68,7 @@ function LoadedExtensionsBody(): ReactNode {
       />
     );
   }
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  if (query.isLoadingError) return <ReadFailure query={query} />;
   if (grouping === undefined) return null;
   if ('error' in grouping) return <ErrorState message={grouping.error} />;
   if (grouping.groups.length === 0) {

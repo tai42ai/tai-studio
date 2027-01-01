@@ -240,15 +240,16 @@ function useRevealSelected<T>({
   folders,
   currentFolderId,
   onNavigate,
-}: {
-  readonly items: readonly T[];
-  readonly selectedItemKey: string | undefined;
-  readonly getItemKey: (item: T) => string;
-  readonly getFolderId: (item: T) => string | null;
-  readonly folders: readonly Folder[];
-  readonly currentFolderId: string | null;
-  readonly onNavigate: (folderId: string | null) => void;
-}): void {
+}: Pick<
+  ExplorerViewProps<T>,
+  | 'items'
+  | 'selectedItemKey'
+  | 'getItemKey'
+  | 'getFolderId'
+  | 'folders'
+  | 'currentFolderId'
+  | 'onNavigate'
+>): void {
   const selected =
     selectedItemKey === undefined
       ? undefined
@@ -266,6 +267,20 @@ function useRevealSelected<T>({
     revealed.current = pair;
     if (selectedFolderId !== currentFolderId) onNavigate(selectedFolderId);
   }, [selectedItemKey, selectedFolderId, drawn, currentFolderId, onNavigate]);
+}
+
+/**
+ * The page shown of one filter view, from 1. Another view starts on its first page; a set that
+ * shrinks under the page is the caller's to clamp.
+ */
+function usePageOf(view: string): readonly [number, (page: number) => void] {
+  const [page, setPage] = useState(1);
+  const [shownView, setShownView] = useState(view);
+  if (shownView !== view) {
+    setShownView(view);
+    setPage(1);
+  }
+  return [shownView === view ? page : 1, setPage];
 }
 
 export function ExplorerView<T>({
@@ -290,7 +305,6 @@ export function ExplorerView<T>({
 }: ExplorerViewProps<T>): ReactNode {
   const [viewMode, setViewMode] = useViewMode(viewSurface);
   const [pageSize, setPageSize] = usePageSize(viewSurface);
-  const [page, setPage] = useState(1);
 
   const query = search ? search.value.trim() : '';
   const tagKey = tags !== undefined ? tags.selected.join('\0') : '';
@@ -306,11 +320,7 @@ export function ExplorerView<T>({
     onNavigate,
   });
 
-  // A new filter view starts on its first page; the clamp below then handles a
-  // set that shrinks under the current page without a reset.
-  useEffect(() => {
-    setPage(1);
-  }, [folderId, query, tagKey, pageSize]);
+  const [page, setPage] = usePageOf(JSON.stringify([folderId, query, tagKey, pageSize]));
 
   if (viewSurface === '') throw new Error('ExplorerView requires a non-empty viewSurface key.');
   if (columns.length === 0) throw new Error('ExplorerView requires at least one column.');

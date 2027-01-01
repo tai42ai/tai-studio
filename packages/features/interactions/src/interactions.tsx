@@ -16,12 +16,13 @@
  */
 import type { PageProps } from '@tai42/studio-sdk';
 import {
-  ConfirmDialog,
+  ConfirmWriteDialog,
   EmptyState,
   ErrorState,
   FailedRefreshBoundary,
   FeatureDisabled,
   featureDisabledMessage,
+  heldDialog,
   PageHeader,
   Stack,
   useApi,
@@ -70,15 +71,12 @@ function WithdrawQuestionDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Cancel question"
       confirmLabel="Withdraw question"
       pendingLabel="Cancelling"
-      isPending={withdraw.isPending}
-      failure={{ error: resolveCancelError(withdraw.error), scope: WITHDRAW_SCOPE }}
-      onConfirm={() => {
-        withdraw.mutate();
-      }}
+      write={{ ...withdraw, error: resolveCancelError(withdraw.error) }}
+      scope={WITHDRAW_SCOPE}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -86,7 +84,7 @@ function WithdrawQuestionDialog({
         will not resume; a run that waits for the answer is told at once that it was cancelled, and
         goes on; a session&apos;s agent is told the question was withdrawn. This cannot be undone.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -98,8 +96,8 @@ function WithdrawQuestionDialog({
 export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
   const inbox = useInbox();
   const dialogs = useOpenDialog<{ readonly interactionId: string }>();
-  const { dialog } = dialogs;
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const errorMessage = resolveErrorMessage(inbox.streamError, inbox.loadError);
   // A read failure (stream OR list) that left nothing to show must not sit beside a
@@ -158,15 +156,13 @@ export function InteractionsPage(_props: PageProps<'interactions'>): ReactNode {
           </>
         )}
       </FailedRefreshBoundary>
-      {dialog !== null ? (
+      {held !== null ? (
         <WithdrawQuestionDialog
-          key={dialogs.key}
-          interactionId={dialog.interactionId}
+          key={held.key}
+          interactionId={held.dialog.interactionId}
           onWithdrawn={() => void inbox.readListAgain()}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Stack>

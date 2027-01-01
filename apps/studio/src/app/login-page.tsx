@@ -28,7 +28,7 @@
  */
 import { Checkbox, useAuth } from '@tai42/studio-sdk';
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { CardPage } from './card-page';
 import { KeyPasteForm, LoginNotices, MethodView } from './login-method-view';
@@ -41,6 +41,25 @@ import { useKeyLogin } from './use-key-login';
 import { useLoginForm } from './use-login-form';
 import { useLoginMethods } from './use-login-methods';
 import { useSsoExchange } from './use-sso-exchange';
+
+/** The non-blocking notice a failed sign-out revoke left for this visit, or `null`. */
+function readSignOutNotice(): string | null {
+  try {
+    return globalThis.sessionStorage.getItem(SIGN_OUT_NOTICE_KEY) === null ? null : SIGN_OUT_NOTICE;
+  } catch {
+    // Storage unavailable — there is simply no notice to surface.
+    return null;
+  }
+}
+
+/** Clear the one-shot flag, so the notice never shows on a later visit. */
+function clearSignOutNotice(): void {
+  try {
+    globalThis.sessionStorage.removeItem(SIGN_OUT_NOTICE_KEY);
+  } catch {
+    // Storage unavailable — no notice was left.
+  }
+}
 
 export function LoginPage({
   returnTo,
@@ -55,16 +74,11 @@ export function LoginPage({
   const navigate = useNavigate();
   const [key, setKey] = useState('');
   const [remember, setRemember] = useState(false);
-  // Mirror the live `remember` state into a ref every render, so the SSO exchange's
-  // success path honors the checkbox as it stands AT EXCHANGE COMPLETION.
-  const rememberRef = useRef(remember);
-  rememberRef.current = remember;
   const [loginError, setLoginError] = useState<string | null>(null);
   const [keyPasteOpen, setKeyPasteOpen] = useState(false);
   const { awaitsSignIn, onSignedIn } = useAwaitedSignIn({ ssoCode, inviteToken });
-  // A non-blocking notice threaded from a failed sign-out revoke: read the one-shot
-  // flag once and clear it so the notice shows exactly once, never on a later visit.
-  const [signOutNotice, setSignOutNotice] = useState<string | null>(null);
+  const [signOutNotice] = useState(readSignOutNotice);
+  useEffect(clearSignOutNotice, []);
 
   const methods = useLoginMethods();
   const { formValues, setFieldValue, submitting, submitForm } = useLoginForm({
@@ -73,7 +87,7 @@ export function LoginPage({
     onError: setLoginError,
     onSignedIn,
   });
-  useSsoExchange({ ssoCode, rememberRef, onError: setLoginError, onSignedIn });
+  useSsoExchange({ ssoCode, remember, onError: setLoginError, onSignedIn });
   const claiming = useClaimLogin({
     onError: setLoginError,
     onSignedIn,
@@ -86,17 +100,6 @@ export function LoginPage({
     onError: setLoginError,
     onSignedIn,
   });
-
-  useEffect(() => {
-    try {
-      if (globalThis.sessionStorage.getItem(SIGN_OUT_NOTICE_KEY) !== null) {
-        globalThis.sessionStorage.removeItem(SIGN_OUT_NOTICE_KEY);
-        setSignOutNotice(SIGN_OUT_NOTICE);
-      }
-    } catch {
-      // Storage unavailable — there is simply no notice to surface.
-    }
-  }, []);
 
   useEffect(() => {
     // `returnTo` is a full internal href (may carry a `?search`), so navigate by

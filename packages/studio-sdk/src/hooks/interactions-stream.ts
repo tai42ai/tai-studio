@@ -123,6 +123,23 @@ export function merge(seed: readonly Interaction[], live: LiveOverlay): StreamIn
   return Array.from(out.values());
 }
 
+/** The published list, and the ids of the questions the tail has ended so far. */
+export interface PublishedInteractions {
+  readonly interactions: StreamInteraction[];
+  readonly ended: ReadonlySet<string>;
+}
+
+/** What is published of the paged base and the live overlay as they stand. */
+export function publishedOf(
+  seed: readonly Interaction[],
+  live: LiveOverlay,
+): PublishedInteractions {
+  return {
+    interactions: merge(seed, live),
+    ended: new Set([...live.answeredAt.keys(), ...live.removed]),
+  };
+}
+
 /** Whether the seed is the whole pending set, no page of it left to load. */
 export function everyPageLoaded(seed: readonly Interaction[], total: number): boolean {
   return seed.length >= total;
@@ -136,14 +153,10 @@ export function everyPageLoaded(seed: readonly Interaction[], total: number): bo
  * already reflects it; the list read again does.
  */
 export function pendingCount(
-  published: readonly StreamInteraction[],
+  { interactions, ended }: PublishedInteractions,
   seed: readonly Interaction[],
   total: number,
-  live: LiveOverlay,
 ): number {
-  if (everyPageLoaded(seed, total)) return published.filter((item) => !item.answered).length;
-  const ended = seed.filter(
-    ({ interaction_id: id }) => live.answeredAt.has(id) || live.removed.has(id),
-  );
-  return total - ended.length;
+  if (everyPageLoaded(seed, total)) return interactions.filter((item) => !item.answered).length;
+  return total - seed.filter(({ interaction_id: id }) => ended.has(id)).length;
 }

@@ -22,6 +22,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 export type Theme = 'light' | 'dark';
@@ -53,6 +54,22 @@ function systemTheme(): Theme {
   }
 }
 
+/** Hears the OS preference change; where there is no `matchMedia`, nothing changes. */
+function subscribeSystemTheme(onChange: () => void): () => void {
+  let query: MediaQueryList;
+  try {
+    query = globalThis.matchMedia('(prefers-color-scheme: dark)');
+  } catch {
+    return subscribeNothing();
+  }
+  query.addEventListener('change', onChange);
+  return () => {
+    query.removeEventListener('change', onChange);
+  };
+}
+
+const subscribeNothing = () => () => undefined;
+
 /** The persisted preference, or `'system'` when none is stored or storage is
  * unavailable. A READ only — boot never writes, so an untouched session leaves
  * storage alone (the login flows depend on this). */
@@ -68,35 +85,17 @@ function readStoredPreference(): ThemePreference {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(readStoredPreference);
-  // The live OS resolution, kept current by the listener below; it only feeds the
-  // resolved theme while the preference is `'system'`.
-  const [systemResolved, setSystemResolved] = useState<Theme>(systemTheme);
-  const theme: Theme = preference === 'system' ? systemResolved : preference;
+  // The OS preference is tracked live ONLY while it is followed.
+  const following = preference === 'system';
+  const systemResolved = useSyncExternalStore(
+    following ? subscribeSystemTheme : subscribeNothing,
+    systemTheme,
+  );
+  const theme: Theme = following ? systemResolved : preference;
 
   useEffect(() => {
     globalThis.document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  // Track the OS preference live, but ONLY while following it. The same defensive
-  // guard as `systemTheme()` — jsdom has no `matchMedia`, so subscribing is
-  // best-effort and its absence simply leaves the last resolved value in place.
-  useEffect(() => {
-    if (preference !== 'system') return;
-    let query: MediaQueryList;
-    try {
-      query = globalThis.matchMedia('(prefers-color-scheme: dark)');
-    } catch {
-      return;
-    }
-    setSystemResolved(query.matches ? 'dark' : 'light');
-    const onChange = (event: MediaQueryListEvent): void => {
-      setSystemResolved(event.matches ? 'dark' : 'light');
-    };
-    query.addEventListener('change', onChange);
-    return () => {
-      query.removeEventListener('change', onChange);
-    };
-  }, [preference]);
 
   const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next);

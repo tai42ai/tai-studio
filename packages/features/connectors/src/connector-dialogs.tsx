@@ -5,7 +5,7 @@
  */
 import type { ConnectionView, ConnectorView, ListedConnector } from '@tai42/api-client';
 import {
-  ConfirmDialog,
+  ConfirmWriteDialog,
   countedNoun,
   othersToldNote,
   readAgain,
@@ -52,20 +52,22 @@ export function DeleteConnectorDialog({
   const standing =
     connections === null ? null : standingConnectionsOf(state, connector, connections);
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Delete ${connector.display_name}?`}
       confirmLabel="Delete"
       pendingLabel="Deleting"
-      onConfirm={() => {
-        remove.mutate(undefined, { onSuccess: onClose });
+      write={{
+        ...remove,
+        mutate: () => {
+          remove.mutate(undefined, { onSuccess: onClose });
+        },
       }}
+      scope="delete"
       onClose={onClose}
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope: 'delete' }}
     >
       <p style={LINE}>{deleteLine(connector.noun, standing)}</p>
       <p style={LINE}>Agents lose its tools at their next turn.</p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -80,22 +82,24 @@ export function RemoveCredentialsDialog({
 }): ReactNode {
   const remove = useRemoveCredentials(connector, end);
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Remove the client credentials of ${connector.display_name}?`}
       confirmLabel="Remove"
       pendingLabel="Removing"
-      onConfirm={() => {
-        remove.mutate(undefined, { onSuccess: onClose });
+      write={{
+        ...remove,
+        mutate: () => {
+          remove.mutate(undefined, { onSuccess: onClose });
+        },
       }}
+      scope="remove client credentials"
       onClose={onClose}
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope: 'remove client credentials' }}
     >
       <p style={LINE}>
         New sign-ins no longer use them. Sign-ins made with them fail at their next renewal; their
         owners connect again once a client stands.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 

@@ -14,6 +14,7 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
+  heldDialog,
   Skeleton,
   useApi,
   useAppNavigate,
@@ -27,11 +28,10 @@ import type { ReactNode } from 'react';
 
 import { DeclareStateDialog } from './DeclarationTab';
 import { rowCountKeys, statesListKey } from './keys';
-import { TemplateSavedLine } from './MigrationSavedLine';
 import { useStateUpload } from './state-upload';
 import { StatesTable } from './StatesTable';
 import { StatesToolbar } from './StatesToolbar';
-import { TemplateReplaceDialog } from './TemplateReplaceDialog';
+import { TemplateUploadLines, UploadReplaceDialog } from './TemplateUploadOutcome';
 
 export function StatesList({
   selected,
@@ -57,7 +57,7 @@ export function StatesList({
   };
 
   const dialogs = useOpenDialog<{ readonly kind: 'declare' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, writeEnds.failed);
   const openDeclare = (): void => {
     writeEnds.opened();
     dialogs.open({ kind: 'declare' });
@@ -67,7 +67,6 @@ export function StatesList({
   const canPutTemplate = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
   const canUpload = canPutState || canPutTemplate;
   const upload = useStateUpload(writeEnds);
-  const { pendingReplace } = upload;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
@@ -81,12 +80,7 @@ export function StatesList({
         onFile={(event) => void upload.onFile(event)}
       />
 
-      {upload.uploadError !== null ? (
-        <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-          {upload.uploadError}
-        </p>
-      ) : null}
-      <TemplateSavedLine saved={upload.installed} />
+      <TemplateUploadLines upload={upload} />
 
       {query.isPending ? (
         <Skeleton height={200} />
@@ -116,30 +110,19 @@ export function StatesList({
         </Card>
       )}
 
-      {dialog !== null ? (
+      {held !== null ? (
         <DeclareStateDialog
-          key={dialogs.key}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
-          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
+          key={held.key}
+          onClose={held.onClose}
+          onFailed={held.onFailed}
           onCreated={(name) => {
             // A person who left the dialog before the answer stays where they are.
-            if (dialogs.close(dialog)) navigate('states', { state: name });
+            if (held.onClose()) navigate('states', { state: name });
           }}
         />
       ) : null}
 
-      {pendingReplace !== null ? (
-        <TemplateReplaceDialog
-          pending={pendingReplace}
-          onClose={() => {
-            upload.setPendingReplace(null);
-          }}
-          onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
-          writeEnds={writeEnds}
-        />
-      ) : null}
+      <UploadReplaceDialog upload={upload} writeEnds={writeEnds} />
     </div>
   );
 }

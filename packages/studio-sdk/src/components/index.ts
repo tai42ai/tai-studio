@@ -28,8 +28,12 @@ export type { CodeBlockProps } from './code-block';
 export { CodeBlock } from './code-block';
 export type { CodeEditorProps } from './code-editor';
 export { CodeEditor } from './code-editor';
+export type { CompletionInputProps } from './completion-input';
+export { CompletionInput } from './completion-input';
 export type { ConfirmDialogProps } from './confirm-dialog';
 export { ConfirmDialog } from './confirm-dialog';
+export type { ConfirmedWrite, ConfirmWriteDialogProps } from './confirm-write-dialog';
+export { ConfirmWriteDialog } from './confirm-write-dialog';
 export type { CopyFieldProps } from './copy-field';
 export { CopyField } from './copy-field';
 export type { CreatePrincipalDialogProps } from './create-principal-dialog';
@@ -43,6 +47,10 @@ export {
   formatRangeLabel,
   normalizeCustomRange,
 } from './date-range-picker';
+export type { DeepLinkedRowProps } from './deep-linked-row';
+export { DeepLinkedRow } from './deep-linked-row';
+export type { DeleteDialogProps } from './delete-dialog';
+export { DeleteDialog } from './delete-dialog';
 export type { DialogProps } from './dialog';
 export { Dialog } from './dialog';
 export { DirtyGuardBoundary, GuardedTabs, useRegisterDirty } from './dirty-guard';
@@ -131,6 +139,8 @@ export type { JsonDiffProps, JsonDiffRow } from './json-diff';
 export { diffJson, JsonDiff } from './json-diff';
 export type { JsonTreeProps } from './json-tree';
 export { JsonTree } from './json-tree';
+export type { KeyValueRowListProps } from './key-value-row-list';
+export { KeyValueRowList } from './key-value-row-list';
 export type { KeyValueRow } from './key-value-rows';
 export {
   KEY_VALUE_HINT,
@@ -142,6 +152,7 @@ export type { HeadingLevel, MarkdownBlock, MarkdownProps } from './markdown';
 export { Markdown, parseMarkdown } from './markdown';
 export type { McpListingRefusalProps, McpListingRefusalReason } from './mcp-listing-refusal';
 export { McpListingRefusal, mcpListingRefusalOf } from './mcp-listing-refusal';
+export { mediaCaption } from './media-caption';
 export type { MultiToolPickerProps } from './multi-tool-picker';
 export { MultiToolPicker } from './multi-tool-picker';
 export type { ListReadFlags } from './named-list-picker';
@@ -201,6 +212,9 @@ export {
 } from './principal-action-menu';
 export type { PrincipalListQuery, PrincipalOption, PrincipalPickerProps } from './principal-picker';
 export { PrincipalPicker, PRINCIPALS_REFUSED_NOTE } from './principal-picker';
+export type { ProgressBarProps } from './progress-bar';
+export { ProgressBar } from './progress-bar';
+export { PublicationAddress } from './publication-address';
 export type { PublicationVersionCellProps } from './publication-version-cell';
 export { PublicationVersionCell } from './publication-version-cell';
 export type { ContentKind, PublicationKindChoice } from './publication-words';
@@ -229,6 +243,12 @@ export type { RecordTargetProps } from './record-target';
 export { RecordTarget, SessionTargetsFailure } from './record-target';
 export type { RecycleRollSectionProps } from './recycle-roll';
 export { RecycleRollSection } from './recycle-roll';
+export {
+  reportLabelStyle,
+  reportNoteStyle,
+  reportRowListStyle,
+  reportTitleStyle,
+} from './report-styles';
 export type { RetryFieldProps } from './retry-field';
 export { RetryField } from './retry-field';
 export type { RevealInputProps } from './reveal-input';
@@ -275,6 +295,7 @@ export type {
   SelectSharedProps,
 } from './select';
 export { Select } from './select';
+export { CapabilityBadges } from './selected-tool-badges';
 export type {
   CaptionedMediaProps,
   MediaDocumentProps,
@@ -295,6 +316,8 @@ export type { SessionListQuery, SessionPickerProps } from './session-picker';
 export { SessionPicker } from './session-picker';
 export type { ShareDialogProps, ShareWriteState } from './share-dialog';
 export { SHARE_NEVER_SHARED_NOTE, ShareDialog } from './share-dialog';
+export type { SkeletonRowsProps } from './skeleton-rows';
+export { SkeletonRows } from './skeleton-rows';
 export type { StepperProps, StepperStatus, StepperStep } from './stepper';
 export { Stepper } from './stepper';
 export type {
@@ -321,6 +344,8 @@ export type {
   THProps,
 } from './table';
 export { Table, TBody, TD, TH, THead, TR } from './table';
+export type { TableFrameProps } from './table-frame';
+export { LoadingTableFrame, TableFrame } from './table-frame';
 export type { TabItem, TabsProps } from './tabs';
 export { Tabs } from './tabs';
 export type { TagChipsProps, TagsInputProps } from './tags';
@@ -428,11 +453,6 @@ export {
   SystemIcon,
   ToolsIcon,
   UnplugIcon,
+  VariablesIcon,
   XCircleIcon,
 } from './icons';
-
-// -- MCP context widgets (progress / completions) -----------------------------
-export type { CompletionInputProps } from './completion-input';
-export { CompletionInput } from './completion-input';
-export type { ProgressBarProps } from './progress-bar';
-export { ProgressBar } from './progress-bar';

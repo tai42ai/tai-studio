@@ -201,9 +201,7 @@ export function RegisterHookForm({
           {...data.stateBinding}
         />
       </FormReadyScope>
-      {refusal !== null && refusal.member === null ? (
-        <ErrorState message={refusal.message} />
-      ) : null}
+      {refusal?.member === null ? <ErrorState message={refusal.message} /> : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--tai-space-3)' }}>
         {editing ? (
           <Button type="button" onClick={() => onClose?.()} disabled={mutation.isPending}>

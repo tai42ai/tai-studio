@@ -8,7 +8,9 @@
  *   remap input, and the public-route acceptance checkbox, all from the minimal seeded registry
  *   the runner boots (MARKETPLACE_URL).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The Marketplace list: the minimal seeded registry (MARKETPLACE_URL) answers with
@@ -48,4 +50,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

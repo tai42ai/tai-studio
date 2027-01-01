@@ -163,7 +163,7 @@ export function deriveMapperChips(
   const realScopeIds = [...groups.keys()].sort();
   const publicSet = new Set(publicUrls);
 
-  const unassignedChips: ChipData[] = [
+  const unassignedChips = [
     ...routes
       .filter(
         (route) =>
@@ -178,7 +178,7 @@ export function deriveMapperChips(
       .map((mount) => chipFor(mount.mount_url, { kind: 'unassigned' }, mounts)),
   ].sort((a, b) => a.url.localeCompare(b.url));
 
-  const publicChips: ChipData[] = [...publicUrls]
+  const publicChips = [...publicUrls]
     .map((url) => chipFor(url, { kind: 'public' }, mounts))
     .sort((a, b) => a.url.localeCompare(b.url));
 

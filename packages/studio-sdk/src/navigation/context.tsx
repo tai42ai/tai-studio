@@ -5,12 +5,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useInsertionEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 
 import { type GuardEntry, NavigationGuardRegistry } from './guard-registry';
-import { buildGuardedNavigation, type CommittedEntry } from './guarded-navigation';
+import { buildGuardedNavigation, CommittedHistory } from './guarded-navigation';
 import type { NavigationContextValue, NavigationGuardHandler } from './types';
 import { useBackForwardGuard } from './use-back-forward-guard';
 
@@ -45,27 +47,28 @@ export function NavigationProvider({
   value: NavigationContextValue;
   children: ReactNode;
 }): ReactNode {
-  const registryRef = useRef<NavigationGuardRegistry | null>(null);
-  registryRef.current ??= new NavigationGuardRegistry();
-  const registry = registryRef.current;
+  const [registry] = useState(() => new NavigationGuardRegistry());
 
   // The last committed history entry the SDK observed (URL + `history.state`): what a
   // canceled back/forward restores to. URL changes made outside the SDK's navigate
   // entry points are unobservable by design at this layer.
-  const committedRef = useRef<CommittedEntry | null>(null);
+  const [committed] = useState(() => new CommittedHistory());
 
-  useBackForwardGuard(registry, committedRef);
+  useBackForwardGuard(registry, committed);
 
   // Wrap the shell's transitions so an armed guard is consulted before they commit.
   // With no guard armed the call stays synchronous — identical to the raw shell value.
   const guarded = useMemo<NavigationContextValue>(
-    () => buildGuardedNavigation(value, registry, committedRef),
-    [value, registry],
+    () => buildGuardedNavigation(value, registry, committed),
+    [value, registry, committed],
   );
 
-  const commitHref = useCallback((href: string) => {
-    if (committedRef.current !== null) committedRef.current = { href, state: null };
-  }, []);
+  const commitHref = useCallback(
+    (href: string) => {
+      committed.advance({ href, state: null });
+    },
+    [committed],
+  );
 
   return createElement(
     GuardRegistryContext.Provider,
@@ -113,8 +116,10 @@ export function useNavigationGuard(when: boolean, handler: NavigationGuardHandle
   const registry = useGuardRegistry();
   const entryRef = useRef<GuardEntry>({ when, handler });
   // Keep the registered entry pointing at the latest inputs without re-registering.
-  entryRef.current.when = when;
-  entryRef.current.handler = handler;
+  useInsertionEffect(() => {
+    entryRef.current.when = when;
+    entryRef.current.handler = handler;
+  });
 
   useEffect(() => registry.add(entryRef.current), [registry]);
   useEffect(() => {

@@ -29,14 +29,14 @@
  */
 import { type ReactNode, useState } from 'react';
 
-import { useOpenDialog } from '../hooks/useOpenDialog';
+import { heldDialog, useOpenDialog } from '../hooks/useOpenDialog';
 import { useToldOnceGone } from '../hooks/useToldOnceGone';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { Dialog } from './dialog';
 import { Field } from './field';
 import { Button, Card } from './primitives';
-import { ScrollRegion } from './scroll-region';
-import { Table, TBody, TH, THead, TR } from './table';
+import { TH } from './table';
+import { TableFrame } from './table-frame';
 import { TagsInput } from './tags';
 import {
   CompareDialog,
@@ -197,7 +197,7 @@ export function VersionHistoryPanel({
 }: VersionHistoryPanelProps): ReactNode {
   const [selected, setSelected] = useState<number | null>(() => initialSelection(versions));
   const rollbacks = useOpenDialog<{ readonly version: number }>();
-  const { dialog: confirming, close: closeRollback } = rollbacks;
+  const held = heldDialog(rollbacks, lineEnds.failed);
   // The armed Compare source (first click), and the open compare pair (second click).
   const [compareFrom, setCompareFrom] = useState<number | null>(null);
   const [comparePair, setComparePair] = useState<{ from: number; to: number } | null>(null);
@@ -238,43 +238,41 @@ export function VersionHistoryPanel({
       <Card>
         {/* The action column makes this table wider than a phone viewport; it scrolls
             inside its own region rather than pushing the page sideways. */}
-        <ScrollRegion label="Version history">
-          <Table>
-            <THead>
-              <TR>
-                <TH numeric>Version</TH>
-                <TH>Created</TH>
-                <TH>Status</TH>
-                {showTags ? <TH>Tags</TH> : null}
-                <TH>Actions</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {versions.map((entry) => (
-                <VersionRow
-                  key={entry.version}
-                  entry={entry}
-                  showTags={showTags}
-                  canCompare={canCompare}
-                  compareArmed={compareFrom === entry.version}
-                  readOnly={readOnly}
-                  canEditTags={onEditTags !== undefined}
-                  highlighted={entry.version === highlightVersion}
-                  onView={view}
-                  onCompare={compare}
-                  onEditTags={(version) => {
-                    lineEnds.opened();
-                    setEditingTags(version);
-                  }}
-                  onRollback={(version) => {
-                    lineEnds.opened();
-                    rollbacks.open({ version });
-                  }}
-                />
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
+        <TableFrame
+          label="Version history"
+          columns={[
+            <TH key="version" numeric>
+              Version
+            </TH>,
+            'Created',
+            'Status',
+            ...(showTags ? ['Tags'] : []),
+            'Actions',
+          ]}
+        >
+          {versions.map((entry) => (
+            <VersionRow
+              key={entry.version}
+              entry={entry}
+              showTags={showTags}
+              canCompare={canCompare}
+              compareArmed={compareFrom === entry.version}
+              readOnly={readOnly}
+              canEditTags={onEditTags !== undefined}
+              highlighted={entry.version === highlightVersion}
+              onView={view}
+              onCompare={compare}
+              onEditTags={(version) => {
+                lineEnds.opened();
+                setEditingTags(version);
+              }}
+              onRollback={(version) => {
+                lineEnds.opened();
+                rollbacks.open({ version });
+              }}
+            />
+          ))}
+        </TableFrame>
       </Card>
 
       {compareFrom !== null && comparePair === null ? (
@@ -308,17 +306,15 @@ export function VersionHistoryPanel({
         />
       ) : null}
 
-      {confirming !== null ? (
+      {held !== null ? (
         <RollbackConfirmDialog
-          key={rollbacks.key}
-          version={confirming.version}
+          key={held.key}
+          version={held.dialog.version}
           record={record}
           extraDescription={rollbackConfirmDescription}
           onRollback={onRollback}
-          onFailed={rollbacks.failureOfDialogAct(confirming, lineEnds.failed)}
-          onClose={() => {
-            closeRollback(confirming);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </div>

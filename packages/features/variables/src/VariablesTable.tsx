@@ -11,12 +11,9 @@ import {
   coversOwnerAct,
   OwnershipBadges,
   ownsRecord,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useCapabilities,
 } from '@tai42/studio-sdk';
@@ -103,25 +100,21 @@ function VariableRow({
 
 export function VariablesTable({ variables, onAct }: VariablesTableProps): ReactNode {
   return (
-    <ScrollRegion label="Variables">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Value</TH>
-            <TH>Owner</TH>
-            <TH>Visibility</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {variables.map((variable) => (
-            <VariableRow key={variable.name} variable={variable} onAct={onAct} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Variables"
+      columns={[
+        'Name',
+        'Value',
+        'Owner',
+        'Visibility',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {variables.map((variable) => (
+        <VariableRow key={variable.name} variable={variable} onAct={onAct} />
+      ))}
+    </TableFrame>
   );
 }

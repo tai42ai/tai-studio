@@ -71,11 +71,6 @@ export function referencePaths(value: unknown): string[][] {
   return paths;
 }
 
-/** How many reference objects the value holds (a reference's own payload is not walked). */
-export function countReferences(value: unknown): number {
-  return referencePaths(value).length;
-}
-
 /** Whether the value holds the not-recorded statement anywhere. */
 export function hasUnrecorded(value: unknown): boolean {
   let found = false;

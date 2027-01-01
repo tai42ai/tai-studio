@@ -6,13 +6,9 @@
 import type { HookList, HookParams, TriggerAuth } from '@tai42/api-client';
 import {
   ownSessionRowsQuery,
-  ScrollRegion,
   SessionTargetsFailure,
-  Table,
-  TBody,
+  TableFrame,
   TH,
-  THead,
-  TR,
   useApi,
   useSessionTargets,
 } from '@tai42/studio-sdk';
@@ -48,42 +44,35 @@ export function HooksTable({
   const api = useApi();
   const sessions = useQuery(ownSessionRowsQuery(api, hooks.items, owned));
   const sessionTargets = useSessionTargets(owned, sessions);
-  // Schema-defaulted for real responses; guarded for a raw/stub payload that omits it.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- stubs bypass the schema default
-  const doors = hooks.trigger_auth ?? {};
   return (
     <>
       <SessionTargetsFailure failure={sessionTargets.failure} />
-      <ScrollRegion label="Hooks">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Name</TH>
-              <TH>Topic</TH>
-              <TH>Target</TH>
-              <TH>Runs as</TH>
-              <TH>Trigger auth</TH>
-              <TH>Gates</TH>
-              <TH>Visibility</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {hooks.items.map((hook) => (
-              <HookRow
-                key={hook.name}
-                hook={hook}
-                session={sessionTargets.targetOf(hook)}
-                door={topicDoor(doors, hook.topic)}
-                onEdit={onEdit}
-                onShare={onShare}
-                onDelete={onDelete}
-                highlighted={hook.name === highlight}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame
+        label="Hooks"
+        columns={[
+          'Name',
+          'Topic',
+          'Target',
+          'Runs as',
+          'Trigger auth',
+          'Gates',
+          'Visibility',
+          <TH key="actions" aria-label="Actions" />,
+        ]}
+      >
+        {hooks.items.map((hook) => (
+          <HookRow
+            key={hook.name}
+            hook={hook}
+            session={sessionTargets.targetOf(hook)}
+            door={topicDoor(hooks.trigger_auth, hook.topic)}
+            onEdit={onEdit}
+            onShare={onShare}
+            onDelete={onDelete}
+            highlighted={hook.name === highlight}
+          />
+        ))}
+      </TableFrame>
     </>
   );
 }

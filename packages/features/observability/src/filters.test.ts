@@ -1,13 +1,11 @@
 /**
- * The URL-search projections that feed the two api-client query shapes and merge
- * partial edits back into a full search object. The single source of truth is the
- * route search state, so these pin the exact mapping and the undefined-dropping.
+ * The URL-search projections that feed the two api-client query shapes. The single source of
+ * truth is the route search state, so these pin the exact mapping.
  */
 import { describe, expect, it } from 'vitest';
 
 import {
   activeTab,
-  mergeSearch,
   metricsParams,
   type ObservabilitySearch,
   rangeToPatch,
@@ -120,26 +118,6 @@ describe('runsQuery', () => {
 
   it('passes a malformed hand-edited value through for the server to refuse', () => {
     expect(runsQuery({ from: 'yesterday' }, NOW).from).toBe('yesterday');
-  });
-});
-
-describe('mergeSearch', () => {
-  it('overlays the patch onto the current search', () => {
-    expect(mergeSearch({ tab: 'dashboard', from: '24h' }, { outcome: 'error' })).toEqual({
-      tab: 'dashboard',
-      from: '24h',
-      outcome: 'error',
-    });
-  });
-
-  it('overwrites an existing key with the patched value', () => {
-    expect(mergeSearch({ tab: 'dashboard' }, { tab: 'runs' })).toEqual({ tab: 'runs' });
-  });
-
-  it('drops keys the patch sets to undefined', () => {
-    const merged = mergeSearch({ tab: 'runs', trace: 't1' }, { trace: undefined });
-    expect(merged).toEqual({ tab: 'runs' });
-    expect(merged).not.toHaveProperty('trace');
   });
 });
 

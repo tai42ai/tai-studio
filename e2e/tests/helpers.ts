@@ -535,7 +535,7 @@ function conversionRow(tool: string, fields: Record<string, unknown>): Record<st
  * reader cannot run, and the place {@link CONVERTING_PLACE}. The tool list holds one tool of
  * two string arguments, so the dialog that adds a conversion asks which gets the file.
  */
-export async function serveMediaFormats(page: Page): Promise<void> {
+async function serveMediaFormats(page: Page): Promise<void> {
   const served: Record<string, unknown> = {
     '/api/media-formats': { items: MEDIA_FORMATS },
     '/api/media-formats/conversions': {

@@ -12,9 +12,9 @@ import type { ExplorerColumn, ExplorerEmptyStates } from './explorer-view';
 import { type Folder, FolderRow } from './folder-nav';
 import { type OpenTargetProps } from './open-target';
 import { Button, Card, EmptyState } from './primitives';
-import { ScrollRegion } from './scroll-region';
 import { Select } from './select';
-import { Table, TBody, TD, TH, THead, TR } from './table';
+import { TD, TH, TR } from './table';
+import { TableFrame } from './table-frame';
 import type { ViewMode } from './view-toggle';
 
 /** One page entry: a subfolder (sorted first) or a filtered item, in one array. */
@@ -248,24 +248,18 @@ function ExplorerDirectory<T>(props: ExplorerBodyProps<T>): ReactNode {
   // A too-wide table scrolls inside its own box rather than widening the page.
   return (
     <>
-      <ScrollRegion label={label}>
-        <Table>
-          <THead>
-            <TR>
-              {columns.map((column) => (
-                <TH key={column.key} numeric={column.numeric}>
-                  {column.header}
-                </TH>
-              ))}
-            </TR>
-          </THead>
-          <TBody>
-            {pageEntries.map((entry) => (
-              <RowEntry key={entryKey(entry, props.getItemKey)} {...props} entry={entry} />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame
+        label={label}
+        columns={columns.map((column) => (
+          <TH key={column.key} numeric={column.numeric}>
+            {column.header}
+          </TH>
+        ))}
+      >
+        {pageEntries.map((entry) => (
+          <RowEntry key={entryKey(entry, props.getItemKey)} {...props} entry={entry} />
+        ))}
+      </TableFrame>
       <ExplorerPager {...pager} />
     </>
   );

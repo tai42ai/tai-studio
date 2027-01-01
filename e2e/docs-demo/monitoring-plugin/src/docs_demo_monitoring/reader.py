@@ -54,8 +54,7 @@ def _sorted_missing_last[T](
     *,
     reverse: bool,
 ) -> list[T]:
-    """Sort ``items`` by ``value_of`` with ``reverse`` direction, but items whose
-    value is ``None`` always sort LAST regardless of direction.
+    """Sort ``items`` by ``value_of``, those whose value is ``None`` last whatever the ``reverse`` direction.
 
     This honors the monitoring ``OrderBy`` contract ("an open span — missing
     start/end — sorts LAST") direction-independently, and never compares ``None``
@@ -160,6 +159,7 @@ class DemoReader:
     """Read half of the docs-demo backend: real aggregation over ``TraceStore``."""
 
     def __init__(self, store: TraceStore) -> None:
+        """Read from ``store``."""
         self._store = store
 
     # --- metrics -----------------------------------------------------------
@@ -211,7 +211,8 @@ class DemoReader:
             return MetricsResult(rows=[MetricsRow(measures=_trace_measures(traces, query.measures))])
         buckets: dict[str, list[MonitoringTrace]] = {}
         for trace in traces:
-            assert trace.timestamp is not None  # the window filter guarantees it
+            if trace.timestamp is None:
+                raise ValueError(f"trace {trace.id!r} has no timestamp to place it in a bucket")
             buckets.setdefault(_bucket_key(trace.timestamp, query.granularity), []).append(trace)
         rows = [
             MetricsRow(measures=_trace_measures(group, query.measures), bucket=key)
@@ -259,6 +260,7 @@ class DemoReader:
     # --- trace detail -----------------------------------------------------
 
     async def get_trace(self, trace_id: str, *, with_payloads: bool = True) -> MonitoringTrace:
+        """The stored trace, its inputs and outputs ``None`` without payloads; ``TraceNotFoundError`` when absent."""
         trace = self._store.get(trace_id)
         if trace is None:
             raise TraceNotFoundError(f"trace {trace_id!r} not found")
@@ -287,8 +289,11 @@ class DemoReader:
         filter_: MonitoringFilter | None = None,
         order_by: OrderBy | None = None,
     ) -> list[SpanWindowItem]:
-        # One item per step: a TOOL or CHAIN record the producer did not mark with a
-        # non-step role; generations and events are never items.
+        """The steps that started in ``[t0, t1)``, newest first unless ``order_by`` says otherwise.
+
+        One item per step: a TOOL or CHAIN record the producer did not mark with a
+        non-step role; generations and events are never items.
+        """
         items: list[SpanWindowItem] = []
         for trace in self._store.all_traces():
             if run is not None and trace.id != run:
@@ -331,9 +336,7 @@ class DemoReader:
             )
         if f.tags and not set(f.tags).issubset(set(trace.tags or [])):
             return False
-        if f.level is not None and not any(
-            (o.level or "").upper() == f.level.value for o in trace.observations
-        ):
+        if f.level is not None and not any((o.level or "").upper() == f.level.value for o in trace.observations):
             return False
         if f.model is not None and not any(o.model == f.model for o in trace.observations):
             return False

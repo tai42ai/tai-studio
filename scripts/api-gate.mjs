@@ -49,14 +49,52 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, posix, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { ExtractorConfig } from '@microsoft/api-extractor';
 
 import { parseReport } from './api-report-parse.mjs';
 import { classify, removedReport } from './api-surface-diff.mjs';
-import { GateError, fail } from './gate-error.mjs';
+import { fail, runAsScript } from './gate-error.mjs';
+
+/** @import { Finding } from './api-surface-diff.mjs' */
+
+/** @typedef {[major: number, minor: number, patch: number]} Version */
+
+/** @typedef {{ dir: string, name: string, ref: string }} Report */
+
+/** @typedef {(oldSource: string | null) => Finding[]} DiffFrom */
+
+/** @typedef {ReturnType<typeof reportSides>} ReportSides */
+
+/**
+ * What a gate judges the release against (runGate says what each part answers).
+ *
+ * @typedef {object} Baseline
+ * @property {ReportSides} sides
+ * @property {() => Report[]} reports
+ * @property {(report: Report) => {
+ *   oldVersion: string,
+ *   breakingFindings: (diffFrom: DiffFrom) => Finding[],
+ * } | null} forReport
+ */
+
+/**
+ * The I/O seams of a gate, each defaulting to production.
+ *
+ * @typedef {object} GateDeps
+ * @property {string} [mode]
+ * @property {string[]} [tags]
+ * @property {(packageName: string) => string[]} [publishedVersionsFor]
+ * @property {(report: Report) => string | null} [packageNameFor]
+ * @property {(ref: string, dir: string, name: string) => string | null} [readReportAtRef]
+ * @property {(dir: string, name: string) => string | null} [readReportAtWorktree]
+ * @property {(ref: string) => Report[]} [listReportsAtRef]
+ * @property {() => string[]} [producedReports]
+ * @property {(line: string) => void} [log]
+ * @property {ReportSides} [sides]
+ */
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // Where any package's committed report sits, as read from a ref's tree.
@@ -68,19 +106,28 @@ const MODE_NAMES = new Set(['label-honesty', 'strict']);
 
 function readMode() {
   const text = readFileSync(resolve(REPO_ROOT, '.github/api-gate.yml'), 'utf8');
-  const match = text.match(/^mode:\s*["']?([A-Za-z-]+)["']?/m);
-  if (!match || !MODE_NAMES.has(match[1])) {
-    fail(`api-gate config mode ${match ? match[1] : '<missing>'} not one of ${[...MODE_NAMES]}`);
+  const mode = text.match(/^mode:\s*["']?([A-Za-z-]+)["']?/m)?.[1];
+  if (mode === undefined || !MODE_NAMES.has(mode)) {
+    fail(`api-gate config mode ${mode ?? '<missing>'} not one of ${[...MODE_NAMES]}`);
   }
-  return match[1];
+  return mode;
 }
 
+/**
+ * @param {string} version
+ * @returns {Version}
+ */
 function parseVersion(version) {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
   if (!match) fail(`version ${version} is not a bare major.minor.patch`);
-  return match.slice(1, 4).map(Number);
+  const [, major, minor, patch] = match;
+  return [Number(major), Number(minor), Number(patch)];
 }
 
+/**
+ * @param {string} oldV
+ * @param {string} newV
+ */
 function bumpClass(oldV, newV) {
   const [oMaj, oMin, oPat] = parseVersion(oldV);
   const [nMaj, nMin, nPat] = parseVersion(newV);
@@ -92,12 +139,19 @@ function bumpClass(oldV, newV) {
   return 'patch';
 }
 
+/** @param {number} newMajor */
 const versionClass = (newMajor) => (newMajor >= 1 ? '>=1.0' : '0.x');
 
-// Bump classes that may carry a breaking surface change, given the mode and the
-// NEW version's major component. Strict allows only a major for every version;
-// label-honesty allows a major for a >=1.0 package and both a minor and a major
-// for a 0.x one (the 0.x breaking slot).
+/**
+ * Bump classes that may carry a breaking surface change, given the mode and the
+ * NEW version's major component. Strict allows only a major for every version;
+ * label-honesty allows a major for a >=1.0 package and both a minor and a major
+ * for a 0.x one (the 0.x breaking slot).
+ *
+ * @param {string} mode
+ * @param {number} newMajor
+ * @returns {Set<string>}
+ */
 function allowedBumps(mode, newMajor) {
   if (mode === 'strict') return new Set(['major']);
   if (mode === 'label-honesty') {
@@ -106,12 +160,19 @@ function allowedBumps(mode, newMajor) {
   fail(`api-gate config mode ${mode} not one of ${[...MODE_NAMES]}`);
 }
 
-// The gate's pass/fail decision, factored out of the git/typescript I/O so the
-// whole mode x version x bump matrix is unit-testable. Returns { passes, reason };
-// a failing reason names mode, the version class, the computed allowed bump set
-// and the actual bump so it explains itself. A null `newVersion` is no release: its bump
-// class is `none`, which no allowed set holds, so it passes only without a breaking surface
-// change, and its reason names the bumps that version class allows for one.
+/**
+ * The gate's pass/fail decision, factored out of the git/typescript I/O so the
+ * whole mode x version x bump matrix is unit-testable. Returns { passes, reason };
+ * a failing reason names mode, the version class, the computed allowed bump set
+ * and the actual bump so it explains itself. A null `newVersion` is no release: its bump
+ * class is `none`, which no allowed set holds, so it passes only without a breaking surface
+ * change, and its reason names the bumps that version class allows for one.
+ *
+ * @param {string} mode
+ * @param {string} oldVersion
+ * @param {string | null} newVersion
+ * @param {boolean} hasBreaking
+ */
 function gatePasses(mode, oldVersion, newVersion, hasBreaking) {
   if (newVersion === null) {
     if (!hasBreaking) return { passes: true, reason: 'no breaking surface changes and no release' };
@@ -140,12 +201,21 @@ function gatePasses(mode, oldVersion, newVersion, hasBreaking) {
   };
 }
 
+/**
+ * @param {Version} a
+ * @param {Version} b
+ */
 const versionBelow = (a, b) =>
   a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
 
-// The `v<major.minor.patch>` tags strictly below `newVersion`, newest first; a null
-// `newVersion` (no release) sets no upper bound. Non-semver tags, pre-releases among them, are
-// ignored.
+/**
+ * The `v<major.minor.patch>` tags strictly below `newVersion`, newest first; a null
+ * `newVersion` (no release) sets no upper bound. Non-semver tags, pre-releases among them, are
+ * ignored.
+ *
+ * @param {string | null} newVersion
+ * @param {string[]} tags
+ */
 function tagsBelow(newVersion, tags) {
   const newKey = newVersion === null ? null : parseVersion(newVersion);
   return tags
@@ -157,23 +227,36 @@ function tagsBelow(newVersion, tags) {
     .map(({ tag }) => tag);
 }
 
-// The baseline tag for a report: the highest `v<major.minor.patch>` tag strictly
-// below `newVersion` whose version is PUBLISHED on npm for that report's package,
-// or null when no published version sits below the release. A null `newVersion` (no
-// release) sets no upper bound: the baseline is the newest published tag. A tag whose publish
-// was refused still exists in git, so it must NOT seed the next release's baseline —
-// the breaking items it carried would vanish from the diff. Pure over the tag list
-// and the published-version list so the whole selection is unit-testable without git
-// or npm; published versions at or above the target never qualify.
+/**
+ * The baseline tag for a report: the highest `v<major.minor.patch>` tag strictly
+ * below `newVersion` whose version is PUBLISHED on npm for that report's package,
+ * or null when no published version sits below the release. A null `newVersion` (no
+ * release) sets no upper bound: the baseline is the newest published tag. A tag whose publish
+ * was refused still exists in git, so it must NOT seed the next release's baseline —
+ * the breaking items it carried would vanish from the diff. Pure over the tag list
+ * and the published-version list so the whole selection is unit-testable without git
+ * or npm; published versions at or above the target never qualify.
+ *
+ * @param {string | null} newVersion
+ * @param {string[]} tags
+ * @param {string[]} publishedVersions
+ */
 function previousPublishedTag(newVersion, tags, publishedVersions) {
   const published = new Set(publishedVersions);
   const publishedTags = tags.filter((tag) => published.has(tag.trim().replace(/^v/, '')));
   return tagsBelow(newVersion, publishedTags)[0] ?? null;
 }
 
-// The semver tags strictly between the chosen baseline and the release (above the baseline
-// when there is no release) that are NOT published — the tags skipped to reach the baseline.
-// Naming them explains why the baseline is older than the newest tag.
+/**
+ * The semver tags strictly between the chosen baseline and the release (above the baseline
+ * when there is no release) that are NOT published — the tags skipped to reach the baseline.
+ * Naming them explains why the baseline is older than the newest tag.
+ *
+ * @param {string} baselineTag
+ * @param {string | null} newVersion
+ * @param {string[]} tags
+ * @param {string[]} publishedVersions
+ */
 function skippedUnpublishedTags(baselineTag, newVersion, tags, publishedVersions) {
   const newKey = newVersion === null ? null : parseVersion(newVersion);
   const baseKey = parseVersion(baselineTag.replace(/^v/, ''));
@@ -197,19 +280,30 @@ function gitTags() {
     .filter((t) => t !== '');
 }
 
-// The npm package name that owns a report, read from the package.json one level above the
-// report's directory at the ref holding it, or null when no named package.json is there.
+/**
+ * The npm package name that owns a report, read from the package.json one level above the
+ * report's directory at the ref holding it, or null when no named package.json is there.
+ *
+ * @param {Pick<Report, 'dir' | 'ref'>} report
+ * @param {string} [root]
+ * @returns {string | null}
+ */
 function packageNameForReport({ dir, ref }, root = REPO_ROOT) {
   const text = fileAtRef(ref, `${posix.dirname(dir)}/package.json`, root);
   return text === null ? null : (JSON.parse(text).name ?? null);
 }
 
-// The versions published on npm for a package, via `npm view`, which honours the
-// project's own registry configuration. A package that has never been published is
-// the registry's E404 — a well-defined "first publish" signal that maps to an empty
-// list, not a failure. Every other outcome (a failed run, an unparsable body, any
-// other registry error, an unexpected shape) fails the gate loudly; the gate never
-// falls back to raw git tags on an npm failure.
+/**
+ * The versions published on npm for a package, via `npm view`, which honours the
+ * project's own registry configuration. A package that has never been published is
+ * the registry's E404 — a well-defined "first publish" signal that maps to an empty
+ * list, not a failure. Every other outcome (a failed run, an unparsable body, any
+ * other registry error, an unexpected shape) fails the gate loudly; the gate never
+ * falls back to raw git tags on an npm failure.
+ *
+ * @param {string} packageName
+ * @returns {string[]}
+ */
 function npmPublishedVersions(packageName) {
   const args = ['view', packageName, 'versions', '--json'];
   const cmd = `npm ${args.join(' ')}`;
@@ -233,7 +327,14 @@ function npmPublishedVersions(packageName) {
   fail(`${cmd} returned an unexpected shape: ${res.stdout.trim()}`);
 }
 
-// The paths `git ls-tree` prints for a path at a ref, every git failure surfacing loudly.
+/**
+ * The paths `git ls-tree` prints for a path at a ref, every git failure surfacing loudly.
+ *
+ * @param {string} ref
+ * @param {string} path
+ * @param {string} root
+ * @param {string[]} [flags]
+ */
 function lsTree(ref, path, root, flags = []) {
   const ls = spawnSync('git', ['ls-tree', ...flags, '--name-only', ref, '--', path], {
     cwd: root,
@@ -245,11 +346,17 @@ function lsTree(ref, path, root, flags = []) {
   return ls.stdout;
 }
 
-// A committed file at a git ref, or null when it does not exist there. The path's
-// absence at the ref is an expected answer and maps to null; any OTHER git failure (an
-// invalid ref, not a repository) surfaces loudly rather than being silently read as
-// absent. `git ls-tree` distinguishes the two: a valid ref with an absent path exits 0
-// with empty output, while a bad ref exits non-zero.
+/**
+ * A committed file at a git ref, or null when it does not exist there. The path's
+ * absence at the ref is an expected answer and maps to null; any OTHER git failure (an
+ * invalid ref, not a repository) surfaces loudly rather than being silently read as
+ * absent. `git ls-tree` distinguishes the two: a valid ref with an absent path exits 0
+ * with empty output, while a bad ref exits non-zero.
+ *
+ * @param {string} ref
+ * @param {string} path
+ * @param {string} [root]
+ */
 function fileAtRef(ref, path, root = REPO_ROOT) {
   if (lsTree(ref, path, root).trim() === '') return null;
   // A file is read whole whatever its size (execFileSync's default buffer is 1 MiB).
@@ -260,14 +367,27 @@ function fileAtRef(ref, path, root = REPO_ROOT) {
   });
 }
 
-// The committed report at a git ref, or null when the ref does not hold it: a report added
-// since, which breaks nothing.
+/**
+ * The committed report at a git ref, or null when the ref does not hold it: a report added
+ * since, which breaks nothing.
+ *
+ * @param {string} ref
+ * @param {string} dir
+ * @param {string} name
+ * @param {string} [root]
+ */
 function reportAtRef(ref, dir, name, root = REPO_ROOT) {
   return fileAtRef(ref, `${dir}/${name}`, root);
 }
 
-// Every report committed at a git ref, each carrying that ref. A ref holding none lists
-// nothing; a git failure surfaces loudly.
+/**
+ * Every report committed at a git ref, each carrying that ref. A ref holding none lists
+ * nothing; a git failure surfaces loudly.
+ *
+ * @param {string} ref
+ * @param {string} [root]
+ * @returns {Report[]}
+ */
 function reportsAtRef(ref, root = REPO_ROOT) {
   return lsTree(ref, 'packages', root, ['-r', '-z'])
     .split('\0')
@@ -275,21 +395,32 @@ function reportsAtRef(ref, root = REPO_ROOT) {
     .map((path) => ({ dir: posix.dirname(path), name: posix.basename(path), ref }));
 }
 
-// The report in the release's tree, or null when it is not there. Only an absent file
-// reads as null; any other read failure surfaces.
+/**
+ * The report in the release's tree, or null when it is not there. Only an absent file
+ * reads as null; any other read failure surfaces.
+ *
+ * @param {string} dir
+ * @param {string} name
+ * @param {string} [root]
+ */
 function reportAtWorktree(dir, name, root = REPO_ROOT) {
   try {
     return readFileSync(resolve(root, dir, name), 'utf8');
   } catch (err) {
-    if (err.code === 'ENOENT') return null;
+    if (err instanceof Error && 'code' in err && err.code === 'ENOENT') return null;
     throw err;
   }
 }
 
-// Every report an api-extractor config in the checkout produces, as a path from the repo root.
-// api-extractor resolves each config itself (its `extends` chain and path tokens), and the
-// entry point need not be built: only where the report is written is asked for.
+/**
+ * Every report an api-extractor config in the checkout produces, as a path from the repo root.
+ * api-extractor resolves each config itself (its `extends` chain and path tokens), and the
+ * entry point need not be built: only where the report is written is asked for.
+ *
+ * @param {string} [root]
+ */
 function producedReportsAtWorktree(root = REPO_ROOT) {
+  /** @type {string[]} */
   const produced = [];
   for (const entry of readdirSync(resolve(root, 'packages'), { withFileTypes: true })) {
     const packageFolder = resolve(root, 'packages', entry.name);
@@ -310,13 +441,34 @@ function producedReportsAtWorktree(root = REPO_ROOT) {
   return produced;
 }
 
-// What each side holds, matched by a report's identity: its npm package name plus its report
-// name. `listedAt` is a ref's listing, each ref listed once; `heldAt` is that listing by identity,
-// refusing two paths of one identity. HEAD's texts come from the checkout, and every report HEAD
-// lists must be one an api-extractor config produces: a report whose config is gone records an
-// entry point the package does not have, which no per-package report check visits. A report no named
-// package.json owns has a null package name and so no identity to collide on: reportsToJudge and
-// publishedBaseline's `forReport` decide what becomes of it.
+/**
+ * `answer` asked once per key, its answer kept for every later ask.
+ *
+ * @template T
+ * @param {(key: string) => T} answer
+ */
+function askedOnce(answer) {
+  /** @type {Map<string, { value: T }>} */
+  const answers = new Map();
+  /** @param {string} key */
+  return (key) => {
+    const kept = answers.get(key) ?? { value: answer(key) };
+    answers.set(key, kept);
+    return kept.value;
+  };
+}
+
+/**
+ * What each side holds, matched by a report's identity: its npm package name plus its report
+ * name. `listedAt` is a ref's listing, each ref listed once; `heldAt` is that listing by identity,
+ * refusing two paths of one identity. HEAD's texts come from the checkout, and every report HEAD
+ * lists must be one an api-extractor config produces: a report whose config is gone records an
+ * entry point the package does not have, which no per-package report check visits. A report no named
+ * package.json owns has a null package name and so no identity to collide on: reportsToJudge and
+ * publishedBaseline's `forReport` decide what becomes of it.
+ *
+ * @param {GateDeps} deps
+ */
 function reportSides(deps) {
   const {
     readReportAtRef = reportAtRef,
@@ -325,39 +477,37 @@ function reportSides(deps) {
     packageNameFor = packageNameForReport,
     producedReports = producedReportsAtWorktree,
   } = deps;
+  /** @param {Report} report */
   const identityOf = (report) => JSON.stringify([packageNameFor(report), report.name]);
-  const listings = new Map();
-  const listedAt = (ref) => {
-    if (!listings.has(ref)) listings.set(ref, listReportsAtRef(ref));
-    return listings.get(ref);
-  };
-  const sides = new Map();
-  const heldAt = (ref) => {
-    if (!sides.has(ref)) {
-      if (ref === 'HEAD') {
-        const produced = new Set(producedReports());
-        for (const report of listedAt(ref))
-          if (!produced.has(`${report.dir}/${report.name}`))
-            fail(
-              `${report.dir}/${report.name}: no api-extractor config produces this report — its ` +
-                'entry point is gone; delete the report or restore the config',
-            );
-      }
-      const held = new Map();
-      for (const report of listedAt(ref)) {
-        const identity = identityOf(report);
-        const holder = held.get(identity);
-        if (holder && packageNameFor(report) !== null)
+  const listedAt = askedOnce(listReportsAtRef);
+  const heldAt = askedOnce((ref) => {
+    if (ref === 'HEAD') {
+      const produced = new Set(producedReports());
+      for (const report of listedAt(ref))
+        if (!produced.has(`${report.dir}/${report.name}`))
           fail(
-            `${holder.dir}/${holder.name} and ${report.dir}/${report.name} at ${ref} are one ` +
-              `report of ${packageNameFor(report)}; only one can hold it`,
+            `${report.dir}/${report.name}: no api-extractor config produces this report — its ` +
+              'entry point is gone; delete the report or restore the config',
           );
-        held.set(identity, report);
-      }
-      sides.set(ref, held);
     }
-    return sides.get(ref);
-  };
+    /** @type {Map<string, Report>} */
+    const held = new Map();
+    for (const report of listedAt(ref)) {
+      const identity = identityOf(report);
+      const holder = held.get(identity);
+      if (holder && packageNameFor(report) !== null)
+        fail(
+          `${holder.dir}/${holder.name} and ${report.dir}/${report.name} at ${ref} are one ` +
+            `report of ${packageNameFor(report)}; only one can hold it`,
+        );
+      held.set(identity, report);
+    }
+    return held;
+  });
+  /**
+   * @param {string} ref
+   * @param {Report} report
+   */
   const textAt = (ref, report) => {
     const held = heldAt(ref).get(identityOf(report));
     if (!held) return null;
@@ -368,17 +518,23 @@ function reportSides(deps) {
   return { packageNameFor, identityOf, listedAt, heldAt, textAt };
 }
 
-// The release's baseline. A null `version` is no release, which sets no upper bound on the
-// tags walked. `reports()` lists what the baseline tag of each package holds, the
-// packages being those named by the tags below `version`, walked newest first down to the first
-// tag that is itself a baseline. Tags that were never published are walked past, so whatever they
-// lost is judged on the release that lost it and on every later tag until one is published; a
-// package a published major dropped stays dropped, the walk stopping at that major. A report no
-// named package.json owns names no package. `forReport(report)` answers for one report: the newest tag below
-// `version` that is PUBLISHED on npm for the report's package, or null on a first publish, logging
-// what it decides. npm is queried once per package. `sides` is the run's one owner of what each
-// ref holds, and `deps` carries the I/O seams (tag list, npm lookup, the log sink and
-// reportSides' seams, or the `sides` already built from them), defaulting to production.
+/**
+ * The release's baseline. A null `version` is no release, which sets no upper bound on the
+ * tags walked. `reports()` lists what the baseline tag of each package holds, the
+ * packages being those named by the tags below `version`, walked newest first down to the first
+ * tag that is itself a baseline. Tags that were never published are walked past, so whatever they
+ * lost is judged on the release that lost it and on every later tag until one is published; a
+ * package a published major dropped stays dropped, the walk stopping at that major. A report no
+ * named package.json owns names no package. `forReport(report)` answers for one report: the newest tag below
+ * `version` that is PUBLISHED on npm for the report's package, or null on a first publish, logging
+ * what it decides. npm is queried once per package. `sides` is the run's one owner of what each
+ * ref holds, and `deps` carries the I/O seams (tag list, npm lookup, the log sink and
+ * reportSides' seams, or the `sides` already built from them), defaulting to production.
+ *
+ * @param {string | null} version
+ * @param {GateDeps} [deps]
+ * @returns {Baseline}
+ */
 function publishedBaseline(version, deps = {}) {
   const {
     tags = gitTags(),
@@ -388,22 +544,20 @@ function publishedBaseline(version, deps = {}) {
   } = deps;
   const { packageNameFor, listedAt, textAt } = sides;
 
-  const publishedCache = new Map();
-  const publishedVersionsOf = (packageName) => {
-    if (!publishedCache.has(packageName))
-      publishedCache.set(packageName, publishedVersionsFor(packageName));
-    return publishedCache.get(packageName);
-  };
+  const publishedVersionsOf = askedOnce(publishedVersionsFor);
+  /** @param {Report} report */
   const publishedFor = (report) => {
     const packageName = packageNameFor(report);
     if (packageName === null) fail(`no named package.json owns the report directory ${report.dir}`);
     return { packageName, publishedVersions: publishedVersionsOf(packageName) };
   };
 
+  /** @param {string} tag */
   const baselineTagsOfPackagesAt = (tag) => {
-    const packageNames = new Set(listedAt(tag).map((report) => packageNameFor(report)));
-    packageNames.delete(null);
-    const baselineTags = [...packageNames]
+    const packageNames = listedAt(tag)
+      .map((report) => packageNameFor(report))
+      .filter((name) => name !== null);
+    const baselineTags = [...new Set(packageNames)]
       .map((name) => previousPublishedTag(version, tags, publishedVersionsOf(name)))
       .filter((baselineTag) => baselineTag !== null);
     return [...new Set(baselineTags)];
@@ -442,10 +596,16 @@ function publishedBaseline(version, deps = {}) {
   };
 }
 
-// The reports a gate judges, each identity once: what the release holds, then what only the
-// baseline holds. A baseline report no named package.json owns has no identity on that side, so
-// it cannot be a removal: it is logged and left out. One the release holds comes to judgment,
-// which refuses it.
+/**
+ * The reports a gate judges, each identity once: what the release holds, then what only the
+ * baseline holds. A baseline report no named package.json owns has no identity on that side, so
+ * it cannot be a removal: it is logged and left out. One the release holds comes to judgment,
+ * which refuses it.
+ *
+ * @param {Baseline} baseline
+ * @param {ReportSides} sides
+ * @param {(line: string) => void} log
+ */
 function reportsToJudge(baseline, { identityOf, heldAt, packageNameFor }, log) {
   const reports = new Map(heldAt('HEAD'));
   for (const report of baseline.reports()) {
@@ -462,30 +622,43 @@ function reportsToJudge(baseline, { identityOf, heldAt, packageNameFor }, log) {
   return [...reports.values()];
 }
 
-// The breaking findings between a report's old text and new text, either of them null when
-// the report is absent on that side. Absent on the old side breaks nothing; absent on the
-// new side alone is a removed entry point of its package.
+/**
+ * The breaking findings between a report's old text and new text, either of them null when
+ * the report is absent on that side. Absent on the old side breaks nothing; absent on the
+ * new side alone is a removed entry point of its package.
+ *
+ * @param {string} name
+ * @param {string | null} packageName
+ * @param {string | null} oldSource
+ * @param {string | null} newSource
+ */
 function findingsBetween(name, packageName, oldSource, newSource) {
   if (oldSource === null) return [];
   if (newSource === null) return [removedReport(name, packageName)];
   return classify(name, parseReport(name, oldSource), parseReport(name, newSource));
 }
 
-// The core gate over one new version: classify every report against the baseline its
-// caller supplies and collect the reasons a report's surface change exceeds the bump.
-// `baseline.reports()` lists every report the baseline holds, and `baseline.forReport(report)`
-// returns the report's `{ oldVersion, breakingFindings }`, or null when the report has nothing to
-// diff against and passes. `breakingFindings(diffFrom)` returns the findings to judge, where
-// `diffFrom(oldSource)` lists findingsBetween an old report's text and the new report.
-// Its two callers each answer for their own baseline: the post-tag gate (`main` below,
-// called from release-npm.yml) passes publishedBaseline, and the pre-merge label check
-// (release-label-check.mjs) passes its two-sided rule over it. `baseline.sides` is the run's one
-// reportSides. The remaining I/O seams are injectable through `deps` (mode and the log sink),
-// defaulting to production, so the whole gate is unit-testable without git or the network.
-// A null `version` is no release (the label check's projection for a title that releases
-// nothing): its bump class is `none`, so any breaking surface item fails it.
-// Returns the list of failing reasons, empty when the bump is honest; a tooling error (bad
-// config, an unclassifiable export) throws GateError.
+/**
+ * The core gate over one new version: classify every report against the baseline its
+ * caller supplies and collect the reasons a report's surface change exceeds the bump.
+ * `baseline.reports()` lists every report the baseline holds, and `baseline.forReport(report)`
+ * returns the report's `{ oldVersion, breakingFindings }`, or null when the report has nothing to
+ * diff against and passes. `breakingFindings(diffFrom)` returns the findings to judge, where
+ * `diffFrom(oldSource)` lists findingsBetween an old report's text and the new report.
+ * Its two callers each answer for their own baseline: the post-tag gate (`main` below,
+ * called from release-npm.yml) passes publishedBaseline, and the pre-merge label check
+ * (release-label-check.mjs) passes its two-sided rule over it. `baseline.sides` is the run's one
+ * reportSides. The remaining I/O seams are injectable through `deps` (mode and the log sink),
+ * defaulting to production, so the whole gate is unit-testable without git or the network.
+ * A null `version` is no release (the label check's projection for a title that releases
+ * nothing): its bump class is `none`, so any breaking surface item fails it.
+ * Returns the list of failing reasons, empty when the bump is honest; a tooling error (bad
+ * config, an unclassifiable export) throws GateError.
+ *
+ * @param {string | null} version
+ * @param {Baseline} baseline
+ * @param {GateDeps} [deps]
+ */
 function runGate(version, baseline, deps = {}) {
   const { mode = readMode(), log = console.log } = deps;
   const { sides } = baseline;
@@ -525,18 +698,18 @@ function runGate(version, baseline, deps = {}) {
 
 function main() {
   const versionArg = process.argv.indexOf('--version');
-  if (versionArg === -1 || !process.argv[versionArg + 1]) fail('missing --version <X.Y.Z>');
   const version = process.argv[versionArg + 1];
+  if (versionArg === -1 || !version) fail('missing --version <X.Y.Z>');
   const failReasons = runGate(version, publishedBaseline(version));
   if (failReasons.length) fail(`api-gate ${version}: ${failReasons.join(' | ')}`);
 }
 
 export {
-  bumpClass,
   allowedBumps,
+  bumpClass,
   gatePasses,
-  previousPublishedTag,
   packageNameForReport,
+  previousPublishedTag,
   producedReportsAtWorktree,
   publishedBaseline,
   reportAtRef,
@@ -546,14 +719,4 @@ export {
   runGate,
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    main();
-  } catch (err) {
-    if (err instanceof GateError) {
-      console.error(`::error::${err.message}`);
-      process.exit(1);
-    }
-    throw err;
-  }
-}
+runAsScript(import.meta.url, main);

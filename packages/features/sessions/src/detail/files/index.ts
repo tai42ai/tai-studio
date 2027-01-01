@@ -1,3 +1,3 @@
-export { FilesPanel, type FilesPanelProps } from './FilesPanel';
+export { FilesPanel } from './FilesPanel';
 export { useSaveFile } from './use-save-file';
-export { useWorkspaceFiles, type WorkspaceFiles } from './use-workspace-files';
+export { useWorkspaceFiles } from './use-workspace-files';

@@ -1,17 +1,6 @@
 /** The places' table: each place, whose it is, and what it converts with which tool. */
 import type { ConversionPlace, ConversionPlaceLine, MediaFormat } from '@tai42/api-client';
-import {
-  Button,
-  ownsRecord,
-  ScrollRegion,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-  useCapabilities,
-} from '@tai42/studio-sdk';
+import { Button, ownsRecord, TableFrame, TD, TH, TR, useCapabilities } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { pairLabel } from './conversion-pairs';
@@ -68,45 +57,42 @@ export interface PlacesTableProps {
 export function PlacesTable({ label, places, formats, onEdit }: PlacesTableProps): ReactNode {
   const { state } = useCapabilities();
   return (
-    <ScrollRegion label={label}>
-      <Table aria-label={label}>
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Kind</TH>
-            <TH>Owner</TH>
-            <TH>Converts</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {places.map((place) => (
-            <TR key={`${place.kind}/${place.name}`}>
-              <TD>{place.name}</TD>
-              <TD>{kindLabel(place.kind)}</TD>
-              <TD>{ownsRecord(state, place.owner) ? 'You' : place.owner_display_name}</TD>
-              <TD>
-                <Converts place={place} formats={formats} />
-              </TD>
-              <TD>
-                {place.editable ? (
-                  <Button
-                    type="button"
-                    aria-label={`Edit ${place.name}`}
-                    onClick={() => {
-                      onEdit(place);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                ) : null}
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label={label}
+      tableLabel={label}
+      columns={[
+        'Name',
+        'Kind',
+        'Owner',
+        'Converts',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {places.map((place) => (
+        <TR key={`${place.kind}/${place.name}`}>
+          <TD>{place.name}</TD>
+          <TD>{kindLabel(place.kind)}</TD>
+          <TD>{ownsRecord(state, place.owner) ? 'You' : place.owner_display_name}</TD>
+          <TD>
+            <Converts place={place} formats={formats} />
+          </TD>
+          <TD>
+            {place.editable ? (
+              <Button
+                type="button"
+                aria-label={`Edit ${place.name}`}
+                onClick={() => {
+                  onEdit(place);
+                }}
+              >
+                Edit
+              </Button>
+            ) : null}
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }

@@ -18,7 +18,8 @@
 import type { CSSProperties } from 'react';
 
 import { COPIED_LABEL, copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
-import { CheckIcon, CopyIcon, XCircleIcon } from './icons';
+import { CopyAnnouncement, CopyFailure } from './copy-outcome';
+import { CheckIcon, CopyIcon } from './icons';
 
 export interface CopyFieldProps {
   readonly value: string;
@@ -90,16 +91,9 @@ export function CopyField({ value, caption, idPrefix = 'copy-field', label }: Co
             </span>
           </span>
         </button>
-        <span aria-live="polite" className="tai-visually-hidden">
-          {announcement}
-        </span>
+        <CopyAnnouncement text={announcement} />
       </div>
-      {copyError !== undefined ? (
-        <span role="alert" className="tai-field-error">
-          <XCircleIcon />
-          {copyError}
-        </span>
-      ) : null}
+      <CopyFailure error={copyError} />
       {caption !== undefined ? <span className="tai-field-hint">{caption}</span> : null}
     </div>
   );

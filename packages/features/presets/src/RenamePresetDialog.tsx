@@ -9,10 +9,7 @@
 import {
   Button,
   Dialog,
-  errorMessage,
-  ErrorState,
   Field,
-  HolderPreview,
   previewHolders,
   TextInput,
   useApi,
@@ -22,7 +19,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { presetVersionsKey } from './keys';
-import { refusalHeadline, usePresetHolders } from './usePresetHolders';
+import { PresetHoldersNotice } from './PresetHoldersNotice';
+import { usePresetHolders } from './usePresetHolders';
 import { usePresetNameLeft } from './usePresetNameLeft';
 
 export function RenamePresetDialog({
@@ -99,20 +97,13 @@ export function RenamePresetDialog({
             aria-required
           />
         </Field>
-        <HolderPreview
+        <PresetHoldersNotice
+          name={name}
           state={holderState}
           lead="Still used by — update these first:"
-          label={`Holders of ${name}`}
+          refusal={rename.error}
           onNavigate={onClose}
         />
-        {rename.isError ? (
-          <ErrorState
-            message={refusalHeadline(
-              api.holdersFromError(rename.error),
-              errorMessage(rename.error),
-            )}
-          />
-        ) : null}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
           <Button type="button" onClick={onClose}>
             Cancel

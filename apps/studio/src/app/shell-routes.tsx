@@ -67,10 +67,7 @@ export function buildShellRoutes(options: ShellRoutesOptions) {
     id: 'authed',
     beforeLoad: ({ location }) => {
       if (!getAuth().isAuthenticated) {
-        // TanStack's redirect() is a control-flow signal designed to be thrown from
-        // beforeLoad — it is not an Error object.
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw redirect({ to: '/login', search: { redirect: location.href } });
+        redirect({ to: '/login', search: { redirect: location.href }, throw: true });
       }
     },
     component: (): ReactNode => <ShellLayout loader={plugins} />,

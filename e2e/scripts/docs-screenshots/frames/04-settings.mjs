@@ -29,7 +29,8 @@
  * - mint-claim-link — the minted-key dialog's claim-link QR step (full key), driven from the
  *   API-keys tab through the mint flow.
  */
-import { WAIT_TIMEOUT, deleteRecord } from '../shared/capture-target.mjs';
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { deleteRecord, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { stubGet } from '../shared/route-stubs.mjs';
 
 /** The API key the `mint-claim-link` frame creates and its teardown deletes. */
@@ -265,6 +266,7 @@ const PROFILE_APPLY_STOPPED = {
   span_release_error: null,
 };
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   { name: 'settings', path: '/settings', wait: 'text=LoggingSettings' },
   {
@@ -499,4 +501,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

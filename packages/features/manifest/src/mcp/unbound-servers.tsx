@@ -14,17 +14,13 @@ import {
   Badge,
   Button,
   Card,
-  errorMessage,
-  ErrorState,
   FleetReport,
+  heldDialog,
   mcpFailedKey,
-  ScrollRegion,
   Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useApi,
   useCanWrite,
@@ -35,6 +31,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { ReadFailure } from '../ReadFailure';
 import { DeregisterConfirmDialog, type DeregisterShortfall } from './deregister-server-dialog';
 import {
   departedServers,
@@ -162,30 +159,28 @@ function UnboundServersTable({
   readonly onDeregister: (title: string) => void;
 }): ReactNode {
   return (
-    <ScrollRegion label="Unbound MCP servers">
-      <Table>
-        <THead>
-          <TR>
-            <TH style={unboundServerHeaderStyle}>Server</TH>
-            <TH>Status</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {unbound.map((entry) => (
-            <UnboundServerRow
-              key={entry.title}
-              entry={entry}
-              verdicts={verdicts}
-              onDeregister={onDeregister}
-            />
-          ))}
-          <DepartedVerdictsRow titles={departed} verdicts={verdicts} colSpan={3} />
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Unbound MCP servers"
+      columns={[
+        <TH key="server" style={unboundServerHeaderStyle}>
+          Server
+        </TH>,
+        'Status',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {unbound.map((entry) => (
+        <UnboundServerRow
+          key={entry.title}
+          entry={entry}
+          verdicts={verdicts}
+          onDeregister={onDeregister}
+        />
+      ))}
+      <DepartedVerdictsRow titles={departed} verdicts={verdicts} colSpan={3} />
+    </TableFrame>
   );
 }
 
@@ -247,8 +242,8 @@ export function UnboundServersSection({
   const api = useApi();
   const queryClient = useQueryClient();
   const dialogs = useOpenDialog<{ readonly title: string }>();
-  const { dialog } = dialogs;
   const [shortfall, setShortfall] = useState<LeftShortfall | null>(null);
+  const held = heldDialog(dialogs, setShortfall);
   // Reload-all rides a CONCRETE, method-expressible route, so it gates exactly on
   // `POST /api/mcp-status/reload-failed` (projection ⊆ gate); the per-row Reload and
   // Deregister gates live in `UnboundServerRow` on their own dynamic doors.
@@ -277,9 +272,7 @@ export function UnboundServersSection({
 
   useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  if (query.isLoadingError) return <ReadFailure query={query} />;
 
   const unbound = failedMcpsFromReport(query.data);
   const titles = unbound.map((entry) => entry.title);
@@ -287,7 +280,7 @@ export function UnboundServersSection({
   const leftToSay =
     shortfall !== null || departed.length > 0 || verdicts.all?.kind === 'unconverged';
   const hasRows = unbound.length > 0;
-  if (!hasRows && !leftToSay && dialog === null) return null;
+  if (!hasRows && !leftToSay && held === null) return null;
 
   const openDeregister = (title: string): void => {
     setShortfall(null);
@@ -332,19 +325,17 @@ export function UnboundServersSection({
       )}
       <ReloadAllVerdict verdict={verdicts.all} hasRows={hasRows} />
       <ShortfallNotice shortfall={shortfall} />
-      {dialog !== null ? (
+      {held !== null ? (
         <DeregisterConfirmDialog
-          key={dialogs.key}
-          target={dialog.title}
-          onFellShort={dialogs.failureOfDialogAct(dialog, (fell: DeregisterShortfall) => {
-            setShortfall({ ...fell, title: dialog.title });
-          })}
+          key={held.key}
+          target={held.dialog.title}
+          onFellShort={(fell) => {
+            held.onFailed({ ...fell, title: held.dialog.title });
+          }}
           onLanded={() => {
-            verdicts.forget([dialog.title]);
+            verdicts.forget([held.dialog.title]);
           }}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

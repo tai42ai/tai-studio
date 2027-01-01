@@ -7,15 +7,12 @@ import {
   AppLink,
   openTargetProps,
   ownsRecord,
+  PublicationAddress,
   publicationStateLabel,
   PublicationVersionCell,
   type RouteSearch,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useAppNavigate,
   useCapabilities,
@@ -73,9 +70,7 @@ function PublicationRow({
       </TD>
       <TD>{kindLabel(publication.kind)}</TD>
       <TD>
-        <a className="tai-link" href={address} target="_blank" rel="noopener noreferrer external">
-          {address}
-        </a>
+        <PublicationAddress address={address} />
       </TD>
       <TD>
         <PublicationVersionCell
@@ -97,21 +92,10 @@ function PublicationRow({
 
 export function PublicationsTable({ publications, ...row }: PublicationsTableProps): ReactNode {
   return (
-    <ScrollRegion label="Publications">
-      <Table>
-        <THead>
-          <TR>
-            {COLUMNS.map((column) => (
-              <TH key={column}>{column}</TH>
-            ))}
-          </TR>
-        </THead>
-        <TBody>
-          {publications.map((publication) => (
-            <PublicationRow key={publication.name} publication={publication} {...row} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame label="Publications" columns={COLUMNS}>
+      {publications.map((publication) => (
+        <PublicationRow key={publication.name} publication={publication} {...row} />
+      ))}
+    </TableFrame>
   );
 }

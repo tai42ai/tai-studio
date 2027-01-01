@@ -8,7 +8,8 @@ import {
   Badge,
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
+  heldDialog,
   useApi,
   useOpenDialog,
   type WriteLineEnds,
@@ -95,22 +96,19 @@ function RollbackDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Roll back ${name} to v${String(version)}?`}
       confirmLabel="Roll back"
       pendingLabel="Rolling back"
       confirmVariant="primary"
-      isPending={rollback.isPending}
-      failure={{ error: rollback.error, scope }}
-      onConfirm={() => {
-        rollback.mutate();
-      }}
+      write={rollback}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         {`v${String(version)} becomes the active version; unsaved edits in this editor are discarded.`}
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -122,7 +120,7 @@ export function AgentVersionsRail({
   lineEnds,
 }: AgentVersionsRailProps): ReactNode {
   const dialogs = useOpenDialog<{ readonly version: number }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (version: number): void => {
     lineEnds.opened();
     dialogs.open({ version });
@@ -144,18 +142,16 @@ export function AgentVersionsRail({
           ))}
         </ul>
       </div>
-      {dialog === null ? null : (
+      {held === null ? null : (
         <RollbackDialog
-          key={dialogs.key}
+          key={held.key}
           name={name}
-          version={dialog.version}
+          version={held.dialog.version}
           onRolledBack={() => {
-            onRolledBack(dialogs.close(dialog));
+            onRolledBack(held.onClose());
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       )}
     </Card>

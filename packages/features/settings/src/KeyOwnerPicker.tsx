@@ -13,6 +13,7 @@ import {
   CreatePrincipalForm,
   errorMessage,
   ErrorState,
+  heldDialog,
   OwedCompletionLine,
   type OwedEnd,
   principalsQuery,
@@ -73,12 +74,12 @@ export function KeyOwnerPicker({
   const queryClient = useQueryClient();
   const principals = useQuery(principalsQuery(api));
   const creates = useOpenDialog<{ readonly kind: 'create' }>();
-  const { dialog: creating } = creates;
   const { ends: lineEnds, line: refusalLine } = useNestedWriteLine(onFailed);
+  const held = heldDialog(creates, lineEnds.failed);
   const { say: sayOwed, line: owedLine } = useOwedCompletion();
   const gone = useGone();
   useRegisterRefreshableRead(principals);
-  const roles = useQuery({ ...rolesQuery(api), enabled: creating !== null });
+  const roles = useQuery({ ...rolesQuery(api), enabled: held !== null });
 
   if (principals.isLoadingError) {
     return (
@@ -127,33 +128,31 @@ export function KeyOwnerPicker({
             creates.open({ kind: 'create' });
             return;
           }
-          if (creating !== null) creates.close(creating);
+          if (held !== null) held.onClose();
           onChange(known.get(next)?.ref ?? null);
         }}
       />
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
       <OwedCompletionLine {...owedLine} />
-      {creating !== null ? (
+      {held !== null ? (
         <CreatePrincipalForm
-          key={creates.key}
+          key={held.key}
           kind="service"
           label="Create a service principal"
           roles={roles}
           onCreated={(principal) => {
             // A person who left the form before the answer keeps the owner they chose.
-            if (creates.close(creating)) onChange(toRef(principal));
+            if (held.onClose()) onChange(toRef(principal));
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onOwed={(text) => {
-            creates.close(creating);
+            held.onClose();
             const fresh = readAgainAfterPrincipalCreated(queryClient, { kind: 'service' });
             sayOwed(text, fresh);
             onOwed(text, fresh, gone);
           }}
-          onFailed={creates.failureOfDialogAct(creating, lineEnds.failed)}
-          onCancel={() => {
-            creates.close(creating);
-          }}
+          onFailed={held.onFailed}
+          onCancel={held.onClose}
         />
       ) : null}
     </div>

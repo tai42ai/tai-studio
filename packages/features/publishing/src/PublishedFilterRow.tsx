@@ -20,7 +20,7 @@ import { PUBLISHED_SEARCH_LABEL, type PublishedFilter } from './use-published-fi
 const ANY_KIND = '*';
 
 export function PublishedFilterRow({
-  filter,
+  filter: { containerRef, kind, setKind, query, setQuery, isFiltered, clear },
   publishing,
 }: {
   readonly filter: PublishedFilter;
@@ -28,7 +28,7 @@ export function PublishedFilterRow({
 }): ReactNode {
   return (
     <div
-      ref={filter.containerRef}
+      ref={containerRef}
       className="tai-row"
       role="group"
       aria-label="Filter publications"
@@ -39,9 +39,9 @@ export function PublishedFilterRow({
         description={publishing.isLoadingError ? errorMessage(publishing.error) : undefined}
       >
         <Select
-          value={filter.kind ?? ANY_KIND}
+          value={kind ?? ANY_KIND}
           onValueChange={(next) => {
-            filter.setKind(next === ANY_KIND ? undefined : next);
+            setKind(next === ANY_KIND ? undefined : next);
           }}
           options={[
             { value: ANY_KIND, label: 'All kinds' },
@@ -58,14 +58,14 @@ export function PublishedFilterRow({
         type="search"
         aria-label={PUBLISHED_SEARCH_LABEL}
         placeholder="Search by name"
-        value={filter.query}
+        value={query}
         style={{ flex: '1 1 16rem' }}
         onChange={(event) => {
-          filter.setQuery(event.target.value);
+          setQuery(event.target.value);
         }}
       />
-      {filter.isFiltered ? (
-        <Button type="button" variant="ghost" onClick={filter.clear}>
+      {isFiltered ? (
+        <Button type="button" variant="ghost" onClick={clear}>
           Clear filters
         </Button>
       ) : null}

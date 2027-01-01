@@ -9,13 +9,9 @@ import {
   Badge,
   Card,
   EntityCardGrid,
-  ScrollRegion,
   type SharedWith,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useBreakpoint,
 } from '@tai42/studio-sdk';
@@ -100,31 +96,19 @@ export function MyThingsList({ things, ...acts }: MyThingsListProps): ReactNode 
     );
   }
   return (
-    <ScrollRegion label={LIST_LABEL}>
-      <Table>
-        <THead>
-          <TR>
-            <TH>Kind</TH>
-            <TH>Name</TH>
-            <TH>Shared with</TH>
-            <TH>Actions</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {things.map((thing) => (
-            <TR key={keyOf(thing)}>
-              <TD>{thing.noun.one}</TD>
-              <TD>
-                <ThingName thing={thing} />
-              </TD>
-              <TD>{sharedWithWords(thing.shared_with)}</TD>
-              <TD>
-                <ThingMenu thing={thing} {...acts} />
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame label={LIST_LABEL} columns={['Kind', 'Name', 'Shared with', 'Actions']}>
+      {things.map((thing) => (
+        <TR key={keyOf(thing)}>
+          <TD>{thing.noun.one}</TD>
+          <TD>
+            <ThingName thing={thing} />
+          </TD>
+          <TD>{sharedWithWords(thing.shared_with)}</TD>
+          <TD>
+            <ThingMenu thing={thing} {...acts} />
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }

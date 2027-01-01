@@ -11,15 +11,14 @@ import {
   type ExplorerTags,
   type RouteSearch,
   useAppNavigate,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
 } from '@tai42/studio-sdk';
-import { type RefObject, useCallback, useMemo, useRef } from 'react';
+import { type RefObject, useCallback, useMemo } from 'react';
 
 import type { AgentEntry } from './agent-entries';
 
 /** The search box's accessible name; the commit listener keys the search input on it. */
-export const AGENTS_SEARCH_LABEL = 'Filter agents';
+const AGENTS_SEARCH_LABEL = 'Filter agents';
 
 /** The untagged pseudo-tag's chip label. */
 const UNTAGGED_LABEL = 'Untagged';
@@ -47,21 +46,11 @@ export function useAgentsFilter(
   tagsAvailable: boolean,
 ): AgentsFilter {
   const navigate = useAppNavigate();
-  const committedQuery = search.q ?? '';
   const selectedTags = useMemo(() => search.tags ?? [], [search.tags]);
-  const [query, setQuery] = useSearchDraft(committedQuery);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'agents'> => ({ ...search, q }),
-    [search],
-  );
-  useSearchCommit({
+  const { query, setQuery, containerRef } = useSearchFilter({
     token: 'agents',
-    containerRef,
+    search,
     searchLabel: AGENTS_SEARCH_LABEL,
-    committedValue: committedQuery,
-    draft: query,
-    buildSearch,
     containerMissingError: 'Agents explorer container ref did not attach.',
   });
 

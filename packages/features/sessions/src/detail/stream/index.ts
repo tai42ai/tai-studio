@@ -1,2 +1,2 @@
-export type { SessionConnection, SessionStream } from './session-stream';
+export type { SessionConnection } from './session-stream';
 export { useSessionStream } from './use-session-stream';

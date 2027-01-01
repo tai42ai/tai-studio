@@ -159,8 +159,7 @@ describe('PublicationsTable', () => {
     ],
     [
       'throws what is no error',
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-      { writeText: () => Promise.reject('denied') },
+      { writeText: vi.fn<() => Promise<void>>().mockRejectedValue('denied') },
       'Copy failed: denied. Select the address and copy it.',
     ],
     [

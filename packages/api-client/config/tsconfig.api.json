@@ -3,5 +3,11 @@
   // so `include` points at dist rather than src. This package has no @tai42/*
   // imports in its own surface, so no cross-package path alias is needed here.
   "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // The emitted JavaScript beside the declarations is no source to check.
+    "allowJs": false,
+    "checkJs": false
+  },
+  "files": [],
   "include": ["../dist"]
 }

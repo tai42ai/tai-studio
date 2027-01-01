@@ -1,12 +1,10 @@
 /**
- * The URL-search projections that feed the api-client search query and merge
- * partial edits back into a full search object. The single source of truth is the
- * route search state, so these pin the exact mapping, the relevance-drop rule,
- * and the undefined-dropping.
+ * The URL-search projections that feed the api-client search query. The single source of
+ * truth is the route search state, so these pin the exact mapping and the relevance-drop rule.
  */
 import { describe, expect, it } from 'vitest';
 
-import { activeTab, type MarketplaceSearch, mergeSearch, searchParams } from './filters';
+import { activeTab, type MarketplaceSearch, searchParams } from './filters';
 
 describe('activeTab', () => {
   it('defaults to browse when no tab is set', () => {
@@ -49,25 +47,5 @@ describe('searchParams', () => {
 
   it('drops a stale sort=relevance when the query string is unset', () => {
     expect(searchParams({ sort: 'relevance' }).sort).toBeUndefined();
-  });
-});
-
-describe('mergeSearch', () => {
-  it('overlays the patch onto the current search', () => {
-    expect(mergeSearch({ tab: 'browse', kind: 'tool' }, { category: 'productivity' })).toEqual({
-      tab: 'browse',
-      kind: 'tool',
-      category: 'productivity',
-    });
-  });
-
-  it('overwrites an existing key with the patched value', () => {
-    expect(mergeSearch({ tab: 'browse' }, { tab: 'installed' })).toEqual({ tab: 'installed' });
-  });
-
-  it('drops keys the patch sets to undefined', () => {
-    const merged = mergeSearch({ tab: 'browse', plugin: 'tai42/toolbox' }, { plugin: undefined });
-    expect(merged).toEqual({ tab: 'browse' });
-    expect(merged).not.toHaveProperty('plugin');
   });
 });

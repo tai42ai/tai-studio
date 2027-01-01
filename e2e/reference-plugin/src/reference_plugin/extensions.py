@@ -27,20 +27,22 @@ _CONFIG_SCHEMA: dict[str, Any] = {
 
 @tai42_app.extensions.extension(kind=ExtensionKind.WRAPPER, config_schema=_CONFIG_SCHEMA)
 def studio_demo_label(
-    func: Callable[..., Any], name: str, description: str, config: dict[str, Any]
+    func: Callable[..., Any],
+    name: str,
+    _description: str,
+    config: dict[str, Any],  # noqa: ARG001 - the platform hands `config` by name, and only to an extension that takes it
 ) -> Callable[..., Any]:
     """Branch ``func`` under a new name; the ``label`` setting is checked by the server, not read."""
-    if inspect.iscoroutinefunction(func):
 
-        @functools.wraps(func)
-        async def branch(*args: Any, **kwargs: Any) -> Any:
-            return await func(*args, **kwargs)
+    @functools.wraps(func)
+    async def awaiting(*args: Any, **kwargs: Any) -> Any:
+        return await func(*args, **kwargs)
 
-    else:
+    @functools.wraps(func)
+    def calling(*args: Any, **kwargs: Any) -> Any:
+        return func(*args, **kwargs)
 
-        @functools.wraps(func)
-        def branch(*args: Any, **kwargs: Any) -> Any:
-            return func(*args, **kwargs)
+    branch = awaiting if inspect.iscoroutinefunction(func) else calling
 
     # The branch loop registers a branch by its ``__name__``, which must differ from
     # the wrapped tool's.

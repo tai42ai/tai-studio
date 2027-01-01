@@ -4,7 +4,7 @@
  * own `AbortController`, aborted when the request changes and on unmount. No retry,
  * no cache.
  */
-import type { MarketplaceInstallPreview } from '@tai42/api-client';
+import type { ApiClient, MarketplaceInstallPreview } from '@tai42/api-client';
 import { useEffect, useState } from 'react';
 
 import { useApi } from '../hooks/useApi';
@@ -21,9 +21,10 @@ export type InstallPreviewState =
   | { readonly status: 'ready'; readonly preview: MarketplaceInstallPreview }
   | { readonly status: 'failed'; readonly error: unknown };
 
-/** A state and the serialized request it stands for. */
+/** A state, and the client and serialized request it stands for. */
 interface HeldPreview {
-  readonly requestKey: string | null;
+  readonly api: ApiClient;
+  readonly requestKey: string;
   readonly state: InstallPreviewState;
 }
 
@@ -43,16 +44,19 @@ export function useInstallPreview(request: InstallPreviewRequest): {
   readonly state: InstallPreviewState;
 } {
   const api = useApi();
+  const requestKey = JSON.stringify(request);
   const [held, setHeld] = useState<HeldPreview>({
-    requestKey: null,
+    api,
+    requestKey,
     state: { status: 'loading', previous: null },
   });
-  const requestKey = JSON.stringify(request);
+  const current = held.api === api && held.requestKey === requestKey;
+  const state = current ? held.state : loadingAfter(held.state);
+  if (!current) setHeld({ api, requestKey, state });
 
   useEffect(() => {
     const body = JSON.parse(requestKey) as InstallPreviewRequest;
     const controller = new AbortController();
-    setHeld((prev) => ({ requestKey, state: loadingAfter(prev.state) }));
     api
       .previewMarketplaceInstall(
         {
@@ -65,12 +69,12 @@ export function useInstallPreview(request: InstallPreviewRequest): {
       .then(
         (preview) => {
           if (!controller.signal.aborted) {
-            setHeld({ requestKey, state: { status: 'ready', preview } });
+            setHeld({ api, requestKey, state: { status: 'ready', preview } });
           }
         },
         (error: unknown) => {
           if (!controller.signal.aborted) {
-            setHeld({ requestKey, state: { status: 'failed', error } });
+            setHeld({ api, requestKey, state: { status: 'failed', error } });
           }
         },
       );
@@ -79,6 +83,5 @@ export function useInstallPreview(request: InstallPreviewRequest): {
     };
   }, [api, requestKey]);
 
-  const state = held.requestKey === requestKey ? held.state : loadingAfter(held.state);
   return { state };
 }

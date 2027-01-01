@@ -68,9 +68,8 @@
   ],
   "scripts": {
     "build": "tsc -b tsconfig.build.json && node scripts/copy-assets.mjs",
-    "typecheck": "tsc -b tsconfig.build.json && tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src scripts --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"scripts/**/*.mjs\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "api:build": "tsc -b tsconfig.build.json --clean && pnpm run build",
     "api:check": "pnpm run api:build && api-extractor run --config config/api-extractor.index.json && api-extractor run --config config/api-extractor.host.json && api-extractor run --config config/api-extractor.testing.json && api-extractor run --config config/api-extractor.schema-form.json",

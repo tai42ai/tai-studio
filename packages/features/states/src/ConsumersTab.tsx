@@ -6,20 +6,16 @@
 import type { StateDetail } from '@tai42/api-client';
 import {
   EmptyState,
-  errorMessage,
-  ErrorState,
-  FeatureDisabled,
-  featureDisabledMessage,
   HolderList,
-  isFeatureDisabled,
-  isForbiddenError,
-  Skeleton,
+  isForbiddenRead,
+  unlessForbidden,
   useApi,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { stateConsumersKey } from './keys';
+import { StatesRead } from './StatesRead';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactNode {
@@ -28,27 +24,28 @@ export function ConsumersTab({ state }: { readonly state: StateDetail }): ReactN
     queryKey: stateConsumersKey(state.name),
     queryFn: ({ signal }) => api.stateConsumers(state.name, signal),
   });
-  const refused = query.isError && isForbiddenError(query.error);
-  useRegisterStatesRead({
-    isRefetchError: query.isRefetchError && !refused,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = isForbiddenRead(query);
+  useRegisterStatesRead(unlessForbidden(query));
 
-  if (query.isError && isFeatureDisabled(query.error)) {
-    return <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />;
-  }
-  if (refused) {
-    return (
-      <p role="status" className="tai-muted" style={{ margin: 0 }}>
-        Reading what holds this state is outside your access — it needs read access to states.
-      </p>
-    );
-  }
-  if (query.isPending) return <Skeleton height={160} />;
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
-  if (query.data.length === 0) return <EmptyState title="Nothing holds this state." />;
-  return <HolderList holders={query.data} label={`Holders of ${state.name}`} />;
+  return (
+    <StatesRead
+      query={query}
+      height={160}
+      refused={
+        refused ? (
+          <p role="status" className="tai-muted" style={{ margin: 0 }}>
+            Reading what holds this state is outside your access — it needs read access to states.
+          </p>
+        ) : undefined
+      }
+    >
+      {(holders) =>
+        holders.length === 0 ? (
+          <EmptyState title="Nothing holds this state." />
+        ) : (
+          <HolderList holders={holders} label={`Holders of ${state.name}`} />
+        )
+      }
+    </StatesRead>
+  );
 }

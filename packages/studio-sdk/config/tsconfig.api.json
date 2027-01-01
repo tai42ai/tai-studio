@@ -6,6 +6,9 @@
   // there as import lines, owned by the sibling's own report.
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    // The emitted JavaScript beside the declarations is no source to check.
+    "allowJs": false,
+    "checkJs": false,
     "paths": {},
     "disableSourceOfProjectReferenceRedirect": true
   },

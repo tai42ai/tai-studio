@@ -3,7 +3,8 @@
  * refusal on the screen, at the place its act was asked, until the next act begins. A row's are
  * known by its position, so they leave with the rows when the history is read again.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLatest } from '@tai42/studio-sdk';
+import { useCallback, useMemo, useState } from 'react';
 
 /** The header, or the timeline's row at a position. */
 export type ActPlace = 'header' | number;
@@ -45,15 +46,17 @@ const stands = ({ replays }: Placed<unknown>, place: ActPlace, replaysNow: numbe
 export function useActRuns(replays: number): ActRuns {
   const [running, setRunning] = useState<readonly Placed<ActPlace>[]>([]);
   const [refusal, setRefusal] = useState<Placed<ActRefusal> | null>(null);
-  const replaysNow = useRef(replays);
-  replaysNow.current = replays;
+  const replaysNow = useLatest(replays);
 
   const begin = useCallback(() => {
     setRefusal(null);
   }, []);
-  const refuse = useCallback((held: ActRefusal) => {
-    setRefusal({ held, replays: replaysNow.current });
-  }, []);
+  const refuse = useCallback(
+    (held: ActRefusal) => {
+      setRefusal({ held, replays: replaysNow.current });
+    },
+    [replaysNow],
+  );
   const run = useCallback(
     async (place: ActPlace, write: () => Promise<unknown>): Promise<void> => {
       begin();
@@ -67,7 +70,7 @@ export function useActRuns(replays: number): ActRuns {
         setRunning((writes) => writes.filter((other) => other !== started));
       }
     },
-    [begin, refuse],
+    [begin, refuse, replaysNow],
   );
 
   const places = useMemo(

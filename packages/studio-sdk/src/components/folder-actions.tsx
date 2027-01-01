@@ -25,7 +25,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { errorMessage } from '../errors';
 import { FeatureDisabled, featureDisabledMessage, isFeatureDisabled } from '../feature-disabled';
 import { useApi } from '../hooks/useApi';
-import { useOpenDialog } from '../hooks/useOpenDialog';
+import { heldDialog, useOpenDialog } from '../hooks/useOpenDialog';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { isInputMethodKey } from '../input-method';
 import { ConfirmDialog } from './confirm-dialog';
@@ -341,15 +341,12 @@ export function FolderActionsMenu({
 }: FolderActionsMenuProps): ReactNode {
   const access = useToolMetaWriteAccess();
   const dialogs = useOpenDialog<{ readonly kind: 'rename' | 'move' | 'delete' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (kind: 'rename' | 'move' | 'delete'): void => {
     lineEnds.opened();
     dialogs.open({ kind });
   };
-  const close = (): void => {
-    if (dialog !== null) dialogs.close(dialog);
-  };
-  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && dialog === null) {
+  if (!access.renameFolder && !access.moveFolder && !access.deleteFolder && held === null) {
     return null;
   }
   return (
@@ -387,32 +384,32 @@ export function FolderActionsMenu({
           Delete
         </Button>
       ) : null}
-      {dialog?.kind === 'rename' ? (
+      {held?.dialog.kind === 'rename' ? (
         <RenameFolderDialog
-          key={dialogs.key}
+          key={held.key}
           folder={folder}
           onFoldersChanged={onFoldersChanged}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={close}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.kind === 'move' ? (
+      {held?.dialog.kind === 'move' ? (
         <MoveFolderDialog
-          key={dialogs.key}
+          key={held.key}
           folder={folder}
           folders={folders}
           onFoldersChanged={onFoldersChanged}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={close}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.kind === 'delete' ? (
+      {held?.dialog.kind === 'delete' ? (
         <DeleteFolderDialog
-          key={dialogs.key}
+          key={held.key}
           folder={folder}
           onFoldersChanged={onFoldersChanged}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={close}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </div>

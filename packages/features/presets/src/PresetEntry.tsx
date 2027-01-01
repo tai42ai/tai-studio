@@ -44,7 +44,7 @@ const GENERIC_CONFLICT_REASON =
   'Name collided with an existing tool at startup — delete to resolve.';
 
 /** The list's columns, in cell order. */
-export const PRESET_COLUMNS: readonly ExplorerColumn[] = [
+export const PRESET_COLUMNS = [
   { key: 'name', header: 'Name' },
   { key: 'base', header: 'Base tool' },
   { key: 'description', header: 'Description' },
@@ -52,7 +52,7 @@ export const PRESET_COLUMNS: readonly ExplorerColumn[] = [
   { key: 'tags', header: 'Tags' },
   { key: 'extensions', header: 'Extensions' },
   { key: 'visibility', header: 'Visibility' },
-];
+] as const satisfies readonly ExplorerColumn[];
 
 /** The conflicted table's columns, in cell order. */
 export const CONFLICTED_PRESET_COLUMNS = PRESET_COLUMNS.filter(({ key }) => key !== 'tags');

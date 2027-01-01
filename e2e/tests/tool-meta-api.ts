@@ -7,9 +7,7 @@
 import { type APIRequestContext, expect } from '@playwright/test';
 
 /** The JSON `data` of a successful API response. */
-export async function dataOf<T>(
-  response: Awaited<ReturnType<APIRequestContext['get']>>,
-): Promise<T> {
+async function dataOf<T>(response: Awaited<ReturnType<APIRequestContext['get']>>): Promise<T> {
   expect(response.ok(), `${response.url()} answered ${String(response.status())}`).toBe(true);
   return ((await response.json()) as { data: T }).data;
 }

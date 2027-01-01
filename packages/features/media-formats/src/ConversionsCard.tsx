@@ -6,7 +6,8 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  Skeleton,
+  heldDialog,
+  SkeletonRows,
   useCanWrite,
   useOpenDialog,
   useWriteLine,
@@ -104,12 +105,27 @@ function Conversions({
   const focus = useFocusTargets();
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
   const dialogs = useOpenDialog<ConversionDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (next: ConversionDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
   };
   const rows = inOrder(formats, conversions, list);
+  /** What follows the removal of `conversion`, `close` closing its confirm. */
+  const removalEnds = (conversion: MediaConversion, close: () => boolean) => ({
+    onRemoved: () => {
+      const next = removeTargetAfter(rows, conversion) ?? ADD;
+      if (close()) focus.focusOn(next);
+    },
+    onFailed: (error: unknown) => {
+      close();
+      lineEnds.failed({
+        error,
+        scope: 'remove conversion',
+        about: `remove ${conversion.tool}`,
+      });
+    },
+  });
   const addButton = canWrite ? (
     <Button
       ref={focus.targetRef(ADD)}
@@ -145,44 +161,29 @@ function Conversions({
       {refusalLine === null ? null : (
         <WriteFailure error={refusalLine.error} scope={refusalLine.scope} />
       )}
-      {dialog?.act === 'add' ? (
+      {held?.dialog.act === 'add' ? (
         <AddConversionDialog
-          key={dialogs.key}
+          key={held.key}
           list={list}
           formats={formats}
           conversions={conversions}
           announce={announce}
           onAdded={(added: MediaConversion) => {
-            if (dialogs.close(dialog)) focus.focusOn(rowTarget(added));
+            if (held.onClose()) focus.focusOn(rowTarget(added));
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.act === 'remove' ? (
+      {held?.dialog.act === 'remove' ? (
         <RemoveConversionDialog
-          key={dialogs.key}
+          key={held.key}
           list={list}
-          conversion={dialog.conversion}
+          conversion={held.dialog.conversion}
           formats={formats}
           conversions={conversions}
-          onRemoved={() => {
-            const next = removeTargetAfter(rows, dialog.conversion) ?? ADD;
-            if (dialogs.close(dialog)) focus.focusOn(next);
-          }}
-          onFailed={(error) => {
-            dialogs.close(dialog);
-            lineEnds.failed({
-              error,
-              scope: 'remove conversion',
-              about: `remove ${dialog.conversion.tool}`,
-            });
-          }}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          {...removalEnds(held.dialog.conversion, held.onClose)}
+          onClose={held.onClose}
         />
       ) : null}
     </>
@@ -221,11 +222,7 @@ export function ConversionsCard({
       <>
         <CardHead list={list} />
         {failed.length === 0 ? (
-          <div className="tai-stack tai-stack-2" data-testid={`conversions-${list}-loading`}>
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-            <Skeleton height={40} />
-          </div>
+          <SkeletonRows height={40} data-testid={`conversions-${list}-loading`} />
         ) : (
           <ErrorState
             message={[...messages].join('; ')}

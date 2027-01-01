@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, type Mock, type MockInstance, vi } fro
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth-callback';
 import {
   connection,
   connectionsAnswer,

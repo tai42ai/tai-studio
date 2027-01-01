@@ -1,0 +1,42 @@
+# The environment of the repository's Python, all of it under e2e/: the two plugins the
+# end-to-end boots install, the docs-demo scripts and the boot manifests' parity test.
+[tool.uv.workspace]
+members = ["e2e/reference-plugin", "e2e/docs-demo/monitoring-plugin"]
+
+[dependency-groups]
+lint = ["ruff==0.17.8", "pyright==1.1.414", "vulture==2.17", "import-linter==2.18"]
+# The tests, and what the files no member holds import.
+dev = [{ include-group = "lint" }, "pytest", "pyyaml", "tai42-contract"]
+
+[tool.ruff]
+extend = ".tai42-lint/ruff.toml"
+
+[tool.pyright]
+extends = ".tai42-lint/pyrightconfig.json"
+include = ["e2e"]
+
+[tool.vulture]
+paths = ["e2e"]
+ignore_decorators = [
+    "@tai42_app.tools.tool", # the app's tool registry calls a tool by its name
+    "@tai42_app.extensions.extension", # the app's extension registry calls a factory
+    "@tai42_app.monitoring.register_monitoring", # the app builds the backend the manifest names
+]
+ignore_names = [
+    "do_GET", # http.server calls the handler method by the request's verb
+    "do_POST", # http.server calls the handler method by the request's verb
+    "log_message", # http.server calls it for each request it logs
+    "format", # a parameter http.server's log_message names
+    "set_trace_metadata", # a method of tai42_contract.monitoring's Span
+    "resolve_address", # a method of tai42_contract.channels' Channel
+    "deliver", # a method of tai42_contract.channels' Channel
+    "notify", # a method of tai42_contract.channels' Channel
+    "delivery", # the parameter of Channel.deliver
+    "notification", # the parameter of Channel.notify
+]
+
+[tool.tai42-lint]
+test-support = [
+    "e2e/docs-demo/*", # read by e2e/docs-demo/monitoring-plugin/tests and the browser tests in e2e/tests
+    "e2e/reference-plugin/*", # read by the browser tests in e2e/tests
+]

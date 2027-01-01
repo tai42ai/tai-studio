@@ -22,6 +22,8 @@
  *   page with a forced misfit added (every seeded record fits the schema it was written under, so
  *   the demo backend reports none).
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 
 // The pending-saves payload is FORCED through a route override: a save fails only when its
 // apply is refused after the run committed (a re-declare between the two, or a deferred call
@@ -40,8 +42,14 @@ const PENDING_SAVES_SUBJECT = {
   key: 't-002',
 };
 
+/**
+ * The pending saves the door lists under the filter `status`.
+ *
+ * @param {string | null} status
+ */
 function pendingSavesPage(status) {
-  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const ago = (/** @type {number} */ minutes) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
   const failed = {
     id: '41',
     status: 'failed',
@@ -112,12 +120,17 @@ const CHECK_RECORDS_MISFIT = {
   reasons: [{ path: '$.items[0].id', message: "7 is not of type 'string'" }],
 };
 
-/** The Records tab's Check records card. */
+/**
+ * The Records tab's Check records card.
+ *
+ * @param {Page} page
+ */
 const checkRecordsCard = (page) =>
   page.locator('.tai-card').filter({
     has: page.getByRole('heading', { name: 'Check records against the schema', level: 3 }),
   });
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   // --- States screens (the platform state store) -------------------------------
   // The nine frames the docs "## States" section shows, all under the seeded `notes`
@@ -286,4 +299,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

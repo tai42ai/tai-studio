@@ -63,16 +63,23 @@ export function ArrayField({
   const emptyListWord = useContext(EmptyListWordContext);
   const noItems =
     (Array.isArray(value) ? emptyListWord : undefined) ?? words?.noItems ?? 'No items';
-  const listRows = useListRows<unknown>(list, onChange);
+  const {
+    rows,
+    add: addRow,
+    set,
+    remove,
+    addRef,
+    removeRef,
+  } = useListRows<unknown>(list, onChange);
 
   const add = useSeedingAction(items);
   const addItem = (): void => {
     const item = add.seed(() => newRowValueForSchema(items, root));
-    if (item.ok) listRows.add(item.value);
+    if (item.ok) addRow(item.value);
   };
   const changeFor = useKeyedCallbacks<number, unknown>(
-    listRows.set,
-    listRows.rows.map((row) => row.id),
+    set,
+    rows.map((row) => row.id),
   );
 
   return (
@@ -86,7 +93,7 @@ export function ArrayField({
       {list.length === 0 && !(mayBeUnset && isNotSet(value)) ? (
         <span className="tai-field-hint">{noItems}</span>
       ) : null}
-      {listRows.rows.map(({ id, item }, index) => (
+      {rows.map(({ id, item }, index) => (
         <div key={id} className="tai-row">
           {/* The item takes the row's spare width; the Remove button keeps its own,
               level with the foot of the item. */}
@@ -105,13 +112,13 @@ export function ArrayField({
             />
           </div>
           <Button
-            ref={listRows.removeRef(id)}
+            ref={removeRef(id)}
             type="button"
             variant="secondary"
             style={{ alignSelf: 'flex-end' }}
             aria-label={`${removeWord} ${itemLabel(index)}`}
             onClick={() => {
-              listRows.remove(id);
+              remove(id);
             }}
           >
             <CloseIcon />
@@ -120,7 +127,7 @@ export function ArrayField({
         </div>
       ))}
       <div>
-        <Button ref={listRows.addRef} type="button" variant="secondary" onClick={addItem}>
+        <Button ref={addRef} type="button" variant="secondary" onClick={addItem}>
           {words?.addItem ?? 'Add item'}
         </Button>
       </div>

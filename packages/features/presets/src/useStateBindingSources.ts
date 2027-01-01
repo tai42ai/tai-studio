@@ -6,18 +6,8 @@
  * inherited.
  */
 import type { StateBinding } from '@tai42/api-client';
-import {
-  boundStateNames,
-  type JsonSchema,
-  stateBindingEditorData,
-  stateBindingReads,
-  stateBindingRefreshReads,
-  useApi,
-} from '@tai42/studio-sdk';
+import { type JsonSchema, useStateBindingData } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
-
-/** The prop bundle a `StateBindingSection` consumes (minus `value`/`onChange`). */
-export type StateBindingSources = ReturnType<typeof useStateBindingSources>;
 
 /** The binding reads for `base` and the states `stateBinding` (the form's value) names. */
 export function useStateBindingSources(
@@ -25,32 +15,9 @@ export function useStateBindingSources(
   outputSchema: JsonSchema | null,
   stateBinding: StateBinding | null,
 ) {
-  const api = useApi();
-  const tool = base ?? '';
-  const reads = stateBindingReads(api, tool);
-  const states = useQuery(reads.states);
-  const stateTemplates = useQuery(reads.stateTemplates);
-  const storage = useQuery(reads.storage);
-  const templateNames = useQuery(reads.templateNames(storage.data));
-  const toolSchema = useQuery(reads.toolSchema);
-  const boundStates = boundStateNames(stateBinding);
-  const stateAttachments = useQueries({
-    queries: reads.stateAttachments(boundStates, states.data),
-  });
-  const results = {
-    tool,
-    outputSchema,
-    states,
-    stateTemplates,
-    boundStates,
-    stateAttachments,
-    storage,
-    templateNames,
-    toolSchema,
-  };
-  return {
-    ...stateBindingEditorData(results),
-    /** The reads behind the sources, for the hosting dialog's line of a failed re-read. */
-    reads: stateBindingRefreshReads(results),
-  };
+  const { editor, reads } = useStateBindingData(
+    { useQuery, useQueries },
+    { tool: base ?? '', outputSchema, stateBinding },
+  );
+  return { ...editor, reads };
 }

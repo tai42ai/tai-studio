@@ -33,7 +33,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
 from tai42_contract.manifest import Manifest
 
 _HERE = Path(__file__).parent
@@ -114,9 +113,7 @@ def test_tool_extension_attachments_superset() -> None:
         docs_combos = docs_map.get(base)
         if docs_combos is None:
             rendered = ", ".join(_render_combo(combo) for combo in sorted(boot_combos, key=repr))
-            problems.append(
-                f"docs-demo manifest lacks tool extension attachment {base}: {rendered}"
-            )
+            problems.append(f"docs-demo manifest lacks tool extension attachment {base}: {rendered}")
             continue
         missing = boot_combos - docs_combos
         if missing:
@@ -131,17 +128,13 @@ def test_tool_extension_attachments_superset() -> None:
 def test_routers_superset() -> None:
     """Rule 2 — every API door the e2e boot mounts, docs-demo mounts."""
     missing = sorted(set(BOOT.routers_modules) - set(DOCS.routers_modules))
-    assert not missing, (
-        f"docs-demo manifest is missing router module(s) {missing} that the e2e boot mounts"
-    )
+    assert not missing, f"docs-demo manifest is missing router module(s) {missing} that the e2e boot mounts"
 
 
 def test_extension_modules_superset() -> None:
     """Rule 3 — every extension surface the e2e boot registers, docs-demo registers."""
     missing = sorted(set(BOOT.extensions_modules) - set(DOCS.extensions_modules))
-    assert not missing, (
-        f"docs-demo manifest is missing extension module(s) {missing} that the e2e boot registers"
-    )
+    assert not missing, f"docs-demo manifest is missing extension module(s) {missing} that the e2e boot registers"
 
 
 def test_backend_module_matches() -> None:
@@ -161,9 +154,7 @@ def test_backend_module_matches() -> None:
 def test_tool_modules_superset() -> None:
     """Rule 5 — every tool module the e2e boot registers, docs-demo registers."""
     missing = sorted({cfg.module for cfg in BOOT.tools} - {cfg.module for cfg in DOCS.tools})
-    assert not missing, (
-        f"docs-demo manifest is missing tool module(s) {missing} that the e2e boot registers"
-    )
+    assert not missing, f"docs-demo manifest is missing tool module(s) {missing} that the e2e boot registers"
 
 
 def test_monitoring_module_matches() -> None:

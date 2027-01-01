@@ -9,6 +9,7 @@ import {
   ErrorState,
   GoLiveDialog,
   goLiveRefusalLine,
+  heldDialog,
   readAgainAfterPublicationWrite,
   Skeleton,
   useApi,
@@ -86,7 +87,7 @@ export function VersionsCard({ publication, lineEnds }: VersionsCardProps): Reac
   const queryClient = useQueryClient();
   const { state } = useCapabilities();
   const dialogs = useOpenDialog<OpenDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (next: OpenDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
@@ -104,6 +105,7 @@ export function VersionsCard({ publication, lineEnds }: VersionsCardProps): Reac
       void readAgainAfterPublicationWrite(queryClient, name);
     },
   });
+  const goLiveOf = (confirm: GoingLive) => () => goLive.mutateAsync(confirm);
   const canPublish = coversOwnerAct(state, owner, apiRoutes.post_api_publications_name_versions);
   const canGoLive = coversOwnerAct(state, owner, apiRoutes.post_api_publications_name_live);
   const isApp = kind === 'app';
@@ -136,25 +138,21 @@ export function VersionsCard({ publication, lineEnds }: VersionsCardProps): Reac
           }
         />
       </div>
-      {dialog?.act === 'publish' ? (
+      {held?.dialog.act === 'publish' ? (
         <PublishHere
-          key={dialogs.key}
+          key={held.key}
           publication={name}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.act === 'go-live' ? (
+      {held?.dialog.act === 'go-live' ? (
         <GoLiveDialog
-          key={dialogs.key}
+          key={held.key}
           kind={kind}
-          version={dialog.version}
-          goLive={() => goLive.mutateAsync(dialog)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          version={held.dialog.version}
+          goLive={goLiveOf(held.dialog)}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

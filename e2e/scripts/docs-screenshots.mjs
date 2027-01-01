@@ -19,27 +19,12 @@
  *
  * FRAMES — one module per screen, `docs-screenshots/frames/<nn>-<screen>.mjs`, read in
  * name order, which is the capture's order. Each exports `AUTHED_FRAMES`, captured signed
- * in, and `PUBLIC_FRAMES`, captured signed out. A frame is an object of:
- *   - name, path — the PNG's name (the theme is appended) and the route it opens.
- *   - wait — a selector proving the screen rendered its POPULATED content (a real row, card,
- *            chart or result, not a spinner or an empty state). Every capture is also guarded
- *            against the shared loud `ErrorState` ("Something went wrong"): a page that
- *            renders one FAILS the run rather than shipping a broken shot.
- *   - setup — runs before navigation, e.g. to register a route override that forces a payload
- *            the live backend does not produce.
- *   - action — drives the page into its captured state.
- *   - frame — names the one element the shot captures whole; without it the shot is the
- *            viewport.
- *   - teardown — runs after the shot and undoes what the frame wrote through the real doors.
- *   - apiKey — the key the frame signs in with, in place of the full-admin one.
- *   - seedVariables — the environment variables of the seed the frame reads; the run stops
- *            before its first shot when one of them is unset.
- *   - nondeterministic — true for a shot that differs every run (see `SKIP_NONDETERMINISTIC`).
- *   - canvas — true for a route whose main surface is a React Flow pane: the shot frames the
- *            whole graph first (see `frameCanvasContent`).
+ * in, and `PUBLIC_FRAMES`, captured signed out, both of the type `Frame` below.
  */
-import { chromium } from '@playwright/test';
+/** @import { BrowserContext, Locator, Page } from '@playwright/test' */
 import { mkdir, readdir } from 'node:fs/promises';
+
+import { chromium } from '@playwright/test';
 
 import {
   CANVAS_MAX_DIMENSION,
@@ -49,11 +34,45 @@ import {
   WAIT_TIMEOUT,
 } from './docs-screenshots/shared/capture-target.mjs';
 
-const OUT_DIR = process.env.OUT_DIR;
-if (!OUT_DIR) {
-  console.error('OUT_DIR is required: set it to the absolute directory the screenshots write to.');
-  process.exit(1);
+/**
+ * One capture of a screen.
+ *
+ * @typedef {object} Frame
+ * @property {string} name The PNG's name; the theme is appended.
+ * @property {string} path The route it opens.
+ * @property {string} wait A selector proving the screen rendered its POPULATED content (a real
+ *   row, card, chart or result, not a spinner or an empty state). Every capture is also guarded
+ *   against the shared loud `ErrorState` ("Something went wrong"): a page that renders one FAILS
+ *   the run rather than shipping a broken shot.
+ * @property {(page: Page) => Promise<void>} [setup] Runs before navigation, e.g. to register a
+ *   route override that forces a payload the live backend does not produce.
+ * @property {(page: Page) => Promise<void>} [action] Drives the page into its captured state.
+ * @property {(page: Page) => Locator} [frame] Names the one element the shot captures whole;
+ *   without it the shot is the viewport.
+ * @property {(page: Page) => Promise<void>} [teardown] Runs after the shot and undoes what the
+ *   frame wrote through the real doors.
+ * @property {string} [apiKey] The key the frame signs in with, in place of the full-admin one.
+ * @property {string[]} [seedVariables] The environment variables of the seed the frame reads; the
+ *   run stops before its first shot when one of them is unset.
+ * @property {boolean} [nondeterministic] True for a shot that differs every run (see
+ *   `SKIP_NONDETERMINISTIC`).
+ * @property {boolean} [canvas] True for a route whose main surface is a React Flow pane: the shot
+ *   frames the whole graph first (see `frameCanvasContent`).
+ */
+
+/** The absolute directory the screenshots write to. */
+function readOutDir() {
+  const outDir = process.env.OUT_DIR;
+  if (!outDir) {
+    console.error(
+      'OUT_DIR is required: set it to the absolute directory the screenshots write to.',
+    );
+    process.exit(1);
+  }
+  return outDir;
 }
+
+const OUT_DIR = readOutDir();
 
 /** The margin left around the graph of a `canvas` route (see `frameCanvasContent`). */
 const CANVAS_PADDING = 48;
@@ -84,6 +103,7 @@ const ONLY = process.env.ONLY
 const ERROR_SELECTOR = '[role="alert"]:has-text("Something went wrong")';
 
 const FRAMES_DIR = new URL('./docs-screenshots/frames/', import.meta.url);
+/** @type {{ AUTHED_FRAMES: Frame[], PUBLIC_FRAMES: Frame[] }[]} */
 const frameModules = [];
 for (const file of (await readdir(FRAMES_DIR)).sort()) {
   if (file.endsWith('.mjs')) frameModules.push(await import(new URL(file, FRAMES_DIR).href));
@@ -126,6 +146,10 @@ const THEMES = /** @type {const} */ (['light', 'dark']);
  * Wait until the page settles into EITHER its populated content or the loud error
  * card, then assert it is the populated one. A page that only errors, or never
  * renders its content, throws — no broken shot is ever captured.
+ *
+ * @param {Page} page
+ * @param {Frame} entry
+ * @param {string} theme
  */
 async function waitForPopulated(page, entry, theme) {
   const populated = page.locator(entry.wait).first();
@@ -135,7 +159,7 @@ async function waitForPopulated(page, entry, theme) {
   // throwing, so the losing waiter's later timeout is a resolved value that is
   // simply discarded — no exception is ever swallowed, and no empty catch is
   // needed. The real outcome is re-asserted explicitly below.
-  const settle = (locator, tag) =>
+  const settle = (/** @type {Locator} */ locator, /** @type {string} */ tag) =>
     locator.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT }).then(
       () => tag,
       () => 'timeout',
@@ -167,6 +191,8 @@ async function waitForPopulated(page, entry, theme) {
  * viewport to that extent — so the capture is COMPLETE and legible. Reads only React
  * Flow's stable public DOM (`.react-flow__viewport` / `.react-flow__node` transforms),
  * and self-guards: a route with no pane rendered is left exactly as-is.
+ *
+ * @param {Page} page
  */
 async function frameCanvasContent(page) {
   const viewport = page.locator('.react-flow__viewport');
@@ -179,11 +205,14 @@ async function frameCanvasContent(page) {
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
-    for (const node of el.querySelectorAll('.react-flow__node')) {
-      const match = /translate(?:3d)?\(\s*([-\d.]+)px,\s*([-\d.]+)px/.exec(node.style.transform);
-      if (!match) continue;
-      const x = parseFloat(match[1]);
-      const y = parseFloat(match[2]);
+    /** @type {NodeListOf<HTMLElement>} */
+    const nodes = el.querySelectorAll('.react-flow__node');
+    for (const node of nodes) {
+      const [, left, top] =
+        /translate(?:3d)?\(\s*([-\d.]+)px,\s*([-\d.]+)px/.exec(node.style.transform) ?? [];
+      if (left === undefined || top === undefined) continue;
+      const x = parseFloat(left);
+      const y = parseFloat(top);
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);
       maxX = Math.max(maxX, x + node.offsetWidth);
@@ -215,6 +244,14 @@ async function frameCanvasContent(page) {
   );
 }
 
+/**
+ * Open the frame's screen, drive it into its captured state and write its PNG.
+ *
+ * @param {Page} page
+ * @param {Frame} entry
+ * @param {string} theme
+ * @param {{ awaitPluginNav: boolean }} options
+ */
 async function shoot(page, entry, theme, { awaitPluginNav }) {
   const url = `${STUDIO_URL}${entry.path}`;
   // `setup`, when present, runs BEFORE navigation so a route override is registered
@@ -275,14 +312,15 @@ async function main() {
     // scoped/owned-key shot authenticates as that identity and renders its
     // capability-filtered view. The credential is seeded into sessionStorage BEFORE
     // any page script runs, so the shell reads it on first paint.
+    /** @type {Map<string, BrowserContext>} */
     const authedContexts = new Map();
-    const contextForKey = async (key) => {
+    const contextForKey = async (/** @type {string} */ key) => {
       const existing = authedContexts.get(key);
       if (existing) return existing;
       const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: theme });
       await context.addInitScript(
         ([k, v]) => globalThis.sessionStorage.setItem(k, v),
-        [SESSION_KEY, key],
+        /** @type {const} */ ([SESSION_KEY, key]),
       );
       authedContexts.set(key, context);
       return context;

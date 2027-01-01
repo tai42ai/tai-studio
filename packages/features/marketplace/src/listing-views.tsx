@@ -11,13 +11,11 @@ import {
   AppLink,
   Badge,
   EntityCardGrid,
+  mergeSearch,
   openTargetProps,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useAppNavigate,
   type ViewMode,
@@ -25,7 +23,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { formatUpdatedAt, listingTitle } from './display';
-import { type MarketplaceSearch, mergeSearch } from './filters';
+import { type MarketplaceSearch } from './filters';
 import { PluginCard } from './PluginCard';
 
 /** The Browse tab's persisted view-mode key. */
@@ -117,24 +115,22 @@ export function ListingResults({
     );
   }
   return (
-    <ScrollRegion label={RESULTS_LABEL}>
-      <Table>
-        <THead>
-          <TR>
-            <TH>Plugin</TH>
-            <TH>Description</TH>
-            <TH>Tier</TH>
-            <TH>Latest version</TH>
-            <TH numeric>Downloads</TH>
-            <TH>Updated</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map((row) => (
-            <ListingRow key={row.ref} row={row} search={search} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label={RESULTS_LABEL}
+      columns={[
+        'Plugin',
+        'Description',
+        'Tier',
+        'Latest version',
+        <TH key="downloads" numeric>
+          Downloads
+        </TH>,
+        'Updated',
+      ]}
+    >
+      {rows.map((row) => (
+        <ListingRow key={row.ref} row={row} search={search} />
+      ))}
+    </TableFrame>
   );
 }

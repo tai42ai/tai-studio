@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { WriteLineEnds } from './useWriteLine';
+
 /** Told how an act ended without going through, `failure` saying how. */
 export interface ActFailure<F> {
   readonly onFailed: (failure: F) => void;
@@ -75,5 +77,37 @@ export function useOpenDialog<D extends object>(): {
     close,
     failureOfDialogAct,
     endOfDialogAct,
+  };
+}
+
+/** What a view's {@link useOpenDialog} holds. */
+export type OpenDialog<D extends object> = ReturnType<typeof useOpenDialog<D>>;
+
+/** The dialog a view holds open, with the two ends its render is given. */
+export interface HeldDialog<D, F = Parameters<WriteLineEnds['failed']>[0]> {
+  readonly dialog: D;
+  /** The dialog's identity, for its render's `key`. */
+  readonly key: number;
+  readonly onFailed: (failure: F) => void;
+  /** Closes the dialog; whether it was still the one open. */
+  readonly onClose: () => boolean;
+}
+
+/** The dialog `dialogs` holds open and its ends, or `null`; `failed` is the view's own seat of a failure. */
+export function heldDialog<D extends object, F>(
+  {
+    dialog,
+    key,
+    close,
+    failureOfDialogAct,
+  }: Pick<OpenDialog<D>, 'dialog' | 'key' | 'close' | 'failureOfDialogAct'>,
+  failed: (failure: F) => void,
+): HeldDialog<D, F> | null {
+  if (dialog === null) return null;
+  return {
+    dialog,
+    key,
+    onClose: () => close(dialog),
+    onFailed: failureOfDialogAct(dialog, failed),
   };
 }

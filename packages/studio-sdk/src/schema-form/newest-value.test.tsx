@@ -24,24 +24,34 @@ describe('useNewestValue', () => {
     );
     const newest = result.current;
     expect(newest.read()).toBe('first');
-    newest.emit('second');
-    expect(newest.read()).toBe('second');
+    act(() => {
+      newest.emit('second');
+      // Before the emission renders: the parent here never takes it.
+      expect(newest.read()).toBe('second');
+    });
   });
 
   it('marks a render foreign when the prop is not what the field last emitted', () => {
     const onChange = vi.fn();
     const initialProps: ValueProps = { value: 'first', onChange };
+    const renders: boolean[] = [];
     const { result, rerender } = renderHook(
-      ({ value, onChange: change }: ValueProps) => useNewestValue(value, change),
+      ({ value, onChange: change }: ValueProps) => {
+        const newest = useNewestValue(value, change);
+        renders.push(newest.foreign);
+        return newest;
+      },
       { initialProps },
     );
-    expect(result.current.foreign).toBe(false);
     const emitted = ['mine'];
-    result.current.emit(emitted);
-    rerender({ value: emitted, onChange });
-    expect(result.current.foreign).toBe(false);
+    act(() => {
+      result.current.emit(emitted);
+      rerender({ value: emitted, onChange });
+    });
+    expect(renders).not.toContain(true);
     rerender({ value: ['theirs'], onChange });
-    expect(result.current.foreign).toBe(true);
+    expect(renders.filter(Boolean)).toHaveLength(1);
+    expect(result.current.foreign).toBe(false);
     expect(result.current.read()).toEqual(['theirs']);
   });
 
@@ -55,8 +65,10 @@ describe('useNewestValue', () => {
       ({ value, onChange: change }: ValueProps) => useNewestValue(value, change),
       { initialProps },
     );
-    result.current.emit(emitted);
-    rerender({ value: copy, onChange });
+    act(() => {
+      result.current.emit(emitted);
+      rerender({ value: copy, onChange });
+    });
     expect(result.current.foreign).toBe(false);
     expect(result.current.read()).toBe(copy);
   });
@@ -70,7 +82,9 @@ describe('useNewestValue', () => {
     );
     const { emit } = result.current;
     rerender({ value: 'first', onChange: after });
-    emit('second');
+    act(() => {
+      emit('second');
+    });
     expect(before).not.toHaveBeenCalled();
     expect(after).toHaveBeenCalledWith('second');
   });

@@ -6,8 +6,10 @@
  * - scoped-interactions — `/interactions` under the owned key: only the pending question it
  *   raised itself (it reads only the asks it raised).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { OWNED_KEY } from '../shared/capture-target.mjs';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The interactions inbox under the full key. Waits on the seeded pending question.
@@ -26,4 +28,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

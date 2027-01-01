@@ -43,6 +43,7 @@ export {
 } from './build-catalog';
 export type { ResolvedTemplateJq, TemplateCallNaming, TemplateJqTarget } from './catalog';
 export { findByRef, resolveNamedCall, resolveTemplateJq } from './catalog';
+export type { DoorContractFields } from './door-contract';
 export type {
   ListQueryLike,
   PresetVersionsQueryLike,
@@ -55,6 +56,7 @@ export { stateBindingEditorData, stateBindingRefreshReads } from './editor-data'
 export type { InjectionListProps } from './InputInjectionRow';
 export { INJECTION_PARAMS_LABEL, InjectionList } from './InputInjectionRow';
 export type { BindingOpeningRead } from './opening-read';
+export { PARKED_VARIABLE } from './parked-variable';
 export type { AttachInjections, InheritedSubject, StateAttachRowProps } from './StateAttachRow';
 export { StateAttachRow } from './StateAttachRow';
 export type {
@@ -74,6 +76,8 @@ export type {
   TemplateNamesQueryLike,
 } from './templated-text-catalog';
 export { templatedTextCatalog, templatedTextReads } from './templated-text-catalog';
+export type { TemplatedJqFieldProps } from './TemplatedJqField';
+export { TemplatedJqField } from './TemplatedJqField';
 export type {
   BindingSourceSchemas,
   BindingStateAttachments,
@@ -86,3 +90,10 @@ export type {
 } from './types';
 export type { UpdateListProps } from './UpdateRow';
 export { UpdateList } from './UpdateRow';
+export type {
+  DoorQueries,
+  DoorReadResult,
+  StateBindingDoorData,
+  StateBindingTarget,
+} from './use-state-binding-data';
+export { useInheritedStateBindingData, useStateBindingData } from './use-state-binding-data';

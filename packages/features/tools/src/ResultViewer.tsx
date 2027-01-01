@@ -20,7 +20,14 @@
  * huge result never floods the DOM yet is never silently lost.
  */
 import { schemas } from '@tai42/api-client';
-import { Button, CodeBlock, EmptyState, isEmptyResult, JsonTree } from '@tai42/studio-sdk';
+import {
+  Button,
+  CodeBlock,
+  downloadBlob,
+  EmptyState,
+  isEmptyResult,
+  JsonTree,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 /** Serialized-length threshold above which a result is truncated + downloadable. */
@@ -37,23 +44,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function serialize(result: unknown): string {
   if (typeof result === 'string') return result;
   return JSON.stringify(result, null, 2);
-}
-
-/** Stream `content` to the user as a file download via a transient object URL. */
-function triggerDownload(content: string, filename: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Revoke on the next tick: revoking synchronously can cancel the download
-  // before the browser has committed it in some engines.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 0);
 }
 
 export function ResultViewer({ result }: { result: unknown }): ReactNode {
@@ -87,10 +77,7 @@ export function ResultViewer({ result }: { result: unknown }): ReactNode {
     if (type === 'image') {
       return <img src={src} alt="Tool result" style={mediaStyle} />;
     }
-    // A tool-returned audio payload is opaque base64 with no companion caption
-    // track, so `media-has-caption` cannot be satisfied without inventing a fake
-    // empty <track> — the disable is scoped to this one genuinely-inapplicable case.
-    // eslint-disable-next-line jsx-a11y/media-has-caption
+    // eslint-disable-next-line jsx-a11y/media-has-caption -- a tool returns bare audio bytes, no caption track with them
     return <audio controls src={src} style={mediaStyle} />;
   }
 
@@ -113,7 +100,7 @@ export function ResultViewer({ result }: { result: unknown }): ReactNode {
           <Button
             variant="primary"
             onClick={() => {
-              triggerDownload(full, filename, mime);
+              downloadBlob(new Blob([full], { type: mime }), filename);
             }}
           >
             Download full result

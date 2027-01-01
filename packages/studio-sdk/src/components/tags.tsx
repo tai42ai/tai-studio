@@ -81,7 +81,7 @@ export function TagsInput({
   itemNoun = 'tag',
 }: TagsInputProps): ReactNode {
   const [draft, setDraft] = useState('');
-  const focus = useFocusAfterRemove(value.map((_, position) => position));
+  const { addRef, removeRef, removed } = useFocusAfterRemove(value.map((_, position) => position));
 
   const add = (): void => {
     const tag = draft.trim();
@@ -120,7 +120,7 @@ export function TagsInput({
             disabled={disabled}
           />
         </div>
-        <Button ref={focus.addRef} type="button" onClick={add} disabled={disabled}>
+        <Button ref={addRef} type="button" onClick={add} disabled={disabled}>
           Add {itemNoun}
         </Button>
       </div>
@@ -130,12 +130,12 @@ export function TagsInput({
             <span key={tag} className="tai-row" style={tagGroupStyle}>
               <span className="tai-chip tai-chip-static">{tag}</span>
               <ActionButton
-                ref={focus.removeRef(position)}
+                ref={removeRef(position)}
                 type="button"
                 className="tai-icon-btn"
                 aria-label={`Remove ${itemNoun} ${tag}`}
                 onClick={() => {
-                  focus.removed(position);
+                  removed(position);
                   remove(tag);
                 }}
                 disabled={disabled}

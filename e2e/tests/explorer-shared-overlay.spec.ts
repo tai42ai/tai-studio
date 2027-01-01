@@ -10,7 +10,7 @@
  * in the shared cache, not a fresh read of its own. The held reads are dropped, and the
  * folder, the overlay row and the preset removed through the API, in a `finally` block.
  */
-import { expect, type Route, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { bootApi } from './boot-api';
@@ -71,7 +71,7 @@ test.describe('', { tag: declared }, () => {
       await expect(dialog).toBeHidden();
       await readBack;
 
-      await page.route(isOverlayRead, (route: Route) => {
+      await page.route(isOverlayRead, (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         // Held unanswered: the screen draws only what the shared cache already holds.
         return new Promise<void>(() => undefined);

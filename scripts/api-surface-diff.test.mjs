@@ -4,31 +4,55 @@
 // report, as git lists them, is parsed and classified against itself. No network, no
 // build. The reports the parser refuses have their own suite (api-report-parse.test.mjs).
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { gatePasses, reportsAtRef } from './api-gate.mjs';
 import { parseReport } from './api-report-parse.mjs';
 import { classify } from './api-surface-diff.mjs';
 
-// Build a minimal api-extractor report around a `ts` fence body.
+/** @import { Finding } from './api-surface-diff.mjs' */
+
+/**
+ * Build a minimal api-extractor report around a `ts` fence body.
+ *
+ * @param {string} body
+ */
 const report = (body) => '```ts\n' + body + '\n```';
+/**
+ * @param {string} oldBody
+ * @param {string} newBody
+ */
 const classified = (oldBody, newBody) =>
   classify('r', parseReport('r', report(oldBody)), parseReport('r', report(newBody)));
+/**
+ * @param {string} oldBody
+ * @param {string} newBody
+ */
 const findings = (oldBody, newBody) => classified(oldBody, newBody).map(({ text }) => text);
 
 // ----------------------------------------------------- interface member diff
 
-// The identity of the single finding a change produces.
-const identityOf = (oldBody, newBody) => {
-  const items = classified(oldBody, newBody);
+/** @param {Finding[]} items */
+const soleIdentity = (items) => {
+  const [item] = items;
   assert.equal(items.length, 1, JSON.stringify(items));
-  return items[0].identity;
+  assert.ok(item);
+  return item.identity;
 };
 
+/**
+ * The identity of the single finding a change produces.
+ *
+ * @param {string} oldBody
+ * @param {string} newBody
+ */
+const identityOf = (oldBody, newBody) => soleIdentity(classified(oldBody, newBody));
+
+/** @param {string[]} members */
 const shape = (...members) => `export interface Foo {\n${members.join('\n')}\n}`;
 
 test('a member has one identity however it broke', () => {
@@ -63,6 +87,7 @@ test('an enum member has one identity however it broke, apart from its enum', ()
 test('every finding about the symbol as a whole shares the symbol identity', () => {
   const symbol = identityOf('export const Foo: string;', '');
   const iface = shape('a: string;');
+  /** @type {[oldBody: string, newBody: string][]} */
   const changes = [
     [iface, 'interface Foo {\n  a: string;\n}'],
     [iface, 'export type Foo = string;'],
@@ -85,6 +110,7 @@ test('text TypeScript could not parse is one symbol whether dropped or added', (
 });
 
 test('a nested symbol keeps one identity however it broke', () => {
+  /** @param {string} declaration */
   const inSpace = (declaration) => `export namespace Space {\n  ${declaration}\n}`;
   const removed = identityOf(
     'export namespace Space {\n  let Foo: string;\n  let Bar: string;\n}',
@@ -114,12 +140,15 @@ test('a nested symbol, a member and a top-level symbol have distinct identities'
 });
 
 test('the same symbol in another report has another identity', () => {
+  /** @param {string} name */
   const inReport = (name) =>
-    classify(
-      name,
-      parseReport(name, report('export const a: string;')),
-      parseReport(name, report('')),
-    )[0].identity;
+    soleIdentity(
+      classify(
+        name,
+        parseReport(name, report('export const a: string;')),
+        parseReport(name, report('')),
+      ),
+    );
   assert.notEqual(inReport('r'), inReport('s'));
 });
 
@@ -707,7 +736,9 @@ test('a type alias member arrow-fn gaining a trailing optional param is non-brea
 
 const memberOld = 'export interface I {\n  fn: (a: number, b: string) => void;\n}';
 const funcOld = 'export function fn(a: number, b: string): void;';
+/** @param {string} fn */
 const memberNew = (fn) => `export interface I {\n  fn: ${fn};\n}`;
+/** @param {string} sig */
 const funcNew = (sig) => `export function fn${sig};`;
 
 test('a trailing REQUIRED param stays breaking (member and function)', () => {
@@ -789,12 +820,15 @@ test('an added trailing REST param stays breaking (member and function)', () => 
 // one in TypeScript, so only that shape can appear in a real report.
 
 const optVariableOld = 'export const api: {\n    fn: (a?: number, b?: string) => void;\n};';
+/** @param {string} fn */
 const optVariableNew = (fn) => `export const api: {\n    fn: ${fn};\n};`;
 const optTypeOld = 'export type T = {\n    fn: (a?: number, b?: string) => void;\n};';
+/** @param {string} fn */
 const optTypeNew = (fn) => `export type T = {\n    fn: ${fn};\n};`;
 const optFuncOld = 'export function fn(a?: number, b?: string): void;';
 const optMemberOld = 'export interface I {\n  fn: (a?: number, b?: string) => void;\n}';
 const optMethodOld = 'export interface I {\n  fn(a?: number, b?: string): void;\n}';
+/** @param {string} params */
 const optMethodNew = (params) => `export interface I {\n  fn${params}: void;\n}`;
 
 test('an optional param inserted MID-list stays breaking (variable member, type member, function)', () => {
@@ -919,6 +953,10 @@ test('a self-contained literal union inserted into an empty slot stays breaking 
 // as before. `passesPatch` proves both halves at once — the classification AND the
 // gate's decision on a >=1.0 patch bump, the exact release shape of the incident.
 
+/**
+ * @param {string} oldBody
+ * @param {string} newBody
+ */
 const passesPatch = (oldBody, newBody) => {
   const found = findings(oldBody, newBody);
   return {
@@ -1027,9 +1065,16 @@ test('changing a union member (not reordering it) stays breaking', () => {
 // grown only by the three additive shapes — a widened literal union, an added optional
 // property inside an inline object type, appended optional params — at any depth.
 
+/** @param {string} member */
 const inInterface = (member) => `export interface I {\n    ${member}\n}`;
+/** @param {string} member */
 const inClass = (member) => `export class C {\n    ${member}\n}`;
+/** @param {string} member */
 const inVariable = (member) => `export const c: {\n    ${member}\n};`;
+/**
+ * @param {string} oldBody
+ * @param {string} newBody
+ */
 const isBreaking = (oldBody, newBody) => findings(oldBody, newBody).length > 0;
 
 test('a literal joined to a non-literal type stays breaking (interface, class, variable member, return)', () => {
@@ -1042,6 +1087,7 @@ test('a literal joined to a non-literal type stays breaking (interface, class, v
 });
 
 test('a literal joined to an array, keyof, intersection, type argument or template type stays breaking', () => {
+  /** @type {[before: string, after: string][]} */
   const cases = [
     ['items: string[];', 'items: string[] | "x";'],
     ['k: keyof Foo;', 'k: keyof Foo | "x";'],
@@ -1056,6 +1102,7 @@ test('a literal joined to an array, keyof, intersection, type argument or templa
 });
 
 test('an optional property whose type holds brackets is non-breaking (interface member, variable member)', () => {
+  /** @type {[before: string, after: string][]} */
   const cases = [
     ['o: { a: string };', 'o: { a: string; b?: { c: number } };'],
     ['o: { a: string };', 'o: { a: string; b?: Record<string, { c?: string }> };'],
@@ -1130,6 +1177,7 @@ test('a union reordered inside an inline object type is no change', () => {
 });
 
 test('a literal union widened inside a callback param, a type argument or an indexed access is non-breaking', () => {
+  /** @type {[before: string, after: string][]} */
   const cases = [
     ['cb: (k: "a") => void;', 'cb: (k: "a" | "b") => void;'],
     ['m: Map<"a", number>;', 'm: Map<"a" | "b", number>;'],
@@ -1308,8 +1356,13 @@ const EXPORTED_KINDS = {
   'namespace member':
     'export declare namespace N {\n    export const a: string;\n    export {};\n}',
 };
-// The same declaration with its own `export` removed (for a namespace member, the
-// member's `export`, the namespace staying exported).
+/**
+ * The same declaration with its own `export` removed (for a namespace member, the
+ * member's `export`, the namespace staying exported).
+ *
+ * @param {string} kind
+ * @param {string} text
+ */
 const unexported = (kind, text) =>
   kind === 'namespace member'
     ? text.replace('    export const', '    const')
@@ -1339,7 +1392,7 @@ test('a named export made default-only stays breaking, and a default dropped sta
     'export default function f(a: string): void;',
   ]) {
     const named = withDefault.replace('export default ', 'export ');
-    const name = withDefault.match(/(?:class|interface|function) (\w+)/)[1];
+    const name = withDefault.match(/(?:class|interface|function) (\w+)/)?.[1];
     assert.ok(
       findings(named, withDefault).includes(`r :: ${name}: export was removed`),
       withDefault,
@@ -1400,6 +1453,7 @@ test('an enum made const stays breaking, and const dropped from an enum is non-b
 // its keyword (TS2540, TS2632, TS2323), and a `declare module "x"` member is
 // read-only to its importers too.
 
+/** @satisfies {Record<string, (line: string) => string>} */
 const KEYWORD_BLOCKS = {
   'module top level': (line) => `export declare ${line}`,
   'UMD module top level': (line) => `export declare ${line}\nexport as namespace L;`,
@@ -1445,6 +1499,7 @@ test('a keyword the gate does not know reads as breaking', () => {
 });
 
 test('a dotted namespace compares the members of its innermost block', () => {
+  /** @param {string} line */
   const dotted = (line) => `export declare namespace A.B {\n    ${line}\n}`;
   assert.ok(isBreaking(dotted('let y: string;'), 'export declare namespace A.B {\n}'));
   assert.ok(isBreaking(dotted('let y: string;'), dotted('const y: string;')));
@@ -1513,6 +1568,7 @@ test('a dotted namespace and the nested namespaces it stands for are the same su
 });
 
 test('the UMD global name is part of the surface', () => {
+  /** @param {string} name */
   const umd = (name) => `export declare let a: string;\nexport as namespace ${name};`;
   assert.ok(isBreaking(umd('L'), 'export declare let a: string;'));
   assert.ok(isBreaking(umd('L'), umd('M')));

@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from 'react';
 
 import type { PresetMutations } from './usePresetMutations';
-import { ValidateVerdict } from './verdict';
+import { DryRunOutcome } from './verdict';
 
 export function PresetSubmitFeedback({
   create,
@@ -36,11 +36,7 @@ export function PresetSubmitFeedback({
 
       {/* Dry-run verdict: a request failure is loud; a store-off 501 is the muted OFF
           note below instead; otherwise the server's valid/invalid verdict renders. */}
-      {validate.isError && !isFeatureDisabled(validate.error) ? (
-        <ErrorState message={errorMessage(validate.error)} />
-      ) : validate.data !== undefined ? (
-        <ValidateVerdict valid={validate.data.valid} error={validate.data.error} />
-      ) : null}
+      {isFeatureDisabled(validate.error) ? null : <DryRunOutcome validate={validate} />}
 
       {versioningDisabled ? (
         <FeatureDisabled

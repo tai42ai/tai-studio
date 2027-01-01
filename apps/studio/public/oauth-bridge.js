@@ -14,14 +14,17 @@
 // allow-list is an anchored `^<slug>\.<root>$` host pattern — not this file.)
 //
 // `state` wire format (from the skeleton): base64url(json({f, o})) + "." + hmac.
+
 (function () {
   'use strict';
 
+  /** @param {string} text */
   function fail(text) {
     var el = document.getElementById('status');
     if (el) el.textContent = text;
   }
 
+  /** @param {string} b64url */
   function b64urlToString(b64url) {
     var b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
     b64 += '==='.slice((b64.length + 3) % 4);
@@ -31,16 +34,23 @@
     return new TextDecoder().decode(bytes);
   }
 
+  /**
+   * @param {string} state
+   * @returns {string | null}
+   */
   function readOrigin(state) {
     var dot = state.indexOf('.');
     if (dot <= 0) return null;
+    /** @type {unknown} */
     var obj;
     try {
       obj = JSON.parse(b64urlToString(state.slice(0, dot)));
     } catch {
       return null;
     }
-    return obj && typeof obj.o === 'string' ? obj.o : null;
+    return typeof obj === 'object' && obj !== null && 'o' in obj && typeof obj.o === 'string'
+      ? obj.o
+      : null;
   }
 
   var params = new URLSearchParams(window.location.search);

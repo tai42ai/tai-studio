@@ -4,12 +4,9 @@ import {
   Badge,
   badgeTriggerStyle,
   Button,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   Tooltip,
   TR,
   useApi,
@@ -191,25 +188,22 @@ function ConversionRow({
 export function ConversionsTable(props: ConversionsTableProps): ReactNode {
   const { title, rows } = props;
   return (
-    <ScrollRegion label={title}>
-      <Table aria-label={title}>
-        <THead>
-          <TR>
-            <TH>From</TH>
-            <TH>To</TH>
-            <TH>Tool</TH>
-            <TH>Default</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map((conversion) => (
-            <ConversionRow key={conversionKey(conversion)} conversion={conversion} table={props} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label={title}
+      tableLabel={title}
+      columns={[
+        'From',
+        'To',
+        'Tool',
+        'Default',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {rows.map((conversion) => (
+        <ConversionRow key={conversionKey(conversion)} conversion={conversion} table={props} />
+      ))}
+    </TableFrame>
   );
 }

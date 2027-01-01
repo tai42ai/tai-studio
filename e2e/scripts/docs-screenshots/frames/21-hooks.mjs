@@ -7,7 +7,8 @@
  * - hook-session-target — the register form's Target group on a Session target, one open session
  *   picked from a stubbed session list (forced); nothing is submitted.
  */
-import { WAIT_TIMEOUT, deleteRecord } from '../shared/capture-target.mjs';
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { deleteRecord, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { pickFirstExecutionKey, pickRouteOption } from '../shared/form-acts.mjs';
 import { DOCS_SESSION, DOCS_SESSION_OPTION } from '../shared/open-session.mjs';
 import { stubGet } from '../shared/route-stubs.mjs';
@@ -15,6 +16,7 @@ import { stubGet } from '../shared/route-stubs.mjs';
 /** The trigger link the `hooks-trigger-link` frame creates and its teardown deletes. */
 const TRIGGER_LINK_NAME = 'events-link';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The Hooks registry: the seeded consumer hook's row above the register form.
@@ -98,4 +100,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

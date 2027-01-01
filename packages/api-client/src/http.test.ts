@@ -57,7 +57,7 @@ describe('apiRequest', () => {
       captured = (init?.headers ?? {}) as Record<string, string>;
       return jsonResponse({ data: 1 });
     });
-    await apiRequest(config(fetchImpl as unknown as typeof fetch), '/api/x', z.number());
+    await apiRequest(config(fetchImpl), '/api/x', z.number());
     expect(captured['x-api-key']).toBe('k');
   });
 
@@ -67,7 +67,7 @@ describe('apiRequest', () => {
       captured = (init?.headers ?? {}) as Record<string, string>;
       return jsonResponse({ data: 1 });
     });
-    await apiRequest(config(fetchImpl as unknown as typeof fetch, null), '/api/x', z.number());
+    await apiRequest(config(fetchImpl, null), '/api/x', z.number());
     expect(captured['x-api-key']).toBeUndefined();
   });
 

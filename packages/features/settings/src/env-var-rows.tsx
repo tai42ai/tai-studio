@@ -14,7 +14,7 @@ import {
   TextInput,
   useFocusAfterRemove,
 } from '@tai42/studio-sdk';
-import { type CSSProperties, type ReactNode, type Ref, useId, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useId, useState } from 'react';
 
 import { DeploymentRowNote, DeploymentSetBadge } from './deployment-lock';
 import { type OwnedSecrets, SECRET_MARKS_ENV_VAR } from './settings-secrets';
@@ -63,8 +63,24 @@ function varsFromSeed({ env, secretKeys }: EnvVarSeed): EnvVar[] {
     .map(([key, value]) => ({ key, value, secret: marked.has(key) }));
 }
 
-function rowsFromSeed(seed: EnvVarSeed, nextId: () => string): EnvVarRow[] {
-  return varsFromSeed(seed).map((row) => ({ ...row, id: nextId(), seededKey: row.key }));
+/** The rows, and the number the next added row takes its id from: no id is given twice. */
+interface NumberedRows {
+  readonly rows: EnvVarRow[];
+  readonly next: number;
+}
+
+function rowId(number: number): string {
+  return `env-var-row-${String(number)}`;
+}
+
+/** The rows a seed gives, numbered from `first`. */
+function rowsFromSeed(seed: EnvVarSeed, first: number): NumberedRows {
+  const rows = varsFromSeed(seed).map((row, index) => ({
+    ...row,
+    id: rowId(first + index),
+    seededKey: row.key,
+  }));
+  return { rows, next: first + rows.length };
 }
 
 /** The secret marks a save stores: a key a settings class owns takes none, its class decides. */
@@ -89,14 +105,15 @@ export function seedSignature(seed: EnvVarSeed, ownedSecret: OwnedSecrets): stri
 }
 
 /**
- * Own the env rows. Each added row takes a monotonic id from a ref-backed counter
- * (persisted across renders) so renaming a variable never re-identifies its inputs; the
- * marks var is managed through the toggles and is never surfaced as a raw row.
+ * Own the env rows. Each row takes an id of its own from a count kept beside the rows, so
+ * renaming a variable never re-identifies its inputs; the marks var is managed through the
+ * toggles and is never surfaced as a raw row.
  */
 export function useEnvVarRows(seed: EnvVarSeed, ownedSecret: OwnedSecrets): EnvVarRowsState {
-  const idRef = useRef(0);
-  const nextId = (): string => `env-var-row-${String(idRef.current++)}`;
-  const [rows, setRows] = useState<EnvVarRow[]>(() => rowsFromSeed(seed, nextId));
+  const [{ rows }, setNumbered] = useState(() => rowsFromSeed(seed, 0));
+  const setRows = (change: (current: EnvVarRow[]) => EnvVarRow[]): void => {
+    setNumbered((current) => ({ ...current, rows: change(current.rows) }));
+  };
 
   const keys = rows.map((row) => row.key);
   const hasBlankKey = keys.some((key) => key.trim().length === 0);
@@ -107,10 +124,10 @@ export function useEnvVarRows(seed: EnvVarSeed, ownedSecret: OwnedSecrets): EnvV
     hasBlankKey,
     hasDuplicateKey,
     addRow: () => {
-      setRows((current) => [
-        ...current,
-        { id: nextId(), key: '', value: '', seededKey: null, secret: false },
-      ]);
+      setNumbered(({ rows: current, next }) => ({
+        rows: [...current, { id: rowId(next), key: '', value: '', seededKey: null, secret: false }],
+        next: next + 1,
+      }));
     },
     setKey: (id, key) => {
       setRows((current) =>
@@ -132,8 +149,8 @@ export function useEnvVarRows(seed: EnvVarSeed, ownedSecret: OwnedSecrets): EnvV
     setSecret: (id, secret) => {
       setRows((current) => current.map((row) => (row.id === id ? { ...row, secret } : row)));
     },
-    reseed: (next) => {
-      setRows(rowsFromSeed(next, nextId));
+    reseed: (fresh) => {
+      setNumbered(({ next }) => rowsFromSeed(fresh, next));
     },
   };
 }

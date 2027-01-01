@@ -9,8 +9,10 @@
  * - storage-delete-held — the Delete dialog of the seeded `jq/gate`, refused because the seeded
  *   `gate-watch` hook's condition names it: the holder list.
  */
-import { WAIT_TIMEOUT, fitPage } from '../shared/capture-target.mjs';
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { fitPage, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The Storage browser over the files the seed uploads through the storage door,
@@ -57,4 +59,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

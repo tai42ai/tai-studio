@@ -270,7 +270,7 @@ export async function stubSessionLog(
 }
 
 /** The first event of every log: the session's own record, which carries no compute. */
-export function openedEntry(session: Record<string, unknown>): LogEntry {
+function openedEntry(session: Record<string, unknown>): LogEntry {
   const { compute: _compute, ...record } = session;
   return { event: 'session.opened', data: record };
 }
@@ -324,7 +324,7 @@ export function askEntry(turn: number, question: Record<string, unknown>): LogEn
 }
 
 /** Serve `GET /api/interactions` as `questions`, the caller's pending ones. */
-export async function stubPendingQuestions(
+async function stubPendingQuestions(
   page: Page,
   questions: readonly Record<string, unknown>[],
 ): Promise<void> {

@@ -11,10 +11,9 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from tai42_skeleton.operations.tools import API_TOOLS_DOOR
-
 from docs_demo_monitoring.seed import seed_store
 from docs_demo_monitoring.store import TraceStore
+from tai42_skeleton.operations.tools import API_TOOLS_DOOR
 
 NOW = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
 
@@ -22,7 +21,8 @@ NOW = datetime(2026, 3, 10, 12, 0, tzinfo=UTC)
 def _seed_module() -> ModuleType:
     path = Path(__file__).resolve().parent.parent / "seed_run_index.py"
     spec = importlib.util.spec_from_file_location("seed_run_index", path)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -66,6 +66,8 @@ def test_each_seeded_trace_is_one_run_of_its_root_tool_with_the_generation_usage
     trace = store.get("docs-demo-024")
     assert trace is not None
     root = next(o for o in trace.observations if o.parent_id is None)
+    assert root.start is not None
+    assert root.end is not None
     assert newest.run_id == f"docs-demo-024-{root.start:%Y%m%dT%H%M}"
     assert newest.tool == "model_call"
     assert newest.started_at == root.start.isoformat()

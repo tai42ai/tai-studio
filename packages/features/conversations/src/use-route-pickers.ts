@@ -12,7 +12,7 @@ import {
   connectionsKey,
   connectorsKey,
   type ExecutionKeyBinding,
-  isForbiddenError,
+  isForbiddenRead,
   type TargetKind,
   tokensPayloadKey,
   useApi,
@@ -44,7 +44,7 @@ function pickedConnectorId(
   channels: UseQueryResult<Channels>,
   picked: string | undefined,
 ): string | null | undefined {
-  if (channels.isError && isForbiddenError(channels.error)) return undefined;
+  if (isForbiddenRead(channels)) return undefined;
   return channels.data?.channels.find(({ name }) => name === picked)?.connector_id;
 }
 

@@ -20,7 +20,7 @@ export const templatedText = z
   })
   .strict()
   .refine((value) => (value.content === undefined) !== (value.id === undefined), {
-    message: 'A templated-text value sets exactly one of `content` or `id`.',
+    error: 'A templated-text value sets exactly one of `content` or `id`.',
   });
 export type TemplatedText = z.infer<typeof templatedText>;
 
@@ -31,5 +31,5 @@ export type TemplatedText = z.infer<typeof templatedText>;
  */
 export const requiredTemplatedText = templatedText.refine(
   (value) => (value.id !== undefined ? value.id.length > 0 : (value.content ?? '').length > 0),
-  { message: 'Provide inline text or choose a stored template.' },
+  { error: 'Provide inline text or choose a stored template.' },
 );

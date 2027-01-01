@@ -29,7 +29,7 @@ function parseKwargs(text: string): Record<string, unknown> {
   try {
     value = JSON.parse(trimmed) as unknown;
   } catch (error) {
-    throw new Error(`Invalid JSON: ${errorMessage(error)}`);
+    throw new Error(`Invalid JSON: ${errorMessage(error)}`, { cause: error });
   }
 
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

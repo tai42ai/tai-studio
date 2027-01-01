@@ -9,7 +9,7 @@ import {
   type CapabilityState,
   EmptyState,
   OutsideAccessNote,
-  Skeleton,
+  SkeletonRows,
   useCapabilities,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
@@ -53,15 +53,7 @@ export function ServicesPanel({
     return <ReadFailure lead="Could not load the connectors" state={services} />;
   }
   if (services.status === 'loading' || connections.status === 'loading') {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="connectors-loading">
-        <Skeleton height={56} />
-        <Skeleton height={56} />
-        <Skeleton height={56} />
-        <Skeleton height={56} />
-        <Skeleton height={56} />
-      </div>
-    );
+    return <SkeletonRows count={5} height={56} data-testid="connectors-loading" />;
   }
   const { connectors, categories } = services.data;
   if (connectors.length === 0) {

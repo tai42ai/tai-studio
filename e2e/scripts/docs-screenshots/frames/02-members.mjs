@@ -11,6 +11,7 @@
  * - members-team-things — a member's "Team things…" dialog over a stubbed view: one private and
  *   one disabled thing with their states (forced).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { fitInDialogBody } from '../shared/form-acts.mjs';
 import { stubGet } from '../shared/route-stubs.mjs';
 
@@ -19,6 +20,7 @@ import { stubGet } from '../shared/route-stubs.mjs';
 // fetched and answered with one forced member row added: two logins, one `viewer` and one
 // `admin`, so the row carries no single role. It reuses a live member row's action keys, so its
 // actions render as every other row's do.
+/** @param {{ members: { action_keys: string[] }[] }} directory */
 function withMixedRolesMember(directory) {
   const template =
     directory.members.find((row) => row.action_keys.length > 0) ?? directory.members[0];
@@ -108,6 +110,7 @@ const DOCS_TEAM_THINGS = [
   { kind: 'presets', name: 'status-summary', owner: 'p-docs', enabled: false },
 ];
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // A member's "Limits…" dialog: its rows, each with its deployment default shown in
@@ -188,4 +191,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

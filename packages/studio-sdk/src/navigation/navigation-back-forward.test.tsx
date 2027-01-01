@@ -151,14 +151,14 @@ describe('useNavigationGuard — browser back/forward (popstate)', () => {
     expect(handler).toHaveBeenCalledTimes(1);
 
     // The browser lands on the replay target and fires popstate again. The bypass consumes
-    // it: the guard is NOT consulted a second time and committedRef advances to here.
+    // it: the guard is NOT consulted a second time and the committed entry advances to here.
     window.history.pushState({ page: 'target' }, '', '/target');
     const landedHref = window.location.href;
     window.dispatchEvent(new Event('popstate'));
     await flushMicrotasks();
     expect(handler).toHaveBeenCalledTimes(1);
 
-    // committedRef advanced: a subsequent armed Back restores the NEW entry (url + state).
+    // the committed entry advanced: a subsequent armed Back restores the NEW entry (url + state).
     window.dispatchEvent(new Event('popstate'));
     await waitFor(() => {
       expect(handler).toHaveBeenCalledTimes(2);
@@ -278,7 +278,7 @@ describe('useNavigationGuard — browser back/forward (popstate)', () => {
         <GuardedPage when handler={handler} />
       </NavigationProvider>,
     );
-    // An allowed guarded navigate advances committedRef to the shell-resolved target.
+    // An allowed guarded navigate advances the committed entry to the shell-resolved target.
     await userEvent.click(screen.getByRole('button', { name: 'leave' }));
     await waitFor(() => {
       expect(nav.navigate).toHaveBeenCalledWith('settings');
@@ -313,7 +313,7 @@ describe('useNavigationGuard — browser back/forward (popstate)', () => {
         <PluginPage />
       </NavigationProvider>,
     );
-    // An allowed guarded navigatePlugin advances committedRef to the shell-resolved target.
+    // An allowed guarded navigatePlugin advances the committed entry to the shell-resolved target.
     await userEvent.click(screen.getByRole('button', { name: 'go' }));
     await waitFor(() => {
       expect(nav.navigatePlugin).toHaveBeenCalledWith('reports', 'index', 'myreport', undefined);

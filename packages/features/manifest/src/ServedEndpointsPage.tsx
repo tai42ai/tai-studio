@@ -33,15 +33,12 @@ import {
   OutsideAccessNote,
   PageHeader,
   RadioGroup,
-  ScrollRegion,
   Skeleton,
   Stack,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TextInput,
   TH,
-  THead,
   TR,
   useApi,
   useCanWrite,
@@ -52,6 +49,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { subMcpKey } from './keys';
+import { ReadFailure } from './ReadFailure';
 import { SubMcpToolsField } from './SubMcpToolsField';
 import { useCreateSubMcp } from './use-create-sub-mcp';
 
@@ -114,54 +112,50 @@ function SubMcpList({
   onDelete: ((slug: string) => void) | null;
 }): ReactNode {
   return (
-    <ScrollRegion label="Sub-MCP servers">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Slug</TH>
-            <TH>Transport</TH>
-            <TH>Endpoint</TH>
-            <TH>Tools</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {entries.map(([slug, mount]) => (
-            <TR key={slug}>
-              <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{slug}</TD>
-              <TD>
-                <Badge variant="neutral">{mount.transport}</Badge>
-              </TD>
-              <TD>
-                <CopyField
-                  value={mount.endpoint_url}
-                  label={`Endpoint for ${slug}`}
-                  idPrefix={`sub-mcp-endpoint-${slug}`}
-                />
-              </TD>
-              <TD>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-1)' }}>
-                  {mount.tools.length === 0 ? (
-                    <span style={{ color: 'var(--tai-color-text-muted)' }}>none</span>
-                  ) : (
-                    mount.tools.map((tool) => (
-                      <Badge key={tool} variant="neutral">
-                        {tool}
-                      </Badge>
-                    ))
-                  )}
-                </div>
-              </TD>
-              <TD>
-                {onDelete === null ? null : <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />}
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Sub-MCP servers"
+      columns={[
+        'Slug',
+        'Transport',
+        'Endpoint',
+        'Tools',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {entries.map(([slug, mount]) => (
+        <TR key={slug}>
+          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{slug}</TD>
+          <TD>
+            <Badge variant="neutral">{mount.transport}</Badge>
+          </TD>
+          <TD>
+            <CopyField
+              value={mount.endpoint_url}
+              label={`Endpoint for ${slug}`}
+              idPrefix={`sub-mcp-endpoint-${slug}`}
+            />
+          </TD>
+          <TD>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-1)' }}>
+              {mount.tools.length === 0 ? (
+                <span style={{ color: 'var(--tai-color-text-muted)' }}>none</span>
+              ) : (
+                mount.tools.map((tool) => (
+                  <Badge key={tool} variant="neutral">
+                    {tool}
+                  </Badge>
+                ))
+              )}
+            </div>
+          </TD>
+          <TD>
+            {onDelete === null ? null : <DeleteSubMcpDialog slug={slug} onConfirm={onDelete} />}
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -299,9 +293,7 @@ function SubMcpListSection({ canCreate }: { readonly canCreate: boolean }): Reac
   useRegisterRefreshableRead(query);
 
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  if (query.isLoadingError) return <ReadFailure query={query} />;
 
   const entries = Object.entries(query.data);
   return (

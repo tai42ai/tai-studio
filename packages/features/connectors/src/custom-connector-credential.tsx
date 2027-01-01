@@ -170,7 +170,7 @@ function FieldsPart({
   readonly onChange: (change: CredentialChange) => void;
 }): ReactNode {
   const { fields } = draft;
-  const focus = useFocusAfterRemove(fields.map(({ id }) => id));
+  const { addRef, removeRef, removed } = useFocusAfterRemove(fields.map(({ id }) => id));
   const change = (next: FilledDraft['fields']): void => {
     onChange({ fields: next });
   };
@@ -191,11 +191,11 @@ function FieldsPart({
           }}
           remove={
             <Button
-              ref={focus.removeRef(row.id)}
+              ref={removeRef(row.id)}
               type="button"
               aria-label={`Remove field ${String(index + 1)}`}
               onClick={() => {
-                focus.removed(index);
+                removed(index);
                 change(fields.filter(({ id }) => id !== row.id));
               }}
             >
@@ -206,7 +206,7 @@ function FieldsPart({
       ))}
       <div className="tai-row">
         <Button
-          ref={focus.addRef}
+          ref={addRef}
           type="button"
           onClick={() => {
             add(EMPTY_FIELD);

@@ -11,7 +11,7 @@ import {
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
-  Skeleton,
+  SkeletonRows,
   Stack,
   TextInput,
 } from '@tai42/studio-sdk';
@@ -28,19 +28,19 @@ function SearchedApps({
   search,
   onDelete,
 }: RowProps & { readonly apps: readonly PublicationEntry[] }): ReactNode {
-  const filter = useAppsFilter(search);
-  const shown = apps.filter(filter.matches);
+  const { containerRef, query, setQuery, matches, clear } = useAppsFilter(search);
+  const shown = apps.filter(matches);
   return (
     <Stack>
-      <div ref={filter.containerRef} className="tai-row">
+      <div ref={containerRef} className="tai-row">
         <TextInput
           type="search"
           aria-label={APPS_SEARCH_LABEL}
           placeholder="Search by name"
-          value={filter.query}
+          value={query}
           style={{ flex: '1 1 16rem' }}
           onChange={(event) => {
-            filter.setQuery(event.target.value);
+            setQuery(event.target.value);
           }}
         />
       </div>
@@ -49,7 +49,7 @@ function SearchedApps({
           <EmptyState
             title="No apps match these filters."
             action={
-              <Button type="button" onClick={filter.clear}>
+              <Button type="button" onClick={clear}>
                 Clear filters
               </Button>
             }
@@ -70,13 +70,7 @@ export function AppsList({
     return <FeatureDisabled feature="Publishing" message={featureDisabledMessage(list.error)} />;
   }
   if (list.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="apps-loading">
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
+    return <SkeletonRows height={40} data-testid="apps-loading" />;
   }
   if (list.isLoadingError) {
     return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;

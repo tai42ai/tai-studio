@@ -42,8 +42,6 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { classifyRegistryError, loadOnePlugin } from './plugin-load';
 
-export type { PluginLoaderState };
-
 /** Resolve a bundle URL to a module. Injected so tests drive it without a network. */
 export type ImportModule = (url: string) => Promise<unknown>;
 

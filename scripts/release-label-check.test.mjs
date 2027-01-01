@@ -6,20 +6,24 @@
 // api-surface-diff.test.mjs); these tests pin the title/body -> bump -> version
 // projection and that a dishonest release is refused.
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
+import { producedAsListed } from './api-gate-git-fixtures.mjs';
 import {
   Bump,
-  projectedBump,
-  releaseAs,
-  projectVersion,
-  loadPackages,
-  projectedReleases,
   check,
   GateError,
+  loadPackages,
+  projectedBump,
+  projectedReleases,
+  projectVersion,
+  releaseAs,
 } from './release-label-check.mjs';
-import { producedAsListed } from './api-gate-git-fixtures.mjs';
+
+/** @import { GateDeps, Report } from './api-gate.mjs' */
+
+/** @typedef {GateDeps & Required<Pick<GateDeps, 'readReportAtRef' | 'listReportsAtRef'>>} StubbedDeps */
 
 // ------------------------------------------------------ title/body -> bump
 
@@ -169,8 +173,8 @@ test('projectVersion fails loudly on a non-semver manifest version', () => {
 
 test('loadPackages resolves the pre-major flags from the global defaults', () => {
   const packages = loadPackages({ 'bump-minor-pre-major': true, packages: { '.': {} } });
-  assert.equal(packages.get('.')['bump-minor-pre-major'], true);
-  assert.equal(packages.get('.')['bump-patch-for-minor-pre-major'], false);
+  assert.equal(packages.get('.')?.['bump-minor-pre-major'], true);
+  assert.equal(packages.get('.')?.['bump-patch-for-minor-pre-major'], false);
 });
 
 test('loadPackages lets a package override the global flag', () => {
@@ -178,7 +182,7 @@ test('loadPackages lets a package override the global flag', () => {
     'bump-minor-pre-major': true,
     packages: { '.': { 'bump-minor-pre-major': false } },
   });
-  assert.equal(packages.get('.')['bump-minor-pre-major'], false);
+  assert.equal(packages.get('.')?.['bump-minor-pre-major'], false);
 });
 
 test('loadPackages fails loudly when no package is declared', () => {
@@ -218,6 +222,7 @@ test('a non-releasing change projects no release from the current version', () =
 // merge checkout (HEAD^1) and refuses any other ref. Driven through the gate's I/O seams with
 // in-memory reports — no git, npm or build.
 
+/** @param {string[]} declarations */
 const fence = (...declarations) => '```ts\n' + declarations.join('\n') + '\n```';
 const KEPT = 'export interface Kept {\n  a: number;\n}';
 const DROPPED = 'export const dropped: string;';
@@ -228,14 +233,29 @@ const NOT_COUNTED_LACKS_OWN = "not counted, not breaking in the pull request's o
 // The report every side lists unless a case says it is absent there.
 const LISTED = { dir: 'packages/sdk/etc', name: 'sdk.api.md' };
 
-// `deps` listing reports through `listReportsAtRef`, every report it lists at HEAD produced.
+/**
+ * `deps` listing reports through `listReportsAtRef`, every report it lists at HEAD produced.
+ *
+ * @param {Omit<StubbedDeps, 'listReportsAtRef'>} deps
+ * @param {(ref: string) => Report[]} listReportsAtRef
+ * @returns {StubbedDeps}
+ */
 const withListing = (deps, listReportsAtRef) => ({
   ...deps,
   listReportsAtRef,
   producedReports: producedAsListed(listReportsAtRef),
 });
 
-// `published` and `base` are the reports at each side; null is a report absent there.
+/**
+ * `published` and `base` are the reports at each side; null is a report absent there.
+ *
+ * @param {{
+ *   published: string | null,
+ *   base: string | null,
+ *   head?: string,
+ *   lines?: string[],
+ * }} sides
+ */
 const gateDeps = ({ published, base, head = fence(KEPT), lines = [] }) =>
   withListing(
     {
@@ -261,6 +281,7 @@ const gateDeps = ({ published, base, head = fence(KEPT), lines = [] }) =>
 const inBothSides = () => ({ published: fence(KEPT, DROPPED), base: fence(KEPT, DROPPED) });
 
 test('a fix renaming a symbol no published version held passes', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({
     published: fence(KEPT),
@@ -291,6 +312,7 @@ test('a fix removing a published symbol is refused with the gate message', () =>
 });
 
 test('a fix with no report change passes while the base holds an unreleased break', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({ published: fence(KEPT, DROPPED), base: fence(KEPT), lines });
   assert.doesNotThrow(() => check('fix: bump a dependency', '', rootPackages, manifest, deps));
@@ -303,6 +325,7 @@ test('a fix with no report change passes while the base holds an unreleased brea
 });
 
 test('a first publish counts nothing', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = {
     ...gateDeps({
@@ -318,6 +341,7 @@ test('a first publish counts nothing', () => {
 });
 
 test('a report absent at the published tag counts nothing', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({ published: null, base: fence(KEPT, DROPPED), lines });
   assert.doesNotThrow(() => check('fix: drop a surface', '', rootPackages, manifest, deps));
@@ -325,6 +349,7 @@ test('a report absent at the published tag counts nothing', () => {
 });
 
 test('a report absent at the base counts nothing', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({ published: fence(KEPT, DROPPED), base: null, lines });
   assert.doesNotThrow(() => check('fix: add a report', '', rootPackages, manifest, deps));
@@ -332,7 +357,9 @@ test('a report absent at the base counts nothing', () => {
 });
 
 test('a refusal names the counted item alone, in the words of the own-change side', () => {
+  /** @param {string} text */
   const member = (text) => `export interface Shape {\n  ${text};\n}`;
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({
     // Shape's published member turned required on the base, then retyped here; onlyOwn was
@@ -360,6 +387,7 @@ test('a refusal names the counted item alone, in the words of the own-change sid
 });
 
 test('a fix removing an unreleased member passes beside a published member main broke', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = gateDeps({
     published: fence(KEPT, 'export interface Shape {\n  a: string;\n}'),
@@ -438,6 +466,7 @@ test('a Release-As to the next major carries a published symbol removed', () => 
 });
 
 test('the bump is judged from the manifest version to the projection', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = {
     ...gateDeps({ published: fence(KEPT), base: fence(KEPT), lines }),
@@ -464,11 +493,14 @@ test('a Release-As that does not raise the manifest version fails loudly', () =>
 });
 
 test('a non-releasing change with no breaking surface item passes after reading the reports', () => {
+  /** @type {string[]} */
   const reads = [];
+  /** @type {string[]} */
   const lines = [];
   const base = gateDeps({ published: fence(KEPT), base: fence(KEPT), lines });
   const deps = {
     ...base,
+    /** @type {StubbedDeps['readReportAtRef']} */
     readReportAtRef: (ref, dir, name) => {
       reads.push(ref);
       return base.readReportAtRef(ref, dir, name);
@@ -510,10 +542,11 @@ const GONE = { dir: 'packages/studio-sdk/etc', name: 'studio-sdk-gone.api.md' };
 const RENAMED_TO = { dir: GONE.dir, name: 'studio-sdk-next.api.md' };
 const GONE_FINDING = `${GONE.name}: report was removed`;
 
+/** @param {{ heldAt?: string[], head?: string | null, lines?: string[] }} [gone] */
 const goneDeps = ({ heldAt = ['v18.2.1', 'HEAD^1'], head = null, lines = [] } = {}) =>
   withListing(
     {
-      ...gateDeps({ lines }),
+      ...gateDeps({ ...inBothSides(), lines }),
       readReportAtRef: () => fence(KEPT, DROPPED),
       readReportAtWorktree: (_dir, name) => (name === GONE.name ? head : fence(KEPT, DROPPED)),
     },
@@ -540,6 +573,7 @@ test('a feat deleting a published report is refused', () => {
 });
 
 test('a breaking marker carries a published report deleted', () => {
+  /** @type {string[]} */
   const lines = [];
   assert.doesNotThrow(() =>
     check('feat!: drop an entry point', '', rootPackages, manifest, goneDeps({ lines })),
@@ -548,6 +582,7 @@ test('a breaking marker carries a published report deleted', () => {
 });
 
 test('deleting a report with no published version passes, logged as not counted', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = { ...goneDeps({ heldAt: ['HEAD^1'], lines }), publishedVersionsFor: () => [] };
   assert.doesNotThrow(() => check('fix: drop an entry point', '', rootPackages, manifest, deps));
@@ -557,6 +592,7 @@ test('deleting a report with no published version passes, logged as not counted'
 });
 
 test('deleting a report the published tag never held passes, logged as not counted', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = goneDeps({ heldAt: ['HEAD^1'], lines });
   assert.doesNotThrow(() => check('fix: drop an addition', '', rootPackages, manifest, deps));
@@ -566,6 +602,7 @@ test('deleting a report the published tag never held passes, logged as not count
 });
 
 test('a report the base already lost does not count against an unrelated fix', () => {
+  /** @type {string[]} */
   const lines = [];
   const deps = goneDeps({ heldAt: ['v18.2.1'], lines });
   assert.doesNotThrow(() => check('fix: bump a dependency', '', rootPackages, manifest, deps));
@@ -574,7 +611,13 @@ test('a report the base already lost does not count against an unrelated fix', (
   );
 });
 
-// A release holding `added` as well as what `base` lists at the head.
+/**
+ * A release holding `added` as well as what `base` lists at the head.
+ *
+ * @param {StubbedDeps} base
+ * @param {Omit<Report, 'ref'>} added
+ * @returns {(ref: string) => Report[]}
+ */
 const listingAdded = (base, added) => (ref) => [
   ...base.listReportsAtRef(ref),
   ...(ref === 'HEAD' ? [{ ...added, ref }] : []),

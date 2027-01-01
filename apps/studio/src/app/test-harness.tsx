@@ -17,7 +17,7 @@ import {
 import { cleanup, render, type RenderResult, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { type SetupServer, setupServer } from 'msw/node';
+import { setupServer } from 'msw/node';
 import { StrictMode } from 'react';
 import { afterAll, afterEach, beforeAll, onTestFinished } from 'vitest';
 
@@ -107,7 +107,7 @@ const defaultHandlers = [
 ];
 
 /** The msw server; tests register per-case handlers with `server.use(...)`. */
-export const server: SetupServer = setupServer(...defaultHandlers);
+export const server = setupServer(...defaultHandlers);
 
 /** Wire the msw lifecycle. Call once at the top level of a test file. */
 export function installServer(): void {

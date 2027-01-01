@@ -6,10 +6,7 @@
  */
 import type { MeProjection, PrincipalRef } from '@tai42/api-client';
 import {
-  Button,
   Dialog,
-  errorMessage,
-  ErrorState,
   isFullProjection,
   type OwedEnd,
   useApi,
@@ -21,15 +18,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { principalLabel } from './api-keys-gating';
-import {
-  conditionWarningStyle,
-  dialogActionsStyle,
-  fieldHintStyle,
-  fieldLabelStyle,
-  formStyle,
-  ownerLineStyle,
-} from './api-keys-styles';
+import { fieldHintStyle, fieldLabelStyle, ownerLineStyle } from './api-keys-styles';
 import { type CreateKeyBody, createKeyRequest } from './create-key-request';
+import { KeyForm } from './KeyForm';
 import { KeyFormFields } from './KeyFormFields';
 import { KeyOwnerPicker } from './KeyOwnerPicker';
 import { tokensPayloadKey } from './keys';
@@ -69,7 +60,7 @@ function KeyOwnerField({
             {PRINCIPAL_HINT}
           </p>
           <KeyOwnerPicker
-            selfPrincipal={projection.principal ?? null}
+            selfPrincipal={projection.principal}
             value={owner}
             describedBy={PRINCIPAL_HINT_ID}
             onChange={onOwnerChange}
@@ -123,8 +114,8 @@ export function CreateKeyDialog({
   // default (self-ownership), swapped by the admin picker to a service principal.
   const [owner, setOwner] = useState<PrincipalRef | null>(projection?.principal ?? null);
   const mutation = useMutation({
-    mutationFn: ({ body }: { readonly body: CreateKeyBody; readonly owner: PrincipalRef | null }) =>
-      api.createApiKey(body),
+    mutationFn: (sent: { readonly body: CreateKeyBody; readonly owner: PrincipalRef | null }) =>
+      api.createApiKey(sent.body),
     onSuccess: (apiKey, sent) => {
       void queryClient.invalidateQueries({ queryKey: tokensPayloadKey });
       onMinted(apiKey, sent.owner);
@@ -164,7 +155,17 @@ export function CreateKeyDialog({
         if (!next) onClose();
       }}
     >
-      <div style={formStyle}>
+      <KeyForm
+        refusal={formError}
+        saveError={mutation.error}
+        conditionTestFailed={conditionTestFailed}
+        submitLabel="Create"
+        pendingLabel="Creating"
+        pending={mutation.isPending}
+        cancelDisabled={mutation.isPending}
+        onSubmit={submit}
+        onCancel={onClose}
+      >
         <KeyOwnerField
           isAdmin={isAdmin}
           projection={projection}
@@ -190,33 +191,7 @@ export function CreateKeyDialog({
           onChange={setPolicyFields}
           onConditionTestFailedChange={setConditionTestFailed}
         />
-        {formError !== null ? (
-          <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-            {formError}
-          </p>
-        ) : null}
-        {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
-      </div>
-      {conditionTestFailed ? (
-        <p role="status" style={conditionWarningStyle}>
-          The condition failed its last test. You can still save — the server re-validates the
-          condition at enforcement.
-        </p>
-      ) : null}
-      <div style={dialogActionsStyle}>
-        <Button type="button" onClick={onClose} disabled={mutation.isPending}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={submit}
-          pending={mutation.isPending}
-          pendingLabel="Creating"
-        >
-          Create
-        </Button>
-      </div>
+      </KeyForm>
     </Dialog>
   );
 }

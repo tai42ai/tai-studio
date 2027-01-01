@@ -121,17 +121,8 @@ export const marketplaceSearchConnector = z.object({
 });
 export type MarketplaceSearchConnector = z.infer<typeof marketplaceSearchConnector>;
 
-/**
- * One listing-level search row (`GET /api/marketplace/search`). `ref` is the
- * "namespace/name" install target, so every row carries enough to link to its
- * plugin. `latest_version` is nullable defensively; the search relation only
- * emits listings with a published version. `kinds` summarizes that latest
- * version's UNGROUPED items; `groups` summarizes its logical groups (`[]` when
- * none). `connectors` names, per item of that version, grouped or not, the connector
- * it ships (`[]` when none ships one). All three keys are always present.
- */
-export const marketplaceSearchRow = z.object({
-  ref: z.string(),
+/** What the registry serves of a listing itself, in a search row and in the plugin's detail alike. */
+const listingFields = {
   namespace: z.string(),
   name: z.string(),
   display_name: z.string().nullable(),
@@ -145,8 +136,22 @@ export const marketplaceSearchRow = z.object({
   pricing: z.string(),
   // A display-only premium flag: a badge, never a payment surface.
   premium: z.boolean(),
-  latest_version: z.string().nullable(),
   downloads: z.number(),
+};
+
+/**
+ * One listing-level search row (`GET /api/marketplace/search`). `ref` is the
+ * "namespace/name" install target, so every row carries enough to link to its
+ * plugin. `latest_version` is nullable defensively; the search relation only
+ * emits listings with a published version. `kinds` summarizes that latest
+ * version's UNGROUPED items; `groups` summarizes its logical groups (`[]` when
+ * none). `connectors` names, per item of that version, grouped or not, the connector
+ * it ships (`[]` when none ships one). All three keys are always present.
+ */
+export const marketplaceSearchRow = z.object({
+  ref: z.string(),
+  ...listingFields,
+  latest_version: z.string().nullable(),
   updated_at: z.string(),
   kinds: z.array(marketplaceSearchKind),
   groups: z.array(marketplaceSearchGroup),
@@ -213,15 +218,9 @@ export type MarketplaceAdvisory = z.infer<typeof marketplaceAdvisory>;
  * carrying the contained items), and the known version history.
  */
 export const marketplacePluginDetail = z.object({
-  namespace: z.string(),
-  name: z.string(),
-  display_name: z.string().nullable(),
-  icon_url: z.string().nullable(),
-  // Null for a descriptor listing (`source` `spec`): it names no package.
-  package: z.string().nullable(),
+  ...listingFields,
   // The install-provenance vocabulary (`pypi` / `github` / `spec`).
   source: marketplaceSource,
-  description: z.string(),
   readme_md: z.string().nullable(),
   license: z.string().nullable(),
   homepage_url: z.string().nullable(),
@@ -229,13 +228,6 @@ export const marketplacePluginDetail = z.object({
   // The marketplace-stored docs-site URL: the store is the source, the UI a
   // link. Nullable + optional: absent on a listing with no published docs.
   docs_url: z.string().nullish(),
-  categories: z.array(z.string()),
-  tags: z.array(z.string()),
-  trust_tier: z.string(),
-  pricing: z.string(),
-  // A display-only premium flag: a badge, never a payment surface.
-  premium: z.boolean(),
-  downloads: z.number(),
   latest: marketplaceLatestVersion.nullable(),
   versions: z.array(marketplaceVersion),
 });

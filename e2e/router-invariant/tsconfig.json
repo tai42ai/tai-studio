@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "entry-state-persistence.spec.ts"]
+  "include": ["src", "*.ts"]
 }

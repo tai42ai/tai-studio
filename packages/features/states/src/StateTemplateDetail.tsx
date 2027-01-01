@@ -20,26 +20,15 @@ import type {
   TemplateJq,
 } from '@tai42/api-client';
 import {
-  AppLink,
-  ArrowLeftIcon,
   Badge,
-  Card,
   CodeBlock,
   EmptyState,
   errorMessage,
   ErrorState,
-  FeatureDisabled,
-  featureDisabledMessage,
-  isFeatureDisabled,
   JsonTree,
-  ScrollRegion,
-  Skeleton,
-  Table,
+  TableFrame,
   Tabs,
-  TBody,
   TD,
-  TH,
-  THead,
   TR,
   useApi,
   type WriteLineEnds,
@@ -49,13 +38,10 @@ import type { ReactNode } from 'react';
 
 import { stateTemplateDetailKey, stateTemplatesKey } from './keys';
 import { RecordHeader } from './RecordHeader';
+import { RecordPane } from './RecordPane';
 import { schemaTemplate } from './SchemaField';
 import { TemplatedSchema } from './TemplatedSchema';
-import {
-  isMissingStatesRecord,
-  useRegisterStatesRead,
-  useRegisterStatesRecordRead,
-} from './useRegisterStatesRead';
+import { useRegisterStatesRead, useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 /** The check a template declares, read from `declarations.check`; `null` when absent. */
 function checkBody(document: StateTemplateDocument): TemplatedText | null {
@@ -165,24 +151,14 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {regimes.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Write policies</h3>
-          <ScrollRegion label="Write policies">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Path</TH>
-                  <TH>Regime</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {regimes.map((rule, index) => (
-                  <TR key={`${regimePath(rule)}:${String(index)}`}>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
-                    <TD>{rule.regime}</TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </ScrollRegion>
+          <TableFrame label="Write policies" columns={['Path', 'Regime']}>
+            {regimes.map((rule, index) => (
+              <TR key={`${regimePath(rule)}:${String(index)}`}>
+                <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{regimePath(rule)}</TD>
+                <TD>{rule.regime}</TD>
+              </TR>
+            ))}
+          </TableFrame>
         </section>
       ) : null}
 
@@ -212,30 +188,19 @@ function TemplateTab({ document }: { readonly document: StateTemplateDocument })
       {parameterEntries.length > 0 ? (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
           <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Parameters</h3>
-          <ScrollRegion label="Parameters">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Name</TH>
-                  <TH>Schema</TH>
-                  <TH>Default</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {parameterEntries.map(([name, parameter]) => (
-                  <TR key={name}>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                      {JSON.stringify(parameter.schema)}
-                    </TD>
-                    <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                      {parameterDefault(parameter)}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </ScrollRegion>
+          <TableFrame label="Parameters" columns={['Name', 'Schema', 'Default']}>
+            {parameterEntries.map(([name, parameter]) => (
+              <TR key={name}>
+                <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
+                <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                  {JSON.stringify(parameter.schema)}
+                </TD>
+                <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                  {parameterDefault(parameter)}
+                </TD>
+              </TR>
+            ))}
+          </TableFrame>
         </section>
       ) : null}
 
@@ -257,40 +222,30 @@ function JqTab({ document }: { readonly document: StateTemplateDocument }): Reac
   }
 
   return (
-    <ScrollRegion label="Template jq">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Purpose</TH>
-            <TH>Description</TH>
-            <TH>Params / Writes</TH>
-            <TH>Jq</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {entries.map(([name, jq]) => (
-            <TR key={name}>
-              <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
-              <TD>
-                <Badge variant={jq.purpose === 'input' ? 'primary' : 'neutral'}>{jq.purpose}</Badge>
-              </TD>
-              <TD>{jq.description || '—'}</TD>
-              <TD>
-                {jq.purpose === 'input' ? (
-                  <Chips items={jq.params} />
-                ) : (
-                  <Chips items={jq.writes.map((path) => path.join('.'))} />
-                )}
-              </TD>
-              <TD>
-                <ShowJq label={`Show jq for ${name}`} jq={jq.jq} />
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Template jq"
+      columns={['Name', 'Purpose', 'Description', 'Params / Writes', 'Jq']}
+    >
+      {entries.map(([name, jq]) => (
+        <TR key={name}>
+          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{name}</TD>
+          <TD>
+            <Badge variant={jq.purpose === 'input' ? 'primary' : 'neutral'}>{jq.purpose}</Badge>
+          </TD>
+          <TD>{jq.description || '—'}</TD>
+          <TD>
+            {jq.purpose === 'input' ? (
+              <Chips items={jq.params} />
+            ) : (
+              <Chips items={jq.writes.map((path) => path.join('.'))} />
+            )}
+          </TD>
+          <TD>
+            <ShowJq label={`Show jq for ${name}`} jq={jq.jq} />
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -314,83 +269,47 @@ export function StateTemplateDetail({
     queryFn: ({ signal }) => api.listStateTemplates(signal),
   });
 
-  const notFound = isMissingStatesRecord(query.error);
   useRegisterStatesRecordRead(query);
   useRegisterStatesRead(catalogQuery);
 
-  if (query.isError && isFeatureDisabled(query.error)) {
-    return (
-      <Card>
-        <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />
-      </Card>
-    );
-  }
-  if (notFound) {
-    return (
-      <Card>
-        <EmptyState
-          title={`No template named '${name}'`}
-          description="It may have been deleted. Choose another template from the list."
-        />
-      </Card>
-    );
-  }
-  if (query.isPending) {
-    return (
-      <Card>
-        <Skeleton height={240} />
-      </Card>
-    );
-  }
-  if (query.isLoadingError) {
-    return (
-      <Card>
-        <ErrorState message="Couldn't load this template." onRetry={() => void query.refetch()} />
-      </Card>
-    );
-  }
-
-  const { document } = query.data;
-
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
-      data-testid="state-template-detail"
+    <RecordPane
+      noun="template"
+      name={name}
+      query={query}
+      failure="Couldn't load this template."
+      testId="state-template-detail"
     >
-      <div>
-        <AppLink
-          to="states"
-          search={{}}
-          className="tai-btn tai-btn-ghost"
-          aria-label="Back to states"
-        >
-          <ArrowLeftIcon />
-          Back to states
-        </AppLink>
-      </div>
+      {({ document }) => (
+        <>
+          <RecordHeader
+            kind="state template"
+            name={document.name}
+            description={document.description}
+            record={catalogQuery.data?.find((template) => template.name === name)}
+            writeEnds={writeEnds}
+          >
+            {catalogQuery.isLoadingError ? (
+              <ErrorState
+                message={errorMessage(catalogQuery.error)}
+                onRetry={() => void catalogQuery.refetch()}
+              />
+            ) : null}
+          </RecordHeader>
 
-      <RecordHeader
-        kind="state template"
-        name={document.name}
-        description={document.description}
-        record={catalogQuery.data?.find((template) => template.name === name)}
-        writeEnds={writeEnds}
-      >
-        {catalogQuery.isLoadingError ? (
-          <ErrorState
-            message={errorMessage(catalogQuery.error)}
-            onRetry={() => void catalogQuery.refetch()}
+          <Tabs
+            items={[
+              {
+                value: 'template',
+                label: 'Template',
+                content: <TemplateTab document={document} />,
+              },
+              { value: 'jq', label: 'Jq', content: <JqTab document={document} /> },
+            ]}
+            defaultValue="template"
           />
-        ) : null}
-      </RecordHeader>
-
-      <Tabs
-        items={[
-          { value: 'template', label: 'Template', content: <TemplateTab document={document} /> },
-          { value: 'jq', label: 'Jq', content: <JqTab document={document} /> },
-        ]}
-        defaultValue="template"
-      />
-    </div>
+        </>
+      )}
+    </RecordPane>
   );
 }

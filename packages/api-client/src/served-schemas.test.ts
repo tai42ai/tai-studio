@@ -27,11 +27,8 @@ const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as {
 const spec: unknown = JSON.parse(readFileSync(specPath, 'utf8'));
 
 /** The generated served-schemas module source for a bundle, against the vendored spec. */
-const servedSource = (fromBundle: unknown): string => {
-  const source = generate(fromBundle, spec).files['served-schemas.ts'];
-  if (source === undefined) throw new Error('the generator emitted no served-schemas.ts');
-  return source;
-};
+const servedSource = (fromBundle: unknown): string =>
+  generate(fromBundle, spec).files['served-schemas.ts'];
 
 describe('generated served-document schemas parse served payloads', () => {
   it('parses a HookSubject whose key_expr is a templated text', () => {

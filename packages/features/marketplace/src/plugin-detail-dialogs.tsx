@@ -9,11 +9,13 @@ import type {
 import {
   AppLink,
   ConfirmDialog,
+  ConfirmWriteDialog,
   deliveryOf,
   errorMessage,
   ErrorState,
   FeatureDisabled,
   featureDisabledMessage,
+  heldDialog,
   isFeatureDisabled,
   MountInstallDialog,
   PluginInstallDialog,
@@ -130,23 +132,20 @@ function UninstallPluginDialog({
     onError: onFailed,
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Uninstall plugin"
       confirmLabel="Uninstall"
       pendingLabel="Uninstalling"
       confirmDisabled={ends.lines === null}
       refreshNoun="the connections it ends"
       refreshReads={ends.reads}
-      isPending={uninstall.isPending}
-      failure={{ error: uninstall.error, scope: 'uninstall' }}
-      onConfirm={() => {
-        uninstall.mutate();
-      }}
+      write={uninstall}
+      scope="uninstall"
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>Uninstall {refValue}? The app will remove the package and reload.</p>
       <UninstallEndsLines ends={ends} />
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -175,21 +174,21 @@ export function PluginDetailDialogs({
   readonly version: string | null;
   readonly installedMounts?: Record<string, string>;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
+  const held = heldDialog(dialogs, lineEnds.failed);
+  if (held === null) return null;
+  const { dialog, key } = held;
   const onClose = (): void => {
-    if (dialogs.close(dialog)) actions.resetFailure();
+    if (held.onClose()) actions.resetFailure();
   };
-  const refusedAfterClose = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   const onFailed = (error: unknown): void => {
     actions.onFailed(error);
-    refusedAfterClose({ error, scope: dialog.kind, about: `${dialog.kind} ${refValue}` });
+    held.onFailed({ error, scope: dialog.kind, about: `${dialog.kind} ${refValue}` });
   };
   /** The end of a landed action: its own dialog closed, its receipt recorded. */
   const ended =
     <R,>(record: (receipt: R) => void) =>
     (receipt: R): void => {
-      dialogs.close(dialog);
+      held.onClose();
       record(receipt);
     };
   if (dialog.kind === 'uninstall') {

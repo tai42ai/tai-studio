@@ -1,0 +1,12 @@
+{
+  // The root's own JavaScript: the scripts here and the ESLint configuration. The shared Vitest
+  // configuration is read by the program of every package that imports it.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "types": ["node"]
+  },
+  "include": ["*.mjs", "../*.js"]
+}

@@ -15,6 +15,7 @@ import {
   FailedRefreshBoundary,
   FeatureDisabled,
   featureDisabledMessage,
+  heldDialog,
   isFeatureDisabled,
   PageHeader,
   publicationKindLabel,
@@ -22,7 +23,7 @@ import {
   publishingQuery,
   type RouteSearch,
   type RouteToken,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useApi,
   useOpenDialog,
@@ -91,13 +92,7 @@ function Badges({
 function Unread({ reads }: { readonly reads: PublicationReads }): ReactNode {
   const failed = [reads.publication, reads.publishing].filter((read) => read.isLoadingError);
   if (failed[0] === undefined) {
-    return (
-      <Stack>
-        <Skeleton height={120} />
-        <Skeleton height={120} />
-        <Skeleton height={120} />
-      </Stack>
-    );
+    return <SkeletonRows height={120} gap={4} />;
   }
   return (
     <ErrorState
@@ -129,7 +124,7 @@ export function PublicationPage<T extends RouteToken>({
   const { publication, publishing } = reads;
   const off = offRefusalOf(reads);
   const dialogs = useOpenDialog<PublicationAct>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const opened =
     moves.leaving === 'delete' || publication.data === undefined || publishing.data === undefined
       ? null
@@ -172,16 +167,14 @@ export function PublicationPage<T extends RouteToken>({
           <FeatureDisabled feature="Publishing" message={featureDisabledMessage(off)} />
         )}
       </Stack>
-      {dialog === null ? null : (
+      {held === null ? null : (
         <PublicationActDialog
-          key={dialogs.key}
-          dialog={dialog}
+          key={held.key}
+          dialog={held.dialog}
           onRenamed={moves.renamed}
           onDeleted={moves.deleted}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       )}
     </DirtyGuardBoundary>

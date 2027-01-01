@@ -40,31 +40,7 @@ import './components/fonts.css';
 import './components/components.css';
 
 // -- Plugin API --------------------------------------------------------------
-export type {
-  ChannelConversationRoute,
-  HolderLinkContribution,
-  HolderLinkTarget,
-  NavEntryContribution,
-  NavEntrySection,
-  PageContribution,
-  PluginContext,
-  PluginContributions,
-  PluginEntry,
-  PluginPageParamsSchema,
-  PluginPageProps,
-  RegisteredHolderLink,
-  RegisteredNavEntry,
-  RegisteredPage,
-  RegisteredRoutePanel,
-  RegisteredSettingsTab,
-  RequiredCapabilities,
-  RoutePanelContribution,
-  RoutePanelProps,
-  SettingsTabContribution,
-  SettingsTabProps,
-  ToolPanelContribution,
-  ToolPanelProps,
-} from './plugin/types';
+export type * from './plugin/types';
 export type { VersionGateResult } from './plugin/version';
 export { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './plugin/version';
 
@@ -108,13 +84,15 @@ export { useEveryoneRefusal } from './hooks/useEveryoneRefusal';
 export type { FocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFocusAfterRemove } from './hooks/useFocusAfterRemove';
 export { useFollowCopy } from './hooks/useFollowCopy';
+export { isForbiddenRead, unlessForbidden, useForbiddenRead } from './hooks/useForbiddenRead';
 export { useGone } from './hooks/useGone';
 export { useLandedOn } from './hooks/useLandedOn';
+export { useLatest } from './hooks/useLatest';
 export { useLeaveWhereStillOn } from './hooks/useLeaveWhereStillOn';
 export type { LiveRegion } from './hooks/useLiveRegion';
 export { useLiveRegion } from './hooks/useLiveRegion';
-export type { ActEnd, ActFailure } from './hooks/useOpenDialog';
-export { useOpenDialog } from './hooks/useOpenDialog';
+export type { ActEnd, ActFailure, HeldDialog, OpenDialog } from './hooks/useOpenDialog';
+export { heldDialog, useOpenDialog } from './hooks/useOpenDialog';
 export type { OwedEnd } from './hooks/useOwedCompletion';
 export { useOwedCompletion } from './hooks/useOwedCompletion';
 export { usePrincipalsRead } from './hooks/usePrincipalsRead';
@@ -165,9 +143,11 @@ export {
 export { formatInstant } from './format-instant';
 export { formatRelativeTime } from './format-relative-time';
 export { isInputMethodKey } from './input-method';
+export { parseJsonObjectText } from './json-object-text';
 export { jsonPointerPath } from './json-pointer';
 export type { PlacedRefusal } from './refusal-placement';
 export { placeRefusal, refusalUnder } from './refusal-placement';
+export { toggledMember } from './toggled-member';
 
 // -- Disabled-feature idiom (one helper + component, every consumer) ----------
 export type { FeatureDisabledProps } from './feature-disabled';
@@ -342,6 +322,9 @@ export type {
   BindingTemplatedJqFieldProps,
   BindingTemplateJqOption,
   BindingTemplateOption,
+  DoorContractFields,
+  DoorQueries,
+  DoorReadResult,
   FieldRoot,
   FieldSource,
   InheritedBindingReads,
@@ -362,6 +345,7 @@ export type {
   StateAttachmentsQueryLike,
   StateAttachRowProps,
   StateBindingBase,
+  StateBindingDoorData,
   StateBindingEditorBaseProps,
   StateBindingEditorData,
   StateBindingEditorProps,
@@ -370,9 +354,11 @@ export type {
   StateBindingReads,
   StateBindingRefreshReads,
   StateBindingSectionProps,
+  StateBindingTarget,
   StoragePresenceQueryLike,
   SubjectScopeFieldsProps,
   TemplateCallNaming,
+  TemplatedJqFieldProps,
   TemplatedTextCatalog,
   TemplatedTextReads,
   TemplateJqSuggestion,
@@ -399,6 +385,7 @@ export {
   InjectionList,
   invalidateBoundStateAttachments,
   jqKey,
+  PARKED_VARIABLE,
   parseAdapter,
   parseFieldPath,
   parseTemplateCall,
@@ -413,10 +400,13 @@ export {
   StateBindingSection,
   statesCatalogFromList,
   SubjectScopeFields,
+  TemplatedJqField,
   templatedTextCatalog,
   templatedTextReads,
   templatesCatalogFromList,
   UpdateList,
+  useInheritedStateBindingData,
+  useStateBindingData,
 } from './state-binding';
 
 // -- MCP context widgets (elicitation / output) ------------------------------

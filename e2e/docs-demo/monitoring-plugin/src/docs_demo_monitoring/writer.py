@@ -22,7 +22,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, override
 
 import meteorjson
 from tai42_contract.monitoring import (
@@ -30,6 +30,7 @@ from tai42_contract.monitoring import (
     MonitoringExportHealth,
     MonitoringLevel,
     MonitoringObservation,
+    MonitoringWriter,
     RecordId,
     Span,
     SpanKind,
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 # was ended from another context, but never counts as current.
 _SPAN_STACK: ContextVar[tuple[DemoSpan | _ContextSpan, ...]] = ContextVar("docs_demo_span_stack", default=())
 _DISABLED: ContextVar[bool] = ContextVar("docs_demo_disabled", default=False)
+
 
 def _now() -> datetime:
     return datetime.now(UTC)
@@ -106,6 +108,7 @@ class DemoSpan:
     """A handle to a recorded observation. Every method is fail-safe."""
 
     def __init__(self, store: TraceStore, trace_id: str, observation: MonitoringObservation) -> None:
+        """Hold ``observation``, which ``store`` keeps in the trace ``trace_id``."""
         self._store = store
         self.trace_id = trace_id
         self._obs = observation
@@ -114,13 +117,16 @@ class DemoSpan:
 
     @property
     def id(self) -> str:
+        """The observation's id."""
         return self._obs.id
 
     @property
     def observation(self) -> MonitoringObservation:
+        """The recorded observation itself."""
         return self._obs
 
     def activate(self) -> None:
+        """Make this the current span of the calling context until it ends."""
         self._token = _SPAN_STACK.set((*_SPAN_STACK.get(), self))
 
     def update(
@@ -133,6 +139,7 @@ class DemoSpan:
         level: MonitoringLevel | None = None,
         status_message: str | None = None,
     ) -> None:
+        """Amend the observation with what is given; metadata merges key-wise into what it holds."""
         try:
             if output is not None:
                 self._obs.output = _recorded(output)
@@ -154,6 +161,7 @@ class DemoSpan:
             logger.exception("DemoSpan.update failed")
 
     def set_trace_metadata(self, *, name: str | None = None, tags: list[str] | None = None) -> None:
+        """Set the enclosing trace's tags, and its name in the trace metadata."""
         try:
             trace = self._store.get(self.trace_id)
             if trace is None:
@@ -166,6 +174,7 @@ class DemoSpan:
             logger.exception("DemoSpan.set_trace_metadata failed")
 
     def end(self, *, end_time: datetime | None = None) -> None:
+        """End the span at ``end_time``, else now; an ended span stays as it is."""
         if self.ended:
             return
         self.ended = True
@@ -178,15 +187,17 @@ class DemoSpan:
                 _SPAN_STACK.reset(token)
 
 
-class DemoWriter:
+class DemoWriter(MonitoringWriter):
     """Write half of the docs-demo backend: records real spans into the store."""
 
     def __init__(self, store: TraceStore) -> None:
+        """Record into ``store``."""
         self._store = store
         self._listener: Callable[[MonitoringExportHealth], None] | None = None
 
     # --- emit (fail-safe) --------------------------------------------------
 
+    @override
     def open_span(
         self,
         *,
@@ -200,6 +211,7 @@ class DemoWriter:
         start_time: datetime | None = None,
         activate: bool = False,
     ) -> Span:
+        """Record a span opened at ``start_time``, else now, and return its handle; an inert one while disabled."""
         if _DISABLED.get():
             return _InertSpan()
         try:
@@ -232,6 +244,7 @@ class DemoWriter:
             return _InertSpan()
         return span
 
+    @override
     @contextmanager
     def start_span(
         self,
@@ -244,6 +257,7 @@ class DemoWriter:
         model_parameters: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> Iterator[Span]:
+        """Open a span that is current for the block and ends with it."""
         span = self.open_span(
             name=name,
             kind=kind,
@@ -259,6 +273,7 @@ class DemoWriter:
         finally:
             span.end()
 
+    @override
     @contextmanager
     def use_span(self, span: Span) -> Iterator[None]:
         """Make ``span`` current for the block without ending it (fail-safe).
@@ -278,6 +293,7 @@ class DemoWriter:
         finally:
             _SPAN_STACK.reset(token)
 
+    @override
     @contextmanager
     def use_trace_context(self, trace_context: TraceContext) -> Iterator[None]:
         """Make the span ``trace_context`` names current for the block (fail-safe).
@@ -301,6 +317,7 @@ class DemoWriter:
         finally:
             _SPAN_STACK.reset(token)
 
+    @override
     def record_span(
         self,
         *,
@@ -317,8 +334,11 @@ class DemoWriter:
         usage: TokenUsage | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
-        # The explicit-time path has no ambient context to fall back to — a
-        # missing trace_id is a caller bug and RAISES (per the contract).
+        """Record a span that already ran from ``start`` to ``end``.
+
+        This path has no ambient context to fall back to, so a context with no
+        ``trace_id`` is a caller bug and raises ``ValueError``.
+        """
         if not trace_context.trace_id:
             raise ValueError("record_span requires trace_context.trace_id")
         span = self.open_span(
@@ -333,6 +353,7 @@ class DemoWriter:
         span.update(output=output, usage=usage, level=level, status_message=status_message)
         span.end(end_time=end)
 
+    @override
     def create_event(
         self,
         *,
@@ -344,6 +365,7 @@ class DemoWriter:
         status_message: str | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> RecordId | None:
+        """Record an event, a span of no duration; its record id, or ``None`` when nothing was recorded."""
         span = self.open_span(
             name=name, kind=SpanKind.EVENT, trace_context=trace_context, input_=input_, metadata=metadata
         )
@@ -353,6 +375,7 @@ class DemoWriter:
         span.end(end_time=span.observation.start)
         return RecordId(trace_id=span.trace_id, span_id=span.id)
 
+    @override
     def update_current_span(
         self,
         *,
@@ -362,6 +385,7 @@ class DemoWriter:
         input_: Any = None,
         output: Any = None,
     ) -> None:
+        """Amend the current span, when it is one this writer opened."""
         if _DISABLED.get():
             return
         span = _current()
@@ -374,6 +398,7 @@ class DemoWriter:
             logger.exception("DemoWriter.update_current_span failed")
         span.update(output=output, metadata=metadata, level=level, status_message=status_message)
 
+    @override
     @contextmanager
     def trace_attributes(
         self,
@@ -384,10 +409,11 @@ class DemoWriter:
         user_id: str | None = None,
         session_id: str | None = None,
     ) -> Iterator[None]:
-        # Honor disable(): emission is suppressed within the block, so trace
-        # attributes are not written either (matching the other emit methods).
-        # user_id/session_id fold into the trace metadata (MonitoringTrace has no
-        # dedicated fields for them) so run attribution is not silently dropped.
+        """Set the current trace's attributes, which stay after the block; none is written while disabled.
+
+        ``user_id`` and ``session_id`` go into the trace metadata, since ``MonitoringTrace`` has no
+        field for them.
+        """
         if not _DISABLED.get():
             try:
                 span = _current()
@@ -410,29 +436,39 @@ class DemoWriter:
 
     # --- queries (never raise) --------------------------------------------
 
+    @override
     def current_trace_id(self) -> str | None:
+        """The current span's trace id, or ``None`` outside a span."""
         span = _current()
         return span.trace_id if span is not None else None
 
+    @override
     def current_span_id(self) -> str | None:
+        """The current span's id, or ``None`` outside a span."""
         span = _current()
         return span.id if span is not None else None
 
+    @override
     def is_recording(self) -> bool:
-        # It records into its store.
+        """Always true: it records into its store."""
         return True
 
+    @override
     def export_health(self) -> MonitoringExportHealth:
-        # An in-memory store has nothing to deliver, so nothing can fail.
+        """Zero health: an in-memory store has nothing to deliver, so nothing can fail."""
         return MonitoringExportHealth()
 
+    @override
     def set_health_listener(self, listener: Callable[[MonitoringExportHealth], None] | None) -> None:
+        """Have ``listener`` called with the health at each flush and shutdown; ``None`` removes it."""
         self._listener = listener
 
     # --- suppression ------------------------------------------------------
 
+    @override
     @contextmanager
     def disable(self) -> Iterator[None]:
+        """Suppress every emission in the block."""
         token = _DISABLED.set(True)
         try:
             yield
@@ -441,12 +477,14 @@ class DemoWriter:
 
     # --- lifecycle ---------------------------------------------------------
 
+    @override
     def flush(self) -> None:
-        # In-memory store: nothing is buffered.
+        """Report the health; an in-memory store buffers nothing."""
         self._notify()
 
+    @override
     def shutdown(self) -> None:
-        # No background client to evict.
+        """Report the health; there is no background client to evict."""
         self._notify()
 
     def _notify(self) -> None:

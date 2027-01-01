@@ -15,7 +15,7 @@
  * route). Absent, the field is paste-only.
  */
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Field } from '../components/field';
 import { focusAsFallback } from '../components/focus-return';
@@ -116,9 +116,11 @@ export function SecretRefField({
   // `value` object each render never collapses an open reveal.
   const valueSignature =
     value === undefined ? '' : value.source === 'key' ? `key:${value.key}` : value.source;
-  useEffect(() => {
+  const [revealableSignature, setRevealableSignature] = useState(valueSignature);
+  if (revealableSignature !== valueSignature) {
+    setRevealableSignature(valueSignature);
     setRevealed(false);
-  }, [valueSignature]);
+  }
 
   const root = useRef<HTMLDivElement>(null);
   const effectiveMode = canPick ? mode : 'paste';

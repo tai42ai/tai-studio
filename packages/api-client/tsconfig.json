@@ -6,7 +6,16 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
     "types": ["node"]
   },
-  "include": ["src"]
+  // By file: a folder pattern takes a script's `.d.mts` in place of the script.
+  "files": [
+    "fixtures/contract.mjs",
+    "scripts/gen-schemas.mjs",
+    "scripts/gen-schemas.test.mjs",
+    "scripts/schema-refresh.mjs"
+  ],
+  "include": ["src", "*.config.ts"]
 }

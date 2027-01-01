@@ -9,20 +9,12 @@
  * disables Delete while it is non-empty; a 409 naming holders shows them in the same
  * list.
  */
-import {
-  Button,
-  Dialog,
-  errorMessage,
-  ErrorState,
-  HolderPreview,
-  previewHolders,
-  useApi,
-  type WriteLineEnds,
-} from '@tai42/studio-sdk';
+import { DeleteDialog, previewHolders, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { refusalHeadline, usePresetHolders } from './usePresetHolders';
+import { PresetHoldersNotice } from './PresetHoldersNotice';
+import { usePresetHolders } from './usePresetHolders';
 import { usePresetNameLeft } from './usePresetNameLeft';
 
 export function DeletePresetDialog({
@@ -66,51 +58,28 @@ export function DeletePresetDialog({
   const hasHolders = previewHolders(holderState).length > 0;
 
   return (
-    <Dialog
+    <DeleteDialog
       title={`Delete preset — ${name}`}
       refreshReads={[preview.read]}
       description={consequence}
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose();
+      onClose={onClose}
+      onDelete={() => {
+        remove.mutate();
       }}
+      disabled={hasHolders}
+      pending={remove.isPending}
+      pendingLabel="Deleting preset"
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-        <p style={{ margin: 0 }}>
-          Delete the preset <strong>{name}</strong>?
-        </p>
-        <HolderPreview
-          state={holderState}
-          lead="Still used by — remove these first:"
-          label={`Holders of ${name}`}
-          onNavigate={onClose}
-        />
-        {remove.isError ? (
-          <ErrorState
-            message={refusalHeadline(
-              api.holdersFromError(remove.error),
-              errorMessage(remove.error),
-            )}
-          />
-        ) : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-          <Button type="button" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="danger"
-            onClick={() => {
-              remove.mutate();
-            }}
-            disabled={hasHolders}
-            pending={remove.isPending}
-            pendingLabel="Deleting preset"
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      <p style={{ margin: 0 }}>
+        Delete the preset <strong>{name}</strong>?
+      </p>
+      <PresetHoldersNotice
+        name={name}
+        lead="Still used by — remove these first:"
+        state={holderState}
+        refusal={remove.error}
+        onNavigate={onClose}
+      />
+    </DeleteDialog>
   );
 }

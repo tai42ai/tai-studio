@@ -13,11 +13,12 @@
  * startup and rejects loudly on any mismatch, so these hashes must be real.
  */
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { build } from 'vite';
+import { fileURLToPath } from 'node:url';
+
 import react from '@vitejs/plugin-react';
+import { build } from 'vite';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const e2eRoot = resolve(scriptDir, '..');
@@ -43,23 +44,24 @@ const EXTERNAL = [
  * truth, so a version bump there is reflected here without a manual edit. */
 function readApiVersion() {
   const source = readFileSync(sdkVersionFile, 'utf8');
-  const match = /export const STUDIO_PLUGIN_API_VERSION\s*=\s*(\d+)\s*;/.exec(source);
-  if (match === null) {
+  const version = /export const STUDIO_PLUGIN_API_VERSION\s*=\s*(\d+)\s*;/.exec(source)?.[1];
+  if (version === undefined) {
     throw new Error(`could not read STUDIO_PLUGIN_API_VERSION from ${sdkVersionFile}`);
   }
-  return Number.parseInt(match[1], 10);
+  return Number.parseInt(version, 10);
 }
 
 /** Read the plugin's own version from its pyproject so the two never diverge. */
 function readPluginVersion() {
   const source = readFileSync(resolve(pluginRoot, 'pyproject.toml'), 'utf8');
-  const match = /^version\s*=\s*"([^"]+)"/m.exec(source);
-  if (match === null) {
+  const version = /^version\s*=\s*"([^"]+)"/m.exec(source)?.[1];
+  if (version === undefined) {
     throw new Error('could not read version from reference-plugin/pyproject.toml');
   }
-  return match[1];
+  return version;
 }
 
+/** @param {Buffer} bytes */
 function sha384(bytes) {
   return 'sha384-' + createHash('sha384').update(bytes).digest('base64');
 }
@@ -108,6 +110,7 @@ async function main() {
   }
   const entry = emitted[0];
 
+  /** @type {Record<string, string>} */
   const integrity = {};
   for (const name of readdirSync(outDir)) {
     if (name === 'studio-manifest.json') continue;

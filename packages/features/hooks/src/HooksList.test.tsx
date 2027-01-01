@@ -167,6 +167,7 @@ describe('HooksList — low-emphasis row destructive controls', () => {
       listHooks: vi.fn().mockResolvedValue({
         items: [hook({ name: 'notify-event', topic: 'events.created' })],
         total: 1,
+        trigger_auth: {},
         topic_verifiers: {
           'events.created': { verifier: 'hmac-sha256', config: {} },
         },

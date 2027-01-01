@@ -1,6 +1,12 @@
 /** The act that opens a session: its button, for a caller who may open one, and its dialog. */
 import { apiRoutes } from '@tai42/api-client';
-import { Button, type HandedTabProps, type RouteSearch, useCanWrite } from '@tai42/studio-sdk';
+import {
+  Button,
+  type HandedTabProps,
+  heldDialog,
+  type RouteSearch,
+  useCanWrite,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { OpenSessionDialog } from './OpenSessionDialog';
@@ -13,7 +19,7 @@ export function useOpenSession(
 ): { readonly button: ReactNode; readonly dialog: ReactNode } {
   const canOpen = useCanWrite(apiRoutes.post_api_sessions.path);
   const opening = useOpenSessionDialog(asked, ends);
-  const { dialog } = opening;
+  const held = heldDialog(opening, ends.failed);
   return {
     button: canOpen ? (
       <Button type="button" variant="primary" onClick={opening.openDialog}>
@@ -21,14 +27,12 @@ export function useOpenSession(
       </Button>
     ) : null,
     dialog:
-      dialog === null ? null : (
+      held === null ? null : (
         <OpenSessionDialog
-          key={opening.key}
+          key={held.key}
           search={search}
-          onClose={() => {
-            opening.close(dialog);
-          }}
-          onFailed={opening.failureOfDialogAct(dialog, ends.failed)}
+          onClose={held.onClose}
+          onFailed={held.onFailed}
         />
       ),
   };

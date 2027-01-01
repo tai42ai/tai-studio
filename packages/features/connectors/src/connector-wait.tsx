@@ -166,7 +166,7 @@ export function ConnectorWait({
   readonly onClose: () => void;
 }): ReactNode {
   const api = useApi();
-  const [handedOn, setHandedOn] = useState(false);
+  const handedOn = useRef(false);
   const { query, found, settle } = useSettle(
     {
       queryKey: connectorsKey,
@@ -177,11 +177,10 @@ export function ConnectorWait({
   );
   const connector = query.data?.connectors.find((candidate) => candidate.id === connectorId);
   useEffect(() => {
-    if (connector !== undefined && !handedOn) {
-      setHandedOn(true);
-      onReady(connector);
-    }
-  }, [connector, handedOn, onReady]);
+    if (connector === undefined || handedOn.current) return;
+    handedOn.current = true;
+    onReady(connector);
+  }, [connector, onReady]);
 
   if (found) return null;
   return (

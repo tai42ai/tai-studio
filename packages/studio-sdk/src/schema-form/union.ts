@@ -52,7 +52,9 @@ function entrySchema(node: JsonSchema, index: number): JsonSchema | undefined {
 function fieldSchema(node: JsonSchema, name: string): JsonSchema | undefined {
   const declared = ownValue(node.properties, name);
   if (declared !== undefined || node.patternProperties !== undefined) return declared;
-  return (node.additionalProperties ?? undefined) as JsonSchema | undefined;
+  // Read as `unknown`: the schema is parsed JSON, where a written `null` says nothing of the field.
+  const additional: unknown = node.additionalProperties;
+  return (additional ?? undefined) as JsonSchema | undefined;
 }
 
 /** What was found of a value and a schema, by the value: kinds alike ask it again. */

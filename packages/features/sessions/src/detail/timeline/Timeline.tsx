@@ -6,7 +6,7 @@ import {
   ArrowDownIcon,
   Button,
   ScrollRegion,
-  Skeleton,
+  SkeletonRows,
   useFocusReturnOnLeave,
 } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, useRef } from 'react';
@@ -53,10 +53,8 @@ export interface TimelineProps extends RowGroupsProps {
 
 function LoadingRows(): ReactNode {
   return (
-    <div className="tai-stack tai-stack-3" style={loadingStyle}>
-      <Skeleton height={48} />
-      <Skeleton height={48} />
-      <Skeleton height={48} />
+    <div style={loadingStyle}>
+      <SkeletonRows height={48} gap={3} />
     </div>
   );
 }

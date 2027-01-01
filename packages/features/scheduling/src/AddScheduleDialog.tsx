@@ -207,9 +207,7 @@ export function AddScheduleDialog({
           />
         </FormReadyScope>
 
-        {refusal !== null && refusal.member === null ? (
-          <ErrorState message={refusal.message} />
-        ) : null}
+        {refusal?.member === null ? <ErrorState message={refusal.message} /> : null}
 
         <CreateActions
           held={!readiness.ready}

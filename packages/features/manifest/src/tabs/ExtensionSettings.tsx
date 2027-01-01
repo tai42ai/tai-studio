@@ -1,30 +1,25 @@
 /**
- * The extension settings the preserved manifest declares (`GET /api/manifest`, the
- * query `ManifestTab` reads, so one fetch serves both): the extension modules, the
+ * The extension settings the preserved manifest declares: the extension modules, the
  * backend module, and one table row per (entry, tool) of the `tools`, `mcp` and
  * `api_tools` extension maps, each combo rendered by `ExtensionCombo`.
  */
 import type { ManifestExtensionSettings, PresetExtensionElement } from '@tai42/api-client';
 import {
   EmptyState,
-  errorMessage,
-  ErrorState,
   ScrollRegion,
-  Skeleton,
+  SkeletonRows,
   Table,
   TBody,
   TD,
   TH,
   THead,
   TR,
-  useApi,
-  useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import { manifestKey } from '../keys';
+import { ReadFailure } from '../ReadFailure';
 import { ExtensionCombo } from './ExtensionCombo';
+import { useManifest } from './use-manifest';
 
 /** One row of the maps table: where the map sits, the tool it maps, and its combos. */
 interface MapRow {
@@ -137,24 +132,9 @@ function SettingsBody({ settings }: { readonly settings: ManifestExtensionSettin
 }
 
 function ExtensionSettingsBody(): ReactNode {
-  const api = useApi();
-  const query = useQuery({
-    queryKey: manifestKey,
-    queryFn: ({ signal }) => api.getManifest(signal),
-  });
-  useRegisterRefreshableRead(query);
-  if (query.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2">
-        <Skeleton height={16} />
-        <Skeleton height={16} />
-        <Skeleton height={16} />
-      </div>
-    );
-  }
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  const query = useManifest();
+  if (query.isPending) return <SkeletonRows height={16} />;
+  if (query.isLoadingError) return <ReadFailure query={query} />;
   return <SettingsBody settings={query.data.extension_settings} />;
 }
 

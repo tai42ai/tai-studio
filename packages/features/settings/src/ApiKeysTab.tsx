@@ -23,6 +23,8 @@ import {
   Button,
   errorMessage,
   ErrorState,
+  type HeldDialog,
+  heldDialog,
   type OwedEnd,
   Spinner,
   useApi,
@@ -125,7 +127,7 @@ interface MintedKey {
 
 /** The create, edit, revoke or policy-history dialog the tab holds open. */
 function OpenKeyDialog({
-  dialogs,
+  held: { dialog, onFailed, onClose },
   canMint,
   dialogScopeIds,
   fullAccessAvailable,
@@ -133,10 +135,9 @@ function OpenKeyDialog({
   scopeIds,
   publicId,
   readOnly,
-  lineEnds,
   onOwed,
 }: {
-  readonly dialogs: ReturnType<typeof useOpenDialog<KeyDialog>>;
+  readonly held: HeldDialog<KeyDialog>;
   readonly canMint: boolean;
   readonly dialogScopeIds: readonly string[];
   readonly fullAccessAvailable: boolean;
@@ -144,59 +145,54 @@ function OpenKeyDialog({
   readonly scopeIds: readonly string[];
   readonly publicId: string;
   readonly readOnly: boolean;
-  readonly lineEnds: WriteLineEnds;
   /** Told the server's text of a principal created whose create did not finish. */
   readonly onOwed: OwedEnd;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'create':
       return canMint ? (
         <CreateKeyDialog
-          key={key}
           scopeIds={dialogScopeIds}
           fullAccessAvailable={fullAccessAvailable}
           onMinted={(apiKey, principal) => {
             onMinted({ apiKey, principal });
-            close();
+            onClose();
           }}
           onOwed={onOwed}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       ) : null;
     case 'edit':
       return (
         <EditKeyDialog
-          key={key}
           payload={dialog.payload}
           scopeIds={scopeIds}
           publicId={publicId}
           fullAccessAvailable={fullAccessAvailable}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'revoke':
-      return (
-        <RevokeKeyDialog key={key} userId={dialog.userId} onFailed={onFailed} onClose={close} />
-      );
+      return <RevokeKeyDialog userId={dialog.userId} onFailed={onFailed} onClose={onClose} />;
     case 'policy':
       return (
         <PolicyVersionsDialog
-          key={key}
           userId={dialog.userId}
           readOnly={readOnly}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
   }
+}
+
+/** The error of the first of `reads` that failed before it was ever read. */
+function firstLoadingError(
+  reads: readonly { readonly isLoadingError: boolean; readonly error: unknown }[],
+): unknown {
+  return reads.find(({ isLoadingError }) => isLoadingError)?.error;
 }
 
 export interface ApiKeysTabProps {
@@ -232,6 +228,7 @@ export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): Rea
   });
 
   const dialogs = useOpenDialog<KeyDialog>();
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (dialog: KeyDialog): void => {
     lineEnds.opened();
     dialogs.open(dialog);
@@ -249,14 +246,9 @@ export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): Rea
     scopesQuery.isLoadingError ||
     (canWriteKeys && capabilitiesQuery.isLoadingError)
   ) {
-    const error = keysQuery.isLoadingError
-      ? keysQuery.error
-      : scopesQuery.isLoadingError
-        ? scopesQuery.error
-        : capabilitiesQuery.error;
     return (
       <ErrorState
-        message={errorMessage(error)}
+        message={errorMessage(firstLoadingError([keysQuery, scopesQuery, capabilitiesQuery]))}
         onRetry={() => {
           void keysQuery.refetch();
           void scopesQuery.refetch();
@@ -317,18 +309,20 @@ export function ApiKeysTab({ publicId, lineEnds, onOwed }: ApiKeysTabProps): Rea
         />
       ) : null}
 
-      <OpenKeyDialog
-        dialogs={dialogs}
-        canMint={canMint}
-        dialogScopeIds={dialogScopeIds}
-        fullAccessAvailable={canGrantFullAccess(capabilityState)}
-        onMinted={setMinted}
-        scopeIds={scopeIds}
-        publicId={publicId}
-        readOnly={!canWriteKeys}
-        lineEnds={lineEnds}
-        onOwed={onOwed}
-      />
+      {held === null ? null : (
+        <OpenKeyDialog
+          key={held.key}
+          held={held}
+          canMint={canMint}
+          dialogScopeIds={dialogScopeIds}
+          fullAccessAvailable={canGrantFullAccess(capabilityState)}
+          onMinted={setMinted}
+          scopeIds={scopeIds}
+          publicId={publicId}
+          readOnly={!canWriteKeys}
+          onOwed={onOwed}
+        />
+      )}
       {minted !== null ? (
         <MintedKeyDialog
           apiKey={minted.apiKey}

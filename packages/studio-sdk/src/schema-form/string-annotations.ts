@@ -161,7 +161,7 @@ function parseCaveatList(value: unknown): readonly string[] | undefined | null {
  * byte-identical to the unannotated rendering.
  */
 export function expressionAnnotation(schema: JsonSchema): ExpressionAnnotation | undefined {
-  const raw: unknown = schema[EXPRESSION_KEYWORD];
+  const raw = schema[EXPRESSION_KEYWORD];
   if (!isRecord(raw)) return undefined;
   // The language gate doubles as the forward-compatibility valve: a future
   // language this client does not understand degrades to the unannotated field.

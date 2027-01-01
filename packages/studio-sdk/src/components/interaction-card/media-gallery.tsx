@@ -23,6 +23,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 import { Badge } from '../badge';
 import { ExternalLinkButton } from '../external-link';
+import { mediaCaption } from '../media-caption';
 import { CaptionedMedia, MediaDocument, MediaImage, MediaPlayer } from '../served-media';
 import { MalformedPayload } from './malformed-payload';
 import { malformedStyle } from './renderer-styles';
@@ -66,11 +67,7 @@ function MediaItemView({
   }
 
   const media = item.value;
-  // A blank (empty/whitespace) caption is treated as absent so the img alt and the
-  // link label fall back to their defaults rather than rendering an empty `alt=""`
-  // (a decorative-image signal, wrong for a content image) or a blank link label.
-  const caption =
-    typeof media.caption === 'string' && media.caption.trim() !== '' ? media.caption : undefined;
+  const caption = mediaCaption(media.caption);
 
   if (media.kind === 'image') {
     return <MediaImage url={media.url} caption={caption} />;

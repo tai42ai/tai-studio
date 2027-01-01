@@ -8,20 +8,20 @@
 import { ApiLoginFailedError } from '@tai42/api-client';
 import { useApi, useAuth } from '@tai42/studio-sdk';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { type RefObject, useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { GENERIC_ERROR } from './login-methods';
 
 export function useSsoExchange({
   ssoCode,
-  rememberRef,
+  remember,
   onError,
   onSignedIn,
 }: {
   ssoCode?: string;
   /** The live "remember on this device" state, read AT EXCHANGE COMPLETION so a toggle
    * made while the exchange POST was in flight is honored. */
-  rememberRef: RefObject<boolean>;
+  remember: boolean;
   onError: (message: string) => void;
   /** Called once the exchanged session is the credential. */
   onSignedIn: () => void;
@@ -31,28 +31,30 @@ export function useSsoExchange({
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: '/login' });
   const ssoExchanged = useRef(false);
+  // An event of its own, so it reads `remember` as it stands when the exchange completes.
+  const signIn = useEffectEvent((token: string) => {
+    login(token, remember);
+    onSignedIn();
+  });
+  const exchange = useEffectEvent(async (code: string) => {
+    try {
+      const result = await api.exchangeSsoCode(code);
+      signIn(result.token);
+    } catch (error) {
+      if (error instanceof ApiLoginFailedError) onError(error.message);
+      else {
+        onError(GENERIC_ERROR);
+        console.error(error);
+      }
+    } finally {
+      // Drop `sso` (single-use, now consumed) while keeping the `redirect` of the
+      // hand-back, the page a sign-in goes on to.
+      void navigate({ to: '/login', search: { redirect }, replace: true });
+    }
+  });
   useEffect(() => {
     if (ssoCode === undefined || ssoCode === '' || ssoExchanged.current) return;
     ssoExchanged.current = true;
-    void (async () => {
-      try {
-        const result = await api.exchangeSsoCode(ssoCode);
-        login(result.token, rememberRef.current);
-        onSignedIn();
-      } catch (error) {
-        if (error instanceof ApiLoginFailedError) onError(error.message);
-        else {
-          onError(GENERIC_ERROR);
-          console.error(error);
-        }
-      } finally {
-        // Drop `sso` (single-use, now consumed) while keeping the `redirect` of the
-        // hand-back, the page a sign-in goes on to.
-        void navigate({ to: '/login', search: { redirect }, replace: true });
-      }
-    })();
-    // The latch guards re-execution; the effect intentionally runs on the mount
-    // `ssoCode` and `redirect` only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void exchange(ssoCode);
   }, [ssoCode]);
 }

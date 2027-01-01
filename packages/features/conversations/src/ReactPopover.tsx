@@ -15,18 +15,18 @@ import {
   isChannelRoute,
 } from '@tai42/api-client';
 import {
-  Button,
   Field,
+  heldDialog,
   Popover,
   TextInput,
   useApi,
   useCanWrite,
   useOpenDialog,
-  WriteFailure,
 } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
+import { SendTextForm } from './SendTextForm';
 import { failedOnPage, type WriteLineEnds } from './write-line';
 
 /** One opening of the popover: each is an object of its own, which its request's ending names. */
@@ -63,16 +63,15 @@ function ReactForm({
     onError: onFailed,
   });
 
-  const trimmed = text.trim();
-  const onSubmit = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    if (trimmed === '') return;
-    line.started();
-    mutation.mutate(trimmed);
-  };
-
   return (
-    <form aria-label={label} onSubmit={onSubmit} className="tai-stack tai-stack-3">
+    <SendTextForm
+      label={label}
+      text={text}
+      pending={mutation.isPending}
+      failure={mutation.isError ? { error: mutation.error, scope: 'react to message' } : null}
+      line={line}
+      onSend={mutation.mutate}
+    >
       <Field label="Emoji">
         <TextInput
           value={text}
@@ -82,19 +81,7 @@ function ReactForm({
           }}
         />
       </Field>
-      {mutation.isError ? <WriteFailure error={mutation.error} scope="react to message" /> : null}
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={trimmed === ''}
-          pending={mutation.isPending}
-          pendingLabel="Sending"
-        >
-          Send
-        </Button>
-      </div>
-    </form>
+    </SendTextForm>
   );
 }
 
@@ -113,7 +100,7 @@ export function ReactPopover({
     apiRoutes.post_api_conversations_route_name_messages_message_id_reaction.path,
   );
   const dialogs = useOpenDialog<ReactDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, line.failed);
 
   const row = routes?.find((item) => item.route_name === record.route_name);
   if (!canReact || row === undefined || !isChannelRoute(row)) return null;
@@ -122,10 +109,10 @@ export function ReactPopover({
   return (
     <Popover
       label={label}
-      open={dialog !== null}
+      open={held !== null}
       onOpenChange={(open) => {
         if (open) dialogs.open({ kind: 'react' });
-        else if (dialog !== null) dialogs.close(dialog);
+        else held?.onClose();
       }}
       trigger={
         <button type="button" className="tai-link-button" aria-label={label} style={triggerStyle}>
@@ -133,23 +120,20 @@ export function ReactPopover({
         </button>
       }
     >
-      {dialog === null ? null : (
+      {held === null ? null : (
         <ReactForm
-          key={dialogs.key}
+          key={held.key}
           record={record}
           label={label}
           line={line}
           onSent={() => {
-            dialogs.close(dialog);
+            held.onClose();
           }}
-          onFailed={dialogs.failureOfDialogAct(
-            dialog,
-            failedOnPage(line, (error: unknown) => ({
-              scope: 'react to message',
-              about: `react to message ${record.message_id}`,
-              error,
-            })),
-          )}
+          onFailed={failedOnPage(held.onFailed, (error: unknown) => ({
+            scope: 'react to message',
+            about: `react to message ${record.message_id}`,
+            error,
+          }))}
         />
       )}
     </Popover>

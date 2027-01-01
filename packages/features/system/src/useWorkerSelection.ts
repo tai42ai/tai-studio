@@ -4,6 +4,7 @@
  * reloads a worker that has left. Reload targets are worker NAMES.
  */
 import type { FleetWorker } from '@tai42/api-client';
+import { toggledMember } from '@tai42/studio-sdk';
 import { useState } from 'react';
 
 export interface WorkerSelection {
@@ -29,12 +30,7 @@ export function useWorkerSelection(rows: readonly FleetWorker[]): WorkerSelectio
       : `Reload config (${String(selectedWorkers.length)} selected)`;
 
   const toggle = (name: string, next: boolean): void => {
-    setSelected((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(name);
-      else updated.delete(name);
-      return updated;
-    });
+    setSelected((current) => toggledMember(current, name, next));
   };
 
   const toggleAll = (next: boolean): void => {

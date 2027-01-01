@@ -11,7 +11,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type HarnessResult, installServer, renderStudio, server } from './test-harness';
+import { installServer, renderStudio, server } from './test-harness';
 
 installServer();
 
@@ -106,7 +106,7 @@ describe('shell fill mode', () => {
     };
     const importModule = vi.fn(() => Promise.resolve({ register }));
 
-    const shell: HarnessResult = renderStudio({
+    const shell = renderStudio({
       initialPath: '/plugins/acme/canvas',
       sessionKey: 'k-fill-nav',
       importModule,

@@ -9,6 +9,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useLatest } from './useLatest';
+
 /** How long a copy control shows its confirmed state before reverting. */
 export const COPIED_RESET_MS = 2000;
 
@@ -76,8 +78,7 @@ export function useClipboardCopy(messages: ClipboardCopyMessages): ClipboardCopy
   const mounted = useRef(true);
   // Wording is read at write time, not closed over, so the callback stays stable even
   // when the caller passes fresh message objects.
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
+  const latestMessages = useLatest(messages);
 
   useEffect(() => {
     mounted.current = true;
@@ -87,30 +88,33 @@ export function useClipboardCopy(messages: ClipboardCopyMessages): ClipboardCopy
     };
   }, []);
 
-  const copy = useCallback(async (produce: () => string): Promise<boolean> => {
-    const clipboard = clipboardOf(navigator);
-    if (clipboard === undefined) {
-      setError(messagesRef.current.noClipboard);
-      return false;
-    }
-    // Clear any prior failure at the START of a new attempt, before awaiting the
-    // write, so a stale alert does not linger through an in-flight retry.
-    setError(undefined);
-    try {
-      const text = produce();
-      await clipboard.writeText(text);
-      if (!mounted.current) return true;
-      setCopied(true);
-      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
-      resetTimer.current = setTimeout(() => {
-        if (mounted.current) setCopied(false);
-      }, COPIED_RESET_MS);
-      return true;
-    } catch (reason: unknown) {
-      if (mounted.current) setError(messagesRef.current.writeFailed(reason));
-      return false;
-    }
-  }, []);
+  const copy = useCallback(
+    async (produce: () => string): Promise<boolean> => {
+      const clipboard = clipboardOf(navigator);
+      if (clipboard === undefined) {
+        setError(latestMessages.current.noClipboard);
+        return false;
+      }
+      // Clear any prior failure at the START of a new attempt, before awaiting the
+      // write, so a stale alert does not linger through an in-flight retry.
+      setError(undefined);
+      try {
+        const text = produce();
+        await clipboard.writeText(text);
+        if (!mounted.current) return true;
+        setCopied(true);
+        if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+        resetTimer.current = setTimeout(() => {
+          if (mounted.current) setCopied(false);
+        }, COPIED_RESET_MS);
+        return true;
+      } catch (reason: unknown) {
+        if (mounted.current) setError(latestMessages.current.writeFailed(reason));
+        return false;
+      }
+    },
+    [latestMessages],
+  );
 
   return { copied, error, announcement: copied ? COPIED_ANNOUNCEMENT : '', copy };
 }

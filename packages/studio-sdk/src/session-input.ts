@@ -7,6 +7,7 @@
 import type { SessionInput } from '@tai42/api-client';
 
 import { inexactNumberError } from './exact-json';
+import { parseJsonObjectText } from './json-object-text';
 
 /** The field's error on text that is no JSON object. */
 export const SESSION_INPUT_INVALID = 'Enter a JSON object.';
@@ -35,17 +36,15 @@ export function parseSessionInput(
   if (trimmed === '') {
     return required ? { ok: false, message: SESSION_INPUT_INVALID } : { ok: true, input: null };
   }
-  let parsed: unknown;
+  let input: SessionInput | undefined;
   try {
-    parsed = JSON.parse(trimmed);
+    input = parseJsonObjectText(trimmed, 'input');
   } catch {
-    return { ok: false, message: SESSION_INPUT_INVALID };
+    input = undefined;
   }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, message: SESSION_INPUT_INVALID };
-  }
+  if (input === undefined) return { ok: false, message: SESSION_INPUT_INVALID };
   const inexact = inexactNumberError(trimmed);
   if (inexact !== undefined) return { ok: false, message: inexact };
   // The object's members are the server's to check; a refusal names `input`.
-  return { ok: true, input: parsed };
+  return { ok: true, input };
 }

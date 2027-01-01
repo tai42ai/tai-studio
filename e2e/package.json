@@ -25,7 +25,6 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "eslint": "catalog:",
-    "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
@@ -37,8 +36,10 @@
     "build:reference-plugin": "node scripts/build-reference-plugin.mjs",
     "fixtures:refresh": "node scripts/fixtures-refresh.mjs",
     "test:router-invariant": "playwright test --config router-invariant/playwright.config.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p reference-plugin/studio-src/tsconfig.json && tsc --noEmit -p router-invariant/tsconfig.json",
-    "lint": "eslint . --max-warnings 0",
-    "format:check": "prettier --check \"**/*.{ts,tsx}\""
+    "typecheck:e2e": "tsc --noEmit",
+    "typecheck:reference-plugin": "tsc --noEmit -p reference-plugin/studio-src/tsconfig.json",
+    "typecheck:router-invariant": "tsc --noEmit -p router-invariant/tsconfig.json",
+    "typecheck": "pnpm run --sequential --no-bail \"/^typecheck:.+/\"",
+    "lint": "eslint . --max-warnings 0"
   }
 }

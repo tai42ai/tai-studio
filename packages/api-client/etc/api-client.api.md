@@ -4593,6 +4593,10 @@ const conversationFailedMessages: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -4938,6 +4942,10 @@ const conversationMessage: z.ZodObject<{
         name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        agent: "agent";
+        manual: "manual";
+    }>>>;
     inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         message_id: z.ZodString;
@@ -5296,6 +5304,10 @@ const conversationMessageSearchPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -6721,6 +6733,10 @@ const conversationTranscriptPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -6915,20 +6931,7 @@ export function createApiClient(config: ApiConfig): {
     }[]>;
     readonly searchMarketplace: (query?: MarketplaceSearchQuery, signal?: AbortSignal) => Promise<{
         listings: {
-            ref: string;
-            namespace: string;
-            name: string;
-            display_name: string | null;
-            icon_url: string | null;
-            package: string | null;
-            description: string;
-            categories: string[];
-            tags: string[];
-            trust_tier: string;
-            pricing: string;
-            premium: boolean;
             latest_version: string | null;
-            downloads: number;
             updated_at: string;
             kinds: {
                 kind: string;
@@ -6943,29 +6946,30 @@ export function createApiClient(config: ApiConfig): {
                 item: string;
                 connector: string;
             }[];
+            namespace: string;
+            name: string;
+            display_name: string | null;
+            icon_url: string | null;
+            package: string | null;
+            description: string;
+            categories: string[];
+            tags: string[];
+            trust_tier: string;
+            pricing: string;
+            premium: boolean;
+            downloads: number;
+            ref: string;
         }[];
         total: number;
         page: number;
         page_size: number;
     }>;
     readonly getMarketplacePlugin: (namespace: string, name: string, signal?: AbortSignal) => Promise<{
-        namespace: string;
-        name: string;
-        display_name: string | null;
-        icon_url: string | null;
-        package: string | null;
         source: "pypi" | "github" | "spec";
-        description: string;
         readme_md: string | null;
         license: string | null;
         homepage_url: string | null;
         repository_url: string | null;
-        categories: string[];
-        tags: string[];
-        trust_tier: string;
-        pricing: string;
-        premium: boolean;
-        downloads: number;
         latest: {
             version: string;
             contract_range: string | null;
@@ -6999,6 +7003,18 @@ export function createApiClient(config: ApiConfig): {
             status: string;
             published_at: string | null;
         }[];
+        namespace: string;
+        name: string;
+        display_name: string | null;
+        icon_url: string | null;
+        package: string | null;
+        description: string;
+        categories: string[];
+        tags: string[];
+        trust_tier: string;
+        pricing: string;
+        premium: boolean;
+        downloads: number;
         docs_url?: string | null | undefined;
     }>;
     readonly listMarketplaceCategories: (signal?: AbortSignal) => Promise<string[]>;
@@ -10917,6 +10933,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
@@ -11187,6 +11204,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
@@ -11643,6 +11661,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
@@ -18472,28 +18491,16 @@ export type MarketplacePluginDetail = z.infer<typeof marketplacePluginDetail>;
 
 // @public
 const marketplacePluginDetail: z.ZodObject<{
-    namespace: z.ZodString;
-    name: z.ZodString;
-    display_name: z.ZodNullable<z.ZodString>;
-    icon_url: z.ZodNullable<z.ZodString>;
-    package: z.ZodNullable<z.ZodString>;
     source: z.ZodEnum<{
         pypi: "pypi";
         github: "github";
         spec: "spec";
     }>;
-    description: z.ZodString;
     readme_md: z.ZodNullable<z.ZodString>;
     license: z.ZodNullable<z.ZodString>;
     homepage_url: z.ZodNullable<z.ZodString>;
     repository_url: z.ZodNullable<z.ZodString>;
     docs_url: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    categories: z.ZodArray<z.ZodString>;
-    tags: z.ZodArray<z.ZodString>;
-    trust_tier: z.ZodString;
-    pricing: z.ZodString;
-    premium: z.ZodBoolean;
-    downloads: z.ZodNumber;
     latest: z.ZodNullable<z.ZodObject<{
         version: z.ZodString;
         contract_range: z.ZodNullable<z.ZodString>;
@@ -18536,6 +18543,18 @@ const marketplacePluginDetail: z.ZodObject<{
         status: z.ZodString;
         published_at: z.ZodNullable<z.ZodString>;
     }, z.core.$strip>>;
+    namespace: z.ZodString;
+    name: z.ZodString;
+    display_name: z.ZodNullable<z.ZodString>;
+    icon_url: z.ZodNullable<z.ZodString>;
+    package: z.ZodNullable<z.ZodString>;
+    description: z.ZodString;
+    categories: z.ZodArray<z.ZodString>;
+    tags: z.ZodArray<z.ZodString>;
+    trust_tier: z.ZodString;
+    pricing: z.ZodString;
+    premium: z.ZodBoolean;
+    downloads: z.ZodNumber;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -18690,20 +18709,7 @@ export type MarketplaceSearchPage = z.infer<typeof marketplaceSearchPage>;
 // @public
 const marketplaceSearchPage: z.ZodObject<{
     listings: z.ZodArray<z.ZodObject<{
-        ref: z.ZodString;
-        namespace: z.ZodString;
-        name: z.ZodString;
-        display_name: z.ZodNullable<z.ZodString>;
-        icon_url: z.ZodNullable<z.ZodString>;
-        package: z.ZodNullable<z.ZodString>;
-        description: z.ZodString;
-        categories: z.ZodArray<z.ZodString>;
-        tags: z.ZodArray<z.ZodString>;
-        trust_tier: z.ZodString;
-        pricing: z.ZodString;
-        premium: z.ZodBoolean;
         latest_version: z.ZodNullable<z.ZodString>;
-        downloads: z.ZodNumber;
         updated_at: z.ZodString;
         kinds: z.ZodArray<z.ZodObject<{
             kind: z.ZodString;
@@ -18718,6 +18724,19 @@ const marketplaceSearchPage: z.ZodObject<{
             item: z.ZodString;
             connector: z.ZodString;
         }, z.core.$strip>>;
+        namespace: z.ZodString;
+        name: z.ZodString;
+        display_name: z.ZodNullable<z.ZodString>;
+        icon_url: z.ZodNullable<z.ZodString>;
+        package: z.ZodNullable<z.ZodString>;
+        description: z.ZodString;
+        categories: z.ZodArray<z.ZodString>;
+        tags: z.ZodArray<z.ZodString>;
+        trust_tier: z.ZodString;
+        pricing: z.ZodString;
+        premium: z.ZodBoolean;
+        downloads: z.ZodNumber;
+        ref: z.ZodString;
     }, z.core.$strip>>;
     total: z.ZodNumber;
     page: z.ZodNumber;
@@ -18753,20 +18772,7 @@ export type MarketplaceSearchRow = z.infer<typeof marketplaceSearchRow>;
 
 // @public
 const marketplaceSearchRow: z.ZodObject<{
-    ref: z.ZodString;
-    namespace: z.ZodString;
-    name: z.ZodString;
-    display_name: z.ZodNullable<z.ZodString>;
-    icon_url: z.ZodNullable<z.ZodString>;
-    package: z.ZodNullable<z.ZodString>;
-    description: z.ZodString;
-    categories: z.ZodArray<z.ZodString>;
-    tags: z.ZodArray<z.ZodString>;
-    trust_tier: z.ZodString;
-    pricing: z.ZodString;
-    premium: z.ZodBoolean;
     latest_version: z.ZodNullable<z.ZodString>;
-    downloads: z.ZodNumber;
     updated_at: z.ZodString;
     kinds: z.ZodArray<z.ZodObject<{
         kind: z.ZodString;
@@ -18781,6 +18787,19 @@ const marketplaceSearchRow: z.ZodObject<{
         item: z.ZodString;
         connector: z.ZodString;
     }, z.core.$strip>>;
+    namespace: z.ZodString;
+    name: z.ZodString;
+    display_name: z.ZodNullable<z.ZodString>;
+    icon_url: z.ZodNullable<z.ZodString>;
+    package: z.ZodNullable<z.ZodString>;
+    description: z.ZodString;
+    categories: z.ZodArray<z.ZodString>;
+    tags: z.ZodArray<z.ZodString>;
+    trust_tier: z.ZodString;
+    pricing: z.ZodString;
+    premium: z.ZodBoolean;
+    downloads: z.ZodNumber;
+    ref: z.ZodString;
 }, z.core.$strip>;
 
 // @public (undocumented)
@@ -22902,7 +22921,7 @@ export interface RunToolArgs {
     readonly tool: string;
 }
 
-// @public (undocumented)
+// @public
 const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodDefault<z.ZodLiteral<"result">>;
     result: z.ZodUnknown;

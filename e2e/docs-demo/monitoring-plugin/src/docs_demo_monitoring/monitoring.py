@@ -1,5 +1,4 @@
-"""The registered docs-demo monitoring backend: one writer + one reader over a
-shared, seeded trace store.
+"""The registered docs-demo monitoring backend: one writer + one reader over a shared, seeded trace store.
 
 Importing this module fires ``@tai42_app.monitoring.register_monitoring`` on the
 zero-arg builder, so naming ``docs_demo_monitoring`` in a manifest's
@@ -23,16 +22,19 @@ class DemoMonitoring:
     """One backend, two faces: a recording writer and an aggregating reader."""
 
     def __init__(self, store: TraceStore) -> None:
+        """Put both faces over ``store``."""
         self._store = store
         self._writer = DemoWriter(store)
         self._reader = DemoReader(store)
 
     @property
     def writer(self) -> DemoWriter:
+        """The face that records."""
         return self._writer
 
     @property
     def reader(self) -> DemoReader:
+        """The face that aggregates."""
         return self._reader
 
 

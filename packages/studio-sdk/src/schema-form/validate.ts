@@ -249,16 +249,31 @@ function validateBoolean(value: unknown, path: string, ctx: ValidateCtx): void {
     shapeError(ctx, path, { kind: 'type', values: { type: 'boolean', json: false } });
 }
 
+/** Whether `value` is a list; one that is not has its shape error recorded. */
+function isList(value: unknown, path: string, ctx: ValidateCtx): value is unknown[] {
+  if (Array.isArray(value)) return true;
+  shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: false } });
+  return false;
+}
+
+/** Whether `value` is an object; one that is not has its shape error recorded. */
+function isObject(
+  value: unknown,
+  path: string,
+  ctx: ValidateCtx,
+): value is Record<string, unknown> {
+  if (isRecord(value)) return true;
+  shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
+  return false;
+}
+
 function validateArray(
   model: ModelOf<'array'>,
   value: unknown,
   path: string,
   ctx: ValidateCtx,
 ): void {
-  if (!Array.isArray(value)) {
-    shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: false } });
-    return;
-  }
+  if (!isList(value, path, ctx)) return;
   value.forEach((item, index) => {
     const itemPath = `${path}[${String(index)}]`;
     if (item === undefined) markRequired(itemPath, index + 1, ctx);
@@ -300,10 +315,7 @@ function validateObject(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
-    return;
-  }
+  if (!isObject(value, path, ctx)) return;
   const propMap = new Map(model.properties);
   for (const [name, propSchema] of model.properties) {
     // A field hidden by its `visibleWhen` predicate is not part of the answer:
@@ -457,10 +469,7 @@ function validateMultiselect(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  if (!Array.isArray(value)) {
-    shapeError(ctx, path, { kind: 'type', values: { type: 'array', json: false } });
-    return;
-  }
+  if (!isList(value, path, ctx)) return;
   const allowed = new Set(model.options.map((option) => option.value));
   for (const item of value) {
     if (!allowed.has(item)) {
@@ -484,10 +493,7 @@ function validateRecord(
   path: string,
   ctx: ValidateCtx,
 ): void {
-  if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
-    return;
-  }
+  if (!isObject(value, path, ctx)) return;
   for (const [key, entryValue] of Object.entries(value)) {
     walkHeld(model.values, entryValue, true, joinPath(path, key), childCtx(ctx, path, key));
   }
@@ -498,10 +504,7 @@ function validateRecord(
  * `content` or a stored template `id` — and, when present, a `kwargs` object.
  */
 function validateTemplatedText(value: unknown, path: string, ctx: ValidateCtx): void {
-  if (!isRecord(value)) {
-    shapeError(ctx, path, { kind: 'type', values: { type: 'object', json: false } });
-    return;
-  }
+  if (!isObject(value, path, ctx)) return;
   const content = ownValue(value, 'content');
   const id = ownValue(value, 'id');
   const hasContent = typeof content === 'string';

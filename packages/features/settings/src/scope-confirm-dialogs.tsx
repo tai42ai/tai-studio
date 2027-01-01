@@ -4,7 +4,7 @@
  * open. Each names the cascade its mutation triggers and surfaces its error inline.
  */
 import type { PinRoutePublicBody } from '@tai42/api-client';
-import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, type HeldDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { useMapperWrite, useRouteWrite } from './use-mapper-write';
@@ -34,15 +34,12 @@ export function DeleteScopeDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Delete scope"
       confirmLabel="Delete scope"
       pendingLabel="Deleting"
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope }}
-      onConfirm={() => {
-        mutation.mutate();
-      }}
+      write={mutation}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -50,7 +47,7 @@ export function DeleteScopeDialog({
         {itemCount === 1 ? 'item' : 'items'} and removes the scope from every API key that
         references it, rewriting each of those keys&rsquo; stored policy.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -79,15 +76,12 @@ export function RemoveLastUrlDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Remove last URL"
       confirmLabel="Remove URL"
       pendingLabel="Removing"
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope }}
-      onConfirm={() => {
-        mutation.mutate();
-      }}
+      write={mutation}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -95,7 +89,7 @@ export function RemoveLastUrlDialog({
         then has no URLs, so it is stripped from every API key that references it, rewriting each of
         those keys&rsquo; stored policy.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -126,15 +120,12 @@ export function PinPublicDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Pin route public"
       confirmLabel="Pin public"
       pendingLabel="Pinning"
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope }}
-      onConfirm={() => {
-        mutation.mutate();
-      }}
+      write={mutation}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -142,7 +133,7 @@ export function PinPublicDialog({
         WITHOUT API-key authentication and without any scope check — anyone who can reach the server
         can call it. This is not a scope; it removes the route from access control entirely.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -169,22 +160,19 @@ export function UnpinPublicDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Unpin public route"
       confirmLabel="Unpin"
       pendingLabel="Unpinning"
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope }}
-      onConfirm={() => {
-        mutation.mutate();
-      }}
+      write={mutation}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         Unpin <strong>{url}</strong>? It stops being served public and falls back to normal access
         control — a request to it is denied until the route is mapped to a scope.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -195,52 +183,43 @@ export type MapperDialog =
   | { readonly kind: 'last-url'; readonly scopeId: string; readonly url: string }
   | { readonly kind: 'delete'; readonly scopeId: string; readonly itemCount: number };
 
-/** The confirm the mapper holds open, and where its refusal lands: in the confirm while it is
- *  open, on the page's line once it is gone. A pin's note lands on the page's line. */
+/** The confirm the mapper holds open, rendered. */
 export function MapperConfirmDialog({
-  dialogs,
-  lineEnds,
+  held: { dialog, onFailed, onClose },
+  onNoted,
 }: {
-  readonly dialogs: ReturnType<typeof useOpenDialog<MapperDialog>>;
-  readonly lineEnds: WriteLineEnds;
+  readonly held: HeldDialog<MapperDialog>;
+  /** Told what a pin's answer notes. */
+  readonly onNoted: WriteLineEnds['noted'];
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'pin':
       return (
         <PinPublicDialog
-          key={key}
           body={dialog.body}
           onFailed={onFailed}
-          onNoted={lineEnds.noted}
-          onClose={close}
+          onNoted={onNoted}
+          onClose={onClose}
         />
       );
     case 'unpin':
-      return <UnpinPublicDialog key={key} url={dialog.url} onFailed={onFailed} onClose={close} />;
+      return <UnpinPublicDialog url={dialog.url} onFailed={onFailed} onClose={onClose} />;
     case 'last-url':
       return (
         <RemoveLastUrlDialog
-          key={key}
           scopeId={dialog.scopeId}
           url={dialog.url}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'delete':
       return (
         <DeleteScopeDialog
-          key={key}
           scopeId={dialog.scopeId}
           itemCount={dialog.itemCount}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
   }

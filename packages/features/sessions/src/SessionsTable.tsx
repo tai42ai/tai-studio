@@ -13,13 +13,9 @@ import {
   EMPTY_PLACEHOLDER,
   formatTimestamp,
   openTargetProps,
-  ScrollRegion,
   sessionSearch,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useAppNavigate,
 } from '@tai42/studio-sdk';
@@ -96,22 +92,11 @@ export function SessionsTable({
 }): ReactNode {
   return (
     <Card>
-      <ScrollRegion label="Sessions">
-        <Table>
-          <THead>
-            <TR>
-              {COLUMNS.map((column) => (
-                <TH key={column}>{column}</TH>
-              ))}
-            </TR>
-          </THead>
-          <TBody>
-            {sessions.map((session) => (
-              <SessionRow key={session.id} session={session} filter={filter} />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame label="Sessions" columns={COLUMNS}>
+        {sessions.map((session) => (
+          <SessionRow key={session.id} session={session} filter={filter} />
+        ))}
+      </TableFrame>
     </Card>
   );
 }

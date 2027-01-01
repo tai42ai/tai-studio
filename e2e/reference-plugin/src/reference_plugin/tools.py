@@ -139,7 +139,6 @@ async def parking_ask(prompt: str, count: int = 1, to: str = "caller") -> object
         reset_resume_continuation_tool,
         set_resume_continuation_tool,
     )
-
     from tai42_skeleton.interactions import ask
 
     if count < 1:
@@ -151,7 +150,10 @@ async def parking_ask(prompt: str, count: int = 1, to: str = "caller") -> object
         for index in range(count):
             marker = prompt if count == 1 else f"{prompt} ({index + 1})"
             expiry_at = datetime.now(UTC) + timedelta(hours=1)
-            suspensions.append(await ask(marker, to=addressee, mode="async", expiry_at=expiry_at))
+            suspension = await ask(marker, to=addressee, mode="async", expiry_at=expiry_at)
+            if not isinstance(suspension, SuspendedInteraction):
+                raise TypeError(f"an async ask parks, got {type(suspension).__name__}")
+            suspensions.append(suspension)
     finally:
         reset_resume_continuation_tool(token)
     # One driver call surfacing a whole step merges the per-ask sentinels' id lists, so

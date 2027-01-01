@@ -3,7 +3,7 @@
  * landed one drops the publication's own reads and reads again what it changes.
  */
 import {
-  ConfirmDialog,
+  ConfirmWriteDialog,
   publicationKey,
   readAgainAfterPublicationWrite,
   useApi,
@@ -43,22 +43,19 @@ export function DeletePublicationDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Delete ${name}?`}
       confirmLabel="Delete publication"
       pendingLabel="Deleting"
       cancelLabel="Keep it"
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope }}
-      onConfirm={() => {
-        remove.mutate();
-      }}
+      write={remove}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         Its address stops answering; its versions and files are removed, and an app&apos;s sandboxes
         with them.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

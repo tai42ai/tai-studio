@@ -17,27 +17,23 @@ import { apiRoutes, type TargetConversationConfig } from '@tai42/api-client';
 import {
   Button,
   Card,
-  ConfirmDialog,
   EmptyState,
-  errorMessage,
+  heldDialog,
   OutsideAccessNote,
-  ScrollRegion,
   Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TH,
-  THead,
-  TR,
   useApi,
   useCanWrite,
   useOpenDialog,
 } from '@tai42/studio-sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { ConfigFormDialog, type ConfigSaveFailure } from './ConfigFormDialog';
 import { ConfigRow, configRowKey } from './ConfigRow';
 import { conversationConfigsQuery } from './configs-query';
+import { DeleteDialog, type DeleteDialogEnds } from './DeleteDialog';
 import { conversationConfigsKey } from './keys';
 import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-states';
 import { failedOnPage, type WriteLineEnds } from './write-line';
@@ -50,52 +46,22 @@ const headerStyle: CSSProperties = {
   marginBottom: 'var(--tai-space-4)',
 };
 
-/**
- * The confirm behind a row's Delete door, holding the delete write and its failure while it
- * is open; every refusal is told to `onFailed`, for the host's seat once it is gone.
- */
+/** The confirm behind a row's Delete door. */
 function DeleteConfigDialog({
   config,
-  onClose,
-  onFailed,
-}: {
-  readonly config: TargetConversationConfig;
-  readonly onClose: () => void;
-  readonly onFailed: (error: unknown) => void;
-}): ReactNode {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const deleteMutation = useMutation({
-    mutationFn: () => api.deleteConversationConfig(config.target_kind, config.target_name),
-    onSuccess: () => {
-      onClose();
-      void queryClient.invalidateQueries({ queryKey: conversationConfigsKey });
-    },
-    onError: (error) => {
-      onFailed(error);
-    },
-  });
+  ...ends
+}: DeleteDialogEnds & { readonly config: TargetConversationConfig }): ReactNode {
   return (
-    <ConfirmDialog
-      title="Delete config"
-      confirmLabel="Delete config"
-      pendingLabel="Deleting"
-      isPending={deleteMutation.isPending}
-      failure={{
-        error: deleteMutation.isError ? errorMessage(deleteMutation.error) : null,
-        scope: 'delete config',
-      }}
-      onConfirm={() => {
-        deleteMutation.mutate();
-      }}
-      onClose={onClose}
+    <DeleteDialog
+      noun="config"
+      remove={(api) => api.deleteConversationConfig(config.target_kind, config.target_name)}
+      listKey={conversationConfigsKey}
+      {...ends}
     >
-      <p style={{ margin: 0 }}>
-        Delete the config for <strong>{`${config.target_kind}: ${config.target_name}`}</strong>? New
-        visitors to this target get no greeting, it no longer links a participant across channels,
-        and any state binding it holds is removed. It cannot be undone.
-      </p>
-    </ConfirmDialog>
+      Delete the config for <strong>{`${config.target_kind}: ${config.target_name}`}</strong>? New
+      visitors to this target get no greeting, it no longer links a participant across channels, and
+      any state binding it holds is removed. It cannot be undone.
+    </DeleteDialog>
   );
 }
 
@@ -116,42 +82,34 @@ function OpenConfigDialog({
   readonly dialogs: ConfigDialogs;
   readonly line: WriteLineEnds;
 }): ReactNode {
-  const { dialog } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
+  const held = heldDialog(dialogs, line.failed);
+  if (held === null) return null;
+  const { dialog, key, onClose, onFailed } = held;
   if (dialog.kind === 'delete') {
     const target = `${dialog.config.target_kind} ${dialog.config.target_name}`;
     return (
       <DeleteConfigDialog
-        key={dialogs.key}
+        key={key}
         config={dialog.config}
-        onClose={close}
-        onFailed={dialogs.failureOfDialogAct(
-          dialog,
-          failedOnPage(line, (error: unknown) => ({
-            scope: 'delete config',
-            about: `delete the config for ${target}`,
-            error,
-          })),
-        )}
+        onClose={onClose}
+        onFailed={failedOnPage(onFailed, (error: unknown) => ({
+          scope: 'delete config',
+          about: `delete the config for ${target}`,
+          error,
+        }))}
       />
     );
   }
   return (
     <ConfigFormDialog
-      key={dialogs.key}
+      key={key}
       {...(dialog.kind === 'edit' ? { initial: dialog.config } : {})}
-      onClose={close}
-      onFailed={dialogs.failureOfDialogAct(
-        dialog,
-        failedOnPage(line, ({ error, target }: ConfigSaveFailure) => ({
-          scope: 'save config',
-          about: `${dialog.kind === 'create' ? 'create' : 'save'} the config for ${target}`,
-          error,
-        })),
-      )}
+      onClose={onClose}
+      onFailed={failedOnPage(onFailed, ({ error, target }: ConfigSaveFailure) => ({
+        scope: 'save config',
+        about: `${dialog.kind === 'create' ? 'create' : 'save'} the config for ${target}`,
+        error,
+      }))}
     />
   );
 }
@@ -210,35 +168,27 @@ export function ConfigsTable({
     );
   } else {
     body = (
-      <ScrollRegion label="Conversation configs">
-        <Table data-testid="conversation-configs-table">
-          <THead>
-            <TR>
-              <TH>Target</TH>
-              <TH>Multichannel</TH>
-              <TH>Greeting</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {configs.data.items.map((config) => (
-              <ConfigRow
-                key={configRowKey(config)}
-                config={config}
-                canWrite={canWrite}
-                canDelete={canDelete}
-                highlighted={configRowKey(config) === highlight}
-                onEdit={() => {
-                  open({ kind: 'edit', config });
-                }}
-                onDelete={() => {
-                  open({ kind: 'delete', config });
-                }}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame
+        label="Conversation configs"
+        data-testid="conversation-configs-table"
+        columns={['Target', 'Multichannel', 'Greeting', <TH key="actions" aria-label="Actions" />]}
+      >
+        {configs.data.items.map((config) => (
+          <ConfigRow
+            key={configRowKey(config)}
+            config={config}
+            canWrite={canWrite}
+            canDelete={canDelete}
+            highlighted={configRowKey(config) === highlight}
+            onEdit={() => {
+              open({ kind: 'edit', config });
+            }}
+            onDelete={() => {
+              open({ kind: 'delete', config });
+            }}
+          />
+        ))}
+      </TableFrame>
     );
   }
   const highlightMissing =

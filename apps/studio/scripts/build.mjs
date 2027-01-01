@@ -8,6 +8,8 @@
  *                    the skeleton's import map resolves to,
  *                    dist/vendor/{react,react-jsx-runtime,react-dom,
  *                    react-dom-client,studio-sdk,studio-sdk-host,jq-studio}.js.
+ *                    The four React entries are made from the export set of the module
+ *                    each hands on.
  *                    `react` is bundled only into react.js; every other vendor entry
  *                    keeps react (and react-dom where relevant) external so all bind
  *                    ONE react instance. studio-sdk is the plugin surface;
@@ -26,16 +28,25 @@
  * Stage 1 runs first (it empties dist/); stages 2 and 3 append with
  * emptyOutDir:false so they never clobber the SPA or each other.
  */
-import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, resolve } from 'node:path';
 import { readdir, readFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { build, esmExternalRequirePlugin } from 'vite';
+
+import { serveVendorEntries, vendorEntryId } from './vendor-entry.mjs';
+
+// React picks its development or production file by this variable when its export names are
+// read; the bundle always carries the production file.
+process.env.NODE_ENV = 'production';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The shared-vendor entries, keyed by the served filename (== wrapper basename).
- * The output paths MUST match the served-vendor paths the skeleton's import map
- * resolves to exactly.
+/** The shared-vendor entries, keyed by the served filename. The output paths
+ * MUST match the served-vendor paths the skeleton's import map resolves to exactly.
+ *
+ * An entry with a `module` hands that CommonJS module on whole, its source made from the
+ * module's own export set; every other entry is built from `vendor/<out>.ts`.
  *
  * Each entry's `external` list is handed to `esmExternalRequirePlugin`, never to
  * `rollupOptions.external`: react and react-dom ship as CommonJS that
@@ -43,10 +54,10 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * import map resolves. A plain external leaves the call to Rolldown's `require` shim,
  * which throws in the browser. */
 const VENDOR_ENTRIES = [
-  { out: 'react', external: [] },
-  { out: 'react-jsx-runtime', external: ['react'] },
-  { out: 'react-dom', external: ['react'] },
-  { out: 'react-dom-client', external: ['react', 'react-dom'] },
+  { out: 'react', module: 'react', external: [] },
+  { out: 'react-jsx-runtime', module: 'react/jsx-runtime', external: ['react'] },
+  { out: 'react-dom', module: 'react-dom', external: ['react'] },
+  { out: 'react-dom-client', module: 'react-dom/client', external: ['react', 'react-dom'] },
   {
     out: 'studio-sdk',
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client'],
@@ -122,7 +133,9 @@ async function assertSpaShipsNoJqRuntime() {
  * stylesheets keeps the served vendor directory free of dead weight without
  * weakening the published `sideEffects` contract. (jq-studio, the one entry built
  * out of lib mode, uses the broader `dropExtractedAssetsExceptWasm` below; this
- * plugin serves the lib-mode entries.) */
+ * plugin serves the lib-mode entries.)
+ *
+ * @type {import('vite').Plugin} */
 const dropExtractedCss = {
   name: 'tai-vendor-drop-extracted-css',
   enforce: 'post',
@@ -152,6 +165,8 @@ const dropExtractedCss = {
  * and drops every other extracted asset, so the served vendor directory stays free
  * of dead weight without weakening jq-studio's embed contract (worker file +
  * `jq.wasm` beside it).
+ *
+ * @type {import('vite').Plugin}
  */
 const dropExtractedAssetsExceptWasm = {
   name: 'tai-vendor-drop-extracted-assets-except-wasm',
@@ -177,7 +192,7 @@ const JQ_RUNTIME_SIDECARS = [/^jq-studio-worker-.*\.js$/, /^jq-studio-jq-.*\.js$
  * Pin the properties above: dist/vendor holds exactly the served vendor singletons,
  * the jq runtime's own sidecars, and NOTHING else.
  *
- * The allow-list is by FILENAME, not by extension. Each VENDOR_ENTRIES wrapper emits
+ * The allow-list is by FILENAME, not by extension. Each VENDOR_ENTRIES row emits
  * one `<out>.js` at the served-vendor path the import map resolves to; jq-studio adds
  * its worker chunk, its wasm-engine chunk, and `jq.wasm` — the WebAssembly binary the
  * worker and the main-thread loader resolve by that exact bare name relative to the
@@ -225,7 +240,7 @@ async function assertVendorHasOnlyExpectedFiles() {
  * minified code are never mistaken for a chunk. The quote is any JS string delimiter,
  * the backtick included: the minifier prints a dynamic `import()` argument as a
  * template literal. */
-const LOCAL_CHUNK_SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*(["'`])(\.{1,2}\/[^"'`]*\.js)\1/g;
+const LOCAL_CHUNK_SPECIFIER = /(?<=(?:\bfrom|\bimport)\s*\(?\s*(["'`]))\.{1,2}\/[^"'`]*\.js(?=\1)/g;
 
 /**
  * Read a served vendor entry together with the transitive closure of the local chunks
@@ -236,13 +251,15 @@ const LOCAL_CHUNK_SPECIFIER = /(?:\bfrom|\bimport)\s*\(?\s*(["'`])(\.{1,2}\/[^"'
  * `import()` splits an entry into a shim plus hashed chunks, and any assertion that
  * reads only the entry file would then be inspecting a few hundred bytes of re-export
  * while the payload it exists to forbid sits in the sibling chunk.
+ *
+ * @param {string} entryFileName
  */
 async function readVendorImportClosure(entryFileName) {
   const vendorDir = resolve(appRoot, 'dist/vendor');
   const closure = new Map();
   const queue = [entryFileName];
-  while (queue.length > 0) {
-    const fileName = queue.shift();
+  // The loop also visits what it pushes.
+  for (const fileName of queue) {
     if (closure.has(fileName)) continue;
     let bytes;
     try {
@@ -254,7 +271,7 @@ async function readVendorImportClosure(entryFileName) {
       );
     }
     closure.set(fileName, bytes);
-    for (const [, , specifier] of bytes.toString('utf8').matchAll(LOCAL_CHUNK_SPECIFIER)) {
+    for (const specifier of bytes.toString('utf8').match(LOCAL_CHUNK_SPECIFIER) ?? []) {
       const target = relative(vendorDir, resolve(vendorDir, dirname(fileName), specifier));
       // A specifier escaping dist/vendor is not a chunk of this artifact.
       if (!target.startsWith('..')) queue.push(target);
@@ -432,6 +449,8 @@ async function assertStudioSdkShipsNoJqRuntime() {
  * name jq-studio's `import.meta.url` references resolve) so the reference and the
  * emitted file agree; `assetsInlineLimit: 0` forbids any residual inlining.
  * `preserveEntrySignatures` keeps the entry's named exports the import map serves.
+ *
+ * @param {string[]} external
  */
 async function buildJqStudioVendor(external) {
   await build({
@@ -484,11 +503,18 @@ async function buildVendor() {
       await assertJqStudioShipsRealJqRuntime();
       continue;
     }
+    const input = entry.module
+      ? vendorEntryId(entry.module)
+      : resolve(appRoot, `vendor/${entry.out}.ts`);
     await build({
       root: appRoot,
       configFile: false,
       logLevel: 'warn',
-      plugins: [dropExtractedCss, esmExternalRequirePlugin({ external: entry.external })],
+      plugins: [
+        serveVendorEntries,
+        dropExtractedCss,
+        esmExternalRequirePlugin({ external: entry.external }),
+      ],
       // The SPA stage already copied public/ into dist/; vendor stages must not
       // re-copy it into dist/vendor/.
       publicDir: false,
@@ -502,10 +528,12 @@ async function buildVendor() {
         cssCodeSplit: false,
         modulePreload: { polyfill: false },
         lib: {
-          entry: resolve(appRoot, `vendor/${entry.out}.ts`),
+          entry: input,
           formats: ['es'],
           fileName: () => `${entry.out}.js`,
         },
+        // Lib mode resolves `lib.entry` as a file path; an input given here is taken as written.
+        rollupOptions: { input: { [entry.out]: input } },
       },
     });
   }

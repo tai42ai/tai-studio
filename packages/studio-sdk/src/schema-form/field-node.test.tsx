@@ -392,7 +392,7 @@ describe('FieldNode — a switch between kinds that share a limited field', () =
       await user.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
 
       expect(held()).toEqual({ target: { kind: 'dog', name: 'nx' } });
-      expect(validateAgainstSchema(schema, held() as Record<string, unknown>)).toEqual({});
+      expect(validateAgainstSchema(schema, held())).toEqual({});
     },
   );
 });

@@ -253,7 +253,7 @@ if [[ -z "${TAI_E2E_TARGET:-}" ]]; then
   log "booting the minimal marketplace registry (${REGISTRY_URL})"
   REGISTRY_LOG="$(mktemp "${TMPDIR:-/tmp}/docs-shots-registry.XXXXXX")"
   MARKETPLACE_REGISTRY_PORT="${REGISTRY_PORT}" spawn_group \
-    python3 "${E2E_DIR}/docs-demo/marketplace-registry.py" >"${REGISTRY_LOG}" 2>&1 </dev/null
+    "${MONOREPO_DIR}/.venv/bin/python" "${E2E_DIR}/docs-demo/marketplace-registry.py" >"${REGISTRY_LOG}" 2>&1 </dev/null
   REGISTRY_PID="${SPAWNED_PID}"
 
   # --- 4. Boot the docs-demo skeleton -----------------------------------------

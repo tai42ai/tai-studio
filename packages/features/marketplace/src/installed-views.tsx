@@ -12,13 +12,10 @@ import {
   Badge,
   Card,
   EntityCardGrid,
+  mergeSearch,
   openTargetProps,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useAppNavigate,
   type ViewMode,
@@ -26,7 +23,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { sourceLabel } from './badges';
-import { type MarketplaceSearch, mergeSearch } from './filters';
+import { type MarketplaceSearch } from './filters';
 
 /** The Installed tab's persisted view-mode key. */
 export const INSTALLED_VIEW_SURFACE = 'marketplace-installed';
@@ -180,25 +177,14 @@ export function InstalledPlugins({
   }
   return (
     <Card>
-      <ScrollRegion label={INSTALLED_LABEL}>
-        <Table>
-          <THead>
-            <TR>
-              <TH>Plugin</TH>
-              <TH>Installed version</TH>
-              <TH>Source</TH>
-              <TH>Delivery</TH>
-              <TH>Installed at</TH>
-              <TH>Status</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {installed.map((row) => (
-              <InstalledRow key={row.ref} row={row} search={search} />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame
+        label={INSTALLED_LABEL}
+        columns={['Plugin', 'Installed version', 'Source', 'Delivery', 'Installed at', 'Status']}
+      >
+        {installed.map((row) => (
+          <InstalledRow key={row.ref} row={row} search={search} />
+        ))}
+      </TableFrame>
     </Card>
   );
 }

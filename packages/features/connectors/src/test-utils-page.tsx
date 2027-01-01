@@ -15,7 +15,7 @@ import { type Mock, vi } from 'vitest';
 
 import { ConnectionsPage } from './connections-page';
 import type { PendingAct } from './finish-flow';
-import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY, OAUTH_RESUME_PARAMS } from './oauth-callback';
 import {
   connection,
   connectorDetail,

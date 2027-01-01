@@ -19,18 +19,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from itertools import cycle
-from typing import Protocol
-
-from tai42_contract.monitoring import MonitoringObservation, SpanKind, TokenUsage
-from tai42_skeleton.operations.tools import API_TOOLS_DOOR
-from tai42_skeleton.runs.models import RunKind
-from tai42_skeleton.runs.store import get_run_index_store
 
 from docs_demo_monitoring.seed import seed_store
 from docs_demo_monitoring.store import TraceStore
+from tai42_contract.monitoring import MonitoringObservation, SpanKind, TokenUsage
+from tai42_skeleton.operations.tools import API_TOOLS_DOOR
+from tai42_skeleton.runs.models import RunKind
+from tai42_skeleton.runs.store import PostgresRunIndexStore, get_run_index_store
 
 # The starts of the preset runs, as (days before today, UTC hour): each falls between two of the
 # seeded traces' starts, so a newest-first list shows both kinds of row side by side.
@@ -54,16 +53,6 @@ class SeededRun:
     usage: TokenUsage | None = None
 
 
-class RunIndexWriter(Protocol):
-    """The runs-index store's acts this seed calls."""
-
-    async def get(self, run_id: str) -> object | None: ...
-
-    async def insert_start(self, run_id: str, **row: object) -> None: ...
-
-    async def update_outcome(self, run_id: str, outcome: str, ended_at: str, **terminal: object) -> None: ...
-
-
 def _instant(observation: MonitoringObservation, edge: str) -> datetime:
     value = getattr(observation, edge)
     if value is None:
@@ -76,6 +65,8 @@ def seeded_runs(store: TraceStore) -> list[SeededRun]:
     runs = []
     for trace in store.all_traces():
         root = next(o for o in trace.observations if o.parent_id is None)
+        if root.name is None:
+            raise ValueError(f"seeded span {root.id} has no name")
         generation = next(o for o in trace.observations if o.kind is SpanKind.LLM)
         started = _instant(root, "start")
         runs.append(
@@ -118,7 +109,7 @@ def preset_runs(presets: list[str], now: datetime) -> list[SeededRun]:
     return runs
 
 
-async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal: str, key: str | None) -> int:
+async def write_rows(index: PostgresRunIndexStore, runs: list[SeededRun], *, principal: str, key: str | None) -> int:
     """Write each run's row ``index`` does not hold yet; return how many were written."""
     written = 0
     for run in runs:
@@ -143,7 +134,8 @@ async def write_rows(index: RunIndexWriter, runs: list[SeededRun], *, principal:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    """Write the rows the arguments name and report how many were written."""
+    parser = argparse.ArgumentParser(description=__doc__ and __doc__.splitlines()[0])
     parser.add_argument("--principal", required=True, help="the principal the rows are the runs of")
     parser.add_argument("--key", help="the key those runs acted through; none on an account-bound run")
     parser.add_argument(
@@ -159,7 +151,7 @@ def main() -> None:
         seed_store(store, now)
         runs = seeded_runs(store)
     written = asyncio.run(write_rows(get_run_index_store(), runs, principal=args.principal, key=args.key))
-    print(f"runs index: {written} seeded run(s) written for {args.principal}")
+    sys.stdout.write(f"runs index: {written} seeded run(s) written for {args.principal}\n")
 
 
 if __name__ == "__main__":

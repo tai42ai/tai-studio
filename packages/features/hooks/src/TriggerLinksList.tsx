@@ -11,21 +11,16 @@
  * its row's. A `read`-only grantee sees the list without controls that would 403 on submit,
  * and a line in place of Create.
  */
-import { apiRoutes, type TriggerLinkRecord } from '@tai42/api-client';
+import { apiRoutes, type TriggerLinkList, type TriggerLinkRecord } from '@tai42/api-client';
 import {
   Button,
   Card,
   EmptyState,
-  errorMessage,
-  ErrorState,
+  type HeldDialog,
+  heldDialog,
   OutsideAccessNote,
-  ScrollRegion,
-  Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TH,
-  THead,
-  TR,
   useApi,
   useCanWrite,
   useOpenDialog,
@@ -38,6 +33,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { CreateTriggerLinkDialog } from './CreateTriggerLinkDialog';
 import { HooksShareDialog } from './HooksShareDialog';
 import { triggerLinksListKey } from './keys';
+import { ListRead } from './ListRead';
 import { RevokeTriggerLinkDialog } from './RevokeTriggerLinkDialog';
 import { TriggerLinkRow } from './TriggerLinkRow';
 
@@ -58,39 +54,27 @@ type TriggerLinkDialog =
   | { readonly kind: 'share'; readonly link: TriggerLinkRecord }
   | { readonly kind: 'revoke'; readonly name: string };
 
-/** The dialog the list holds open, and where a refusal of its write lands: in the dialog
- *  while it is open, on the page's line once it is gone. */
+/** The dialog the list holds open. */
 function OpenTriggerLinkDialog({
-  dialogs,
-  lineEnds,
+  held: { dialog, onFailed, onClose },
 }: {
-  readonly dialogs: ReturnType<typeof useOpenDialog<TriggerLinkDialog>>;
-  readonly lineEnds: WriteLineEnds;
+  readonly held: HeldDialog<TriggerLinkDialog>;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'create':
-      return <CreateTriggerLinkDialog key={key} onClose={close} />;
+      return <CreateTriggerLinkDialog onClose={onClose} />;
     case 'share':
       return (
         <HooksShareDialog
-          key={key}
           kind="trigger_link"
           name={dialog.link.name}
           sharedWith={dialog.link.shared_with}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'revoke':
-      return (
-        <RevokeTriggerLinkDialog key={key} name={dialog.name} onFailed={onFailed} onClose={close} />
-      );
+      return <RevokeTriggerLinkDialog name={dialog.name} onFailed={onFailed} onClose={onClose} />;
   }
 }
 
@@ -104,6 +88,7 @@ export function TriggerLinksList({
   const canCreate = useCanWrite(CREATE_ROUTE.path, CREATE_ROUTE.method);
 
   const dialogs = useOpenDialog<TriggerLinkDialog>();
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (next: TriggerLinkDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
@@ -115,63 +100,49 @@ export function TriggerLinksList({
   });
   useRegisterRefreshableRead(query);
 
-  let body: ReactNode;
-  if (query.isPending) {
-    body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
+  const rows = (links: TriggerLinkList): ReactNode => {
+    if (links.items.length === 0) {
+      return (
+        <EmptyState
+          title="No trigger links"
+          description={
+            canCreate
+              ? 'Create a trigger link to fire a hook topic from a scannable QR or shared URL.'
+              : undefined
+          }
+        />
+      );
+    }
+    return (
+      <TableFrame
+        label="Trigger links"
+        columns={[
+          'Name',
+          'Topic',
+          'Runs as',
+          'Trigger auth',
+          'Expiry',
+          'Params',
+          'Hash',
+          'Visibility',
+          <TH key="actions" aria-label="Actions" />,
+        ]}
+      >
+        {links.items.map((record) => (
+          <TriggerLinkRow
+            key={record.name}
+            record={record}
+            onShare={(shared) => {
+              open({ kind: 'share', link: shared });
+            }}
+            onRevoke={(name) => {
+              open({ kind: 'revoke', name });
+            }}
+          />
+        ))}
+      </TableFrame>
     );
-  } else if (query.isLoadingError) {
-    body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  } else if (query.data.items.length === 0) {
-    body = (
-      <EmptyState
-        title="No trigger links"
-        description={
-          canCreate
-            ? 'Create a trigger link to fire a hook topic from a scannable QR or shared URL.'
-            : undefined
-        }
-      />
-    );
-  } else {
-    body = (
-      <ScrollRegion label="Trigger links">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Name</TH>
-              <TH>Topic</TH>
-              <TH>Runs as</TH>
-              <TH>Trigger auth</TH>
-              <TH>Expiry</TH>
-              <TH>Params</TH>
-              <TH>Hash</TH>
-              <TH>Visibility</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {query.data.items.map((record) => (
-              <TriggerLinkRow
-                key={record.name}
-                record={record}
-                onShare={(shared) => {
-                  open({ kind: 'share', link: shared });
-                }}
-                onRevoke={(name) => {
-                  open({ kind: 'revoke', name });
-                }}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
-    );
-  }
+  };
 
   return (
     <Card>
@@ -192,9 +163,9 @@ export function TriggerLinksList({
         {canCreate ? null : (
           <OutsideAccessNote>Creating a trigger link is outside your access.</OutsideAccessNote>
         )}
-        {body}
+        <ListRead query={query}>{rows}</ListRead>
       </div>
-      <OpenTriggerLinkDialog dialogs={dialogs} lineEnds={lineEnds} />
+      {held === null ? null : <OpenTriggerLinkDialog key={held.key} held={held} />}
     </Card>
   );
 }

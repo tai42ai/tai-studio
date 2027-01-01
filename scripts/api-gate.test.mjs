@@ -4,10 +4,10 @@
 // parser and the surface diff the gate judges have their own suites
 // (api-report-parse.test.mjs, api-surface-diff.test.mjs).
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
-import { bumpClass, allowedBumps, gatePasses, previousPublishedTag } from './api-gate.mjs';
+import { allowedBumps, bumpClass, gatePasses, previousPublishedTag } from './api-gate.mjs';
 import { GateError } from './gate-error.mjs';
 
 // ---------------------------------------------------------------- bump class

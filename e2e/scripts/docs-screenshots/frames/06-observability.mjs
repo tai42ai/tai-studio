@@ -19,6 +19,8 @@
  *   the backend does not hold: the resolved route answers 502 and the missing-value panel
  *   renders.
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { FRAMED_SESSION_OWNER } from '../shared/framed-session.mjs';
 import { stubGet } from '../shared/route-stubs.mjs';
@@ -118,6 +120,11 @@ const SEEDED_TRACE_ID = 'docs-demo-024';
 
 const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 
+/**
+ * The waterfall row of the seeded trace's span `suffix`.
+ *
+ * @param {string} suffix
+ */
 const seededSpanRow = (suffix) =>
   `[data-testid="waterfall-row"][data-span-id="${SEEDED_TRACE_ID}-${suffix}"]`;
 
@@ -127,7 +134,13 @@ const SEEDED_PROMPT = 'Summarise the incident timeline for the service outage.';
 // The pointer of the `summarise` step's reference into the model call's answer.
 const SEEDED_REFERENCE_POINTER = '/0/parts/0/content';
 
-/** Select the seeded trace's span `suffix` and wait until its detail pane shows every one of `texts`. */
+/**
+ * Select the seeded trace's span `suffix` and wait until its detail pane shows every one of `texts`.
+ *
+ * @param {Page} page
+ * @param {string} suffix
+ * @param {...string} texts
+ */
 async function openSeededSpan(page, suffix, ...texts) {
   await page.locator(seededSpanRow(suffix)).click();
   for (const text of texts) {
@@ -139,13 +152,19 @@ async function openSeededSpan(page, suffix, ...texts) {
   }
 }
 
-/** Choose the span detail's "Resolved" view and wait until it shows `text`. */
+/**
+ * Choose the span detail's "Resolved" view and wait until it shows `text`.
+ *
+ * @param {Page} page
+ * @param {string} text
+ */
 async function showResolved(page, text) {
   const detail = page.getByTestId('span-detail');
   await detail.getByRole('radio', { name: 'Resolved' }).click();
   await detail.getByText(text).first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     name: 'dashboard',
@@ -253,4 +272,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

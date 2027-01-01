@@ -39,7 +39,7 @@ import {
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import { type Query, useQuery } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { AsksList, ParkedNote } from './AsksList';
 import {
@@ -176,9 +176,11 @@ export function BackgroundRuns({
   const [selectedRunId, setSelectedRunId] = useState<string | undefined>(activeRunId);
 
   // A fresh submit selects its run so the panel jumps to its live poll.
-  useEffect(() => {
+  const [submittedRunId, setSubmittedRunId] = useState(activeRunId);
+  if (submittedRunId !== activeRunId) {
+    setSubmittedRunId(activeRunId);
     if (activeRunId !== undefined) setSelectedRunId(activeRunId);
-  }, [activeRunId]);
+  }
 
   const recent = useQuery({
     queryKey: toolRunsListKey(toolName),

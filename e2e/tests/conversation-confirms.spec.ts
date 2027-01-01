@@ -5,7 +5,7 @@
  * force" in none of them before any answer. The reads each case asserts are served through
  * `page.route`; the session acts as one principal; no confirm is confirmed.
  */
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { seedCredential } from './helpers';
@@ -105,7 +105,7 @@ async function stubThreads(page: Page): Promise<void> {
 
 /** The open confirm, after its line is read: no "Close with force" in it, then cancelled. */
 async function readAndCancel(page: Page, title: string, line: string): Promise<void> {
-  const confirm: Locator = page.getByRole('dialog', { name: title });
+  const confirm = page.getByRole('dialog', { name: title });
   await expect(confirm.getByText(line)).toBeVisible();
   await expect(confirm.getByRole('button', { name: 'Close with force' })).toHaveCount(0);
   await confirm.getByRole('button', { name: 'Cancel' }).click();

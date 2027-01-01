@@ -21,14 +21,10 @@ import {
   PageHeader,
   type PageProps,
   ROUTE_LABELS,
-  ScrollRegion,
   Skeleton,
   Stack,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useApi,
 } from '@tai42/studio-sdk';
@@ -89,25 +85,14 @@ function DoorRow({ door }: { readonly door: DoorDeclaration }): ReactNode {
 
 function DoorsTable({ doors }: { readonly doors: readonly DoorDeclaration[] }): ReactNode {
   return (
-    <ScrollRegion label="Doors">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Identity</TH>
-            <TH>Thread</TH>
-            <TH>May start</TH>
-            <TH>Studio page</TH>
-            <TH>Registered by</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {doors.map((door) => (
-            <DoorRow key={door.name} door={door} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Doors"
+      columns={['Name', 'Identity', 'Thread', 'May start', 'Studio page', 'Registered by']}
+    >
+      {doors.map((door) => (
+        <DoorRow key={door.name} door={door} />
+      ))}
+    </TableFrame>
   );
 }
 

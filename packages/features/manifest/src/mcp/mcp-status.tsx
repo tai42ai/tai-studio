@@ -7,21 +7,17 @@ import {
   Badge,
   Button,
   EmptyState,
-  errorMessage,
-  ErrorState,
-  ScrollRegion,
   Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useCanWrite,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+import { ReadFailure } from '../ReadFailure';
 import {
   departedServers,
   DepartedVerdicts,
@@ -91,26 +87,22 @@ function ServerStatusTable({
   readonly verdicts: ReloadVerdicts;
 }): ReactNode {
   return (
-    <ScrollRegion label="MCP servers, table">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Server</TH>
-            <TH>Status</TH>
-            <TH>Detail</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map((row) => (
-            <BoundServerRow key={row.title} row={row} verdicts={verdicts} />
-          ))}
-          <DepartedVerdictsRow titles={departed} verdicts={verdicts} colSpan={4} />
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="MCP servers, table"
+      columns={[
+        'Server',
+        'Status',
+        'Detail',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {rows.map((row) => (
+        <BoundServerRow key={row.title} row={row} verdicts={verdicts} />
+      ))}
+      <DepartedVerdictsRow titles={departed} verdicts={verdicts} colSpan={4} />
+    </TableFrame>
   );
 }
 
@@ -120,9 +112,7 @@ export function McpStatusSection({ verdicts }: { readonly verdicts: ReloadVerdic
 
   useRegisterRefreshableRead(query);
   if (query.isPending) return <Skeleton height={72} />;
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  if (query.isLoadingError) return <ReadFailure query={query} />;
 
   // The MOUNTED table lists the servers that BOUND successfully; the ones the
   // viability check skipped live in the dedicated unbound-servers health section

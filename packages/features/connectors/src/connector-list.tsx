@@ -16,12 +16,9 @@ import {
   IconTile,
   ownConnectionOf,
   ownsRecord,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useAppNavigate,
   useBreakpoint,
@@ -271,42 +268,39 @@ export function ConnectorList({ connectors, ...rest }: ConnectorListProps): Reac
     );
   }
   return (
-    <ScrollRegion label={`${LIST_LABEL}, table`}>
-      <Table aria-label={LIST_LABEL}>
-        <THead>
-          <TR>
-            <TH>Connector</TH>
-            <TH>Source</TH>
-            <TH>Your account</TH>
-            <TH>Shared</TH>
-            <TH>
-              <span className="tai-visually-hidden">Actions</span>
-            </TH>
+    <TableFrame
+      label={`${LIST_LABEL}, table`}
+      tableLabel={LIST_LABEL}
+      columns={[
+        'Connector',
+        'Source',
+        'Your account',
+        'Shared',
+        <TH key="actions">
+          <span className="tai-visually-hidden">Actions</span>
+        </TH>,
+      ]}
+    >
+      {connectors.map((connector) => {
+        const entry = { connector, ...rest };
+        return (
+          <TR key={connector.id}>
+            <TD>
+              <ConnectorName {...entry} />
+            </TD>
+            <TD>{sourceLineOf(connector)}</TD>
+            <TD>
+              <YourAccount {...entry} />
+            </TD>
+            <TD>
+              <SharedAccounts {...entry} />
+            </TD>
+            <TD>
+              <ConnectorActs {...entry} />
+            </TD>
           </TR>
-        </THead>
-        <TBody>
-          {connectors.map((connector) => {
-            const entry = { connector, ...rest };
-            return (
-              <TR key={connector.id}>
-                <TD>
-                  <ConnectorName {...entry} />
-                </TD>
-                <TD>{sourceLineOf(connector)}</TD>
-                <TD>
-                  <YourAccount {...entry} />
-                </TD>
-                <TD>
-                  <SharedAccounts {...entry} />
-                </TD>
-                <TD>
-                  <ConnectorActs {...entry} />
-                </TD>
-              </TR>
-            );
-          })}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+        );
+      })}
+    </TableFrame>
   );
 }

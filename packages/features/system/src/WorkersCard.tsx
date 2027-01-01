@@ -16,7 +16,8 @@ import {
   errorMessage,
   ErrorState,
   FleetReloadReport,
-  Skeleton,
+  heldDialog,
+  SkeletonRows,
   Spinner,
   useApi,
   useCanWrite,
@@ -67,8 +68,8 @@ export function WorkersCard(): ReactNode {
   const hideReload = state.status === 'ready' && !canReloadFleet;
 
   const dialogs = useOpenDialog<ReloadConfirm>();
-  const { dialog } = dialogs;
   const { ends, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(dialogs, ends.failed);
   const [landed, setLanded] = useState<LandedReload | null>(null);
 
   const rows = workers.data?.workers ?? [];
@@ -76,13 +77,7 @@ export function WorkersCard(): ReactNode {
 
   let body: ReactNode;
   if (workers.isPending) {
-    body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    body = <SkeletonRows height={32} />;
   } else if (workers.isLoadingError) {
     body = (
       <ErrorState message={errorMessage(workers.error)} onRetry={() => void workers.refetch()} />
@@ -163,18 +158,16 @@ export function WorkersCard(): ReactNode {
 
       {body}
 
-      {dialog !== null ? (
+      {held !== null ? (
         <ReloadConfigDialog
-          key={dialogs.key}
-          targets={dialog.targets}
+          key={held.key}
+          targets={held.dialog.targets}
           onReloaded={(reply, targets) => {
             setLanded({ reply, targets });
-            dialogs.close(dialog);
+            held.onClose();
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

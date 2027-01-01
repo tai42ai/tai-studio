@@ -9,10 +9,9 @@ import {
   matchesSearch,
   type RouteSearch,
   useAppNavigate,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
 } from '@tai42/studio-sdk';
-import { type RefObject, useCallback, useRef } from 'react';
+import type { RefObject } from 'react';
 
 /** The search box's accessible name; the commit listener finds the box by it. */
 export const PUBLISHED_SEARCH_LABEL = 'Search publications by name';
@@ -31,20 +30,11 @@ export interface PublishedFilter {
 
 export function usePublishedFilter(search: RouteSearch<'publishing'>): PublishedFilter {
   const navigate = useAppNavigate();
-  const { kind, q: committedValue = '' } = search;
-  const [query, setQuery] = useSearchDraft(committedValue);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'publishing'> => ({ ...search, q }),
-    [search],
-  );
-  useSearchCommit({
+  const { kind } = search;
+  const { containerRef, query, setQuery } = useSearchFilter({
     token: 'publishing',
-    containerRef,
+    search,
     searchLabel: PUBLISHED_SEARCH_LABEL,
-    committedValue,
-    draft: query,
-    buildSearch,
     containerMissingError: 'The published list’s filter row did not attach.',
   });
   return {

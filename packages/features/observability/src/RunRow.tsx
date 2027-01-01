@@ -13,6 +13,7 @@ import {
   formatLatencyMs,
   formatTimestamp,
   formatTokenCount,
+  mergeSearch,
   openTargetProps,
   RunIdCell,
   sessionSearch,
@@ -22,7 +23,7 @@ import {
 } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { mergeSearch, type ObservabilitySearch } from './filters';
+import { type ObservabilitySearch } from './filters';
 import { RunCallsCell } from './RunCallsCell';
 import { RunConnectionsCell } from './RunConnectionsCell';
 import { RunOutcomeCell } from './RunOutcomeCell';

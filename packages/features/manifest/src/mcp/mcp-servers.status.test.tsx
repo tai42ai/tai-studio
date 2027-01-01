@@ -9,7 +9,7 @@ import {
 } from '@tai42/test-support';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import { McpServersSection } from './mcp-servers';
 import {
@@ -326,7 +326,8 @@ describe('McpServersSection — mounted + failed status', () => {
     // The mounted table lists the bound server; the failed one appears only under the
     // health section, never mixed into the mounted rows.
     await screen.findByText('srv');
-    const mounted = (screen.getByText('Mounted servers').closest('div') ?? null) as HTMLElement;
+    const mounted = screen.getByText('Mounted servers').closest('div');
+    assert.exists(mounted);
     expect(within(mounted).getByText('srv')).toBeInTheDocument();
     expect(within(mounted).queryByText('bad')).not.toBeInTheDocument();
     // The failed server shows up under its own health section instead.

@@ -7,7 +7,7 @@
  * bumps `formResetToken` so the seeded-once condition and jq controls remount blank.
  */
 import type { HookParams, StateBinding, TemplatedText } from '@tai42/api-client';
-import type { TargetChoice } from '@tai42/studio-sdk';
+import type { DoorContractFields, TargetChoice } from '@tai42/studio-sdk';
 import { useState } from 'react';
 
 /** Serialize a JSON object for its textarea; an empty or absent one prefills blank. */
@@ -99,7 +99,7 @@ function subjectSeed(initial?: HookParams): SubjectSeed {
   };
 }
 
-export interface HookFormFields {
+export interface HookFormFields extends DoorContractFields {
   readonly name: string;
   readonly setName: (value: string) => void;
   readonly topic: string;
@@ -115,18 +115,6 @@ export interface HookFormFields {
   readonly setMaxAttempts: (value: string) => void;
   readonly condition: TemplatedText | null;
   readonly setCondition: (value: TemplatedText | null) => void;
-  readonly startExpr: TemplatedText | null;
-  readonly setStartExpr: (value: TemplatedText | null) => void;
-  readonly cancelExpr: TemplatedText | null;
-  readonly setCancelExpr: (value: TemplatedText | null) => void;
-  readonly resumeExpr: TemplatedText | null;
-  readonly setResumeExpr: (value: TemplatedText | null) => void;
-  readonly extrasExpr: TemplatedText | null;
-  readonly setExtrasExpr: (value: TemplatedText | null) => void;
-  readonly sessionStartExpr: TemplatedText | null;
-  readonly setSessionStartExpr: (value: TemplatedText | null) => void;
-  readonly executionKey: string;
-  readonly setExecutionKey: (value: string) => void;
   readonly subjectTarget: string;
   readonly setSubjectTarget: (value: string) => void;
   readonly subjectKind: string;

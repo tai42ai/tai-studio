@@ -265,18 +265,19 @@ it('counts a question that came while a page was left to load once the list is r
   const badge = screen.getByTestId('interactions-badge');
   expect(badge).toHaveTextContent('2');
 
-  const standing = () => server.reads.filter((read) => read.signal?.aborted !== true).length;
-  const before = standing();
+  const before = server.reads.length;
   server.pending.push(pendingItem('c', { question: QUESTION }));
   for (const { channel } of server.connections) {
     await emitFrame(channel, 'interaction.add', JSON.stringify(pendingItem('c')));
   }
+  // The badge and the page each read the list again for the event, each on its own timer.
   await waitFor(
     () => {
-      expect(standing()).toBe(before + 1);
+      expect(server.reads).toHaveLength(before + 2);
     },
     { timeout: 5000 },
   );
+  expect(nth(server.reads, before).signal?.aborted).toBe(true);
   // A next page asked for now would replace the read the count waits on.
   expect(screen.getByRole('button', { name: 'Load more' })).toBeDisabled();
   await server.newestRead().answer();
@@ -303,14 +304,14 @@ it('loads a next page asked for before the list is read again for an event', asy
   for (const connection of [...server.connections]) await connection.open();
   for (const read of [...server.reads]) await read.answer();
 
-  for (const { channel } of server.connections) {
-    await emitFrame(channel, 'interaction.add', JSON.stringify(pendingItem('late')));
-  }
   await flush(() => {
     screen.getByRole('button', { name: 'Load more' }).click();
   });
   const nextPage = server.newestRead();
   expect(nextPage.cursor).toBe('1');
+  for (const { channel } of server.connections) {
+    await emitFrame(channel, 'interaction.add', JSON.stringify(pendingItem('late')));
+  }
   // The event's own read is due half a second after it.
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 700));

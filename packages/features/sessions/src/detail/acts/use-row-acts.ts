@@ -2,7 +2,8 @@
  * The acts asked at the timeline's rows: the controls a row draws and how the act asked at it
  * stands. The timeline redraws every row over a new object, so each stays one until it changes.
  */
-import { useMemo, useRef } from 'react';
+import { useLatest } from '@tai42/studio-sdk';
+import { useMemo } from 'react';
 
 import type { SessionAct } from '../state/state-table';
 import type { PendingActs } from '../state/use-pending-acts';
@@ -33,8 +34,7 @@ export function useRowActs({
   runs: { running, refusal, run },
 }: RowActsOptions): RowActs {
   // Read through a ref: the close is a new function at every event of the timeline.
-  const forceCloseRef = useRef(forceClose);
-  forceCloseRef.current = forceClose;
+  const forceCloseRef = useLatest(forceClose);
 
   const forks = offers('fork');
   const rewinds = offers('rewind');
@@ -59,7 +59,7 @@ export function useRowActs({
         forceClose: (position) => void run(position, () => forceCloseRef.current()),
       }),
     }),
-    [ask, run, forks, rewinds, closes, rewindPending, closePending],
+    [ask, run, forceCloseRef, forks, rewinds, closes, rewindPending, closePending],
   );
 
   const rowActs = useMemo(() => {

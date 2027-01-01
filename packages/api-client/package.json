@@ -52,9 +52,8 @@
   ],
   "scripts": {
     "build": "tsc -b tsconfig.build.json",
-    "typecheck": "tsc -b tsconfig.build.json && tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "api:build": "tsc -b tsconfig.build.json --clean && tsc -b tsconfig.build.json",
     "api:check": "pnpm run api:build && api-extractor run --config config/api-extractor.json",

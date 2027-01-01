@@ -17,8 +17,9 @@ import {
   FailedReplyOutcome,
   FeatureDisabled,
   featureDisabledMessage,
+  useLatest,
 } from '@tai42/studio-sdk';
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
 
 import type { OAuthNotice } from './oauth';
 
@@ -139,8 +140,7 @@ export function PassingNotice({
   readonly message: string;
   readonly onDismiss: () => void;
 }): ReactNode {
-  const dismissRef = useRef(onDismiss);
-  dismissRef.current = onDismiss;
+  const dismissRef = useLatest(onDismiss);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       dismissRef.current();
@@ -148,7 +148,7 @@ export function PassingNotice({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [of]);
+  }, [of, dismissRef]);
   return (
     <Banner kind="success" onDismiss={onDismiss}>
       <BannerLine kind="success">{message}</BannerLine>

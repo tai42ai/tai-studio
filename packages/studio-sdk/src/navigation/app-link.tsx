@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { useNavigation } from './context';
+import { takePlainClick } from './plain-click';
 import type { RouteSearch, RouteToken } from './types';
 
 export interface AppLinkProps<T extends RouteToken> {
@@ -51,11 +52,9 @@ export function AppLink<T extends RouteToken>({
   const onClick = useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
       onClickProp?.(event);
-      if (event.defaultPrevented) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      navigate(to, search);
+      takePlainClick(event, () => {
+        navigate(to, search);
+      });
     },
     [navigate, to, search, onClickProp],
   );

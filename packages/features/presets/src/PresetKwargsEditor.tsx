@@ -18,7 +18,7 @@
  * be saved silently.
  */
 import { Button, Field, SecretRefField, Select, Textarea, TextInput } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import {
   blankRow,
@@ -29,6 +29,7 @@ import {
   rowsValid,
   serializeRows,
 } from './kwargs-rows';
+import { useRowFocus } from './useRowFocus';
 
 // The secret-reference help shared by every fixed-kwargs authoring surface. Single-quoted
 // so the `${VAR}` marker stays literal text, never string interpolation.
@@ -88,32 +89,24 @@ export function PresetKwargsEditor({
   const [view, setView] = useState<'fields' | 'json'>(() =>
     'error' in parseRows(value) ? 'json' : 'fields',
   );
-  // The last text this editor emitted from its rows, so the external-sync effect below
-  // never reparses (and resets) rows on the editor's own echo.
-  const selfEmitted = useRef(value);
-  // The row to focus after an add/remove, or `add` for the "Add kwarg" button.
-  const [focusTarget, setFocusTarget] = useState<string | null>(null);
-  const keyInputs = useRef(new Map<string, HTMLInputElement>());
-  const addButton = useRef<HTMLButtonElement>(null);
+  // The last text this editor emitted from its rows, so the external sync below never
+  // reparses (and resets) rows on the editor's own echo.
+  const [selfEmitted, setSelfEmitted] = useState(value);
+  const [shownValue, setShownValue] = useState(value);
+  const { addRef, keyRef, focusNext } = useRowFocus();
 
   // An EXTERNAL value change (the door seeds a stored object, or the JSON view is edited)
   // reparses into rows; malformed text forces the JSON view. The editor's own emits are
   // skipped by the self-emitted guard, so an in-progress fields edit is never clobbered.
-  useEffect(() => {
-    if (value === selfEmitted.current) return;
-    const parsed = parseRows(value);
-    if ('rows' in parsed) setRows(parsed.rows.map(withId));
-    else setView('json');
-  }, [value]);
-
-  useEffect(() => {
-    if (focusTarget === null) return;
-    if (focusTarget === 'add') addButton.current?.focus();
-    else keyInputs.current.get(focusTarget)?.focus();
-    setFocusTarget(null);
-  }, [focusTarget]);
-
   const parsedValue = parseRows(value);
+  if (value !== shownValue) {
+    setShownValue(value);
+    if (value !== selfEmitted) {
+      if ('rows' in parsedValue) setRows(parsedValue.rows.map(withId));
+      else setView('json');
+    }
+  }
+
   const jsonMalformed = 'error' in parsedValue;
   const allRowsValid = rowsValid(rows);
   const submittable = view === 'fields' ? allRowsValid : !jsonMalformed;
@@ -128,7 +121,7 @@ export function PresetKwargsEditor({
     setRows(next);
     if (rowsValid(next)) {
       const text = serializeRows(next);
-      selfEmitted.current = text;
+      setSelfEmitted(text);
       if (text !== value) onChange(text);
     }
   };
@@ -138,13 +131,12 @@ export function PresetKwargsEditor({
   };
   const removeRow = (id: string): void => {
     const index = rows.findIndex((row) => row.id === id);
-    const previous = rows[index - 1];
-    setFocusTarget(previous !== undefined ? previous.id : 'add');
+    focusNext(rows[index - 1]?.id);
     commitRows(rows.filter((row) => row.id !== id));
   };
   const addRow = (): void => {
     const row = withId(blankRow());
-    setFocusTarget(row.id);
+    focusNext(row.id);
     commitRows([...rows, row]);
   };
 
@@ -157,7 +149,7 @@ export function PresetKwargsEditor({
     // Serialise the rows to pretty JSON on the way out, so the raw view shows the
     // canonical form rather than whatever compact text last seeded the editor.
     const text = serializeRows(rows);
-    selfEmitted.current = text;
+    setSelfEmitted(text);
     if (text !== value) onChange(text);
     setView('json');
   };
@@ -215,10 +207,7 @@ export function PresetKwargsEditor({
                 availableKeys={availableKeys}
                 keyPickingAvailable={keyPickingAvailable}
                 idPrefix={`${idPrefix}-${String(index)}`}
-                keyRef={(el) => {
-                  if (el === null) keyInputs.current.delete(row.id);
-                  else keyInputs.current.set(row.id, el);
-                }}
+                keyRef={keyRef(row.id)}
                 onKey={(key) => {
                   updateRow(row.id, { key });
                 }}
@@ -235,7 +224,7 @@ export function PresetKwargsEditor({
               />
             ))}
             <div>
-              <Button ref={addButton} type="button" variant="secondary" onClick={addRow}>
+              <Button ref={addRef} type="button" variant="secondary" onClick={addRow}>
                 Add kwarg
               </Button>
             </div>

@@ -14,10 +14,11 @@
  *
  * It reports `{ config, valid }` through `onChange` on mount and on every edit.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { collectEnvRefs } from '../env-markers';
 import { isRecord } from '../guards';
+import { useLatest } from '../hooks/useLatest';
 import { SchemaEditor, type SchemaEditorDraft } from '../schema-editor';
 import { defaultValueForSchema } from '../schema-form/default-value';
 import { JSON_SCHEMA_META_URI } from '../schema-form/json-schema-meta';
@@ -188,15 +189,6 @@ function SettingsGroup({
       {children}
     </fieldset>
   );
-}
-
-/** Keeps the latest `onChange` so the report effect runs on value changes only. */
-function useLatest<T>(current: T): { readonly current: T } {
-  const ref = useRef(current);
-  useEffect(() => {
-    ref.current = current;
-  });
-  return ref;
 }
 
 export function ExtensionConfigEditor({

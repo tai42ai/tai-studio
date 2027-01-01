@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, override
 from urllib.parse import parse_qs, urlsplit
 
 # The one seeded generic plugin's validated PluginSpec — a router item with a
@@ -190,7 +192,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler API)
+    def do_GET(self) -> None:
         path = self.path.split("?", 1)[0]
         if path == "/healthz":
             self._send(200, {"data": "OK"})
@@ -212,7 +214,7 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": f"not found: {path}"})
 
-    def do_POST(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler API)
+    def do_POST(self) -> None:
         path = self.path.split("?", 1)[0]
         # Drain the request body so the socket is reusable.
         length = int(self.headers.get("content-length", "0") or "0")
@@ -223,14 +225,17 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": f"not found: {path}"})
 
-    def log_message(self, *_args) -> None:  # silence per-request logging
-        return
+    @override
+    def log_message(self, format: str, *args: Any) -> None:
+        """Log no request."""
 
 
 def main() -> None:
+    """Serve the seeded registry on the loopback port ``MARKETPLACE_REGISTRY_PORT`` names, until stopped."""
     port = int(os.environ.get("MARKETPLACE_REGISTRY_PORT", "8799"))
     server = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
-    print(f"[docs-registry] serving seeded {_REF} on http://127.0.0.1:{port}", flush=True)
+    sys.stdout.write(f"[docs-registry] serving seeded {_REF} on http://127.0.0.1:{port}\n")
+    sys.stdout.flush()
     server.serve_forever()
 
 

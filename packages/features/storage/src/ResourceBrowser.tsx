@@ -5,17 +5,16 @@ import {
   Card,
   errorMessage,
   ErrorState,
-  type RouteSearch,
-  Skeleton,
+  heldDialog,
+  SkeletonRows,
   useAppNavigate,
   useLeaveWhereStillOn,
   useOpenDialog,
   useRegisterRefreshableRead,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { liesUnder } from './folders';
 import { PublishStoredDialog } from './PublishStored';
@@ -53,9 +52,9 @@ export function ResourceBrowser({
 
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const deleting = useOpenDialog<{ readonly dir: string }>();
-  const { dialog: deleteDialog } = deleting;
+  const heldDelete = heldDialog(deleting, lineEnds.failed);
   const publishing = useOpenDialog<{ readonly dir: string }>();
-  const { dialog: publishDialog } = publishing;
+  const heldPublish = heldDialog(publishing, lineEnds.failed);
   const leaveDeletedDir = useLeaveWhereStillOn(
     selected ?? null,
     () => {
@@ -66,20 +65,11 @@ export function ResourceBrowser({
 
   // The live filter draft; a filter arriving from the URL (deep-link, browser
   // back/forward) re-seeds it, so the box never states a filter the list is not showing.
-  const [query, setQuery] = useSearchDraft(committedQuery);
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'storage'> => ({ id: selected, q }),
-    [selected],
-  );
-  useSearchCommit({
+  const search = useMemo(() => ({ id: selected, q: committedQuery }), [selected, committedQuery]);
+  const { query, setQuery, containerRef } = useSearchFilter({
     token: 'storage',
-    containerRef,
+    search,
     searchLabel: SEARCH_LABEL,
-    committedValue: committedQuery,
-    draft: query,
-    buildSearch,
     containerMissingError: 'Storage browser container ref did not attach.',
   });
   const preserveQuery = query.trim() === '' ? undefined : query.trim();
@@ -88,13 +78,7 @@ export function ResourceBrowser({
   if (read.isLoadingError) {
     body = <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
   } else if (ids === undefined) {
-    body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    body = <SkeletonRows height={32} />;
   } else {
     body = (
       <ResourceExplorer
@@ -139,29 +123,25 @@ export function ResourceBrowser({
         <h2 className="tai-card-title">All resources</h2>
         {body}
       </div>
-      {publishDialog !== null ? (
+      {heldPublish !== null ? (
         <PublishStoredDialog
-          key={publishing.key}
-          stored={publishDialog.dir}
-          onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
-          onClose={() => {
-            publishing.close(publishDialog);
-          }}
+          key={heldPublish.key}
+          stored={heldPublish.dialog.dir}
+          onFailed={heldPublish.onFailed}
+          onClose={heldPublish.onClose}
         />
       ) : null}
-      {deleteDialog !== null && deleteDoor !== null ? (
+      {heldDelete !== null && deleteDoor !== null ? (
         <DeleteDirDialog
-          key={deleting.key}
-          dir={deleteDialog.dir}
+          key={heldDelete.key}
+          dir={heldDelete.dialog.dir}
           door={deleteDoor}
           onDeleted={() => {
-            deleting.close(deleteDialog);
-            leaveDeletedDir(deleteDialog.dir);
+            heldDelete.onClose();
+            leaveDeletedDir(heldDelete.dialog.dir);
           }}
-          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
-          onClose={() => {
-            deleting.close(deleteDialog);
-          }}
+          onFailed={heldDelete.onFailed}
+          onClose={heldDelete.onClose}
         />
       ) : null}
     </Card>

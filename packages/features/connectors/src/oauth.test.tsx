@@ -18,14 +18,18 @@ import type { FlowAnswer } from './connect-outcome';
 import type { PendingAct } from './finish-flow';
 import { Notice } from './notice';
 import {
-  OAUTH_REDIRECT_STORAGE_KEY,
-  OAUTH_RESUME_PARAMS,
   type OAuthNotice,
   POPUP_BLOCKED_NO_STATE,
   useOAuthPopup,
   useOAuthRedirectResume,
 } from './oauth';
-import { OAUTH_AWAITED_EVENT, type StartedFlow, UNREADABLE_STASH } from './oauth-callback';
+import {
+  OAUTH_AWAITED_EVENT,
+  OAUTH_REDIRECT_STORAGE_KEY,
+  OAUTH_RESUME_PARAMS,
+  type StartedFlow,
+  UNREADABLE_STASH,
+} from './oauth-callback';
 import {
   type FakePopup,
   makeClient,

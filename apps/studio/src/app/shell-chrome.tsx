@@ -10,6 +10,7 @@ import {
   RadioGroup,
   SignOutIcon,
   SunIcon,
+  takePlainClick,
   type ThemePreference,
   useNavigationGate,
   usePageFillActive,
@@ -33,13 +34,11 @@ export function useGuardedChromeLink(href: string): (event: MouseEvent<HTMLAncho
   const router = useRouter();
   return useCallback(
     (event: MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented) return;
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-        return;
-      event.preventDefault();
-      void gate(href).then((allowed) => {
-        if (!allowed) return;
-        void router.navigate({ to: href });
+      takePlainClick(event, () => {
+        void gate(href).then((allowed) => {
+          if (!allowed) return;
+          void router.navigate({ to: href });
+        });
       });
     },
     [gate, router, href],

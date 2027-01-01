@@ -6,10 +6,9 @@ import {
   matchesSearch,
   type RouteSearch,
   useAppNavigate,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
 } from '@tai42/studio-sdk';
-import { type RefObject, useCallback, useRef } from 'react';
+import { type RefObject } from 'react';
 
 /** The search box's accessible name; the commit listener finds the box by it. */
 export const APPS_SEARCH_LABEL = 'Search apps by name';
@@ -25,20 +24,10 @@ export interface AppsFilter {
 
 export function useAppsFilter(search: RouteSearch<'agents'>): AppsFilter {
   const navigate = useAppNavigate();
-  const { q: committedValue = '' } = search;
-  const [query, setQuery] = useSearchDraft(committedValue);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'agents'> => ({ ...search, q }),
-    [search],
-  );
-  useSearchCommit({
+  const { query, setQuery, containerRef } = useSearchFilter({
     token: 'agents',
-    containerRef,
+    search,
     searchLabel: APPS_SEARCH_LABEL,
-    committedValue,
-    draft: query,
-    buildSearch,
     containerMissingError: 'The apps’ search row did not attach.',
   });
   return {

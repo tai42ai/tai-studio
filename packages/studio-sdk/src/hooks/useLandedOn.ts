@@ -2,11 +2,19 @@
  * What an ending leaves on a page stands on the view it landed on — the view the person was
  * on when it landed, or the one the ending moved them to — and leaves with that view.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+import { useLatest } from './useLatest';
 
 interface Landing<V, S> {
   readonly at: V;
   readonly state: S;
+}
+
+/** The last landing, and the view shown since it was last judged. */
+interface Stored<V, S> {
+  readonly shown: V;
+  readonly landing: Landing<V, S> | null;
 }
 
 /**
@@ -27,21 +35,27 @@ export function useLandedOn<V, S>(
   /** Whether the person is on `at` now. */
   readonly isOn: (at: V) => boolean;
 } {
-  const [stored, setStored] = useState<Landing<V, S> | null>(null);
-  const here = useRef(view);
-  useEffect(() => {
-    here.current = view;
-    setStored((landing) => (landing !== null && !same(landing.at, view) ? null : landing));
-  }, [view, same]);
-  const land = useCallback((state: S | null): void => {
-    setStored(state === null ? null : { at: here.current, state });
-  }, []);
+  const [{ shown, landing }, setStored] = useState<Stored<V, S>>({ shown: view, landing: null });
+  if (!Object.is(shown, view)) {
+    setStored({
+      shown: view,
+      landing: landing !== null && same(landing.at, view) ? landing : null,
+    });
+  }
+  const here = useLatest(view);
   const landOn = useCallback((at: V, state: S): void => {
-    setStored({ at, state });
+    setStored((stored) => ({ ...stored, landing: { at, state } }));
   }, []);
-  const isOn = useCallback((at: V): boolean => same(here.current, at), [same]);
+  const land = useCallback(
+    (state: S | null): void => {
+      const at = here.current;
+      setStored((stored) => ({ ...stored, landing: state === null ? null : { at, state } }));
+    },
+    [here],
+  );
+  const isOn = useCallback((at: V): boolean => same(here.current, at), [here, same]);
   return {
-    on: stored !== null && same(stored.at, view) ? stored.state : null,
+    on: landing !== null && same(landing.at, view) ? landing.state : null,
     land,
     landOn,
     isOn,

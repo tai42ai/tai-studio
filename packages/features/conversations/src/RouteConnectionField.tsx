@@ -14,10 +14,9 @@ import {
   errorMessage,
   ErrorState,
   Field,
-  isForbiddenError,
   Select,
   type SelectOption,
-  useRegisterRefreshableRead,
+  useForbiddenRead,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useId } from 'react';
 
@@ -78,18 +77,8 @@ function useAccountReads({
   connections,
   connectors,
 }: Pick<RouteConnectionFieldProps, 'connections' | 'connectors'>) {
-  const refused = connections.isError && isForbiddenError(connections.error);
-  const connectorsRefused = connectors.isError && isForbiddenError(connectors.error);
-  useRegisterRefreshableRead({
-    isRefetchError: connections.isRefetchError && !refused,
-    error: connections.error,
-    refetch: connections.refetch,
-  });
-  useRegisterRefreshableRead({
-    isRefetchError: connectors.isRefetchError && !connectorsRefused,
-    error: connectors.error,
-    refetch: connectors.refetch,
-  });
+  const refused = useForbiddenRead(connections);
+  const connectorsRefused = useForbiddenRead(connectors);
   const failed =
     connections.isLoadingError && !refused
       ? connections

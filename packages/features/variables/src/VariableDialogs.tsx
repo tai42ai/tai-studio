@@ -4,6 +4,7 @@
  */
 import type { Variable } from '@tai42/api-client';
 import {
+  heldDialog,
   readAgain,
   RecordShareDialog,
   shareRefusalLine,
@@ -60,14 +61,9 @@ export function VariableDialogs({
   readonly dialogs: ReturnType<typeof useOpenDialog<VariableDialog>>;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
-  const ends = {
-    onFailed: dialogs.failureOfDialogAct(dialog, lineEnds.failed),
-    onClose: () => {
-      dialogs.close(dialog);
-    },
-  };
+  const held = heldDialog(dialogs, lineEnds.failed);
+  if (held === null) return null;
+  const { dialog, key, ...ends } = held;
   switch (dialog.act) {
     case 'create':
       return <CreateVariableDialog key={key} {...ends} />;

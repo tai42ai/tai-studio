@@ -15,7 +15,7 @@ import {
   type HandedTabPageProps,
   type HandedTabProps,
   myLimitsQuery,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useApi,
   useAppNavigate,
@@ -41,13 +41,7 @@ interface SessionsListProps {
 
 function SessionsList({ sessions, filter, onFilter, openButton }: SessionsListProps): ReactNode {
   if (sessions.isPending) {
-    return (
-      <Stack gap={2}>
-        {[0, 1, 2].map((row) => (
-          <Skeleton key={row} height={32} />
-        ))}
-      </Stack>
-    );
+    return <SkeletonRows height={32} />;
   }
   if (sessions.isLoadingError) {
     return (

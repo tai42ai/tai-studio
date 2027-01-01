@@ -11,9 +11,10 @@
  * (see the props) reshape the panel without giving up any Radix behaviour.
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { type ReactElement, type ReactNode, useRef } from 'react';
+import { type ReactElement, type ReactNode, useCallback } from 'react';
 
 import { assertSlotElement } from '../element-slot';
+import { useLatest } from '../hooks/useLatest';
 import {
   FailedRefreshBoundary,
   type RefreshableRead,
@@ -104,22 +105,19 @@ export function Dialog({
   // one — Escape and a pointer press outside the panel — so the trap and scrim
   // stay in place and only an explicit action can call `onOpenChange`.
   //
-  // The handlers are STABLE (created once) and read `dismissable` through a live
+  // The handler is STABLE (created once) and reads `dismissable` through a live
   // ref, deliberately: Radix's dismissable layer latches the handler it was given
   // and keeps calling that first closure, so a dialog that mounts dismissable and
   // later turns undismissable (the shown-once reveal) would go on honouring the
-  // stale `dismissable` if the value were read from the render closure. The ref,
-  // rewritten every render, is what a fresh gesture always sees.
-  const dismissableRef = useRef(dismissable);
-  dismissableRef.current = dismissable;
-  const dismissGuards = useRef({
-    onEscapeKeyDown: (event: KeyboardEvent) => {
+  // stale `dismissable` if the value were read from the render closure. The ref
+  // holds the value of the last render, which a fresh gesture always sees.
+  const dismissableRef = useLatest(dismissable);
+  const guardDismiss = useCallback(
+    (event: Event) => {
       if (!dismissableRef.current) event.preventDefault();
     },
-    onPointerDownOutside: (event: Event) => {
-      if (!dismissableRef.current) event.preventDefault();
-    },
-  }).current;
+    [dismissableRef],
+  );
 
   return (
     <RadixDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
@@ -133,7 +131,8 @@ export function Dialog({
         <RadixDialog.Content
           className={contentClasses.join(' ')}
           {...focusReturn}
-          {...dismissGuards}
+          onEscapeKeyDown={guardDismiss}
+          onPointerDownOutside={guardDismiss}
           {...(description === undefined ? { 'aria-describedby': undefined } : {})}
         >
           {/* The title always names the dialog; `chromeless` only hides it, moving

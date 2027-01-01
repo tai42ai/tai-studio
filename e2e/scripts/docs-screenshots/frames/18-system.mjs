@@ -6,7 +6,9 @@
  * - system-kinds — the same /system route scrolled to the "Plugin kinds" table, populated from
  *   `GET /api/system/kinds`.
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     name: 'system',
@@ -47,4 +49,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

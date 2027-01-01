@@ -49,9 +49,9 @@
  */
 import { type ReactNode, useId, useMemo, useState } from 'react';
 
-import { errorMessage, isForbiddenError } from '../errors';
+import { errorMessage } from '../errors';
+import { isForbiddenRead, useForbiddenRead } from '../hooks/useForbiddenRead';
 import { Badge } from './badge';
-import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import type { SelectOption } from './select';
@@ -180,11 +180,9 @@ function pickerState(
   available: readonly string[],
   value: string | null,
   unlistedLabel: string | undefined,
-  errorNote: string | undefined,
+  refused: boolean,
 ): PickerState {
   const stored = value !== null && value !== '' ? value : null;
-  // A host with `errorNote` draws the read's failure itself, a 403 included.
-  const refused = errorNote === undefined && query.isError && isForbiddenError(query.error);
   const loaded = query.data !== undefined && !refused;
   const unlisted =
     unlistedLabel !== undefined && loaded && stored !== null && !available.includes(stored);
@@ -227,7 +225,7 @@ export function toolSearchShown({
     availableNames(query.data, excludeNames),
     value,
     unlistedLabel,
-    undefined,
+    isForbiddenRead(query),
   );
   return selectView(state, disabled).searchShown;
 }
@@ -322,14 +320,16 @@ export function ToolPicker({
     () => availableNames(query.data, excludeNames),
     [query.data, excludeNames],
   );
-  const state = pickerState(query, available, value, unlistedLabel, errorNote);
-  const { phase, stored } = state;
-  // A host with `errorNote` says the read's failures itself.
-  useRegisterRefreshableRead({
-    isRefetchError: errorNote === undefined && query.isRefetchError && phase !== 'refused',
+  // A host with `errorNote` says the read's failures itself, a 403 included.
+  const saysFailure = errorNote === undefined;
+  const forbidden = useForbiddenRead({
+    isError: query.isError,
+    isRefetchError: saysFailure && query.isRefetchError,
     error: query.error,
     refetch: query.refetch,
   });
+  const state = pickerState(query, available, value, unlistedLabel, saysFailure && forbidden);
+  const { phase, stored } = state;
   const view = selectView(state, disabled);
 
   const listed = !state.pending && phase !== 'error' && phase !== 'refused';

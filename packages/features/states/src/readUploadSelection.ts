@@ -30,7 +30,7 @@ async function readJsonObjectFile(file: File): Promise<Record<string, unknown>> 
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`This file is not valid JSON: ${errorMessage(error)}`);
+    throw new Error(`This file is not valid JSON: ${errorMessage(error)}`, { cause: error });
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('This file must be a JSON object.');

@@ -117,22 +117,29 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
     onFoldersChanged,
   } = catalog;
 
-  const filter = useAgentsFilter(search, tagsByName, overlayLoaded);
-  const { matchesSelects } = filter;
+  const {
+    containerRef,
+    matchesSelects,
+    setKind,
+    setVisibility,
+    clear,
+    search: nameSearch,
+    tags,
+  } = useAgentsFilter(search, tagsByName, overlayLoaded);
   const shown = useMemo(() => entries.filter(matchesSelects), [entries, matchesSelects]);
   const holdsAgents = useMemo(
     () => entries.some((entry) => (folderIdByName.get(entry.name) ?? null) === currentFolderId),
     [entries, folderIdByName, currentFolderId],
   );
   const clearFilters = (
-    <Button type="button" onClick={filter.clear}>
+    <Button type="button" onClick={clear}>
       Clear filters
     </Button>
   );
   const noMatch = { title: NO_MATCH_TITLE, action: clearFilters };
 
   return (
-    <div className="tai-stack" ref={filter.containerRef}>
+    <div className="tai-stack" ref={containerRef}>
       {metaQuery.isLoadingError ? (
         // Without the overlay the folders are unknown, so every agent shows at the root.
         <ErrorState
@@ -144,8 +151,8 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
         <AgentsFilterSelects
           kind={search.kind}
           visibility={search.visibility}
-          onKindChange={filter.setKind}
-          onVisibilityChange={filter.setVisibility}
+          onKindChange={setKind}
+          onVisibilityChange={setVisibility}
         />
       )}
       {entries.length > 0 && shown.length === 0 ? (
@@ -181,8 +188,8 @@ function LoadedAgentExplorer({ catalog, search, lineEnds }: AgentExplorerProps):
                 )
               : undefined
           }
-          search={filter.search}
-          tags={filter.tags}
+          search={nameSearch}
+          tags={tags}
           emptyStates={{
             empty: canCreate
               ? { title: `${EMPTY_TITLE} ${EMPTY_INVITE}`, action: <NewAgentButton /> }

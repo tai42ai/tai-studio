@@ -14,6 +14,7 @@ import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
 import { Select } from '../components/select';
 import { useListRows } from '../schema-form/list-rows';
+import { BindingRowList } from './BindingRowList';
 import { BindingTemplatedJqField } from './BindingTemplatedJqField';
 import { findByRef, type ResolvedTemplateJq } from './catalog';
 import { programOptions } from './select-options';
@@ -200,28 +201,13 @@ export function InjectionList({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      {list.rows.map(({ id, item: injection }, index) => (
-        <InjectionRow
-          key={id}
-          removeRef={list.removeRef(id)}
-          injection={injection}
-          index={index}
-          inputJq={inputJq}
-          templates={templates}
-          onChange={(next) => {
-            list.set(id, next);
-          }}
-          onRemove={() => {
-            list.remove(id);
-          }}
-        />
-      ))}
-      <div>
-        <Button ref={list.addRef} type="button" variant="ghost" onClick={add}>
-          Add input
-        </Button>
-      </div>
-    </div>
+    <BindingRowList
+      list={list}
+      addLabel="Add input"
+      onAdd={add}
+      renderRow={({ item, ...row }) => (
+        <InjectionRow {...row} injection={item} inputJq={inputJq} templates={templates} />
+      )}
+    />
   );
 }

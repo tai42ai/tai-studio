@@ -10,6 +10,8 @@
  *   and the env refs, forced: the demo installs no connector): one an install wrote, read-only
  *   with its env checklist, and one written by hand, editable.
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { VIEWPORT, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { stubGet } from '../shared/route-stubs.mjs';
 
@@ -58,7 +60,12 @@ const TRACKER = {
   others_connected: null,
 };
 
-/** One installed-listing row of `ref` holding `items`. */
+/**
+ * One installed-listing row of `ref` holding `items`.
+ *
+ * @param {string} ref
+ * @param {{ kind: string, name: string }[]} items
+ */
 function installedListingRow(ref, items) {
   return {
     ref,
@@ -76,7 +83,11 @@ function installedListingRow(ref, items) {
   };
 }
 
-/** The "MCP servers" block's Configuration card, which holds the config editor's entries. */
+/**
+ * The "MCP servers" block's Configuration card, which holds the config editor's entries.
+ *
+ * @param {Page} page
+ */
 function managedEntriesCard(page) {
   return page
     .getByRole('region', { name: 'MCP servers' })
@@ -84,8 +95,12 @@ function managedEntriesCard(page) {
     .filter({ has: page.getByRole('heading', { name: 'Configuration', level: 3 }) });
 }
 
-/** Serve the config editor's two entries, the connector they use, the install that wrote the
- * first, and its env ref. */
+/**
+ * Serve the config editor's two entries, the connector they use, the install that wrote the
+ * first, and its env ref.
+ *
+ * @param {Page} page
+ */
 async function stubManagedEntries(page) {
   await stubGet(page, '/api/manifest/preserved', MANAGED_MANIFEST);
   await stubGet(page, '/api/connectors', {
@@ -107,6 +122,7 @@ async function stubManagedEntries(page) {
   ]);
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   // A non-empty `user_tools` renders the manifest JSON tree with that key; the "MCP
   // servers" block holds the mounted servers, the config editor and the connectors' servers,
@@ -162,4 +178,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

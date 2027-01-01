@@ -1,5 +1,6 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 
+import { useLatest } from '../hooks/useLatest';
 import { isInputMethodKey } from '../input-method';
 import { useAppNavigate } from './context';
 import type { RouteSearch, RouteToken } from './types';
@@ -49,8 +50,7 @@ export function useSearchCommit<T extends RouteToken>({
 
   // The latest draft + committed value, so the delegated listeners bind once instead
   // of per keystroke.
-  const commitState = useRef({ draft, committedValue });
-  commitState.current = { draft, committedValue };
+  const commitState = useLatest({ draft, committedValue });
 
   const commit = useCallback(
     (value: string): void => {
@@ -60,7 +60,7 @@ export function useSearchCommit<T extends RouteToken>({
       const next = value.trim();
       navigate(token, buildSearch(next === '' ? undefined : next), { replace: true });
     },
-    [navigate, token, buildSearch],
+    [navigate, token, buildSearch, commitState],
   );
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function useSearchCommit<T extends RouteToken>({
       el.removeEventListener('keydown', onKeyDown);
       el.removeEventListener('focusout', onFocusOut);
     };
-  }, [commit, containerRef, containerMissingError, searchLabel]);
+  }, [commit, commitState, containerRef, containerMissingError, searchLabel]);
 }
 
 /**

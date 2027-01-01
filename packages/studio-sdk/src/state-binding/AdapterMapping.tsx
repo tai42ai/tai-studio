@@ -27,6 +27,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '../components/primitives';
+import { useLatest } from '../hooks/useLatest';
 import type { AdapterCompileResult, MappingRow } from './adapter';
 import { MappingRowEditor } from './adapter-mapping-row';
 import { BindingJqField, type TemplateJqSuggestion } from './BindingJqField';
@@ -110,12 +111,14 @@ export function HeldAdapterMapping({
   // operator who accepts the shown default must not leave an empty adapter the platform's
   // save-time compile check refuses. A jq that was edited, or that no rows say, is left alone.
   const mappedKey = [...mapped, '', ...platformKeys].join('\u0000');
-  useEffect(() => {
+  const storeRowsRef = useLatest(() => {
     if (canMap) {
       if (!jqEdited && !unreadable) store();
     } else if (mode === 'fields') onChange(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mappedKey]);
+  });
+  useEffect(() => {
+    storeRowsRef.current();
+  }, [mappedKey, storeRowsRef]);
 
   // A jq the row form cannot represent keeps the raw view and surfaces a note instead of
   // clobbering it. With no declared input there is nothing to map — the toggle returns to

@@ -26,9 +26,10 @@ import {
   agentKindsKey,
   coversAnyRoute,
   installedMarketplacePluginsKey,
-  isForbiddenError,
+  isForbiddenRead,
   isFullProjection,
   type RefreshableRead,
+  unlessForbidden,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -75,7 +76,7 @@ interface QueryLike<T> {
 function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
   if (reach === 'refused') return { status: 'refused' };
   if (reach === 'pending' || query.isPending) return { status: 'loading' };
-  if (query.isError && isForbiddenError(query.error)) return { status: 'refused' };
+  if (isForbiddenRead(query)) return { status: 'refused' };
   if (query.isLoadingError) {
     return {
       status: 'failed',
@@ -86,15 +87,6 @@ function stateOf<T>(reach: Reach, query: QueryLike<T>): ReadState<T> {
     };
   }
   return { status: 'ready', data: query.data as T, rereading: query.isFetching };
-}
-
-/** A read's failed re-read for a line to say; a refusal is a state of its own. */
-function rereadOf(query: QueryLike<unknown>): RefreshableRead {
-  return {
-    isRefetchError: query.isRefetchError && !isForbiddenError(query.error),
-    error: query.error,
-    refetch: query.refetch,
-  };
 }
 
 function mapped<S, T>(state: ReadState<S>, map: (data: S) => T): ReadState<T> {
@@ -233,10 +225,10 @@ export function useConnectionsReads(): ConnectionsReads {
     ),
     signInKinds: mapped(stateOf(kindsReach, kinds), (data) => signInKindsOf(data.items)),
     rereads: {
-      services: rereadOf(connectors),
-      connections: rereadOf(connections),
-      signInKinds: rereadOf(kinds),
-      listings: [rereadOf(installed), rereadOf(pages)],
+      services: unlessForbidden(connectors),
+      connections: unlessForbidden(connections),
+      signInKinds: unlessForbidden(kinds),
+      listings: [unlessForbidden(installed), unlessForbidden(pages)],
     },
   };
 }
