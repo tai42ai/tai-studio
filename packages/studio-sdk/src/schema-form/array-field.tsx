@@ -1,6 +1,6 @@
 /**
- * The array field renderer. Each item is a nested {@link FieldNode}; edits map
- * the list to a new array (add appends a seeded item, remove drops the item).
+ * The array field renderer. Each item is drawn with `node`; edits map the list to a new
+ * array (add appends a seeded item, remove drops the item).
  * One that may be left unset offers "Not set" above its rows, apart from the empty list.
  * An item's own field state (an upload in flight, a draft) stays with it when an earlier
  * item leaves.
@@ -17,11 +17,10 @@ import { useContext } from 'react';
 
 import { CloseIcon } from '../components/icons';
 import { Button } from '../components/primitives';
-import { classifySchema } from './classify';
 import { EmptyListWordContext } from './context';
-import { defaultValueForSchema } from './default-value';
+import { newRowValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
-import { FieldNode } from './field-node';
+import type { FieldNodeComponent } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
 import { useListRows } from './list-rows';
 import { isNotSet, NotSetCheckbox } from './not-set';
@@ -29,6 +28,7 @@ import { useSeedingAction } from './seeding-action';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
 export function ArrayField({
+  node: FieldNode,
   heading,
   description,
   error,
@@ -42,6 +42,7 @@ export function ArrayField({
   idPrefix,
   words,
 }: {
+  node: FieldNodeComponent;
   heading: string;
   description: string | undefined;
   error: string | undefined;
@@ -66,7 +67,7 @@ export function ArrayField({
 
   const add = useSeedingAction(items);
   const addItem = (): void => {
-    const item = add.seed(() => newItemValue(items, root));
+    const item = add.seed(() => newRowValueForSchema(items, root));
     if (item.ok) listRows.add(item.value);
   };
   const changeFor = useKeyedCallbacks<number, unknown>(
@@ -129,18 +130,4 @@ export function ArrayField({
 
 function listOf(value: unknown): unknown[] {
   return Array.isArray(value) ? (value as unknown[]) : [];
-}
-
-function newItemValue(schema: JsonSchema, root: JsonSchema): unknown {
-  const seeded = defaultValueForSchema(schema, root);
-  if (seeded !== undefined) return seeded;
-  const classified = classifySchema(schema, root);
-  switch (classified.model.kind) {
-    case 'string':
-      return '';
-    case 'boolean':
-      return false;
-    default:
-      return undefined;
-  }
 }

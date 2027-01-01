@@ -3,8 +3,8 @@
  * An object variant renders its properties inline (skipping a discriminator tag
  * the variant fixes to one value, which the picker sets), with the variant's required fields carrying the
  * design system's required marker; a scalar/enum variant renders as a single
- * nested {@link FieldNode}. Selecting a variant seeds a concrete value for it,
- * preserving the fields the outgoing value shares with the new variant (see
+ * nested `node`. Selecting a variant
+ * seeds a concrete value for it, preserving the fields the outgoing value shares with the new variant (see
  * {@link switchVariantValue}).
  *
  * One that may be left unset offers "Not set" first in the picker, which shows no variant.
@@ -22,7 +22,7 @@ import { classifySchema } from './classify';
 import { skeletonValueForSchema } from './default-value';
 import { FieldGroup } from './field-group';
 import type { FieldModel, UnionVariant } from './field-model';
-import { FieldNode } from './field-node';
+import type { FieldNodeComponent } from './field-node';
 import { useNewestValue } from './newest-value';
 import { NOT_SET_OPTION, unsetKey } from './not-set';
 import { ObjectFields } from './object-fields';
@@ -154,6 +154,7 @@ function useShownVariant(
 }
 
 export function UnionField({
+  node: FieldNode,
   heading,
   description,
   error,
@@ -167,6 +168,7 @@ export function UnionField({
   errors,
   idPrefix,
 }: {
+  node: FieldNodeComponent;
   heading: string;
   description: string | undefined;
   error: string | undefined;
@@ -227,6 +229,7 @@ export function UnionField({
       {activeClassified?.model.kind === 'object' ? (
         <div className={groupClass}>
           <ObjectFields
+            node={FieldNode}
             properties={activeClassified.model.properties}
             shape={activeClassified.model.shape}
             requiredKeys={activeClassified.model.required}

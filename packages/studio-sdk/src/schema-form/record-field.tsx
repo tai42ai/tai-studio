@@ -1,7 +1,7 @@
 /**
  * The record (string-keyed map) field renderer. Each entry is a key input plus a
- * value editor built from the map's value schema; add appends a blank-key entry,
- * remove drops one by row. Rows carry a synthetic stable id — not their key — so
+ * value editor, a `node` drawn from the map's value schema; add appends a blank-key
+ * entry, remove drops one by row. Rows carry a synthetic stable id — not their key — so
  * an entry keeps its identity (and focus) while its key is being typed, and so a
  * transiently blank or duplicate key never remounts a row or clobbers another. A map that may
  * be left unset offers "Not set" above its rows, apart from the empty map.
@@ -21,12 +21,11 @@ import { Field } from '../components/field';
 import { CloseIcon } from '../components/icons';
 import { TextInput } from '../components/inputs';
 import { Button } from '../components/primitives';
-import { classifySchema } from './classify';
 import { FormErrorWordsContext, RecordEntryRendererContext } from './context';
-import { defaultValueForSchema } from './default-value';
+import { newRowValueForSchema } from './default-value';
 import type { FormErrorWords } from './error-words';
 import { FieldGroup } from './field-group';
-import { FieldNode } from './field-node';
+import type { FieldNodeComponent } from './field-node';
 import { useKeyedCallbacks } from './keyed-callbacks';
 import { type MapRows, useMapRows } from './map-rows';
 import { isNotSet, NotSetCheckbox } from './not-set';
@@ -34,6 +33,7 @@ import { useSeedingAction } from './seeding-action';
 import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
 export function RecordField({
+  node: FieldNode,
   heading,
   description,
   error,
@@ -48,6 +48,7 @@ export function RecordField({
   idPrefix,
   words,
 }: {
+  node: FieldNodeComponent;
   heading: string;
   description: string | undefined;
   error: string | undefined;
@@ -75,7 +76,7 @@ export function RecordField({
   );
   const add = useSeedingAction(values);
   const addRow = (): void => {
-    const entry = add.seed(() => newEntryValue(values, root));
+    const entry = add.seed(() => newRowValueForSchema(values, root));
     if (entry.ok) mapRows.add(entry.value);
   };
   const key = words?.keyLabel;
@@ -183,18 +184,4 @@ function rowKeyFault(
   if (blankRowIds.has(id)) return errorWords.blank_key({ key });
   if (duplicateRowIds.has(id)) return errorWords.duplicate_key({ key });
   return undefined;
-}
-
-function newEntryValue(schema: JsonSchema, root: JsonSchema): unknown {
-  const seeded = defaultValueForSchema(schema, root);
-  if (seeded !== undefined) return seeded;
-  const classified = classifySchema(schema, root);
-  switch (classified.model.kind) {
-    case 'string':
-      return '';
-    case 'boolean':
-      return false;
-    default:
-      return undefined;
-  }
 }
