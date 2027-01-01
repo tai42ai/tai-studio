@@ -32,12 +32,10 @@
  * and four of the six call sites were fixed by hand while two were missed
  * anyway. A per-site gate is the only thing that would have caught them.
  *
- * It FAILS CLOSED. An earlier form of this gate listed the group children
- * (`RadioGroup`) and passed everything else, which let six live sites through —
- * `<Field><MultiToolPicker/></Field>` and friends, each a composite that opens
- * its own `Field` so the OUTER id is claimed by nobody. The list below is
- * therefore the CLAIMING children, and a child that is not on it is a violation
- * until it is marked or added with a reason. A new composite is then a red test
+ * It FAILS CLOSED. The list below is the CLAIMING children, and a child that is not
+ * on it is a violation until it is marked or added with a reason: a composite that
+ * opens its own `Field`, as the SDK's `MultiToolPicker` (`multi-tool-picker.tsx`)
+ * does, leaves the OUTER id claimed by nobody, so a new composite is a red test
  * rather than a silent dangling IDREF.
  *
  * KNOWN BLIND SPOT, stated rather than papered over: the scan reads the element
@@ -298,10 +296,16 @@ const EXPRESSION_CHILD_SITES: Readonly<Record<string, string>> = {
     'OutsideAccessNote on a refused read, ErrorState on a failed one, Select otherwise — group is branch-conditional.',
   'packages/features/settings/src/SandboxProfileDialog.tsx':
     'ErrorState on a failed read, Select otherwise — group is branch-conditional.',
+  'packages/features/conversations/src/ReplyTextsFields.tsx':
+    'LoadingLine while the list loads, ReadFailure on a failed read, AdmittedReplies once it is known, in cards whose Fields name themselves — the Field is marked group.',
   'packages/features/hooks/src/VerifierSelectField.tsx':
     'Select on the ready branch, ErrorState / <p role="status"> otherwise — group is branch-conditional.',
   'packages/features/manifest/src/mcp/mcp-entry-cards.tsx':
     'The referenced key as code, or nothing, then OutsideAccessNote — no control, and the Field is marked group; the editable branch is SecretRefField, outside this Field.',
+  'packages/features/media-formats/src/FileInputField.tsx':
+    "Select where the tool's inputs were read, TextInput where the name is typed — one control either way, so the Field carries no group.",
+  'packages/features/publishing/src/NewPublicationDialog.tsx':
+    'The Kind: a Select where it is chosen, a <span> of its label where the opener fixes it — group is branch-conditional.',
   'packages/features/sessions/src/AgentField.tsx':
     'ErrorState on a failed read, Skeleton while it loads — neither holds a control, and the Field is marked group; the ready SearchableSelect stands in a Field of its own.',
   'packages/features/sessions/src/VersionField.tsx':

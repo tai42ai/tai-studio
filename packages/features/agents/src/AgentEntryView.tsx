@@ -40,12 +40,12 @@ function EntryName({ entry }: { readonly entry: AgentEntry }): ReactNode {
   );
 }
 
-/** Opens the Sessions page's open dialog with this template chosen. */
+/** Opens the Sessions tab's open dialog with this template chosen. */
 function OpenSessionLink({ agentName }: { readonly agentName: string }): ReactNode {
   return (
     <AppLink
-      to="sessions"
-      search={{ open: agentName }}
+      to="agents"
+      search={{ tab: 'sessions', open: agentName }}
       className="tai-btn tai-btn-secondary"
       aria-label={`Open a session with ${agentName}`}
     >

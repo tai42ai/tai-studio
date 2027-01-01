@@ -95,6 +95,8 @@ export type {
   TriggerLinkCreateBody,
   ValidateConditionBody,
   VendorAppBody,
+  VersionUploadBody,
+  VersionUploadFile,
 } from './client';
 export { createApiClient, isSafeApiPath } from './client';
 export { isRefusedBeforeWriting } from './config-write-refusal';

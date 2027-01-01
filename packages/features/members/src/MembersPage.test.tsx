@@ -776,6 +776,10 @@ describe('MembersPage person actions', () => {
         network_reach: null,
         environment_reach: null,
         share_with_everyone: null,
+        max_publications: null,
+        max_apps: null,
+        max_publication_version_bytes: null,
+        publish_not_live: null,
       },
       defaults: {
         max_open_sessions: 5,
@@ -784,6 +788,10 @@ describe('MembersPage person actions', () => {
         network_reach: 'open',
         environment_reach: 'custom',
         share_with_everyone: true,
+        max_publications: 20,
+        max_apps: 5,
+        max_publication_version_bytes: 268435456,
+        publish_not_live: false,
       },
       effective: {
         max_open_sessions: 5,
@@ -792,6 +800,10 @@ describe('MembersPage person actions', () => {
         network_reach: 'open',
         environment_reach: 'custom',
         share_with_everyone: true,
+        max_publications: 20,
+        max_apps: 5,
+        max_publication_version_bytes: 268435456,
+        publish_not_live: false,
       },
     };
     const setLimits = vi.fn().mockResolvedValue(limits);
@@ -1122,6 +1134,10 @@ describe('MembersPage: a write refused after its dialog was cancelled', () => {
     network_reach: null,
     environment_reach: null,
     share_with_everyone: null,
+    max_publications: null,
+    max_apps: null,
+    max_publication_version_bytes: null,
+    publish_not_live: null,
   };
   const held = {
     ...member,
@@ -1225,6 +1241,10 @@ describe('MembersPage: a write refused after its dialog was cancelled', () => {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 268435456,
+    publish_not_live: false,
   };
 
   it.each(DOORS)(

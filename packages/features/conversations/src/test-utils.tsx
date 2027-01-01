@@ -43,10 +43,9 @@ import {
 } from '@tai42/studio-sdk';
 import { refusalReaders, toolTagRow } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult, screen, waitFor } from '@testing-library/react';
-import type userEvent from '@testing-library/user-event';
+import { render, type RenderResult } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
-import { expect, type Mock, vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 
 import { type PageEnds, usePageEnds } from './page-ends';
 import type { ConversationsSearch } from './search';
@@ -83,6 +82,10 @@ const baseProjection: MeProjection = {
   mintable: false,
 };
 
+/** A door that admits no reply: what a route form not about its reply texts reads. */
+const noReplyCodes: ApiClient['listConversationReplyCodes'] = () =>
+  Promise.resolve({ platform: [], channel: [] });
+
 /**
  * Fold capability wiring into the stub. When a `projection` is given, seed the session
  * key and a `getMe` returning it so `AuthProvider` authenticates and `CapabilityProvider`
@@ -93,13 +96,19 @@ const baseProjection: MeProjection = {
 function withCapabilities(client: StubApiClient, projection: MeProjection | undefined): ApiClient {
   if (projection === undefined) {
     globalThis.sessionStorage.removeItem(SESSION_KEY);
-    return { constants: servedConstants, ...refusalReaders, ...client } as ApiClient;
+    return {
+      constants: servedConstants,
+      ...refusalReaders,
+      listConversationReplyCodes: noReplyCodes,
+      ...client,
+    } as ApiClient;
   }
   globalThis.sessionStorage.setItem(SESSION_KEY, 'sk-test');
   return {
     constants: servedConstants,
     ...refusalReaders,
     getMe: () => Promise.resolve(projection),
+    listConversationReplyCodes: noReplyCodes,
     ...client,
   } as ApiClient;
 }
@@ -306,6 +315,7 @@ export function makeRoute(overrides: Partial<ConversationRouteView> = {}): Conve
     reply_texts: null,
     runs_as_fingerprint: 'fp-1',
     locale: null,
+    conversions: [],
     overlap: { running: 'continue', deliver: 'one', settle_seconds: 0 },
     ...overrides,
   } as ConversationRouteView;
@@ -536,31 +546,7 @@ export function channelListing(
   };
 }
 
-/**
- * Opens a named combobox once it is enabled: a picker over a pending read renders a
- * disabled control, and a click on it opens no listbox.
- */
-export async function openSelect(
-  user: ReturnType<typeof userEvent.setup>,
-  name: RegExp | string,
-): Promise<HTMLElement> {
-  const combobox = await screen.findByRole('combobox', { name });
-  await waitFor(() => {
-    expect(combobox).toBeEnabled();
-  });
-  await user.click(combobox);
-  return combobox;
-}
-
-/** Opens a named combobox and picks the named option. */
-export async function pickOption(
-  user: ReturnType<typeof userEvent.setup>,
-  name: RegExp | string,
-  option: RegExp | string,
-): Promise<void> {
-  await openSelect(user, name);
-  await user.click(await screen.findByRole('option', { name: option }));
-}
+export { openSelect, pickOption } from '@tai42/test-support';
 
 /**
  * Hosts a component under the Conversations page's write ends for the view `route` and

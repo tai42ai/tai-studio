@@ -12,31 +12,37 @@ import { templatedText } from '../templated-text';
 export const accessPolicy = z.object({ "condition": templatedText.nullable().default(null), "policy_data": z.record(z.string(), z.unknown()).default({}), "scopes": z.array(z.string()).default([]) });
 export type AccessPolicy = z.infer<typeof accessPolicy>;
 
+export const conversionLine = z.object({ "from_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")), "to_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")) }).strict();
+export type ConversionLine = z.infer<typeof conversionLine>;
+
 export const overlapPolicy = z.object({ "deliver": z.enum(["one","all"]).default("one"), "running": z.enum(["continue","cancel"]).default("continue"), "settle_seconds": z.number().int().gte(0).lte(30).default(0) });
 export type OverlapPolicy = z.infer<typeof overlapPolicy>;
 
-export const localizedReplyText = z.record(z.string(), z.string().regex(new RegExp("\\S")).min(1).max(2000));
+export const pluralForms = z.record(z.string(), z.string().regex(new RegExp("\\S")).min(1).max(2000));
+export type PluralForms = z.infer<typeof pluralForms>;
+
+export const localizedReplyText = z.record(z.string(), z.union([z.string().regex(new RegExp("\\S")).min(1).max(2000), pluralForms]));
 export type LocalizedReplyText = z.infer<typeof localizedReplyText>;
 
-export const replyTexts = z.object({ "error": localizedReplyText.nullable().default(null), "pairing_code": localizedReplyText.nullable().default(null), "pairing_code_invalid": localizedReplyText.nullable().default(null), "pairing_code_own_conversation": localizedReplyText.nullable().default(null), "pairing_link_unavailable": localizedReplyText.nullable().default(null), "pairing_linked": localizedReplyText.nullable().default(null), "pairing_not_linked": localizedReplyText.nullable().default(null), "pairing_unlink_unavailable": localizedReplyText.nullable().default(null), "pairing_unlinked": localizedReplyText.nullable().default(null), "rejected_choice_unavailable": localizedReplyText.nullable().default(null), "rejected_could_not_receive": localizedReplyText.nullable().default(null), "rejected_too_large": localizedReplyText.nullable().default(null), "rejected_unreadable": localizedReplyText.nullable().default(null), "rejected_unsupported_type": localizedReplyText.nullable().default(null), "slow_down": localizedReplyText.nullable().default(null), "unavailable": localizedReplyText.nullable().default(null) }).strict();
+export const replyTexts = z.record(z.string(), localizedReplyText);
 export type ReplyTexts = z.infer<typeof replyTexts>;
 
 export const retryLevel = z.enum(["never","never_reached","not_known","returned_failure"]);
 export type RetryLevel = z.infer<typeof retryLevel>;
 
-export const apiConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const apiConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.string().nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "conversions": z.array(conversionLine).default([]), "door": z.literal("api:conversations-messages"), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRoute = z.infer<typeof apiConversationRoute>;
 
-export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const apiConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.string().regex(new RegExp("^[hH][tT][tT][pP][sS]://[^/?#@]+(?:[/?#]|$)")).nullable().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.null().default(null), "conversions": z.array(conversionLine).default([]), "door": z.literal("api:conversations-messages"), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.null().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ApiConversationRouteCreate = z.infer<typeof apiConversationRouteCreate>;
 
 export const callbackSchema = z.object({ "carried_kwargs": z.record(z.string(), z.unknown()).default({}), "condition": templatedText.nullable().default(null), "expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "tool": z.string().default("") });
 export type CallbackSchema = z.infer<typeof callbackSchema>;
 
-export const channelConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const channelConversationRoute = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_secret": z.null().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "conversions": z.array(conversionLine).default([]), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "enabled": z.boolean().default(true), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "owner": z.string().min(1), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "runs_as_fingerprint": z.string().min(1).nullable().default(null), "shared_with": z.union([z.array(z.string().min(1)).min(1), z.literal("*"), z.null()]).default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "transferred_at": z.string().datetime({ offset: true }).nullable().default(null), "transferred_by": z.string().min(1).nullable().default(null), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "visibility": z.enum(["private","shared"]).default("private"), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRoute = z.infer<typeof channelConversationRoute>;
 
-export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
+export const channelConversationRouteCreate = z.object({ "answer_retention_ttl_seconds": z.number().int().gt(0).nullable().default(null), "callback_url": z.null().default(null), "cancel_expr": templatedText.nullable().default(null), "connection_id": z.string().regex(new RegExp("\\S")).nullable().default(null), "conversions": z.array(conversionLine).default([]), "door": z.string().regex(new RegExp("^channel:[^:]*[^:\\s][^:]*$")), "extras_expr": templatedText.nullable().default(null), "initial_mode": z.enum(["agent","manual"]).default("agent"), "locale": z.string().nullable().default(null), "max_outbound_chunks": z.number().int().gt(0).nullable().default(null), "our_identity": z.string().regex(new RegExp("\\S")).nullable().default(null), "overlap": overlapPolicy.default({"deliver":"one","running":"continue","settle_seconds":0}), "owed_greeting_ttl_seconds": z.number().int().gt(0).nullable().default(null), "pair_code_ttl_seconds": z.number().int().gt(0).nullable().default(null), "reply_expr": templatedText.nullable().default(null), "reply_texts": replyTexts.nullable().default(null), "resume_expr": templatedText.nullable().default(null), "retry": retryLevel.default("never_reached"), "route_name": z.string().regex(new RegExp("^[a-z0-9-]+$")), "runs_as": z.string().min(1).nullable().default(null), "start_expr": templatedText.nullable().default(null), "sync_wait_max_seconds": z.number().int().gt(0).nullable().default(null), "target_kind": z.enum(["agent","tool","session"]), "target_name": z.string().min(1), "turns_per_hour_override": z.number().int().gt(0).nullable().default(null), "working_signal_max_seconds": z.number().gte(0).nullable().default(null) }).strict();
 export type ChannelConversationRouteCreate = z.infer<typeof channelConversationRouteCreate>;
 
 export const channelTemplate = z.object({ "language": z.string(), "name": z.string(), "parameters": z.record(z.string(), z.unknown()).nullable().default(null) }).strict();
@@ -47,6 +53,12 @@ export type ConversationRoute = z.infer<typeof conversationRoute>;
 
 export const conversationRouteCreate = z.xor([apiConversationRouteCreate, channelConversationRouteCreate]);
 export type ConversationRouteCreate = z.infer<typeof conversationRouteCreate>;
+
+export const conversionPlaceLine = z.object({ "from_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")), "loaded": z.boolean(), "to_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")), "tool": z.string().nullable() }).strict();
+export type ConversionPlaceLine = z.infer<typeof conversionPlaceLine>;
+
+export const conversionPlace = z.object({ "conversions": z.array(conversionPlaceLine), "editable": z.boolean(), "kind": z.string(), "name": z.string(), "owner": z.string().min(1), "owner_display_name": z.string(), "target": z.string().nullable() }).strict();
+export type ConversionPlace = z.infer<typeof conversionPlace>;
 
 export const crontabCadence = z.object({ "day_of_month": z.string().default("*"), "day_of_week": z.string().default("*"), "hour": z.string().default("*"), "kind": z.literal("crontab").default("crontab"), "minute": z.string().default("*"), "month_of_year": z.string().default("*") }).strict();
 export type CrontabCadence = z.infer<typeof crontabCadence>;
@@ -90,17 +102,56 @@ export type HookRegister = z.infer<typeof hookRegister>;
 export const intervalCadence = z.object({ "every": z.number().gt(0), "kind": z.literal("interval").default("interval"), "relative": z.boolean().default(false) }).strict();
 export type IntervalCadence = z.infer<typeof intervalCadence>;
 
-export const presetBody = z.object({ "base_tool": z.string(), "description": z.string(), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))).default([]), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null) });
+export const mediaConversion = z.object({ "declared_at": z.string().datetime({ offset: true }), "declared_by": z.string(), "file_argument": z.string(), "from_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")), "in_reach": z.boolean(), "is_default": z.boolean(), "loaded": z.boolean(), "owner": z.string().min(1).nullable(), "to_format": z.string().regex(new RegExp("^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$")), "tool": z.string() }).strict();
+export type MediaConversion = z.infer<typeof mediaConversion>;
+
+export const mediaConversionDeclare = z.object({ "file_argument": z.string().nullable().default(null), "from_format": z.string(), "make_default": z.boolean().default(false), "to_format": z.string(), "tool": z.string() }).strict();
+export type MediaConversionDeclare = z.infer<typeof mediaConversionDeclare>;
+
+export const mediaKind = z.enum(["image","link","document","video","audio"]);
+export type MediaKind = z.infer<typeof mediaKind>;
+
+export const mediaFormat = z.object({ "format": z.string(), "kind": mediaKind, "label": z.string() }).strict();
+export type MediaFormat = z.infer<typeof mediaFormat>;
+
+export const placeConversions = z.object({ "conversions": z.array(conversionLine) }).strict();
+export type PlaceConversions = z.infer<typeof placeConversions>;
+
+export const preparedEnvironmentPackages = z.object({ "apt": z.array(z.string()).default([]), "npm": z.array(z.string()).default([]), "pip": z.array(z.string()).default([]) }).strict();
+export type PreparedEnvironmentPackages = z.infer<typeof preparedEnvironmentPackages>;
+
+export const preparedEnvironment = z.object({ "base_image": z.string().nullable().default(null), "home_path": z.string(), "image": z.string().nullable().default(null), "packages": preparedEnvironmentPackages.optional() }).strict();
+export type PreparedEnvironment = z.infer<typeof preparedEnvironment>;
+
+export const presetBody = z.object({ "base_tool": z.string(), "conversions": z.array(conversionLine).default([]), "description": z.string(), "extensions": z.array(z.array(z.union([z.string(), z.record(z.string(), z.unknown())]))).default([]), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null) });
 export type PresetBody = z.infer<typeof presetBody>;
 
 export const presetSeedToolMeta = z.object({ "display_name": z.string().nullable().default(null), "folder_path": z.string().nullable().default(null), "tags": z.array(z.string()).nullable().default(null) });
 export type PresetSeedToolMeta = z.infer<typeof presetSeedToolMeta>;
 
-export const presetSeed = z.object({ "base_tool": z.string(), "description": z.string(), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null), "tool_meta": presetSeedToolMeta.nullable().default(null) });
+export const presetSeed = z.object({ "base_tool": z.string(), "conversions": z.array(conversionLine).default([]), "description": z.string(), "fixed_kwargs": z.record(z.string(), z.unknown()).default({}), "input_map": z.union([templatedText, z.string(), z.null()]).default(null), "input_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "name": z.string(), "output_map": z.union([templatedText, z.string(), z.null()]).default(null), "output_schema": z.union([templatedText, z.record(z.string(), z.unknown()), z.null()]).default(null), "state_binding": stateBinding.nullable().default(null), "tool_meta": presetSeedToolMeta.nullable().default(null) });
 export type PresetSeed = z.infer<typeof presetSeed>;
 
 export const previousProfileName = z.literal("@previous");
 export type PreviousProfileName = z.infer<typeof previousProfileName>;
+
+export const publicationSettings = z.object({ "domain": z.string().nullable().default(null), "sandbox_profile": z.string().nullable().default(null), "target": z.string().nullable().default(null), "tools": z.array(z.string()).default([]) }).strict();
+export type PublicationSettings = z.infer<typeof publicationSettings>;
+
+export const publishedFiles = z.object({ "bytes": z.number().int().gte(0), "count": z.number().int().gte(0) }).strict();
+export type PublishedFiles = z.infer<typeof publishedFiles>;
+
+export const sessionSource = z.object({ "agent": z.string(), "agent_version": z.number().int().gte(1), "kind": z.literal("session").default("session"), "path": z.string(), "session": z.string() }).strict();
+export type SessionSource = z.infer<typeof sessionSource>;
+
+export const storedSource = z.object({ "kind": z.literal("stored").default("stored"), "stored": z.string() }).strict();
+export type StoredSource = z.infer<typeof storedSource>;
+
+export const uploadSource = z.object({ "kind": z.literal("upload").default("upload") }).strict();
+export type UploadSource = z.infer<typeof uploadSource>;
+
+export const publicationVersionBody = z.object({ "environment": preparedEnvironment.nullable().default(null), "files": publishedFiles.nullable().default(null), "kind": z.string().min(1), "port": z.number().int().gte(1).lte(65535).nullable().default(null), "preview": z.string().regex(new RegExp("^[a-z0-9]{8}$")).nullable().default(null), "source": z.discriminatedUnion("kind", [sessionSource, storedSource, uploadSource]).nullable().default(null), "start": z.string().nullable().default(null), "store": z.string().min(1) }).strict();
+export type PublicationVersionBody = z.infer<typeof publicationVersionBody>;
 
 export const roleDefinition = z.object({ "allow_all": z.boolean().default(false), "base_tier": z.string().nullable().default(null), "condition": templatedText.nullable().default(null), "description": z.string(), "grants": z.record(z.string(), z.enum(["none","read","write"])), "name": z.string(), "scopes": z.array(z.string()).default([]) });
 export type RoleDefinition = z.infer<typeof roleDefinition>;
@@ -612,6 +663,14 @@ export const servedDocumentsJson = {
             "title": "Connection Id",
             "type": "null"
           },
+          "conversions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/ConversionLine"
+            },
+            "title": "Conversions",
+            "type": "array"
+          },
           "door": {
             "const": "api:conversations-messages",
             "title": "Door",
@@ -1006,7 +1065,7 @@ export const servedDocumentsJson = {
                   "name": "form_tag"
                 },
                 {
-                  "gloss": "inbound media the participant sent, present only when the inbound carried some",
+                  "gloss": "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}",
                   "name": "attachments"
                 },
                 {
@@ -1232,6 +1291,14 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Connection Id"
+          },
+          "conversions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/ConversionLine"
+            },
+            "title": "Conversions",
+            "type": "array"
           },
           "door": {
             "pattern": "^channel:[^:]*[^:\\s][^:]*$",
@@ -1627,7 +1694,7 @@ export const servedDocumentsJson = {
                   "name": "form_tag"
                 },
                 {
-                  "gloss": "inbound media the participant sent, present only when the inbound carried some",
+                  "gloss": "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}",
                   "name": "attachments"
                 },
                 {
@@ -1779,14 +1846,43 @@ export const servedDocumentsJson = {
         "title": "ChannelConversationRoute",
         "type": "object"
       },
+      "ConversionLine": {
+        "additionalProperties": false,
+        "description": "One pair of formats set on a place; it names no tool.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format"
+        ],
+        "title": "ConversionLine",
+        "type": "object"
+      },
       "LocalizedReplyText": {
         "additionalProperties": {
-          "maxLength": 2000,
-          "minLength": 1,
-          "pattern": "\\S",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/PluralForms"
+            }
+          ]
         },
-        "description": "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
+        "description": "One reply in each language it is written in: BCP 47 tag to its text or plural forms, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
         "minProperties": 1,
         "title": "LocalizedReplyText",
         "type": "object"
@@ -1824,187 +1920,36 @@ export const servedDocumentsJson = {
         "title": "OverlapPolicy",
         "type": "object"
       },
-      "ReplyTexts": {
-        "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code_invalid": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code_own_conversation": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_link_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_linked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_not_linked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_unlink_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_unlinked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_choice_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_could_not_receive": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_too_large": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_unreadable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_unsupported_type": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "slow_down": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
+      "PluralForms": {
+        "additionalProperties": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
         },
+        "description": "One text in the forms its language counts in, by CLDR plural category; ``other`` is required. Frozen.\n\nA category the language uses and the forms leave out reads as ``other``.",
+        "propertyNames": {
+          "enum": [
+            "zero",
+            "one",
+            "two",
+            "few",
+            "many",
+            "other"
+          ]
+        },
+        "required": [
+          "other"
+        ],
+        "title": "PluralForms",
+        "type": "object"
+      },
+      "ReplyTexts": {
+        "additionalProperties": {
+          "$ref": "#/$defs/LocalizedReplyText"
+        },
+        "description": "The caller's own texts for the replies of one route: a reply's code to its text per language. Frozen.\n\nThe codes are those the route's door admits, each stated by its :class:`ReplyTextDeclaration`; which they\nare, and which ``{token}`` marks a text may carry, is the route write's check. A person reads the text of\nthe conversation's language, falling back as the platform orders its languages; where the code is absent\nor holds none of them, the declaration's built-in text. An empty catalogue names nothing and is refused.",
+        "minProperties": 1,
         "title": "ReplyTexts",
         "type": "object"
       },
@@ -2143,6 +2088,14 @@ export const servedDocumentsJson = {
             "default": null,
             "title": "Connection Id",
             "type": "null"
+          },
+          "conversions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/ConversionLine"
+            },
+            "title": "Conversions",
+            "type": "array"
           },
           "door": {
             "const": "api:conversations-messages",
@@ -2493,7 +2446,7 @@ export const servedDocumentsJson = {
                   "name": "form_tag"
                 },
                 {
-                  "gloss": "inbound media the participant sent, present only when the inbound carried some",
+                  "gloss": "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}",
                   "name": "attachments"
                 },
                 {
@@ -2678,6 +2631,14 @@ export const servedDocumentsJson = {
             ],
             "default": null,
             "title": "Connection Id"
+          },
+          "conversions": {
+            "default": [],
+            "items": {
+              "$ref": "#/$defs/ConversionLine"
+            },
+            "title": "Conversions",
+            "type": "array"
           },
           "door": {
             "pattern": "^channel:[^:]*[^:\\s][^:]*$",
@@ -3036,7 +2997,7 @@ export const servedDocumentsJson = {
                   "name": "form_tag"
                 },
                 {
-                  "gloss": "inbound media the participant sent, present only when the inbound carried some",
+                  "gloss": "inbound media the participant sent, present only when the inbound carried some; on a tool target a file the route's conversions reach carries converted, {format, tool, url, text, error}",
                   "name": "attachments"
                 },
                 {
@@ -3151,14 +3112,43 @@ export const servedDocumentsJson = {
         "title": "ChannelConversationRouteCreate",
         "type": "object"
       },
+      "ConversionLine": {
+        "additionalProperties": false,
+        "description": "One pair of formats set on a place; it names no tool.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format"
+        ],
+        "title": "ConversionLine",
+        "type": "object"
+      },
       "LocalizedReplyText": {
         "additionalProperties": {
-          "maxLength": 2000,
-          "minLength": 1,
-          "pattern": "\\S",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/PluralForms"
+            }
+          ]
         },
-        "description": "One fixed reply in each language it is written in: BCP 47 tag to text, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
+        "description": "One reply in each language it is written in: BCP 47 tag to its text or plural forms, at least one. Frozen.\n\nA tag is stored in its canonical spelling; two spellings of one tag are refused.",
         "minProperties": 1,
         "title": "LocalizedReplyText",
         "type": "object"
@@ -3196,187 +3186,36 @@ export const servedDocumentsJson = {
         "title": "OverlapPolicy",
         "type": "object"
       },
-      "ReplyTexts": {
-        "additionalProperties": false,
-        "description": "The caller's words for the platform's fixed participant replies on one route. Frozen, strict keys.\n\n``error`` is sent when a turn the participant sent fails and the target gave no reply;\n``unavailable`` when a message is refused for the state of its session, of its route or of its\nroute's key, or when a session took it and later dropped it;\n``slow_down`` when an address is over the turn cap; ``pairing_linked`` when a pair code was\nredeemed and the two persons merged; ``pairing_unlinked`` when ``/unlink`` detached the\naddress; ``pairing_not_linked`` when ``/unlink`` came from an address linked to nothing;\n``pairing_code_invalid`` when a redeem was refused; ``pairing_code_own_conversation`` when a\ncode was sent back in the conversation it was minted for; ``pairing_code`` is the ``/link`` reply\ncarrying the fresh code, a template that MUST reference ``{pairing_code}`` and may reference\n``{expires_at}`` (the code's ISO-8601 expiry), with no conversion or format spec;\n``pairing_link_unavailable`` when a redeem met a person being erased (its code is consumed,\nso the reply asks for a new one); ``pairing_unlink_unavailable`` when ``/unlink`` met the\nsender's person being erased; ``rejected_unsupported_type`` / ``rejected_too_large`` /\n``rejected_could_not_receive`` / ``rejected_unreadable`` / ``rejected_choice_unavailable``\nare the notices for an inbound message the channel cannot bridge, a file over the cap, a\nfile the channel could not fetch, an inbound message whose body the channel could not read,\nand a tap on a choice the channel can no longer read. Every member but\n``pairing_code`` is literal text: a ``{`` in it is drawn as written. Each is a\n:class:`LocalizedReplyText`, one text per language. A participant reads the text of the\nconversation's language, falling back as the platform orders its languages; where the member is\nabsent or holds none of them, the built-in English reply is sent. An empty catalogue names\nnothing and is refused; an unknown key is refused.",
-        "properties": {
-          "error": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code_invalid": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_code_own_conversation": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_link_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_linked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_not_linked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_unlink_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "pairing_unlinked": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_choice_unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_could_not_receive": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_too_large": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_unreadable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "rejected_unsupported_type": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "slow_down": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          },
-          "unavailable": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/LocalizedReplyText"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null
-          }
+      "PluralForms": {
+        "additionalProperties": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
         },
+        "description": "One text in the forms its language counts in, by CLDR plural category; ``other`` is required. Frozen.\n\nA category the language uses and the forms leave out reads as ``other``.",
+        "propertyNames": {
+          "enum": [
+            "zero",
+            "one",
+            "two",
+            "few",
+            "many",
+            "other"
+          ]
+        },
+        "required": [
+          "other"
+        ],
+        "title": "PluralForms",
+        "type": "object"
+      },
+      "ReplyTexts": {
+        "additionalProperties": {
+          "$ref": "#/$defs/LocalizedReplyText"
+        },
+        "description": "The caller's own texts for the replies of one route: a reply's code to its text per language. Frozen.\n\nThe codes are those the route's door admits, each stated by its :class:`ReplyTextDeclaration`; which they\nare, and which ``{token}`` marks a text may carry, is the route write's check. A person reads the text of\nthe conversation's language, falling back as the platform orders its languages; where the code is absent\nor holds none of them, the declaration's built-in text. An empty catalogue names nothing and is refused.",
+        "minProperties": 1,
         "title": "ReplyTexts",
         "type": "object"
       },
@@ -3442,6 +3281,103 @@ export const servedDocumentsJson = {
       }
     ],
     "title": "ConversationRouteCreateBody"
+  },
+  "ConversionPlace": {
+    "$defs": {
+      "ConversionPlaceLine": {
+        "additionalProperties": false,
+        "description": "A place's line as it is read.\n\n``tool`` is the default that counts for the place's owner, null where the pair has no conversion;\n``loaded`` says that this tool is registered in the deployment.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "loaded": {
+            "title": "Loaded",
+            "type": "boolean"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format",
+          "tool",
+          "loaded"
+        ],
+        "title": "ConversionPlaceLine",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "A place that hands files on, with its lines.\n\n``owner_display_name`` is the owner's name, or their id where no name is kept. ``editable`` says that\nthe caller may set the lines. ``target`` is what the place hands its files to, null for a kind of\nplace that names none.",
+    "properties": {
+      "conversions": {
+        "items": {
+          "$ref": "#/$defs/ConversionPlaceLine"
+        },
+        "title": "Conversions",
+        "type": "array"
+      },
+      "editable": {
+        "title": "Editable",
+        "type": "boolean"
+      },
+      "kind": {
+        "title": "Kind",
+        "type": "string"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "owner": {
+        "minLength": 1,
+        "title": "Owner",
+        "type": "string"
+      },
+      "owner_display_name": {
+        "title": "Owner Display Name",
+        "type": "string"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Target"
+      }
+    },
+    "required": [
+      "kind",
+      "name",
+      "owner",
+      "owner_display_name",
+      "conversions",
+      "editable",
+      "target"
+    ],
+    "title": "ConversionPlace",
+    "type": "object"
   },
   "FormReactionEvent": {
     "$defs": {
@@ -5083,8 +5019,223 @@ export const servedDocumentsJson = {
     "title": "HookSubject",
     "type": "object"
   },
+  "MediaConversion": {
+    "additionalProperties": false,
+    "description": "A conversion as it is read.\n\n``loaded`` says that its tool is registered in the deployment, ``in_reach`` that the tool is in\nthe caller's reach.",
+    "properties": {
+      "declared_at": {
+        "format": "date-time",
+        "title": "Declared At",
+        "type": "string"
+      },
+      "declared_by": {
+        "title": "Declared By",
+        "type": "string"
+      },
+      "file_argument": {
+        "title": "File Argument",
+        "type": "string"
+      },
+      "from_format": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+        "title": "From Format",
+        "type": "string"
+      },
+      "in_reach": {
+        "title": "In Reach",
+        "type": "boolean"
+      },
+      "is_default": {
+        "title": "Is Default",
+        "type": "boolean"
+      },
+      "loaded": {
+        "title": "Loaded",
+        "type": "boolean"
+      },
+      "owner": {
+        "anyOf": [
+          {
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Owner"
+      },
+      "to_format": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+        "title": "To Format",
+        "type": "string"
+      },
+      "tool": {
+        "title": "Tool",
+        "type": "string"
+      }
+    },
+    "required": [
+      "from_format",
+      "to_format",
+      "owner",
+      "tool",
+      "file_argument",
+      "is_default",
+      "declared_by",
+      "declared_at",
+      "loaded",
+      "in_reach"
+    ],
+    "title": "MediaConversion",
+    "type": "object"
+  },
+  "MediaConversionDeclare": {
+    "additionalProperties": false,
+    "description": "A conversion as a person declares it, its two formats as they wrote them.\n\n``file_argument`` names the tool's argument that takes the file, null where the tool has one that\ncan. ``make_default`` makes the tool the pair's default where the list has another already.",
+    "properties": {
+      "file_argument": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "File Argument"
+      },
+      "from_format": {
+        "title": "From Format",
+        "type": "string"
+      },
+      "make_default": {
+        "default": false,
+        "title": "Make Default",
+        "type": "boolean"
+      },
+      "to_format": {
+        "title": "To Format",
+        "type": "string"
+      },
+      "tool": {
+        "title": "Tool",
+        "type": "string"
+      }
+    },
+    "required": [
+      "from_format",
+      "to_format",
+      "tool"
+    ],
+    "title": "MediaConversionDeclare",
+    "type": "object"
+  },
+  "MediaFormat": {
+    "$defs": {
+      "MediaKind": {
+        "description": "How a media item renders: an inline image, a file bubble, or a labelled link.",
+        "enum": [
+          "image",
+          "link",
+          "document",
+          "video",
+          "audio"
+        ],
+        "title": "MediaKind",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "One format a person may choose, with its label and the kind of media it is.",
+    "properties": {
+      "format": {
+        "title": "Format",
+        "type": "string"
+      },
+      "kind": {
+        "$ref": "#/$defs/MediaKind"
+      },
+      "label": {
+        "title": "Label",
+        "type": "string"
+      }
+    },
+    "required": [
+      "format",
+      "label",
+      "kind"
+    ],
+    "title": "MediaFormat",
+    "type": "object"
+  },
+  "PlaceConversions": {
+    "$defs": {
+      "ConversionLine": {
+        "additionalProperties": false,
+        "description": "One pair of formats set on a place; it names no tool.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format"
+        ],
+        "title": "ConversionLine",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The lines a save sets on a place, all of them; an empty list takes the place's lines away.",
+    "properties": {
+      "conversions": {
+        "items": {
+          "$ref": "#/$defs/ConversionLine"
+        },
+        "title": "Conversions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "conversions"
+    ],
+    "title": "PlaceConversionsBody",
+    "type": "object"
+  },
   "PresetBody": {
     "$defs": {
+      "ConversionLine": {
+        "additionalProperties": false,
+        "description": "One pair of formats set on a place; it names no tool.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format"
+        ],
+        "title": "ConversionLine",
+        "type": "object"
+      },
       "StateAttach": {
         "additionalProperties": false,
         "description": "One state attached by a binding.\n\nCarries the ``state`` name, the ``templates`` to attach on it (attach-on-use, idempotent at save),\nan optional ``subject_expr`` (a templated text rendering to a jq over the run input → a full subject\nobject or the record KEY, its scope taken from the ambient door context and its kind from the state's\ndeclared subject kind; absent, the subject is the ambient door context's candidate of the state's\ndeclared subject kind), an optional ``scope_expr`` (a templated text rendering to a BOOLEAN predicate\nover the run input evaluated first — ``false`` skips this state for the run, a non-boolean is a loud\nerror, absent engages), and the ordered ``input_injections`` / ``updates``. Frozen.",
@@ -5424,11 +5575,19 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, and dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
+    "description": "The persisted body of a versioned preset.\n\n``base_tool`` is the tool the preset binds; ``description`` is the preset's\nhuman description; ``fixed_kwargs`` are the baked kwargs (each becomes a\nhidden, fixed constant on the bound tool). ``extensions`` is a list of\nextension COMBOS — the SAME shape as a manifest ``extensions`` map value,\neach combo element an extension name or a ``{\"name\", \"config\"}`` mapping\nbinding author config (e.g. an ``ask_external`` verifier) — fed unconverted\nto the structured runtime-attach API at register (an empty outer list means\nno extensions; an empty INNER combo is rejected by the model).\n``output_schema`` is an optional author-set OUTPUT JSON Schema (an object\nschema): it is advertised as the bound tool's output schema and every result is validated\nagainst it at run time — a park is a suspend signal, not a result, and passes.\n``input_schema`` is an optional author-set INPUT JSON\nSchema: it becomes the exposed named tool's input contract, and the caller's\nvalidated object is routed into the base tool's declared payload argument (see\n:class:`PresetInputSchemaSupport`). Only a base tool that DECLARES input-schema\nsupport accepts one; otherwise a set ``input_schema`` is a loud authoring error.\n\n``input_map`` and ``output_map`` are optional jq programs. With an ``input_map`` the\ncaller's object (validated against ``input_schema``, which the map requires) is mapped\nto the base tool's arguments, with the stored ``fixed_kwargs`` readable as ``$fixed`` and\nthe outcomes of the preset's ``conversions`` as ``$converted``;\nthe mapped object is merged with ``fixed_kwargs`` and a key both set is refused, so a\nfixed value is never overridden. The base tool's result then passes the output stage:\n``output_map`` maps it, and ``output_schema`` validates what the map produced (or the\nraw result when there is no map). An output map never runs over a result that carries\na secret. A ``str`` map is the jq program itself; a\n:class:`~tai42_contract.template.TemplatedText` is rendered to the program.\n\n``conversions`` are the pairs of formats the caller's files are converted by; an empty\nlist converts nothing.\n\nEach schema is the ``TemplatedText | dict`` union: an inline ``dict`` is the JSON\nSchema document itself; a :class:`~tai42_contract.template.TemplatedText` names a stored\nschema by ``id`` (or carries it inline as ``content``), rendered and parsed as JSON to the\nsame schema at the point of use and save.\n\nEvery field must survive carry-forward on a version save: dropping\n``extensions`` would make the branch tools vanish on reload, dropping\n``base_tool`` would break the bind, dropping ``description`` would strip the\ntool's description, dropping ``output_schema`` would silently un-enforce the\nstructured output, dropping ``input_schema`` would silently un-enforce the\nstructured input, dropping ``input_map`` or ``output_map`` would silently\nchange what the base tool receives or what the caller gets back, and dropping\n``conversions`` would leave the caller's files unconverted.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
     "properties": {
       "base_tool": {
         "title": "Base Tool",
         "type": "string"
+      },
+      "conversions": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/ConversionLine"
+        },
+        "title": "Conversions",
+        "type": "array"
       },
       "description": {
         "title": "Description",
@@ -5491,6 +5650,19 @@ export const servedDocumentsJson = {
               "name": "fixed",
               "sample": {
                 "limit": 10
+              }
+            },
+            {
+              "blurb": "what the preset's conversions made of the caller's files, keyed by each file's media id or served reference as the caller wrote it; a file whose format no conversion names has no key",
+              "name": "converted",
+              "sample": {
+                "<media id>": {
+                  "error": null,
+                  "format": "text/plain",
+                  "text": "<the whole text>",
+                  "tool": "document_link_to_text",
+                  "url": "<the result's served reference>"
+                }
               }
             }
           ]
@@ -5580,6 +5752,28 @@ export const servedDocumentsJson = {
   },
   "PresetSeed": {
     "$defs": {
+      "ConversionLine": {
+        "additionalProperties": false,
+        "description": "One pair of formats set on a place; it names no tool.",
+        "properties": {
+          "from_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "From Format",
+            "type": "string"
+          },
+          "to_format": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$",
+            "title": "To Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_format",
+          "to_format"
+        ],
+        "title": "ConversionLine",
+        "type": "object"
+      },
       "PresetSeedToolMeta": {
         "description": "The optional display metadata a :class:`PresetSeed` seeds onto its preset's tool_meta.\n\nEach field is applied only where the preset's tool_meta leaves it absent — a seed never overwrites\nan operator-set display value.\n\n``display_name`` is the human tool title; ``tags`` label it in listings;\n``folder_path`` is a ``/``-style path the applier resolves into the tool_meta\nfolder tree (creating missing segments), never a raw stored string.",
         "properties": {
@@ -5965,11 +6159,19 @@ export const servedDocumentsJson = {
         }
       }
     },
-    "description": "A declared default preset a plugin ships for import-time seeding.\n\nA seed names the preset (``name``), its human ``description``, the\n``base_tool`` it binds, and the ``fixed_kwargs`` baked in — the same body a\n:class:`PresetBody` carries — plus the optional author ``input_schema`` /\n``output_schema``, ``input_map`` / ``output_map`` and optional ``tool_meta`` display seed. The applier creates\nor upgrades the preset from this shape; the contract holds only the SHAPE,\nnever the applier logic.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
+    "description": "A declared default preset a plugin ships for import-time seeding.\n\nA seed names the preset (``name``), its human ``description``, the\n``base_tool`` it binds, and the ``fixed_kwargs`` baked in — the same body a\n:class:`PresetBody` carries — plus the optional author ``input_schema`` /\n``output_schema``, ``input_map`` / ``output_map``, the ``conversions`` of the caller's files and\noptional ``tool_meta`` display seed. The applier creates the preset from this\nshape where it is absent; the contract holds only the SHAPE, never the applier logic.\n\nA ``fixed_kwargs`` scalar-string value written ``!ENV ${VAR}`` is a SECRET\nREFERENCE, not a credential: the server resolves it from the environment at bind\nand the store keeps only the reference — never the resolved value.",
     "properties": {
       "base_tool": {
         "title": "Base Tool",
         "type": "string"
+      },
+      "conversions": {
+        "default": [],
+        "items": {
+          "$ref": "#/$defs/ConversionLine"
+        },
+        "title": "Conversions",
+        "type": "array"
       },
       "description": {
         "title": "Description",
@@ -6013,6 +6215,19 @@ export const servedDocumentsJson = {
               "name": "fixed",
               "sample": {
                 "limit": 10
+              }
+            },
+            {
+              "blurb": "what the preset's conversions made of the caller's files, keyed by each file's media id or served reference as the caller wrote it; a file whose format no conversion names has no key",
+              "name": "converted",
+              "sample": {
+                "<media id>": {
+                  "error": null,
+                  "format": "text/plain",
+                  "text": "<the whole text>",
+                  "tool": "document_link_to_text",
+                  "url": "<the result's served reference>"
+                }
               }
             }
           ]
@@ -6121,6 +6336,341 @@ export const servedDocumentsJson = {
     "description": "The rollback snapshot's name.",
     "title": "PreviousProfileName",
     "type": "string"
+  },
+  "PublicationSettings": {
+    "additionalProperties": false,
+    "description": "What a person changes of a publication without publishing.\n\n``tools`` are the names a published page may call. ``sandbox_profile``, an app's alone, absent is the\ndeployment's default profile; ``target`` is a page kind's alone; ``domain`` is the custom domain.",
+    "properties": {
+      "domain": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Domain"
+      },
+      "sandbox_profile": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Sandbox Profile"
+      },
+      "target": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Target"
+      },
+      "tools": {
+        "default": [],
+        "items": {
+          "type": "string"
+        },
+        "title": "Tools",
+        "type": "array"
+      }
+    },
+    "title": "PublicationSettings",
+    "type": "object"
+  },
+  "PublicationVersionBody": {
+    "$defs": {
+      "PreparedEnvironment": {
+        "additionalProperties": false,
+        "description": "An environment a provider prepares once and caches: an image, or a base image and its packages.\n\n``cache_key`` is the platform's digest of the definition, never the caller's and never written with it: a\nchanged definition is a new key.",
+        "properties": {
+          "base_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Image"
+          },
+          "home_path": {
+            "title": "Home Path",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Image"
+          },
+          "packages": {
+            "$ref": "#/$defs/PreparedEnvironmentPackages"
+          }
+        },
+        "required": [
+          "home_path"
+        ],
+        "title": "PreparedEnvironment",
+        "type": "object"
+      },
+      "PreparedEnvironmentPackages": {
+        "additionalProperties": false,
+        "description": "The packages a prepared environment installs on its base image, per package manager.",
+        "properties": {
+          "apt": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Apt",
+            "type": "array"
+          },
+          "npm": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Npm",
+            "type": "array"
+          },
+          "pip": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Pip",
+            "type": "array"
+          }
+        },
+        "title": "PreparedEnvironmentPackages",
+        "type": "object"
+      },
+      "PublishedFiles": {
+        "additionalProperties": false,
+        "description": "The measure of what a publish took: how many files, and their sizes in bytes summed.",
+        "properties": {
+          "bytes": {
+            "minimum": 0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "minimum": 0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "title": "PublishedFiles",
+        "type": "object"
+      },
+      "SessionSource": {
+        "additionalProperties": false,
+        "description": "Content copied from ``path``, a folder or a file of a session's workspace, and the agent that session ran.",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "agent_version": {
+            "minimum": 1,
+            "title": "Agent Version",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "session",
+            "default": "session",
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session",
+          "agent",
+          "agent_version",
+          "path"
+        ],
+        "title": "SessionSource",
+        "type": "object"
+      },
+      "StoredSource": {
+        "additionalProperties": false,
+        "description": "Content copied from storage: ``stored`` is a stored file's id, or a folder of them.",
+        "properties": {
+          "kind": {
+            "const": "stored",
+            "default": "stored",
+            "title": "Kind",
+            "type": "string"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stored"
+        ],
+        "title": "StoredSource",
+        "type": "object"
+      },
+      "UploadSource": {
+        "additionalProperties": false,
+        "description": "Content sent in the publish request itself.",
+        "properties": {
+          "kind": {
+            "const": "upload",
+            "default": "upload",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "title": "UploadSource",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "The record of one publish.\n\n``kind`` is ``files``, ``app`` or a page kind's name, and ``store`` the key of the place of the\npublication's bytes; both are the same in every version. ``preview``, the version's own token,\n``files`` and ``source`` are absent on a version with no content. ``environment``, ``start`` and\n``port`` are an app version's alone.",
+    "properties": {
+      "environment": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PreparedEnvironment"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "files": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/PublishedFiles"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "kind": {
+        "minLength": 1,
+        "title": "Kind",
+        "type": "string"
+      },
+      "port": {
+        "anyOf": [
+          {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Port"
+      },
+      "preview": {
+        "anyOf": [
+          {
+            "pattern": "^[a-z0-9]{8}$",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Preview"
+      },
+      "source": {
+        "anyOf": [
+          {
+            "discriminator": {
+              "mapping": {
+                "session": "#/$defs/SessionSource",
+                "stored": "#/$defs/StoredSource",
+                "upload": "#/$defs/UploadSource"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/SessionSource"
+              },
+              {
+                "$ref": "#/$defs/StoredSource"
+              },
+              {
+                "$ref": "#/$defs/UploadSource"
+              }
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Source"
+      },
+      "start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Start"
+      },
+      "store": {
+        "minLength": 1,
+        "title": "Store",
+        "type": "string"
+      }
+    },
+    "required": [
+      "kind",
+      "store"
+    ],
+    "title": "PublicationVersionBody",
+    "type": "object"
   },
   "RoleDefinition": {
     "$defs": {

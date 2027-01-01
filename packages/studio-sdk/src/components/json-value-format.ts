@@ -1,12 +1,8 @@
 /**
  * Formatting a JSON value for display and for the clipboard: the inline primitive
- * text and its syntax class, the clipboard serialization, and the copy-failure
- * messages.
+ * text and its syntax class, the clipboard serialization, and the message
+ * of a refused copy.
  */
-
-/** Shown when the browser offers no clipboard at all (any non-secure context). */
-export const NO_CLIPBOARD =
-  'This browser will not write to the clipboard here. Select the value and copy it by hand.';
 
 /** Shown when the write, or the value's serialization, is offered and refused. */
 export function copyFailed(reason: unknown): string {

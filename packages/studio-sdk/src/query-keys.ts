@@ -58,6 +58,21 @@ export const channelsListKey = ['channels'] as const;
 export const agentsListKey = ['agents', 'list'] as const;
 
 /**
+ * One agent template's active version (`GET /api/agents/{name}`): the agents feature's editor
+ * opens on it, and a save of the template's conversions on the Media formats screen changes it.
+ */
+export function agentTemplateKey(name: string): readonly ['agents', 'template', string] {
+  return ['agents', 'template', name];
+}
+
+/**
+ * The stored conversation routes (`GET /api/conversations`): the conversations feature's route
+ * form opens on a row of it, and a save of a route's conversions on the Media formats screen
+ * changes it.
+ */
+export const conversationRoutesKey = ['conversations', 'routes'] as const;
+
+/**
  * The installed agent kinds (`GET /api/agent-kinds`): the agents feature's kind select, the
  * connections feature's sign-in words, which it takes from each kind's sign-in connector, and
  * the sessions feature's screen of one session.
@@ -81,6 +96,26 @@ export const connectorsKey = ['connectors'] as const;
  * the connectors feature's picker of what a custom connector reads.
  */
 export const variablesKey = ['variables'] as const;
+
+/**
+ * The publications in the caller's reach (`GET /api/publications`): the publishing feature's
+ * table, the agents feature's apps, and every publish dialog's choice of a publication.
+ */
+export const publicationsListKey = ['publications', 'list'] as const;
+
+/**
+ * One publication (`GET /api/publications/{name}`): its page, and the publish dialog for the
+ * live version's start command and port. Its other reads sit under this key.
+ */
+export function publicationKey(name: string): readonly ['publications', 'detail', string] {
+  return ['publications', 'detail', name];
+}
+
+/**
+ * The deployment's publishing facts (`GET /api/publishing`): the publishing feature's screen,
+ * and every publish dialog's publish domain.
+ */
+export const publishingKey = ['publishing'] as const;
 
 /**
  * Everything the caller owns (`GET /api/ownership/my-things`), the whole listing; one of a kind

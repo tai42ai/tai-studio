@@ -4,7 +4,7 @@
  */
 import { ApiError, type schemas, type WorkspaceEntry } from '@tai42/api-client';
 import { FailedRefreshBoundary, formatTimestamp } from '@tai42/studio-sdk';
-import { refocusWindow, settleReads } from '@tai42/test-support';
+import { refocusWindow, settleReads, unheldLineEnds } from '@tai42/test-support';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -86,7 +86,14 @@ async function renderPanel(record: Fields = {}) {
           pending={{}}
           uploading={files.uploading}
         />
-        <FilesPanel session={session} kinds={kinds} files={files} uploadGranted />
+        <FilesPanel
+          session={session}
+          kinds={kinds}
+          files={files}
+          uploadGranted
+          publishGranted={false}
+          lineEnds={unheldLineEnds}
+        />
       </FailedRefreshBoundary>
     );
   }

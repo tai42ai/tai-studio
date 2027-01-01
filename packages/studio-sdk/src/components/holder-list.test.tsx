@@ -77,6 +77,12 @@ describe('HolderList', () => {
         holder('principal', 'u'),
         holder('role', 'ro'),
         holder('setting', 'LOG_LEVEL'),
+        holder('agent', 'writer'),
+        holder('publication', 'notes'),
+        holder('sub-MCP app', 'readers'),
+        holder('connector', 'acme'),
+        holder('connection', 'acme', { count: 2 }),
+        holder('connection', 'c-1'),
       ],
       makeNav(),
     );
@@ -98,6 +104,17 @@ describe('HolderList', () => {
     expect(href('principal u')).toBe('/settings');
     expect(href('role ro')).toBe('/settings');
     expect(href('setting LOG_LEVEL')).toBe('/settings');
+    expect(href('agent writer')).toBe('/agents?agent=writer');
+    expect(href('publication notes')).toBe('/publishing?publication=notes');
+    expect(href('sub-MCP app readers')).toBe('/servedEndpoints');
+    expect(href('connector acme')).toBe('/connectors?connector=acme');
+    expect(href('connection acme')).toBe('/connectors?connector=acme');
+    expect(href('connection c-1')).toBe('/connectors');
+  });
+
+  it('shows a core kind with no screen as text', () => {
+    renderList([holder('jq library file', 'dates.jq')], makeNav());
+    expect(screen.getByText('jq library file dates.jq').closest('a')).toBeNull();
   });
 
   it('links a plugin kind through the registered resolver, and shows an unresolved kind as text', () => {

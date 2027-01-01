@@ -30,9 +30,9 @@ import {
   NavigationProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
-import { refusalReaders } from '@tai42/test-support';
+import { pickOption, refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, type RenderResult, screen, waitFor } from '@testing-library/react';
+import { render, type RenderResult, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { expect, type Mock, vi } from 'vitest';
@@ -266,31 +266,14 @@ export function gateOffProjection(overrides: Partial<MeProjection> = {}): MeProj
   };
 }
 
-/**
- * Opens a named combobox once its option list has loaded. A picker backed by an
- * async query renders disabled while the query is pending; clicking then lands on
- * an inert control and no listbox opens, so wait for the enabled state the field
- * emits before opening it.
- */
-export async function openSelect(
-  user: ReturnType<typeof userEvent.setup>,
-  name: RegExp | string,
-): Promise<HTMLElement> {
-  const combobox = await screen.findByRole('combobox', { name });
-  await waitFor(() => {
-    expect(combobox).toBeEnabled();
-  });
-  await user.click(combobox);
-  return combobox;
-}
+export { openSelect } from '@tai42/test-support';
 
 /** Choose `tool` in the register form's Tool picker. */
 export async function pickTool(
   user: ReturnType<typeof userEvent.setup>,
   tool: string,
 ): Promise<void> {
-  await openSelect(user, 'Tool');
-  await user.click(await screen.findByRole('option', { name: tool }));
+  await pickOption(user, 'Tool', tool);
 }
 
 /**

@@ -51,7 +51,7 @@ export function ObjectFields({
   /**
    * Per-property words, keyed by property name. Handed to the root form's object only;
    * a property that draws as a select shows its entry's `choiceLabel` as the
-   * select placeholder, and a list property draws its entry's list words. Absent for
+   * select placeholder, and a list or map property draws its entry's words. Absent for
    * nested objects.
    */
   fieldWording?: Readonly<Record<string, FieldWords>>;

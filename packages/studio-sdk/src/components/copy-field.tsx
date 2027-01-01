@@ -17,7 +17,7 @@
  */
 import type { CSSProperties } from 'react';
 
-import { COPIED_LABEL, useClipboardCopy } from '../hooks/useClipboardCopy';
+import { COPIED_LABEL, copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
 import { CheckIcon, CopyIcon, XCircleIcon } from './icons';
 
 export interface CopyFieldProps {
@@ -30,15 +30,7 @@ export interface CopyFieldProps {
 /** The button's resting face; whichever face is exposed is also its accessible name. */
 const COPY_LABEL = 'Copy';
 
-/** Shown when the browser offers no clipboard at all (any non-secure context). */
-const NO_CLIPBOARD =
-  'This browser will not write to the clipboard here. Select the value above and copy it.';
-
-/** Shown when the write is offered and refused. */
-function writeFailed(reason: unknown): string {
-  const detail = reason instanceof Error ? reason.message : String(reason);
-  return `Copy failed: ${detail}. Select the value above and copy it.`;
-}
+const COPY_FAILURES = copyFailureWords('Select the value above and copy it.');
 
 const valueStyle: CSSProperties = {
   flex: 1,
@@ -62,15 +54,7 @@ const stateStyle: CSSProperties = {
 };
 
 export function CopyField({ value, caption, idPrefix = 'copy-field', label }: CopyFieldProps) {
-  const {
-    copied,
-    error: copyError,
-    announcement,
-    copy,
-  } = useClipboardCopy({
-    noClipboard: NO_CLIPBOARD,
-    writeFailed,
-  });
+  const { copied, error: copyError, announcement, copy } = useClipboardCopy(COPY_FAILURES);
 
   const handleCopy = (): void => {
     void copy(() => value);

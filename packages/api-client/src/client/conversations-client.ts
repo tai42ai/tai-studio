@@ -83,6 +83,13 @@ function conversationRouteMethods(t: Transport) {
     // conversation monitor's route picker.
     listConversationRoutes: (signal?: AbortSignal) =>
       req(apiRoutes.get_api_conversations.path, s.conversationRoutes, { signal }),
+    // The replies a route on `door` may word in its `reply_texts`: the platform's, and
+    // those the door's channel declares. With no `door`, the platform's alone.
+    listConversationReplyCodes: (door: string | undefined, signal?: AbortSignal) =>
+      req(apiRoutes.get_api_conversation_reply_codes.path, s.conversationReplyCodes, {
+        signal,
+        query: { door },
+      }),
     // Create or REPLACE a route (an UPSERT: the same door is the create and the
     // edit path). `route_name` rides the URL path AND the body; the door rejects a
     // disagreeing pair, so both come from the one create object. The reply carries

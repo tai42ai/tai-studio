@@ -2,7 +2,12 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { deferred } from '../testing';
-import { type ClipboardCopyMessages, COPIED_RESET_MS, useClipboardCopy } from './useClipboardCopy';
+import {
+  type ClipboardCopyMessages,
+  COPIED_RESET_MS,
+  copyFailureWords,
+  useClipboardCopy,
+} from './useClipboardCopy';
 
 /** Per-control wording; asserted verbatim so the two branches never blur. */
 const messages: ClipboardCopyMessages = {
@@ -154,5 +159,18 @@ describe('useClipboardCopy', () => {
 
     // The unmount cleanup has already run; the resolution must start no reset timer.
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('copyFailureWords', () => {
+  const words = copyFailureWords('Select the code and copy it.');
+
+  it('ends both messages with the way to copy by hand', () => {
+    expect(words.noClipboard).toBe(
+      'This browser will not write to the clipboard here. Select the code and copy it.',
+    );
+    expect(words.writeFailed(new Error('denied'))).toBe(
+      'Copy failed: denied. Select the code and copy it.',
+    );
   });
 });

@@ -6,7 +6,14 @@
  */
 
 /** Key for the stored routing rows (the route picker). */
-export const conversationRoutesKey = ['conversations', 'routes'] as const;
+export { conversationRoutesKey } from '@tai42/studio-sdk';
+
+/** Key for the replies a route on `door` may word; `undefined` before a door is picked. */
+export function conversationReplyCodesKey(
+  door: string | undefined,
+): readonly ['conversations', 'reply-codes', string | null] {
+  return ['conversations', 'reply-codes', door ?? null];
+}
 
 /** Key for the stored per-target presentation configs (the config admin surface). */
 export const conversationConfigsKey = ['conversations', 'configs'] as const;

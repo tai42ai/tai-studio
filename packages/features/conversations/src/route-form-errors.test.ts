@@ -3,6 +3,7 @@
  * scoped to the selected variants, and the document-constraint errors with their field
  * display text (a blank callback URL carrying none).
  */
+import type { LocalizedReplyText } from '@tai42/api-client';
 import type { SchemaFormErrors } from '@tai42/studio-sdk';
 import { describe, expect, it } from 'vitest';
 
@@ -135,7 +136,7 @@ describe('routeFormErrors', () => {
   });
 
   it('shows a reply text out of its bounds, a blank one included, as its field text', () => {
-    const replyErrors = (texts: Record<string, string>): SchemaFormErrors =>
+    const replyErrors = (texts: LocalizedReplyText): SchemaFormErrors =>
       routeFormErrors(
         routeFormSchema(),
         { ...apiRoute('https://sink.example/cb'), reply_texts: { error: texts } },
@@ -148,6 +149,10 @@ describe('routeFormErrors', () => {
     expect(replyErrors({ en: 'One moment.', de: '   ', fr: '' })).toEqual({
       'reply_texts.error.de': refused,
       'reply_texts.error.fr': refused,
+    });
+    expect(replyErrors({ en: { other: '', one: 'x'.repeat(2001), few: 'Few.' } })).toEqual({
+      'reply_texts.error.en.other': refused,
+      'reply_texts.error.en.one': refused,
     });
     expect(replyErrors({ en: 'One moment.', de: 'Moment.' })).toEqual({});
     expect(replyErrors({})).toEqual({});

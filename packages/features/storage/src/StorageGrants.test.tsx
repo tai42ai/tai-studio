@@ -26,7 +26,7 @@ interface Route {
 /** The names of the acts drawn now. */
 const drawnActs = (): string[] =>
   screen
-    .queryAllByRole('button', { name: /^(Upload|Download |Share |Delete )/ })
+    .queryAllByRole('button', { name: /^(Upload|Download |Share |Publish |Delete )/ })
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
 
 /** The acts offered to a session admitting `routes`: on the open file, then on its folder's row. */
@@ -61,6 +61,7 @@ describe('Storage — one act per grant, on the storage door', () => {
     ['unshares', [apiRoutes.post_api_storage_resources_resource_id_unshare], [`Share ${ID}`]],
     ['file deletes', [apiRoutes.delete_api_storage_resources_resource_id], [`Delete ${ID}`]],
     ['folder deletes', [apiRoutes.delete_api_storage_dirs_dir_path], ['Delete files under d']],
+    ['publishes', [apiRoutes.post_api_publications_name_versions], [`Publish ${ID}`, 'Publish d']],
   ] as const)('a key admitting the list and %s', async (_name, admitted, offered) => {
     const acts = await offeredActs(client, [apiRoutes.get_api_storage_resources, ...admitted]);
     expect(new Set(acts)).toEqual(new Set([`Download ${ID}`, ...offered]));
@@ -131,10 +132,11 @@ describe('Storage — one act per grant, on the storage door', () => {
   });
 });
 
-describe('Storage — one delete per grant, on the templates door', () => {
+describe('Storage — one act per grant, on the templates door', () => {
   it.each([
-    ['file deletes', apiRoutes.post_api_delete_template, `Delete ${ID}`],
-    ['folder deletes', apiRoutes.post_api_delete_template_dir, 'Delete files under d'],
+    ['file deletes', apiRoutes.post_api_delete_template, [`Delete ${ID}`]],
+    ['folder deletes', apiRoutes.post_api_delete_template_dir, ['Delete files under d']],
+    ['publishes', apiRoutes.post_api_publications_name_versions, [`Publish ${ID}`, 'Publish d']],
   ] as const)('a key admitting the reads and %s', async (_name, admitted, offered) => {
     const client: StubApiClient = {
       getStorageInfo: vi.fn().mockResolvedValue({ ...INFO, surfaces: ['templates'] }),
@@ -147,7 +149,7 @@ describe('Storage — one delete per grant, on the templates door', () => {
         apiRoutes.post_api_template,
         admitted,
       ]),
-    ).toEqual([offered]);
+    ).toEqual(offered);
   });
 });
 

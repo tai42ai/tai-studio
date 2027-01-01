@@ -26,6 +26,7 @@ import {
   SystemKindsProvider,
   ThemeProvider,
 } from '@tai42/studio-sdk';
+import { openSelect, pickOption } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -206,21 +207,9 @@ export function baseClient(overrides: StubApiClient = {}): StubApiClient {
   };
 }
 
-/**
- * Opens the base-tool picker once its tool list has loaded. The picker renders
- * disabled while `listTools` is pending; clicking then lands on an inert control
- * and no listbox opens, so wait for the enabled state before opening it.
- */
-export async function openBasePicker(
-  user: ReturnType<typeof userEvent.setup>,
-): Promise<HTMLElement> {
-  const combobox = await screen.findByRole('combobox');
-  await waitFor(() => {
-    expect(combobox).toBeEnabled();
-  });
-  await user.click(combobox);
-  return combobox;
-}
+/** Opens the base-tool picker once its tool list has loaded. */
+export const openBasePicker = (user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> =>
+  openSelect(user, 'Base tool');
 
 /**
  * The nearest concrete `pointer-events` declaration blocks interaction — walking
@@ -270,8 +259,7 @@ export async function pickBase(
   user: ReturnType<typeof userEvent.setup>,
   optionName = 'weather',
 ): Promise<void> {
-  await openBasePicker(user);
-  await user.click(await screen.findByRole('option', { name: optionName }));
+  await pickOption(user, 'Base tool', optionName);
 }
 
 /** Name + base only — used by the validate tests (an empty description is valid to validate). */

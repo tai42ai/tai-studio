@@ -34,7 +34,7 @@ import { PresetBaseToolField } from './PresetBaseToolField';
 import { PresetEnrichmentErrors } from './PresetEnrichmentErrors';
 import { PresetFormActions } from './PresetFormActions';
 import { PresetIdentityFields } from './PresetIdentityFields';
-import { PresetIoFields } from './PresetIoFields';
+import { INPUT_SCHEMA_DESCRIPTION, PresetIoFields } from './PresetIoFields';
 import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { PresetSubmitFeedback } from './PresetSubmitFeedback';
 import { TagsInput } from './tags';
@@ -159,7 +159,7 @@ export function CreatePresetForm({
           onOutputSchemaChange={fields.setOutputSchema}
           outputMap={draft.outputMap}
           onOutputMapChange={fields.setOutputMap}
-          inputSchemaDescription="An optional JSON Schema for what callers send. An input map needs one."
+          inputSchemaDescription={INPUT_SCHEMA_DESCRIPTION}
           outputSchemaDescription="An optional JSON Schema the preset enforces on its tool's structured output."
           templates={binding.templatedTextTemplates}
           idPrefix="create-preset"

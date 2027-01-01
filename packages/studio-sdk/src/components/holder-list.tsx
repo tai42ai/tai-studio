@@ -1,8 +1,8 @@
 /**
  * `HolderList` — the things that still use a name, each a link to where it lives.
  * A core holder kind links to its Studio screen; a plugin kind links to the page its
- * plugin registered for it; a kind nobody resolves, and a count of holders the caller's
- * role cannot read, show as text, so no holder is hidden.
+ * plugin registered for it; a kind with no screen or that nobody resolves, and a count of
+ * holders the caller's role cannot read, show as text, so no holder is hidden.
  */
 import type { ReferenceHolder } from '@tai42/api-client';
 import { type MouseEvent, type ReactNode, useCallback } from 'react';

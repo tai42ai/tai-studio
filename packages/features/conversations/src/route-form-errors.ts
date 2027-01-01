@@ -11,6 +11,7 @@ import {
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 
+import { replyTextErrors } from './route-reply-texts';
 import { isBlank, type RouteFormValue } from './route-schema';
 
 /** The form path of the API door's callback URL. */
@@ -29,16 +30,6 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   'delivery.our_identity': IDENTITY_REQUIRED,
 };
 
-/** The path prefix of every reply text: `reply_texts.<member>.<language tag>`. */
-const REPLY_TEXT_PATHS = 'reply_texts.';
-
-/** The display text of the field at `path`, or `undefined` for the validator's own message. */
-function fieldText(path: string): string | undefined {
-  return path.startsWith(REPLY_TEXT_PATHS)
-    ? 'Enter the reply text (up to 2,000 characters).'
-    : FIELD_TEXT[path];
-}
-
 /**
  * The SDK validator's errors over the document-derived schema, each shown with its field's
  * display text; a blank callback URL is a poll-only route and carries no error.
@@ -47,13 +38,14 @@ function constraintErrors(schema: JsonSchema, value: RouteFormValue): SchemaForm
   const errors: Record<string, string> = {};
   for (const [path, message] of Object.entries(validateAgainstSchema(schema, value))) {
     if (path === CALLBACK_URL_PATH && isBlank(value.delivery?.callback_url)) continue;
-    errors[path] = fieldText(path) ?? message;
+    errors[path] = FIELD_TEXT[path] ?? message;
   }
   return errors;
 }
 
 /**
- * Every in-form error of a route value: the document's constraints, then the blank checks
+ * Every in-form error of a route value: the document's constraints, the reply texts out of
+ * their bounds, then the blank checks
  * of the required text fields and the overlap cross-field rule. `connectorId` is the picked
  * channel's connector, absent where it has none or is not known.
  */
@@ -65,6 +57,7 @@ export function routeFormErrors(
 ): SchemaFormErrors {
   return {
     ...constraintErrors(schema, value),
+    ...replyTextErrors(value.reply_texts ?? {}),
     ...requiredFieldErrors(value, editing, connectorId),
   };
 }

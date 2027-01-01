@@ -4,8 +4,8 @@ import { agentVersionsKey, callerSessionsKey, type RouteSearch } from '@tai42/st
 /** The installed kinds and the connections: other features read them too. */
 export { agentKindsKey, connectionsKey } from '@tai42/studio-sdk';
 
-/** What narrows the sessions listing: the two filters of the screen's search. */
-export type SessionsFilter = Pick<RouteSearch<'sessions'>, 'state' | 'agent'>;
+/** What narrows the sessions listing: the two filters of the tab's search. */
+export type SessionsFilter = Pick<RouteSearch<'agents'>, 'state' | 'agent'>;
 
 /**
  * The sessions listing under a filter. It sits under the shared key of the caller's sessions, so

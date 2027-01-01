@@ -124,7 +124,7 @@ describe('the lines of the session itself', () => {
     expect(text()).toContain('Forked into session ses-2 from before turn 4');
     expect(text()).toContain('Forked into session ses-3 as it stood');
     await user.click(screen.getByRole('link', { name: 'ses-2' }));
-    expect(navigate).toHaveBeenCalledWith('sessions', { session: 'ses-2' });
+    expect(navigate).toHaveBeenCalledWith('agents', { tab: 'sessions', session: 'ses-2' });
   });
 
   it('names each tool added and each removed', () => {

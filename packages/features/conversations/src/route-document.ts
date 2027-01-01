@@ -1,8 +1,8 @@
 /**
  * The contract's published `ConversationRouteCreate` document, read for the route form:
- * its two door variants, the overlap policy, the reply-text catalogue and the templated
- * text it references, and the validation constraints
- * of a document property in the form the SDK's `SchemaForm` validator reads.
+ * its two door variants, the overlap policy, the bounds of a reply's text and the templated
+ * text it references, and the validation constraints of a document property in the form the
+ * SDK's `SchemaForm` validator reads.
  */
 import { servedDocumentsJson } from '@tai42/api-client';
 import type { JsonSchema, JsonSchemaType } from '@tai42/studio-sdk';
@@ -15,10 +15,8 @@ export const API_VARIANT = ROUTE_DOCUMENT.$defs.ApiConversationRouteCreate;
 export const CHANNEL_VARIANT = ROUTE_DOCUMENT.$defs.ChannelConversationRouteCreate;
 /** The overlap policy both variants carry. */
 export const OVERLAP_POLICY = ROUTE_DOCUMENT.$defs.OverlapPolicy;
-/** The catalogue of the route's own words for the platform's fixed participant replies. */
-export const REPLY_TEXTS = ROUTE_DOCUMENT.$defs.ReplyTexts;
-/** One fixed reply in each language it is written in, keyed by BCP 47 tag. */
-export const LOCALIZED_REPLY_TEXT = ROUTE_DOCUMENT.$defs.LocalizedReplyText;
+/** One text of a reply by plural form; a text that does not count has the same bounds. */
+export const PLURAL_FORMS_TEXT = ROUTE_DOCUMENT.$defs.PluralForms.additionalProperties;
 /** The templated text each door-contract expression is: inline jq or a stored template. */
 export const TEMPLATED_TEXT = ROUTE_DOCUMENT.$defs.TemplatedText;
 

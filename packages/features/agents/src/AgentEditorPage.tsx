@@ -39,7 +39,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, type RefObject, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { newAgentDraft, templateDraft } from './agent-draft';
@@ -54,6 +54,8 @@ import { agentsListKey, agentTemplateKey, agentVersionsKey, myLimitsKey } from '
 export interface AgentEditorPageProps {
   /** The template's name, or `null` for a new agent. */
   readonly name: string | null;
+  /** For the page's title, which takes the focus when the person moves to it. */
+  readonly titleRef: RefObject<HTMLHeadingElement | null>;
   /** The page's line of a write refused once its dialog or its form is gone. */
   readonly lineEnds: WriteLineEnds;
   /** That line, on this screen. */
@@ -243,7 +245,12 @@ function EditorBody({
   );
 }
 
-export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPageProps): ReactNode {
+export function AgentEditorPage({
+  name,
+  titleRef,
+  lineEnds,
+  refusalLine,
+}: AgentEditorPageProps): ReactNode {
   const navigate = useAppNavigate();
   const canCreate = useCanCreateAgent();
   const formOffered = name !== null || canCreate;
@@ -269,6 +276,7 @@ export function AgentEditorPage({ name, lineEnds, refusalLine }: AgentEditorPage
         <PageHeader
           eyebrow="Agents"
           title={name ?? 'New agent'}
+          titleRef={titleRef}
           actions={
             offers.remove && !deleted && name !== null ? (
               <Button

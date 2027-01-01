@@ -4,7 +4,8 @@
 #
 # Two routes on the `web` channel through the same management door as the conversation
 # route, each texted at its own name as its identity: `relay`, whose entry gate is
-# turned on with one live code labelled `launch`, and `relay-open`, gate off and no code.
+# turned on with one live code labelled `launch` and which words three of the web channel's
+# replies itself, and `relay-open`, gate off, no code and every reply built in.
 # The gates are written through the web channel's own gate doors. A rerun against the
 # persisted store first revokes every live code on both identities, so each holds exactly
 # the codes seeded here.
@@ -14,9 +15,10 @@ GATE_ROUTE="relay"
 GATE_OPEN_ROUTE="relay-open"
 GATE_BASE="${BASE_URL}/api/channels/web/gates"
 
+# Create one web route, with `reply_texts` as its own reply texts (JSON, `null` for none).
 seed_web_route() {
-  local name="$1" body resp
-  body="$(ROUTE="${name}" EXECUTION_KEY="${DEMO_USER_ID}" python3 -c '
+  local name="$1" reply_texts="$2" body resp
+  body="$(ROUTE="${name}" REPLY_TEXTS="${reply_texts}" EXECUTION_KEY="${DEMO_USER_ID}" python3 -c '
 import json, os
 print(json.dumps({
     "door": "channel:web",
@@ -25,6 +27,7 @@ print(json.dumps({
     "target_name": "studio_demo_echo",
     "start_expr": {"content": "{message: .message}"},
     "runs_as": os.environ["EXECUTION_KEY"],
+    "reply_texts": json.loads(os.environ["REPLY_TEXTS"]),
 }))')"
   resp="$(api -H "content-type: application/json" -X POST "${BASE_URL}/api/conversations/${name}" -d "${body}")"
   case "${resp}" in
@@ -56,8 +59,12 @@ assert json.load(sys.stdin)["data"]["enabled"] is (os.environ["ENABLED"] == "tru
     || die "could not set the entry gate on '${identity}' to ${enabled}"
 }
 
-seed_web_route "${GATE_ROUTE}"
-seed_web_route "${GATE_OPEN_ROUTE}"
+seed_web_route "${GATE_ROUTE}" '{
+  "page_entry_refused_heading": {"en": "Members only"},
+  "page_entry_refused_text": {"en": "Ask for a fresh link to join."},
+  "busy": {"en": "One moment, please send that again."}
+}'
+seed_web_route "${GATE_OPEN_ROUTE}" null
 revoke_entry_codes "${GATE_ROUTE}"
 revoke_entry_codes "${GATE_OPEN_ROUTE}"
 set_entry_gate "${GATE_ROUTE}" true

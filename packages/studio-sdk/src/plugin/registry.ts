@@ -156,7 +156,7 @@ function makeStagingContext(
     registerHolderLink(contribution: HolderLinkContribution): void {
       assertOpen();
       if (CORE_HOLDER_KINDS.has(contribution.kind)) {
-        throw new Error(`holder kind “${contribution.kind}” is a core kind; the shell links it`);
+        throw new Error(`holder kind “${contribution.kind}” is a core kind; no plugin may link it`);
       }
       if (staged.holderLinks.has(contribution.kind) || holderLinks.has(contribution.kind)) {
         throw new Error(`a holder link is already registered for kind “${contribution.kind}”`);

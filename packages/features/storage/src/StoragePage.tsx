@@ -115,6 +115,7 @@ function StorageBody({
           <ResourceBrowser
             list={list}
             deleteDoor={doors.deleteDir}
+            canPublish={doors.publish}
             canUpload={doors.upload !== null}
             selected={selected}
             committedQuery={search.q ?? ''}

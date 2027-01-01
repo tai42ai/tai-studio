@@ -70,6 +70,35 @@ describe('useSearchCommit', () => {
     expect(navigate).toHaveBeenCalledWith('tools', { q: 'abc' }, { replace: true });
   });
 
+  it('commits the draft when the focus goes to nothing', async () => {
+    const navigate = vi.fn();
+    renderBox('', navigate);
+    await userEvent.type(screen.getByRole('textbox'), 'abc');
+    await userEvent.click(document.body);
+    expect(navigate).toHaveBeenCalledWith('tools', { q: 'abc' }, { replace: true });
+  });
+
+  it('commits before the navigation of the control whose press takes the focus', async () => {
+    const navigate = vi.fn();
+    render(
+      <NavigationProvider value={makeNav(navigate)}>
+        <Box committedValue="" />
+        <button
+          type="button"
+          onMouseDown={(event) => {
+            event.currentTarget.focus();
+            navigate('agents');
+          }}
+        >
+          Agents
+        </button>
+      </NavigationProvider>,
+    );
+    await userEvent.type(screen.getByRole('textbox'), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: 'Agents' }));
+    expect(navigate.mock.calls).toEqual([['tools', { q: 'abc' }, { replace: true }], ['agents']]);
+  });
+
   it('commits nothing when the box leaves the page with its text unfinished', async () => {
     const navigate = vi.fn();
     const view = renderBox('', navigate);

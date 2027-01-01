@@ -65,5 +65,9 @@ export async function stubOwnLimits(page, openSessions) {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: { limit: 20, used: 0 },
+    max_apps: { limit: 5, used: 0 },
+    max_publication_version_bytes: 104857600,
+    publish_not_live: true,
   });
 }

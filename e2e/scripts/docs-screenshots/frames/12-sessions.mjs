@@ -1,5 +1,5 @@
 /**
- * The Sessions screen: the agent and the two sessions its seed opens stand behind the open
+ * The Sessions tab of the Agents screen: the agent and the two sessions its seed opens stand behind the open
  * dialog. The list and the detail pages are forced, since a live session is stamped when it
  * opens.
  *
@@ -15,6 +15,8 @@
  *   is left of it, and its workspace, its files there to download (forced).
  * - session-code-tool — the page of a session whose turn called a code tool by its served name
  *   (forced).
+ * - session-publish — the publish dialog opened from a session's workspace on the folder it shows,
+ *   a new publication named in it (the session and the caller's limits forced).
  */
 import { stubAgentKinds, stubOwnLimits } from '../shared/agent-stubs.mjs';
 import { WAIT_TIMEOUT, fitPage } from '../shared/capture-target.mjs';
@@ -206,6 +208,11 @@ const SESSION_FILES = [
   { name: 'summary.md', kind: 'file', bytes: 1536, modified_at: '2026-12-01T09:30:00Z' },
 ];
 
+/** What the workspace's `notes` folder holds. */
+const NOTES_FILES = [
+  { name: 'relay-1.md', kind: 'file', bytes: 2048, modified_at: '2026-12-01T09:20:00Z' },
+];
+
 /**
  * Answer every read of the event stream at `pathname` with the log of `events`, left open after
  * them as a live stream is. A routed answer is whole, so its stream would end and the page would
@@ -283,6 +290,11 @@ async function stubSessionPage(page, session, events, questions = []) {
   );
 }
 
+/** Serve the page of the running session, its question waiting. */
+async function stubRunningSessionPage(page) {
+  await stubSessionPage(page, RUNNING_SESSION, RUNNING_SESSION_EVENTS, [SESSION_QUESTION]);
+}
+
 /** Wait until the stream of `session`'s page is live and its files are listed, then frame it whole. */
 async function settleSessionPage(page, session) {
   await page
@@ -302,7 +314,7 @@ export const AUTHED_FRAMES = [
     // The sessions list: three sessions in three states under the count of open ones. The
     // listing and the limits are stubbed, so the rows and their times are fixed.
     name: 'sessions',
-    path: '/sessions',
+    path: '/agents?tab=sessions',
     wait: 'a[aria-label^="Open session ses-review,"]',
     setup: async (page) => {
       await stubGet(page, '/api/sessions', {
@@ -322,7 +334,7 @@ export const AUTHED_FRAMES = [
     // version's own read lands. Framed as the dialog: the live list behind it carries the
     // times the seed opened its sessions at. Nothing is submitted.
     name: 'session-open',
-    path: '/sessions',
+    path: '/agents?tab=sessions',
     wait: 'a[aria-label^="Open session "]',
     action: async (page) => {
       await page.getByRole('button', { name: 'Open a session' }).click();
@@ -343,17 +355,16 @@ export const AUTHED_FRAMES = [
     // One running session's page, whole: the timeline, the question its background work asks on
     // its card, the composer, and the rail. Nothing is answered or sent.
     name: 'session-detail',
-    path: `/sessions?session=${RUNNING_SESSION.id}`,
+    path: `/agents?tab=sessions&session=${RUNNING_SESSION.id}`,
     wait: '[data-testid="interaction-card"]',
-    setup: (page) =>
-      stubSessionPage(page, RUNNING_SESSION, RUNNING_SESSION_EVENTS, [SESSION_QUESTION]),
+    setup: stubRunningSessionPage,
     action: (page) => settleSessionPage(page, RUNNING_SESSION),
   },
   {
     // An expired session's page: the line that says why, under its history, and its files, which
     // it still serves.
     name: 'session-expired',
-    path: `/sessions?session=${EXPIRED_SESSION.id}`,
+    path: `/agents?tab=sessions&session=${EXPIRED_SESSION.id}`,
     wait: 'p[role="status"]:has-text("Expired")',
     setup: (page) => stubSessionPage(page, EXPIRED_SESSION, EXPIRED_SESSION_EVENTS),
     action: (page) => settleSessionPage(page, EXPIRED_SESSION),
@@ -362,10 +373,40 @@ export const AUTHED_FRAMES = [
     // A session whose turn called a code tool: the call's card names the tool as it is served,
     // over its arguments and its result.
     name: 'session-code-tool',
-    path: `/sessions?session=${CODE_TOOL_SESSION.id}`,
+    path: `/agents?tab=sessions&session=${CODE_TOOL_SESSION.id}`,
     wait: `text=${CODE_TOOL_CALL.name}`,
     setup: (page) => stubSessionPage(page, CODE_TOOL_SESSION, CODE_TOOL_SESSION_EVENTS),
     action: (page) => settleSessionPage(page, CODE_TOOL_SESSION),
+  },
+  {
+    // The publish dialog on the workspace's open folder: the panel's own act comes before those
+    // of the folder's files. The enabled act is the settled signal; nothing is published.
+    name: 'session-publish',
+    path: `/agents?tab=sessions&session=${RUNNING_SESSION.id}`,
+    wait: '[data-testid="interaction-card"]',
+    setup: async (page) => {
+      await stubRunningSessionPage(page);
+      await stubGet(page, `/api/sessions/${RUNNING_SESSION.id}/files/notes`, {
+        path: 'notes',
+        entries: NOTES_FILES,
+      });
+      await stubOwnLimits(page, 1);
+    },
+    action: async (page) => {
+      await settleSessionPage(page, RUNNING_SESSION);
+      await page.getByRole('button', { name: 'notes', exact: true }).click();
+      await page
+        .getByText('relay-1.md', { exact: true })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.getByRole('button', { name: 'Publish…' }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Publish notes' });
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('relay-notes');
+      await dialog
+        .getByRole('button', { name: 'Publish', exact: true, disabled: false })
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.mouse.move(0, 0);
+    },
+    frame: (page) => page.getByRole('dialog'),
   },
 ];
 

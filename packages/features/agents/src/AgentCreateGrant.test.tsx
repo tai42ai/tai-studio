@@ -7,8 +7,14 @@ import { apiRoutes } from '@tai42/api-client';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { AgentsPage } from './agents';
-import { agent, defaults, renderWithProviders, scopedProjection, stubClient } from './test-utils';
+import {
+  agent,
+  AgentsPage,
+  defaults,
+  renderWithProviders,
+  scopedProjection,
+  stubClient,
+} from './test-utils';
 
 const OUTSIDE = 'Creating agents is outside your access — it needs write access to agents.';
 const { path } = apiRoutes.post_api_agents;

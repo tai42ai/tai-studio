@@ -30,6 +30,8 @@ export interface StorageDoors {
   readonly deleteDir: StorageDoor | null;
   /** Whether a stored file's share or its unshare is reached, on the storage doors alone. */
   readonly share: boolean;
+  /** Whether the caller reads the stored files, through either door, and may write publications. */
+  readonly publish: boolean;
   readonly render: boolean;
   readonly clearCache: boolean;
   /** Whether the deployment mounts the templates doors. */
@@ -47,10 +49,12 @@ export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors
     onStorage ? 'storage' : onTemplates ? 'templates' : null;
 
   const listsStorage = reaches('storage', apiRoutes.get_api_storage_resources);
+  const entry = pick(listsStorage, reaches('templates', apiRoutes.post_api_template));
+  const publish = apiRoutes.post_api_publications_name_versions;
 
   return {
     list: pick(listsStorage, reaches('templates', apiRoutes.get_api_templates)),
-    entry: pick(listsStorage, reaches('templates', apiRoutes.post_api_template)),
+    entry,
     download: listsStorage,
     upload: pick(
       reaches('storage', apiRoutes.post_api_storage_resources),
@@ -67,6 +71,7 @@ export function useStorageDoors(surfaces: StorageInfo['surfaces']): StorageDoors
     share:
       reaches('storage', apiRoutes.post_api_storage_resources_resource_id_share) ||
       reaches('storage', apiRoutes.post_api_storage_resources_resource_id_unshare),
+    publish: entry !== null && coversWrite(state, publish.path, publish.method),
     render: reaches('templates', apiRoutes.post_api_render_template),
     clearCache: reaches('templates', apiRoutes.post_api_clear_templates_cache),
     templatesMounted: surfaces.includes('templates'),

@@ -1,5 +1,5 @@
 /**
- * One directory of the workspace: its directories open, its files download.
+ * One directory of the workspace: its directories open, its files download and are published.
  *
  * SAFETY: names are the workspace's own strings, rendered as ESCAPED text through the DS
  * components, never an HTML sink.
@@ -56,10 +56,12 @@ function FileRow({
   entry,
   path,
   sessionId,
+  onPublish,
 }: {
   readonly entry: WorkspaceEntry;
   readonly path: string;
   readonly sessionId: string;
+  readonly onPublish: ((path: string) => void) | undefined;
 }): ReactNode {
   const nameId = useId();
   const download = useMutation({ mutationFn: useSaveFile(sessionId) });
@@ -73,18 +75,32 @@ function FileRow({
       <TD numeric>{formatBytes(entry.bytes)}</TD>
       <TD>{formatTimestamp(entry.modified_at)}</TD>
       <TD>
-        <ActionButton
-          type="button"
-          className="tai-link tai-link-button"
-          aria-describedby={nameId}
-          pending={download.isPending}
-          pendingLabel="Downloading"
-          onClick={() => {
-            download.mutate(path);
-          }}
-        >
-          Download
-        </ActionButton>
+        <div className="tai-row">
+          <ActionButton
+            type="button"
+            className="tai-link tai-link-button"
+            aria-describedby={nameId}
+            pending={download.isPending}
+            pendingLabel="Downloading"
+            onClick={() => {
+              download.mutate(path);
+            }}
+          >
+            Download
+          </ActionButton>
+          {onPublish === undefined ? null : (
+            <ActionButton
+              type="button"
+              className="tai-link tai-link-button"
+              aria-describedby={nameId}
+              onClick={() => {
+                onPublish(path);
+              }}
+            >
+              Publish…
+            </ActionButton>
+          )}
+        </div>
         {download.isError ? (
           <div role="alert" className="tai-field-error">
             {errorMessage(download.error)}
@@ -100,10 +116,18 @@ export interface EntriesTableProps {
   readonly folder: string;
   readonly entries: readonly WorkspaceEntry[];
   readonly onOpen: (path: string) => void;
+  /** Publish a file; absent where the caller may not. */
+  readonly onPublish: ((path: string) => void) | undefined;
 }
 
 /** The host keys it by the directory, so that the focus on a pressed link is handed back. */
-export function EntriesTable({ sessionId, folder, entries, onOpen }: EntriesTableProps): ReactNode {
+export function EntriesTable({
+  sessionId,
+  folder,
+  entries,
+  onOpen,
+  onPublish,
+}: EntriesTableProps): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   useFocusReturnOnLeave(root);
   return (
@@ -130,7 +154,13 @@ export function EntriesTable({ sessionId, folder, entries, onOpen }: EntriesTabl
                   }}
                 />
               ) : (
-                <FileRow key={entry.name} entry={entry} path={path} sessionId={sessionId} />
+                <FileRow
+                  key={entry.name}
+                  entry={entry}
+                  path={path}
+                  sessionId={sessionId}
+                  onPublish={onPublish}
+                />
               );
             })}
           </TBody>

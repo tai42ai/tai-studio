@@ -24,7 +24,7 @@
 import type { ReactElement } from 'react';
 import { useCallback, useMemo, useState } from 'react';
 
-import { useClipboardCopy } from '../hooks/useClipboardCopy';
+import { copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
 import { XCircleIcon } from './icons';
 import { JsonTreeContext, type JsonTreeContextValue } from './json-tree-context';
 import {
@@ -39,7 +39,7 @@ import {
   PAGE_SIZE,
 } from './json-tree-model';
 import { COPY_LABEL, CopyButton, JsonNode } from './json-tree-nodes';
-import { copyFailed, NO_CLIPBOARD, serializeForCopy } from './json-value-format';
+import { copyFailed, serializeForCopy } from './json-value-format';
 import { useOverflowRegion } from './scroll-region';
 
 export interface JsonTreeProps {
@@ -64,6 +64,12 @@ export interface JsonTreeProps {
 /** The region's name when the caller supplies none. */
 const DEFAULT_LABEL = 'JSON';
 
+/** A failed copy names no other way: the value's own serialization may be what failed. */
+const COPY_FAILURES = {
+  ...copyFailureWords('Select the value and copy it by hand.'),
+  writeFailed: copyFailed,
+};
+
 /** The paths a tree without `openPaths` opens beside its baseline. */
 const NO_PATHS: readonly (readonly string[])[] = [];
 
@@ -76,14 +82,7 @@ export function JsonTree({
   const [baseline, setBaseline] = useState<Baseline>(() => initialBaseline(defaultExpanded));
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(() => new Map());
 
-  const {
-    error: copyError,
-    announcement,
-    copy: copyText,
-  } = useClipboardCopy({
-    noClipboard: NO_CLIPBOARD,
-    writeFailed: copyFailed,
-  });
+  const { error: copyError, announcement, copy: copyText } = useClipboardCopy(COPY_FAILURES);
 
   // No consumer ref: the measurement's own callback ref is the only thing that
   // needs the pane, and this component publishes no `ref` prop.

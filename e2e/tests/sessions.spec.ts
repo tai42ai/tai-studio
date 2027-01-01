@@ -1,13 +1,13 @@
 /**
- * The Sessions screen: the list and its two filters, the dialog that opens a session, and the
- * page of one session.
+ * The Sessions tab of the Agents screen: the list and its two filters, the dialog that opens a
+ * session, and the page of one session.
  *
  * Legs over reads and writes served through `page.route`: a session of every state with its
  * row's facts; the ways into a session; the filters in the address and in the read; the empty,
  * loading and failed states; the dialog's fields, its refusal and its move to the session; the
- * dialog reached at `?open=<agent>` and from the Agents screen; a session's page at its own
- * address, in every state, its timeline, record and workspace, its acts, its composer and its
- * question cards.
+ * dialog reached at `?open=<agent>` and from the Agents tab; a session's page at its own
+ * address, in every state, its timeline, record and workspace, what is published of the
+ * workspace, its acts, its composer and its question cards.
  *
  * Two live legs open a session of the built stack's scripted agent kind, one to find it in the
  * list and one to work with it. Only a stack the run builds loads that kind, so those legs never
@@ -41,7 +41,16 @@ import {
   stubWorkspaceListing,
   turnEntries,
 } from './agent-session-stubs';
-import { API_KEY, gone, horizontalOverflow, ok, seedCredential } from './helpers';
+import {
+  API_KEY,
+  gone,
+  horizontalOverflow,
+  ok,
+  onAgentsPage,
+  seedCredential,
+  SESSIONS_ROUTE,
+} from './helpers';
+import { publicationVersion, stubPublishing } from './publishing-stubs';
 import {
   bodyOf,
   nextRequest,
@@ -58,6 +67,11 @@ const isSessions = (pathname: string): boolean => pathname === '/api/sessions';
 /** The value of the address's search parameter `key`. */
 function searchParam(page: Page, key: string): () => string | null {
   return () => new URL(page.url()).searchParams.get(key);
+}
+
+/** Whether an address is the Sessions tab's, with `members` beside the tab and nothing else. */
+function onSessionsTab(members: Readonly<Record<string, string>> = {}): (url: URL) => boolean {
+  return onAgentsPage({ tab: 'sessions', ...members });
 }
 
 /** The row whose label link opens the session `id`. */
@@ -77,7 +91,7 @@ async function choose(page: Page, scope: Locator, name: string, option: string):
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
-/** Serve the Sessions page's reads: `sessions`, the limit, and the caller's agents. */
+/** Serve the Sessions tab's reads: `sessions`, the limit, and the caller's agents. */
 async function stubSessionsScreen(
   page: Page,
   sessions: readonly Record<string, unknown>[] = [],
@@ -110,9 +124,13 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await stubSessionsScreen(page, sessionsOfEveryState(OWNER));
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
 
-      await expect(page.getByRole('heading', { level: 1, name: 'Sessions' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Sessions', exact: true })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
       await expect(page.getByText('5 of 20 sessions open', { exact: true })).toBeVisible();
       await expect(page.getByRole('columnheader')).toHaveText([
         'Label',
@@ -157,22 +175,22 @@ test.describe('', { tag: needs() }, () => {
       await expect(forkOf('ses-expired')).toHaveText('ses-idle as it stood');
       await expect(forkOf('ses-idle')).toHaveText('—');
       await forkOf('ses-failed').getByRole('link', { name: 'ses-idle', exact: true }).click();
-      await expect(page).toHaveURL(/\/sessions\?session=ses-idle$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-idle' }));
     });
 
     test('opens a session by Enter on its label and by a click on its row', async ({ page }) => {
       await stubSessionsScreen(page, [callerSession(OWNER)]);
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       const row = sessionRow(page, 'ses-e2e');
 
       await row.getByRole('link').focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/sessions\?session=ses-e2e$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-e2e' }));
 
       await page.goBack();
-      await expect(page).toHaveURL(/\/sessions$/);
+      await expect(page).toHaveURL(onSessionsTab());
       await row.getByRole('cell').nth(4).click();
-      await expect(page).toHaveURL(/\/sessions\?session=ses-e2e$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-e2e' }));
     });
 
     test('its filters are the address and the read, and clear together', async ({ page }) => {
@@ -192,7 +210,7 @@ test.describe('', { tag: needs() }, () => {
           await route.fulfill({ json: { data: { items, total: items.length } } });
         },
       );
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       const filters = page.getByRole('group', { name: 'Filter sessions' });
       const rows = page.getByRole('link', { name: /^Open session / });
       await expect(rows).toHaveCount(3);
@@ -212,7 +230,7 @@ test.describe('', { tag: needs() }, () => {
       const empty = page.getByRole('status').filter({ hasText: 'No sessions match these filters' });
       await expect(empty).toBeVisible();
       await empty.getByRole('button', { name: 'Clear filters' }).click();
-      await expect(page).toHaveURL(/\/sessions$/);
+      await expect(page).toHaveURL(onSessionsTab());
       await expect(rows).toHaveCount(3);
 
       // Each choice was a step of the reader's own.
@@ -224,7 +242,7 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await stubSessionsScreen(page);
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       const empty = page.getByRole('status').filter({ hasText: 'No sessions yet' });
       await expect(empty).toContainText('Open one from an agent to work with it here.');
       await empty.getByRole('button', { name: 'Open a session' }).click();
@@ -234,7 +252,7 @@ test.describe('', { tag: needs() }, () => {
         page,
         onlyReachSession('e2e-reader', [{ path: '/api/sessions', methods: ['GET'] }]),
       );
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       await expect(empty).toBeVisible();
       await expect(page.getByRole('button', { name: 'Open a session' })).toHaveCount(0);
     });
@@ -254,7 +272,7 @@ test.describe('', { tag: needs() }, () => {
           await route.fulfill({ status: 503, json: { error: 'sessions are away' } });
         },
       );
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       await expect(page.getByText('5 of 20 sessions open', { exact: true })).toBeVisible();
       await expect(page.locator('#main-content .tai-skeleton')).toHaveCount(3);
 
@@ -273,7 +291,7 @@ test.describe('', { tag: needs() }, () => {
       await stubSessionsScreen(page, [callerSession(OWNER)]);
       await stubRead(page, '/api/me/limits', { status: 503, error: 'limits are away' });
       await stubRead(page, '/api/agents', { status: 503, error: 'agents are away' });
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       await expect(sessionRow(page, 'ses-e2e')).toBeVisible();
 
       const filters = page.getByRole('group', { name: 'Filter sessions' });
@@ -293,7 +311,7 @@ test.describe('', { tag: needs() }, () => {
 
     test('a failed re-read keeps the rows under one line with Retry', async ({ page }) => {
       await stubSessionsScreen(page, [callerSession(OWNER)]);
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       const row = sessionRow(page, 'ses-e2e');
       await expect(row).toBeVisible();
 
@@ -316,7 +334,7 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await stubSessionsScreen(page);
-      await page.goto('/sessions');
+      await page.goto(SESSIONS_ROUTE);
       await page.getByRole('button', { name: 'Open a session' }).first().click();
       const dialog = openDialog(page);
       const agent = dialog.getByRole('combobox', { name: 'Agent', exact: true });
@@ -337,7 +355,7 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await stubSessionsScreen(page);
-      await page.goto('/sessions?open=assistant');
+      await page.goto(`${SESSIONS_ROUTE}&open=assistant`);
       const dialog = openDialog(page);
       const version = dialog.getByRole('combobox', { name: 'Version', exact: true });
       const keepRunning = dialog.getByRole('checkbox', { name: 'Keep running between turns' });
@@ -378,10 +396,10 @@ test.describe('', { tag: needs() }, () => {
         keep_running: false,
       });
       await expect(dialog).toHaveCount(0);
-      await expect(page).toHaveURL(/\/sessions\?session=ses-new$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-new' }));
       // Back is the list, not the dialog again.
       await page.goBack();
-      await expect(page).toHaveURL(/\/sessions$/);
+      await expect(page).toHaveURL(onSessionsTab());
       await expect(dialog).toHaveCount(0);
     });
 
@@ -394,7 +412,7 @@ test.describe('', { tag: needs() }, () => {
         error: 'versions are away',
       });
       await serveWrite(page, 'POST', isSessions, { data: callerSession(OWNER) });
-      await page.goto('/sessions?open=assistant');
+      await page.goto(`${SESSIONS_ROUTE}&open=assistant`);
       const dialog = openDialog(page);
       const failed = dialog.getByRole('alert').filter({ hasText: 'versions are away' });
       await expect(failed.getByRole('button', { name: 'Retry' })).toBeVisible();
@@ -412,7 +430,7 @@ test.describe('', { tag: needs() }, () => {
         status: 503,
         error: 'the version is away',
       });
-      await page.goto('/sessions?open=assistant');
+      await page.goto(`${SESSIONS_ROUTE}&open=assistant`);
       const dialog = openDialog(page);
       const failed = dialog.getByRole('alert').filter({ hasText: 'the version is away' });
       await expect(failed).toBeVisible();
@@ -428,7 +446,7 @@ test.describe('', { tag: needs() }, () => {
       page,
     }) => {
       await stubSessionsScreen(page);
-      await page.goto('/sessions?state=idle&open=ghost');
+      await page.goto(`${SESSIONS_ROUTE}&state=idle&open=ghost`);
       const dialog = openDialog(page);
       await expect(
         dialog.getByText('No agent named ghost is among your agents.', { exact: true }),
@@ -436,13 +454,13 @@ test.describe('', { tag: needs() }, () => {
       await expect(dialog.getByRole('button', { name: 'Open', exact: true })).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
-      await expect(page).toHaveURL(/\/sessions\?state=idle$/);
+      await expect(page).toHaveURL(onSessionsTab({ state: 'idle' }));
     });
 
     test('with no agent it leads to the Agents screen', async ({ page }) => {
       await stubSessionsScreen(page);
       await stubAgents(page, []);
-      await page.goto('/sessions?open=assistant');
+      await page.goto(`${SESSIONS_ROUTE}&open=assistant`);
       const dialog = openDialog(page);
       await expect(
         dialog.getByText('You have no agents. Create one on the Agents screen.', { exact: true }),
@@ -459,7 +477,7 @@ test.describe('', { tag: needs() }, () => {
       await expect(act).toHaveCount(2);
       await expect(page.getByRole('link', { name: 'Open a session with retired' })).toHaveCount(0);
       await page.getByRole('link', { name: 'Open a session with assistant', exact: true }).click();
-      await expect(page).toHaveURL(/\/sessions\?open=assistant$/);
+      await expect(page).toHaveURL(onSessionsTab({ open: 'assistant' }));
       await expect(
         openDialog(page).getByRole('combobox', { name: 'Agent', exact: true }),
       ).toHaveText('assistant');
@@ -470,7 +488,7 @@ test.describe('', { tag: needs() }, () => {
       const dialog = await openSessionDialog(page);
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(dialog).toHaveCount(0);
-      await expect(page).toHaveURL(/\/sessions$/);
+      await expect(page).toHaveURL(onSessionsTab());
     });
   });
 
@@ -493,7 +511,7 @@ test.describe('', { tag: needs() }, () => {
   ): Promise<SessionLog> {
     await seedCredential(page);
     const log = await stubSessionPage(page, callerSession(OWNER, overrides), shown);
-    await page.goto('/sessions?session=ses-e2e');
+    await page.goto(`${SESSIONS_ROUTE}&session=ses-e2e`);
     await expect(sessionTitle(page, 2)).toBeVisible();
     return log;
   }
@@ -544,13 +562,13 @@ test.describe('', { tag: needs() }, () => {
       await stubSessionsScreen(page, [callerSession(OWNER)]);
       await stubSessionPage(page, callerSession(OWNER), { entries: TWO_TURNS });
       await page.goto('/sessions/ses-e2e');
-      await expect(page).toHaveURL(/\/sessions\?session=ses-e2e$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-e2e' }));
       await expect(sessionTitle(page, 2)).toBeVisible();
 
-      await page.goto('/sessions?session=ses-e2e&state=idle');
+      await page.goto(`${SESSIONS_ROUTE}&session=ses-e2e&state=idle`);
       await page.getByRole('link', { name: 'Back to sessions' }).click();
-      await expect(page).toHaveURL(/\/sessions\?state=idle$/);
-      await expect(page.getByRole('heading', { level: 1, name: 'Sessions' })).toBeFocused();
+      await expect(page).toHaveURL(onSessionsTab({ state: 'idle' }));
+      await expect(page.getByRole('heading', { level: 1, name: 'Agents' })).toBeFocused();
 
       await sessionRow(page, 'ses-e2e').getByRole('link').click();
       await expect(sessionTitle(page, 2)).toBeFocused();
@@ -638,7 +656,7 @@ test.describe('', { tag: needs() }, () => {
       const missing = { status: 404, error: 'no session ses-gone' };
       await stubRead(page, '/api/sessions/ses-gone', missing);
       await stubRead(page, '/api/sessions/ses-gone/events', missing);
-      await page.goto('/sessions?session=ses-gone');
+      await page.goto(`${SESSIONS_ROUTE}&session=ses-gone`);
       await expect(page.getByRole('heading', { level: 1, name: 'Session' })).toBeVisible();
       const refusal = page.getByRole('alert').filter({ hasText: 'no session ses-gone' });
       await expect(refusal).toBeVisible();
@@ -651,7 +669,7 @@ test.describe('', { tag: needs() }, () => {
       await stubRead(page, '/api/sessions/ses-e2e', { status: 503, error: 'the record is away' });
       // An empty log: its events would have the record read again beside the Retry.
       await stubSessionLog(page, 'ses-e2e', []);
-      await page.goto('/sessions?session=ses-e2e');
+      await page.goto(`${SESSIONS_ROUTE}&session=ses-e2e`);
       const failed = page.getByRole('alert').filter({ hasText: 'the record is away' });
       await expect(failed).toBeVisible();
       await stubSessionRecord(page, callerSession(OWNER));
@@ -872,17 +890,17 @@ test.describe('', { tag: needs() }, () => {
       let sent = nextRequest(page, 'POST', isWrite('fork'));
       await dialog.getByRole('button', { name: 'Fork', exact: true }).click();
       expect(bodyOf(await sent)).toEqual({});
-      await expect(page).toHaveURL(/\/sessions\?session=ses-fork$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-fork' }));
       await expect(fact(page, 'Forked from')).toHaveText('ses-e2e as it stood');
 
       await fact(page, 'Forked from').getByRole('link').click();
-      await expect(page).toHaveURL(/\/sessions\?session=ses-e2e$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-e2e' }));
       await turnDivider(page, 2).getByRole('button', { name: 'Fork from here' }).click();
       await expect(dialog).toContainText('from before turn 2?');
       sent = nextRequest(page, 'POST', isWrite('fork'));
       await dialog.getByRole('button', { name: 'Fork', exact: true }).click();
       expect(bodyOf(await sent)).toEqual({ turn: 2 });
-      await expect(page).toHaveURL(/\/sessions\?session=ses-fork$/);
+      await expect(page).toHaveURL(onSessionsTab({ session: 'ses-fork' }));
     });
 
     test('a move is under way until the stream says it is done', async ({ page }) => {
@@ -1088,6 +1106,56 @@ test.describe('', { tag: needs() }, () => {
       await expect(page.getByRole('button', { name: 'review', exact: true })).toBeVisible();
     });
 
+    test('publishes the folder it shows, and asks for a path at its root', async ({ page }) => {
+      await stubPublishing(page, []);
+      await openStubbedSession(page);
+      await stubWorkspaceListing(page, 'ses-e2e', 'notes', []);
+      const isPublish = (pathname: string): boolean =>
+        pathname === '/api/publications/status/versions';
+      await serveWrite(page, 'POST', isPublish, {
+        data: {
+          ...publicationVersion('status', 1, { is_live: true }),
+          address: 'https://status.example.com',
+        },
+      });
+      const publish = page.getByRole('button', { name: 'Publish…', exact: true });
+
+      // The panel's own act stands before those of its files.
+      await publish.first().click();
+      const root = page.getByRole('dialog', { name: 'Publish from this session', exact: true });
+      await expect(root.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue('');
+      await root.getByRole('textbox', { name: 'Name', exact: true }).fill('status');
+      await expect(root.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
+      await root.getByRole('button', { name: 'Cancel' }).click();
+
+      await page.getByRole('button', { name: 'notes', exact: true }).click();
+      await expect(page.getByText('This folder is empty.', { exact: true })).toBeVisible();
+      await publish.click();
+      const folder = page.getByRole('dialog', { name: 'Publish notes', exact: true });
+      await expect(folder.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue('notes');
+      await folder.getByRole('textbox', { name: 'Name', exact: true }).fill('status');
+      const sent = nextRequest(page, 'POST', isPublish);
+      await folder.getByRole('button', { name: 'Publish', exact: true }).click();
+      expect(bodyOf(await sent)).toEqual({ session: 'ses-e2e', path: 'notes', kind: 'files' });
+      await expect(
+        folder.getByText('Published v1 at https://status.example.com', { exact: true }),
+      ).toBeVisible();
+    });
+
+    test('publishes a file from its row', async ({ page }) => {
+      await stubPublishing(page, []);
+      await openStubbedSession(page);
+      await page
+        .getByRole('row')
+        .filter({ hasText: 'report.md' })
+        .getByRole('button', { name: 'Publish…', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Publish report.md', exact: true });
+      await expect(dialog.getByRole('textbox', { name: 'Path', exact: true })).toHaveValue(
+        'report.md',
+      );
+    });
+
     test('asleep it is listed only once asked for', async ({ page }) => {
       await openStubbedSession(page, { compute: 'asleep' });
       const entry = page.getByText('report.md', { exact: true });
@@ -1261,7 +1329,7 @@ test.describe('', { tag: needs() }, () => {
     test('a session opens from its agent and stands in the list', async ({ page }) => {
       await withOpenedSession(page, async (agent, session) => {
         expect(session.agent_version).toBe(1);
-        await page.goto(`/sessions?agent=${agent}`);
+        await page.goto(`${SESSIONS_ROUTE}&agent=${agent}`);
         const row = sessionRow(page, session.id);
         await expect(row.getByRole('cell').nth(1)).toContainText(agent);
         await expect(row.getByText('Idle', { exact: true })).toBeVisible();

@@ -1,7 +1,7 @@
 /**
  * A person on the Members page: the "Limits…" dialog (each deployment default as its
- * row's placeholder, the save of the changed members alone, sharing with everyone among
- * them, a refusal under the row it
+ * row's placeholder, the save of the changed members alone, the four of publishing and
+ * sharing with everyone among them, a refusal under the row it
  * names) and the "Team things…" dialog (its listing, and its three acts — Transfer…,
  * Disable and Enable — each behind its confirm). The reads and writes each case asserts
  * are served through `page.route`; the session is the live one.
@@ -40,6 +40,10 @@ const HELD = {
 const NO_OVERRIDE = {
   max_open_sessions: null,
   max_agents: null,
+  max_publications: null,
+  max_apps: null,
+  max_publication_version_bytes: null,
+  publish_not_live: null,
   max_lifetime_seconds: null,
   network_reach: null,
   environment_reach: null,
@@ -49,6 +53,10 @@ const NO_OVERRIDE = {
 const DEFAULTS = {
   max_open_sessions: 5,
   max_agents: 30,
+  max_publications: 20,
+  max_apps: 5,
+  max_publication_version_bytes: 104857600,
+  publish_not_live: true,
   max_lifetime_seconds: 604800,
   network_reach: 'open',
   environment_reach: 'custom',
@@ -127,6 +135,9 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       for (const [name, placeholder] of [
         ['Open sessions', 'Default: 5'],
         ['Agents', 'Default: 30'],
+        ['Publications', 'Default: 20'],
+        ['Apps', 'Default: 5'],
+        ['Largest version', 'Default: 100 MiB'],
         ['Longest session days', 'Default: 7 days'],
       ] as const) {
         await expect(dialog.getByRole('spinbutton', { name })).toHaveAttribute(
@@ -168,6 +179,36 @@ test.describe('', { tag: needs('kind:identity') }, () => {
       await dialog.getByRole('button', { name: 'Save' }).click();
 
       expect(bodyOf(await saved)).toEqual({ max_agents: 3 });
+      await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
+    });
+
+    test('saves the four publishing rows, the largest version typed in MiB', async ({ page }) => {
+      const saved = {
+        max_publications: 3,
+        max_apps: 1,
+        max_publication_version_bytes: 26214400,
+        publish_not_live: false,
+      };
+      await serveWrite(page, 'PUT', (path) => path === LIMITS_PATH, { data: personLimits(saved) });
+      const dialog = await openLimits(page);
+
+      await expect(
+        dialog.getByRole('group', { name: 'Largest version' }),
+      ).toHaveAccessibleDescription("At most 100 MiB, the deployment's largest version.");
+      const notLive = dialog.getByRole('group', { name: 'Publish without going live' });
+      await expect(notLive).toHaveAccessibleDescription(
+        'A preview link before visitors see a version. An app gets one test copy, not counted here.',
+      );
+      await expect(notLive.getByText('Default: on')).toBeVisible();
+
+      await dialog.getByRole('spinbutton', { name: 'Publications' }).fill('3');
+      await dialog.getByRole('spinbutton', { name: 'Apps' }).fill('1');
+      await dialog.getByRole('spinbutton', { name: 'Largest version' }).fill('25');
+      await notLive.getByRole('checkbox', { name: 'Publish without going live' }).click();
+      const sent = nextRequest(page, 'PUT', (path) => path === LIMITS_PATH);
+      await dialog.getByRole('button', { name: 'Save' }).click();
+
+      expect(bodyOf(await sent)).toEqual(saved);
       await expect(page.getByRole('status').filter({ hasText: 'Limits saved' })).toBeVisible();
     });
 

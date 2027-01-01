@@ -305,6 +305,7 @@ describe('plugin nav sections', () => {
     expect(rowTexts(doors)).toEqual([
       'Doors',
       'Conversations',
+      'Publishing',
       'Scheduling',
       'Served endpoints',
       'Hooks',

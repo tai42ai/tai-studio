@@ -10,6 +10,9 @@
  * duplicate key are held in local row state and surfaced (never emitted, never
  * silently merged): the map cannot represent two entries under one key, so the
  * later duplicate is withheld and flagged rather than overwriting the first.
+ *
+ * `words` carries the field's own words (a root field's only): `keyLabel` what a key is,
+ * `addEntry` the add button. A word not set draws the default (`Key {n}`, `Add entry`).
  */
 import type { ReactNode } from 'react';
 import { useContext } from 'react';
@@ -28,7 +31,7 @@ import { useKeyedCallbacks } from './keyed-callbacks';
 import { type MapRows, useMapRows } from './map-rows';
 import { isNotSet, NotSetCheckbox } from './not-set';
 import { useSeedingAction } from './seeding-action';
-import type { JsonSchema, SchemaFormErrors } from './types';
+import type { FieldWords, JsonSchema, SchemaFormErrors } from './types';
 
 export function RecordField({
   heading,
@@ -43,6 +46,7 @@ export function RecordField({
   path,
   errors,
   idPrefix,
+  words,
 }: {
   heading: string;
   description: string | undefined;
@@ -57,6 +61,7 @@ export function RecordField({
   path: string;
   errors: SchemaFormErrors | undefined;
   idPrefix: string;
+  words?: FieldWords | undefined;
 }): ReactNode {
   const mapRows = useMapRows(value, onChange);
   const { rows, blankRowIds, duplicateRowIds } = mapRows;
@@ -73,7 +78,8 @@ export function RecordField({
     const entry = add.seed(() => newEntryValue(values, root));
     if (entry.ok) mapRows.add(entry.value);
   };
-  const unsaved = { blank: blankRowIds.size, duplicate: duplicateRowIds.size };
+  const key = words?.keyLabel;
+  const unsaved = { key, blank: blankRowIds.size, duplicate: duplicateRowIds.size };
   const summary =
     unsaved.blank + unsaved.duplicate > 0 ? errorWords.unsaved_keys(unsaved) : undefined;
 
@@ -95,7 +101,7 @@ export function RecordField({
       ) : null}
       {rows.map((row, index) => {
         const position = index + 1;
-        const keyFault = rowKeyFault(row.id, mapRows, errorWords);
+        const keyFault = rowKeyFault(row.id, mapRows, key, errorWords);
         const entryPath = path === '' ? row.key : `${path}.${row.key}`;
         const defaultField = (
           <FieldNode
@@ -115,9 +121,11 @@ export function RecordField({
             // The synthetic id keys the row (see the module note): keying by the
             // editable key or by index would remount the row as its key is typed.
             key={row.id}
+            // The key's label and the value's stand level, however tall either is.
             className="tai-row"
+            style={{ alignItems: 'flex-start' }}
           >
-            <Field label={`Key ${String(position)}`} error={keyFault}>
+            <Field label={words?.keyLabel ?? `Key ${String(position)}`} error={keyFault}>
               <TextInput
                 value={row.key}
                 placeholder={keyExample}
@@ -144,6 +152,7 @@ export function RecordField({
               ref={mapRows.removeRef(row.id)}
               type="button"
               variant="secondary"
+              style={{ alignSelf: 'flex-end' }}
               aria-label={`Remove entry ${String(position)}`}
               onClick={() => {
                 mapRows.remove(row.id);
@@ -157,7 +166,7 @@ export function RecordField({
       })}
       <div>
         <Button ref={mapRows.addRef} type="button" variant="secondary" onClick={addRow}>
-          Add entry
+          {words?.addEntry ?? 'Add entry'}
         </Button>
       </div>
     </FieldGroup>
@@ -168,10 +177,11 @@ export function RecordField({
 function rowKeyFault(
   id: number,
   { blankRowIds, duplicateRowIds }: Pick<MapRows, 'blankRowIds' | 'duplicateRowIds'>,
+  key: string | undefined,
   errorWords: FormErrorWords,
 ): string | undefined {
-  if (blankRowIds.has(id)) return errorWords.blank_key({});
-  if (duplicateRowIds.has(id)) return errorWords.duplicate_key({});
+  if (blankRowIds.has(id)) return errorWords.blank_key({ key });
+  if (duplicateRowIds.has(id)) return errorWords.duplicate_key({ key });
   return undefined;
 }
 

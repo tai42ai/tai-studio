@@ -41,6 +41,7 @@ import {
   type LimitsDraft,
   membersNamedBy,
   NETWORK_LABEL,
+  versionSizeText,
 } from './limits-form';
 
 function reachOptions<V extends string>(
@@ -65,8 +66,19 @@ const REACH_ROW = {
   },
 } as const;
 
-const SHARE_LINE =
-  'Off: this person shares with named people only; what they shared with everyone before stays shared';
+/** The on/off rows. */
+const SWITCH_ROW = {
+  publish_not_live: {
+    label: 'Publish without going live',
+    description:
+      'A preview link before visitors see a version. An app gets one test copy, not counted here.',
+  },
+  share_with_everyone: {
+    label: 'Share with everyone',
+    description:
+      'Off: this person shares with named people only; what they shared with everyone before stays shared',
+  },
+} as const;
 
 const SAVE_SCOPE = 'save limits';
 
@@ -126,24 +138,42 @@ interface RowsProps {
   readonly held: boolean;
 }
 
-function CountRow({
+type NumberMember =
+  | 'max_open_sessions'
+  | 'max_agents'
+  | 'max_publications'
+  | 'max_apps'
+  | 'max_publication_version_bytes';
+
+interface NumberRowProps extends RowsProps {
+  readonly member: NumberMember;
+  readonly label: string;
+}
+
+function NumberRow({
   member,
   label,
+  description,
+  min,
+  step,
+  unit,
   ...props
-}: RowsProps & {
-  readonly member: 'max_open_sessions' | 'max_agents';
-  readonly label: string;
+}: NumberRowProps & {
+  readonly description?: string;
+  readonly min: number;
+  readonly step: number | 'any';
+  readonly unit?: string;
 }): ReactNode {
   const { draft, edit, placeholders, errors, held } = props;
   const [resets, reset] = useResets();
   return (
-    <Field label={label} error={errors[member]} group>
+    <Field label={label} description={description} error={errors[member]} group>
       <div className="tai-row">
         <Field label={label} hideLabel>
           <NumberInput
             key={resets}
-            min={1}
-            step={1}
+            min={min}
+            step={step}
             value={draft[member]}
             placeholder={placeholders[member]}
             readOnly={held}
@@ -152,6 +182,7 @@ function CountRow({
             }}
           />
         </Field>
+        {unit === undefined ? null : <span className="tai-muted">{unit}</span>}
         <UseDefault
           label={label}
           held={held}
@@ -162,6 +193,29 @@ function CountRow({
         />
       </div>
     </Field>
+  );
+}
+
+function CountRow(props: NumberRowProps): ReactNode {
+  return <NumberRow {...props} min={1} step={1} />;
+}
+
+/** The size row: MiB of any fraction, so a stored size of no whole MiB never blocks a save. */
+function LargestVersionRow({
+  limits,
+  ...rows
+}: RowsProps & { readonly limits: PersonLimits }): ReactNode {
+  const largest = versionSizeText(limits.defaults.max_publication_version_bytes);
+  return (
+    <NumberRow
+      {...rows}
+      member="max_publication_version_bytes"
+      label="Largest version"
+      description={`At most ${largest}, the deployment's largest version.`}
+      min={0}
+      step="any"
+      unit="MiB"
+    />
   );
 }
 
@@ -251,40 +305,35 @@ function ReachRow({
   );
 }
 
-function ShareWithEveryoneRow({
+function SwitchRow({
+  member,
   limits,
-  draft,
-  edit,
-  placeholders,
-  errors,
-  held,
-}: RowsProps & { readonly limits: PersonLimits }): ReactNode {
-  const own = draft.share_with_everyone;
+  ...props
+}: RowsProps & {
+  readonly member: keyof typeof SWITCH_ROW;
+  readonly limits: PersonLimits;
+}): ReactNode {
+  const { draft, edit, placeholders, errors, held } = props;
+  const { label, description } = SWITCH_ROW[member];
+  const own = draft[member];
   return (
-    <Field
-      label="Share with everyone"
-      description={SHARE_LINE}
-      error={errors.share_with_everyone}
-      group
-    >
+    <Field label={label} description={description} error={errors[member]} group>
       <div className="tai-row">
-        <Field label="Share with everyone" hideLabel>
+        <Field label={label} hideLabel>
           <Checkbox
-            checked={own ?? limits.defaults.share_with_everyone}
+            checked={own ?? limits.defaults[member]}
             aria-disabled={held}
             onCheckedChange={(checked) => {
-              edit({ share_with_everyone: checked });
+              edit({ [member]: checked });
             }}
           />
         </Field>
-        {own === null ? (
-          <span className="tai-muted">{placeholders.share_with_everyone}</span>
-        ) : null}
+        {own === null ? <span className="tai-muted">{placeholders[member]}</span> : null}
         <UseDefault
-          label="Share with everyone"
+          label={label}
           held={held}
           onClick={() => {
-            edit({ share_with_everyone: DEFAULT_DRAFT.share_with_everyone });
+            edit({ [member]: DEFAULT_DRAFT[member] });
           }}
         />
       </div>
@@ -336,10 +385,14 @@ function LimitsForm({
       <FormReadyScope value={readiness.hold}>
         <CountRow {...rows} member="max_open_sessions" label="Open sessions" />
         <CountRow {...rows} member="max_agents" label="Agents" />
+        <CountRow {...rows} member="max_publications" label="Publications" />
+        <CountRow {...rows} member="max_apps" label="Apps" />
+        <LargestVersionRow {...rows} limits={limits} />
+        <SwitchRow {...rows} member="publish_not_live" limits={limits} />
         <LifetimeRow {...rows} />
         <ReachRow {...rows} member="network_reach" />
         <ReachRow {...rows} member="environment_reach" />
-        <ShareWithEveryoneRow {...rows} limits={limits} />
+        <SwitchRow {...rows} member="share_with_everyone" limits={limits} />
       </FormReadyScope>
       {save.error !== null && named.length === 0 ? (
         <WriteFailure error={save.error} scope={SAVE_SCOPE} />

@@ -52,7 +52,7 @@ const DOORS: DoorDeclaration[] = [
     identity: 'caller',
     thread: 'session',
     may_start: [],
-    studio_page: 'sessions',
+    studio_page: 'agents',
     owner: 'the sessions operation',
   },
   {
@@ -144,9 +144,9 @@ describe('DoorsPage', () => {
     expect(
       within(rowOf('api:conversations-messages')).getByRole('link', { name: 'Conversations' }),
     ).toHaveAttribute('href', '/conversations');
-    expect(within(rowOf('api:sessions')).getByRole('link', { name: 'Sessions' })).toHaveAttribute(
+    expect(within(rowOf('api:sessions')).getByRole('link', { name: 'Agents' })).toHaveAttribute(
       'href',
-      '/sessions',
+      '/agents',
     );
     const relay = within(rowOf('channel:relay')).getAllByRole('cell');
     expect(relay[4]).toHaveTextContent('relayLines (no page)');

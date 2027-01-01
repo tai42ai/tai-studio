@@ -579,6 +579,26 @@ describe('CreatePresetForm', () => {
     expect(screen.getByRole('button', { name: 'Validate' })).toBeDisabled();
   });
 
+  it('says how to mark a file and how a map reads its conversion, with no control for conversions', async () => {
+    renderWithProviders(
+      <CreatePresetForm onClose={vi.fn()} onCreated={vi.fn()} onFailed={vi.fn()} />,
+      { projection: fullProjection(), client: baseClient() },
+    );
+
+    expect(
+      await screen.findByText(
+        "An optional jq program that turns the caller's input (.) into the base tool's arguments. $fixed holds the fixed kwargs. $converted holds the converted files: {text: $converted[.document].text} gives the tool, as its argument text, the text of the file given as document.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'An optional JSON Schema for what callers send. An input map needs one. Most tools take a schema only together with an input map. To mark an input as a file, give it "x-tai42-attachment": true, for example {"type": "object", "properties": {"document": {"type": "string", "x-tai42-attachment": true}}}.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/conver/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /conver/i })).not.toBeInTheDocument();
+  });
+
   it('sends the input schema and both jq maps the author sets', async () => {
     const user = userEvent.setup({ delay: null });
     const createPreset = vi.fn().mockResolvedValue(record);

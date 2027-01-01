@@ -61,6 +61,14 @@ afterEach(() => {
 });
 
 describe('FormDialog', () => {
+  it('stays open after a submit that landed where its caller shows what came of it', async () => {
+    const { onSubmit, onClose } = renderFormDialog({ closesOnSubmit: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Create scope' }));
+    await settle();
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('is a modal named by its title, with a real form and both actions', () => {
     renderFormDialog();
     const dialog = screen.getByRole('dialog');

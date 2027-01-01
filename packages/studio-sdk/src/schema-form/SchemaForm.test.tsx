@@ -8,7 +8,7 @@ import { FormReadyHost } from '../testing';
 import { type RecordEntryRenderer, RecordEntryRendererContext } from './context';
 import { defaultValueForSchema } from './default-value';
 import { type CompletionProvider, SchemaForm } from './SchemaForm';
-import type { JsonSchema } from './types';
+import type { FieldWords, JsonSchema } from './types';
 import { validateAgainstSchema } from './validate';
 
 /**
@@ -20,10 +20,12 @@ function Harness({
   schema,
   initial,
   completionProvider,
+  fieldWording,
 }: {
   schema: JsonSchema;
   initial: unknown;
   completionProvider?: CompletionProvider;
+  fieldWording?: Readonly<Record<string, FieldWords>>;
 }) {
   const [value, setValue] = useState<unknown>(initial);
   return (
@@ -34,6 +36,7 @@ function Harness({
           value={value}
           onChange={setValue}
           completionProvider={completionProvider}
+          fieldWording={fieldWording}
         />
       </FormReadyHost>
       <output data-testid="value">{JSON.stringify(value)}</output>
@@ -406,6 +409,31 @@ describe('SchemaForm — record (additionalProperties map)', () => {
     await user.click(labels.getByRole('button', { name: 'Add entry' }));
     expect(texts.getByRole('textbox', { name: 'Key 1' })).toHaveAttribute('placeholder', 'de');
     expect(labels.getByRole('textbox', { name: 'Key 1' })).not.toHaveAttribute('placeholder');
+  });
+
+  it("draws a map's own words on its keys and its add button, on that map alone", async () => {
+    const user = userEvent.setup();
+    const map: JsonSchema = { type: 'object', additionalProperties: { type: 'string' } };
+    render(
+      <Harness
+        schema={{
+          type: 'object',
+          properties: { texts: { ...map, title: 'Texts' }, labels: { ...map, title: 'Labels' } },
+        }}
+        initial={{ texts: { en: 'Hi' }, labels: { a: '1' } }}
+        fieldWording={{ texts: { keyLabel: 'Language', addEntry: 'Add a language' } }}
+      />,
+    );
+    const texts = within(screen.getByRole('group', { name: 'Texts' }));
+    await user.click(texts.getByRole('button', { name: 'Add a language' }));
+    expect(texts.getByText('Language is required')).toBeInTheDocument();
+    expect(texts.getByText(/^1 entry with a blank language/)).toBeInTheDocument();
+    await user.type(nthByRole('textbox', 'Language', 1), 'en');
+    expect(texts.getByText('Duplicate language')).toBeInTheDocument();
+
+    const labels = within(screen.getByRole('group', { name: 'Labels' }));
+    expect(labels.getByRole('textbox', { name: 'Key 1' })).toBeInTheDocument();
+    expect(labels.getByRole('button', { name: 'Add entry' })).toBeInTheDocument();
   });
 
   const recordSchema: JsonSchema = {

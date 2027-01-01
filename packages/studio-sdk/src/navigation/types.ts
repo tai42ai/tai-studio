@@ -31,28 +31,29 @@ export interface RouteSearchByToken {
   // `request` names the sign-in request the page asks about.
   authorize: { request?: string };
   tools: { tool?: string; tags?: string[]; q?: string };
-  // `agent` opens one agent template's editor page and `create` the editor of a new one;
-  // `kind` and `visibility` filter the agents explorer, and `tags` and `q` filter it as on
-  // tools.
+  // `tab` picks the tab, `agents` when absent, and each other member is read by its own tab.
+  // Agents: `agent` opens one agent template's editor page and `create` the editor of a new one;
+  // `kind`, `visibility`, `tags` and `q` filter the explorer. Sessions: `session` opens one
+  // session's page; `state` and `agent` filter the list; `open` opens the open-a-session dialog
+  // with that agent chosen. Apps: `app` opens one app's page and `q` filters the list.
   agents: {
+    tab?: 'agents' | 'sessions' | 'apps';
     agent?: string;
     create?: boolean;
     kind?: string;
     visibility?: AgentVisibility;
     tags?: string[];
     q?: string;
-  };
-  // `session` opens one session's detail; `state` and `agent` filter the list; `open` opens
-  // the open-a-session dialog with that agent chosen.
-  sessions: {
     session?: string;
     state?: SessionState;
-    agent?: string;
     open?: string;
+    app?: string;
   };
   // `preset` opens one preset; `version` marks one row of its version history;
   // `tags` and `q` filter the presets explorer, as on tools.
   presets: { preset?: string; version?: number; tags?: string[]; q?: string };
+  // The conversions of file formats and the places files are converted. No search parameters.
+  'media-formats': Record<string, never>;
   // The named values a member's code reads. No search parameters.
   variables: Record<string, never>;
   // The states surface: `state` opens one state, `tab` picks its section, and
@@ -91,6 +92,14 @@ export interface RouteSearchByToken {
   connectors: { connector?: string; connect?: 1; ask?: string };
   // The door registry, read-only. No search parameters.
   doors: Record<string, never>;
+  // `publication` opens one publication's page; `tab` picks the tab, and `kind` and `q` filter
+  // the Published one.
+  publishing: {
+    tab?: 'published' | 'domain';
+    publication?: string;
+    kind?: string;
+    q?: string;
+  };
   // The Served Endpoints surface (the promoted sub-MCP servers): a curated subset
   // of tools served on a transport. No search parameters — a flat list + create form.
   servedEndpoints: Record<string, never>;

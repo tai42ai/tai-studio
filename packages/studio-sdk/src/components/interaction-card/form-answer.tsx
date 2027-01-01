@@ -37,9 +37,9 @@ export function FormAnswer({
   const parsed = parseFormPayload(interaction);
   if ('malformed' in parsed) return <MalformedPayload message={parsed.malformed} />;
   // The form's caller words off the one `wording` catalogue: `back` labels the stepped
-  // form's Back button, `submit` the single-page form's terminal button, `update_failed`
-  // the could-not-update line, `step_progress` the stepped form's progress line, and
-  // `fields` the per-field words the SchemaForm, the validator and the readback draw.
+  // form's Back button, `submit` the single-page form's terminal button, `step_progress` the
+  // stepped form's progress line, and `fields` the per-field words the SchemaForm, the
+  // validator and the readback draw.
   const form = wordingOf(interaction)?.form;
   return (
     <SchemaFormAnswer
@@ -51,7 +51,6 @@ export function FormAnswer({
       reactions={parsed.reactions}
       backLabel={nonBlankString(form?.back)}
       submitLabel={nonBlankString(form?.submit)}
-      updateFailedLabel={nonBlankString(form?.update_failed)}
       stepProgressLabel={nonBlankString(form?.step_progress)}
       fieldWording={formFieldWording(form?.fields)}
       onSubmit={onSubmit}
@@ -72,11 +71,6 @@ interface SchemaFormAnswerProps {
   readonly backLabel: string | undefined;
   /** The caller's single-page submit label (`wording.form.submit`); absent shows "Submit". */
   readonly submitLabel: string | undefined;
-  /**
-   * The caller's could-not-update line (`wording.form.update_failed`), its `{reason}` filled
-   * with the server door's reason; absent shows "The form could not update: <message>".
-   */
-  readonly updateFailedLabel: string | undefined;
   /**
    * The caller's progress line (`wording.form.step_progress`), its `{step}` / `{steps}`
    * filled; absent shows "Step <step> of <steps>".
@@ -99,7 +93,6 @@ function SchemaFormAnswer({
   reactions,
   backLabel,
   submitLabel,
-  updateFailedLabel,
   stepProgressLabel,
   fieldWording,
   onSubmit,
@@ -208,7 +201,6 @@ function SchemaFormAnswer({
           errors={errors}
           fieldWording={fieldWording}
           submitLabel={submitLabel}
-          updateFailedLabel={updateFailedLabel}
           reactionError={reactionError}
           busy={busy}
           submitting={submitting}
@@ -245,7 +237,6 @@ function SchemaFormAnswer({
         reactionDisplay={reactionDisplay}
         backLabel={backLabel}
         stepProgressLabel={stepProgressLabel}
-        updateFailedLabel={updateFailedLabel}
         fieldWording={fieldWording}
         reactionError={reactionError}
         busy={busy}

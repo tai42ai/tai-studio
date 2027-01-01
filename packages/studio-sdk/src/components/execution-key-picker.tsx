@@ -1,6 +1,6 @@
 /**
- * Picks the api key a stored record (a route, a hook, a trigger link, a schedule, a connector)
- * RUNS AS. Presentational and prop-driven — the host feature owns the api-key list
+ * Picks the api key a stored record (a route, a hook, a trigger link, a schedule, a connector,
+ * a publication) RUNS AS. Presentational and prop-driven — the host feature owns the api-key list
  * query and hands it in, so this component (and the SDK) stay free of a
  * data-fetching library, exactly as {@link ToolPicker} does.
  *
@@ -11,7 +11,8 @@
  * the list does not hold. A stored key those keys do not hold is flagged with what the
  * server will make of it, compared with the session's identity. The server decides
  * authorization; the host form shows the server's refusal of `runs_as` under the picker,
- * verbatim. A record that may run as no key offers `None`, the empty value.
+ * verbatim. A record that may run as no key offers the empty value first: `None`, or for a
+ * publication, which then runs as its owner, `You (your account)`.
  */
 import type { ServerOwnedPolicyClaim, TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
@@ -133,16 +134,26 @@ function unlistedKeyNote(
   };
 }
 
-/** The records a key picker binds: each fires as the key it names. */
-export type RunsAsRecordKind = 'schedule' | 'hook' | 'trigger link' | 'route' | 'connector';
+/** The records a key picker binds. */
+export type RunsAsRecordKind =
+  'schedule' | 'hook' | 'trigger link' | 'route' | 'connector' | 'publication';
 
 /** The field's label, as every form that binds a record's key reads it. */
 export const RUNS_AS_LABEL = 'Runs as';
 
 /** The line under the field: what the key is to the record. */
 export function runsAsDescription(kind: RunsAsRecordKind): string {
+  if (kind === 'publication') {
+    return "Visitors' calls run as you. Pick a key of yours to run them under its grants instead.";
+  }
   return `The key this ${kind} fires as; one of your keys.`;
 }
+
+/** The empty choice of a record that may run as no key: what it runs as then. */
+function noKeyLabel(kind: RunsAsRecordKind): string {
+  return kind === 'publication' ? 'You (your account)' : 'None';
+}
+
 const FORBIDDEN_NOTE =
   'This session cannot list api keys. Picking one needs read access to GET /api/auth/tokens-payload; ask an administrator to grant it.';
 const KEY_EMPTY_NOTE =
@@ -150,7 +161,7 @@ const KEY_EMPTY_NOTE =
 const ACCOUNT_EMPTY_NOTE =
   'No api keys of yours are listed. You are signed in as an account, not an api key, so your own identity cannot be picked here. Mint a key on the settings API-keys tab first.';
 
-/** `None`'s value in the list, which draws an empty one as its placeholder; an id holds no space. */
+/** The empty choice's value in the list, which draws an empty one as its placeholder; an id holds no space. */
 const NO_KEY = ' ';
 
 const MUTED_LINE = { margin: 0, color: 'var(--tai-color-text-muted)' } as const;
@@ -174,7 +185,7 @@ export interface ExecutionKeyPickerProps {
   readonly error?: string | undefined;
   /** The record the key is bound to, named in the line under the field. */
   readonly recordKind: RunsAsRecordKind;
-  /** The record may run as no key: `None` is a choice, picked while `value` is empty. */
+  /** The record may run as no key: a first choice says so, picked while `value` is empty. */
   readonly optional?: boolean;
 }
 
@@ -221,13 +232,23 @@ function checkedOptions(
 }
 
 /** The muted note: the refused read's, or the empty list's for the session's kind. */
-function checkedNote(query: ExecutionKeyQuery, own: OwnIdentity): string | undefined {
+function checkedNote(
+  query: ExecutionKeyQuery,
+  own: OwnIdentity,
+  recordKind: RunsAsRecordKind,
+): string | undefined {
   if (isForbiddenError(query.error)) return FORBIDDEN_NOTE;
   if (!holdsNoOwnKey(query, own.principal)) return undefined;
-  return own.kind === 'key' ? KEY_EMPTY_NOTE : ACCOUNT_EMPTY_NOTE;
+  // A publication runs as the account itself, so an account needs no key to pick.
+  return own.kind === 'key' || recordKind === 'publication' ? KEY_EMPTY_NOTE : ACCOUNT_EMPTY_NOTE;
 }
 
-function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string): CheckedView {
+function checkedView(
+  query: ExecutionKeyQuery,
+  own: OwnIdentity,
+  value: string,
+  recordKind: RunsAsRecordKind,
+): CheckedView {
   const forbidden = isForbiddenError(query.error);
   const listed = ownKeys(query, own.principal);
   const answered = query.data !== undefined || forbidden;
@@ -245,7 +266,13 @@ function checkedView(query: ExecutionKeyQuery, own: OwnIdentity, value: string):
   );
   const selectRenders =
     query.isPending || canHoldExecutionKey(query, { mode: 'checked', own }, value);
-  return { options, selectRenders, note: checkedNote(query, own), unlisted, ownOffered };
+  return {
+    options,
+    selectRenders,
+    note: checkedNote(query, own, recordKind),
+    unlisted,
+    ownOffered,
+  };
 }
 
 /** The lines under the `Select`: the unlisted hint, the own-identity hint and the comparison note. */
@@ -302,10 +329,11 @@ function describedByIds(
   return ids.length === 0 ? undefined : ids.join(' ');
 }
 
-/** The `Select` itself, `None` before the keys of a record that may run as no key. */
+/** The `Select` itself, the empty choice before the keys of a record that may run as no key. */
 function KeySelect({
   options,
   value,
+  recordKind,
   optional,
   loading,
   describedBy,
@@ -313,16 +341,19 @@ function KeySelect({
 }: {
   readonly options: readonly SelectOption[];
   readonly value: string;
+  readonly recordKind: RunsAsRecordKind;
   readonly optional: boolean;
   readonly loading: boolean;
   readonly describedBy: string | undefined;
   readonly onValueChange: (value: string) => void;
 }): ReactNode {
-  const offersNone = optional && !loading;
+  const offersNoKey = optional && !loading;
   return (
     <Select
-      options={offersNone ? [{ value: NO_KEY, label: 'None' }, ...options] : options}
-      value={offersNone && value === '' ? NO_KEY : value}
+      options={
+        offersNoKey ? [{ value: NO_KEY, label: noKeyLabel(recordKind) }, ...options] : options
+      }
+      value={offersNoKey && value === '' ? NO_KEY : value}
       placeholder={loading ? 'Loading keys…' : 'Select a key'}
       disabled={loading}
       onValueChange={(next) => {
@@ -362,7 +393,7 @@ export function ExecutionKeyPicker({
   // A pending binding renders the same tree as a pending list, so the control is not
   // remounted when the binding resolves.
   const own = binding.mode === 'checked' ? binding.own : undefined;
-  const view = own === undefined ? PENDING_VIEW : checkedView(query, own, value);
+  const view = own === undefined ? PENDING_VIEW : checkedView(query, own, value, recordKind);
   const loading = own === undefined || query.isPending;
   const selectRenders = view.selectRenders || (optional && !loading);
 
@@ -379,6 +410,7 @@ export function ExecutionKeyPicker({
         <KeySelect
           options={view.options}
           value={value}
+          recordKind={recordKind}
           optional={optional}
           loading={loading}
           describedBy={describedByIds(own, view, value, hintId, noteId)}

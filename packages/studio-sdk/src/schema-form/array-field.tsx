@@ -87,7 +87,8 @@ export function ArrayField({
       ) : null}
       {listRows.rows.map(({ id, item }, index) => (
         <div key={id} className="tai-row">
-          {/* The item takes the row's spare width; the Remove button keeps its own. */}
+          {/* The item takes the row's spare width; the Remove button keeps its own,
+              level with the foot of the item. */}
           <div style={{ flex: 1 }}>
             <FieldNode
               schema={items}
@@ -106,6 +107,7 @@ export function ArrayField({
             ref={listRows.removeRef(id)}
             type="button"
             variant="secondary"
+            style={{ alignSelf: 'flex-end' }}
             aria-label={`${removeWord} ${itemLabel(index)}`}
             onClick={() => {
               listRows.remove(id);

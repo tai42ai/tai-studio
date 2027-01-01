@@ -72,11 +72,17 @@ export function useSearchCommit<T extends RouteToken>({
       if (event.key !== 'Enter' || isInputMethodKey(event) || !isSearchInput(event.target)) return;
       commit(commitState.current.draft);
     };
-    const onFocusOut = ({ target }: FocusEvent): void => {
+    const onFocusOut = ({ target, relatedTarget }: FocusEvent): void => {
       if (!(target instanceof HTMLElement) || !isSearchInput(target)) return;
       const { draft: left } = commitState.current;
-      // Removing a focused box fires this too, while the box is still attached: once the
-      // removal is done, only a box a person left still stands in the document.
+      // What takes the focus may navigate in the same event, as a pressed tab does: the
+      // commit goes first, so that navigation stands.
+      if (relatedTarget !== null) {
+        commit(left);
+        return;
+      }
+      // Nothing takes the focus of a box that is removed, and the box is still attached as
+      // this fires: once the removal is done, only a box a person left still stands.
       queueMicrotask(() => {
         if (target.isConnected) commit(left);
       });

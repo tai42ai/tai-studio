@@ -498,13 +498,13 @@ takes a pattern per tab.
   one too or happens in place; a destructive action is confirmed before it runs.
   Scheduling, Members, Connectors (its services in a card grid above the records),
   the Conversations routes and per-target configs, the Marketplace Installed tab,
-  and the Profiles, API keys and Roles tabs of Settings.
+  the Published tab of Publishing, and the Profiles, API keys and Roles tabs of Settings.
 - **Registry with inline create.** The records list first, then the create forms
   in cards on the page below them; edit, where a record has one, in a `Dialog`; a
   destructive action confirmed before it runs. Hooks, Served endpoints.
 - **Replaced detail.** A search param swaps the page or the tab for one item. The
   Marketplace plugin page, a connection, a trace in the Dashboard Runs tab, a
-  state template or a state's records.
+  state template or a state's records, a publication's page.
 - **Full-page editor.** A list, then the editor of one record in its place, opened
   by a search param for a record or for a new one. The editor is a
   `SectionedFormPage`: a nav of the form's sections, the form with its save at the
@@ -516,7 +516,7 @@ takes a pattern per tab.
 - **Status and configuration.** Stacked cards of read-only views and in-place
   editors, no create dialog; a destructive or fleet-wide action is confirmed in a
   `ConfirmDialog`. Manifest, System, the Dashboard tab of Dashboard, the Settings,
-  Environment and Backup tabs of Settings, and the Failed deliveries tab of the
+  Environment and Backup tabs of Settings, the Domain tab of Publishing, and the Failed deliveries tab of the
   Conversations landing (one read-only card that re-reads itself).
 
 A multi-step create is a `Stepper` inside a `Dialog`.
@@ -591,7 +591,8 @@ shows the list from its top. Every
 list searches by one rule, `matchesSearch(query, ...texts)`: the trimmed query,
 ignoring case, inside any one of the texts a row is searched by. A filterable
 checklist calls it over the label each row shows, and an `ExplorerView` search
-names its texts per item (`texts`) and the view applies the rule. Two cases differ:
+names its texts per item (`texts`) and the view applies the rule. `MultiToolPicker` picks several
+tools of one read, each shown as a removable chip. Two cases differ:
 
 - A picker that is one control of a larger group on its host (a `fieldset` whose
   `legend` names the group) takes no label of its own: its control carries an
@@ -619,6 +620,16 @@ them, its failed opening read the list's `SessionTargetsFailure` line.
 A refused save shows under the control of the request-body member it names while
 that control is on screen, else under the form: `placeRefusal` decides it from the
 member the host reads off the error and the members its form draws.
+
+**Publishing.** Every screen that publishes opens `PublishDialog`, with its `source` a
+session's path, a stored file or folder, or `choose` for one picked in the dialog. The host
+hands it the reads (`publishingQuery`, `publicationsQuery`, `myLimitsQuery`, and
+one app's through a hook over
+`publicationQuery`), the two writes, `onLanded`, which
+`readAgainAfterPublicationWrite` answers, and `onFailed`, which puts a write refused once the
+dialog is gone on the screen's own line (`useWriteLine`). Making a version live is confirmed in
+`GoLiveDialog`. A publication's kind, state and version read the same everywhere:
+`publicationKindLabel`, `publicationStateLabel` and `PublicationVersionCell`.
 
 **Trying a tool again.** Every form of a record that calls a tool draws the record's
 `retry` through `RetryField`: four choices, each holding the ones above it, the default

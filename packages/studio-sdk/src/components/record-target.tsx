@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { errorMessage } from '../errors';
 import { AppLink } from '../navigation/app-link';
+import { sessionSearch } from '../navigation/session-search';
 import type { SessionsReadFailure, SessionTargetView, TargetedRecord } from '../session-target';
 import { Badge } from './badge';
 import { ErrorState } from './primitives';
@@ -36,7 +37,7 @@ export function RecordTarget({ record, session }: RecordTargetProps): ReactNode 
   }
   return (
     <span className="tai-row">
-      <AppLink to="sessions" search={{ session: session.id }} className="tai-link">
+      <AppLink to="agents" search={sessionSearch(session.id)} className="tai-link">
         {`Session · ${session.label}`}
       </AppLink>
       {session.closed ? <Badge variant="neutral">Closed</Badge> : null}

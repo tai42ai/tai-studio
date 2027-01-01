@@ -1,6 +1,6 @@
 /**
- * The Agents screen: forced agent templates, skills and stored files, since the demo seeds one
- * agent and installs no skill.
+ * The Agents screen: forced agent templates, skills, stored files and published apps, since the
+ * demo seeds one agent, installs no skill and has no sandbox to run an app in.
  *
  * - agents — the agents explorer over three agent templates (`GET /api/agents`, forced: the demo
  *   seeds one): their kinds, active versions and sharing.
@@ -12,11 +12,14 @@
  *   chosen in the edit, and a folder of stored files.
  * - agent-kind-folders — a new agent's *Kind folders* section with a folder chosen, its picker
  *   open over its one group, *Your folders*.
+ * - agents-apps — the Apps tab over three published apps (`GET /api/publications`, forced): one
+ *   up with a test version beside its live one, one asleep and shared, one failed, under the
+ *   count of the caller's apps.
  */
 import { AGENT_TEMPLATES, stubAgentTemplates } from '../shared/agent-stubs.mjs';
 import { WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { stubSessionFields } from '../shared/framed-session.mjs';
-import { stubGet } from '../shared/route-stubs.mjs';
+import { answerGet, liveData, stubGet } from '../shared/route-stubs.mjs';
 
 /** The installed skills the agent editor's Skills picker offers (forced: the demo installs none). */
 const INSTALLED_SKILLS = [
@@ -99,6 +102,53 @@ async function stubAgentEditor(page) {
   ]);
 }
 
+/** The published apps the `agents-apps` frame lists (forced). */
+const LISTED_APPS = [
+  {
+    name: 'status-board',
+    address: 'https://status-board.apps.example.com',
+    live_version: 3,
+    test_version: 4,
+    app_state: 'up',
+    files: { count: 12, bytes: 48213 },
+  },
+  {
+    name: 'release-calendar',
+    address: 'https://release-calendar.apps.example.com',
+    live_version: 1,
+    app_state: 'asleep',
+    visibility: 'shared',
+    shared_with: '*',
+    files: { count: 5, bytes: 20480 },
+  },
+  {
+    name: 'alert-relay',
+    address: 'https://alert-relay.apps.example.com',
+    live_version: 2,
+    app_state: 'failed',
+    files: { count: 7, bytes: 31744 },
+  },
+].map((app) => ({
+  kind: 'app',
+  domain: null,
+  owner: 'alice',
+  owner_display_name: 'Alice',
+  visibility: 'private',
+  shared_with: null,
+  enabled: true,
+  test_version: null,
+  ...app,
+}));
+
+/** Serve the published apps, and the caller's limits with those apps counted. */
+async function stubApps(page) {
+  await stubGet(page, '/api/publications', { items: LISTED_APPS });
+  await answerGet(page, '/api/me/limits', async (route) => ({
+    ...(await liveData(route, '/api/me/limits')),
+    max_apps: { limit: 5, used: LISTED_APPS.length },
+  }));
+}
+
 /** Open the agent editor picker whose field is `field`, in the section `section`. */
 async function openEditorPicker(page, section, field) {
   const add = page.getByRole('region', { name: section }).getByRole('combobox', { name: field });
@@ -169,6 +219,19 @@ export const AUTHED_FRAMES = [
         .getByRole('listitem')
         .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
       await openEditorPicker(page, 'Kind folders', 'Add a folder');
+    },
+  },
+  {
+    // The Apps tab over the forced apps; the test version beside a live one is the settled
+    // signal of the table, the count that of the header.
+    name: 'agents-apps',
+    path: '/agents?tab=apps',
+    wait: 'text=test v4',
+    setup: stubApps,
+    action: async (page) => {
+      await page
+        .getByText(`${LISTED_APPS.length} of 5 apps`)
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
   },
 ];

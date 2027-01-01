@@ -160,14 +160,11 @@ export type FieldWording = z.infer<typeof fieldWording>;
  * A form's platform-drawn chrome (`wording.form`): `title` heads the form surface;
  * `open`/`cancel` label the buttons that open and close it; `back` the button that returns
  * to the previous step; `submit` the terminal button of a form with no pages;
- * `review_empty` the review step's line before anything is filled; `error_line` the one
- * line shown above a refused form in place of a per-field summary; `update_failed` the
- * sentence shown when the form could not update (its optional `{reason}` token is the
- * reaction door's reason); `step_progress` a stepped form's progress line (its `{step}` and
- * `{steps}` tokens are the current step's number and the step count); `fields` carries
- * per-field words keyed by property name. The inbox draws the form inline, so it reads
- * `back`, `submit`, `update_failed`, `step_progress` and `fields`; `title`/`open`/`cancel`/
- * `review_empty`/`error_line` parse unused (the inbox shows each error at its field).
+ * `review_empty` the review step's line before anything is filled; `step_progress` a
+ * stepped form's progress line (its `{step}` and `{steps}` tokens are the current step's
+ * number and the step count); `fields` carries per-field words keyed by property name. The
+ * inbox draws the form inline, so it reads `back`, `submit`, `step_progress` and `fields`;
+ * `title`/`open`/`cancel`/`review_empty` parse unused.
  */
 export const formWording = z.object({
   title: z.string().nullish(),
@@ -176,8 +173,6 @@ export const formWording = z.object({
   back: z.string().nullish(),
   submit: z.string().nullish(),
   review_empty: z.string().nullish(),
-  error_line: z.string().nullish(),
-  update_failed: z.string().nullish(),
   step_progress: z.string().nullish(),
   fields: z.record(z.string(), fieldWording).nullish(),
 });
@@ -197,13 +192,11 @@ export const choiceWording = z.object({
 export type ChoiceWording = z.infer<typeof choiceWording>;
 
 /**
- * A non-form question's answer controls and refusal sentences (`wording.answer`): `open`
+ * A non-form question's answer controls (`wording.answer`): `open`
  * labels the control that opens a `confirm`/`external` question's answer page, `confirm`
  * its affirmative control, `decline` its negative control, `submit` the button that sends a
- * typed or picked answer, `reply_hint` the hint in an empty reply input. `rejected` /
- * `rejected_final` are the sentences the end user reads when an answer is refused; the
- * inbox draws neither (web-only). The inbox reads `open`, `confirm`, `decline`, `submit`
- * and `reply_hint` where it draws the matching control.
+ * typed or picked answer, `reply_hint` the hint in an empty reply input. The inbox reads
+ * each where it draws the matching control.
  */
 export const answerWording = z.object({
   open: z.string().nullish(),
@@ -211,8 +204,6 @@ export const answerWording = z.object({
   decline: z.string().nullish(),
   submit: z.string().nullish(),
   reply_hint: z.string().nullish(),
-  rejected: z.string().nullish(),
-  rejected_final: z.string().nullish(),
 });
 export type AnswerWording = z.infer<typeof answerWording>;
 
@@ -237,31 +228,16 @@ export const pageCopy = z.object({
 export type PageCopy = z.infer<typeof pageCopy>;
 
 /**
- * The form page's own sentences (`wording.answer_page.form`): `failed` when a send did not
- * land, `network_error` when the browser could not reach the server, `choose_one` for an
- * empty required multi-choice, and `date_unavailable` for a blocked date. Drawn by the callback form page; the inbox draws
- * none of them.
- */
-export const formPageWording = z.object({
-  failed: z.string().nullish(),
-  network_error: z.string().nullish(),
-  choose_one: z.string().nullish(),
-  date_unavailable: z.string().nullish(),
-});
-export type FormPageWording = z.infer<typeof formPageWording>;
-
-/**
  * The pages a question's link opens (`wording.answer_page`): `confirm` the confirm page's
  * copy, `done` the already-answered page's, `awaiting` the reply-on-the-channel page's,
- * `submitted` the form page's post-submit copy, and `form` the form page's own
- * validation/error sentences. Drawn by the callback pages; the inbox draws none of them.
+ * and `submitted` the form page's post-submit copy. Drawn by the callback pages; the inbox
+ * draws none of them.
  */
 export const answerPageWording = z.object({
   confirm: pageCopy.nullish(),
   done: pageCopy.nullish(),
   awaiting: pageCopy.nullish(),
   submitted: pageCopy.nullish(),
-  form: formPageWording.nullish(),
 });
 export type AnswerPageWording = z.infer<typeof answerPageWording>;
 
@@ -283,9 +259,8 @@ export type CountdownWording = z.infer<typeof countdownWording>;
 /**
  * In-flight and settled status copy (`wording.status`): `sending` the screen-reader label
  * while a send is in flight, `answered` / `expired` / `closed` the badges once a question
- * settles, `sent` the badge after an ask-less form is submitted, `unavailable` the line
- * when a form's door no longer resolves, and `countdown` the live-countdown words. Drawn by
- * the web widget; the inbox draws none of them.
+ * settles, `sent` the badge after an ask-less form is submitted, and `countdown` the
+ * live-countdown words. Drawn by the web widget; the inbox draws none of them.
  */
 export const statusWording = z.object({
   sending: z.string().nullish(),
@@ -293,7 +268,6 @@ export const statusWording = z.object({
   expired: z.string().nullish(),
   closed: z.string().nullish(),
   sent: z.string().nullish(),
-  unavailable: z.string().nullish(),
   countdown: countdownWording.nullish(),
 });
 export type StatusWording = z.infer<typeof statusWording>;

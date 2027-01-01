@@ -1976,49 +1976,6 @@ describe('Form answer — a date range with a time on each end', () => {
   });
 });
 
-describe("Form answer — the caller's could-not-update line", () => {
-  /** A reacting one-field form carrying `wording.form.update_failed`. */
-  const reactingForm = (interactionId: string, updateFailed?: string): StreamInteraction =>
-    question({
-      interaction_id: interactionId,
-      answer_format: 'form',
-      question: 'Pick',
-      format_payload: {
-        schema: { type: 'object', properties: { p: { type: 'string', enum: ['a', 'b'] } } },
-      },
-      reactions: { field_changed: ['p'] },
-      ...(updateFailed !== undefined ? { wording: { form: { update_failed: updateFailed } } } : {}),
-    });
-
-  it("draws the caller's line with the server's own reason", async () => {
-    const user = userEvent.setup();
-    const react = vi.fn().mockRejectedValue(
-      Object.assign(new Error('p is odd'), {
-        name: 'ApiError',
-        status: 400,
-        body: { error: 'p is odd' },
-      }),
-    );
-
-    renderCard(reactingForm('q-uf-app', 'No update ({reason})'), { react });
-
-    await user.click(await screen.findByRole('radio', { name: 'b' }));
-    const notice = await screen.findByTestId('form-reaction-error');
-    expect(notice).toHaveAttribute('role', 'alert');
-    expect(notice).toHaveTextContent(/^No update \(p is odd\)$/);
-  });
-
-  it('fills {reason} with nothing when the failure carries no server reason', async () => {
-    const user = userEvent.setup();
-    const react = vi.fn().mockRejectedValue(new Error('network down'));
-
-    renderCard(reactingForm('q-uf-none', 'No update.{reason}'), { react });
-
-    await user.click(await screen.findByRole('radio', { name: 'b' }));
-    expect(await screen.findByTestId('form-reaction-error')).toHaveTextContent(/^No update\.$/);
-  });
-});
-
 describe("Form answer — the caller's step-progress line", () => {
   const stepped = (interactionId: string, stepProgress?: string): StreamInteraction =>
     question({

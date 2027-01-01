@@ -1,6 +1,6 @@
 /** The Storage list's ExplorerView wiring: each file row opens the object's detail
  * (`?id=`), carries no actions and, for a stored file, its visibility; a folder row
- * carries its delete-directory action. */
+ * carries its publish and its delete. */
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   AppLink,
@@ -58,10 +58,50 @@ function ResourceLink({
   );
 }
 
+/** The acts of the folder `dir`, each drawn where it is offered. */
+function FolderActions({
+  dir,
+  onPublish,
+  onDelete,
+}: {
+  readonly dir: string;
+  readonly onPublish: ((dir: string) => void) | null;
+  readonly onDelete: ((dir: string) => void) | null;
+}): ReactNode {
+  if (onPublish === null && onDelete === null) return null;
+  return (
+    <div className="tai-row">
+      {onPublish !== null ? (
+        <Button
+          variant="ghost"
+          aria-label={`Publish ${dir}`}
+          onClick={() => {
+            onPublish(dir);
+          }}
+        >
+          Publish…
+        </Button>
+      ) : null}
+      {onDelete !== null ? (
+        <Button
+          variant="ghost"
+          aria-label={`Delete files under ${dir}`}
+          onClick={() => {
+            onDelete(dir);
+          }}
+        >
+          Delete
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** The resource id list explored through the shared {@link ExplorerView}: path-shaped
- * ids fold into virtual folders, and a folder carries the delete-directory action for
- * its own prefix when the caller reaches a delete door and owns a file under it. The
- * templates door names no owner, so there every folder carries it. */
+ * ids fold into virtual folders. A folder carries Publish… where the page offers it, and
+ * the delete-directory action for its own prefix when the caller reaches a delete door and
+ * owns a file under it. The templates door names no owner, so there every folder carries
+ * the delete. */
 export function ResourceExplorer({
   ids,
   fileRows,
@@ -72,6 +112,7 @@ export function ResourceExplorer({
   query,
   onQueryChange,
   onOpen,
+  onPublishDir,
   onDeleteDir,
   canUpload,
 }: {
@@ -85,6 +126,7 @@ export function ResourceExplorer({
   readonly query: string;
   readonly onQueryChange: (q: string) => void;
   readonly onOpen: (id: string) => void;
+  readonly onPublishDir: ((dir: string) => void) | null;
   readonly onDeleteDir: ((dir: string) => void) | null;
   /** Whether the page offers Upload. */
   readonly canUpload: boolean;
@@ -139,21 +181,16 @@ export function ResourceExplorer({
     );
   };
 
-  const renderFolderActions =
-    onDeleteDir === null
-      ? undefined
-      : (folder: Folder): ReactNode =>
-          ownFolderIds !== null && !ownFolderIds.has(folder.id) ? null : (
-            <Button
-              variant="ghost"
-              aria-label={`Delete files under ${folder.id}`}
-              onClick={() => {
-                onDeleteDir(folder.id);
-              }}
-            >
-              Delete
-            </Button>
-          );
+  const holdsOwnFile = (folder: Folder): boolean =>
+    ownFolderIds === null || ownFolderIds.has(folder.id);
+
+  const renderFolderActions = (folder: Folder): ReactNode => (
+    <FolderActions
+      dir={folder.id}
+      onPublish={onPublishDir}
+      onDelete={holdsOwnFile(folder) ? onDeleteDir : null}
+    />
+  );
 
   return (
     <ExplorerView<string>

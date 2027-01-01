@@ -182,6 +182,8 @@ export type SchemaFormErrors = Readonly<Record<string, string>>;
  * - `addItem` / `removeItem` / `itemLabel` / `noItems`: a list field's add button, each
  *   item's remove button, each item's heading (its `{n}` token takes the item's number),
  *   and the line shown while the list is empty.
+ * - `keyLabel` / `addEntry`: what a map field's keys are, on each key's input and in the
+ *   lines about a blank or repeated one (in place of `Key {n}` and `key`), and its add button.
  */
 export interface FieldWords {
   readonly choiceLabel?: string;
@@ -193,4 +195,6 @@ export interface FieldWords {
   readonly removeItem?: string;
   readonly itemLabel?: string;
   readonly noItems?: string;
+  readonly keyLabel?: string;
+  readonly addEntry?: string;
 }

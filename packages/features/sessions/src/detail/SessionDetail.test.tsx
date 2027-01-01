@@ -13,10 +13,16 @@ import { deferred } from '@tai42/studio-sdk/testing';
 import { refocusWindow } from '@tai42/test-support';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { SessionsPage } from '../SessionsPage';
-import { agentVersion, makeSession, renderWithProviders, sessionsProjection } from '../test-utils';
+import {
+  agentVersion,
+  makeSession,
+  renderWithProviders,
+  sessionsProjection,
+  SessionsTabHost,
+} from '../test-utils';
 import { type Inbox, question, scriptedInbox, settle } from './cards/test-utils';
 import { sessionFrame } from './fold/test-utils';
 import { connectionListing, kindListing, makeDetail } from './reads/test-utils';
@@ -86,7 +92,7 @@ async function open({
 }: Opened = {}) {
   if (session !== undefined) api.getSession.mockResolvedValue(makeDetail(session));
   api.streamSessionEvents.mockImplementation(() => Promise.resolve(openConnection(...events)));
-  const view = renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
+  const view = renderWithProviders(<SessionsTabHost search={{ session: 'ses-1' }} />, {
     client: { ...api, listAgents: () => new Promise(() => undefined), ...inbox.client },
     projection,
   });
@@ -137,18 +143,18 @@ describe('the opening', () => {
     expect(screen.getByText('Capabilities')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to sessions' })).toHaveAttribute(
       'href',
-      '/sessions',
+      '/agents?tab=sessions',
     );
   });
 
   it('keeps the filters of the address on the way back', () => {
     renderWithProviders(
-      <SessionsPage search={{ session: 'ses-1', state: 'idle', agent: 'writer' }} />,
+      <SessionsTabHost search={{ session: 'ses-1', state: 'idle', agent: 'writer' }} />,
       { client: { ...api, ...inbox.client } },
     );
     expect(screen.getByRole('link', { name: 'Back to sessions' })).toHaveAttribute(
       'href',
-      '/sessions?state=idle&agent=writer',
+      '/agents?tab=sessions&state=idle&agent=writer',
     );
   });
 
@@ -175,7 +181,7 @@ describe('the opening', () => {
 
   it('shows the refusal of the stream in the place of the record it held', async () => {
     api.streamSessionEvents.mockRejectedValue(new ApiError('no session ses-1', 404));
-    renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
+    renderWithProviders(<SessionsTabHost search={{ session: 'ses-1' }} />, {
       client: { ...api, ...inbox.client },
     });
     expect(await screen.findByText('no session ses-1')).toBeVisible();
@@ -484,6 +490,7 @@ describe('the layout', () => {
       'Upload folder…',
       'Upload skills…',
       'Refresh',
+      'Publish…',
     ]);
   });
 });
@@ -526,7 +533,7 @@ describe('the acts', () => {
       // The row that tells of the reading puts this one where the refused one stood.
       .mockResolvedValue(openConnection(CLOSE_REFUSED));
     const user = userEvent.setup();
-    renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
+    renderWithProviders(<SessionsTabHost search={{ session: 'ses-1' }} />, {
       client: { ...api, ...inbox.client },
       projection: { ...sessionsProjection(), admin: true },
     });
@@ -598,7 +605,7 @@ describe('the questions', () => {
       .mockResolvedValueOnce(first())
       .mockResolvedValueOnce(droppedConnection(new ApiError('the cursor is gone', 409)))
       .mockResolvedValue(openConnection(asked('a')));
-    renderWithProviders(<SessionsPage search={{ session: 'ses-1' }} />, {
+    renderWithProviders(<SessionsTabHost search={{ session: 'ses-1' }} />, {
       client: { ...api, ...inbox.client },
       projection: { ...sessionsProjection(), admin: true },
     });
@@ -664,20 +671,15 @@ describe('the reads', () => {
   });
 });
 
-describe('the focus between the list and a session', () => {
-  it("lands on the session's title, and on the list's on the way back; an address moves none", async () => {
-    const { rerender } = await open();
-    expect(document.body).toHaveFocus();
-    rerender(<SessionsPage search={{}} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Sessions' })).toHaveFocus();
-    rerender(<SessionsPage search={{ session: 'ses-1' }} />);
-    expect(title()).toHaveFocus();
-    await waitFor(() => {
-      expect(title()).toHaveTextContent('writer v3');
-    });
-    expect(title()).toHaveFocus();
-    rerender(<SessionsPage search={{ session: 'ses-9' }} />);
-    expect(title()).toHaveFocus();
-    expect(api.getSession).toHaveBeenLastCalledWith('ses-9', expect.any(AbortSignal));
+it("gives the page's title ref its title, which keeps the focus as the record lands", async () => {
+  const titleRef = createRef<HTMLHeadingElement>();
+  renderWithProviders(<SessionsTabHost search={{ session: 'ses-1' }} titleRef={titleRef} />, {
+    client: { ...api, ...inbox.client },
   });
+  expect(titleRef.current).toBe(title());
+  titleRef.current?.focus();
+  await waitFor(() => {
+    expect(title()).toHaveTextContent('writer v3');
+  });
+  expect(title()).toHaveFocus();
 });

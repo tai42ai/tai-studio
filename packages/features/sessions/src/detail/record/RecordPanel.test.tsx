@@ -206,7 +206,7 @@ describe('the Forked from row', () => {
     const { user, navigate } = await renderPanel({ forked_from: { session: 'ses-0', turn: 4 } });
     expect(rowValue('Forked from')).toHaveTextContent(/^ses-0 before turn 4$/);
     await user.click(screen.getByRole('link', { name: 'ses-0' }));
-    expect(navigate).toHaveBeenCalledWith('sessions', { session: 'ses-0' });
+    expect(navigate).toHaveBeenCalledWith('agents', { tab: 'sessions', session: 'ses-0' });
   });
 
   it('says a whole fork "as it stood"', async () => {

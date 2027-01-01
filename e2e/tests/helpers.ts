@@ -3,6 +3,8 @@
  * THE SKELETON (the boot recipe) — real login, real server-injected import map,
  * real plugin bundles.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import { type APIResponse, expect, type Locator, type Page } from '@playwright/test';
 
 import { STUDIO_API_KEY } from '../playwright.config';
@@ -18,23 +20,37 @@ export const EXECUTION_KEY_ID = process.env.STUDIO_USER_ID ?? 'studio-e2e';
 /** The page of {@link TWO_WAY_CONNECTOR}, which {@link serveConnector} serves. */
 export const CONNECTOR_ROUTE = '/connectors/acme_files';
 
+/** The Sessions tab of the Agents page. */
+export const SESSIONS_ROUTE = '/agents?tab=sessions';
+
+/** Whether an address is the Agents page's, with exactly the members `search`. */
+export function onAgentsPage(search: Readonly<Record<string, string>>): (url: URL) => boolean {
+  return ({ pathname, searchParams }) =>
+    pathname === '/agents' && isDeepStrictEqual(Object.fromEntries(searchParams), search);
+}
+
 /**
  * Every authed feature route the shell mounts, in nav order: the Dashboard row, each
  * section's pages, one connector's page under the list it is reached from, the Doors
- * group's registry pages. Login has no shell.
+ * group's registry pages, the Agents and Publishing pages by each of their tabs. Login has
+ * no shell.
  */
 export const FEATURE_ROUTES = [
   '/observability',
   '/tools',
   '/agents',
-  '/sessions',
+  SESSIONS_ROUTE,
+  '/agents?tab=apps',
   '/presets',
+  '/media-formats',
   '/variables',
   '/my-things',
   '/connectors',
   CONNECTOR_ROUTE,
   '/doors',
   '/conversations',
+  '/publishing',
+  '/publishing?tab=domain',
   '/scheduling',
   '/served-endpoints',
   '/hooks',
@@ -248,6 +264,7 @@ export function presetRecord(name: string, owner: string): Record<string, unknow
     description: 'Echoes a fixed message.',
     active_version: 1,
     state_binding: null,
+    conversions: [],
     conflicted: false,
     conflicted_reason: null,
     displaced_from: null,
@@ -479,6 +496,150 @@ export async function openVariableDialog(page: Page): Promise<Locator> {
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'Value' })).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: 'Secret' })).toBeVisible();
+  return dialog;
+}
+
+/** The place {@link serveMediaFormats} serves, a route of two lines. */
+export const CONVERTING_PLACE = 'relay-line';
+
+const MEDIA_FORMATS = [
+  { format: 'application/pdf', label: 'PDF', kind: 'document' },
+  { format: 'text/csv', label: 'CSV', kind: 'document' },
+  { format: 'text/plain', label: 'Text', kind: 'document' },
+  { format: 'image/png', label: 'PNG image', kind: 'image' },
+  { format: 'audio/ogg', label: 'OGG audio', kind: 'audio' },
+  { format: 'video/mp4', label: 'MP4 video', kind: 'video' },
+];
+
+const PDF_TO_TEXT = { from_format: 'application/pdf', to_format: 'text/plain' };
+const PNG_TO_TEXT = { from_format: 'image/png', to_format: 'text/plain' };
+
+function conversionRow(tool: string, fields: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...PDF_TO_TEXT,
+    owner: null,
+    tool,
+    file_argument: 'link',
+    is_default: true,
+    declared_by: 'platform',
+    declared_at: '2026-01-05T09:00:00Z',
+    loaded: true,
+    in_reach: true,
+    ...fields,
+  };
+}
+
+/**
+ * Serve what the Media formats page and its two dialogs read, so they are drawn whole on any
+ * stack and nothing is written: a pair with two tools, a tool that is not loaded, one the
+ * reader cannot run, and the place {@link CONVERTING_PLACE}. The tool list holds one tool of
+ * two string arguments, so the dialog that adds a conversion asks which gets the file.
+ */
+export async function serveMediaFormats(page: Page): Promise<void> {
+  const served: Record<string, unknown> = {
+    '/api/media-formats': { items: MEDIA_FORMATS },
+    '/api/media-formats/conversions': {
+      items: [
+        conversionRow('acme_reader', {}),
+        conversionRow('acme_ocr', { is_default: false }),
+        conversionRow('acme_scan', { ...PNG_TO_TEXT, loaded: false, in_reach: false }),
+        conversionRow('acme_reader', { ...PNG_TO_TEXT, owner: 'p-e2e', declared_by: 'p-e2e' }),
+        conversionRow('acme_notes', { owner: 'p-e2e', declared_by: 'p-e2e', in_reach: false }),
+      ],
+    },
+    '/api/media-formats/places': {
+      items: [
+        {
+          kind: 'routes',
+          name: CONVERTING_PLACE,
+          owner: 'p-e2e',
+          owner_display_name: 'Alice',
+          conversions: [
+            { ...PDF_TO_TEXT, tool: 'acme_notes', loaded: true },
+            { ...PNG_TO_TEXT, tool: 'acme_reader', loaded: true },
+          ],
+          editable: true,
+          target: 'agent',
+        },
+        {
+          kind: 'presets',
+          name: 'daily_digest',
+          owner: 'p-other',
+          owner_display_name: 'Bob',
+          conversions: [
+            { from_format: 'audio/ogg', to_format: 'text/plain', tool: null, loaded: false },
+          ],
+          editable: false,
+          target: null,
+        },
+      ],
+    },
+    '/api/tools': ['acme_ocr'],
+    '/api/tools/acme_ocr/schema': {
+      description: null,
+      input: {
+        type: 'object',
+        properties: { link: { type: 'string' }, query: { type: 'string' } },
+        required: ['link'],
+      },
+      output: null,
+    },
+  };
+  for (const [pathname, data] of Object.entries(served)) await stubRead(page, pathname, { data });
+}
+
+/** Open the Media formats page over {@link serveMediaFormats}, its three tables drawn. */
+export async function openMediaFormats(page: Page): Promise<void> {
+  await serveMediaFormats(page);
+  await page.goto('/media-formats');
+  for (const name of [
+    'Conversions for everyone',
+    'Your conversions',
+    'Where files are converted',
+  ]) {
+    await expect(page.getByRole('table', { name, exact: true })).toBeVisible();
+  }
+}
+
+/**
+ * From the open Media formats page, open the dialog that adds a conversion for everyone with
+ * every part drawn: the box of the tool's input, what does the pair today, and the tick box.
+ */
+export async function openAddConversion(page: Page): Promise<Locator> {
+  await page
+    .getByTestId('conversions-everyone')
+    .getByRole('button', { name: 'Add conversion', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add conversion for everyone' });
+  await pickTool(page, dialog, 'acme_ocr');
+  await pickFormat(page, dialog, 'From', 'PDF');
+  await pickFormat(page, dialog, 'To', 'Text');
+  await expect(dialog.getByRole('combobox', { name: 'Input for the file' })).toBeVisible();
+  await expect(dialog.getByText('PDF to Text is done by acme_reader today.')).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Use acme_ocr instead' })).toBeVisible();
+  return dialog;
+}
+
+/** Choose `format` in the box `box` of a Media formats dialog. */
+export async function pickFormat(
+  page: Page,
+  dialog: Locator,
+  box: string,
+  format: string,
+): Promise<void> {
+  await dialog.getByRole('combobox', { name: box, exact: true }).click();
+  await page.getByRole('option', { name: format, exact: true }).click();
+}
+
+/** From the open Media formats page, open the dialog that sets the lines of `place`. */
+export async function openPlaceLines(
+  page: Page,
+  place: string = CONVERTING_PLACE,
+): Promise<Locator> {
+  await page.getByRole('button', { name: `Edit ${place}`, exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: `Conversions of ${place}` });
+  await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  await expect(page.getByTestId('lines-loading')).toHaveCount(0);
   return dialog;
 }
 

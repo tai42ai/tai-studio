@@ -1,176 +1,165 @@
 /**
- * The route form's `reply_texts` group: the route's own words for the platform's fixed
- * participant replies, one text per language, read from the contract's published
- * `ReplyTexts` document, and the mappers between the form's sub-value and the wire catalogue.
+ * The route form's `reply_texts` group: the route's own texts for the replies a person reads that
+ * neither the agent nor the target wrote, by reply code and language. Which codes there are, and
+ * what each says built in, is the server's answer for the picked door (`useReplyCodes`).
  */
-import type { ConversationRouteCreate, ConversationRouteView } from '@tai42/api-client';
-import type { JsonSchema } from '@tai42/studio-sdk';
+import type {
+  ConversationReplyCodes,
+  ConversationRouteCreate,
+  LocalizedReplyText,
+  ReplyTextDeclaration,
+  ReplyTexts,
+} from '@tai42/api-client';
+import { type JsonSchema, type SchemaFormErrors, validateAgainstSchema } from '@tai42/studio-sdk';
 
-import { documentConstraints, LOCALIZED_REPLY_TEXT, REPLY_TEXTS } from './route-document';
+import { documentConstraints, PLURAL_FORMS_TEXT } from './route-document';
 
-/** One `reply_texts` member: the platform's fixed reply it words, and when that reply is sent. */
-interface ReplyTextMember {
-  readonly name: keyof typeof REPLY_TEXTS.properties;
-  readonly title: string;
-  readonly description: string;
+/** The bounds of one text, whole or one plural form. */
+export const REPLY_TEXT = documentConstraints(PLURAL_FORMS_TEXT);
+
+/** The form path of the group; a code, a language tag and a plural form follow it. */
+const GROUP_PATH = 'reply_texts';
+
+const TEXT_REFUSED = `Enter the reply text (up to ${PLURAL_FORMS_TEXT.maxLength.toLocaleString('en-US')} characters).`;
+
+/** The CLDR plural categories, `other` first: the one a text always has. */
+const PLURAL_FORMS = ['other', 'zero', 'one', 'two', 'few', 'many'];
+
+/** The built-in text of a reply, `other` standing for a plural form it leaves out. */
+export function builtInText({ default: text }: ReplyTextDeclaration, form = 'other'): string {
+  return typeof text === 'string' ? text : (text[form] ?? text.other ?? '');
 }
 
-/** The `reply_texts` members, in the order the form draws them. */
-export const REPLY_TEXT_MEMBERS: readonly ReplyTextMember[] = [
-  {
-    name: 'error',
-    title: 'Failed turn',
-    description:
-      'Sent when a turn the participant sent fails and the target gave no reply of its own.',
-  },
-  {
-    name: 'unavailable',
-    title: 'Unavailable',
-    description:
-      "Sent when a message is refused for the state of its session, of its route or of its route's key, or when a session took it and later dropped it.",
-  },
-  {
-    name: 'slow_down',
-    title: 'Slow down',
-    description: 'Sent when an address is over the turn rate.',
-  },
-  {
-    name: 'pairing_code',
-    title: 'Pairing code',
-    description:
-      'The /link reply carrying a fresh code. It must contain {pairing_code} (the code) and may contain {expires_at} (when the code expires).',
-  },
-  {
-    name: 'pairing_code_invalid',
-    title: 'Pairing code refused',
-    description: 'Sent when a pairing code is refused.',
-  },
-  {
-    name: 'pairing_code_own_conversation',
-    title: 'Own code',
-    description: 'Sent when a pairing code is sent back in the conversation it was minted for.',
-  },
-  {
-    name: 'pairing_linked',
-    title: 'Linked',
-    description: 'Sent when a pairing code is redeemed and the two addresses are linked.',
-  },
-  {
-    name: 'pairing_unlinked',
-    title: 'Unlinked',
-    description: 'Sent when /unlink detaches the address.',
-  },
-  {
-    name: 'pairing_not_linked',
-    title: 'Not linked',
-    description: 'Sent when /unlink comes from an address linked to nothing.',
-  },
-  {
-    name: 'pairing_link_unavailable',
-    title: 'Link unavailable',
-    description:
-      'Sent when a pairing code is redeemed while a person it would link is being erased.',
-  },
-  {
-    name: 'pairing_unlink_unavailable',
-    title: 'Unlink unavailable',
-    description: 'Sent when /unlink comes while the person is being erased.',
-  },
-  {
-    name: 'rejected_unsupported_type',
-    title: 'Unsupported message',
-    description: 'Sent for an inbound message the channel cannot carry.',
-  },
-  {
-    name: 'rejected_too_large',
-    title: 'File too large',
-    description: 'Sent for an inbound file over the size cap.',
-  },
-  {
-    name: 'rejected_could_not_receive',
-    title: 'File not received',
-    description: 'Sent for an inbound file the channel could not fetch.',
-  },
-  {
-    name: 'rejected_unreadable',
-    title: 'Unreadable message',
-    description: 'Sent for an inbound message the channel could not read.',
-  },
-  {
-    name: 'rejected_choice_unavailable',
-    title: 'Choice unavailable',
-    description: 'Sent for a tap on a choice the channel can no longer read.',
-  },
-];
+/** The plural forms `language` counts in, `other` first; `other` alone until it is a language tag. */
+export function pluralFormsOf(language: string): readonly string[] {
+  try {
+    if (Intl.PluralRules.supportedLocalesOf(language).length === 0) return PLURAL_FORMS;
+  } catch {
+    return ['other'];
+  }
+  const counted = new Set<string>(
+    new Intl.PluralRules(language).resolvedOptions().pluralCategories,
+  );
+  return PLURAL_FORMS.filter((form) => form === 'other' || counted.has(form));
+}
 
-/** A reply-text member name. */
-type ReplyTextName = ReplyTextMember['name'];
+const marks = (tokens: readonly string[]): string =>
+  tokens.map((token) => `{${token}}`).join(' and ');
 
-/** The form's `reply_texts` sub-value: each member's texts, keyed by language tag. */
-export type ReplyTextsValue = Partial<Record<ReplyTextName, Readonly<Record<string, string>>>>;
+/** The line under a reply's title: its code, and the marks a text of it must and may carry. */
+function replyHint({ code, tokens, required_tokens }: ReplyTextDeclaration): string {
+  const optional = tokens.filter((token) => !required_tokens.includes(token));
+  return [
+    `Code: ${code}.`,
+    ...(required_tokens.length > 0 ? [`A text must carry ${marks(required_tokens)}.`] : []),
+    ...(optional.length > 0 ? [`A text may carry ${marks(optional)}.`] : []),
+  ].join(' ');
+}
 
-/**
- * The `reply_texts` property — the route's own words for the platform's fixed participant
- * replies. A nested plain object, every member an optional map of language tag to text: a
- * member with no text is the built-in English reply, and a catalogue with nothing set is
- * sent as no catalogue.
- */
-export function replyTextsProperty(): JsonSchema {
-  const text: JsonSchema = {
-    ...documentConstraints(LOCALIZED_REPLY_TEXT.additionalProperties),
-    title: 'Text',
-    control: 'textarea',
+/** The schema of `codes`: each a map of language tag to text, under its declaration's words. */
+export function replyTextsSchema(
+  codes: readonly string[],
+  declared: ReadonlyMap<string, ReplyTextDeclaration>,
+): JsonSchema {
+  const property = (code: string): JsonSchema => {
+    const declaration = declared.get(code);
+    return {
+      type: 'object',
+      propertyNames: { examples: ['de'] },
+      additionalProperties: REPLY_TEXT,
+      title: declaration?.description ?? code,
+      ...(declaration === undefined ? {} : { description: replyHint(declaration) }),
+    };
   };
   return {
-    title: 'Reply texts',
     type: 'object',
-    description:
-      "Texts per language, keyed by BCP 47 tag. A participant reads the text of their language, else the route's language, else the built-in English.",
-    properties: Object.fromEntries(
-      REPLY_TEXT_MEMBERS.map((member) => [
-        member.name,
-        {
-          type: 'object',
-          propertyNames: { examples: ['de'] },
-          additionalProperties: text,
-          title: member.title,
-          description: member.description,
-        },
-      ]),
+    properties: Object.fromEntries(codes.map((code) => [code, property(code)])),
+  };
+}
+
+/** Whether a reply takes plural forms: its declaration counts, or, with none, a text of it does. */
+export function countsSomething(
+  declaration: ReplyTextDeclaration | undefined,
+  texts: LocalizedReplyText,
+): boolean {
+  return declaration === undefined
+    ? Object.values(texts).some((text) => typeof text !== 'string')
+    : declaration.plural_token !== null;
+}
+
+/** The codes a form value words, split by who declares them for the picked door. */
+export interface HeldCodes {
+  readonly platform: readonly string[];
+  readonly channel: readonly string[];
+  /** Codes in neither list: with the door's codes known, those still worded it does not admit. */
+  readonly other: readonly string[];
+}
+
+export function splitHeldCodes(
+  value: ReplyTexts,
+  codes: ConversationReplyCodes | undefined,
+): HeldCodes {
+  const held = Object.keys(value);
+  const named = (list: readonly ReplyTextDeclaration[] = []): string[] =>
+    held.filter((code) => list.some((declaration) => declaration.code === code));
+  const platform = named(codes?.platform);
+  const channel = named(codes?.channel);
+  return {
+    platform,
+    channel,
+    other: held.filter(
+      (code) =>
+        !platform.includes(code) &&
+        !channel.includes(code) &&
+        (codes === undefined || Object.keys(value[code] ?? {}).length > 0),
     ),
   };
 }
 
-/** Every member of the wire's catalogue, drawn by the form or not. */
-const REPLY_TEXT_NAMES = Object.keys(REPLY_TEXTS.properties) as ReplyTextName[];
-
-/**
- * The reply-text sub-value prefilled from a stored catalogue: its set members only, the
- * ones the form does not draw among them — the upsert replaces the whole row, so carrying
- * them through keeps one set elsewhere.
- */
-export function replyTextsValue(
-  stored: NonNullable<ConversationRouteView['reply_texts']>,
-): ReplyTextsValue {
-  const value: ReplyTextsValue = {};
-  for (const name of REPLY_TEXT_NAMES) {
-    const texts = stored[name];
-    if (texts !== null) value[name] = texts;
+/** The errors of every text out of its bounds, a blank one included, each at its own input. */
+export function replyTextErrors(value: ReplyTexts): SchemaFormErrors {
+  const errors: Record<string, string> = {};
+  const check = (path: string, text: string): void => {
+    if (Object.keys(validateAgainstSchema(REPLY_TEXT, text)).length > 0)
+      errors[path] = TEXT_REFUSED;
+  };
+  for (const [code, texts] of Object.entries(value)) {
+    for (const [language, text] of Object.entries(texts)) {
+      const path = `${GROUP_PATH}.${code}.${language}`;
+      if (typeof text === 'string') check(path, text);
+      else for (const [form, words] of Object.entries(text)) check(`${path}.${form}`, words);
+    }
   }
-  return value;
+  return errors;
+}
+
+/** The group's own errors out of the whole form's, by their path inside the group. */
+export function groupErrors(errors: SchemaFormErrors | undefined): SchemaFormErrors {
+  const prefix = `${GROUP_PATH}.`;
+  return Object.fromEntries(
+    Object.entries(errors ?? {})
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, message]) => [path.slice(prefix.length), message]),
+  );
+}
+
+/** The form path of a reply. */
+export function replyPath(code: string): string {
+  return `${GROUP_PATH}.${code}`;
+}
+
+/** The form path of the reply a refused save's message names, or `null` where it names none. */
+export function refusedReplyPath(error: unknown): string | null {
+  if (!(error instanceof Error)) return null;
+  const code = /\breply_texts\.([a-z][a-z0-9_]*)/.exec(error.message)?.[1];
+  return code === undefined ? null : replyPath(code);
 }
 
 /**
- * The reply-text catalogue body: each member holding a text, a member the form does not
- * draw carried through unchanged (the upsert replaces the whole row), or `null` when none
- * does (the contract refuses an empty member and an empty catalogue, and no catalogue sends
- * every built-in reply).
+ * The wire's catalogue: the replies holding a text, or `null` when none does (the contract
+ * refuses an empty reply and an empty catalogue, and no catalogue reads every built-in text).
  */
-export function replyTextsBody(value: ReplyTextsValue): ConversationRouteCreate['reply_texts'] {
-  const body: NonNullable<ConversationRouteCreate['reply_texts']> = {};
-  for (const name of REPLY_TEXT_NAMES) {
-    const texts = value[name];
-    if (texts !== undefined && Object.keys(texts).length > 0) body[name] = texts;
-  }
-  return Object.keys(body).length > 0 ? body : null;
+export function replyTextsBody(value: ReplyTexts): ConversationRouteCreate['reply_texts'] {
+  const worded = Object.entries(value).filter(([, texts]) => Object.keys(texts).length > 0);
+  return worded.length > 0 ? Object.fromEntries(worded) : null;
 }

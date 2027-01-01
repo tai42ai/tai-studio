@@ -108,8 +108,9 @@ export interface SchemaFormProps {
    * choice field that draws as a select shows its entry's `choiceLabel` as the select
    * placeholder (in place of the default `Select…`); a top-level list field draws its
    * entry's `addItem`, `removeItem`, `itemLabel` (`{n}` the item's number) and `noItems`
-   * (in place of `Add item`, `Remove`, `Item {n}` and `No items`). Nested fields and
-   * other controls are unaffected, and a field with no entry draws the defaults. The
+   * (in place of `Add item`, `Remove`, `Item {n}` and `No items`); a top-level map field
+   * draws its entry's `keyLabel` and `addEntry` (in place of `Key {n}` and `Add entry`).
+   * Nested fields and other controls are unaffected, and a field with no entry draws the defaults. The
    * entry's `invalid` sentence is told of a date, a time or a number typed in part; every other
    * error's sentence, `invalid` or `required`, is not read here: pass the same record to
    * `validateAgainstSchema` as `fieldWording`, and the errors it returns carry them.

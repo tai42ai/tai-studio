@@ -14,7 +14,7 @@ import { isFieldVisible } from '../../schema-form/visibility';
 import { Button } from '../primitives';
 import { AnswerButton } from './answer-button';
 import { DisplayBlocks, ReviewReadback } from './form-display';
-import { FormStepStatus, ReactionErrorNotice, type ReactionFailure } from './form-lines';
+import { FormStepStatus, ReactionErrorNotice } from './form-lines';
 import { answerStackStyle, heldFieldsStyle, stepNavStyle } from './renderer-styles';
 
 /** The single-form surface: the whole schema and Submit. */
@@ -24,7 +24,6 @@ export function SinglePageForm({
   errors,
   fieldWording,
   submitLabel,
-  updateFailedLabel,
   reactionError,
   busy,
   submitting,
@@ -36,8 +35,7 @@ export function SinglePageForm({
   readonly errors: SchemaFormErrors;
   readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
   readonly submitLabel: string | undefined;
-  readonly updateFailedLabel: string | undefined;
-  readonly reactionError: ReactionFailure | null;
+  readonly reactionError: string | null;
   /** A round trip of the form is in flight, or a field holds work its value does not carry
    *  yet, so nothing moves it on. */
   readonly busy: boolean;
@@ -48,7 +46,7 @@ export function SinglePageForm({
 }): ReactNode {
   return (
     <div style={answerStackStyle}>
-      <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
+      <ReactionErrorNotice message={reactionError} />
       <fieldset style={heldFieldsStyle} disabled={submitting}>
         <SchemaForm
           schema={schema}
@@ -89,7 +87,6 @@ export function SteppedForm({
   reactionDisplay,
   backLabel,
   stepProgressLabel,
-  updateFailedLabel,
   fieldWording,
   reactionError,
   busy,
@@ -111,9 +108,8 @@ export function SteppedForm({
   readonly reactionDisplay: FormUpdate['display'];
   readonly backLabel: string | undefined;
   readonly stepProgressLabel: string | undefined;
-  readonly updateFailedLabel: string | undefined;
   readonly fieldWording: Readonly<Record<string, FieldWords>> | undefined;
-  readonly reactionError: ReactionFailure | null;
+  readonly reactionError: string | null;
   /** A round trip of the form is in flight, or a field holds work its value does not carry
    *  yet, so nothing moves it on. */
   readonly busy: boolean;
@@ -132,7 +128,7 @@ export function SteppedForm({
   return (
     <div style={answerStackStyle}>
       <FormStepStatus pages={pages} step={step} label={stepProgressLabel} />
-      <ReactionErrorNotice failure={reactionError} label={updateFailedLabel} />
+      <ReactionErrorNotice message={reactionError} />
       <fieldset style={heldFieldsStyle} disabled={submitting || checking}>
         {pageStretches(currentPage, schema).map((stretch, index) => {
           if (stretch.kind === 'display') {

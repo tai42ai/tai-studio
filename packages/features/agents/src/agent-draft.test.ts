@@ -125,6 +125,23 @@ describe('the agent draft', () => {
     }
   });
 
+  it('sends the conversion lines it loaded back as held, beside an edit of another field', () => {
+    const lines = [
+      { from_format: 'application/pdf', to_format: 'text/plain' },
+      { from_format: 'audio/mpeg', to_format: 'text/plain' },
+    ];
+    const draft = templateDraft(template({ conversions: lines }), defaults());
+    expect(agentBody({ ...draft, instructions: 'Be brief.' }, { kind: kind() })).toMatchObject({
+      instructions: 'Be brief.',
+      conversions: lines,
+    });
+  });
+
+  it('sends no conversion lines for a new agent', () => {
+    const draft = newAgentDraft(defaults());
+    expect(agentBody(draft, { kind: kind() })).not.toHaveProperty('conversions');
+  });
+
   it.each([null, 'small'])('sends the sandbox profile %j back as held', (stored) => {
     const draft = templateDraft(template({ sandbox_profile: stored }), defaults());
     expect(draft.sandboxProfile).toBe(stored);

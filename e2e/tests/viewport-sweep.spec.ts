@@ -28,8 +28,11 @@ import {
   CONNECTOR_ROUTE,
   FEATURE_ROUTES,
   horizontalOverflow,
+  openAddConversion,
   openConnectDialog,
   openHeldPresetDelete,
+  openMediaFormats,
+  openPlaceLines,
   openRouteDialog,
   openSandboxProfileDialog,
   openSandboxProfiles,
@@ -182,6 +185,38 @@ test.describe('', { tag: needs() }, () => {
               )
               .toBeLessThanOrEqual(0);
           });
+        });
+      });
+    }
+
+    for (const width of [1280, 320]) {
+      test.describe(`the Media formats page at ${String(width)} px (${scheme})`, () => {
+        test.use({ viewport: { width, height: 900 }, colorScheme: scheme });
+
+        test('fits the width with rows and in both dialogs', async ({ page }) => {
+          const fits = async (view: string): Promise<void> => {
+            expect
+              .soft(
+                await horizontalOverflow(page),
+                `/media-formats, ${view}, overflows horizontally at ${String(width)} px (${scheme})`,
+              )
+              .toBeLessThanOrEqual(0);
+          };
+          await seedCredential(page);
+          await openMediaFormats(page);
+          await fits('with rows');
+          await openAddConversion(page);
+          await fits('the add dialog');
+          await page.keyboard.press('Escape');
+          const dialog = await openPlaceLines(page);
+          await fits('the lines dialog');
+          // On a phone each box carries its own label; wider, the columns are headed once.
+          const line = dialog.getByRole('group', { name: 'Line 2', exact: true });
+          await expect(line).toBeVisible();
+          for (const label of ['From', 'To']) {
+            await expect(line.getByText(label, { exact: true })).toHaveCount(width < 640 ? 1 : 0);
+            await expect(dialog.getByText(label, { exact: true })).toHaveCount(width < 640 ? 2 : 1);
+          }
         });
       });
     }

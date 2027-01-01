@@ -5,7 +5,6 @@
 import type { DoorDeclaration } from '@tai42/api-client';
 
 export const CORE_DOOR_PAGES = [
-  'sessions',
   'agents',
   'presets',
   'storage',
@@ -14,6 +13,7 @@ export const CORE_DOOR_PAGES = [
   'connectors',
   'members',
   'doors',
+  'publishing',
   'scheduling',
   'states',
   'manifest',

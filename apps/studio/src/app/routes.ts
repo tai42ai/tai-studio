@@ -19,8 +19,8 @@ export const PATH: Record<RouteToken, string> = {
   authorize: '/authorize',
   tools: '/tools',
   agents: '/agents',
-  sessions: '/sessions',
   presets: '/presets',
+  'media-formats': '/media-formats',
   variables: '/variables',
   myThings: '/my-things',
   states: '/states',
@@ -29,6 +29,7 @@ export const PATH: Record<RouteToken, string> = {
   conversations: '/conversations',
   connectors: '/connectors',
   doors: '/doors',
+  publishing: '/publishing',
   servedEndpoints: '/served-endpoints',
   hooks: '/hooks',
   storage: '/storage',
@@ -56,7 +57,7 @@ export const DASHBOARD_TOKEN = 'observability' as const satisfies RouteToken;
 export const NAV_SECTIONS = [
   {
     label: 'Capabilities',
-    tokens: ['tools', 'agents', 'sessions', 'presets', 'variables', 'myThings'],
+    tokens: ['tools', 'agents', 'presets', 'media-formats', 'variables', 'myThings'],
   },
   { label: 'Connections', tokens: ['connectors'] },
   { label: 'Doors', tokens: ['doors'] },

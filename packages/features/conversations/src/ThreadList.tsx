@@ -20,7 +20,7 @@
  * refreshes for. A paused list says so and offers the way back.
  */
 import { apiRoutes, type ConversationDeliveryStatus } from '@tai42/api-client';
-import { useApi, useCanWrite, useComposedRefs } from '@tai42/studio-sdk';
+import { useApi, useCanWrite, useComposedRefs, useLiveRegion } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefCallback, type RefObject, useMemo, useRef } from 'react';
 
@@ -29,7 +29,6 @@ import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
 import { countOf } from './format';
 import { conversationThreadsKey } from './keys';
-import { useLiveRegion } from './live-region';
 import { boundedRefresh, trimToNewestPage } from './paging';
 import { TruncatedNotice } from './read-states';
 import { useThreadSelection } from './thread-selection';

@@ -7,6 +7,16 @@
     "limit": 20,
     "used": 0
   },
+  "max_publications": {
+    "limit": 20,
+    "used": 0
+  },
+  "max_apps": {
+    "limit": 5,
+    "used": 0
+  },
+  "max_publication_version_bytes": 268435456,
+  "publish_not_live": false,
   "max_lifetime_seconds": 604800,
   "network_reach": "open",
   "environment_reach": "custom",

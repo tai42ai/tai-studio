@@ -1,16 +1,13 @@
 /**
- * The form answer's two caller-worded lines: the stepped form's progress line
- * (`wording.form.step_progress`) and the could-not-update banner for a failed reaction
- * round-trip (`wording.form.update_failed`), each with the surface's own English when the
- * caller set none. That English stands in a `bdi`: `dir="auto"` passes over one, so the card's
- * direction is taken from the caller's words.
+ * The form answer's two lines: the stepped form's progress line, the caller's
+ * (`wording.form.step_progress`) or the surface's own English, and the could-not-update banner
+ * for a failed reaction round-trip. That English stands in a `bdi`: `dir="auto"` passes over
+ * one, so the card's direction is taken from the caller's words.
  */
 import type { FormPage } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 
-import { errorMessage } from '../../errors';
-import { isRecord } from '../../guards';
 import { contextHeadingStyle, formContextStyle, malformedStyle } from './renderer-styles';
 
 /** `text` with every `{token}` replaced by `value`: a plain split/join, never a pattern replace. */
@@ -52,45 +49,14 @@ export function FormStepStatus({
   );
 }
 
-/**
- * A failed reaction round-trip: `message` the failure's own text (the surface's line
- * shows it), `reason` the server door's reason when it sent one (the caller's line fills
- * `{reason}` with it), else `null`.
- */
-export interface ReactionFailure {
-  readonly message: string;
-  readonly reason: string | null;
-}
-
-/** The `error` text of the body a refused call carries; `null` where it carries none. */
-function serverReason(error: unknown): string | null {
-  if (!isRecord(error) || !isRecord(error.body)) return null;
-  const reason = error.body.error;
-  return typeof reason === 'string' ? reason : null;
-}
-
-/**
- * The failure a reaction round-trip threw, read by the error's shape: a refusal carries the
- * server's reason in its parsed body; any other failure (a network error, a malformed update)
- * has none.
- */
-export function reactionFailure(error: unknown): ReactionFailure {
-  return { message: errorMessage(error), reason: serverReason(error) };
-}
-
-/**
- * A LOUD banner for a failed reaction round-trip — never a silent or stale value: the
- * caller's `label` with `{reason}` filled by the server door's reason (empty when it sent
- * none), else "The form could not update: <message>".
- */
+/** A LOUD banner for a failed reaction round-trip, never a silent or stale value. */
 export function ReactionErrorNotice({
-  failure,
-  label,
+  message,
 }: {
-  readonly failure: ReactionFailure | null;
-  readonly label: string | undefined;
+  /** The failure's own text; `null` while none stands. */
+  readonly message: string | null;
 }): ReactNode {
-  if (failure === null) return null;
+  if (message === null) return null;
   return (
     <p
       role="alert"
@@ -98,11 +64,7 @@ export function ReactionErrorNotice({
       className="tai-field-error"
       style={malformedStyle}
     >
-      {label === undefined ? (
-        <bdi>{`The form could not update: ${failure.message}`}</bdi>
-      ) : (
-        fillToken(label, 'reason', failure.reason ?? '')
-      )}
+      <bdi>{`Form update: ${message}`}</bdi>
     </p>
   );
 }

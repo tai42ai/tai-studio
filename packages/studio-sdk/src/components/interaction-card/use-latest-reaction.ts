@@ -2,8 +2,8 @@ import type { FormUpdate, ReactionEvent } from '@tai42/api-client';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { errorMessage } from '../../errors';
 import { useApi } from '../../hooks/useApi';
-import { type ReactionFailure, reactionFailure } from './form-lines';
 
 /** The form's reaction round-trips, of which only the latest one counts. */
 export interface LatestReaction {
@@ -14,8 +14,8 @@ export interface LatestReaction {
   readonly fire: (event: ReactionEvent, partial: unknown) => Promise<FormUpdate | null>;
   /** True while the latest round-trip is in flight. */
   readonly reacting: boolean;
-  /** The latest round-trip's failure, drawn as the could-not-update line. */
-  readonly failure: ReactionFailure | null;
+  /** The latest round-trip's failure in its own words, drawn as the could-not-update line. */
+  readonly failure: string | null;
   readonly clearFailure: () => void;
 }
 
@@ -32,7 +32,7 @@ export function useLatestReaction(
 ): LatestReaction {
   const api = useApi();
   const [reacting, setReacting] = useState(false);
-  const [failure, setFailure] = useState<ReactionFailure | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const seqRef = useRef(0);
 
   const fire = async (event: ReactionEvent, partial: unknown): Promise<FormUpdate | null> => {
@@ -49,7 +49,7 @@ export function useLatestReaction(
       });
       return update;
     } catch (error) {
-      if (seq === seqRef.current) setFailure(reactionFailure(error));
+      if (seq === seqRef.current) setFailure(errorMessage(error));
       return null;
     } finally {
       if (seq === seqRef.current) setReacting(false);

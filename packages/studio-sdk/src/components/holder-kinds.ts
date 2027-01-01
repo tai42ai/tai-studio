@@ -1,6 +1,6 @@
 /**
- * The holder kinds the platform itself reports, and the route each one lands on. A
- * plugin may register a link only for a kind outside this table.
+ * The holder kinds the platform itself reports, and the route each one lands on, `null` for
+ * a kind no screen shows. A plugin may register a link only for a kind outside this table.
  */
 import type { ReferenceHolder } from '@tai42/api-client';
 
@@ -24,7 +24,7 @@ function locatorField<T extends 'string' | 'number'>(
   return value as T extends 'string' ? string : number;
 }
 
-const CORE_ROUTES: Readonly<Record<string, (holder: ReferenceHolder) => CoreHolderRoute>> = {
+const CORE_ROUTES: Readonly<Record<string, (holder: ReferenceHolder) => CoreHolderRoute | null>> = {
   preset: (h) => ({ token: 'presets', search: { preset: h.name } }),
   'preset version': (h) => ({
     token: 'presets',
@@ -37,6 +37,16 @@ const CORE_ROUTES: Readonly<Record<string, (holder: ReferenceHolder) => CoreHold
     token: 'conversations',
     search: { config: `${locatorField(h, 'target_kind', 'string')}:${h.name}` },
   }),
+  agent: (h) => ({ token: 'agents', search: { agent: h.name } }),
+  publication: (h) => ({ token: 'publishing', search: { publication: h.name } }),
+  'sub-MCP app': () => ({ token: 'servedEndpoints', search: {} }),
+  connector: (h) => ({ token: 'connectors', search: { connector: h.name } }),
+  // A counted holder is a connector's connections, named by the connector; else one connection,
+  // which has no address of its own.
+  connection: (h) => ({
+    token: 'connectors',
+    search: 'count' in h.locator ? { connector: h.name } : {},
+  }),
   'tool extensions': () => ({ token: 'manifest', search: {} }),
   'parked interactions': () => ({ token: 'interactions', search: {} }),
   'answered continuations': () => ({ token: 'interactions', search: {} }),
@@ -48,6 +58,7 @@ const CORE_ROUTES: Readonly<Record<string, (holder: ReferenceHolder) => CoreHold
   principal: () => ({ token: 'settings', search: {} }),
   role: () => ({ token: 'settings', search: {} }),
   setting: () => ({ token: 'settings', search: {} }),
+  'jq library file': () => null,
 };
 
 /**
@@ -70,7 +81,7 @@ export function isCountHolder(
 /** Every kind the platform reports; a plugin cannot register a link for one. */
 export const CORE_HOLDER_KINDS: ReadonlySet<string> = new Set(Object.keys(CORE_ROUTES));
 
-/** The route a core holder lands on, or `null` for a kind outside the core table. */
+/** The route a core holder lands on, or `null` for a kind outside the core table or with no screen. */
 export function coreHolderRoute(holder: ReferenceHolder): CoreHolderRoute | null {
   const route = Object.hasOwn(CORE_ROUTES, holder.kind) ? CORE_ROUTES[holder.kind] : undefined;
   return route === undefined ? null : route(holder);

@@ -166,8 +166,8 @@ function DeleteProfileDialog({ profile, onFailed, onClose }: ProfileActDialogPro
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
-        Agents, code tools and servers by command under this profile fail at their next open or
-        start.
+        Agents, code tools, servers by command and published apps under this profile fail at their
+        next open or start.
       </p>
     </ConfirmDialog>
   );

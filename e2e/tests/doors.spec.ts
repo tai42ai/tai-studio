@@ -43,13 +43,20 @@ test.describe('', { tag: needs() }, () => {
 
     await expect(group.getByRole('link', { name: 'Doors', exact: true })).toBeVisible();
     // The core's doors place these pages, each once, in the registry's order.
-    for (const label of ['Conversations', 'Scheduling', 'Hooks', 'Served endpoints']) {
+    for (const label of [
+      'Conversations',
+      'Publishing',
+      'Scheduling',
+      'Hooks',
+      'Served endpoints',
+    ]) {
       await expect(group.getByRole('link', { name: label, exact: true })).toHaveCount(1);
     }
     const links = await group.locator('a.tai-nav-link').allTextContents();
-    expect(links.slice(0, 5)).toEqual([
+    expect(links.slice(0, 6)).toEqual([
       'Doors',
       'Conversations',
+      'Publishing',
       'Scheduling',
       'Hooks',
       'Served endpoints',
@@ -57,14 +64,14 @@ test.describe('', { tag: needs() }, () => {
     // A page the Capabilities and Activity groups list is never repeated here.
     await expect(group.getByRole('link', { name: 'Tools', exact: true })).toHaveCount(0);
     await expect(group.getByRole('link', { name: 'States', exact: true })).toHaveCount(0);
-    // A door names the Sessions page, which the Capabilities group lists: a page never repeated
+    // A door names the Agents page, which the Capabilities group lists: a page never repeated
     // here, and never shown as one the Studio does not hold.
-    expect(doors.map((door) => door.studio_page)).toContain('sessions');
+    expect(doors.map((door) => door.studio_page)).toContain('agents');
     const capabilities = page
       .getByRole('navigation', { name: 'Primary' })
       .getByRole('list', { name: 'Capabilities' });
-    await expect(capabilities.getByRole('link', { name: 'Sessions', exact: true })).toBeVisible();
-    await expect(group.getByText(/sessions/i)).toHaveCount(0);
+    await expect(capabilities.getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
+    await expect(group.getByText(/agents/i)).toHaveCount(0);
     await expect(group.getByText('(no page)')).toHaveCount(0);
   });
 

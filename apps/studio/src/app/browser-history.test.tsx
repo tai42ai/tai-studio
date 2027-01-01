@@ -70,6 +70,10 @@ describe('Back from a session opened by an address that names its agent', () => 
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: { limit: 20, used: 0 },
+    max_apps: { limit: 5, used: 0 },
+    max_publication_version_bytes: 104857600,
+    publish_not_live: true,
   };
   const agent = {
     name: 'writer',
@@ -91,15 +95,15 @@ describe('Back from a session opened by an address that names its agent', () => 
       http.get('*/api/agents/writer/versions', () => HttpResponse.json({ data: [version] })),
       http.get('*/api/agents/writer/versions/1', () => HttpResponse.json({ data: version })),
     );
-    renderInBrowser('/interactions', '/sessions?state=idle&open=writer');
+    renderInBrowser('/interactions', '/agents?tab=sessions&state=idle&open=writer');
     await screen.findByRole('combobox', { name: 'Version' });
     await userEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => {
-      expect(address()).toBe('/sessions?session=ses-9');
+      expect(address()).toBe('/agents?tab=sessions&session=ses-9');
     });
 
     await goBack();
-    expect(address()).toBe('/sessions?state=idle');
+    expect(address()).toBe('/agents?tab=sessions&state=idle');
     expect(await screen.findByText('No sessions match these filters')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -109,6 +113,53 @@ describe('Back from a session opened by an address that names its agent', () => 
 });
 
 describe('two navigations of one tick', () => {
+  it('open the tab pressed over an edited search, and leave the search behind it', async () => {
+    const publication = {
+      name: 'board',
+      kind: 'files',
+      owner: 'u-admin',
+      owner_display_name: 'Admin',
+      visibility: 'private',
+      shared_with: null,
+      enabled: true,
+      address: 'https://board.example.com',
+      domain: null,
+      live_version: 1,
+      test_version: null,
+      files: { count: 1, bytes: 1 },
+      app_state: null,
+    };
+    const publishing = {
+      domain: 'example.com',
+      source: 'setting',
+      scheme: 'https',
+      platform_host: 'platform.example.com',
+      base_url: 'https://platform.example.com',
+      kinds: [],
+    };
+    server.use(
+      http.get('*/api/plugins', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/publications', () => HttpResponse.json({ data: { items: [publication] } })),
+      http.get('*/api/publishing', () => HttpResponse.json({ data: publishing })),
+      http.get('*/api/me/limits', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
+      http.get('*/api/config/settings-schema', () => HttpResponse.json({ data: { groups: [] } })),
+      http.get('*/api/config/mode', () =>
+        HttpResponse.json({ data: { config_mode: 'managed', read_only: false } }),
+      ),
+    );
+    renderInBrowser('/publishing');
+    const search = await screen.findByRole('searchbox', { name: 'Search publications by name' });
+    await userEvent.type(search, 'boa');
+    await userEvent.click(screen.getByRole('tab', { name: 'Domain' }));
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Domain' })).toHaveAttribute('aria-selected', 'true');
+    });
+    expect(address()).toBe('/publishing?tab=domain');
+
+    await goBack();
+    expect(address()).toBe('/publishing?q=boa');
+  });
+
   it('leave the state a plugin page wrote on its entry behind the next one', async () => {
     server.use(http.get('*/api/plugins', () => HttpResponse.json({ data: [] })));
     const { studio } = renderInBrowser('/plugins/acme/reports');

@@ -94,32 +94,23 @@ export function parseObservabilitySearch(
 }
 
 /**
- * Parse the `/agents` URL search into its typed shape: the template opened, the new-agent
- * flag, the kind and visibility filters, the tags and the name filter. A value of the wrong
- * shape is dropped.
+ * Parse the `/agents` URL search into its typed shape: the tab, and each tab's own members. A
+ * value of the wrong shape is dropped; which members the tab on screen reads is the page's to
+ * say, since the tab an address leaves out follows from the caller's access.
  */
 export function parseAgentsSearch(search: Record<string, unknown>): RouteSearch<'agents'> {
   return {
-    agent: typeof search.agent === 'string' ? search.agent : undefined,
+    tab: parseEnum(search.tab, ['agents', 'sessions', 'apps'] as const),
+    agent: parseName(search.agent),
     create: search.create === true ? true : undefined,
     kind: typeof search.kind === 'string' ? search.kind : undefined,
     visibility: parseEnum(search.visibility, ['private', 'shared'] as const),
     tags: parseTags(search.tags),
     q: typeof search.q === 'string' ? search.q : undefined,
-  };
-}
-
-/**
- * Parse the `/sessions` URL search into its typed shape: the session opened, the state and
- * agent filters, and the agent the open dialog starts on. A value of the wrong shape is
- * dropped.
- */
-export function parseSessionsSearch(search: Record<string, unknown>): RouteSearch<'sessions'> {
-  return {
     session: parseName(search.session),
     state: parseEnum(search.state, schemas.sessionState.options),
-    agent: parseName(search.agent),
     open: parseName(search.open),
+    app: parseName(search.app),
   };
 }
 
@@ -133,6 +124,19 @@ export function parseConnectorsSearch(search: Record<string, unknown>): RouteSea
     connector: parseName(search.connector),
     connect: search.connect === 1 ? 1 : undefined,
     ask: parseName(search.ask),
+  };
+}
+
+/**
+ * Parse the `/publishing` URL search into its typed shape: the tab, the publication opened, and
+ * the kind and name filters of the published ones. A value of the wrong shape is dropped.
+ */
+export function parsePublishingSearch(search: Record<string, unknown>): RouteSearch<'publishing'> {
+  return {
+    tab: parseEnum(search.tab, ['published', 'domain'] as const),
+    publication: parseName(search.publication),
+    kind: parseName(search.kind),
+    q: typeof search.q === 'string' ? search.q : undefined,
   };
 }
 

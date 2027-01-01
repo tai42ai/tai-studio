@@ -20,7 +20,7 @@
  * parked Studio tab never holds the reader open.
  */
 import type { ConversationRouteView } from '@tai42/api-client';
-import { type ApiClient, Card, useApi, useComposedRefs } from '@tai42/studio-sdk';
+import { type ApiClient, Card, useApi, useComposedRefs, useLiveRegion } from '@tai42/studio-sdk';
 import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefCallback, useRef } from 'react';
 
@@ -28,7 +28,6 @@ import { RELATIVE_TICK_MS, useNow } from './clock';
 import { useFocusHandoff } from './focus';
 import { countOf } from './format';
 import { conversationTranscriptKey } from './keys';
-import { useLiveRegion } from './live-region';
 import { boundedRefresh, trimToNewestPage } from './paging';
 import { TruncatedNotice } from './read-states';
 import { TranscriptBody } from './TranscriptBody';

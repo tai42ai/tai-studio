@@ -48,6 +48,16 @@ function backupFilename(): string {
   return `tai-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
 }
 
+/** What the exported document leaves out, and the commands that carry it. */
+function PublishedFilesNote(): ReactNode {
+  return (
+    <p role="note" style={noteStyle}>
+      Published files are not in this document. Export and import them with{' '}
+      <code>tai backup export-files</code> and <code>tai backup import-files</code>.
+    </p>
+  );
+}
+
 /** The Export card for a caller without the export door: the sections, read-only. */
 export function ExportSectionList({
   sections,
@@ -57,6 +67,7 @@ export function ExportSectionList({
   return (
     <Card>
       <h3 style={headingStyle}>Export</h3>
+      <PublishedFilesNote />
       <ul style={sectionListStyle}>
         {sections.map((section) => (
           <li key={section.name} style={sectionRowStyle}>
@@ -108,6 +119,7 @@ export function ExportCard({
   return (
     <Card>
       <h3 style={headingStyle}>Export</h3>
+      <PublishedFilesNote />
       <div style={checklistStyle}>
         {sections.map((section) => (
           <div key={section.name} style={sectionRowStyle}>

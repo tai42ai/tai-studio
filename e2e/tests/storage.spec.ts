@@ -6,14 +6,15 @@
  * multi-file upload checks for id conflicts before it sends anything and reports a
  * per-file outcome; a text object opens in the detail and renders a preview with
  * kwargs; a binary object opens with no preview and downloads; a delete from the
- * detail; a held delete lists its holders and the holder link opens the hooks screen;
+ * detail; Publish… on a stored file and on a folder; a held delete lists its holders and the holder link opens the hooks screen;
  * Clear cache announces its result.
  */
 import { expect, type Page, test } from '@playwright/test';
 import { needs } from '@tai42/e2e-playwright-target';
 
 import { seedCredential } from './helpers';
-import { actingAsSession, stubSession } from './session-stubs';
+import { publicationEntry, publicationVersion, stubPublishing } from './publishing-stubs';
+import { actingAsSession, bodyOf, nextRequest, serveWrite, stubSession } from './session-stubs';
 
 /** The principal every served file is owned by, and the session acts as. */
 const OWNER = 'studio-e2e';
@@ -86,6 +87,18 @@ async function stubStorage(page: Page): Promise<string[]> {
     },
   );
   return ids;
+}
+
+/** Serve the publish of a version of `name`, and return the test of its path. */
+async function servePublish(page: Page, name: string): Promise<(pathname: string) => boolean> {
+  const isPublish = (pathname: string) => pathname === `/api/publications/${name}/versions`;
+  await serveWrite(page, 'POST', isPublish, {
+    data: {
+      ...publicationVersion(name, 3, { is_live: true }),
+      address: `https://${name}.example.com`,
+    },
+  });
+  return isPublish;
 }
 
 test.describe('', { tag: needs() }, () => {
@@ -209,6 +222,44 @@ test.describe('', { tag: needs() }, () => {
     await expect(page).toHaveURL(/\/storage$/);
     await expect(page.getByRole('button', { name: 'prompts', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open logo.png' })).toHaveCount(0);
+  });
+
+  test('a stored file is published under a new name', async ({ page }) => {
+    await stubStorage(page);
+    await stubPublishing(page, []);
+    const isPublish = await servePublish(page, 'logo');
+    await page.goto('/storage?id=logo.png');
+
+    await page
+      .getByRole('region', { name: 'logo.png' })
+      .getByRole('button', { name: 'Publish logo.png' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Publish logo.png' });
+    await expect(dialog.getByRole('textbox', { name: 'Kind' })).toHaveValue('Files');
+    await expect(dialog.getByRole('radio')).toHaveCount(0);
+    await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('logo');
+    const sent = nextRequest(page, 'POST', isPublish);
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+
+    expect(bodyOf(await sent)).toEqual({ stored: 'logo.png', kind: 'files' });
+    await expect(dialog.getByText('Published v3 at https://logo.example.com')).toBeVisible();
+  });
+
+  test('a folder is published into a publication of the caller', async ({ page }) => {
+    await stubStorage(page);
+    await stubPublishing(page, [publicationEntry('notes', { owner: OWNER })]);
+    const isPublish = await servePublish(page, 'notes');
+    await page.goto('/storage');
+
+    await page.getByRole('button', { name: 'Publish prompts', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Publish prompts' });
+    await dialog.getByRole('combobox', { name: 'Publication', exact: true }).click();
+    await page.getByRole('option', { name: 'notes', exact: true }).click();
+    const sent = nextRequest(page, 'POST', isPublish);
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+
+    expect(bodyOf(await sent)).toEqual({ stored: 'prompts' });
+    await expect(dialog.getByText('Published v3 at https://notes.example.com')).toBeVisible();
   });
 
   test('a held delete lists its holders and the holder link opens the hooks screen', async ({

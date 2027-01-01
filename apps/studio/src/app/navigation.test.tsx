@@ -52,14 +52,16 @@ describe('shell navigation', () => {
   it('resolvePath encodes typed search params into the href', () => {
     const nav = makeNav();
     expect(nav.resolvePath('tools', { tool: 'echo' })).toBe('/tools?tool=echo');
-    expect(nav.resolvePath('sessions', { open: 'writer' })).toBe('/sessions?open=writer');
+    expect(nav.resolvePath('agents', { tab: 'sessions', open: 'writer' })).toBe(
+      '/agents?tab=sessions&open=writer',
+    );
     expect(nav.resolvePath('connectors', { connector: 'acme', connect: 1 })).toBe(
       '/connectors?connector=acme&connect=1',
     );
     expect(nav.resolvePath('storage', { id: 'welcome.md' })).toBe('/storage?id=welcome.md');
   });
 
-  it('mounts the Sessions page on the filters its address holds', async () => {
+  it('mounts the Sessions tab of the Agents page on the filters its address holds', async () => {
     const queries: string[] = [];
     server.use(
       http.get('*/api/sessions', ({ request }) => {
@@ -69,11 +71,43 @@ describe('shell navigation', () => {
       http.get('*/api/me/limits', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
       http.get('*/api/agents', () => HttpResponse.json({ data: { items: [], total: 0 } })),
     );
-    renderStudio({ initialPath: '/sessions?state=idle&agent=writer', sessionKey: 'k-nav' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sessions' })).toBeVisible();
+    renderStudio({
+      initialPath: '/agents?tab=sessions&state=idle&agent=writer',
+      sessionKey: 'k-nav',
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Agents' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Sessions' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('No sessions match these filters')).toBeVisible();
     expect(queries).toEqual(['?state=idle&agent=writer']);
-    expect(screen.getByRole('link', { name: 'Sessions' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('mounts the Apps tab of the Agents page, whose "New app…" makes a publication', async () => {
+    server.use(
+      http.get('*/api/publications', () => HttpResponse.json({ data: { items: [] } })),
+      http.get('*/api/publishing', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
+      http.get('*/api/me/limits', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
+    );
+    renderStudio({ initialPath: '/agents?tab=apps', sessionKey: 'k-nav' });
+    expect(await screen.findByText('No apps yet.')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Apps' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'New app…' }));
+    expect(await screen.findByRole('dialog', { name: 'New publication' })).toBeVisible();
+  });
+
+  it("opens an app's page, whose way back leads to the Apps tab", async () => {
+    server.use(
+      http.get('*/api/publications/notes', () =>
+        HttpResponse.json({ error: 'away' }, { status: 503 }),
+      ),
+      http.get('*/api/publishing', () => HttpResponse.json({ error: 'away' }, { status: 503 })),
+    );
+    renderStudio({ initialPath: '/agents?tab=apps&app=notes', sessionKey: 'k-nav' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'notes' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to apps' })).toHaveAttribute(
+      'href',
+      '/agents?tab=apps',
+    );
   });
 
   it.each([
@@ -105,13 +139,25 @@ describe('shell navigation', () => {
     expect(pages.getAllByRole('link').at(-1)).toHaveTextContent('My things');
   });
 
-  it('mounts Variables at its address, after Presets in Capabilities', async () => {
+  it('mounts Media formats at its address, after Presets in Capabilities', async () => {
+    renderStudio({ initialPath: '/media-formats', sessionKey: 'k-nav' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Media formats' })).toBeVisible();
+    const pages = within(await screen.findByRole('list', { name: 'Capabilities' }));
+    const names = pages.getAllByRole('link').map((link) => link.textContent);
+    expect(names[names.indexOf('Presets') + 1]).toBe('Media formats');
+    expect(pages.getByRole('link', { name: 'Media formats' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('mounts Variables at its address, after Media formats in Capabilities', async () => {
     server.use(http.get('*/api/variables', () => HttpResponse.json({ data: { items: [] } })));
     renderStudio({ initialPath: '/variables', sessionKey: 'k-nav' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Variables' })).toBeVisible();
     const pages = within(await screen.findByRole('list', { name: 'Capabilities' }));
     const names = pages.getAllByRole('link').map((link) => link.textContent);
-    expect(names[names.indexOf('Presets') + 1]).toBe('Variables');
+    expect(names[names.indexOf('Media formats') + 1]).toBe('Variables');
     expect(pages.getByRole('link', { name: 'Variables' })).toHaveAttribute('aria-current', 'page');
   });
 

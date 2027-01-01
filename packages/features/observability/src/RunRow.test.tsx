@@ -174,7 +174,7 @@ describe('RunRow', () => {
     });
 
     await user.click(await screen.findByRole('link', { name: 'Turn 3' }));
-    expect(navigate.mock.calls).toEqual([['sessions', { session: 's1' }]]);
+    expect(navigate.mock.calls).toEqual([['agents', { tab: 'sessions', session: 's1' }]]);
   });
 
   it('opens no trace from a click on the calls disclosure or in its body', async () => {

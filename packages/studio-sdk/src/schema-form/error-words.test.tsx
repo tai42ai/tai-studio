@@ -303,6 +303,23 @@ describe('errorWords in the form itself', () => {
     ]);
   });
 
+  it("tells a key's faults with what the field's words call a key", async () => {
+    const user = userEvent.setup();
+    const map = field({ type: 'object', additionalProperties: { type: 'string' } });
+    const key = 'Language';
+    render(<Host schema={map} start={{ a: { x: '1' } }} fieldWording={{ a: { keyLabel: key } }} />);
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    expect(alerts()).toEqual([
+      told('unsaved_keys', { key, blank: 1, duplicate: 0 }),
+      told('blank_key', { key }),
+    ]);
+    for (const added of screen.getAllByLabelText(key).slice(1)) await user.type(added, 'x');
+    expect(alerts()).toEqual([
+      told('unsaved_keys', { key, blank: 0, duplicate: 1 }),
+      told('duplicate_key', { key }),
+    ]);
+  });
+
   it.each([
     ['[1', 'json_syntax', undefined],
     ['[1]', 'json_type', { expected: 'object' }],

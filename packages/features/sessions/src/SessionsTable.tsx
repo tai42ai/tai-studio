@@ -14,6 +14,7 @@ import {
   formatTimestamp,
   openTargetProps,
   ScrollRegion,
+  sessionSearch,
   Table,
   TBody,
   TD,
@@ -40,18 +41,18 @@ function SessionRow({ session, filter }: SessionRowProps): ReactNode {
   const navigate = useAppNavigate();
   const { id, state } = session;
   const label = sessionLabel(session);
-  const search = { ...filter, session: id };
+  const search = { ...filter, ...sessionSearch(id) };
   return (
     <TR
       {...openTargetProps({
         onOpen: () => {
-          navigate('sessions', search);
+          navigate('agents', search);
         },
       })}
     >
       <TD>
         <AppLink
-          to="sessions"
+          to="agents"
           search={search}
           className="tai-link tai-mono"
           aria-label={`Open session ${id}, ${label}`}

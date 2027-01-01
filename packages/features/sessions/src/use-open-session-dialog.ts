@@ -1,6 +1,6 @@
 /**
- * The Sessions page's one open dialog: opened by the page's button, and by an address that names
- * an agent in `open`, for as long as it names it. Its opening ends the page's line.
+ * The one open dialog of whoever holds it: opened by its button, and while an agent is asked for.
+ * Its opening ends the page's line.
  */
 import { type RouteSearch, useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useCallback, useEffect } from 'react';
@@ -10,7 +10,7 @@ interface SessionDialog {
 }
 
 export function useOpenSessionDialog(
-  asked: RouteSearch<'sessions'>['open'],
+  asked: RouteSearch<'agents'>['open'],
   { opened }: Pick<WriteLineEnds, 'opened'>,
 ) {
   const { open, close, ...dialogs } = useOpenDialog<SessionDialog>();

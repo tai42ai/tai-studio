@@ -1,7 +1,6 @@
 /**
  * The Web chat panel of a web route's drill-in, contributed by the web channel's Studio plugin:
- * the two web routes and the entry gates its seed writes, and the words a frame stores before its
- * shot.
+ * the two web routes and the entry gates its seed writes.
  *
  * - entry-gate — the drill-in of the seeded `relay` web route: the web channel's "Web chat"
  *   panel's entry-gate section, gate on, with its one `launch` code row.
@@ -11,13 +10,11 @@
  *   fresh code and its chat link).
  * - entry-gate-unavailable — the panel's "Entry gate unavailable" card, via the real `GET
  *   /api/plugins` answer with the web channel's mounts emptied.
- * - web-words — the same panel's words section on `relay`, with the route's own words for its
- *   entry-refused page and its busy sentence stored through the real words door.
  */
 import { DEMO_KEY, STUDIO_URL, WAIT_TIMEOUT, deleteRecord } from '../shared/capture-target.mjs';
 
-/** The two seeded web routes the entry-gate and words shots drill into, each texted at its own name
- * as its web identity: `ENTRY_GATE_ROUTE` gated with one live `launch` code,
+/** The two seeded web routes the entry-gate shots drill into, each texted at its own name as its
+ * web identity: `ENTRY_GATE_ROUTE` gated with one live `launch` code,
  * `ENTRY_GATE_OPEN_ROUTE` ungated with none. The seed exports their names; there is no static
  * fallback. */
 const ENTRY_GATE_ROUTE = process.env.STUDIO_ENTRY_GATE_ROUTE;
@@ -26,29 +23,8 @@ const ENTRY_GATE_OPEN_ROUTE = process.env.STUDIO_ENTRY_GATE_OPEN_ROUTE;
 /** The web channel's entry-gate doors, keyed by a web route's identity. */
 const ENTRY_GATE_DOORS = '/api/channels/web/gates';
 
-/** The panel the web channel's Studio plugin contributes to a web route's drill-in: its
- * entry-gate and words sections. */
+/** The panel the web channel's Studio plugin contributes to a web route's drill-in. */
 const WEB_CHAT_PANEL = 'section[aria-label="Web chat"]';
-
-/** The web channel's words doors, keyed by a web route's identity. */
-const WEB_WORDS_DOORS = '/api/channels/web/words';
-
-/** The words the frames of the gated route store on it. */
-const WEB_WORDS = {
-  page: {
-    entry_refused: { heading: 'Members only', text: 'Ask for a fresh link to join.' },
-  },
-  transport: { busy: 'One moment, please send that again.' },
-};
-
-/** Store `WEB_WORDS` as the web route `identity`'s whole words through the real words door. */
-async function storeWebWords(page, identity) {
-  const stored = await page.request.put(
-    `${STUDIO_URL}${WEB_WORDS_DOORS}/${encodeURIComponent(identity)}`,
-    { headers: { 'x-api-key': DEMO_KEY }, data: WEB_WORDS },
-  );
-  if (!stored.ok()) throw new Error(`storing the words on ${identity} failed (${stored.status()})`);
-}
 
 /** Revoke every live entry code on the web route `identity` through the real gate doors. */
 async function revokeEntryCodes(page, identity) {
@@ -68,16 +44,11 @@ export const AUTHED_FRAMES = [
     // The entry-gate panel on the gated `relay` route: the "Require an entry code" box
     // ticked and the seeded `launch` code's row. Nondeterministic: the row's Created
     // instant is stamped when the seed mints the code, so it differs every run.
-    // The words section under it draws a line only while the route has no words; `web-words`
-    // stores them on this route, so they are stored first and both themes show the same.
     name: 'entry-gate',
     nondeterministic: true,
     path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_ROUTE)}`,
     seedVariables: ['STUDIO_ENTRY_GATE_ROUTE'],
     wait: `${WEB_CHAT_PANEL} td:text-is("launch")`,
-    setup: async (page) => {
-      await storeWebWords(page, ENTRY_GATE_ROUTE);
-    },
   },
   {
     // The panel on the ungated `relay-open` route, which holds no code.
@@ -126,26 +97,6 @@ export const AUTHED_FRAMES = [
           await route.fulfill({ response, json: body });
         },
       );
-    },
-  },
-  {
-    // The panel's words section on the gated `relay` route, its stored words loaded into
-    // the form. The section sits under the entry-gate section, so the shot scrolls its
-    // heading to the top of the view.
-    name: 'web-words',
-    path: `/conversations?route=${encodeURIComponent(ENTRY_GATE_ROUTE)}`,
-    seedVariables: ['STUDIO_ENTRY_GATE_ROUTE'],
-    wait: `${WEB_CHAT_PANEL} input[value="Members only"]`,
-    setup: async (page) => {
-      await storeWebWords(page, ENTRY_GATE_ROUTE);
-    },
-    action: async (page) => {
-      await page
-        .locator(WEB_CHAT_PANEL)
-        .getByRole('heading', { name: 'Words', exact: true })
-        .evaluate((el) => {
-          el.scrollIntoView({ block: 'start' });
-        });
     },
   },
 ];

@@ -70,6 +70,11 @@ routers_modules:
   - tai42_skeleton.routers.sandbox
   # The sandbox's named profiles (`/api/sandbox/profiles*`) with their share acts.
   - tai42_skeleton.routers.sandbox_profiles
+  # The publications (`/api/publications*`) and the deployment's publishing facts
+  # (`/api/publishing`): the Publishing screen, a session's and a stored file's "Publish…"
+  # read them. This boot's base URL is an address and it names no publish domain, so
+  # publishing is off and both answer 501.
+  - tai42_skeleton.routers.publications
   - tai42_skeleton.routers.tools
   # The tool-metadata overlay (`/api/tool-meta`). The tools page GETs this on mount
   # to merge each tool's display name / folder / user tags / visibility over the
@@ -91,6 +96,9 @@ routers_modules:
   # that GET 404s and the card errors. With no `VERSIONING_STORE_*` configured the
   # list endpoint serves an empty list (no store read), so this loads config-free.
   - tai42_skeleton.routers.presets
+  # The media formats (`/api/media-formats*`): the conversions between them, for everyone and
+  # one's own, and the lines of each place that converts files.
+  - tai42_skeleton.routers.media_formats
   # The platform state store (`/api/states*` + `/api/state-templates*`). The States
   # screens the states e2e suites drive read and write this surface. The `states`
   # DB component binds to the `default` database (`TAI_DB_BINDING_STATES` unset),
@@ -228,8 +236,10 @@ sandbox_module: tai42_e2e_fixtures.sandbox_provider
 # The reference plugin's demo tools (studio_demo_echo has a custom panel;
 # studio_demo_form / studio_demo_fail have none, so they exercise the auto-form
 # fallback + the loud-error result surface; studio_demo_union exercises the
-# auto-form's union variants and studio_demo_empty the empty-result note) and the
-# ask built-in (the blocking human-in-the-loop question the run-tool suite drives).
+# auto-form's union variants and studio_demo_empty the empty-result note), the
+# ask built-in (the blocking human-in-the-loop question the run-tool suite drives), the
+# document reader the platform's own conversions name, and the fixture tools a suite
+# declares more conversions with.
 #
 # Only runtime-native builtins are named here. The management capabilities
 # (config/manifest/templates/hooks/notify) are served by the routers loaded above
@@ -251,6 +261,10 @@ tools:
         - [schedule_task]
   - title: ask-user
     module: tai42_skeleton.tools.builtin.interactions
+  - title: document-link-to-text
+    module: tai42_skeleton.tools.builtin.document_link_to_text
+  - title: media-convert-fixtures
+    module: tai42_e2e_fixtures.media_convert
 
 # --- user_tools --------------------------------------------------------------
 # A list the server keeps and shows, and which keeps no tool from anyone: every tool

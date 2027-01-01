@@ -7,7 +7,9 @@ import { useCanWrite } from '@tai42/studio-sdk';
 
 import type { SessionAct } from './state/state-table';
 
-export type SessionGrants = Readonly<Record<SessionAct | 'message' | 'attach' | 'upload', boolean>>;
+export type SessionGrants = Readonly<
+  Record<SessionAct | 'message' | 'attach' | 'upload' | 'publish', boolean>
+>;
 
 export function useSessionGrants(): SessionGrants {
   const { put_api_sessions_session_id_files_path: putFile } = apiRoutes;
@@ -20,5 +22,6 @@ export function useSessionGrants(): SessionGrants {
     message: useCanWrite(apiRoutes.post_api_sessions_session_id_input.path),
     attach: useCanWrite(apiRoutes.post_api_media.path),
     upload: useCanWrite(putFile.path, putFile.method),
+    publish: useCanWrite(apiRoutes.post_api_publications_name_versions.path),
   };
 }

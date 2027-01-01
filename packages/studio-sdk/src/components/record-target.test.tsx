@@ -50,7 +50,7 @@ describe('RecordTarget', () => {
     );
     expect(screen.getByRole('link', { name: 'Session · assistant v3' })).toHaveAttribute(
       'href',
-      '/sessions?session=ses-1',
+      '/agents?tab=sessions&session=ses-1',
     );
     expect(screen.queryAllByText('Closed')).toHaveLength(closed ? 1 : 0);
   });

@@ -115,7 +115,10 @@ export function question({
       media?.map((item) =>
         'malformed' in item
           ? item
-          : { malformed: false, value: { caption: null, filename: null, ...item } },
+          : {
+              malformed: false,
+              value: { caption: null, filename: null, converted: null, ...item },
+            },
       ) ?? null,
   };
 }

@@ -17,6 +17,10 @@ const LIMITS: PersonLimits = {
     network_reach: null,
     environment_reach: null,
     share_with_everyone: null,
+    max_publications: null,
+    max_apps: null,
+    max_publication_version_bytes: null,
+    publish_not_live: null,
   },
   defaults: {
     max_open_sessions: 5,
@@ -25,6 +29,10 @@ const LIMITS: PersonLimits = {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 268435456,
+    publish_not_live: false,
   },
   effective: {
     max_open_sessions: 5,
@@ -33,6 +41,10 @@ const LIMITS: PersonLimits = {
     network_reach: 'open',
     environment_reach: 'custom',
     share_with_everyone: true,
+    max_publications: 20,
+    max_apps: 5,
+    max_publication_version_bytes: 268435456,
+    publish_not_live: false,
   },
 };
 
@@ -114,6 +126,9 @@ describe('LimitsDialog', () => {
   it.each([
     ['Agents', 'Agents', 'max_agents'],
     ['Open sessions', 'Open sessions', 'max_open_sessions'],
+    ['Publications', 'Publications', 'max_publications'],
+    ['Apps', 'Apps', 'max_apps'],
+    ['Largest version', 'Largest version', 'max_publication_version_bytes'],
     ['Longest session days', 'Longest session', 'max_lifetime_seconds'],
     ['Longest session hours', 'Longest session', 'max_lifetime_seconds'],
   ])(
@@ -408,6 +423,13 @@ describe('LimitsDialog', () => {
   it.each([
     ['Agents', 'max_agents must be a positive integer'],
     ['Environment', 'environment_reach must be base or custom'],
+    ['Publications', 'max_publications must be a positive integer'],
+    ['Apps', 'max_apps must be a positive integer'],
+    [
+      'Largest version',
+      "max_publication_version_bytes must be at most 268435456, the deployment's largest version",
+    ],
+    ['Publish without going live', 'publish_not_live must be true or false'],
   ])('shows a refusal naming its member under the %s row', async (row, refusal) => {
     const { onSaved } = renderDialog({
       setLimits: vi.fn().mockRejectedValue(new ApiError(refusal, 400)),
@@ -457,6 +479,86 @@ describe('LimitsDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(client.setLimits).toHaveBeenCalledWith('m-1', { share_with_everyone: null });
+    });
+  });
+
+  it('shows the publishing rows after Agents, each with its default and its help', async () => {
+    renderDialog();
+    const agents = await screen.findByRole('group', { name: 'Agents' });
+    const rows = screen.getAllByRole('group');
+    const after = rows.slice(rows.indexOf(agents) + 1, rows.indexOf(agents) + 5);
+    expect(after).toEqual(
+      ['Publications', 'Apps', 'Largest version', 'Publish without going live'].map((name) =>
+        screen.getByRole('group', { name }),
+      ),
+    );
+    for (const [name, placeholder] of [
+      ['Publications', 'Default: 20'],
+      ['Apps', 'Default: 5'],
+      ['Largest version', 'Default: 256 MiB'],
+    ] as const) {
+      expect(screen.getByRole('spinbutton', { name })).toHaveAttribute('placeholder', placeholder);
+    }
+    expect(screen.getByRole('group', { name: 'Largest version' })).toHaveAccessibleDescription(
+      "At most 256 MiB, the deployment's largest version.",
+    );
+    const notLive = screen.getByRole('group', { name: 'Publish without going live' });
+    expect(notLive).toHaveAccessibleDescription(
+      'A preview link before visitors see a version. An app gets one test copy, not counted here.',
+    );
+    expect(within(notLive).getByText('Default: off')).toBeInTheDocument();
+    expect(within(notLive).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('saves the typed publishing limits, the largest version in bytes', async () => {
+    const { client } = renderDialog();
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('spinbutton', { name: 'Publications' }), '8');
+    await user.type(screen.getByRole('spinbutton', { name: 'Apps' }), '2');
+    await user.type(screen.getByRole('spinbutton', { name: 'Largest version' }), '1.5');
+    await user.click(screen.getByRole('checkbox', { name: 'Publish without going live' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
+        max_publications: 8,
+        max_apps: 2,
+        max_publication_version_bytes: 1572864,
+        publish_not_live: true,
+      });
+    });
+  });
+
+  it('shows the stored publishing limits, and clears each with its Use default', async () => {
+    const { client } = renderDialog({
+      getLimits: vi.fn().mockResolvedValue({
+        ...LIMITS,
+        override: {
+          ...LIMITS.override,
+          max_publications: 8,
+          max_apps: 2,
+          max_publication_version_bytes: 134217728,
+          publish_not_live: true,
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('spinbutton', { name: 'Publications' })).toHaveValue(8);
+    expect(screen.getByRole('spinbutton', { name: 'Apps' })).toHaveValue(2);
+    expect(screen.getByRole('spinbutton', { name: 'Largest version' })).toHaveValue(128);
+    const notLive = screen.getByRole('checkbox', { name: 'Publish without going live' });
+    expect(notLive).toBeChecked();
+    for (const name of ['Publications', 'Apps', 'Largest version', 'Publish without going live']) {
+      await user.click(screen.getByRole('button', { name: `Use default ${name}` }));
+    }
+    expect(notLive).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(client.setLimits).toHaveBeenCalledWith('m-1', {
+        max_publications: null,
+        max_apps: null,
+        max_publication_version_bytes: null,
+        publish_not_live: null,
+      });
     });
   });
 

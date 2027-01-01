@@ -379,9 +379,8 @@ describe('Transcript', () => {
     expect(screen.queryByTestId('conversation-stale-read')).toBeNull();
   });
 
-  // The words are the same both times, and identical text twice in a row is one
-  // change inside the region — so the recovery has to give the region back, or
-  // the second failure is silent while its notice is on screen.
+  // The recovery empties the region, so it does not go on saying what is over, and the
+  // second failure is said anew in the same words.
   it('says a failed tick again when the tail recovered in between', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const read = vi

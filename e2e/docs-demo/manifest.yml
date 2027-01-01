@@ -58,6 +58,7 @@ routers_modules:
   - tai42_skeleton.routers.extensions
   - tai42_skeleton.routers.tool_extensions
   - tai42_skeleton.routers.presets
+  - tai42_skeleton.routers.media_formats # /api/media-formats*    (Media formats screen)
   - tai42_skeleton.routers.model_call # /api/model-call        (the model_call tool; the saved model call preset)
   - tai42_skeleton.routers.states # /api/states* + /api/state-templates* (States screens)
   - tai42_skeleton.routers.sub_mcp
@@ -83,6 +84,7 @@ routers_modules:
   - tai42_skeleton.routers.media # /api/media            (a file sent with a session's input)
   - tai42_skeleton.routers.sandbox # /api/sandbox          (the sandbox's identity and policy)
   - tai42_skeleton.routers.sandbox_profiles # /api/sandbox/profiles* (named profiles and their share acts)
+  - tai42_skeleton.routers.publications # /api/publications* + /api/publishing (Publishing screen, the publish dialog)
   - tai42_skeleton.routers.observability # /api/observability/*   (Dashboard screen)
   - tai42_skeleton.routers.runs # /api/runs*             (Runs tab's table + export)
   - tai42_skeleton.routers.marketplace # /api/marketplace/*     (Marketplace screen + install dialog)
@@ -122,7 +124,8 @@ extensions_modules:
   - reference_plugin.extensions
 
 # --- Tools ------------------------------------------------------------------
-# The reference plugin's demo tools, plus the ask builtin.
+# The reference plugin's demo tools, the ask builtin, the document reader the platform's own
+# conversions name, and the fixture tools the Media formats seed makes its presets over.
 #
 # The management capabilities (config/manifest/templates/hooks/notify) are served
 # by the routers loaded above and project onto the MCP tool surface from the
@@ -142,6 +145,10 @@ tools:
         - [schedule_task]
   - title: ask-user
     module: tai42_skeleton.tools.builtin.interactions
+  - title: document-link-to-text
+    module: tai42_skeleton.tools.builtin.document_link_to_text
+  - title: media-convert-fixtures
+    module: tai42_e2e_fixtures.media_convert
 
 # --- Agents and sandbox -----------------------------------------------------
 # Registers the agents plugin's one kind, `claude_code`. Its required base image, a digest

@@ -7,7 +7,11 @@ import {
   callerSessionsKey,
   membersKey,
   myLimitsKey,
+  myThingsKey,
   principalsKey,
+  publicationKey,
+  publicationsListKey,
+  publishingKey,
   storedFilesKey,
   variablesKey,
 } from './query-keys';
@@ -18,7 +22,11 @@ import {
   myLimitsQuery,
   ownSessionRowsQuery,
   principalsQuery,
+  publicationQuery,
+  publicationsQuery,
+  publishingQuery,
   readAgainAfterPrincipalCreated,
+  readAgainAfterPublicationWrite,
   sessionPickerQuery,
   storedFileIds,
   storedFilesQuery,
@@ -117,6 +125,40 @@ describe('principalsQuery', () => {
     expect(query.queryKey).toBe(principalsKey);
     await expect(query.queryFn({ signal })).resolves.toEqual([]);
     expect(listPrincipals).toHaveBeenCalledWith(signal);
+  });
+});
+
+describe('the publications’ reads', () => {
+  it('reads the list, one publication and the publishing facts under their shared keys', async () => {
+    const api = {
+      listPublications: vi.fn(() => Promise.resolve({ items: [] })),
+      getPublication: vi.fn(() => Promise.resolve({})),
+      getPublishing: vi.fn(() => Promise.resolve({})),
+    };
+    const client = api as unknown as ApiClient;
+    expect(publicationsQuery(client).queryKey).toBe(publicationsListKey);
+    expect(publicationQuery(client, 'notes').queryKey).toEqual(publicationKey('notes'));
+    expect(publishingQuery(client).queryKey).toBe(publishingKey);
+    await publicationsQuery(client).queryFn({ signal });
+    await publicationQuery(client, 'notes').queryFn({ signal });
+    await publishingQuery(client).queryFn({ signal });
+    expect(api.listPublications).toHaveBeenCalledWith(signal);
+    expect(api.getPublication).toHaveBeenCalledWith('notes', signal);
+    expect(api.getPublishing).toHaveBeenCalledWith(signal);
+  });
+
+  it("reads again the list, the publication, the caller's counts and own things after a write", async () => {
+    const queryClient = {
+      cancelQueries: vi.fn(() => Promise.resolve()),
+      invalidateQueries: vi.fn((_filters: { queryKey: readonly unknown[] }) => Promise.resolve()),
+    };
+    await readAgainAfterPublicationWrite(queryClient, 'notes');
+    expect(queryClient.invalidateQueries.mock.calls.map(([filters]) => filters.queryKey)).toEqual([
+      publicationsListKey,
+      publicationKey('notes'),
+      myLimitsKey,
+      myThingsKey,
+    ]);
   });
 });
 

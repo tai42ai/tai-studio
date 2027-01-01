@@ -159,11 +159,55 @@ describe('conversation routes transport', () => {
     const { client } = harness(() => jsonResponse({ data: { items: [texts], total: 1 } }));
     const out = await client.listConversationRoutes();
     expect(out.items[0]?.reply_texts?.error).toEqual({ en: 'Sorry.', de: 'Entschuldigung.' });
-    expect(out.items[0]?.reply_texts?.slow_down).toBeNull();
+    expect(out.items[0]?.reply_texts?.slow_down).toBeUndefined();
 
     const bare = { ...route, reply_texts: { error: 'Sorry.' } };
     const refusing = harness(() => jsonResponse({ data: { items: [bare], total: 1 } }));
     await expect(refusing.client.listConversationRoutes()).rejects.toBeInstanceOf(ApiSchemaError);
+  });
+
+  it('reads a route that words any reply by its code, plural forms among them', async () => {
+    const reply_texts = {
+      session_ended: { de: 'Die Sitzung ist beendet.' },
+      field_min_length: { en: { one: 'At least {min} character', other: 'At least {min}' } },
+    };
+    const { client } = harness(() =>
+      jsonResponse({ data: { items: [{ ...route, reply_texts }], total: 1 } }),
+    );
+    const out = await client.listConversationRoutes();
+    expect(out.items[0]?.reply_texts).toEqual(reply_texts);
+  });
+
+  it("reads the replies a door admits, the platform's and its channel's", async () => {
+    const data = {
+      platform: [
+        {
+          code: 'pairing_code',
+          description: 'The person is given a pairing code.',
+          default: 'Your pairing code is {pairing_code}.',
+          tokens: ['pairing_code', 'expires_at'],
+          required_tokens: ['pairing_code'],
+          plural_token: null,
+        },
+      ],
+      channel: [
+        {
+          code: 'attachments_limit',
+          description: 'More files are attached than one message takes.',
+          default: { one: 'Up to {max} file.', other: 'Up to {max} files.' },
+          tokens: ['max'],
+          required_tokens: [],
+          plural_token: 'max',
+        },
+      ],
+    };
+    const { client, captured } = harness(() => jsonResponse({ data }));
+    expect(await client.listConversationReplyCodes('channel:web')).toEqual(data);
+    expect(captured[0]?.method).toBe('GET');
+    expect(captured[0]?.url).toBe('/api/conversation-reply-codes?door=channel%3Aweb');
+
+    await client.listConversationReplyCodes(undefined);
+    expect(captured[1]?.url).toBe('/api/conversation-reply-codes');
   });
 
   it('defaults the overlap policy a stub omits, and parses a supplied one', async () => {

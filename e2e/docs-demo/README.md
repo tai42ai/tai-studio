@@ -68,4 +68,5 @@ fixture; the read path the dashboard renders from is production code. See
 - `seed/` — each screen's seed.
 - `marketplace-registry.py` — the minimal registry behind the Marketplace screen.
 - `templates/` — the files the Storage seed uploads.
+- `site/` — the files the Publishing seed publishes and its upload frame chooses.
 - `monitoring-plugin/` — the seeded, self-contained monitoring backend.

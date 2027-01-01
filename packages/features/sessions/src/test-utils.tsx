@@ -19,13 +19,19 @@ import {
   CapabilityProvider,
   type NavigationContextValue,
   NavigationProvider,
+  PageHeader,
+  type RouteSearch,
   ThemeProvider,
+  useWriteLine,
+  WriteFailure,
 } from '@tai42/studio-sdk';
 import { refusalReaders } from '@tai42/test-support';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, type RefObject, useRef } from 'react';
 import { type Mock, vi } from 'vitest';
+
+import { sessionsTab } from './sessions-tab';
 
 /** The session key `AuthProvider` seeds from, set so `CapabilityProvider` fetches. */
 const SESSION_KEY = 'tai-studio.apiKey';
@@ -36,6 +42,41 @@ export interface RenderOptions {
   readonly projection?: MeProjection;
   /** Fills the query cache before the first render, as another screen's earlier read would. */
   readonly seed?: (queryClient: QueryClient) => void;
+}
+
+export type SessionsSearch = Omit<RouteSearch<'agents'>, 'tab'>;
+
+/**
+ * The tab's pieces where the Agents page draws them: its header's line and actions, the line of a
+ * refused write and the content, or the page of the session the address names.
+ */
+export function SessionsTabHost({
+  search: members,
+  titleRef: given,
+}: {
+  readonly search: SessionsSearch;
+  readonly titleRef?: RefObject<HTMLHeadingElement | null>;
+}): ReactNode {
+  const { Description, Actions, Content, Page } = sessionsTab;
+  const search: RouteSearch<'agents'> = { tab: 'sessions', ...members };
+  const own = useRef<HTMLHeadingElement>(null);
+  const titleRef = given ?? own;
+  const { ends, line } = useWriteLine(search.session);
+  if (search.session !== undefined) {
+    return <Page search={search} ends={ends} titleRef={titleRef} refusalLine={line} />;
+  }
+  return (
+    <>
+      <PageHeader
+        title="Agents"
+        titleRef={titleRef}
+        description={<Description />}
+        actions={<Actions search={search} ends={ends} />}
+      />
+      {line === null ? null : <WriteFailure {...line} />}
+      <Content search={search} ends={ends} />
+    </>
+  );
 }
 
 export function renderWithProviders(
@@ -98,6 +139,33 @@ export function sessionsProjection(...methods: string[]): MeProjection {
     mintable: false,
   };
 }
+
+/** The reads a publish dialog makes, answered for a caller with no publication yet. */
+export const publishReads = {
+  getPublishing: () =>
+    Promise.resolve({
+      domain: 'example.com',
+      source: 'setting',
+      scheme: 'https',
+      platform_host: 'platform.example.com',
+      base_url: 'https://platform.example.com',
+      kinds: [],
+    }),
+  getMyLimits: () =>
+    Promise.resolve({
+      max_open_sessions: { limit: 5, used: 1 },
+      max_agents: { limit: 20, used: 1 },
+      max_publications: { limit: 20, used: 0 },
+      max_apps: { limit: 5, used: 0 },
+      max_publication_version_bytes: 268_435_456,
+      publish_not_live: false,
+      max_lifetime_seconds: 604_800,
+      network_reach: 'open',
+      environment_reach: 'custom',
+      share_with_everyone: true,
+    }),
+  listPublications: () => Promise.resolve({ items: [] }),
+} satisfies Partial<ApiClient>;
 
 /** One of the caller's sessions, as the listing and the open answer it. */
 export function makeSession(overrides: Partial<schemas.Session> = {}): schemas.Session {
