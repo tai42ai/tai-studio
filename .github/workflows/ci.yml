@@ -86,12 +86,15 @@ jobs:
           fi
           git fetch --no-tags --quiet origin "$BASE_SHA" 2>/dev/null || true
 
-          mapfile -t files < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          if [[ ${#files[@]} -eq 0 ]]; then
-            echo "empty diff -> nothing to test -> version-only"
-            echo "version_only=true" >> "$GITHUB_OUTPUT"
+          # Only a diff that was read and names files can show a version-only change; a
+          # failed or an empty one shows nothing -> run the full matrix. A rename is listed
+          # as both its names, so the file that went is seen.
+          if ! names="$(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")" || [[ -z "$names" ]]; then
+            echo "failed or empty diff -> run full matrix"
+            echo "version_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          mapfile -t files <<<"$names"
 
           version_only=true
           for f in "${files[@]}"; do
@@ -101,11 +104,16 @@ jobs:
                 ;;
               package.json | */package.json)
                 # Version-only iff the file's diff moves the "version" field and
-                # nothing else; any other changed line is real content.
-                if git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- "$f" \
-                    | grep -E '^[+-]' \
+                # nothing else; any other changed line is real content, and so is a
+                # diff that cannot be read or shows no line (a binary file), and a file
+                # that is new, gone or has another mode. The last grep reads to the end (no -q): an
+                # early exit would break the pipe and lose its answer.
+                if ! diff="$(git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- "$f")" \
+                    || ! grep -E '^[+-]' <<<"$diff" >/dev/null \
+                    || grep -E '^(old|new file|deleted file) mode ' <<<"$diff" >/dev/null \
+                    || grep -E '^[+-]' <<<"$diff" \
                     | grep -Ev '^(\+\+\+|---) ' \
-                    | grep -Evq '^[+-][[:space:]]*"version":[[:space:]]*"[^"]+",?[[:space:]]*$'; then
+                    | grep -Ev '^[+-][[:space:]]*"version":[[:space:]]*"[^"]+",?[[:space:]]*$' >/dev/null; then
                   echo "non-version change in $f -> full matrix"
                   version_only=false
                 fi
