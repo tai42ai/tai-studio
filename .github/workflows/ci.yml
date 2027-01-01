@@ -17,13 +17,18 @@ permissions:
 # Superseded PR runs are cancelled; a run on main never is, so every main commit
 # reaches its own conclusion and the release lane can gate on it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # An identical tree already proven green by a pull-request run is not re-tested; the run still concludes success for the release gate.
   reuse:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       contents: read
@@ -47,6 +52,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -120,6 +126,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -184,6 +191,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' && (inputs.e2e_target || vars.TAI_E2E_TARGET) == '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -224,6 +232,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -283,6 +292,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -361,6 +371,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -387,6 +398,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -442,6 +454,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
+        shell: bash
         working-directory: tai-studio
     env:
       # Point the suite at a running stack — a bare origin, or the name of a file in
@@ -534,6 +547,7 @@ jobs:
     # A manual run exercises this repo's own suites and dispatches nothing.
     if: needs.reuse.outputs.should_skip != 'true' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       statuses: write # post the vacuous fleet-e2e status for a version-only change
     env:
