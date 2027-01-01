@@ -58,11 +58,10 @@ Two further checks gate a pull request:
   [Conventional Commit](https://www.conventionalcommits.org). The type is what
   picks the next version, so a PR that changes a package's code says which bump
   it wants in its subject; nothing else is added to the branch.
-- **`e2e`** — `pnpm -r build`, then
-  `pnpm --filter @tai42/e2e exec playwright install --with-deps` and `pnpm e2e`.
-  Playwright drives the built Studio against a real `tai42-skeleton` backend, so
-  it also needs `uv` and the `tai42` monorepo checkout beside this repo that
-  `e2e/boot/boot.sh` resolves.
+- **`e2e`** — `pnpm --filter @tai42/e2e exec playwright install --with-deps chromium`,
+  then `pnpm e2e`, whose boot recipe (`e2e/boot/boot.sh`) builds the Studio.
+  Playwright drives that build against a real `tai42-skeleton` backend, so it also
+  needs Docker, `uv` and the `tai42` monorepo checkout beside this repo.
 
 The dev server proxies `/api` to a running skeleton — point it with
 `VITE_API_PROXY_TARGET` (default `http://localhost:8765`), or copy

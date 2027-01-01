@@ -528,16 +528,11 @@ jobs:
         run: uv sync --locked --package tai42-skeleton --extra dev
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
-      # Build the workspace so the boot recipe's SPA + reference-plugin builds
-      # resolve every cross-package @tai42/* import from built declarations. A
-      # TAI_E2E_TARGET run boots no stack and drives the target over HTTP — the specs
-      # that read a built dist are `no-stack`, left out on a target — so nothing here
-      # is built then.
-      - name: Build workspace
-        if: env.TAI_E2E_TARGET == ''
-        run: pnpm -r build
-      - name: Install Playwright browsers
-        run: pnpm --filter @tai42/e2e exec playwright install --with-deps
+      # The suite's only Playwright project is chromium (e2e/playwright.config.ts).
+      - name: Install Playwright Chromium
+        run: pnpm --filter @tai42/e2e exec playwright install --with-deps chromium
+      # The boot recipe builds the SPA, every workspace package it depends on and the
+      # reference plugin from this checkout, so no step before it builds them.
       - name: Playwright e2e
         run: pnpm e2e
       - name: Upload the JUnit report
