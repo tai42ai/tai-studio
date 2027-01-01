@@ -6,11 +6,10 @@
  * `beforeunload` prompt. It attaches the listeners only while armed, mirroring the
  * registry's armed state into React.
  */
-import type { RefObject } from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import type { NavigationGuardRegistry } from './guard-registry';
-import type { CommittedEntry } from './guarded-navigation';
+import type { CommittedHistory } from './guarded-navigation';
 
 /**
  * Whether the browser moved to or from a fragment of the page at `href`, which leaves nothing.
@@ -25,24 +24,21 @@ function movedWithinPage(href: string): boolean {
 
 export function useBackForwardGuard(
   registry: NavigationGuardRegistry,
-  committedRef: RefObject<CommittedEntry | null>,
+  committed: CommittedHistory,
 ): void {
   // Mirror the registry's armed state into React so the browser listeners attach only
   // while at least one guard is armed.
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    setArmed(registry.hasArmedGuards());
-    return registry.subscribe(() => {
-      setArmed(registry.hasArmedGuards());
-    });
-  }, [registry]);
+  const armed = useSyncExternalStore(
+    useCallback((onChange) => registry.subscribe(onChange), [registry]),
+    () => registry.hasArmedGuards(),
+  );
 
   useEffect(() => {
     if (!armed) return;
 
     // The protected entry (URL + state); a back/forward landing elsewhere is first
     // canceled back to here while the guard is consulted.
-    committedRef.current = { href: window.location.href, state: window.history.state };
+    committed.holdCurrent();
     // Set while replaying a guard-approved back/forward, so its `popstate` passes
     // through instead of being re-intercepted.
     let bypass = false;
@@ -53,24 +49,24 @@ export function useBackForwardGuard(
     const onPopState = () => {
       if (bypass) {
         bypass = false;
-        committedRef.current = { href: window.location.href, state: window.history.state };
+        committed.holdCurrent();
         return;
       }
       if (!registry.hasArmedGuards()) {
-        committedRef.current = { href: window.location.href, state: window.history.state };
+        committed.holdCurrent();
         return;
       }
-      const committed = committedRef.current;
-      if (committed === null) return;
-      if (movedWithinPage(committed.href)) {
-        committedRef.current = { href: window.location.href, state: window.history.state };
+      const { entry } = committed;
+      if (entry === null) return;
+      if (movedWithinPage(entry.href)) {
+        committed.holdCurrent();
         return;
       }
       // Cancel the browser's move by pushing the committed entry on top of wherever it
       // landed. popstate exposes no direction/distance and the router owns
       // `history.state`, so restore can only push, not delete. A vetoed forward thus
       // strands a stub entry — an accepted limit the next pushState truncates.
-      window.history.pushState(committed.state, '', committed.href);
+      window.history.pushState(entry.state, '', entry.href);
       if (pending) return;
       pending = true;
       void registry.run().then((allowed) => {
@@ -85,8 +81,8 @@ export function useBackForwardGuard(
 
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      // Browsers below the floor (Chrome 108) gate the prompt on a set `returnValue`,
-      // not `preventDefault` alone; the string is ignored. Typed deprecated, still required.
+      // Older browsers of the range gate the prompt on a set `returnValue`, not on
+      // `preventDefault` alone; the string is ignored.
       // eslint-disable-next-line @typescript-eslint/no-deprecated -- required beforeunload trigger for the supported browser range.
       event.returnValue = '';
     };
@@ -96,9 +92,9 @@ export function useBackForwardGuard(
     window.addEventListener('popstate', onPopState, { capture: true });
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
-      committedRef.current = null;
+      committed.release();
       window.removeEventListener('popstate', onPopState, { capture: true });
       window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [armed, registry, committedRef]);
+  }, [armed, registry, committed]);
 }

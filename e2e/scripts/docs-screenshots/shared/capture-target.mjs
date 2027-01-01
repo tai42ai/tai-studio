@@ -1,4 +1,5 @@
 /** The running Studio the capture drives, the keys it signs in with, and the bounds of a shot. */
+/** @import { Page } from '@playwright/test' */
 
 /** The origin of the running Studio. */
 export const STUDIO_URL = process.env.STUDIO_URL ?? 'http://127.0.0.1:8765';
@@ -15,6 +16,8 @@ export const CANVAS_MAX_DIMENSION = 4096;
 /**
  * Fit the viewport to the page's whole content: measured under a viewport too tall for anything
  * to scroll, since a page may take its height from the viewport's.
+ *
+ * @param {Page} page
  */
 export async function fitPage(page) {
   await page.setViewportSize({ width: VIEWPORT.width, height: CANVAS_MAX_DIMENSION });
@@ -36,7 +39,12 @@ export const DEMO_KEY = process.env.STUDIO_API_KEY ?? 'sk-docs-demo-full-privile
  * doors. It is minted at runtime, so there is no static fallback. */
 export const OWNED_KEY = process.env.STUDIO_OWNED_KEY;
 
-/** Delete the record at the `door` path through the real door. */
+/**
+ * Delete the record at the `door` path through the real door.
+ *
+ * @param {Page} page
+ * @param {string} door
+ */
 export async function deleteRecord(page, door) {
   const deleted = await page.request.delete(`${STUDIO_URL}${door}`, {
     headers: { 'x-api-key': DEMO_KEY },

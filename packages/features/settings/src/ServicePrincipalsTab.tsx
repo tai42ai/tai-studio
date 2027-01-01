@@ -16,6 +16,8 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   formatInstant,
+  heldDialog,
+  LoadingTableFrame,
   membersQuery,
   type OwedEnd,
   PrincipalActionMenu,
@@ -24,7 +26,7 @@ import {
   readAgainAfterPrincipalCreated,
   RoleBadge,
   rolesQuery,
-  Skeleton,
+  TableFrame,
   TD,
   TeamThingsDialog,
   teamThingsQuery,
@@ -38,7 +40,6 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { headingStyle } from './card-styles';
-import { TableFrame } from './TableFrame';
 
 const cardHeaderStyle: CSSProperties = {
   display: 'flex',
@@ -93,7 +94,7 @@ function PrincipalRow({
 }): ReactNode {
   const api = useApi();
   const dialogs = useOpenDialog<{ readonly kind: 'team-things' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const [rolesNeeded, setRolesNeeded] = useState(false);
   const roles = useQuery({ ...rolesQuery(api), enabled: rolesNeeded });
   const name = principal.display_name;
@@ -140,14 +141,12 @@ function PrincipalRow({
             lineEnds={lineEnds}
           />
         </div>
-        {dialog !== null ? (
+        {held !== null ? (
           <PrincipalTeamThings
-            key={dialogs.key}
+            key={held.key}
             principal={principal}
-            onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-            onClose={() => {
-              dialogs.close(dialog);
-            }}
+            onFailed={held.onFailed}
+            onClose={held.onClose}
           />
         ) : null}
       </TD>
@@ -195,7 +194,7 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
   const queryClient = useQueryClient();
   const listing = useQuery(principalsQuery(api));
   const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: principalsKey });
   const onLanded = async (text: string | null): Promise<void> => {
@@ -209,13 +208,7 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
     body = listing.isError ? (
       <ErrorState message={errorMessage(listing.error)} onRetry={() => void listing.refetch()} />
     ) : (
-      <TableFrame label="Service principals" columns={COLUMNS}>
-        <TR>
-          <TD colSpan={COLUMNS.length}>
-            <Skeleton height={120} />
-          </TD>
-        </TR>
-      </TableFrame>
+      <LoadingTableFrame label="Service principals" columns={COLUMNS} />
     );
   } else {
     const rows = listing.data
@@ -264,21 +257,19 @@ export function ServicePrincipalsTab({ lineEnds, onOwed }: ServicePrincipalsTabP
       <FailedRefreshBoundary noun="service principals" reads={[listing]}>
         {body}
       </FailedRefreshBoundary>
-      {dialog !== null ? (
+      {held !== null ? (
         <CreateServicePrincipal
-          key={dialogs.key}
+          key={held.key}
           onCreated={(principal) => {
-            dialogs.close(dialog);
+            held.onClose();
             void readAgainAfterPrincipalCreated(queryClient, principal);
           }}
           onOwed={(text) => {
-            dialogs.close(dialog);
+            held.onClose();
             onOwed(text, readAgainAfterPrincipalCreated(queryClient, { kind: 'service' }));
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

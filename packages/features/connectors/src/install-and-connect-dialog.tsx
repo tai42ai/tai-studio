@@ -235,6 +235,23 @@ function ShareStep({
   );
 }
 
+/** How the Connect step ends, told whatever became of the dialog. */
+interface ConnectStepEnds {
+  /** The connection is made: told at the flow's answer, before the share. */
+  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
+  /**
+   * The flow's answer and the connector it was made on, once the connection is made and,
+   * where "Everyone" was chosen, shared.
+   */
+  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
+  /** The share's refusal; the dialog shows it itself while it is open. */
+  readonly onShareFailed: (failure: ConnectionActFailure) => void;
+  /** The connect's refusal; the dialog shows it itself while it is open. */
+  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
+  /** A sign-in that ended without a connection; the dialog shows it itself while it is open. */
+  readonly onNotConnected: (notice: OAuthNotice) => void;
+}
+
 function ConnectStep({
   connector,
   who,
@@ -246,17 +263,12 @@ function ConnectStep({
   onConnectFailed,
   onNotConnected,
   onCancel,
-}: {
+}: ConnectStepEnds & {
   readonly connector: ListedConnector;
   readonly who: Who;
   /** The words of the connector. */
   readonly words: ConnectionWords;
   readonly connections: readonly ConnectionView[];
-  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
-  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
-  readonly onShareFailed: (failure: ConnectionActFailure) => void;
-  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
-  readonly onNotConnected: (notice: OAuthNotice) => void;
   readonly onCancel: () => void;
 }): ReactNode {
   const finishing = useFinishFlow(onFinished, onShareFailed);
@@ -317,7 +329,7 @@ export function InstallAndConnectDialog({
   onInstallReloadShort,
   onCredentialsFailed,
   onClose,
-}: {
+}: ConnectStepEnds & {
   readonly listing: MarketplaceSearchRow;
   /** Each connector id's words. */
   readonly wordsOf: (connectorId: string) => ConnectionWords;
@@ -325,19 +337,6 @@ export function InstallAndConnectDialog({
   readonly connections: readonly ConnectionView[];
   /** Every connection shared with the deployment. */
   readonly shared: readonly ConnectionView[];
-  /** The Connect step's connection is made: told at the flow's answer, before the share. */
-  readonly onConnected: (answer: FlowAnswer, connectorId: string) => void;
-  /**
-   * The flow's answer and the connector it was made on, once the connection is made and,
-   * where "Everyone" was chosen, shared.
-   */
-  readonly onFinished: (answer: FlowAnswer, connectorId: string) => void;
-  /** The share's refusal; this dialog shows it itself while it is open. */
-  readonly onShareFailed: (failure: ConnectionActFailure) => void;
-  /** The connect's refusal; this dialog shows it itself while it is open. */
-  readonly onConnectFailed: (refusal: ConnectRefusal) => void;
-  /** A sign-in that ended without a connection; this dialog shows it itself while it is open. */
-  readonly onNotConnected: (notice: OAuthNotice) => void;
   /** The install went through, whatever became of this dialog. */
   readonly onInstallDone: () => void;
   /** The install's refusal; this dialog shows it itself while it is open. */

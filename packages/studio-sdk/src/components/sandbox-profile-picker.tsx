@@ -9,8 +9,8 @@
 import type { ApiClient, SandboxProfile } from '@tai42/api-client';
 import type { ReactNode } from 'react';
 
-import { errorMessage, isForbiddenError } from '../errors';
-import { useRegisterRefreshableRead } from './failed-refresh-notice';
+import { errorMessage } from '../errors';
+import { useForbiddenRead } from '../hooks/useForbiddenRead';
 import { Field } from './field';
 import type { ListReadFlags } from './named-list-picker';
 import { OutsideAccessNote } from './outside-access-note';
@@ -92,12 +92,7 @@ export function SandboxProfilePicker({
   error,
   disabled = false,
 }: SandboxProfilePickerProps): ReactNode {
-  const refused = query.isError && isForbiddenError(query.error);
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !refused,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = useForbiddenRead(query);
   const listed = query.data?.items ?? [];
   const unlisted = value !== null && !listed.some(({ name }) => name === value) ? [value] : [];
   return (

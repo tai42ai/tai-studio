@@ -1,40 +1,21 @@
 /**
  * The create-preset submit orchestration: the create write and the dry-run validate,
- * the "clear the verdict on any edit" reset, the shared body build (with the loud kwargs
- * parse), and the versioning-off derivation. Both writes hit the same versioning store,
- * so once either reveals it off the other is certain to refuse too.
+ * the shared body build (with the loud kwargs parse), and the versioning-off derivation.
+ * Both writes hit the same versioning store, so once either reveals it off the other is
+ * certain to refuse too.
  */
-import type {
-  CreatePresetBody,
-  PresetExtensionElement,
-  StateBinding,
-  TemplatedText,
-} from '@tai42/api-client';
-import {
-  isFeatureDisabled,
-  type SchemaEditorDraft,
-  useApi,
-  type WriteLineEnds,
-} from '@tai42/studio-sdk';
-import { useMutation } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import type { CreatePresetBody } from '@tai42/api-client';
+import { isFeatureDisabled, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 
 import { parseJsonObject } from './parse';
 import { buildCreatePresetBody } from './preset-body';
 import { useCreatePreset } from './useCreatePreset';
+import { useDryRun, type VersionFields } from './useDryRun';
 
 /** The editable create-form values the submit/validate bodies are built from. */
-export interface CreateDraft {
+export interface CreateDraft extends VersionFields {
   readonly name: string;
-  readonly description: string;
   readonly base: string | null;
-  readonly combos: PresetExtensionElement[][];
-  readonly kwargsText: string;
-  readonly inputSchema: SchemaEditorDraft;
-  readonly inputMap: TemplatedText | null;
-  readonly outputSchema: SchemaEditorDraft;
-  readonly outputMap: TemplatedText | null;
-  readonly stateBinding: StateBinding | null;
   readonly extensionsValid: boolean;
   /** Whether the fixed-kwargs editor's rows are all valid; a half-edited row blocks submit. */
   readonly kwargsRowsValid: boolean;
@@ -111,33 +92,15 @@ export function usePresetMutations({
 
   const create = useCreatePreset({ tags, onClose, onCreated, onFailed });
 
-  // The dry-run validate door: the SAME pre-store verdict create would run, without a
-  // write. Its result is cleared on any further edit (a stale verdict lies).
-  const validate = useMutation({
-    mutationFn: (body: CreatePresetBody) => api.validatePreset(body),
+  // Tags are no part of the dry run: they do not ride the create/validate body (they land in
+  // the overlay post-create), so editing them must not clear a verdict.
+  const validate = useDryRun((body: CreatePresetBody) => api.validatePreset(body), draft, {
+    name: draft.name,
+    base: draft.base,
   });
-  const resetValidate = validate.reset;
 
   const parsed = parseJsonObject(draft.kwargsText);
   const { nameMissing, baseMissing, descriptionMissing, canValidate } = draftGates(draft, parsed);
-
-  // Tags are NOT in the signature: they do not ride the create/validate body (they
-  // land in the overlay post-create), so editing them must not clear a verdict.
-  const draftSignature = JSON.stringify({
-    name: draft.name,
-    description: draft.description,
-    base: draft.base,
-    combos: draft.combos,
-    kwargsText: draft.kwargsText,
-    inputSchema: draft.inputSchema.schema,
-    inputMap: draft.inputMap,
-    outputSchema: draft.outputSchema.schema,
-    outputMap: draft.outputMap,
-    stateBinding: draft.stateBinding,
-  });
-  useEffect(() => {
-    resetValidate();
-  }, [draftSignature, resetValidate]);
 
   const submit = (): void => {
     // A submit starts with no verdict of an earlier save.

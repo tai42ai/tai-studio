@@ -11,6 +11,7 @@ import {
   Card,
   DateRangePicker,
   Field,
+  mergeSearch,
   Select,
   TextInput,
   useAppNavigate,
@@ -25,7 +26,7 @@ import {
   OUTCOME_ANY,
   RUN_OUTCOMES,
 } from './filterDraft';
-import { mergeSearch, type ObservabilitySearch, rangeToPatch, searchToRange } from './filters';
+import { type ObservabilitySearch, rangeToPatch, searchToRange } from './filters';
 import { PresetFilterField } from './PresetFilterField';
 
 const OUTCOME_OPTIONS = [{ value: OUTCOME_ANY, label: 'Any outcome' }, ...RUN_OUTCOMES];

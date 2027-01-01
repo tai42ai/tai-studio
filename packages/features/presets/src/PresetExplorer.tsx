@@ -26,12 +26,11 @@ import {
   type RouteSearch,
   toFolders,
   useAppNavigate,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
   useToolEditAccess,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import {
   type OverlayDetail,
@@ -46,7 +45,7 @@ import {
 const PRESETS_VIEW_SURFACE = 'presets';
 
 /** The search box's accessible name; the commit listener keys the search input on it. */
-export const PRESETS_SEARCH_LABEL = 'Filter presets';
+const PRESETS_SEARCH_LABEL = 'Filter presets';
 
 /** The untagged pseudo-tag's chip label. */
 const UNTAGGED_LABEL = 'Untagged';
@@ -109,21 +108,11 @@ export function PresetExplorer({
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
 
   const selected = search.preset;
-  const committedQuery = search.q ?? '';
   const selectedTags = useMemo(() => search.tags ?? [], [search.tags]);
-  const [query, setQuery] = useSearchDraft(committedQuery);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'presets'> => ({ ...search, q }),
-    [search],
-  );
-  useSearchCommit({
+  const { query, setQuery, containerRef } = useSearchFilter({
     token: 'presets',
-    containerRef,
+    search,
     searchLabel: PRESETS_SEARCH_LABEL,
-    committedValue: committedQuery,
-    draft: query,
-    buildSearch,
     containerMissingError: 'Presets explorer container ref did not attach.',
   });
   // The live draft rides along on every open, so a click during an uncommitted edit

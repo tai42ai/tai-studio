@@ -8,23 +8,23 @@ import { useFocusAfterRemove } from './useFocusAfterRemove';
 
 function List({ initial }: { readonly initial: readonly number[] }) {
   const [rows, setRows] = useState(initial);
-  const focus = useFocusAfterRemove(rows);
+  const { addRef, removeRef, removed } = useFocusAfterRemove(rows);
   return (
     <>
       {rows.map((id, position) => (
         <button
           key={id}
-          ref={focus.removeRef(id)}
+          ref={removeRef(id)}
           type="button"
           onClick={() => {
-            focus.removed(position);
+            removed(position);
             setRows(rows.filter((other) => other !== id));
           }}
         >
           Remove {id}
         </button>
       ))}
-      <button ref={focus.addRef} type="button">
+      <button ref={addRef} type="button">
         Add
       </button>
     </>

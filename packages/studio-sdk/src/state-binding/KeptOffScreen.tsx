@@ -4,7 +4,7 @@
  * the screen it stands as last shown, so nothing it is given meanwhile reaches a field, and it
  * is not made before it is first shown, so a field opens over what is known by then.
  */
-import { type CSSProperties, type ReactNode, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useState } from 'react';
 
 /** The part's own children lay out as its parent's. */
 const shownStyle: CSSProperties = { display: 'contents' };
@@ -16,11 +16,11 @@ export function KeptOffScreen({
   readonly shown: boolean;
   readonly children: ReactNode;
 }): ReactNode {
-  const lastShown = useRef<ReactNode>(null);
-  if (shown) lastShown.current = children;
+  const [lastShown, setLastShown] = useState<ReactNode>(shown ? children : null);
+  if (shown && !Object.is(lastShown, children)) setLastShown(children);
   return (
     <div hidden={!shown} style={shown ? shownStyle : undefined}>
-      {lastShown.current}
+      {lastShown}
     </div>
   );
 }

@@ -4,7 +4,12 @@
  * one host rather than five inline conditional mounts.
  */
 import type { PresetDetail } from '@tai42/api-client';
-import type { OwedEnd, useOpenDialog, WriteLineEnds } from '@tai42/studio-sdk';
+import {
+  heldDialog,
+  type OwedEnd,
+  type useOpenDialog,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { DeletePresetDialog } from './DeletePresetDialog';
@@ -40,13 +45,10 @@ export function OpenPresetDialog({
   readonly onRenamed: (newName: string) => void;
   readonly onDeleted: () => void;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
+  const held = heldDialog(dialogs, lineEnds.failed);
+  if (held === null) return null;
+  const { dialog, key, onFailed, onClose: close } = held;
   const { name } = preset;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'rename':
       return (

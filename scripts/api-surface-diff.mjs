@@ -111,19 +111,52 @@ import {
   collapse,
   literalAlternatives,
   MEMBER_SEPARATOR,
+  modifiersOf,
   nodeText,
   normalize,
   unparenthesized,
 } from './api-canonical-text.mjs';
 
-// The multiset of canonicalized, non-empty lines of a declaration's raw (multi-line)
-// api-extractor text, as a map from each canonical line to the collapsed source lines
-// that render it. api-extractor renders one member per line, so the lines ARE the
-// members; keeping every source line keeps two members that happen to render to the
-// same line distinct (removing one drops the count). Lines are keyed canonically, so a
-// pure reshape (members reordered, a union's alternatives reordered, a type reference
-// requalified) yields the same multiset while any real member change alters it. The
-// source lines are kept for the additive comparison, which parses them.
+/** @import { Block, ClassShape, Entry, EnumShape, FunctionShape, InterfaceShape, Member, TypeShape, VariableShape } from './api-report-parse.mjs' */
+
+/**
+ * One breaking change: `text` says what happened, and `identity` is what it happened to,
+ * equal for two findings about the same report, symbol and member whichever way that
+ * member broke. A finding that names no member (the symbol as a whole, an overload, a
+ * union alternative, a declaration's text) is about the symbol.
+ *
+ * @typedef {{ identity: string, text: string }} Finding
+ */
+
+/**
+ * @typedef {ts.FunctionTypeNode | ts.ConstructorTypeNode | ts.MethodSignature
+ *   | ts.CallSignatureDeclaration | ts.ConstructSignatureDeclaration | ts.FunctionDeclaration
+ *   | ts.MethodDeclaration | ts.ConstructorDeclaration | ts.GetAccessorDeclaration
+ *   | ts.SetAccessorDeclaration} SignatureNode
+ */
+
+/** @typedef {(symbol: string, detail: string, member?: string) => void} AddFinding */
+
+/**
+ * The shape a fragment is parsed as: an interface/object-type member (`name: T;`,
+ * `name(a: A): T;`, `[k: string]: T;`), a class member (`static x: T;`,
+ * `constructor(a: A);`), or a top-level statement (`export declare function f(): T;`).
+ *
+ * @typedef {'member' | 'class-member' | 'statement'} FragmentShape
+ */
+
+/**
+ * The multiset of canonicalized, non-empty lines of a declaration's raw (multi-line)
+ * api-extractor text, as a map from each canonical line to the collapsed source lines
+ * that render it. api-extractor renders one member per line, so the lines ARE the
+ * members; keeping every source line keeps two members that happen to render to the
+ * same line distinct (removing one drops the count). Lines are keyed canonically, so a
+ * pure reshape (members reordered, a union's alternatives reordered, a type reference
+ * requalified) yields the same multiset while any real member change alters it. The
+ * source lines are kept for the additive comparison, which parses them.
+ *
+ * @param {string} text
+ */
 function lineMultiset(text) {
   const map = new Map();
   for (const raw of text.split('\n')) {
@@ -136,13 +169,16 @@ function lineMultiset(text) {
   return map;
 }
 
-// Parse one declaration fragment as the shape it is: an interface/object-type member
-// (`name: T;`, `name(a: A): T;`, `[k: string]: T;`), a class member (`static x: T;`,
-// `constructor(a: A);`), or a top-level statement (`export declare function f(): T;`).
-// The shape is chosen by the caller, never guessed by trying: a member line such as
-// `a: number;` also parses as a labeled statement. Returns { node, sf }, or null when
-// the text is not exactly one syntactically clean fragment of that shape — a partial
-// line of a multi-line declaration (`c: {`, `}): void;`), or text TypeScript rejects.
+/**
+ * Parse one declaration fragment as the shape it is (FragmentShape). The shape is chosen by the caller, never guessed by trying: a member line such as
+ * `a: number;` also parses as a labeled statement. Returns { node, sf }, or null when
+ * the text is not exactly one syntactically clean fragment of that shape — a partial
+ * line of a multi-line declaration (`c: {`, `}): void;`), or text TypeScript rejects.
+ *
+ * @param {string} text
+ * @param {FragmentShape} shape
+ * @returns {{ node: ts.Node, sf: ts.SourceFile } | null}
+ */
 function parseFragment(text, shape) {
   const source =
     shape === 'member'
@@ -155,14 +191,15 @@ function parseFragment(text, shape) {
     fileName: '_.ts',
     compilerOptions: { noResolve: true, target: ts.ScriptTarget.Latest },
   });
-  if (diagnostics.length) return null;
+  if (diagnostics?.length) return null;
   const sf = ts.createSourceFile('_.ts', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  if (sf.statements.length !== 1) return null;
-  const statement = sf.statements[0];
+  const [statement, ...otherStatements] = sf.statements;
+  if (!statement || otherStatements.length) return null;
   if (shape === 'statement') return { node: statement, sf };
   if (!ts.isInterfaceDeclaration(statement) && !ts.isClassDeclaration(statement)) return null;
-  if (statement.members.length !== 1) return null;
-  return { node: statement.members[0], sf };
+  const [member, ...otherMembers] = statement.members;
+  if (!member || otherMembers.length) return null;
+  return { node: member, sf };
 }
 
 // A line of a variable/type/function slot opens a statement when it starts with a
@@ -172,9 +209,12 @@ function parseFragment(text, shape) {
 const STATEMENT_LINE =
   /^(?:export|declare|function|type|const|let|var|class|interface|enum|namespace|abstract)\s+[\w$]/;
 
+/** @param {string} line */
 const lineShape = (line) => (STATEMENT_LINE.test(line) ? 'statement' : 'member');
 
+/** @param {ts.Node} node */
 function childNodes(node) {
+  /** @type {ts.Node[]} */
   const children = [];
   node.forEachChild((child) => {
     children.push(child);
@@ -182,13 +222,22 @@ function childNodes(node) {
   return children;
 }
 
-// The node's OWN tokens — every token of its text outside its child nodes, comments
-// and a trailing member separator skipped — with a marker in each child's place:
-// `keyof \0`, `\0 [ ]`, `\0 < \0 >`, `\0 \0 : \0` (a `readonly` property). Two nodes
-// of one kind with the same own tokens differ only inside their children.
+/**
+ * The node's OWN tokens — every token of its text outside its child nodes, comments
+ * and a trailing member separator skipped — with a marker in each child's place:
+ * `keyof \0`, `\0 [ ]`, `\0 < \0 >`, `\0 \0 : \0` (a `readonly` property). Two nodes
+ * of one kind with the same own tokens differ only inside their children.
+ *
+ * @param {ts.Node} node
+ * @param {ts.SourceFile} sf
+ */
 function ownTokens(node, sf) {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true);
   const tokens = [];
+  /**
+   * @param {number} start
+   * @param {number} end
+   */
   const scan = (start, end) => {
     scanner.setText(sf.text, start, end - start);
     while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) tokens.push(scanner.getTokenText());
@@ -204,6 +253,10 @@ function ownTokens(node, sf) {
   return tokens.join(' ');
 }
 
+/**
+ * @param {ts.Node} node
+ * @returns {node is SignatureNode}
+ */
 const isSignatureNode = (node) =>
   ts.isFunctionTypeNode(node) ||
   ts.isConstructorTypeNode(node) ||
@@ -216,18 +269,41 @@ const isSignatureNode = (node) =>
   ts.isGetAccessorDeclaration(node) ||
   ts.isSetAccessorDeclaration(node);
 
+/**
+ * @param {ts.Node | undefined} a
+ * @param {ts.SourceFile} sa
+ * @param {ts.Node | undefined} b
+ * @param {ts.SourceFile} sb
+ */
 const sameText = (a, sa, b, sb) => (a ? nodeText(a, sa) : '') === (b ? nodeText(b, sb) : '');
 
+/**
+ * @param {readonly ts.Node[] | undefined} a
+ * @param {ts.SourceFile} sa
+ * @param {readonly ts.Node[] | undefined} b
+ * @param {ts.SourceFile} sb
+ */
 const sameList = (a, sa, b, sb) =>
   (a ?? []).map((n) => nodeText(n, sa)).join(',') ===
   (b ?? []).map((n) => nodeText(n, sb)).join(',');
 
+/**
+ * @param {ts.TypeElement} member
+ * @param {ts.SourceFile} sf
+ */
 const memberName = (member, sf) =>
   member.name ? nodeText(member.name, sf) : ts.SyntaxKind[member.kind];
 
-// Every old member of an object type survives in the new one under its name, grown
-// only additively; every new member left over is a NAMED `?`-optional member. An added
-// required member, index signature or call signature is not additive.
+/**
+ * Every old member of an object type survives in the new one under its name, grown
+ * only additively; every new member left over is a NAMED `?`-optional member. An added
+ * required member, index signature or call signature is not additive.
+ *
+ * @param {readonly ts.TypeElement[]} oldMembers
+ * @param {ts.SourceFile} sa
+ * @param {readonly ts.TypeElement[]} newMembers
+ * @param {ts.SourceFile} sb
+ */
 function additiveMembers(oldMembers, sa, newMembers, sb) {
   const pool = [...newMembers];
   for (const oldMember of oldMembers) {
@@ -242,9 +318,16 @@ function additiveMembers(oldMembers, sa, newMembers, sb) {
   return pool.every((member) => Boolean(member.questionToken) && Boolean(member.name));
 }
 
-// The same alternatives in any order, each old one surviving additively in a distinct
-// new one. A union gains no alternative here: only an all-literal union may grow
-// (literalAlternatives).
+/**
+ * The same alternatives in any order, each old one surviving additively in a distinct
+ * new one. A union gains no alternative here: only an all-literal union may grow
+ * (literalAlternatives).
+ *
+ * @param {readonly ts.TypeNode[]} oldTypes
+ * @param {ts.SourceFile} sa
+ * @param {readonly ts.TypeNode[]} newTypes
+ * @param {ts.SourceFile} sb
+ */
 function additiveAlternatives(oldTypes, sa, newTypes, sb) {
   if (oldTypes.length !== newTypes.length) return false;
   const pool = [...newTypes];
@@ -257,23 +340,41 @@ function additiveAlternatives(oldTypes, sa, newTypes, sb) {
   return true;
 }
 
-// additiveNode over two possibly-absent nodes: both absent, or both present and grown
-// only additively.
+/**
+ * additiveNode over two possibly-absent nodes: both absent, or both present and grown
+ * only additively.
+ *
+ * @param {ts.Node | undefined} a
+ * @param {ts.SourceFile} sa
+ * @param {ts.Node | undefined} b
+ * @param {ts.SourceFile} sb
+ * @returns {boolean}
+ */
 const additiveOptionalNode = (a, sa, b, sb) => (a && b ? additiveNode(a, sa, b, sb) : !a && !b);
 
-// A signature grown only additively: its modifiers, name, type parameters and own `?`
-// identical; every old param kept in place with the same modifiers, name, `?` and `...`
-// and a type grown only additively; every appended param `?`-optional and not a rest
-// param; its return type grown only additively. An optional param inserted before an
-// existing one shifts every later positional argument, so it is not additive.
+/** @param {SignatureNode} node */
+const isOptional = (node) => 'questionToken' in node && Boolean(node.questionToken);
+
+/**
+ * A signature grown only additively: its modifiers, name, type parameters and own `?`
+ * identical; every old param kept in place with the same modifiers, name, `?` and `...`
+ * and a type grown only additively; every appended param `?`-optional and not a rest
+ * param; its return type grown only additively. An optional param inserted before an
+ * existing one shifts every later positional argument, so it is not additive.
+ *
+ * @param {SignatureNode} a
+ * @param {ts.SourceFile} sa
+ * @param {SignatureNode} b
+ * @param {ts.SourceFile} sb
+ */
 function additiveSignature(a, sa, b, sb) {
-  if (!sameList(a.modifiers, sa, b.modifiers, sb)) return false;
+  if (!sameList(modifiersOf(a), sa, modifiersOf(b), sb)) return false;
   if (!sameText(a.name, sa, b.name, sb)) return false;
   if (!sameList(a.typeParameters, sa, b.typeParameters, sb)) return false;
-  if (Boolean(a.questionToken) !== Boolean(b.questionToken)) return false;
-  if (b.parameters.length < a.parameters.length) return false;
+  if (isOptional(a) !== isOptional(b)) return false;
   for (const [i, oldParam] of a.parameters.entries()) {
     const newParam = b.parameters[i];
+    if (!newParam) return false;
     if (!sameList(oldParam.modifiers, sa, newParam.modifiers, sb)) return false;
     if (!sameText(oldParam.name, sa, newParam.name, sb)) return false;
     if (Boolean(oldParam.questionToken) !== Boolean(newParam.questionToken)) return false;
@@ -285,12 +386,20 @@ function additiveSignature(a, sa, b, sb) {
   return additiveOptionalNode(a.type, sa, b.type, sb);
 }
 
-// True iff node `b` (in source file `sb`) is node `a` (in `sa`) grown only by the
-// gate's three additive shapes, at any depth: a literal type or all-literal union
-// widened with more literal alternatives; an object type with added `?`-optional
-// members; a signature with appended `?`-optional params. Everything else must be the
-// same, up to whitespace, comments, namespace-alias qualifiers, parentheses and the
-// order of a union's alternatives.
+/**
+ * True iff node `b` (in source file `sb`) is node `a` (in `sa`) grown only by the
+ * gate's three additive shapes, at any depth: a literal type or all-literal union
+ * widened with more literal alternatives; an object type with added `?`-optional
+ * members; a signature with appended `?`-optional params. Everything else must be the
+ * same, up to whitespace, comments, namespace-alias qualifiers, parentheses and the
+ * order of a union's alternatives.
+ *
+ * @param {ts.Node} oldNode
+ * @param {ts.SourceFile} sa
+ * @param {ts.Node} newNode
+ * @param {ts.SourceFile} sb
+ * @returns {boolean}
+ */
 function additiveNode(oldNode, sa, newNode, sb) {
   const a = unparenthesized(oldNode);
   const b = unparenthesized(newNode);
@@ -299,21 +408,29 @@ function additiveNode(oldNode, sa, newNode, sb) {
   const newLiterals = literalAlternatives(b, sb);
   if (oldLiterals && newLiterals) return [...oldLiterals].every((l) => newLiterals.has(l));
   if (a.kind !== b.kind) return false;
-  if (ts.isTypeLiteralNode(a)) return additiveMembers(a.members, sa, b.members, sb);
-  if (ts.isUnionTypeNode(a)) return additiveAlternatives(a.types, sa, b.types, sb);
-  if (isSignatureNode(a)) return additiveSignature(a, sa, b, sb);
+  if (ts.isTypeLiteralNode(a) && ts.isTypeLiteralNode(b))
+    return additiveMembers(a.members, sa, b.members, sb);
+  if (ts.isUnionTypeNode(a) && ts.isUnionTypeNode(b))
+    return additiveAlternatives(a.types, sa, b.types, sb);
+  if (isSignatureNode(a) && isSignatureNode(b)) return additiveSignature(a, sa, b, sb);
   if (ownTokens(a, sa) !== ownTokens(b, sb)) return false;
   const oldChildren = childNodes(a);
   const newChildren = childNodes(b);
   return (
     oldChildren.length === newChildren.length &&
-    oldChildren.every((child, i) => additiveNode(child, sa, newChildren[i], sb))
+    oldChildren.every((child, i) => additiveOptionalNode(child, sa, newChildren[i], sb))
   );
 }
 
-// True iff `newText` is `oldText` grown only additively (additiveNode), both parsed as
-// the fragment `shape` (parseFragment). A side the parser rejects is not additive, so
-// the change reads as breaking: the diff never loosens on text it cannot read.
+/**
+ * True iff `newText` is `oldText` grown only additively (additiveNode), both parsed as
+ * the fragment `shape` (parseFragment). A side the parser rejects is not additive, so
+ * the change reads as breaking: the diff never loosens on text it cannot read.
+ *
+ * @param {string} oldText
+ * @param {string} newText
+ * @param {FragmentShape} shape
+ */
 function isAdditiveFragment(oldText, newText, shape) {
   const oldFragment = parseFragment(oldText, shape);
   const newFragment = parseFragment(newText, shape);
@@ -321,27 +438,37 @@ function isAdditiveFragment(oldText, newText, shape) {
   return additiveNode(oldFragment.node, oldFragment.sf, newFragment.node, newFragment.sf);
 }
 
-// isAdditiveFragment over two lines of a variable/type/function slot, each parsed as
-// the shape its leading keyword names (lineShape); lines of different shapes are not
-// additive.
+/**
+ * isAdditiveFragment over two lines of a variable/type/function slot, each parsed as
+ * the shape its leading keyword names (lineShape); lines of different shapes are not
+ * additive.
+ *
+ * @param {string} oldLine
+ * @param {string} newLine
+ */
 function isAdditiveLineChange(oldLine, newLine) {
   const shape = lineShape(oldLine);
   return shape === lineShape(newLine) && isAdditiveFragment(oldLine, newLine, shape);
 }
 
-// True when `newText` is a purely-additive superset of `oldText`: every member line
-// of the old declaration still appears in the new one — either canonically equal (its
-// whitespace, union order and namespace-alias qualifiers folded by lineMultiset), or
-// as a line grown only additively (isAdditiveLineChange: a widened literal union, an
-// added optional property, appended optional params) — so the change is only
-// insertions and backward-compatible growth. Any old line with no such survivor means
-// an existing member was removed, retyped or narrowed — not additive. A
-// reordering-only change is additive (all old lines survive), which is correct. Known
-// blind spots: the multiset is per-declaration, so a narrowing whose removed line is
-// re-added elsewhere in the same declaration in the same release reads as additive;
-// and folding namespace-alias qualifiers pairs `s.Foo` with `Foo` by leaf name, so a
-// same-leaf requalification to a DIFFERENT module (`s.Foo` -> `t.Foo`) reads as no
-// change. Every realistic breaking change carries a distinctive vanished line.
+/**
+ * True when `newText` is a purely-additive superset of `oldText`: every member line
+ * of the old declaration still appears in the new one — either canonically equal (its
+ * whitespace, union order and namespace-alias qualifiers folded by lineMultiset), or
+ * as a line grown only additively (isAdditiveLineChange: a widened literal union, an
+ * added optional property, appended optional params) — so the change is only
+ * insertions and backward-compatible growth. Any old line with no such survivor means
+ * an existing member was removed, retyped or narrowed — not additive. A
+ * reordering-only change is additive (all old lines survive), which is correct. Known
+ * blind spots: the multiset is per-declaration, so a narrowing whose removed line is
+ * re-added elsewhere in the same declaration in the same release reads as additive;
+ * and folding namespace-alias qualifiers pairs `s.Foo` with `Foo` by leaf name, so a
+ * same-leaf requalification to a DIFFERENT module (`s.Foo` -> `t.Foo`) reads as no
+ * change. Every realistic breaking change carries a distinctive vanished line.
+ *
+ * @param {string} oldText
+ * @param {string} newText
+ */
 function isAdditive(oldText, newText) {
   const newLines = lineMultiset(newText);
   const leftover = [];
@@ -361,15 +488,23 @@ function isAdditive(oldText, newText) {
   return true;
 }
 
-// Removal or non-additive change of a member is breaking; a member turned required
-// (optional -> required) is breaking; a NEW required member is breaking. Added
-// optional members, added overloads and a member declaration grown only additively
-// (isAdditiveFragment, parsed as the `shape` of member it is: 'member' of an
-// interface, 'class-member' of a class) are non-breaking, and a member turned OPTIONAL
-// (required -> optional) is non-breaking — loosening a requirement never breaks a consumer, and
-// the optionality-normalized signatures compare equal across the flip.
-// Documented-conservative: adding `readonly` to a member reads as a signature
-// change and stays breaking (it genuinely breaks writers).
+/**
+ * Removal or non-additive change of a member is breaking; a member turned required
+ * (optional -> required) is breaking; a NEW required member is breaking. Added
+ * optional members, added overloads and a member declaration grown only additively
+ * (isAdditiveFragment, parsed as the `shape` of member it is: 'member' of an
+ * interface, 'class-member' of a class) are non-breaking, and a member turned OPTIONAL
+ * (required -> optional) is non-breaking — loosening a requirement never breaks a consumer, and
+ * the optionality-normalized signatures compare equal across the flip.
+ * Documented-conservative: adding `readonly` to a member reads as a signature
+ * change and stays breaking (it genuinely breaks writers).
+ *
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {Map<string, Member>} oldMembers
+ * @param {Map<string, Member>} newMembers
+ * @param {FragmentShape} shape
+ */
 function classifyMembers(add, symbol, oldMembers, newMembers, shape) {
   for (const [key, oldMember] of oldMembers) {
     const newMember = newMembers.get(key);
@@ -400,12 +535,19 @@ function classifyMembers(add, symbol, oldMembers, newMembers, shape) {
   }
 }
 
-// Type aliases. The alias's own type parameters (its head) are judged first, like a
-// declaration head: any change to them is breaking unless the new ones are the old
-// grown only additively (a widened literal union in a constraint or a default). Its
-// body is judged on its own: an all-literal union widened with additional
-// alternatives (old set a subset of new) is non-breaking and a removed/changed
-// alternative is breaking; any other body is compared by its text and lines.
+/**
+ * Type aliases. The alias's own type parameters (its head) are judged first, like a
+ * declaration head: any change to them is breaking unless the new ones are the old
+ * grown only additively (a widened literal union in a constraint or a default). Its
+ * body is judged on its own: an all-literal union widened with additional
+ * alternatives (old set a subset of new) is non-breaking and a removed/changed
+ * alternative is breaking; any other body is compared by its text and lines.
+ *
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {TypeShape} oldEntry
+ * @param {TypeShape} newEntry
+ */
 function classifyType(add, symbol, oldEntry, newEntry) {
   if (
     normalize(oldEntry.head) !== normalize(newEntry.head) &&
@@ -444,19 +586,28 @@ function classifyType(add, symbol, oldEntry, newEntry) {
 // callback where a global `var` does not; in every other block that narrowing fails
 // under all three keywords. A module's own top-level variable is none of these:
 // importers read it as read-only and cannot redeclare it, whatever its keyword.
+/** @type {Set<Block>} */
 const ASSIGNABLE_BLOCKS = new Set(['umd-module', 'namespace', 'global']);
 
+/** @type {Set<Block>} */
 const REDECLARABLE_BLOCKS = new Set(['namespace', 'global', 'ambient-module']);
 
+/** @type {Set<Block>} */
 const NARROWED_LET_BLOCKS = new Set(['global']);
 
-// Whether a variable's declaration keyword change, in a block of the given kind, can
-// break a consumer. `let` turned `var` breaks where a `let` stays narrowed. `var`
-// turned `let` breaks where a `var` can be redeclared; `let` turned `const` where the
-// member is assignable; `var` turned `const` where either holds. `const` alone allows
-// a literal initializer (`const a = "x"`, typed `"x"`) and a `unique symbol` type, so
-// `const` turned `let` or `var` breaks readers in every block. Any other keyword
-// change (a keyword the diff does not know) is breaking.
+/**
+ * Whether a variable's declaration keyword change, in a block of the given kind, can
+ * break a consumer. `let` turned `var` breaks where a `let` stays narrowed. `var`
+ * turned `let` breaks where a `var` can be redeclared; `let` turned `const` where the
+ * member is assignable; `var` turned `const` where either holds. `const` alone allows
+ * a literal initializer (`const a = "x"`, typed `"x"`) and a `unique symbol` type, so
+ * `const` turned `let` or `var` breaks readers in every block. Any other keyword
+ * change (a keyword the diff does not know) is breaking.
+ *
+ * @param {string} oldKeyword
+ * @param {string} newKeyword
+ * @param {Block} block
+ */
 function variableKeywordBreaks(oldKeyword, newKeyword, block) {
   if (oldKeyword === newKeyword) return false;
   if (oldKeyword === 'let' && newKeyword === 'var') return NARROWED_LET_BLOCKS.has(block);
@@ -467,20 +618,155 @@ function variableKeywordBreaks(oldKeyword, newKeyword, block) {
   return true;
 }
 
-// Breaking classification for one entries map, old -> new. `scope` prefixes every
-// finding and `block` names the kind of block the entries sit in ('module' for a
-// report's top level); it recurses into namespaces with the nested scope and block.
-// A finding is `{ identity, text }`: `text` says what happened, and `identity` is what it
-// happened to, equal for two findings about the same report, symbol and member whichever
-// way that member broke. A finding that names no member (the symbol as a whole, an
-// overload, a union alternative, a declaration's text) is about the symbol.
-function classifyEntries(scope, oldEntries, newEntries, block = 'module') {
+/**
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {InterfaceShape | ClassShape} oldEntry
+ * @param {InterfaceShape | ClassShape} newEntry
+ * @param {FragmentShape} memberShape
+ */
+function classifyWithMembers(add, symbol, oldEntry, newEntry, memberShape) {
+  // The declaration's own modifiers, type parameters and heritage clauses: any
+  // change to them is breaking unless the new head is the old one grown only
+  // additively (a widened literal union in a heritage type argument).
+  if (
+    normalize(oldEntry.head) !== normalize(newEntry.head) &&
+    !isAdditiveFragment(oldEntry.head, newEntry.head, 'statement')
+  )
+    add(symbol, 'modifiers, type parameters or heritage clauses changed');
+  classifyMembers(add, symbol, oldEntry.members, newEntry.members, memberShape);
+}
+
+/**
+ * An old overload is satisfied when the new surface still carries it unchanged OR an
+ * additive superset of it (a param/member line added inside its inline signature). Added
+ * overloads and additive growth of an existing one are non-breaking; only an overload that
+ * vanished or changed non-additively (a removed/retyped/narrowed member or param) is
+ * breaking.
+ *
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {FunctionShape} oldEntry
+ * @param {FunctionShape} newEntry
+ */
+function classifyFunction(add, symbol, oldEntry, newEntry) {
+  const newRaw = [...newEntry.signatures.values()];
+  for (const [sig, oldRaw] of oldEntry.signatures) {
+    if (newEntry.signatures.has(sig)) continue;
+    // isAdditive covers growth by whole lines (a member/param line added inside
+    // the signature); isAdditiveFragment judges the whole overload parsed as
+    // its declaration (appended optional params, a widened literal union, an
+    // optional property added inside an inline object type, at any depth).
+    if (newRaw.some((candidate) => isAdditive(oldRaw, candidate))) continue;
+    if (newRaw.some((candidate) => isAdditiveFragment(oldRaw, candidate, 'statement'))) continue;
+    add(symbol, 'a function overload was removed or changed');
+    return;
+  }
+}
+
+/**
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {EnumShape} oldEntry
+ * @param {EnumShape} newEntry
+ */
+function classifyEnum(add, symbol, oldEntry, newEntry) {
+  // A `const enum` accepts only member access, and none at all from an ambient
+  // declaration under `isolatedModules`, so `const` added breaks consumers; a
+  // plain enum accepts every use a `const enum` did, so `const` dropped does not.
+  if (!oldEntry.constant && newEntry.constant) add(symbol, 'enum made const');
+  for (const [member, text] of oldEntry.members) {
+    const newText = newEntry.members.get(member);
+    if (newText === undefined) add(symbol, `enum member "${member}" was removed`, member);
+    else if (newText !== text) add(symbol, `enum member "${member}" changed`, member);
+  }
+}
+
+/**
+ * A text-compared slot. A change is breaking only when it is not purely additive — a new
+ * member line appended to a client object / inline object type is minor-allowed, a removed
+ * or retyped member is breaking. Re-exports and export-assignments have no `raw` and
+ * compare as a single normalized line, so any change to one reads as non-additive.
+ *
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {{ text: string, raw?: string }} oldEntry
+ * @param {{ text: string, raw?: string }} newEntry
+ */
+function classifyText(add, symbol, oldEntry, newEntry) {
+  if (
+    oldEntry.text !== newEntry.text &&
+    !isAdditive(oldEntry.raw ?? oldEntry.text, newEntry.raw ?? newEntry.text)
+  )
+    add(symbol, 'declaration text changed');
+}
+
+/**
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {VariableShape} oldEntry
+ * @param {VariableShape} newEntry
+ * @param {Block} block
+ */
+function classifyVariable(add, symbol, oldEntry, newEntry, block) {
+  if (variableKeywordBreaks(oldEntry.keyword, newEntry.keyword, block))
+    add(
+      symbol,
+      `variable declaration keyword changed from ${oldEntry.keyword} to ${newEntry.keyword}`,
+    );
+  classifyText(add, symbol, oldEntry, newEntry);
+}
+
+/**
+ * @template {Entry['kind']} K
+ * @param {[Entry, Entry]} pair
+ * @param {K} kind
+ * @returns {pair is [Extract<Entry, { kind: K }>, Extract<Entry, { kind: K }>]}
+ */
+const areBoth = (pair, kind) => pair.every((entry) => entry.kind === kind);
+
+/**
+ * Breaking classification of one symbol both sides hold, old and new, as the shape its
+ * kind is compared by.
+ *
+ * @param {AddFinding} add
+ * @param {string} symbol
+ * @param {[Entry, Entry]} pair
+ * @param {Block} block
+ */
+function classifyPair(add, symbol, pair, block) {
+  const [oldEntry, newEntry] = pair;
+  if (oldEntry.kind !== newEntry.kind)
+    add(symbol, `kind changed (${oldEntry.kind} -> ${newEntry.kind})`);
+  else if (areBoth(pair, 'interface')) classifyWithMembers(add, symbol, ...pair, 'member');
+  else if (areBoth(pair, 'class')) classifyWithMembers(add, symbol, ...pair, 'class-member');
+  else if (areBoth(pair, 'function')) classifyFunction(add, symbol, ...pair);
+  else if (areBoth(pair, 'enum')) classifyEnum(add, symbol, ...pair);
+  else if (areBoth(pair, 'type')) classifyType(add, symbol, ...pair);
+  else if (areBoth(pair, 'variable')) classifyVariable(add, symbol, ...pair, block);
+  else if ('text' in oldEntry && 'text' in newEntry) classifyText(add, symbol, oldEntry, newEntry);
+}
+
+/**
+ * Breaking classification for one entries map, old -> new. `scope` prefixes every
+ * finding and `block` names the kind of block the entries sit in ('module' for a
+ * report's top level); it recurses into namespaces with the nested scope and block.
+ *
+ * @param {string} scope
+ * @param {Map<string, Entry>} oldEntries
+ * @param {Map<string, Entry>} newEntries
+ * @param {Block} block
+ */
+function classifyEntries(scope, oldEntries, newEntries, block) {
+  /** @type {Finding[]} */
   const findings = [];
-  const add = (symbol, detail, member = null) =>
+  /** @type {AddFinding} */
+  const add = (symbol, detail, member) => {
     findings.push({
-      identity: JSON.stringify([`${scope}${symbol}`, member]),
+      identity: JSON.stringify([`${scope}${symbol}`, member ?? null]),
       text: `${scope}${symbol}: ${detail}`,
     });
+  };
 
   for (const [name, oldEntry] of oldEntries) {
     const newEntry = newEntries.get(name);
@@ -495,93 +781,12 @@ function classifyEntries(scope, oldEntries, newEntries, block = 'module') {
       add(name, 'export was removed');
       continue;
     }
-    if (newEntry.kind !== oldEntry.kind) {
-      add(name, `kind changed (${oldEntry.kind} -> ${newEntry.kind})`);
+    if (oldEntry.kind === 'namespace' && newEntry.kind === 'namespace') {
+      const nested = `${scope}${name}.`;
+      findings.push(...classifyEntries(nested, oldEntry.entries, newEntry.entries, oldEntry.block));
       continue;
     }
-    switch (oldEntry.kind) {
-      case 'interface':
-      case 'class':
-        // The declaration's own modifiers, type parameters and heritage clauses: any
-        // change to them is breaking unless the new head is the old one grown only
-        // additively (a widened literal union in a heritage type argument).
-        if (
-          normalize(oldEntry.head) !== normalize(newEntry.head) &&
-          !isAdditiveFragment(oldEntry.head, newEntry.head, 'statement')
-        )
-          add(name, 'modifiers, type parameters or heritage clauses changed');
-        classifyMembers(
-          add,
-          name,
-          oldEntry.members,
-          newEntry.members,
-          oldEntry.kind === 'class' ? 'class-member' : 'member',
-        );
-        break;
-      case 'function': {
-        // An old overload is satisfied when the new surface still carries it
-        // unchanged OR an additive superset of it (a param/member line added inside
-        // its inline signature). Added overloads and additive growth of an existing
-        // one are non-breaking; only an overload that vanished or changed
-        // non-additively (a removed/retyped/narrowed member or param) is breaking.
-        const newRaw = [...newEntry.signatures.values()];
-        for (const [sig, oldRaw] of oldEntry.signatures) {
-          if (newEntry.signatures.has(sig)) continue;
-          // isAdditive covers growth by whole lines (a member/param line added inside
-          // the signature); isAdditiveFragment judges the whole overload parsed as
-          // its declaration (appended optional params, a widened literal union, an
-          // optional property added inside an inline object type, at any depth).
-          if (newRaw.some((candidate) => isAdditive(oldRaw, candidate))) continue;
-          if (newRaw.some((candidate) => isAdditiveFragment(oldRaw, candidate, 'statement')))
-            continue;
-          add(name, 'a function overload was removed or changed');
-          break;
-        }
-        break;
-      }
-      case 'enum':
-        // A `const enum` accepts only member access, and none at all from an ambient
-        // declaration under `isolatedModules`, so `const` added breaks consumers; a
-        // plain enum accepts every use a `const enum` did, so `const` dropped does not.
-        if (!oldEntry.constant && newEntry.constant) add(name, 'enum made const');
-        for (const [member, text] of oldEntry.members) {
-          const newText = newEntry.members.get(member);
-          if (newText === undefined) add(name, `enum member "${member}" was removed`, member);
-          else if (newText !== text) add(name, `enum member "${member}" changed`, member);
-        }
-        break;
-      case 'namespace':
-        findings.push(
-          ...classifyEntries(
-            `${scope}${name}.`,
-            oldEntry.entries,
-            newEntry.entries,
-            oldEntry.block,
-          ),
-        );
-        break;
-      case 'type':
-        classifyType(add, name, oldEntry, newEntry);
-        break;
-      case 'variable':
-        if (variableKeywordBreaks(oldEntry.keyword, newEntry.keyword, block))
-          add(
-            name,
-            `variable declaration keyword changed from ${oldEntry.keyword} to ${newEntry.keyword}`,
-          );
-      // falls through: the declarator text is compared like any text-compared slot.
-      default:
-        // A variable (and any other text-compared slot). A change is breaking only
-        // when it is not purely additive — a new member line appended to a client
-        // object / inline object type is minor-allowed, a removed or retyped member
-        // is breaking. Re-exports and export-assignments have no `raw` and compare as
-        // a single normalized line, so any change to one reads as non-additive.
-        if (
-          oldEntry.text !== newEntry.text &&
-          !isAdditive(oldEntry.raw ?? oldEntry.text, newEntry.raw ?? newEntry.text)
-        )
-          add(name, 'declaration text changed');
-    }
+    classifyPair(add, name, [oldEntry, newEntry], block);
   }
   // Text TypeScript could not parse is never judged additive, so text the old report
   // did not hold is a change too (a dropped or changed one is caught above).
@@ -592,6 +797,11 @@ function classifyEntries(scope, oldEntries, newEntries, block = 'module') {
   return findings;
 }
 
+/**
+ * @param {string} reportName
+ * @param {Map<string, Entry>} oldEntries
+ * @param {Map<string, Entry>} newEntries
+ */
 function classify(reportName, oldEntries, newEntries) {
   // A module with `export as namespace` is also a global namespace for scripts, whose
   // members they can assign.
@@ -599,8 +809,13 @@ function classify(reportName, oldEntries, newEntries) {
   return classifyEntries(`${reportName} :: `, oldEntries, newEntries, block);
 }
 
-// The finding for a report held on the old side and gone from the new one, with the report
-// alone as its identity: equal for that report whichever old side it was found against.
+/**
+ * The finding for a report held on the old side and gone from the new one, with the report
+ * alone as its identity: equal for that report whichever old side it was found against.
+ *
+ * @param {string} reportName
+ * @param {string | null} packageName
+ */
 function removedReport(reportName, packageName) {
   return {
     identity: JSON.stringify([reportName, null]),

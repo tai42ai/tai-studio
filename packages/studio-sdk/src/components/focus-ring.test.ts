@@ -27,7 +27,6 @@ import {
   declarationsOf,
   everywhere,
   readRules,
-  type Rule,
   selectorsOf,
   sheetText,
   stylesheetsWithin,
@@ -70,10 +69,10 @@ const stylesheet = sheetText(readFileSync(sheetPath('/components.css'), 'utf8'))
 /** All sheets concatenated — what CANCELLATIONS are hunted in. */
 const allSheets = SHEETS.map((path) => sheetText(readFileSync(path, 'utf8'))).join('\n');
 
-const rules: Rule[] = readRules(stylesheet);
+const rules = readRules(stylesheet);
 
 /** Every rule the browser sees, across every sheet in `SHEETS`. */
-const allRules: Rule[] = readRules(allSheets);
+const allRules = readRules(allSheets);
 
 /**
  * The SUBJECT of a selector — its last compound, the element the declarations

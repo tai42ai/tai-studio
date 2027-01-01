@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SpanDetail } from './SpanDetail';
-import { countReferences, hasUnrecorded, referencePaths, SpanValueSection } from './SpanReferences';
+import { hasUnrecorded, referencePaths, SpanValueSection } from './SpanReferences';
 import { renderWithProviders, type StubApiClient } from './test-utils';
 
 const ref = (spanId: string, pointer = '') => ({
@@ -30,17 +30,17 @@ function renderSection(client: StubApiClient, value: unknown = RECORDED) {
   );
 }
 
-describe('countReferences / hasUnrecorded', () => {
+describe('referencePaths / hasUnrecorded', () => {
   it('counts every reference object in the value, never looking inside one', () => {
-    expect(countReferences(RECORDED)).toBe(2);
-    expect(countReferences({ a: 1, b: ['x'] })).toBe(0);
-    expect(countReferences(ref('s'))).toBe(1);
+    expect(referencePaths(RECORDED)).toHaveLength(2);
+    expect(referencePaths({ a: 1, b: ['x'] })).toHaveLength(0);
+    expect(referencePaths(ref('s'))).toHaveLength(1);
   });
 
   it('stops at the depth bound', () => {
     let deep: unknown = ref('s');
     for (let i = 0; i < 70; i += 1) deep = { next: deep };
-    expect(countReferences(deep)).toBe(0);
+    expect(referencePaths(deep)).toHaveLength(0);
   });
 
   it('finds the not-recorded marker anywhere in the value', () => {

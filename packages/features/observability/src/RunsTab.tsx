@@ -4,10 +4,9 @@
  * is linkable. Drilling into a run's trace shows the per-run {@link TraceView}.
  */
 import type { Run } from '@tai42/api-client';
-import { useAppNavigate, useDetailFocus } from '@tai42/studio-sdk';
+import { mergeSearch, useAppNavigate, useDetailFocus } from '@tai42/studio-sdk';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
-import { mergeSearch } from './filters';
 import { viewLinkOf } from './RunRow';
 import { RunsTable, type RunsTableProps } from './RunsTable';
 import { TraceView } from './TraceView';

@@ -19,8 +19,8 @@ import { type ReactNode, useId } from 'react';
 
 import { errorMessage, isForbiddenError } from '../errors';
 import type { ExecutionKeyBinding, OwnIdentity } from '../hooks/useCapabilities';
+import { useForbiddenRead } from '../hooks/useForbiddenRead';
 import { Badge } from './badge';
-import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import { Select, type SelectOption } from './select';
@@ -376,9 +376,9 @@ export function ExecutionKeyPicker({
   const description = runsAsDescription(recordKind);
   const hintId = useId();
   const noteId = useId();
-  const forbidden = isForbiddenError(query.error);
-  useRegisterRefreshableRead({
-    isRefetchError: binding.mode === 'checked' && query.isRefetchError && !forbidden,
+  const forbidden = useForbiddenRead({
+    isError: query.isError,
+    isRefetchError: binding.mode === 'checked' && query.isRefetchError,
     error: query.error,
     refetch: query.refetch,
   });

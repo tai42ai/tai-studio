@@ -4,14 +4,19 @@
 // same parser, so a report it refuses fails the gate on either side. How the parsed
 // surfaces are classified has its own suite (api-surface-diff.test.mjs).
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 
 import { parseReport } from './api-report-parse.mjs';
 import { GateError } from './gate-error.mjs';
 
-// Build a minimal api-extractor report around a `ts` fence body.
+/**
+ * Build a minimal api-extractor report around a `ts` fence body.
+ *
+ * @param {string} body
+ */
 const report = (body) => '```ts\n' + body + '\n```';
+/** @param {string} body */
 const parse = (body) => parseReport('r', report(body));
 
 // ------------------------------------------------------------- wildcard exports

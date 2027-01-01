@@ -43,7 +43,7 @@ describe('useKeyedCallbacks', () => {
     const firstA = result.current('a');
     const firstB = result.current('b');
 
-    // 'a' drops out of the live set: its handler is evicted this render.
+    // 'a' drops out of the live set: its handler is evicted.
     rerender({ fold: noop, liveKeys: ['b'] });
     // 'a' comes back: a live key throughout, 'b' keeps its identity.
     rerender({ fold: noop, liveKeys: ['a', 'b'] });

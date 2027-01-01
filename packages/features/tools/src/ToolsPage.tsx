@@ -42,11 +42,12 @@ import {
   FailedRefreshBoundary,
   FolderActionsMenu,
   type FoldersChanged,
+  heldDialog,
   isFullProjection,
   PageHeader,
   type PageProps,
   type RouteSearch,
-  Skeleton,
+  SkeletonRows,
   Stack,
   toolMetaKey,
   useApi,
@@ -58,15 +59,14 @@ import {
   useOpenDialog,
   useReloadToolDisplayNames,
   useReportToolMetaRefusal,
-  useSearchCommit,
-  useSearchDraft,
+  useSearchFilter,
   useToolEditAccess,
   useWriteLine,
   WriteFailure,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type Ref, useCallback, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useCallback, useState } from 'react';
 
 import { RunPanel } from './RunPanel';
 import { ToolAdminCard } from './ToolAdminCard';
@@ -80,23 +80,20 @@ import { type ToolCatalog, useToolCatalog } from './useToolCatalog';
 function ToolList({
   catalog,
   onFoldersChanged,
-  selected,
-  selectedTags,
-  committedQuery,
+  search,
   onEdit,
   lineEnds,
 }: {
   readonly catalog: ToolCatalog;
   /** Re-reads the overlay after a folder write. */
   readonly onFoldersChanged: FoldersChanged;
-  readonly selected: string | undefined;
-  readonly selectedTags: readonly string[];
-  /** The committed `?q=` value from the URL (`''` when the param is absent). */
-  readonly committedQuery: string;
+  /** The page's search: the selected tool, its tags and the committed `?q=`. */
+  readonly search: RouteSearch<'tools'>;
   readonly onEdit: (view: ToolView) => void;
   /** The page's line of a write refused once its dialog is gone. */
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
+  const { tool: selected, tags: selectedTags = [] } = search;
   // The per-tool edit is its owner's (a tool nobody owns: whoever reaches the write), and
   // needs its own route and a live tool_meta store: once the store is known off (the
   // kind-status table, or any overlay write's 501 anywhere in the app) the edit is
@@ -110,24 +107,10 @@ function ToolList({
   // The live search box holds a local draft; the committed `?q=` is written only on an
   // explicit commit (Enter / an edited blur), never per keystroke. A query arriving from
   // the URL (deep-link, back/forward) re-seeds the box.
-  const [query, setQuery] = useSearchDraft(committedQuery);
-
-  const containerRef = useRef<HTMLDivElement>(null);
-  const buildSearch = useCallback(
-    (q: string | undefined): RouteSearch<'tools'> => ({
-      tool: selected,
-      tags: selectedTags.length > 0 ? [...selectedTags] : undefined,
-      q,
-    }),
-    [selected, selectedTags],
-  );
-  useSearchCommit({
+  const { containerRef, query, setQuery } = useSearchFilter({
     token: 'tools',
-    containerRef,
+    search,
     searchLabel: SEARCH_LABEL,
-    committedValue: committedQuery,
-    draft: query,
-    buildSearch,
     containerMissingError: 'Tools list container ref did not attach.',
   });
 
@@ -138,13 +121,7 @@ function ToolList({
 
   let body: ReactNode;
   if (catalog.toolsPending) {
-    body = (
-      <div className="tai-stack tai-stack-2">
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    body = <SkeletonRows height={32} />;
   } else if (catalog.toolsError !== null) {
     body = <ErrorState message={errorMessage(catalog.toolsError)} onRetry={catalog.onRetryTools} />;
   } else {
@@ -320,8 +297,8 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
   const catalog = useToolCatalog();
   // The tool being edited; its form seeds from the view it opened with.
   const dialogs = useOpenDialog<ToolView>();
-  const { dialog: editing } = dialogs;
   const { ends: lineEnds, line: refusalLine } = useWriteLine(selected);
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const onFoldersChanged = useCallback(
     () => queryClient.invalidateQueries({ queryKey: toolMetaKey }),
@@ -361,9 +338,7 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
               <ToolList
                 catalog={catalog}
                 onFoldersChanged={onFoldersChanged}
-                selected={selected}
-                selectedTags={selectedTags}
-                committedQuery={search.q ?? ''}
+                search={search}
                 onEdit={(view) => {
                   lineEnds.opened();
                   dialogs.open(view);
@@ -385,16 +360,14 @@ export function ToolsPage({ search }: PageProps<'tools'>): ReactNode {
 
         <ToolAdminCard />
 
-        {editing !== null ? (
+        {held !== null ? (
           <EditToolDialog
-            key={dialogs.key}
-            tool={editing}
+            key={held.key}
+            tool={held.dialog}
             catalog={catalog}
             onCreateFolder={createFolder}
-            onFailed={dialogs.failureOfDialogAct(editing, lineEnds.failed)}
-            onClose={() => {
-              dialogs.close(editing);
-            }}
+            onFailed={held.onFailed}
+            onClose={held.onClose}
           />
         ) : null}
       </FailedRefreshBoundary>

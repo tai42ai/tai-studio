@@ -147,24 +147,17 @@ jobs:
       # reads the artifacts parsed, so a whitespace/escaping difference never trips it.
       - name: Schema freshness
         run: pnpm --filter @tai42/api-client run schema:check
-      - name: Typecheck
-        run: pnpm -r typecheck
-      - name: Lint
-        run: pnpm -r lint
-      # `pnpm -r lint` lints each package's own source; the repo-root scripts/
-      # (the release API-diff gate) belongs to no package, so it is linted here
-      # against the same flat config, or nothing in CI would lint it.
-      - name: Lint (root scripts)
-        run: pnpm exec eslint scripts --max-warnings 0
-      # BOTH halves. `pnpm -r` skips the workspace root, and every package's own
-      # glob is scoped to that package's own source (the SDK's and the shell's
-      # already cover their stylesheets), so without the root gate everything
-      # outside those globs — the workflows, every package.json, the root configs
-      # and the repository's markdown — is format-checked by nothing in CI.
-      - name: Format check (packages)
-        run: pnpm -r format:check
-      - name: Format check (root)
-        run: pnpm format:check
+      # The root manifest's own scripts, typecheck, lint, format:check, knip and
+      # knip:production, each to its end.
+      - name: Lint the workspace
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        with:
+          run: typescript
+      - name: Lint the repository
+        if: ${{ !cancelled() }}
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        with:
+          run: repo
       # The root script runs the packages one at a time: each package's Vitest sizes
       # its worker pool to the runner's cores, so packages running side by side would
       # oversubscribe the runner and stretch every test toward the per-test budget
@@ -361,8 +354,9 @@ jobs:
   # tai42_contract manifest model (semantic, not textual). Runs on every PR
   # (forks included), unlike the fork-gated e2e job, so a divergence is caught
   # pre-merge rather than only as a screenshot-lane red.
-  # Self-contained (no siblings): no backend, no Docker, no cross-repo checkout,
-  # and declares no dependency in any package manifest (``--with`` is ephemeral).
+  # Self-contained (no siblings): no backend, no Docker, no cross-repo checkout.
+  # The root's uv.lock is its environment: the contract, the test runner, both plugins
+  # of e2e/ and the Python lints, which run here too.
   manifest-parity:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
@@ -372,8 +366,15 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.11.26'
+      # Every member, so each import resolves for the type check.
+      - run: uv sync --locked --python 3.13 --all-packages
       - name: Compare the e2e and docs-demo boot manifests through the contract model
-        run: uv run --python 3.13 --with pytest --with tai42-contract --with pyyaml pytest e2e/test_manifest_parity.py
+        run: uv run --no-sync pytest e2e/test_manifest_parity.py
+      - name: Lint the Python
+        if: ${{ !cancelled() }}
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        with:
+          run: python
 
   # The docs-demo monitoring backend's own test suite. The plugin
   # (e2e/docs-demo/monitoring-plugin) is the monitoring backend both the e2e boot and

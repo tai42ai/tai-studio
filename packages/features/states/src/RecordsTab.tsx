@@ -9,6 +9,7 @@ import type {
   ConversationTargetKind,
   StateDetail,
   StateSubject,
+  StateSubjectRef,
   SubjectRow,
 } from '@tai42/api-client';
 import { apiRoutes, servedConstants } from '@tai42/api-client';
@@ -24,17 +25,14 @@ import {
   inexactNumberError,
   isFeatureDisabled,
   OutsideAccessNote,
-  ScrollRegion,
+  parseJsonObjectText,
   SearchableSelect,
   Select,
   Skeleton,
   Spinner,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TextInput,
-  TH,
-  THead,
   TR,
   useApi,
   useAppNavigate,
@@ -48,6 +46,8 @@ import { HeldSubjectsLine } from './HeldSubjectsLine';
 import { conversationTargetsKey, stateSearchKey, stateSubjectsKey, subjectIdentity } from './keys';
 import { formatSubjectParam, formatTargetParam } from './record-subject';
 import { formatWhen, isoWhen } from './recordTime';
+import { SectionHead } from './SectionHead';
+import { StatesRead } from './StatesRead';
 import { useRegisterStatesRead } from './useRegisterStatesRead';
 
 const PERSON_KIND = servedConstants.PERSON_KIND;
@@ -58,12 +58,6 @@ const TARGET_KINDS = Object.keys({
   tool: true,
   session: true,
 } satisfies Record<ConversationTargetKind, true>);
-
-/** A discovered conversation target, as the target picker offers it. */
-interface TargetOption {
-  readonly targetKind: string;
-  readonly targetName: string;
-}
 
 export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNode {
   const api = useApi();
@@ -97,11 +91,11 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
       ? errorMessage(targetsQuery.error)
       : null;
 
-  const openRecord = (openKind: string, openKey: string, target: TargetOption): void => {
+  const openRecord = (subject: StateSubjectRef): void => {
     navigate('states', {
       state: state.name,
-      subject: formatSubjectParam(openKind, openKey),
-      target: formatTargetParam(target.targetKind, target.targetName),
+      subject: formatSubjectParam(subject.kind, subject.key),
+      target: formatTargetParam(subject.target_kind, subject.target_name),
     });
   };
 
@@ -175,7 +169,12 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
               variant="primary"
               disabled={!lookupReady}
               onClick={() => {
-                openRecord(kind, key.trim(), { targetKind, targetName: targetName.trim() });
+                openRecord({
+                  kind,
+                  key: key.trim(),
+                  target_kind: targetKind,
+                  target_name: targetName.trim(),
+                });
               }}
             >
               Lookup
@@ -184,37 +183,11 @@ export function RecordsTab({ state }: { readonly state: StateDetail }): ReactNod
         </div>
       </Card>
 
-      <SubjectsBrowser
-        stateName={state.name}
-        kinds={kinds}
-        onOpen={(subject) => {
-          openRecord(subject.kind, subject.key, {
-            targetKind: subject.target_kind,
-            targetName: subject.target_name,
-          });
-        }}
-      />
+      <SubjectsBrowser stateName={state.name} kinds={kinds} onOpen={openRecord} />
 
-      <CheckRecordsCard
-        stateName={state.name}
-        kinds={kinds}
-        onOpen={(subject) => {
-          openRecord(subject.kind, subject.key, {
-            targetKind: subject.target_kind,
-            targetName: subject.target_name,
-          });
-        }}
-      />
+      <CheckRecordsCard stateName={state.name} kinds={kinds} onOpen={openRecord} />
 
-      <RecordSearch
-        stateName={state.name}
-        onOpen={(subject) => {
-          openRecord(subject.kind, subject.key, {
-            targetKind: subject.target_kind,
-            targetName: subject.target_name,
-          });
-        }}
-      />
+      <RecordSearch stateName={state.name} onOpen={openRecord} />
     </div>
   );
 }
@@ -260,15 +233,7 @@ function SubjectsBrowser({
   return (
     <Card>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            gap: 'var(--tai-space-2)',
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Subjects</h3>
+        <SectionHead title="Subjects" align="flex-end">
           <Field label="Kind">
             <Select
               value={kind}
@@ -281,7 +246,7 @@ function SubjectsBrowser({
               options={kinds.map((k) => ({ value: k, label: k }))}
             />
           </Field>
-        </div>
+        </SectionHead>
         {page !== undefined ? <HeldSubjectsLine held={page.held} /> : null}
         {query.isPending && rows.length === 0 ? (
           <Skeleton height={120} />
@@ -291,41 +256,29 @@ function SubjectsBrowser({
           <EmptyState title="No subjects" description="No record exists for this kind yet." />
         ) : (
           <>
-            <ScrollRegion label="Subjects">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Key</TH>
-                    <TH>Target</TH>
-                    <TH>Updated</TH>
-                    <TH>Actions</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {merged.map((item) => (
-                    <TR key={subjectIdentity(item.subject)}>
-                      <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                      <TD>
-                        {item.subject.target_kind} {item.subject.target_name}
-                      </TD>
-                      <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                        {formatWhen(item.updated_at)}
-                      </TD>
-                      <TD>
-                        <Button
-                          type="button"
-                          onClick={() => {
-                            onOpen(item.subject);
-                          }}
-                        >
-                          Open
-                        </Button>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            </ScrollRegion>
+            <TableFrame label="Subjects" columns={['Key', 'Target', 'Updated', 'Actions']}>
+              {merged.map((item) => (
+                <TR key={subjectIdentity(item.subject)}>
+                  <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
+                  <TD>
+                    {item.subject.target_kind} {item.subject.target_name}
+                  </TD>
+                  <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                    {formatWhen(item.updated_at)}
+                  </TD>
+                  <TD>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        onOpen(item.subject);
+                      }}
+                    >
+                      Open
+                    </Button>
+                  </TD>
+                </TR>
+              ))}
+            </TableFrame>
             {page?.next_cursor != null ? (
               <div>
                 <Button
@@ -377,15 +330,13 @@ function RecordSearch({
 
   const onSubmit = (event: SyntheticEvent): void => {
     event.preventDefault();
-    let parsed: unknown;
+    let next: Record<string, unknown> | undefined;
     try {
-      parsed = JSON.parse(draft);
+      next = parseJsonObjectText(draft, 'filters');
     } catch {
-      setParseError('Enter a JSON object to match records by containment.');
-      setFilters(null);
-      return;
+      next = undefined;
     }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    if (next === undefined) {
       setParseError('Enter a JSON object to match records by containment.');
       setFilters(null);
       return;
@@ -397,7 +348,6 @@ function RecordSearch({
       return;
     }
     setParseError(null);
-    const next = parsed as Record<string, unknown>;
     // Every press asks the server, a filter searched before included.
     void queryClient.invalidateQueries({ queryKey: searchKey(next) });
     setFilters(next);
@@ -435,67 +385,61 @@ function RecordSearch({
                 Search
               </Button>
             </form>
-            {filters === null ? null : search.isPending ? (
-              <Skeleton height={80} />
-            ) : search.isLoadingError ? (
-              <ErrorState
-                message={errorMessage(search.error)}
-                onRetry={() => void search.refetch()}
-              />
-            ) : search.data.matches.length === 0 ? (
-              <>
-                <HeldSubjectsLine held={search.data.held} />
-                <EmptyState title="No matches" description="No record contained those filters." />
-              </>
-            ) : (
-              <>
-                <HeldSubjectsLine held={search.data.held} />
-                {search.data.next_cursor !== null ? (
-                  <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
-                    These are the first matches, and there may be more. A narrower filter lists
-                    fewer.
-                  </p>
-                ) : null}
-                <ScrollRegion label="Matching records">
-                  <Table>
-                    <THead>
-                      <TR>
-                        <TH>Kind</TH>
-                        <TH>Key</TH>
-                        <TH>Target</TH>
-                        <TH>Updated</TH>
-                        <TH>Actions</TH>
-                      </TR>
-                    </THead>
-                    <TBody>
-                      {search.data.matches.map((item) => (
-                        <TR
-                          key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
-                        >
-                          <TD>{item.subject.kind}</TD>
-                          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>{item.subject.key}</TD>
-                          <TD>
-                            {item.subject.target_kind} {item.subject.target_name}
-                          </TD>
-                          <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                            {formatWhen(item.updated_at)}
-                          </TD>
-                          <TD>
-                            <Button
-                              type="button"
-                              onClick={() => {
-                                onOpen(item.subject);
-                              }}
-                            >
-                              Open
-                            </Button>
-                          </TD>
-                        </TR>
-                      ))}
-                    </TBody>
-                  </Table>
-                </ScrollRegion>
-              </>
+            {filters === null ? null : (
+              <StatesRead query={search} height={80}>
+                {(found) =>
+                  found.matches.length === 0 ? (
+                    <>
+                      <HeldSubjectsLine held={found.held} />
+                      <EmptyState
+                        title="No matches"
+                        description="No record contained those filters."
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <HeldSubjectsLine held={found.held} />
+                      {found.next_cursor !== null ? (
+                        <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>
+                          These are the first matches, and there may be more. A narrower filter
+                          lists fewer.
+                        </p>
+                      ) : null}
+                      <TableFrame
+                        label="Matching records"
+                        columns={['Kind', 'Key', 'Target', 'Updated', 'Actions']}
+                      >
+                        {found.matches.map((item) => (
+                          <TR
+                            key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+                          >
+                            <TD>{item.subject.kind}</TD>
+                            <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+                              {item.subject.key}
+                            </TD>
+                            <TD>
+                              {item.subject.target_kind} {item.subject.target_name}
+                            </TD>
+                            <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+                              {formatWhen(item.updated_at)}
+                            </TD>
+                            <TD>
+                              <Button
+                                type="button"
+                                onClick={() => {
+                                  onOpen(item.subject);
+                                }}
+                              >
+                                Open
+                              </Button>
+                            </TD>
+                          </TR>
+                        ))}
+                      </TableFrame>
+                    </>
+                  )
+                }
+              </StatesRead>
             )}
           </>
         ) : (

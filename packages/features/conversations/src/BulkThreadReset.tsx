@@ -27,12 +27,14 @@ import {
   Button,
   ConfirmDialog,
   errorMessage,
+  heldDialog,
   useApi,
   useLandedOn,
+  useLatest,
   useOpenDialog,
 } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { DeleteThreadDialog } from './DeleteThreadDialog';
 import { conversationThreadsPrefix } from './keys';
@@ -76,7 +78,7 @@ function FailedResetRow({
   readonly onFailedAgain: (error: unknown) => void;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'force' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, onFailedAgain);
   return (
     <div className="tai-row">
       {/* Inserted again when a retry ends, so the same refusal twice is announced twice. */}
@@ -107,20 +109,18 @@ function FailedResetRow({
           Close with force…
         </Button>
       ) : null}
-      {dialog !== null ? (
+      {held !== null ? (
         <DeleteThreadDialog
-          key={dialogs.key}
+          key={held.key}
           route={route}
           threadId={failure.threadId}
           refusal={errorMessage(failure.error)}
           onDeleted={() => {
-            dialogs.close(dialog);
+            held.onClose();
             onRecovered();
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, onFailedAgain)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </div>
@@ -177,10 +177,7 @@ function bulkFailure(failed: readonly ResetFailure[]): WriteLine {
 export function useBulkResetResult(route: string | undefined, line: WriteLineEnds): BulkResetEnds {
   const queryClient = useQueryClient();
   const { on, land, isOn } = useLandedOn<string | undefined, BulkResetResult>(route);
-  const held = useRef(on);
-  useEffect(() => {
-    held.current = on;
-  }, [on]);
+  const shown = useLatest(on);
 
   const threadsForgotten = (at: string): void => {
     void queryClient.invalidateQueries({ queryKey: conversationThreadsPrefix(at) });
@@ -203,7 +200,7 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
     },
     recovered: (at, threadId) => {
       threadsForgotten(at);
-      const current = held.current;
+      const current = shown.current;
       if (!isOn(at) || current === null) return;
       land({
         summary: {
@@ -214,7 +211,7 @@ export function useBulkResetResult(route: string | undefined, line: WriteLineEnd
       });
     },
     failedAgain: (at, threadId, act, error) => {
-      const current = held.current;
+      const current = shown.current;
       if (isOn(at) && current?.failures.some((failure) => failure.threadId === threadId)) {
         land({
           summary: current.summary,

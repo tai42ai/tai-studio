@@ -12,6 +12,7 @@
  */
 import {
   FailedRefreshBoundary,
+  mergeSearch,
   PageHeader,
   type PageProps,
   Tabs,
@@ -19,7 +20,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import { activeTab, mergeSearch, runsFilter, type TabId } from './filters';
+import { activeTab, runsFilter, type TabId } from './filters';
 import { RunsTab } from './RunsTab';
 import { StatsTab } from './StatsTab';
 import { useRunsExports } from './useRunsExports';

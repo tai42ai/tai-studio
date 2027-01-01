@@ -18,7 +18,7 @@ import {
   publicationKindLabel,
   publicationsQuery,
   publishingQuery,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useApi,
   useCanWrite,
@@ -136,13 +136,7 @@ function PublishedList({
     return <FeatureDisabled feature="Publishing" message={featureDisabledMessage(offRefusal)} />;
   }
   if (list.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="publications-loading">
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
+    return <SkeletonRows height={40} data-testid="publications-loading" />;
   }
   if (list.isLoadingError) {
     return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />;

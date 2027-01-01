@@ -13,10 +13,11 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   Field,
+  heldDialog,
   PageHeader,
   type PageProps,
   SearchableSelect,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useCapabilities,
   useOpenDialog,
@@ -80,15 +81,7 @@ function Things({
   readonly picked: MyThingKind | null;
 }): ReactNode {
   if (query.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="my-things-loading">
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
+    return <SkeletonRows count={5} height={40} data-testid="my-things-loading" />;
   }
   if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -128,9 +121,9 @@ export function MyThingsPage(_props: PageProps<'myThings'>): ReactNode {
   const read = useMyThings(picked?.kind);
   const { state } = useCapabilities();
   const dialogs = useOpenDialog<ShareableThing>();
-  const { dialog: sharing } = dialogs;
   // A write the server refused once its dialog is gone stands under the header.
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const shareRoutes = new Map(read.kinds.map((kind) => [kind.kind, kind.share_route]));
   const mayShare = (thing: MyThing): thing is ShareableThing => {
@@ -156,14 +149,12 @@ export function MyThingsPage(_props: PageProps<'myThings'>): ReactNode {
           />
         </Card>
       </FailedRefreshBoundary>
-      {sharing === null ? null : (
+      {held === null ? null : (
         <MyThingShareDialog
-          key={dialogs.key}
-          thing={asListed(read.things, sharing)}
-          onFailed={dialogs.failureOfDialogAct(sharing, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(sharing);
-          }}
+          key={held.key}
+          thing={asListed(read.things, held.dialog)}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       )}
     </Stack>

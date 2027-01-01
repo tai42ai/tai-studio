@@ -624,7 +624,10 @@ describe('validateAgainstSchema — a property named like a built-in object memb
     const end: JsonSchema = { type: 'string', format: 'date', rangeStart: 'from' };
     const schema: JsonSchema = {
       type: 'object',
-      properties: { from: { type: 'string', format: 'date' }, constructor: end },
+      properties: Object.fromEntries<JsonSchema>([
+        ['from', { type: 'string', format: 'date' }],
+        ['constructor', end],
+      ]),
     };
     expect(
       validateAgainstSchema(schema, { from: '2026-01-05', constructor: '2026-01-01' }),

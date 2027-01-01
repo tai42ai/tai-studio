@@ -20,9 +20,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "eslint src --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\""
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@tai42/api-client": "workspace:*",

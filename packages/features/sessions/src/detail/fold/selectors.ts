@@ -28,12 +28,3 @@ export const sessionClose = (
   timeline: Timeline,
 ): SessionEventOf<'session.closed'>['data'] | undefined =>
   newestEvent(timeline, 'session.closed')?.data;
-
-/** The turns a rewind took out of the conversation. */
-export const droppedTurns = ({ rows }: Timeline): ReadonlySet<number> =>
-  new Set(
-    rows
-      .filter((row) => row.kind === 'turn')
-      .filter((row) => row.droppedBefore !== undefined)
-      .map((row) => row.turn),
-  );

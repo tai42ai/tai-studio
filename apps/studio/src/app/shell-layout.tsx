@@ -54,9 +54,11 @@ export function ShellLayout({ loader }: { loader: PluginLoader }): ReactNode {
   // hidden at >=640. A drawer left open across a widen would be an orphaned modal
   // and a second VISIBLE "Primary" landmark beside the re-shown sidebar, so close
   // it the moment the band leaves phone.
-  useEffect(() => {
+  const [wasPhone, setWasPhone] = useState(isPhone);
+  if (wasPhone !== isPhone) {
+    setWasPhone(isPhone);
     if (!isPhone) setDrawerOpen(false);
-  }, [isPhone]);
+  }
   const closeDrawer = useCallback(() => {
     setDrawerOpen(false);
   }, []);

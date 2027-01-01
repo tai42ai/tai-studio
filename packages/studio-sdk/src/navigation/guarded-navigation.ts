@@ -4,8 +4,6 @@
  * advances the committed-entry mirror to the resolved destination. With no guard
  * armed each call stays synchronous, identical to the raw shell value.
  */
-import type { RefObject } from 'react';
-
 import { mergeEntryState, reconstructEntryState } from './entry-state';
 import type { NavigationGuardRegistry } from './guard-registry';
 import type { NavigationContextValue } from './types';
@@ -16,7 +14,28 @@ export interface CommittedEntry {
   state: unknown;
 }
 
-type CommittedRef = RefObject<CommittedEntry | null>;
+/** Holds the {@link CommittedEntry} while a guard is armed, and none otherwise. */
+export class CommittedHistory {
+  private held: CommittedEntry | null = null;
+
+  get entry(): CommittedEntry | null {
+    return this.held;
+  }
+
+  /** Hold where the browser stands now. */
+  holdCurrent(): void {
+    this.held = { href: window.location.href, state: window.history.state };
+  }
+
+  release(): void {
+    this.held = null;
+  }
+
+  /** Move the held entry to an approved destination. */
+  advance(entry: CommittedEntry): void {
+    if (this.held !== null) this.held = entry;
+  }
+}
 
 // navigate: forwarded as a REST tuple so the shell's `navigate` is called with
 // exactly the arguments the caller passed — a caller wanting the default history
@@ -24,7 +43,7 @@ type CommittedRef = RefObject<CommittedEntry | null>;
 function buildNavigate(
   value: NavigationContextValue,
   registry: NavigationGuardRegistry,
-  committedRef: CommittedRef,
+  committed: CommittedHistory,
 ): NavigationContextValue['navigate'] {
   return (...args) => {
     const [token, search] = args;
@@ -37,9 +56,7 @@ function buildNavigate(
       value.navigate(...args);
       // Advance the committed entry to the resolved destination (the router may commit
       // async, so `window.location` would be stale). Router state is unobservable here.
-      if (committedRef.current !== null) {
-        committedRef.current = { href: value.resolvePath(token, search), state: null };
-      }
+      committed.advance({ href: value.resolvePath(token, search), state: null });
     });
   };
 }
@@ -47,7 +64,7 @@ function buildNavigate(
 function buildNavigatePlugin(
   value: NavigationContextValue,
   registry: NavigationGuardRegistry,
-  committedRef: CommittedRef,
+  committed: CommittedHistory,
 ): NavigationContextValue['navigatePlugin'] {
   return (pluginId, pagePath, params, search) => {
     if (!registry.hasArmedGuards()) {
@@ -57,12 +74,10 @@ function buildNavigatePlugin(
     void registry.run().then((allowed) => {
       if (!allowed) return;
       value.navigatePlugin(pluginId, pagePath, params, search);
-      if (committedRef.current !== null) {
-        committedRef.current = {
-          href: value.resolvePluginPath(pluginId, pagePath, params, search),
-          state: null,
-        };
-      }
+      committed.advance({
+        href: value.resolvePluginPath(pluginId, pagePath, params, search),
+        state: null,
+      });
     });
   };
 }
@@ -75,7 +90,7 @@ function buildNavigateWithOptions(
   hostNavigateWithOptions: NonNullable<NavigationContextValue['navigatePluginWithOptions']>,
   value: NavigationContextValue,
   registry: NavigationGuardRegistry,
-  committedRef: CommittedRef,
+  committed: CommittedHistory,
 ): NonNullable<NavigationContextValue['navigatePluginWithOptions']> {
   return (pluginId, pagePath, params, search, options) => {
     if (!registry.hasArmedGuards()) {
@@ -85,13 +100,10 @@ function buildNavigateWithOptions(
     void registry.run().then((allowed) => {
       if (!allowed) return;
       hostNavigateWithOptions(pluginId, pagePath, params, search, options);
-      if (committedRef.current !== null) {
-        committedRef.current = {
-          href: value.resolvePluginPath(pluginId, pagePath, params, search),
-          state:
-            options?.state !== undefined ? reconstructEntryState(pluginId, options.state) : null,
-        };
-      }
+      committed.advance({
+        href: value.resolvePluginPath(pluginId, pagePath, params, search),
+        state: options?.state !== undefined ? reconstructEntryState(pluginId, options.state) : null,
+      });
     });
   };
 }
@@ -101,15 +113,13 @@ function buildNavigateWithOptions(
 // merged slot, so a later vetoed Back restores the UPDATED state. URL is unchanged.
 function buildUpdateEntryState(
   hostUpdateEntryState: NonNullable<NavigationContextValue['updatePluginEntryState']>,
-  committedRef: CommittedRef,
+  committed: CommittedHistory,
 ): NonNullable<NavigationContextValue['updatePluginEntryState']> {
   return (pluginId, state) => {
     hostUpdateEntryState(pluginId, state);
-    if (committedRef.current !== null) {
-      committedRef.current = {
-        href: committedRef.current.href,
-        state: mergeEntryState(committedRef.current.state, pluginId, state),
-      };
+    const { entry } = committed;
+    if (entry !== null) {
+      committed.advance({ href: entry.href, state: mergeEntryState(entry.state, pluginId, state) });
     }
   };
 }
@@ -123,12 +133,12 @@ function buildUpdateEntryState(
 export function buildGuardedNavigation(
   value: NavigationContextValue,
   registry: NavigationGuardRegistry,
-  committedRef: CommittedRef,
+  committed: CommittedHistory,
 ): NavigationContextValue {
   const result: NavigationContextValue = {
     ...value,
-    navigate: buildNavigate(value, registry, committedRef),
-    navigatePlugin: buildNavigatePlugin(value, registry, committedRef),
+    navigate: buildNavigate(value, registry, committed),
+    navigatePlugin: buildNavigatePlugin(value, registry, committed),
   };
   const hostNavigateWithOptions = value.navigatePluginWithOptions;
   if (hostNavigateWithOptions !== undefined) {
@@ -136,12 +146,12 @@ export function buildGuardedNavigation(
       hostNavigateWithOptions,
       value,
       registry,
-      committedRef,
+      committed,
     );
   }
   const hostUpdateEntryState = value.updatePluginEntryState;
   if (hostUpdateEntryState !== undefined) {
-    result.updatePluginEntryState = buildUpdateEntryState(hostUpdateEntryState, committedRef);
+    result.updatePluginEntryState = buildUpdateEntryState(hostUpdateEntryState, committed);
   }
   return result;
 }

@@ -16,7 +16,9 @@
  *   up with a test version beside its live one, one asleep and shared, one failed, under the
  *   count of the caller's apps.
  */
-import { AGENT_TEMPLATES, stubAgentTemplates } from '../shared/agent-stubs.mjs';
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { STATUS_DIGEST_TEMPLATE, stubAgentTemplates } from '../shared/agent-stubs.mjs';
 import { WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { stubSessionFields } from '../shared/framed-session.mjs';
 import { answerGet, liveData, stubGet } from '../shared/route-stubs.mjs';
@@ -49,7 +51,7 @@ const PICKER_STORED_FILES = [
 /** The saved agent's version body the Skills section frame opens: an installed skill pinned at
  * an older version than the one installed, and a folder of stored files. */
 const PICKER_TEMPLATE_BODY = {
-  kind: AGENT_TEMPLATES[0].kind,
+  kind: STATUS_DIGEST_TEMPLATE.kind,
   instructions: 'Summarise the open alerts.',
   environment: { image: null, packages: null },
   skills: [
@@ -77,14 +79,18 @@ const PICKER_TEMPLATE_BODY = {
 
 /** The saved agent as `GET /api/agents/{name}` returns it. */
 const PICKER_TEMPLATE = {
-  ...AGENT_TEMPLATES[0],
+  ...STATUS_DIGEST_TEMPLATE,
   ...PICKER_TEMPLATE_BODY,
   transferred_at: null,
   transferred_by: null,
 };
 
-/** Serve the agent editor's reads: the kinds, the installed skills, the stored files and the
- * saved agent with its history, the session acting as the agent's owner. */
+/**
+ * Serve the agent editor's reads: the kinds, the installed skills, the stored files and the
+ * saved agent with its history, the session acting as the agent's owner.
+ *
+ * @param {Page} page
+ */
 async function stubAgentEditor(page) {
   await stubAgentTemplates(page);
   await stubSessionFields(page, { owner_user_id: PICKER_TEMPLATE.owner });
@@ -140,7 +146,11 @@ const LISTED_APPS = [
   ...app,
 }));
 
-/** Serve the published apps, and the caller's limits with those apps counted. */
+/**
+ * Serve the published apps, and the caller's limits with those apps counted.
+ *
+ * @param {Page} page
+ */
 async function stubApps(page) {
   await stubGet(page, '/api/publications', { items: LISTED_APPS });
   await answerGet(page, '/api/me/limits', async (route) => ({
@@ -149,7 +159,13 @@ async function stubApps(page) {
   }));
 }
 
-/** Open the agent editor picker whose field is `field`, in the section `section`. */
+/**
+ * Open the agent editor picker whose field is `field`, in the section `section`.
+ *
+ * @param {Page} page
+ * @param {string} section
+ * @param {string} field
+ */
 async function openEditorPicker(page, section, field) {
   const add = page.getByRole('region', { name: section }).getByRole('combobox', { name: field });
   await add.scrollIntoViewIfNeeded();
@@ -157,6 +173,7 @@ async function openEditorPicker(page, section, field) {
   await page.getByRole('listbox').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The agents explorer over the forced templates — one private, one shared with
@@ -236,4 +253,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

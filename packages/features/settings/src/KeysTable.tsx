@@ -4,20 +4,7 @@
  * with per-row Edit / History / Revoke actions. Key MATERIAL is never returned by the
  * server, so it never appears here.
  */
-import {
-  Badge,
-  Button,
-  Card,
-  EmptyState,
-  ScrollRegion,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  Tooltip,
-  TR,
-} from '@tai42/studio-sdk';
+import { Badge, Button, Card, EmptyState, TableFrame, TD, Tooltip, TR } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { FULL_ACCESS_SCOPE } from './api-keys-gating';
@@ -200,51 +187,47 @@ export function KeysTable({
           description={readOnly ? undefined : 'Create a key to provision access.'}
         />
       ) : (
-        <ScrollRegion label="API keys">
-          <Table>
-            <THead>
-              <TR>
-                <TH>User ID</TH>
-                {/* The key's owning principal, resolved server-side to kind + display name. */}
-                <TH>Principal</TH>
-                <TH>Description</TH>
-                <TH>Scopes</TH>
-                {/* Edit and Revoke need the mint grant; History the policy-history read. */}
-                <TH>Actions</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {keys.map((payload) => (
-                <TR key={payload.user_id}>
-                  <TD className="tai-mono">{payload.user_id}</TD>
-                  <TD>
-                    <PrincipalCell payload={payload} />
-                  </TD>
-                  <TD>{payload.description}</TD>
-                  <TD>
-                    <div style={badgeRowStyle}>
-                      {(payload.scopes ?? []).map((scope) => (
-                        <Badge key={scope} variant="neutral">
-                          {scope === FULL_ACCESS_SCOPE ? 'Full access' : scope}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TD>
-                  <TD>
-                    <KeyRowActions
-                      payload={payload}
-                      readOnly={readOnly}
-                      historyVisible={historyVisible}
-                      onEdit={onEdit}
-                      onHistory={onHistory}
-                      onRevoke={onRevoke}
-                    />
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
+        <TableFrame
+          label="API keys"
+          columns={[
+            'User ID',
+            // The key's owning principal, resolved server-side to kind + display name.
+            'Principal',
+            'Description',
+            'Scopes',
+            // Edit and Revoke need the mint grant; History the policy-history read.
+            'Actions',
+          ]}
+        >
+          {keys.map((payload) => (
+            <TR key={payload.user_id}>
+              <TD className="tai-mono">{payload.user_id}</TD>
+              <TD>
+                <PrincipalCell payload={payload} />
+              </TD>
+              <TD>{payload.description}</TD>
+              <TD>
+                <div style={badgeRowStyle}>
+                  {(payload.scopes ?? []).map((scope) => (
+                    <Badge key={scope} variant="neutral">
+                      {scope === FULL_ACCESS_SCOPE ? 'Full access' : scope}
+                    </Badge>
+                  ))}
+                </div>
+              </TD>
+              <TD>
+                <KeyRowActions
+                  payload={payload}
+                  readOnly={readOnly}
+                  historyVisible={historyVisible}
+                  onEdit={onEdit}
+                  onHistory={onHistory}
+                  onRevoke={onRevoke}
+                />
+              </TD>
+            </TR>
+          ))}
+        </TableFrame>
       )}
     </Card>
   );

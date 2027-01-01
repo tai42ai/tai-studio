@@ -8,6 +8,7 @@ import { apiRoutes } from '@tai42/api-client';
 import {
   Button,
   coversOwnerAct,
+  heldDialog,
   OwnershipBadges,
   useCapabilities,
   useOpenDialog,
@@ -47,7 +48,7 @@ export function RecordHeader({
 }: RecordHeaderProps): ReactNode {
   const { state: access } = useCapabilities();
   const dialogs = useOpenDialog<{ readonly act: 'share' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, writeEnds.failed);
   const canShare = record !== undefined && coversOwnerAct(access, record.owner, SHARE_ROUTE[kind]);
   return (
     <header style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
@@ -88,16 +89,14 @@ export function RecordHeader({
         <p style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}>{description}</p>
       ) : null}
       {children}
-      {dialog !== null && record !== undefined ? (
+      {held !== null && record !== undefined ? (
         <StateShareDialog
-          key={dialogs.key}
+          key={held.key}
           kind={kind}
           name={name}
           sharedWith={record.shared_with}
-          onFailed={dialogs.failureOfDialogAct(dialog, writeEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </header>

@@ -374,16 +374,6 @@ export function renderInline(text: string, keyBase: string): ReactNode[] {
   return nodes;
 }
 
-/**
- * Test-only entry point to the inline scanner. Resolves inline markup to React
- * nodes exactly as `renderInline` does, but without mounting or serializing a
- * DOM, so a test can time the scan itself in isolation from render cost. Not part
- * of the public API.
- */
-export function scanInline(text: string): ReactNode[] {
-  return renderInline(text, 'k');
-}
-
 function renderInlineMatch(found: InlineFound, key: string): ReactNode {
   switch (found.kind) {
     case 'code':

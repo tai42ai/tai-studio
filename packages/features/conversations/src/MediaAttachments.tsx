@@ -29,6 +29,7 @@ import {
   ExternalLinkButton,
   isRenderableMediaSrc,
   isServedMediaUrl,
+  mediaCaption,
   MediaDocument,
   MediaImage,
   MediaPlayer,
@@ -147,10 +148,8 @@ function AttachmentItem({
   }
 
   const media: AttachmentMediaItem = parsed.data;
-  // A blank (empty/whitespace) caption or filename is treated as absent so the alt and
-  // the download label fall back to their defaults rather than rendering an empty label.
-  const caption =
-    typeof media.caption === 'string' && media.caption.trim() !== '' ? media.caption : undefined;
+  const caption = mediaCaption(media.caption);
+  // A blank file name counts as none: the alt and the download label take their defaults.
   const filename =
     typeof media.filename === 'string' && media.filename.trim() !== '' ? media.filename : undefined;
 

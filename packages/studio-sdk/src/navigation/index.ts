@@ -10,6 +10,8 @@ export {
   useResolvePath,
 } from './context';
 export type { HandedTab, HandedTabPageProps, HandedTabProps } from './handed-tab';
+export { mergeSearch } from './merge-search';
+export { takePlainClick } from './plain-click';
 export type { PageToken } from './route-labels';
 export { isPageToken, noPageLabel, ROUTE_LABELS } from './route-labels';
 export { sessionSearch } from './session-search';
@@ -27,3 +29,5 @@ export type {
 } from './types';
 export type { SearchCommitParams } from './use-search-commit';
 export { useSearchCommit, useSearchDraft } from './use-search-commit';
+export type { SearchedRouteToken, SearchFilter, SearchFilterParams } from './use-search-filter';
+export { useSearchFilter } from './use-search-filter';

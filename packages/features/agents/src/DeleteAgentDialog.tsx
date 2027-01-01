@@ -3,7 +3,7 @@
  * server's refusal shows in the dialog. A delete that lands drops the template's reads and
  * hands back to the page.
  */
-import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -41,18 +41,15 @@ export function DeleteAgentDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Delete ${name}?`}
       confirmLabel="Delete agent"
       pendingLabel="Deleting"
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope }}
-      onConfirm={() => {
-        remove.mutate();
-      }}
+      write={remove}
+      scope={scope}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>Nobody can open a session from it afterwards.</p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

@@ -6,9 +6,10 @@ import {
   errorMessage,
   ErrorState,
   Field,
+  heldDialog,
   matchesSearch,
   type OwedEnd,
-  Skeleton,
+  SkeletonRows,
   TextInput,
   useApi,
   useOpenDialog,
@@ -84,13 +85,7 @@ function Places({
     }
   }
   if (places.data === undefined || formats.data === undefined) {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="places-loading">
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
+    return <SkeletonRows height={40} data-testid="places-loading" />;
   }
   return <ListedPlaces places={places.data} formats={formats.data} onEdit={onEdit} />;
 }
@@ -111,7 +106,7 @@ export function PlacesCard({ announce, lineEnds, onOwed }: PlacesCardProps): Rea
   const conversions = useQuery(conversionsQuery(api));
   useRegisterRefreshableRead(places);
   const dialogs = useOpenDialog<ConversionPlace>();
-  const { dialog: edited } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   return (
     <Card>
       <div className="tai-stack">
@@ -130,18 +125,16 @@ export function PlacesCard({ announce, lineEnds, onOwed }: PlacesCardProps): Rea
           }}
         />
       </div>
-      {edited === null || formats.data === undefined ? null : (
+      {held === null || formats.data === undefined ? null : (
         <LinesDialog
-          key={dialogs.key}
-          place={edited}
+          key={held.key}
+          place={held.dialog}
           formats={formats.data}
           conversions={conversions}
           announce={announce}
-          onFailed={dialogs.failureOfDialogAct(edited, lineEnds.failed)}
+          onFailed={held.onFailed}
           onOwed={onOwed}
-          onClose={() => {
-            dialogs.close(edited);
-          }}
+          onClose={held.onClose}
         />
       )}
     </Card>

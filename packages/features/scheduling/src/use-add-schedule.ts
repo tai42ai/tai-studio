@@ -61,8 +61,8 @@ export function useAddSchedule({
   const [inputError, setInputError] = useState<string | null>(null);
 
   const add = useMutation({
-    mutationFn: ({ body }: { readonly name: string; readonly body: ScheduleBody }) =>
-      api.addSchedule(body),
+    mutationFn: (write: { readonly name: string; readonly body: ScheduleBody }) =>
+      api.addSchedule(write.body),
     onSuccess: (_added, { body }) => {
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       void invalidateBoundStateAttachments(queryClient, body.state_binding ?? null);

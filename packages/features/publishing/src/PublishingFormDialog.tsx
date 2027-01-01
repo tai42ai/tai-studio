@@ -12,7 +12,7 @@ import {
   featureDisabledMessage,
   isFeatureDisabled,
   publishingQuery,
-  Skeleton,
+  SkeletonRows,
   useApi,
   useCloseOnce,
 } from '@tai42/studio-sdk';
@@ -34,12 +34,7 @@ function insteadOfForm(publishing: UseQueryResult<PublishingFacts>): ReactNode {
     );
   }
   if (publishing.isPending) {
-    return (
-      <div className="tai-stack" data-testid="publishing-form-loading">
-        <Skeleton height={64} />
-        <Skeleton height={64} />
-      </div>
-    );
+    return <SkeletonRows count={2} height={64} gap={4} data-testid="publishing-form-loading" />;
   }
   if (publishing.isLoadingError) {
     return (

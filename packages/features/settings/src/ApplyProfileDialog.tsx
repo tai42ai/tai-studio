@@ -15,6 +15,10 @@ import {
   ErrorState,
   FleetOutcomeReport,
   isSettledRead,
+  reportLabelStyle,
+  reportNoteStyle,
+  reportRowListStyle,
+  reportTitleStyle,
   Spinner,
   useApi,
   useNavigationGuard,
@@ -45,36 +49,10 @@ const dangerPanelStyle: CSSProperties = {
   fontSize: 'var(--tai-text-sm)',
 };
 
-const labelStyle: CSSProperties = {
-  fontSize: 'var(--tai-text-sm)',
-  color: 'var(--tai-color-text-muted)',
-};
-
-const rowListStyle: CSSProperties = {
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-3)',
-};
-
 const actionsStyle: CSSProperties = {
   display: 'flex',
   gap: 'var(--tai-space-2)',
   alignItems: 'center',
-};
-
-const noteStyle: CSSProperties = {
-  margin: '0 0 var(--tai-space-3)',
-  color: 'var(--tai-color-text-muted)',
-  fontSize: 'var(--tai-text-sm)',
-};
-
-const sectionTitleStyle: CSSProperties = {
-  margin: '0 0 var(--tai-space-2)',
-  fontSize: 'var(--tai-text-md)',
-  color: 'var(--tai-color-text)',
 };
 
 const pendingStyle: CSSProperties = {
@@ -105,9 +83,9 @@ function ApplyReport({ report }: { readonly report: ApplyResponse }): ReactNode 
       />
 
       <section>
-        <h4 style={sectionTitleStyle}>Hot-swapped</h4>
+        <h4 style={reportTitleStyle}>Hot-swapped</h4>
         {report.hot.length === 0 ? (
-          <p style={noteStyle}>No keys were hot-swapped.</p>
+          <p style={reportNoteStyle}>No keys were hot-swapped.</p>
         ) : (
           <div style={actionsStyle}>
             {report.hot.map((key) => (
@@ -121,13 +99,13 @@ function ApplyReport({ report }: { readonly report: ApplyResponse }): ReactNode 
 
       {unjoinedFresh.length > 0 ? (
         <section>
-          <h4 style={sectionTitleStyle}>Fresh lives</h4>
-          <ul style={rowListStyle} data-testid="apply-fresh">
+          <h4 style={reportTitleStyle}>Fresh lives</h4>
+          <ul style={reportRowListStyle} data-testid="apply-fresh">
             {unjoinedFresh.map((life) => (
               <li key={`${life.name}-${life.kind}-${String(life.generation)}`} className="tai-row">
                 <span className="tai-mono">{life.name}</span>
                 <Badge variant="neutral">{life.kind}</Badge>
-                <span style={labelStyle}>life {String(life.generation)}</span>
+                <span style={reportLabelStyle}>life {String(life.generation)}</span>
               </li>
             ))}
           </ul>

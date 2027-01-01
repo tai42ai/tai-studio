@@ -703,8 +703,10 @@ describe('ExplorerView pagination and count', () => {
     }));
   }
 
-  function renderPaged(overrides: Partial<ExplorerViewProps<Row>> & { viewSurface: string }) {
-    return render(
+  function paged(
+    overrides: Partial<ExplorerViewProps<Row>> & { viewSurface: string },
+  ): ReactElement {
+    return (
       <ExplorerView<Row>
         items={items(0)}
         getItemKey={(row) => row.id}
@@ -719,8 +721,12 @@ describe('ExplorerView pagination and count', () => {
         renderCard={(row) => <Card interactive>{row.name}</Card>}
         emptyStates={EMPTY_STATES}
         {...overrides}
-      />,
+      />
     );
+  }
+
+  function renderPaged(overrides: Partial<ExplorerViewProps<Row>> & { viewSurface: string }) {
+    return render(paged(overrides));
   }
 
   it('renders the count summary as the total across folders, distinct from the footer N', () => {
@@ -934,6 +940,70 @@ describe('ExplorerView pagination and count', () => {
     await userEvent.click(await screen.findByRole('option', { name: '24 per page' }));
     expect(screen.getByText('Page 1 of 1')).toBeInTheDocument();
     expect(screen.getByText('1–15 of 15 entries')).toBeInTheDocument();
+  });
+
+  describe('from a page past the end of the next view', () => {
+    const ROOT_ROWS = items(60).map((row, index) => ({
+      ...row,
+      name: `${index % 2 === 0 ? 'kept' : 'other'}-${row.name}`,
+      tags: index % 2 === 0 ? ['keep'] : [],
+    }));
+    const ROWS_AND_FOLDER = [...ROOT_ROWS, ...items(30, 'a')];
+    const FOLDER_A: Folder[] = [{ id: 'a', name: 'A', parentId: null }];
+    const searchFor = (value: string): ExplorerSearch<Row> => ({
+      value,
+      onChange: vi.fn(),
+      texts: (row) => [row.name],
+      label: 'Search rows',
+    });
+    const tagged = (selected: readonly string[]): ExplorerTags<Row> => ({
+      getTags: (row) => row.tags,
+      selected,
+      onChange: vi.fn(),
+      untaggedLabel: 'Untagged',
+      filterLabel: 'Filter rows by tag',
+    });
+
+    async function openLastPage(
+      view: Partial<ExplorerViewProps<Row>> & { viewSurface: string },
+      pages: number,
+    ) {
+      globalThis.localStorage.setItem(PAGE_SIZE_KEY(view.viewSurface), '12');
+      const rendered = renderPaged(view);
+      for (let page = 1; page < pages; page += 1) {
+        await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      }
+      expect(screen.getByText(`Page ${String(pages)} of ${String(pages)}`)).toBeInTheDocument();
+      return rendered;
+    }
+
+    it.each([
+      ['a search', { search: searchFor('') }, { search: searchFor('kept') }, 5],
+      ['a tag', { tags: tagged([]) }, { tags: tagged(['keep']) }, 5],
+      [
+        'a folder',
+        { items: ROWS_AND_FOLDER, folders: FOLDER_A },
+        { items: ROWS_AND_FOLDER, folders: FOLDER_A, currentFolderId: 'a' },
+        6,
+      ],
+    ] satisfies [
+      string,
+      Partial<ExplorerViewProps<Row>>,
+      Partial<ExplorerViewProps<Row>>,
+      number,
+    ][])('opens %s on page 1', async (name, before, after, pages) => {
+      const view = { viewSurface: `late-page-${name}`, items: ROOT_ROWS };
+      const { rerender } = await openLastPage({ ...view, ...before }, pages);
+      rerender(paged({ ...view, ...after }));
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
+
+    it('opens another page size on page 1', async () => {
+      await openLastPage({ viewSurface: 'late-page-size', items: ROOT_ROWS }, 5);
+      await userEvent.click(screen.getByRole('combobox', { name: 'Items per page' }));
+      await userEvent.click(await screen.findByRole('option', { name: '24 per page' }));
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
   });
 
   it('clamps to the last page when the entry set shrinks below the current page', async () => {

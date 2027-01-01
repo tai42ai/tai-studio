@@ -1,10 +1,10 @@
 import type { MarketplaceSearchRow } from '@tai42/api-client';
-import { AppLink, Badge, Card, IconTile } from '@tai42/studio-sdk';
+import { AppLink, Badge, Card, IconTile, mergeSearch } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { listingBadges } from './badges';
 import { formatUpdatedAt, listingTitle } from './display';
-import { type MarketplaceSearch, mergeSearch } from './filters';
+import { type MarketplaceSearch } from './filters';
 
 /**
  * One listing card: name, reference, description, badges, downloads, and a

@@ -3,34 +3,17 @@
  * schedule can drive a parkable run, so `start_expr` builds the fired tool's kwargs,
  * `cancel_expr` / `resume_expr` act on the run's parked interactions, and
  * `extras_expr` builds the started run's extras. Each evaluates over the schedule's
- * fired tool ARGUMENTS and reads the run's currently parked interactions as `$parked`
- * (a hand mirror of the contract's PARKED variable). An agent or a session target's
- * `start_expr` evaluates over the schedule's input instead, building the session's input.
+ * fired tool ARGUMENTS and reads the run's currently parked interactions as `$parked`.
+ * An agent or a session target's `start_expr` evaluates over the schedule's input instead,
+ * building the session's input.
  * There is no author-time validate endpoint for a schedule spec, so none wires
  * `serverValidate`.
  */
-import type { JqFieldDeclaration, JqVariableDescriptor } from '@tai42/jq-studio';
+import type { JqFieldDeclaration } from '@tai42/jq-studio';
+import { PARKED_VARIABLE } from '@tai42/studio-sdk';
 
 const ARGUMENTS_BLURB =
   "The schedule's fired tool arguments. Map them to the value each door jq consumes.";
-
-/** The `$parked` variable the four door jqs read beside the arguments `.`. */
-const PARKED_VARIABLE: JqVariableDescriptor = {
-  name: 'parked',
-  blurb:
-    "The run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone.",
-  keys: [],
-  sample: [
-    {
-      id: 'i-42',
-      status: 'asking',
-      to: 'caller',
-      asked_by: ['main'],
-      question: 'proceed?',
-      answer_format: 'confirm',
-    },
-  ],
-};
 
 /** `start_expr`: builds the fired tool's kwargs from the stored arguments. */
 export const SCHEDULE_START_EXPR_DECLARATION: JqFieldDeclaration = {

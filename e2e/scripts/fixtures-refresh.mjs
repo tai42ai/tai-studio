@@ -11,26 +11,34 @@
  * Requires the boot skeleton up (e2e/boot/boot.sh) and STUDIO_API_KEY set to the
  * seeded key.
  */
-import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import {
-  FIXTURE_ENDPOINTS,
   assertCaptureSetSafe,
+  FIXTURE_ENDPOINTS,
 } from '../../packages/api-client/fixtures/contract.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const fixturesDir = resolve(scriptDir, '../../packages/api-client/fixtures');
 
-const API_KEY = process.env.STUDIO_API_KEY;
-if (!API_KEY) {
-  throw new Error(
-    'STUDIO_API_KEY is required (the seeded e2e key) — refusing to capture without it.',
-  );
+/** The seeded e2e key the capture authenticates with. */
+function readApiKey() {
+  const key = process.env.STUDIO_API_KEY;
+  if (!key) {
+    throw new Error(
+      'STUDIO_API_KEY is required (the seeded e2e key) — refusing to capture without it.',
+    );
+  }
+  return key;
 }
+
+const API_KEY = readApiKey();
 const PORT = process.env.STUDIO_PORT ?? '8765';
 const BASE_URL = process.env.STUDIO_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 
+/** @param {(typeof FIXTURE_ENDPOINTS)[number]} endpoint */
 async function capture(endpoint) {
   const res = await fetch(`${BASE_URL}${endpoint.path}`, {
     headers: { 'x-api-key': API_KEY, accept: 'application/json' },

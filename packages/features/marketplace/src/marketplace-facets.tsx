@@ -4,6 +4,7 @@ import {
   errorMessage,
   ErrorState,
   Field,
+  mergeSearch,
   Select,
   TextInput,
   useApi,
@@ -13,7 +14,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
-import { type MarketplaceSearch, mergeSearch } from './filters';
+import { type MarketplaceSearch } from './filters';
 import { marketplaceCategoriesKey, marketplaceKindsKey } from './keys';
 
 /** The Select sentinel for the cleared / default option (empty item values are invalid). */

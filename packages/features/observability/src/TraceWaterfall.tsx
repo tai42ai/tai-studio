@@ -12,6 +12,7 @@ import {
   isBlankSearch,
   matchesSearch,
   TextInput,
+  toggledMember,
 } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 
@@ -56,12 +57,7 @@ export function TraceWaterfall({
   const allCollapsed = parentIds.length > 0 && parentIds.every((id) => collapsed.has(id));
 
   const toggle = (id: string): void => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setCollapsed((prev) => toggledMember(prev, id, !prev.has(id)));
   };
 
   const collapseAll = (): void => {
@@ -129,35 +125,19 @@ export function TraceWaterfall({
       </div>
 
       <div style={listStyle}>
-        {matches !== null ? (
-          matches.length === 0 ? (
-            <p
-              style={{
-                margin: 0,
-                padding: 'var(--tai-space-3)',
-                fontSize: 'var(--tai-text-sm)',
-                color: 'var(--tai-color-text-muted)',
-              }}
-            >
-              No spans match “{filter}”.
-            </p>
-          ) : (
-            matches.map((node) => (
-              <Row
-                key={node.span.id}
-                node={node}
-                depth={0}
-                tree={tree}
-                selectedId={selectedId}
-                collapsed={collapsed}
-                onSelect={onSelect}
-                onToggle={toggle}
-                flat
-              />
-            ))
-          )
+        {matches?.length === 0 ? (
+          <p
+            style={{
+              margin: 0,
+              padding: 'var(--tai-space-3)',
+              fontSize: 'var(--tai-text-sm)',
+              color: 'var(--tai-color-text-muted)',
+            }}
+          >
+            No spans match “{filter}”.
+          </p>
         ) : (
-          tree.roots.map((node) => (
+          (matches ?? tree.roots).map((node) => (
             <Row
               key={node.span.id}
               node={node}
@@ -167,7 +147,7 @@ export function TraceWaterfall({
               collapsed={collapsed}
               onSelect={onSelect}
               onToggle={toggle}
-              flat={false}
+              flat={matches !== null}
             />
           ))
         )}

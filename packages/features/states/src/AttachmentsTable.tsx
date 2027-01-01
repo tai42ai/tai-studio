@@ -17,16 +17,9 @@ import {
   coversOwnerAct,
   EditIcon,
   EmptyState,
-  errorMessage,
-  ErrorState,
   OutsideAccessNote,
-  ScrollRegion,
-  Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   UnplugIcon,
   useCapabilities,
@@ -36,6 +29,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { DetachTemplateDialog } from './DetachTemplateDialog';
+import { SectionHead } from './SectionHead';
+import { StatesRead } from './StatesRead';
 
 export interface AttachmentsTableProps {
   readonly state: StateDetail;
@@ -50,7 +45,7 @@ export interface AttachmentsTableProps {
   readonly writeEnds: WriteLineEnds;
 }
 
-/** The attachment rows, each with its Edit-declarations and Detach actions. */
+/** The attachments' table, a row each with its Edit-declarations and Detach actions. */
 function AttachmentRows({
   owner,
   attachments,
@@ -76,71 +71,69 @@ function AttachmentRows({
   );
   const hasActions = canEdit || canDetach;
   return (
-    <Table>
-      <THead>
-        <TR>
-          <TH>Template</TH>
-          <TH>Path</TH>
-          <TH>Parameters</TH>
-          <TH>Declarations</TH>
-          {hasActions ? <TH>Actions</TH> : null}
-        </TR>
-      </THead>
-      <TBody>
-        {attachments.map((attachment) => (
-          <TR key={`${attachment.template}:${attachment.path.join('/')}`}>
+    <TableFrame
+      label="Attachments"
+      columns={[
+        'Template',
+        'Path',
+        'Parameters',
+        'Declarations',
+        ...(hasActions ? ['Actions'] : []),
+      ]}
+    >
+      {attachments.map((attachment) => (
+        <TR key={`${attachment.template}:${attachment.path.join('/')}`}>
+          <TD>
+            <Badge variant="primary">{attachment.template}</Badge>
+          </TD>
+          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+            {attachment.path.length > 0 ? attachment.path.join(' / ') : '(root)'}
+          </TD>
+          <TD>{Object.keys(attachment.parameters).length}</TD>
+          <TD>{Object.keys(attachment.declarations).length}</TD>
+          {hasActions ? (
             <TD>
-              <Badge variant="primary">{attachment.template}</Badge>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 'var(--tai-space-2)',
+                  justifyContent: 'flex-end',
+                  flexWrap: 'nowrap',
+                }}
+              >
+                {canEdit ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label="Edit declarations"
+                    title="Edit declarations"
+                    onClick={() => {
+                      onEdit(attachment);
+                    }}
+                  >
+                    <EditIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+                {canDetach ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-label="Detach"
+                    title="Detach"
+                    style={{ color: 'var(--tai-color-err-text)' }}
+                    onClick={() => {
+                      onDetach(attachment.template);
+                    }}
+                  >
+                    <UnplugIcon aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
             </TD>
-            <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-              {attachment.path.length > 0 ? attachment.path.join(' / ') : '(root)'}
-            </TD>
-            <TD>{Object.keys(attachment.parameters).length}</TD>
-            <TD>{Object.keys(attachment.declarations).length}</TD>
-            {hasActions ? (
-              <TD>
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 'var(--tai-space-2)',
-                    justifyContent: 'flex-end',
-                    flexWrap: 'nowrap',
-                  }}
-                >
-                  {canEdit ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label="Edit declarations"
-                      title="Edit declarations"
-                      onClick={() => {
-                        onEdit(attachment);
-                      }}
-                    >
-                      <EditIcon aria-hidden="true" />
-                    </Button>
-                  ) : null}
-                  {canDetach ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      aria-label="Detach"
-                      title="Detach"
-                      style={{ color: 'var(--tai-color-err-text)' }}
-                      onClick={() => {
-                        onDetach(attachment.template);
-                      }}
-                    >
-                      <UnplugIcon aria-hidden="true" />
-                    </Button>
-                  ) : null}
-                </div>
-              </TD>
-            ) : null}
-          </TR>
-        ))}
-      </TBody>
-    </Table>
+          ) : null}
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -167,47 +160,32 @@ export function AttachmentsTable({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 'var(--tai-space-2)',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Attachments</h3>
-        {attachButton}
-      </div>
+      <SectionHead title="Attachments">{attachButton}</SectionHead>
       {canAttach ? null : (
         <OutsideAccessNote>Attaching a template is outside your access.</OutsideAccessNote>
       )}
-      {attachments.isPending ? (
-        <Skeleton height={120} />
-      ) : attachments.isLoadingError ? (
-        <ErrorState
-          message={errorMessage(attachments.error)}
-          onRetry={() => void attachments.refetch()}
-        />
-      ) : attachments.data.length === 0 ? (
-        <EmptyState
-          title="No templates attached"
-          description={
-            canAttach
-              ? 'Attach a template to add its structure, template jq and declarations to this state.'
-              : undefined
-          }
-          action={attachButton}
-        />
-      ) : (
-        <ScrollRegion label="Attachments">
-          <AttachmentRows
-            owner={state.owner}
-            attachments={attachments.data}
-            onEdit={onEdit}
-            onDetach={setDetach}
-          />
-        </ScrollRegion>
-      )}
+      <StatesRead query={attachments} height={120}>
+        {(attached) =>
+          attached.length === 0 ? (
+            <EmptyState
+              title="No templates attached"
+              description={
+                canAttach
+                  ? 'Attach a template to add its structure, template jq and declarations to this state.'
+                  : undefined
+              }
+              action={attachButton}
+            />
+          ) : (
+            <AttachmentRows
+              owner={state.owner}
+              attachments={attached}
+              onEdit={onEdit}
+              onDetach={setDetach}
+            />
+          )
+        }
+      </StatesRead>
 
       {detach !== null ? (
         <DetachTemplateDialog

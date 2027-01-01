@@ -13,19 +13,17 @@ import {
   Badge,
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   errorMessage,
   ErrorState,
+  type HeldDialog,
+  heldDialog,
   RunIdCell,
-  ScrollRegion,
   Skeleton,
   Spinner,
-  Table,
+  TableFrame,
   Tabs,
-  TBody,
   TD,
-  TH,
-  THead,
   TR,
   useApi,
   useCanWrite,
@@ -35,7 +33,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { formatAge } from './formatAge';
 import { type PendingSavesFilter, statePendingSavesKey, STATES_KEY_ROOT } from './keys';
@@ -139,9 +137,7 @@ export function PendingSavesCard({ writeEnds }: { readonly writeEnds: WriteLineE
 
   const firstPage = query.data?.pages[0];
   const noneFailed = firstPage?.failed === 0 && firstPage.outstanding > 0;
-  useEffect(() => {
-    if (chosen === null && noneFailed) setFallback('outstanding');
-  }, [chosen, noneFailed]);
+  if (chosen === null && fallback === 'failed' && noneFailed) setFallback('outstanding');
 
   const header = <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>Pending saves</h3>;
   let body: ReactNode;
@@ -222,28 +218,24 @@ function PendingSavesTable({
     return <p style={MUTED}>{empty}</p>;
   }
   return (
-    <ScrollRegion label="Pending saves">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Save</TH>
-            <TH>Status</TH>
-            <TH>Subjects</TH>
-            <TH>Calls</TH>
-            <TH>Run</TH>
-            <TH>Age</TH>
-            <TH>Attempts</TH>
-            <TH>Last error</TH>
-            <TH>Actions</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map((row) => (
-            <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Pending saves"
+      columns={[
+        'Save',
+        'Status',
+        'Subjects',
+        'Calls',
+        'Run',
+        'Age',
+        'Attempts',
+        'Last error',
+        'Actions',
+      ]}
+    >
+      {rows.map((row) => (
+        <PendingSaveRow key={row.id} row={row} writeEnds={writeEnds} />
+      ))}
+    </TableFrame>
   );
 }
 
@@ -270,18 +262,15 @@ function DiscardPendingSave({
 }): ReactNode {
   const api = useApi();
   const dialogs = useOpenDialog<DiscardDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, writeEnds.failed);
   const discard = useMutation({
-    mutationFn: (_from: DiscardDialog) => api.discardPendingSave(row.id),
+    mutationFn: (_from: HeldDialog<DiscardDialog>) => api.discardPendingSave(row.id),
     onSuccess: async (_discarded, from) => {
-      dialogs.close(from);
+      from.onClose();
       await onDiscarded();
     },
     onError: (error, from) => {
-      dialogs.failureOfDialogAct(
-        from,
-        writeEnds.failed,
-      )({ error, scope: DISCARD, about: `${DISCARD} ${row.id}` });
+      from.onFailed({ error, scope: DISCARD, about: `${DISCARD} ${row.id}` });
     },
   });
   return (
@@ -297,26 +286,26 @@ function DiscardPendingSave({
       >
         Discard
       </Button>
-      {dialog !== null ? (
-        <ConfirmDialog
-          key={dialogs.key}
+      {held !== null ? (
+        <ConfirmWriteDialog
+          key={held.key}
           title={`Discard pending save ${row.id}?`}
           confirmLabel="Discard save"
           pendingLabel="Discarding"
           confirmVariant="danger"
-          isPending={discard.isPending}
-          failure={{ error: discard.error, scope: DISCARD }}
-          onConfirm={() => {
-            discard.mutate(dialog);
+          write={{
+            ...discard,
+            mutate: () => {
+              discard.mutate(held);
+            },
           }}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          scope={DISCARD}
+          onClose={held.onClose}
         >
           {row.status === 'failed'
             ? 'What it has not applied is dropped; records already applied stay. The held subjects are released.'
             : 'Its record writes and deferred calls are dropped and will not apply when the reply arrives or the turn resumes.'}
-        </ConfirmDialog>
+        </ConfirmWriteDialog>
       ) : null}
     </>
   );

@@ -47,11 +47,15 @@ command (`tai42` is an alias), the Prometheus metric namespace (`tai_tool_*`),
 ```bash
 pnpm install
 pnpm -r build          # build first: each package resolves the others through their built declarations
-pnpm -r typecheck
-pnpm -r lint
-pnpm -r format:check
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm knip && pnpm knip:production
 pnpm test --coverage
 ```
+
+CI also runs the shared lint's `python` run (Ruff, Pyright and vulture over the Python) and its `repo` run
+(circular Python imports and repeated code).
 
 `pnpm --filter @tai42/studio-app dev` starts the Vite dev server.
 

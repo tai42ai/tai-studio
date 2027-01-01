@@ -1,6 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Profiler, type ReactNode, StrictMode, useState } from 'react';
+import { Profiler, type ReactNode, StrictMode, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -145,7 +145,9 @@ describe('FailedRefreshBoundary', () => {
     let setFailed: (failed: boolean) => void = () => undefined;
     function Host(): ReactNode {
       const [failed, set] = useState(false);
-      setFailed = set;
+      useEffect(() => {
+        setFailed = set;
+      }, []);
       return (
         <FailedRefreshBoundary noun="widgets">
           <Registrant failed={failed} />
@@ -181,7 +183,9 @@ describe('FailedRefreshBoundary', () => {
     let show: (shown: boolean) => void = () => undefined;
     function Host(): ReactNode {
       const [shown, set] = useState(false);
-      show = set;
+      useEffect(() => {
+        show = set;
+      }, []);
       return (
         <FailedRefreshBoundary noun="widgets">
           {shown ? (

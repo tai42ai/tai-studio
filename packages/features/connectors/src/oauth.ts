@@ -37,11 +37,6 @@ import {
 } from './oauth-callback';
 
 export type { OAuthNotice } from './oauth-callback';
-export {
-  OAUTH_MESSAGE_TYPE,
-  OAUTH_REDIRECT_STORAGE_KEY,
-  OAUTH_RESUME_PARAMS,
-} from './oauth-callback';
 
 export interface UseOAuthPopupOptions {
   /**
@@ -310,6 +305,18 @@ interface ResumeParams {
   readonly extras: string | null;
 }
 
+/** The forwarded result on the page's URL, each field `null` where it carries none. */
+function readResumeParams(): ResumeParams {
+  const search = new URLSearchParams(window.location.search);
+  return {
+    state: search.get(OAUTH_RESUME_PARAMS.state),
+    code: search.get(OAUTH_RESUME_PARAMS.code),
+    error: search.get(OAUTH_RESUME_PARAMS.error),
+    iss: search.get(OAUTH_RESUME_PARAMS.iss),
+    extras: search.get(OAUTH_RESUME_PARAMS.extras),
+  };
+}
+
 /** The forwarded `extras`, read back; `null` where the redirect carried none. */
 function extrasOf(forwarded: string | null): Readonly<Record<string, string>> | null {
   if (forwarded === null) return null;
@@ -364,18 +371,8 @@ export function useOAuthRedirectResume(
 
   // Captured once on first render: a later router-driven URL normalisation must not
   // race the read away before the effect runs.
-  const paramsRef = useRef<ResumeParams | null>(null);
-  if (paramsRef.current === null) {
-    const search = new URLSearchParams(window.location.search);
-    paramsRef.current = {
-      state: search.get(OAUTH_RESUME_PARAMS.state),
-      code: search.get(OAUTH_RESUME_PARAMS.code),
-      error: search.get(OAUTH_RESUME_PARAMS.error),
-      iss: search.get(OAUTH_RESUME_PARAMS.iss),
-      extras: search.get(OAUTH_RESUME_PARAMS.extras),
-    };
-  }
-  const [resuming, setResuming] = useState(() => paramsRef.current?.state != null);
+  const [params] = useState(readResumeParams);
+  const [resuming, setResuming] = useState(params.state !== null);
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -384,8 +381,7 @@ export function useOAuthRedirectResume(
       setResuming(false);
     };
     if (startedRef.current) return;
-    const params = paramsRef.current;
-    if (params?.state == null) return;
+    if (params.state === null) return;
     startedRef.current = true;
 
     // Strip the forwarded parameters immediately: a single-use state must never
@@ -422,7 +418,7 @@ export function useOAuthRedirectResume(
       .catch((err: unknown) => {
         end(completionFailure(err), flow);
       });
-  }, [api, queryClient, onSuccess, onFailure]);
+  }, [api, queryClient, onSuccess, onFailure, params]);
 
   return { resuming };
 }

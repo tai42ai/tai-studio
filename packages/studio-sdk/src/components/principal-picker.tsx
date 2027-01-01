@@ -12,9 +12,9 @@
  */
 import { type ReactNode, useMemo } from 'react';
 
-import { errorMessage, isForbiddenError } from '../errors';
+import { errorMessage } from '../errors';
 import { useFocusAfterRemove } from '../hooks/useFocusAfterRemove';
-import { useRegisterRefreshableRead } from './failed-refresh-notice';
+import { useForbiddenRead } from '../hooks/useForbiddenRead';
 import { CloseIcon } from './icons';
 import type { ListReadFlags } from './named-list-picker';
 import { ActionButton } from './primitives';
@@ -129,12 +129,7 @@ export function PrincipalPicker({
     () => new Map((listed ?? []).map((principal) => [principal.user_id, principal.display_name])),
     [listed],
   );
-  const refused = query.isError && isForbiddenError(query.error);
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !refused,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = useForbiddenRead(query);
 
   if (refused) {
     return (

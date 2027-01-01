@@ -39,8 +39,8 @@ export function useFinishFlow<C>(
   const api = useApi();
   const queryClient = useQueryClient();
   const share = useMutation({
-    mutationFn: ({ answer }: { answer: FlowAnswer; connectorId: C }) =>
-      api.shareConnection(answer.connectionId),
+    mutationFn: (made: { readonly answer: FlowAnswer; readonly connectorId: C }) =>
+      api.shareConnection(made.answer.connectionId),
     onSuccess: (_record, { answer, connectorId }) => {
       refreshConnection(queryClient, answer.connectionId);
       onFinished(answer, connectorId);

@@ -11,14 +11,16 @@
  * - entry-gate-unavailable — the panel's "Entry gate unavailable" card, via the real `GET
  *   /api/plugins` answer with the web channel's mounts emptied.
  */
-import { DEMO_KEY, STUDIO_URL, WAIT_TIMEOUT, deleteRecord } from '../shared/capture-target.mjs';
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { deleteRecord, DEMO_KEY, STUDIO_URL, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 
 /** The two seeded web routes the entry-gate shots drill into, each texted at its own name as its
  * web identity: `ENTRY_GATE_ROUTE` gated with one live `launch` code,
- * `ENTRY_GATE_OPEN_ROUTE` ungated with none. The seed exports their names; there is no static
- * fallback. */
-const ENTRY_GATE_ROUTE = process.env.STUDIO_ENTRY_GATE_ROUTE;
-const ENTRY_GATE_OPEN_ROUTE = process.env.STUDIO_ENTRY_GATE_OPEN_ROUTE;
+ * `ENTRY_GATE_OPEN_ROUTE` ungated with none. The seed exports their names; an empty one is a
+ * variable left unset, which stops a run that holds a frame reading it. */
+const ENTRY_GATE_ROUTE = process.env.STUDIO_ENTRY_GATE_ROUTE ?? '';
+const ENTRY_GATE_OPEN_ROUTE = process.env.STUDIO_ENTRY_GATE_OPEN_ROUTE ?? '';
 
 /** The web channel's entry-gate doors, keyed by a web route's identity. */
 const ENTRY_GATE_DOORS = '/api/channels/web/gates';
@@ -26,7 +28,12 @@ const ENTRY_GATE_DOORS = '/api/channels/web/gates';
 /** The panel the web channel's Studio plugin contributes to a web route's drill-in. */
 const WEB_CHAT_PANEL = 'section[aria-label="Web chat"]';
 
-/** Revoke every live entry code on the web route `identity` through the real gate doors. */
+/**
+ * Revoke every live entry code on the web route `identity` through the real gate doors.
+ *
+ * @param {Page} page
+ * @param {string} identity
+ */
 async function revokeEntryCodes(page, identity) {
   const door = `${ENTRY_GATE_DOORS}/${encodeURIComponent(identity)}`;
   const gate = await page.request.get(`${STUDIO_URL}${door}`, {
@@ -34,11 +41,14 @@ async function revokeEntryCodes(page, identity) {
   });
   if (!gate.ok())
     throw new Error(`reading the entry gate on ${identity} failed (${gate.status()})`);
-  for (const code of (await gate.json()).data.codes) {
+  /** @type {{ data: { codes: { code_id: string }[] } }} */
+  const { data } = await gate.json();
+  for (const code of data.codes) {
     await deleteRecord(page, `${door}/codes/${encodeURIComponent(code.code_id)}`);
   }
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The entry-gate panel on the gated `relay` route: the "Require an entry code" box
@@ -88,6 +98,7 @@ export const AUTHED_FRAMES = [
         (url) => url.pathname === '/api/plugins',
         async (route) => {
           const response = await route.fetch();
+          /** @type {{ data: { name: string, mounts: object }[] }} */
           const body = await response.json();
           const channelWeb = body.data.find((entry) => entry.name === 'tai42_channel_web');
           if (channelWeb === undefined) {
@@ -101,4 +112,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

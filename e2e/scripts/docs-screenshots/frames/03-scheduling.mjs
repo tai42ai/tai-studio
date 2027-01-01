@@ -15,6 +15,7 @@
  * - schedule-cron-error — the add-schedule dialog with a cron expression of the wrong length,
  *   showing the field error (nothing is submitted).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { AGENT_TEMPLATES } from '../shared/agent-stubs.mjs';
 import { pickRouteOption } from '../shared/form-acts.mjs';
 import {
@@ -118,6 +119,7 @@ const SCHEDULE_ROWS = [
   },
 ];
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The add-schedule dialog framing its door-contract section: the execution-key picker
@@ -222,4 +224,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

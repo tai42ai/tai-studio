@@ -135,7 +135,9 @@ describe('HooksPage — list', () => {
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
-      listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'plain-hook' })], total: 1 }),
+      listHooks: vi
+        .fn()
+        .mockResolvedValue({ items: [hook({ name: 'plain-hook' })], total: 1, trigger_auth: {} }),
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
@@ -187,7 +189,7 @@ describe('HooksPage — a failed re-read', () => {
       listHookVerifiers: vi.fn().mockResolvedValue([]),
       listHooks: vi
         .fn()
-        .mockResolvedValueOnce({ items: [hook({ name: 'greet' })], total: 1 })
+        .mockResolvedValueOnce({ items: [hook({ name: 'greet' })], total: 1, trigger_auth: {} })
         .mockRejectedValue(new ApiError('hooks down', 502)),
     };
     renderWithProviders(<HooksPage search={{}} />, {
@@ -722,6 +724,7 @@ describe('HooksPage — topic verifiers', () => {
       listHooks: vi.fn().mockResolvedValue({
         items: [hook({ name: 'notify-event', topic: 'events.created' })],
         total: 1,
+        trigger_auth: {},
         topic_verifiers: {
           'events.created': { verifier: 'hmac-sha256', config: { secret_env: 'EVENTS_SECRET' } },
         },
@@ -744,7 +747,9 @@ describe('HooksPage — topic verifiers', () => {
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
-      listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'plain-hook' })], total: 1 }),
+      listHooks: vi
+        .fn()
+        .mockResolvedValue({ items: [hook({ name: 'plain-hook' })], total: 1, trigger_auth: {} }),
     };
     renderWithProviders(<HooksPage search={{}} />, {
       client,
@@ -1205,7 +1210,9 @@ describe('HooksPage — delete', () => {
     const client: StubApiClient = {
       listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
       listHookVerifiers: vi.fn().mockResolvedValue([]),
-      listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'notify-event' })], total: 1 }),
+      listHooks: vi
+        .fn()
+        .mockResolvedValue({ items: [hook({ name: 'notify-event' })], total: 1, trigger_auth: {} }),
       unregisterHook,
     };
     renderWithProviders(<HooksPage search={{}} />, {
@@ -1233,7 +1240,9 @@ describe('HooksPage — a share refused after its dialog is gone', () => {
       client: {
         listTokensPayload: vi.fn().mockResolvedValue([apiKey()]),
         listHookVerifiers: vi.fn().mockResolvedValue([]),
-        listHooks: vi.fn().mockResolvedValue({ items: [hook({ name: 'mine' })], total: 1 }),
+        listHooks: vi
+          .fn()
+          .mockResolvedValue({ items: [hook({ name: 'mine' })], total: 1, trigger_auth: {} }),
         listPrincipals: vi.fn().mockResolvedValue([]),
         getMyLimits: vi.fn().mockResolvedValue({ share_with_everyone: true }),
         shareHook: vi.fn(() => refused.promise),
@@ -1277,6 +1286,7 @@ describe('a write that ends after its dialog was cancelled', () => {
           }),
         ],
         total: 2,
+        trigger_auth: {},
         topic_verifiers: {
           'events.created': { verifier: 'shared_secret', config: {} },
           'events.closed': { verifier: 'shared_secret', config: {} },

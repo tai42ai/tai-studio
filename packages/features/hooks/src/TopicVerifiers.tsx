@@ -12,7 +12,8 @@ import { apiRoutes } from '@tai42/api-client';
 import {
   Badge,
   Button,
-  ConfirmDialog,
+  ConfirmWriteDialog,
+  heldDialog,
   useApi,
   useCanWrite,
   useOpenDialog,
@@ -54,22 +55,19 @@ function UnbindVerifierDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Unbind topic verifier"
       confirmLabel="Unbind verifier"
       pendingLabel="Unbinding"
-      onConfirm={() => {
-        unbind.mutate();
-      }}
       onClose={onClose}
-      isPending={unbind.isPending}
-      failure={{ error: unbind.error, scope: UNBIND_SCOPE }}
+      write={unbind}
+      scope={UNBIND_SCOPE}
     >
       <p style={{ margin: 0 }}>
         Unbind the verifier from &ldquo;{topic}&rdquo;? Its webhook ingress becomes OPEN —
         unauthenticated requests are accepted until a verifier is bound again.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -82,7 +80,7 @@ export function TopicVerifiers({
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly topic: string }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const canUnbind = useCanWrite(apiRoutes.delete_api_hooks_topics_topic_verifier.path, 'DELETE');
   const entries = Object.entries(verifiers);
@@ -136,14 +134,12 @@ export function TopicVerifiers({
           </div>
         );
       })}
-      {dialog !== null ? (
+      {held !== null ? (
         <UnbindVerifierDialog
-          key={dialogs.key}
-          topic={dialog.topic}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          key={held.key}
+          topic={held.dialog.topic}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </div>

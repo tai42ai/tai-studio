@@ -4,6 +4,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Moved by tai42-lint's own update, with the copy of its files.
+      - dependency-name: tai42ai/tai42-lint
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Moved by tai42-lint's own update.
+      - dependency-name: ruff
+      - dependency-name: pyright
+      - dependency-name: vulture
+      - dependency-name: import-linter
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -14,6 +27,12 @@ updates:
       # APIs that runtime does not have.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Moved by tai42-lint's own update.
+      - dependency-name: '@tai42/lint'
+      - dependency-name: eslint
+      - dependency-name: prettier
+      - dependency-name: typescript
+      - dependency-name: knip
     groups:
       react:
         patterns:

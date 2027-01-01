@@ -22,6 +22,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
+import { toggledMember } from '../toggled-member';
 import { drawnDirection } from './drawn-direction';
 import { useFieldControl } from './field';
 
@@ -79,9 +80,7 @@ export function ChipGroup(props: ChipGroupProps): ReactNode {
       props.onValueChange(option.value);
       return;
     }
-    const chosen = new Set(props.value);
-    if (chosen.has(option.value)) chosen.delete(option.value);
-    else chosen.add(option.value);
+    const chosen = toggledMember(new Set(props.value), option.value, !isSelected(option));
     // Keep the OPTIONS' declared order, so the emitted array reads the way the form
     // lists the choices rather than the order the chips were pressed.
     props.onValueChange(options.map((candidate) => candidate.value).filter((v) => chosen.has(v)));

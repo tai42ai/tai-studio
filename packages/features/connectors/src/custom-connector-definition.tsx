@@ -9,7 +9,6 @@ import {
   errorMessage,
   ErrorState,
   Field,
-  isForbiddenError,
   type KeyValueRow,
   keyValueRowOmission,
   OutsideAccessNote,
@@ -18,7 +17,7 @@ import {
   TextInput,
   useApi,
   useFocusAfterRemove,
-  useRegisterRefreshableRead,
+  useForbiddenRead,
   variablesQuery,
 } from '@tai42/studio-sdk';
 import { useQuery } from '@tanstack/react-query';
@@ -35,7 +34,7 @@ function PairRows({
   readonly rows: readonly Rowed<KeyValueRow>[];
   readonly onChange: (rows: readonly Rowed<KeyValueRow>[]) => void;
 }): ReactNode {
-  const focus = useFocusAfterRemove(rows.map(({ id }) => id));
+  const { addRef, removeRef, removed } = useFocusAfterRemove(rows.map(({ id }) => id));
   const change = (id: number, part: Partial<KeyValueRow>): void => {
     onChange(rows.map((row) => (row.id === id ? { ...row, ...part } : row)));
   };
@@ -69,11 +68,11 @@ function PairRows({
                 />
               </Field>
               <Button
-                ref={focus.removeRef(row.id)}
+                ref={removeRef(row.id)}
                 type="button"
                 aria-label={`Remove ${label} ${place}`}
                 onClick={() => {
-                  focus.removed(index);
+                  removed(index);
                   onChange(rows.filter(({ id }) => id !== row.id));
                 }}
               >
@@ -86,7 +85,7 @@ function PairRows({
       })}
       <div>
         <Button
-          ref={focus.addRef}
+          ref={addRef}
           type="button"
           onClick={() => {
             onChange(withRow<KeyValueRow>(rows, { key: '', value: '' }));
@@ -208,12 +207,7 @@ function VariableChoices({
 }): ReactNode {
   const api = useApi();
   const query = useQuery(variablesQuery(api));
-  const refused = query.isError && isForbiddenError(query.error);
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !refused,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = useForbiddenRead(query);
   if (refused) {
     return (
       <OutsideAccessNote>

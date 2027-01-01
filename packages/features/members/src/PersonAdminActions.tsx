@@ -10,6 +10,7 @@
 import type { MemberRow } from '@tai42/api-client';
 import {
   Button,
+  heldDialog,
   membersQuery,
   ownsRecord,
   PrincipalActionMenu,
@@ -117,7 +118,7 @@ export function PersonAdminActions({
   const { state } = useCapabilities();
   const queryClient = useQueryClient();
   const dialogs = useOpenDialog<{ readonly kind: 'limits' | 'team-things' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (kind: 'limits' | 'team-things'): void => {
     lineEnds.opened();
     dialogs.open({ kind });
@@ -137,9 +138,6 @@ export function PersonAdminActions({
   const name = personName(member);
   const owners = member.principals.map((principal) => principal.user_id);
   const isOwn = owners.some((owner) => ownsRecord(state, owner));
-  const close = (): void => {
-    if (dialog !== null) dialogs.close(dialog);
-  };
   return (
     <>
       <Button
@@ -174,27 +172,27 @@ export function PersonAdminActions({
           Limits saved
         </span>
       ) : null}
-      {dialog?.kind === 'limits' ? (
+      {held?.dialog.kind === 'limits' ? (
         <LimitsDialog
-          key={dialogs.key}
+          key={held.key}
           person={member.id}
           name={name}
           onSaved={() => {
-            if (!dialogs.close(dialog)) void readAgain(queryClient, personLimitsKey(member.id));
+            if (!held.onClose()) void readAgain(queryClient, personLimitsKey(member.id));
             setSaved(true);
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={close}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.kind === 'team-things' ? (
+      {held?.dialog.kind === 'team-things' ? (
         <PersonTeamThings
-          key={dialogs.key}
+          key={held.key}
           name={name}
           owners={owners}
           isOwn={isOwn}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={close}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </>

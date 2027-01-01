@@ -61,7 +61,7 @@ const INITIAL_HOST_STATE: PluginLoaderState = {
   registryError: null,
 };
 
-let hostState: PluginLoaderState = INITIAL_HOST_STATE;
+let hostState = INITIAL_HOST_STATE;
 const listeners = new Set<() => void>();
 
 /**

@@ -8,7 +8,7 @@ import { apiRoutes, type StateSubjectRef } from '@tai42/api-client';
 import {
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   Field,
   OutsideAccessNote,
   Select,
@@ -142,18 +142,20 @@ export function FoldCard({
       </Card>
 
       {confirmOpen ? (
-        <ConfirmDialog
+        <ConfirmWriteDialog
           title="Fold subject"
           confirmLabel="Fold"
           pendingLabel="Folding"
           confirmVariant="danger"
           cancelDisabled={mutation.isPending}
-          isPending={mutation.isPending}
-          failure={{ error: mutation.error, scope: FOLD }}
-          onConfirm={() => {
-            writeEnds.opened();
-            mutation.mutate();
+          write={{
+            ...mutation,
+            mutate: () => {
+              writeEnds.opened();
+              mutation.mutate();
+            },
           }}
+          scope={FOLD}
           onClose={() => {
             if (!mutation.isPending) setConfirmOpen(false);
           }}
@@ -163,7 +165,7 @@ export function FoldCard({
           {target}&rsquo; keeps its own value. Then this subject&rsquo;s document is deleted, and
           this subject, with any subjects already folded into it, resolves to &lsquo;{target}
           &rsquo; from now on. This cannot be undone.
-        </ConfirmDialog>
+        </ConfirmWriteDialog>
       ) : null}
     </>
   );

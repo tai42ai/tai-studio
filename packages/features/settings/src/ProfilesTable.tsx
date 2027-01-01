@@ -5,19 +5,7 @@
  * list-only editor sees the rows without a control whose call would 403, and a line saying
  * who may manage them.
  */
-import {
-  Button,
-  Card,
-  EmptyState,
-  OutsideAccessNote,
-  ScrollRegion,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@tai42/studio-sdk';
+import { Button, Card, EmptyState, OutsideAccessNote, TableFrame, TD, TR } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { cardHeaderStyle, headingStyle } from './card-styles';
@@ -157,34 +145,22 @@ export function ProfilesTable({
             }
           />
         ) : (
-          <ScrollRegion label="Profiles">
-            <Table>
-              <THead>
-                <TR>
-                  <TH>Name</TH>
-                  <TH>Description</TH>
-                  {canManage ? <TH>Actions</TH> : null}
-                </TR>
-              </THead>
-              <TBody>
-                {profiles.map((profile) => (
-                  <TR key={profile.name} data-testid={`profile-row-${profile.name}`}>
-                    <TD className="tai-table-id">{profile.name}</TD>
-                    <TD>{profile.description}</TD>
-                    {canManage ? (
-                      <TD>
-                        <ProfileRowActions
-                          name={profile.name}
-                          canWrite={canWrite}
-                          {...rowHandlers}
-                        />
-                      </TD>
-                    ) : null}
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          </ScrollRegion>
+          <TableFrame
+            label="Profiles"
+            columns={['Name', 'Description', ...(canManage ? ['Actions'] : [])]}
+          >
+            {profiles.map((profile) => (
+              <TR key={profile.name} data-testid={`profile-row-${profile.name}`}>
+                <TD className="tai-table-id">{profile.name}</TD>
+                <TD>{profile.description}</TD>
+                {canManage ? (
+                  <TD>
+                    <ProfileRowActions name={profile.name} canWrite={canWrite} {...rowHandlers} />
+                  </TD>
+                ) : null}
+              </TR>
+            ))}
+          </TableFrame>
         )}
       </div>
     </Card>

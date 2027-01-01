@@ -1,7 +1,7 @@
 import type { StateAttach, StateInjection, StateUpdate } from '@tai42/api-client';
 import { act, render as renderBare, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FULL_PROJECTION, writeSession } from '../hooks/test-write-session';
@@ -644,8 +644,10 @@ describe('StateAttachRow while a part of the card is off the screen', () => {
         counters,
         notes: LOADING,
       });
-      setReads = set;
-      latest = attach;
+      useEffect(() => {
+        setReads = set;
+        latest = attach;
+      }, [attach]);
       return (
         <StateAttachRow
           outcomeOnlyOnTurn={false}

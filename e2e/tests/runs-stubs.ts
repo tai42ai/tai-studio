@@ -42,7 +42,7 @@ export const OWN_RUN = {
 };
 
 /** The caller's own failed turn of a session, with one nested call and no trace. */
-export const TURN_RUN = {
+const TURN_RUN = {
   ...OWN_RUN,
   runId: 'Hd5sQ1jN8kV3mB6zC0fW7x',
   kind: 'turn',
@@ -74,7 +74,7 @@ export const TURN_RUN = {
 export const PRESET = 'shared-digest';
 
 /** Another principal's run of a preset the caller reads: its facts alone. */
-export const FACTS_RUN = {
+const FACTS_RUN = {
   kind: 'tool',
   door: 'mcp',
   preset: PRESET,

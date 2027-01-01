@@ -64,20 +64,29 @@ export function RecordField({
   idPrefix: string;
   words?: FieldWords | undefined;
 }): ReactNode {
-  const mapRows = useMapRows(value, onChange);
-  const { rows, blankRowIds, duplicateRowIds } = mapRows;
+  const {
+    rows,
+    blankRowIds,
+    duplicateRowIds,
+    setKey,
+    setValue,
+    remove,
+    addRef,
+    removeRef,
+    ...map
+  } = useMapRows(value, onChange);
 
   const errorWords = useContext(FormErrorWordsContext);
   const renderEntry = useContext(RecordEntryRendererContext);
 
   const valueChangeFor = useKeyedCallbacks<number, unknown>(
-    mapRows.setValue,
+    setValue,
     rows.map((row) => row.id),
   );
   const add = useSeedingAction(values);
   const addRow = (): void => {
     const entry = add.seed(() => newRowValueForSchema(values, root));
-    if (entry.ok) mapRows.add(entry.value);
+    if (entry.ok) map.add(entry.value);
   };
   const key = words?.keyLabel;
   const unsaved = { key, blank: blankRowIds.size, duplicate: duplicateRowIds.size };
@@ -102,7 +111,7 @@ export function RecordField({
       ) : null}
       {rows.map((row, index) => {
         const position = index + 1;
-        const keyFault = rowKeyFault(row.id, mapRows, key, errorWords);
+        const keyFault = rowKeyFault(row.id, { blankRowIds, duplicateRowIds }, key, errorWords);
         const entryPath = path === '' ? row.key : `${path}.${row.key}`;
         const defaultField = (
           <FieldNode
@@ -131,7 +140,7 @@ export function RecordField({
                 value={row.key}
                 placeholder={keyExample}
                 onChange={(event) => {
-                  mapRows.setKey(row.id, event.target.value);
+                  setKey(row.id, event.target.value);
                 }}
               />
             </Field>
@@ -150,13 +159,13 @@ export function RecordField({
                   })}
             </div>
             <Button
-              ref={mapRows.removeRef(row.id)}
+              ref={removeRef(row.id)}
               type="button"
               variant="secondary"
               style={{ alignSelf: 'flex-end' }}
               aria-label={`Remove entry ${String(position)}`}
               onClick={() => {
-                mapRows.remove(row.id);
+                remove(row.id);
               }}
             >
               <CloseIcon />
@@ -166,7 +175,7 @@ export function RecordField({
         );
       })}
       <div>
-        <Button ref={mapRows.addRef} type="button" variant="secondary" onClick={addRow}>
+        <Button ref={addRef} type="button" variant="secondary" onClick={addRow}>
           {words?.addEntry ?? 'Add entry'}
         </Button>
       </div>

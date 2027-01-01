@@ -5,23 +5,13 @@
  * every tab, so a feature that is OFF surfaces once here as the muted `FeatureDisabled`
  * note; a name that does not resolve shows a not-found empty state.
  */
-import { apiRoutes, servedConstants } from '@tai42/api-client';
+import { apiRoutes } from '@tai42/api-client';
 import {
-  AppLink,
-  ArrowLeftIcon,
-  Badge,
   Button,
-  Card,
-  ConfirmDialog,
+  type ConfirmedWrite,
+  ConfirmWriteDialog,
   coversOwnerAct,
-  EmptyState,
-  errorMessage,
-  ErrorState,
-  FeatureDisabled,
-  featureDisabledMessage,
-  isFeatureDisabled,
   type RouteSearch,
-  Skeleton,
   Tabs,
   useApi,
   useAppNavigate,
@@ -37,11 +27,11 @@ import { DeclarationTab } from './DeclarationTab';
 import { HistoryTab } from './HistoryTab';
 import { stateDetailKey, statesListKey } from './keys';
 import { RecordHeader } from './RecordHeader';
+import { RecordPane } from './RecordPane';
 import { RecordsTab } from './RecordsTab';
+import { SubjectKindBadges } from './SubjectKindBadges';
 import { TemplatesTab } from './TemplatesTab';
-import { isMissingStatesRecord, useRegisterStatesRecordRead } from './useRegisterStatesRead';
-
-const PERSON_KIND = servedConstants.PERSON_KIND;
+import { useRegisterStatesRecordRead } from './useRegisterStatesRead';
 
 const DELETE = 'delete state';
 
@@ -67,7 +57,6 @@ export function StateDetail({
     queryFn: ({ signal }) => api.getState(name, signal),
   });
 
-  const notFound = isMissingStatesRecord(query.error);
   useRegisterStatesRecordRead(query);
   const { state: access } = useCapabilities();
 
@@ -82,128 +71,75 @@ export function StateDetail({
     },
   });
 
-  if (query.isError && isFeatureDisabled(query.error)) {
-    return (
-      <Card>
-        <FeatureDisabled feature="States" message={featureDisabledMessage(query.error)} />
-      </Card>
-    );
-  }
-  if (notFound) {
-    return (
-      <Card>
-        <EmptyState
-          title={`No state named '${name}'`}
-          description="It may have been deleted. Choose another state from the list."
-        />
-      </Card>
-    );
-  }
-  if (query.isPending) {
-    return (
-      <Card>
-        <Skeleton height={240} />
-      </Card>
-    );
-  }
-  if (query.isLoadingError) {
-    return (
-      <Card>
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      </Card>
-    );
-  }
-
-  const state = query.data;
-  const canDelete = coversOwnerAct(access, state.owner, apiRoutes.delete_api_states_name);
-
   return (
-    <div
-      style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}
-      data-testid="state-detail"
-    >
-      <div>
-        <AppLink
-          to="states"
-          search={{}}
-          className="tai-btn tai-btn-ghost"
-          aria-label="Back to states"
-        >
-          <ArrowLeftIcon />
-          Back to states
-        </AppLink>
-      </div>
+    <RecordPane noun="state" name={name} query={query} testId="state-detail">
+      {(state) => (
+        <>
+          <RecordHeader
+            kind="state"
+            name={state.name}
+            description={state.description}
+            record={state}
+            writeEnds={writeEnds}
+            acts={
+              coversOwnerAct(access, state.owner, apiRoutes.delete_api_states_name) ? (
+                <DeleteStateButton
+                  name={state.name}
+                  write={{
+                    ...deleteMutation,
+                    mutate: () => {
+                      writeEnds.opened();
+                      deleteMutation.mutate(undefined, {
+                        // Runs only while this pane stands: a person who left it stays where they are.
+                        onSuccess: () => {
+                          navigate('states', {});
+                        },
+                      });
+                    },
+                  }}
+                />
+              ) : null
+            }
+          >
+            <div style={{ display: 'flex', gap: 'var(--tai-space-1)', flexWrap: 'wrap' }}>
+              <SubjectKindBadges kinds={state.subject_kinds} />
+            </div>
+          </RecordHeader>
 
-      <RecordHeader
-        kind="state"
-        name={state.name}
-        description={state.description}
-        record={state}
-        writeEnds={writeEnds}
-        acts={
-          canDelete ? (
-            <DeleteStateButton
-              name={state.name}
-              pending={deleteMutation.isPending}
-              error={deleteMutation.error}
-              onConfirm={() => {
-                writeEnds.opened();
-                deleteMutation.mutate(undefined, {
-                  // Runs only while this pane stands: a person who left it stays where they are.
-                  onSuccess: () => {
-                    navigate('states', {});
-                  },
-                });
-              }}
-            />
-          ) : null
-        }
-      >
-        <div style={{ display: 'flex', gap: 'var(--tai-space-1)', flexWrap: 'wrap' }}>
-          {state.subject_kinds.map((kind) => (
-            <Badge key={kind} variant={kind === PERSON_KIND ? 'primary' : 'neutral'}>
-              {kind}
-            </Badge>
-          ))}
-        </div>
-      </RecordHeader>
-
-      <Tabs
-        value={activeTab}
-        onValueChange={(next) => {
-          navigate('states', { state: name, tab: next as StatesTab });
-        }}
-        items={[
-          {
-            value: 'declaration',
-            label: 'Declaration',
-            content: <DeclarationTab state={state} writeEnds={writeEnds} />,
-          },
-          {
-            value: 'templates',
-            label: 'Templates',
-            content: <TemplatesTab state={state} writeEnds={writeEnds} />,
-          },
-          { value: 'records', label: 'Records', content: <RecordsTab state={state} /> },
-          { value: 'consumers', label: 'Consumers', content: <ConsumersTab state={state} /> },
-          { value: 'history', label: 'History', content: <HistoryTab state={state} /> },
-        ]}
-      />
-    </div>
+          <Tabs
+            value={activeTab}
+            onValueChange={(next) => {
+              navigate('states', { state: name, tab: next as StatesTab });
+            }}
+            items={[
+              {
+                value: 'declaration',
+                label: 'Declaration',
+                content: <DeclarationTab state={state} writeEnds={writeEnds} />,
+              },
+              {
+                value: 'templates',
+                label: 'Templates',
+                content: <TemplatesTab state={state} writeEnds={writeEnds} />,
+              },
+              { value: 'records', label: 'Records', content: <RecordsTab state={state} /> },
+              { value: 'consumers', label: 'Consumers', content: <ConsumersTab state={state} /> },
+              { value: 'history', label: 'History', content: <HistoryTab state={state} /> },
+            ]}
+          />
+        </>
+      )}
+    </RecordPane>
   );
 }
 
 /** The Delete-state danger action; a `DeclarationInUseError` (409) renders in-dialog. */
 function DeleteStateButton({
   name,
-  pending,
-  error,
-  onConfirm,
+  write,
 }: {
   readonly name: string;
-  readonly pending: boolean;
-  readonly error: unknown;
-  readonly onConfirm: () => void;
+  readonly write: ConfirmedWrite;
 }): ReactNode {
   const [open, setOpen] = useState(false);
   return (
@@ -218,21 +154,20 @@ function DeleteStateButton({
         Delete state
       </Button>
       {open ? (
-        <ConfirmDialog
+        <ConfirmWriteDialog
           title={`Delete state '${name}'?`}
           confirmLabel="Delete"
           pendingLabel="Deleting"
           confirmVariant="danger"
-          cancelDisabled={pending}
-          isPending={pending}
-          failure={{ error, scope: DELETE }}
-          onConfirm={onConfirm}
+          cancelDisabled={write.isPending}
+          write={write}
+          scope={DELETE}
           onClose={() => {
-            if (!pending) setOpen(false);
+            if (!write.isPending) setOpen(false);
           }}
         >
           Records and attachments are deleted. This can not be undone.
-        </ConfirmDialog>
+        </ConfirmWriteDialog>
       ) : null}
     </>
   );

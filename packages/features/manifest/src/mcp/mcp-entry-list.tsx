@@ -62,7 +62,7 @@ export function EntryList({
   const editableIds = servers.items
     .filter((item) => installedRefFor(item) === undefined)
     .map(({ id }) => id);
-  const focus = useFocusAfterRemove(editableIds);
+  const { addRef, removeRef, removed } = useFocusAfterRemove(editableIds);
   // An entry schema that admits no finite value has no entry to add: Add server says
   // so under the button, for as long as that schema is the one in use. Any other error
   // propagates.
@@ -130,16 +130,16 @@ export function EntryList({
               servers.change(id, next);
             }}
             onRemove={() => {
-              focus.removed(editableIds.indexOf(id));
+              removed(editableIds.indexOf(id));
               servers.remove(id);
             }}
-            removeRef={focus.removeRef(id)}
+            removeRef={removeRef(id)}
           />
         );
       })}
       {canSave ? (
         <div>
-          <Button ref={focus.addRef} type="button" variant="secondary" onClick={addEntry}>
+          <Button ref={addRef} type="button" variant="secondary" onClick={addEntry}>
             Add server
           </Button>
           {addFailure?.schema === schema ? (

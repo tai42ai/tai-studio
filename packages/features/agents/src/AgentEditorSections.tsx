@@ -37,7 +37,7 @@ export function editorSections(showKindSettings: boolean): FormPageSection[] {
 }
 
 function fieldError(refusal: SaveRefusal | null, field: AgentField): string | undefined {
-  return refusal !== null && refusal.field === field ? refusal.message : undefined;
+  return refusal?.field === field ? refusal.message : undefined;
 }
 
 export interface AgentEditorSectionsProps {

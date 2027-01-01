@@ -15,6 +15,16 @@ import { apiRoutes } from '@tai42/api-client';
 import { Button, coversOwnerAct, useCapabilities, useToolEditAccess } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
+/** What a preset's lifecycle controls do, and whether the overlay read an edit needs has landed. */
+export interface PresetActs {
+  readonly metaReady: boolean;
+  readonly onNewVersion: () => void;
+  readonly onEditDetails: () => void;
+  readonly onRename: () => void;
+  readonly onShare: () => void;
+  readonly onDelete: () => void;
+}
+
 export function PresetDetailActions({
   presetName,
   conflicted,
@@ -26,19 +36,13 @@ export function PresetDetailActions({
   onRename,
   onShare,
   onDelete,
-}: {
+}: PresetActs & {
   readonly presetName: string;
   readonly conflicted: boolean;
   /** Whether the conflict is a name another tool or preset took. */
   readonly displaced: boolean;
   /** The preset's owner. */
   readonly owner: string;
-  readonly metaReady: boolean;
-  readonly onNewVersion: () => void;
-  readonly onEditDetails: () => void;
-  readonly onRename: () => void;
-  readonly onShare: () => void;
-  readonly onDelete: () => void;
 }): ReactNode {
   const { state } = useCapabilities();
   const canSaveVersion = coversOwnerAct(state, owner, apiRoutes.post_api_presets_name_versions);

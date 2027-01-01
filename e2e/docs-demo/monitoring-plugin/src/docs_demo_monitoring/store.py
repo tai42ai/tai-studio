@@ -21,6 +21,7 @@ class TraceStore:
     """
 
     def __init__(self) -> None:
+        """Start with no trace and no cost."""
         self._traces: dict[str, MonitoringTrace] = {}
         # The reported cost of an observation, kept beside it (the observation carries tokens only).
         self._costs: dict[tuple[str, str], float] = {}

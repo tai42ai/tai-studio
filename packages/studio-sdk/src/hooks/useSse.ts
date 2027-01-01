@@ -34,12 +34,13 @@ import { type ConnectionState, startInteractionsStream } from './interactions-co
 import {
   emptyOverlay,
   type LiveOverlay,
-  merge,
   overlayApplyList,
   pendingCount,
+  publishedOf,
   type StreamInteraction,
 } from './interactions-stream';
 import { useApi } from './useApi';
+import { useLatest } from './useLatest';
 
 export type { StreamInteraction } from './interactions-stream';
 
@@ -105,23 +106,18 @@ export function useInteractionsStream(options: InteractionsStreamOptions): Inter
   // published list is `merge(seed, overlay)` held in state, recomputed on every
   // overlay change (the driver) and every seed change (a refetch of the paged base).
   const overlayRef = useRef<LiveOverlay>(emptyOverlay());
-  const [interactions, setInteractions] = useState<StreamInteraction[]>(() =>
-    merge(seed, overlayRef.current),
-  );
+  const [published, setPublished] = useState(() => publishedOf(seed, emptyOverlay()));
 
   // The stream effect must not reopen when `seed`/`total`/`onResync` change, so they
-  // are read through refs the render keeps current.
-  const seedRef = useRef(seed);
-  seedRef.current = seed;
-  const totalRef = useRef(total);
-  totalRef.current = total;
-  const onResyncRef = useRef(onResync);
-  onResyncRef.current = onResync;
+  // are read through refs.
+  const seedRef = useLatest(seed);
+  const totalRef = useLatest(total);
+  const onResyncRef = useLatest(onResync);
 
   // A new paged base (initial load or a refetch) re-merges over the live overlay.
   useEffect(() => {
     if (readAt !== undefined) overlayApplyList(overlayRef.current, readAt);
-    setInteractions(merge(seed, overlayRef.current));
+    setPublished(publishedOf(seed, overlayRef.current));
   }, [seed, readAt]);
 
   useEffect(
@@ -133,17 +129,16 @@ export function useInteractionsStream(options: InteractionsStreamOptions): Inter
         totalRef,
         onResyncRef,
         setConnectionState,
-        setInteractions,
+        setPublished,
       }),
-    [api],
+    [api, seedRef, totalRef, onResyncRef],
   );
 
-  // Derived live, not stored: every overlay mutation republishes `interactions`, and every
-  // seed/total change is itself a render, so this reads the current overlay ref.
-  const count = pendingCount(interactions, seed, total, overlayRef.current);
+  // Derived, not stored: a seed or total change is itself a render.
+  const count = pendingCount(published, seed, total);
 
   return {
-    interactions,
+    interactions: published.interactions,
     count,
     connected: connectionState.connected,
     error: connectionState.error,

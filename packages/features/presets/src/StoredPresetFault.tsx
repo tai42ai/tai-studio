@@ -15,6 +15,7 @@ import {
   Button,
   errorMessage,
   ErrorState,
+  heldDialog,
   OutsideAccessNote,
   useAppNavigate,
   useCanWrite,
@@ -50,7 +51,7 @@ export function StoredPresetFault({
     navigate('presets', {});
   });
   const dialogs = useOpenDialog<{ readonly name: string }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
@@ -73,20 +74,18 @@ export function StoredPresetFault({
           {`Deleting preset '${name}' is outside your access — it needs write access to presets.`}
         </OutsideAccessNote>
       )}
-      {dialog !== null ? (
+      {held !== null ? (
         <DeletePresetDialog
-          key={dialogs.key}
-          name={dialog.name}
+          key={held.key}
+          name={held.dialog.name}
           conflicted={null}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onClose={held.onClose}
+          onFailed={held.onFailed}
           onDeleted={() => {
-            dialogs.close(dialog);
+            held.onClose();
             // Every presets read walked the faulted row, so each reads again.
             void queryClient.invalidateQueries({ queryKey: [PRESETS_KEY_ROOT] });
-            leaveDeleted(dialog.name);
+            leaveDeleted(held.dialog.name);
           }}
         />
       ) : null}

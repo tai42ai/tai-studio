@@ -9,15 +9,12 @@ import {
   AppLink,
   coversOwnerAct,
   openTargetProps,
+  PublicationAddress,
   publicationStateLabel,
   PublicationVersionCell,
   type RouteSearch,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useAppNavigate,
   useCapabilities,
@@ -86,9 +83,7 @@ function AppRow({ app, search, onDelete }: AppProps & Pick<AppsTableProps, 'sear
         </AppLink>
       </TD>
       <TD>
-        <a className="tai-link" href={address} target="_blank" rel="noopener noreferrer external">
-          {address}
-        </a>
+        <PublicationAddress address={address} />
       </TD>
       <TD>
         <PublicationVersionCell live_version={app.live_version} test_version={app.test_version} />
@@ -106,21 +101,10 @@ function AppRow({ app, search, onDelete }: AppProps & Pick<AppsTableProps, 'sear
 
 export function AppsTable({ apps, ...row }: AppsTableProps): ReactNode {
   return (
-    <ScrollRegion label="Apps">
-      <Table>
-        <THead>
-          <TR>
-            {COLUMNS.map((column) => (
-              <TH key={column}>{column}</TH>
-            ))}
-          </TR>
-        </THead>
-        <TBody>
-          {apps.map((app) => (
-            <AppRow key={app.name} app={app} {...row} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame label="Apps" columns={COLUMNS}>
+      {apps.map((app) => (
+        <AppRow key={app.name} app={app} {...row} />
+      ))}
+    </TableFrame>
   );
 }

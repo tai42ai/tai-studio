@@ -10,6 +10,7 @@ import {
   type HandedTab,
   type HandedTabPageProps,
   type HandedTabProps,
+  heldDialog,
   OutsideAccessNote,
   type RouteSearch,
   useAppNavigate,
@@ -77,7 +78,7 @@ function AppsActions({
 }: HandedTabProps & Pick<AppsTabPieces, 'NewPublicationDialog'>): ReactNode {
   const navigate = useAppNavigate();
   const dialogs = useOpenDialog<{ readonly act: 'create' }>();
-  const { dialog, key } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   return (
     <>
       <NewAppControl
@@ -86,18 +87,16 @@ function AppsActions({
           dialogs.open({ act: 'create' });
         }}
       />
-      {dialog === null ? null : (
+      {held === null ? null : (
         <NewPublicationDialog
-          key={key}
+          key={held.key}
           kind="app"
           onCreated={(name) => {
             // A person who left the dialog before the answer stays where they are.
-            if (dialogs.close(dialog)) navigate('agents', { tab: 'apps', app: name });
+            if (held.onClose()) navigate('agents', { tab: 'apps', app: name });
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       )}
     </>
@@ -112,7 +111,7 @@ function AppsContent({
   const apps = useApps();
   const limits = useMyLimits();
   const dialogs = useOpenDialog<{ readonly name: string }>();
-  const { dialog, key } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   return (
     <>
       <FailedRefreshBoundary noun="apps" reads={apps.off ? [limits] : [apps.list, limits]}>
@@ -125,14 +124,12 @@ function AppsContent({
           }}
         />
       </FailedRefreshBoundary>
-      {dialog === null ? null : (
+      {held === null ? null : (
         <DeletePublicationDialog
-          key={key}
-          name={dialog.name}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          key={held.key}
+          name={held.dialog.name}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       )}
     </>

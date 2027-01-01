@@ -9,21 +9,14 @@
  * caller's own).
  */
 import { type ApiClient, ApiError } from '@tai42/api-client';
-import {
-  Button,
-  Dialog,
-  errorMessage,
-  ErrorState,
-  useApi,
-  type WriteLineEnds,
-} from '@tai42/studio-sdk';
+import { Dialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
 import { FULL_ACCESS_SCOPE } from './api-keys-gating';
-import { conditionWarningStyle, dialogActionsStyle, formStyle } from './api-keys-styles';
 import { keyFormError, keyScopes } from './key-form-rules';
 import type { KeyPayload } from './key-owner';
+import { KeyForm } from './KeyForm';
 import { KeyFormFields } from './KeyFormFields';
 import { tokensPayloadKey } from './keys';
 import type { PolicyFields, PolicySeed } from './policy-data';
@@ -78,7 +71,7 @@ export function EditKeyDialog({
 
   const seed: PolicySeed = {
     policy_data: payload.policy_data,
-    condition: payload.condition ?? null,
+    condition: payload.condition,
   };
 
   const mutation = useMutation({
@@ -128,7 +121,16 @@ export function EditKeyDialog({
         if (!next) onClose();
       }}
     >
-      <div style={formStyle}>
+      <KeyForm
+        refusal={formError}
+        saveError={mutation.error}
+        conditionTestFailed={conditionTestFailed}
+        submitLabel="Save"
+        pendingLabel="Saving"
+        pending={mutation.isPending}
+        onSubmit={submit}
+        onCancel={onClose}
+      >
         <KeyFormFields
           userId={payload.user_id}
           description={description}
@@ -147,33 +149,7 @@ export function EditKeyDialog({
           onChange={setPolicyFields}
           onConditionTestFailedChange={setConditionTestFailed}
         />
-        {formError !== null ? (
-          <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-            {formError}
-          </p>
-        ) : null}
-        {mutation.isError ? <ErrorState message={errorMessage(mutation.error)} /> : null}
-      </div>
-      {conditionTestFailed ? (
-        <p role="status" style={conditionWarningStyle}>
-          The condition failed its last test. You can still save — the server re-validates the
-          condition at enforcement.
-        </p>
-      ) : null}
-      <div style={dialogActionsStyle}>
-        <Button type="button" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          onClick={submit}
-          pending={mutation.isPending}
-          pendingLabel="Saving"
-        >
-          Save
-        </Button>
-      </div>
+      </KeyForm>
     </Dialog>
   );
 }

@@ -83,18 +83,19 @@ export interface LineRowsProps {
 
 export function LineRows({ lines, formats, offered, focus, onChange }: LineRowsProps): ReactNode {
   const { isPhone } = useBreakpoint();
+  const { addRef, boxRef, toBox, toAdd } = focus;
   const change = (next: DraftLine): void => {
     onChange(lines.map((line) => (line.id === next.id ? next : line)));
   };
   const add = (): void => {
     const line = newLine(lines);
-    focus.toBox(line.id, 'from');
+    toBox(line.id, 'from');
     onChange([...lines, line]);
   };
   const remove = (index: number): void => {
     const following = lines[index + 1];
-    if (following === undefined) focus.toAdd();
-    else focus.toBox(following.id, 'from');
+    if (following === undefined) toAdd();
+    else toBox(following.id, 'from');
     onChange(lines.filter((_, at) => at !== index));
   };
   return (
@@ -127,7 +128,7 @@ export function LineRows({ lines, formats, offered, focus, onChange }: LineRowsP
                   'from',
                   heldByOthers(lines, line),
                 )}
-                boxRef={focus.boxRef(line.id, 'from')}
+                boxRef={boxRef(line.id, 'from')}
                 onChange={(from) => {
                   change(withFrom(line, from, offered));
                 }}
@@ -138,7 +139,7 @@ export function LineRows({ lines, formats, offered, focus, onChange }: LineRowsP
                 value={line.to}
                 groups={formatGroups(formats, toChoices(offered, line), 'to')}
                 disabled={line.from === ''}
-                boxRef={focus.boxRef(line.id, 'to')}
+                boxRef={boxRef(line.id, 'to')}
                 onChange={(to) => {
                   change(withTo(line, to));
                 }}
@@ -159,7 +160,7 @@ export function LineRows({ lines, formats, offered, focus, onChange }: LineRowsP
         );
       })}
       <div>
-        <Button ref={focus.addRef} type="button" onClick={add}>
+        <Button ref={addRef} type="button" onClick={add}>
           Add line
         </Button>
       </div>

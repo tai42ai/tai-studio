@@ -11,7 +11,7 @@ import {
   useApi,
   useRegisterRefreshableRead,
 } from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { RedirectUris, useVendorAppRead } from './client-credentials-dialog';
@@ -25,19 +25,27 @@ interface CredentialsCardProps {
   readonly openDialog: (dialog: ScreenDialog) => void;
 }
 
-function Failed({
-  error,
-  onRetry,
+/** What a read of the client answered, `children` showing it; its wait or its failure until then. */
+function ClientRead<T>({
+  read,
+  children,
 }: {
-  readonly error: unknown;
-  readonly onRetry: () => void;
+  readonly read: UseQueryResult<T>;
+  readonly children: (data: T) => ReactNode;
 }): ReactNode {
-  return (
-    <ErrorState
-      message={`Could not load the client credentials: ${errorMessage(error)}`}
-      onRetry={onRetry}
-    />
-  );
+  useRegisterRefreshableRead(read);
+  if (read.isPending) return <Skeleton height={48} />;
+  if (read.isLoadingError) {
+    return (
+      <ErrorState
+        message={`Could not load the client credentials: ${errorMessage(read.error)}`}
+        onRetry={() => {
+          void read.refetch();
+        }}
+      />
+    );
+  }
+  return children(read.data);
 }
 
 /** The stored client; its secret is never read back. */
@@ -47,53 +55,36 @@ function StoredClient({ connector: { id } }: Pick<CredentialsCardProps, 'connect
     queryKey: storedClientKey(id),
     queryFn: ({ signal }) => api.getVendorApp(id, signal),
   });
-  useRegisterRefreshableRead(read);
-  if (read.isPending) return <Skeleton height={48} />;
-  if (read.isLoadingError) {
-    return (
-      <Failed
-        error={read.error}
-        onRetry={() => {
-          void read.refetch();
-        }}
-      />
-    );
-  }
-  const { client_id: clientId, token_endpoint_auth_method: method } = read.data;
   return (
-    <FactList>
-      <FactRow label="Client ID">
-        <code className="tai-mono">{clientId}</code>
-      </FactRow>
-      {method !== null ? <FactRow label="Authentication">{method}</FactRow> : null}
-    </FactList>
+    <ClientRead read={read}>
+      {({ client_id: clientId, token_endpoint_auth_method: method }) => (
+        <FactList>
+          <FactRow label="Client ID">
+            <code className="tai-mono">{clientId}</code>
+          </FactRow>
+          {method !== null ? <FactRow label="Authentication">{method}</FactRow> : null}
+        </FactList>
+      )}
+    </ClientRead>
   );
 }
 
 /** What a sign-in with no client set needs, where its service registers none by itself. */
 function MissingClient({ connector }: Pick<CredentialsCardProps, 'connector'>): ReactNode {
   const read = useVendorAppRead(connector);
-  useRegisterRefreshableRead(read);
-  if (read.isPending) return <Skeleton height={48} />;
-  if (read.isLoadingError) {
-    return (
-      <Failed
-        error={read.error}
-        onRetry={() => {
-          void read.refetch();
-        }}
-      />
-    );
-  }
-  const { discovery } = read.data;
-  if (discovery.automatic_client !== 'none') return null;
   return (
-    <>
-      <p style={{ margin: 0 }}>
-        {`The sign-in at ${discovery.authorization_servers.join(', ')} offers no automatic registration: register a client there with the redirect URLs below and paste its credentials.`}
-      </p>
-      <RedirectUris uris={discovery.redirect_uris} />
-    </>
+    <ClientRead read={read}>
+      {({ discovery }) =>
+        discovery.automatic_client !== 'none' ? null : (
+          <>
+            <p style={{ margin: 0 }}>
+              {`The sign-in at ${discovery.authorization_servers.join(', ')} offers no automatic registration: register a client there with the redirect URLs below and paste its credentials.`}
+            </p>
+            <RedirectUris uris={discovery.redirect_uris} />
+          </>
+        )
+      }
+    </ClientRead>
   );
 }
 

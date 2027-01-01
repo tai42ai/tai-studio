@@ -6,7 +6,7 @@
  */
 import { apiRoutes, type StateDetached } from '@tai42/api-client';
 import {
-  ConfirmDialog,
+  ConfirmWriteDialog,
   coversAnyRoute,
   errorMessage,
   HolderPreview,
@@ -115,7 +115,7 @@ export function DetachTemplateDialog({
         : detachMutation.error;
 
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Detach '${template}' from '${stateName}'?`}
       refreshNoun={`the holders of '${template}'`}
       refreshReads={[previewRead]}
@@ -123,14 +123,17 @@ export function DetachTemplateDialog({
       pendingLabel="Detaching"
       confirmVariant="danger"
       cancelDisabled={detachMutation.isPending}
-      isPending={detachMutation.isPending}
-      failure={{ error: detachError, scope: DETACH }}
-      confirmDisabled={hasHolders}
-      onConfirm={() => {
-        onAttempt();
-        writeEnds.opened();
-        detachMutation.mutate();
+      write={{
+        ...detachMutation,
+        error: detachError,
+        mutate: () => {
+          onAttempt();
+          writeEnds.opened();
+          detachMutation.mutate();
+        },
       }}
+      scope={DETACH}
+      confirmDisabled={hasHolders}
       onClose={() => {
         if (!detachMutation.isPending) onClose();
       }}
@@ -149,6 +152,6 @@ export function DetachTemplateDialog({
         />
         <MigrationProgramSection migration={migration} input="document" />
       </div>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

@@ -23,10 +23,11 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { invalidateActiveVersionReads } from './active-version-reads';
 import { jsonEqual, parseJsonObject } from './parse';
+import { useDryRun } from './useDryRun';
 
 /** A stored map in the editor's shape: a plain string is the inline jq program. */
 function mapSeed(stored: TemplatedText | string | null): TemplatedText | null {
@@ -126,30 +127,16 @@ function useVersionDraftState(seed: PresetDetail) {
   };
 }
 
-/** The dry-run validation of a draft; an edit clears its verdict. */
+/** The dry-run validation of a draft. */
 function useVersionValidation(draft: ReturnType<typeof useVersionDraftState>) {
   const api = useApi();
   const { name, parsed } = draft;
   // The server carries every omitted field forward as the save does, so the dry run sends
   // the save's own body.
-  const validate = useMutation({
-    mutationFn: (body: SavePresetVersionBody) => api.validatePresetVersion(name, body),
-  });
-  const resetValidate = validate.reset;
-
-  const draftSignature = JSON.stringify({
-    kwargsText: draft.kwargsText,
-    description: draft.description,
-    combos: draft.combos,
-    inputSchema: draft.inputSchema.schema,
-    inputMap: draft.inputMap,
-    outputSchema: draft.outputSchema.schema,
-    outputMap: draft.outputMap,
-    stateBinding: draft.stateBinding,
-  });
-  useEffect(() => {
-    resetValidate();
-  }, [draftSignature, resetValidate]);
+  const validate = useDryRun(
+    (body: SavePresetVersionBody) => api.validatePresetVersion(name, body),
+    draft,
+  );
 
   const runValidate = (): void => {
     if (!draft.kwargsRowsValid) return;
@@ -165,8 +152,6 @@ function useVersionValidation(draft: ReturnType<typeof useVersionDraftState>) {
 }
 
 /** The seeded draft state plus the save/validate mutations and their submit handlers. */
-export type SaveVersionDraft = ReturnType<typeof useSaveVersionDraft>;
-
 export function useSaveVersionDraft(
   detail: PresetDetail,
   {

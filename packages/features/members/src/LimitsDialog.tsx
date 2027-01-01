@@ -115,6 +115,35 @@ function UseDefault({
   );
 }
 
+/** A row of one control: its field, what stands beside it, then its "Use default". */
+function MemberRow({
+  label,
+  description,
+  error,
+  note,
+  held,
+  onDefault,
+  children,
+}: {
+  readonly label: string;
+  readonly description?: string;
+  readonly error: string | undefined;
+  readonly note?: string;
+  readonly held: boolean;
+  readonly onDefault: () => void;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <Field label={label} description={description} error={error} group>
+      <div className="tai-row">
+        {children}
+        {note === undefined ? null : <span className="tai-muted">{note}</span>}
+        <UseDefault label={label} held={held} onClick={onDefault} />
+      </div>
+    </Field>
+  );
+}
+
 /**
  * How often a row was put back to its default, the `key` of its number boxes: a box whose value was
  * the default already is told of no change, and keeps a text that is no number unless drawn anew.
@@ -167,32 +196,31 @@ function NumberRow({
   const { draft, edit, placeholders, errors, held } = props;
   const [resets, reset] = useResets();
   return (
-    <Field label={label} description={description} error={errors[member]} group>
-      <div className="tai-row">
-        <Field label={label} hideLabel>
-          <NumberInput
-            key={resets}
-            min={min}
-            step={step}
-            value={draft[member]}
-            placeholder={placeholders[member]}
-            readOnly={held}
-            onChange={(event) => {
-              edit({ [member]: event.target.value });
-            }}
-          />
-        </Field>
-        {unit === undefined ? null : <span className="tai-muted">{unit}</span>}
-        <UseDefault
-          label={label}
-          held={held}
-          onClick={() => {
-            edit({ [member]: DEFAULT_DRAFT[member] });
-            reset();
+    <MemberRow
+      label={label}
+      description={description}
+      error={errors[member]}
+      note={unit}
+      held={held}
+      onDefault={() => {
+        edit({ [member]: DEFAULT_DRAFT[member] });
+        reset();
+      }}
+    >
+      <Field label={label} hideLabel>
+        <NumberInput
+          key={resets}
+          min={min}
+          step={step}
+          value={draft[member]}
+          placeholder={placeholders[member]}
+          readOnly={held}
+          onChange={(event) => {
+            edit({ [member]: event.target.value });
           }}
         />
-      </div>
-    </Field>
+      </Field>
+    </MemberRow>
   );
 }
 
@@ -278,30 +306,29 @@ function ReachRow({
   const { draft, edit, placeholders, errors, held } = props;
   const { label, description, options } = REACH_ROW[member];
   return (
-    <Field label={label} description={description} error={errors[member]} group>
-      <div className="tai-row">
-        <Field label={label} hideLabel>
-          <Select
-            options={options}
-            value={draft[member]}
-            placeholder={placeholders[member]}
-            // No save starts from here, so it holds no focus to lose.
-            disabled={held}
-            onValueChange={(next) => {
-              const option = options.find((candidate) => candidate.value === next);
-              if (option !== undefined) edit({ [member]: option.value });
-            }}
-          />
-        </Field>
-        <UseDefault
-          label={label}
-          held={held}
-          onClick={() => {
-            edit({ [member]: DEFAULT_DRAFT[member] });
+    <MemberRow
+      label={label}
+      description={description}
+      error={errors[member]}
+      held={held}
+      onDefault={() => {
+        edit({ [member]: DEFAULT_DRAFT[member] });
+      }}
+    >
+      <Field label={label} hideLabel>
+        <Select
+          options={options}
+          value={draft[member]}
+          placeholder={placeholders[member]}
+          // No save starts from here, so it holds no focus to lose.
+          disabled={held}
+          onValueChange={(next) => {
+            const option = options.find((candidate) => candidate.value === next);
+            if (option !== undefined) edit({ [member]: option.value });
           }}
         />
-      </div>
-    </Field>
+      </Field>
+    </MemberRow>
   );
 }
 
@@ -317,27 +344,26 @@ function SwitchRow({
   const { label, description } = SWITCH_ROW[member];
   const own = draft[member];
   return (
-    <Field label={label} description={description} error={errors[member]} group>
-      <div className="tai-row">
-        <Field label={label} hideLabel>
-          <Checkbox
-            checked={own ?? limits.defaults[member]}
-            aria-disabled={held}
-            onCheckedChange={(checked) => {
-              edit({ [member]: checked });
-            }}
-          />
-        </Field>
-        {own === null ? <span className="tai-muted">{placeholders[member]}</span> : null}
-        <UseDefault
-          label={label}
-          held={held}
-          onClick={() => {
-            edit({ [member]: DEFAULT_DRAFT[member] });
+    <MemberRow
+      label={label}
+      description={description}
+      error={errors[member]}
+      note={own === null ? placeholders[member] : undefined}
+      held={held}
+      onDefault={() => {
+        edit({ [member]: DEFAULT_DRAFT[member] });
+      }}
+    >
+      <Field label={label} hideLabel>
+        <Checkbox
+          checked={own ?? limits.defaults[member]}
+          aria-disabled={held}
+          onCheckedChange={(checked) => {
+            edit({ [member]: checked });
           }}
         />
-      </div>
-    </Field>
+      </Field>
+    </MemberRow>
   );
 }
 

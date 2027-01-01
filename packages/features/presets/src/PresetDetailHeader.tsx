@@ -8,7 +8,7 @@ import type { PresetDetail } from '@tai42/api-client';
 import { Badge, OwnershipBadges } from '@tai42/studio-sdk';
 import type { CSSProperties, ReactNode, Ref } from 'react';
 
-import { PresetDetailActions } from './PresetDetailActions';
+import { type PresetActs, PresetDetailActions } from './PresetDetailActions';
 
 const headerStyle: CSSProperties = {
   display: 'flex',
@@ -31,21 +31,10 @@ const headingStyle: CSSProperties = {
 export function PresetDetailHeader({
   preset,
   headingRef,
-  metaReady,
-  onNewVersion,
-  onEditDetails,
-  onRename,
-  onShare,
-  onDelete,
-}: {
+  ...acts
+}: PresetActs & {
   readonly preset: PresetDetail;
   readonly headingRef?: Ref<HTMLHeadingElement>;
-  readonly metaReady: boolean;
-  readonly onNewVersion: () => void;
-  readonly onEditDetails: () => void;
-  readonly onRename: () => void;
-  readonly onShare: () => void;
-  readonly onDelete: () => void;
 }): ReactNode {
   return (
     <header style={headerStyle}>
@@ -59,12 +48,7 @@ export function PresetDetailHeader({
         conflicted={preset.conflicted}
         displaced={preset.displaced_from !== null}
         owner={preset.owner}
-        metaReady={metaReady}
-        onNewVersion={onNewVersion}
-        onEditDetails={onEditDetails}
-        onRename={onRename}
-        onShare={onShare}
-        onDelete={onDelete}
+        {...acts}
       />
     </header>
   );

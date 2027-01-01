@@ -8,7 +8,7 @@ import {
   CodeBlock,
   errorMessage,
   ErrorState,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useApi,
   useRegisterRefreshableRead,
@@ -62,12 +62,7 @@ export function AppLanes({ name }: AppLanesProps): ReactNode {
   useRegisterRefreshableRead(app);
 
   if (app.isPending) {
-    return (
-      <Stack gap={2}>
-        <Skeleton height={20} />
-        <Skeleton height={20} />
-      </Stack>
-    );
+    return <SkeletonRows count={2} height={20} />;
   }
   if (app.isLoadingError) {
     return <ErrorState message={errorMessage(app.error)} onRetry={() => void app.refetch()} />;

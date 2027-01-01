@@ -11,13 +11,9 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
-  ScrollRegion,
-  Skeleton,
-  Table,
-  TBody,
+  SkeletonRows,
+  TableFrame,
   TH,
-  THead,
-  TR,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -28,16 +24,6 @@ import { RunsActs } from './RunsActs';
 import { RunsPagination } from './RunsPagination';
 import type { RunsExports } from './useRunsExports';
 import { type RunsListing, useRunsListing } from './useRunsListing';
-
-function LoadingRows(): ReactNode {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      <Skeleton height={32} />
-      <Skeleton height={32} />
-      <Skeleton height={32} />
-    </div>
-  );
-}
 
 function LoadedRuns({
   runs,
@@ -57,29 +43,23 @@ function LoadedRuns({
         <EmptyState title="No runs" description="No runs match the current filters." />
       ) : (
         <Card>
-          <ScrollRegion label="Runs">
-            <Table>
-              <THead>
-                <TR>
-                  {RUN_COLUMNS.map(({ label, numeric }) => (
-                    <TH key={label} numeric={numeric}>
-                      {label}
-                    </TH>
-                  ))}
-                </TR>
-              </THead>
-              <TBody>
-                {items.map((run, index) => (
-                  <RunRow
-                    key={run.runId ?? `facts-${String(index)}`}
-                    run={run}
-                    search={search}
-                    onOpen={onOpen}
-                  />
-                ))}
-              </TBody>
-            </Table>
-          </ScrollRegion>
+          <TableFrame
+            label="Runs"
+            columns={RUN_COLUMNS.map(({ label, numeric }) => (
+              <TH key={label} numeric={numeric}>
+                {label}
+              </TH>
+            ))}
+          >
+            {items.map((run, index) => (
+              <RunRow
+                key={run.runId ?? `facts-${String(index)}`}
+                run={run}
+                search={search}
+                onOpen={onOpen}
+              />
+            ))}
+          </TableFrame>
           <RunsPagination
             hasNextPage={query.hasNextPage}
             isFetchingNextPage={query.isFetchingNextPage}
@@ -103,7 +83,7 @@ function RunsResult({
   readonly onOpen: (run: Run) => void;
 }): ReactNode {
   const { query } = runs;
-  if (query.isPending) return <LoadingRows />;
+  if (query.isPending) return <SkeletonRows height={32} />;
   if (query.isLoadingError) {
     // Only the INITIAL-load failure (no pages retained) blanks the table; a failed
     // re-read is the line above the rows and a failed Load-more RunsPagination's retry.

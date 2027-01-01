@@ -16,7 +16,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { errorMessage } from '../errors';
 import { useAccountEnd } from '../hooks/useAccountEnd';
 import { useApi } from '../hooks/useApi';
-import { useOpenDialog } from '../hooks/useOpenDialog';
+import { heldDialog, useOpenDialog } from '../hooks/useOpenDialog';
 import type { WriteLineEnds } from '../hooks/useWriteLine';
 import { AccountEndChoice, accountEndSettled, type OwnedChoice } from './account-end-choice';
 import { ActionMenu } from './action-menu';
@@ -402,7 +402,7 @@ export function PrincipalActionMenu({
   lineEnds,
 }: PrincipalActionMenuProps): ReactNode {
   const dialogs = useOpenDialog<{ readonly act: PrincipalAct }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   const open = (act: PrincipalAct): void => {
     lineEnds.opened();
@@ -410,7 +410,7 @@ export function PrincipalActionMenu({
     onRolesNeeded(act === 'role');
   };
   const close = (): void => {
-    if (dialog !== null && dialogs.close(dialog)) onRolesNeeded(false);
+    if (held?.onClose() === true) onRolesNeeded(false);
   };
 
   const { name } = subject;
@@ -458,10 +458,10 @@ export function PrincipalActionMenu({
           },
         ]}
       />
-      {dialog !== null ? (
+      {held !== null ? (
         <PrincipalActDialog
-          key={dialogs.key}
-          act={dialog.act}
+          key={held.key}
+          act={held.dialog.act}
           subject={subject}
           roles={roles}
           onLanded={(owed) => {
@@ -469,7 +469,7 @@ export function PrincipalActionMenu({
             onLanded(owed);
           }}
           onRefused={onRefused}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onFailed={held.onFailed}
           onClose={close}
         />
       ) : null}

@@ -78,7 +78,7 @@ function EditorFooter({
   readonly onReload: (() => void) | undefined;
 }): ReactNode {
   const navigate = useAppNavigate();
-  const footerRefusal = refusal !== null && refusal.field === null ? refusal : null;
+  const footerRefusal = refusal?.field === null ? refusal : null;
   return (
     <div className="tai-stack tai-stack-2">
       <div className="tai-row">

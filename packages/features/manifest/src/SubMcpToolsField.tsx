@@ -8,8 +8,6 @@
 import {
   Checkbox,
   EmptyState,
-  errorMessage,
-  ErrorState,
   Field,
   matchesSearch,
   Skeleton,
@@ -19,6 +17,9 @@ import {
   useToolDisplayNames,
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
+
+import { ReadFailure } from './ReadFailure';
+import { ToolsFieldset } from './ToolsFieldset';
 
 /** The minimal tools-list query shape this fieldset reads. */
 interface ToolsQueryLike {
@@ -45,33 +46,11 @@ export function SubMcpToolsField({
 }): ReactNode {
   useRegisterRefreshableRead(toolsQuery);
   return (
-    <fieldset
-      style={{
-        border: 'none',
-        margin: 0,
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--tai-space-2)',
-      }}
-    >
-      <legend style={{ padding: 0, fontSize: 'var(--tai-text-sm)', fontWeight: 600 }}>Tools</legend>
-      <p
-        style={{
-          margin: 0,
-          fontSize: 'var(--tai-text-sm)',
-          color: 'var(--tai-color-text-muted)',
-        }}
-      >
-        Choose the tools this sub-MCP exposes.
-      </p>
+    <ToolsFieldset legend="Tools" description="Choose the tools this sub-MCP exposes.">
       {toolsQuery.isPending ? (
         <Skeleton height={80} />
       ) : toolsQuery.isLoadingError ? (
-        <ErrorState
-          message={errorMessage(toolsQuery.error)}
-          onRetry={() => void toolsQuery.refetch()}
-        />
+        <ReadFailure query={toolsQuery} />
       ) : (toolsQuery.data ?? []).length === 0 ? (
         <EmptyState title="No tools available" description="There are no tools to expose yet." />
       ) : (
@@ -89,7 +68,7 @@ export function SubMcpToolsField({
           {toolsError}
         </p>
       ) : null}
-    </fieldset>
+    </ToolsFieldset>
   );
 }
 

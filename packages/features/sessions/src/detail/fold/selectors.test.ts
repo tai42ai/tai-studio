@@ -1,7 +1,7 @@
 /** What is read off a folded timeline. */
 import { describe, expect, it } from 'vitest';
 
-import { droppedTurns, newestFailure, pendingQuestions, sessionClose } from './selectors';
+import { newestFailure, pendingQuestions, sessionClose } from './selectors';
 import { sessionFrame as frame } from './test-utils';
 import { EMPTY_TIMELINE, foldSessionEvents } from './timeline';
 
@@ -43,21 +43,5 @@ describe("the session's close", () => {
       by: 'alice',
       forced: true,
     });
-  });
-});
-
-describe('the dropped turns', () => {
-  it('are those a rewind took out', () => {
-    const start = (turn: number) =>
-      frame('turn.started', { input_id: `in-${String(turn)}` }, { turn });
-    const rewound = frame('session.rewound', { turn: 2, files_restored: false });
-    const timeline = foldSessionEvents(EMPTY_TIMELINE, [
-      start(1),
-      start(2),
-      start(3),
-      rewound,
-      start(4),
-    ]);
-    expect([...droppedTurns(timeline)]).toEqual([2, 3]);
   });
 });

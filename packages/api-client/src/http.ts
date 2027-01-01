@@ -61,7 +61,7 @@ const JSON_HEADERS = { 'content-type': 'application/json' } as const;
  * encoders reject such a segment loudly at the client boundary instead of letting
  * it leave; the server enforces the same relative-path rule.
  */
-export function isUnsafePathSegment(segment: string): boolean {
+function isUnsafePathSegment(segment: string): boolean {
   return segment === '' || segment === '.' || segment === '..' || segment.startsWith('/');
 }
 

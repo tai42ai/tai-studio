@@ -9,7 +9,7 @@
  */
 import { ApiLoginFailedError } from '@tai42/api-client';
 import { useApi, useAuth } from '@tai42/studio-sdk';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { GENERIC_ERROR, readClaimToken } from './login-methods';
 
@@ -26,36 +26,34 @@ export function useClaimLogin({
 }): boolean {
   const api = useApi();
   const { login } = useAuth();
-  const [claiming, setClaiming] = useState(false);
+  // Read on the first render, before the effect strips the fragment.
+  const [token] = useState(readClaimToken);
+  const [claiming, setClaiming] = useState(token !== null);
   const claimExchanged = useRef(false);
+  const exchange = useEffectEvent(async (claimToken: string) => {
+    try {
+      const result = await api.claimLogin({ token: claimToken });
+      // Session-only by default (remember=false); the caller's effect does the
+      // navigate, so the busy state stays up until this unmounts.
+      login(result.token, false);
+      onSignedIn();
+    } catch (error) {
+      if (error instanceof ApiLoginFailedError) onError(error.message);
+      else {
+        onError(GENERIC_ERROR);
+        console.error(error);
+      }
+      // The exchange failed — drop the busy state and let the caller expand the
+      // key-paste fallback so the operator has an immediate recovery.
+      setClaiming(false);
+      onFailure();
+    }
+  });
   useEffect(() => {
-    if (claimExchanged.current) return;
-    const token = readClaimToken();
-    if (token === null) return;
+    if (token === null || claimExchanged.current) return;
     claimExchanged.current = true;
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setClaiming(true);
-    void (async () => {
-      try {
-        const result = await api.claimLogin({ token });
-        // Session-only by default (remember=false); the caller's effect does the
-        // navigate, so the busy state stays up until this unmounts.
-        login(result.token, false);
-        onSignedIn();
-      } catch (error) {
-        if (error instanceof ApiLoginFailedError) onError(error.message);
-        else {
-          onError(GENERIC_ERROR);
-          console.error(error);
-        }
-        // The exchange failed — drop the busy state and let the caller expand the
-        // key-paste fallback so the operator has an immediate recovery.
-        setClaiming(false);
-        onFailure();
-      }
-    })();
-    // The latch guards re-execution; the effect runs once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void exchange(token);
+  }, [token]);
   return claiming;
 }

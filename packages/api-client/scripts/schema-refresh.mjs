@@ -6,10 +6,10 @@
 // One input: TAI42_REPO=/abs/path/to/a/checkout/of/the/platform/repository. Both files are
 // copied from that one checkout, so the two always come from the same platform tree.
 
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const GENERATOR = resolve(here, 'gen-schemas.mjs');
@@ -20,12 +20,14 @@ const ARTIFACTS = [
     name: 'contract-schema.json',
     repoRelative: 'core/contract/src/tai42_contract/schemas/contract-schema.json',
     vendored: resolve(here, '../contract-schema/contract-schema.json'),
+    /** @param {{ contract_version: string }} document */
     version: (document) => `contract_version ${document.contract_version}`,
   },
   {
     name: 'openapi.json',
     repoRelative: 'core/skeleton/src/tai42_skeleton/schemas/openapi.json',
     vendored: resolve(here, '../contract-schema/openapi.json'),
+    /** @param {{ info: { version: string } }} document */
     version: (document) => `info.version ${document.info.version}`,
   },
 ];

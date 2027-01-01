@@ -20,8 +20,9 @@
 import { apiRoutes, type FleetReloadResult, summarizeFleetReload } from '@tai42/api-client';
 import {
   Button,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   FleetReloadReport,
+  heldDialog,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -77,16 +78,13 @@ function ReloadConfigDialog({
   });
 
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Reload configuration"
       confirmLabel="Reload config"
       pendingLabel="Reloading config"
       confirmVariant="primary"
-      isPending={reload.isPending}
-      failure={{ error: reload.error, scope: RELOAD_WRITE }}
-      onConfirm={() => {
-        reload.mutate();
-      }}
+      write={reload}
+      scope={RELOAD_WRITE}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -94,7 +92,7 @@ function ReloadConfigDialog({
         registries. A worker whose changed settings need a new process is then restarted, one at a
         time. No configuration is changed.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -110,8 +108,8 @@ export function ReloadConfigButton(): ReactNode {
   const hide = ready && !canReload;
 
   const dialogs = useOpenDialog<{ readonly kind: 'reload' }>();
-  const { dialog } = dialogs;
   const { ends, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(dialogs, ends.failed);
   // The newest landed reload, whose per-worker report stays once its dialog closes.
   const [landed, setLanded] = useState<FleetReloadResult | null>(null);
 
@@ -142,17 +140,15 @@ export function ReloadConfigButton(): ReactNode {
       )}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
 
-      {dialog !== null ? (
+      {held !== null ? (
         <ReloadConfigDialog
-          key={dialogs.key}
+          key={held.key}
           onReloaded={(result) => {
             setLanded(result);
-            dialogs.close(dialog);
+            held.onClose();
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </div>

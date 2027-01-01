@@ -7,33 +7,15 @@
  * that fired the hook, whose shape the topic defines — so every declaration carries
  * an OPEN document descriptor (no fixed keys) rather than inventing an envelope the
  * server does not promise. The four door jqs read the run's currently parked
- * interactions as `$parked` (a hand mirror of the contract's PARKED variable); an agent or
- * a session target's `start_expr` builds the session's input from the event and reads no
- * `$parked`. There is no author-time validate endpoint for a hook spec, so none wires
- * `serverValidate`.
+ * interactions as `$parked`; an agent or a session target's `start_expr` builds the
+ * session's input from the event and reads no `$parked`. There is no author-time validate
+ * endpoint for a hook spec, so none wires `serverValidate`.
  */
-import type { JqFieldDeclaration, JqVariableDescriptor } from '@tai42/jq-studio';
+import type { JqFieldDeclaration } from '@tai42/jq-studio';
+import { PARKED_VARIABLE } from '@tai42/studio-sdk';
 
 const OPEN_EVENT_BLURB =
   'The event that fired the hook. Its shape is defined by the topic, so treat it as an open document.';
-
-/** The `$parked` variable the four door jqs read beside the event `.`. */
-const PARKED_VARIABLE: JqVariableDescriptor = {
-  name: 'parked',
-  blurb:
-    "The run's currently parked interactions on the door's subject, the entries list_parked() carries — each with its id and status; an asking one also with its to, asked_by, question and answer-format fields, a finished one with its result, a failed one with its error; a running one may carry its id and status alone.",
-  keys: [],
-  sample: [
-    {
-      id: 'i-42',
-      status: 'asking',
-      to: 'caller',
-      asked_by: ['main'],
-      question: 'proceed?',
-      answer_format: 'confirm',
-    },
-  ],
-};
 
 /** `condition`: a jq that must return a boolean gating whether the hook fires. */
 export const HOOK_CONDITION_DECLARATION: JqFieldDeclaration = {

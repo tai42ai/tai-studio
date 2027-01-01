@@ -20,7 +20,15 @@
  * person is on this thread; on the page's line once they are not.
  */
 import { apiRoutes } from '@tai42/api-client';
-import { Button, Card, useApi, useCanWrite, useOpenDialog, WriteFailure } from '@tai42/studio-sdk';
+import {
+  Button,
+  Card,
+  heldDialog,
+  useApi,
+  useCanWrite,
+  useOpenDialog,
+  WriteFailure,
+} from '@tai42/studio-sdk';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -66,7 +74,7 @@ export function ThreadActions({
   );
 
   const dialogs = useOpenDialog<ActionDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   const at = { route, thread: threadId };
   const failure = shownUnder(ends.line, at, 'actions') ? ends.line : null;
 
@@ -77,14 +85,8 @@ export function ThreadActions({
 
   // A failure while its confirm is open shows there; once the confirm is gone, it is the
   // page's, which places it.
-  const failureAfterClose = (
-    which: ActionDialog,
-    scope: ThreadActFailure['scope'],
-    about: string,
-  ) =>
-    dialogs.failureOfDialogAct(which, (error: unknown) => {
-      ends.failed({ at, scope, about, error });
-    });
+  const failureAfterClose = (scope: ThreadActFailure['scope'], about: string) => (error: unknown) =>
+    held?.onFailed({ at, scope, about, error });
 
   // Erase-person is reachable only when the transcript names a person AND its door is
   // granted; the whole card holds nothing else, so it never renders empty.
@@ -128,34 +130,30 @@ export function ThreadActions({
         {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
       </div>
 
-      {dialog?.kind === 'thread' ? (
+      {held?.dialog.kind === 'thread' ? (
         <DeleteThreadDialog
-          key={dialogs.key}
+          key={held.key}
           route={route}
           threadId={threadId}
           onDeleted={() => {
-            dialogs.close(dialog);
+            held.onClose();
             ends.deleted(at);
           }}
-          onFailed={failureAfterClose(dialog, 'delete thread', `delete thread ${threadId}`)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={failureAfterClose('delete thread', `delete thread ${threadId}`)}
+          onClose={held.onClose}
         />
       ) : null}
 
-      {dialog?.kind === 'person' ? (
+      {held?.dialog.kind === 'person' ? (
         <ErasePersonDialog
-          key={dialogs.key}
-          personId={dialog.personId}
+          key={held.key}
+          personId={held.dialog.personId}
           onErased={() => {
-            dialogs.close(dialog);
+            held.onClose();
             ends.erased(at);
           }}
-          onFailed={failureAfterClose(dialog, 'erase person', `erase person ${dialog.personId}`)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={failureAfterClose('erase person', `erase person ${held.dialog.personId}`)}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

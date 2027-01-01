@@ -9,12 +9,8 @@ import {
   Badge,
   Button,
   coversOwnerAct,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useCapabilities,
 } from '@tai42/studio-sdk';
@@ -36,59 +32,55 @@ export function TemplateCatalogTable({
     coversOwnerAct(access, owner, apiRoutes.delete_api_state_templates_name);
   const hasActions = templates.some(canDelete);
   return (
-    <ScrollRegion label="State templates">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Description</TH>
-            <OwnershipHeaders />
-            <TH>Used by</TH>
-            <TH>Shipped</TH>
-            {hasActions ? <TH>Actions</TH> : null}
-          </TR>
-        </THead>
-        <TBody>
-          {templates.map((template) => (
-            <TR key={template.name}>
-              <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                <AppLink
-                  to="states"
-                  search={{ template: template.name }}
-                  aria-label={`Open template ${template.name}`}
+    <TableFrame
+      label="State templates"
+      columns={[
+        'Name',
+        'Description',
+        <OwnershipHeaders key="ownership" />,
+        'Used by',
+        'Shipped',
+        ...(hasActions ? ['Actions'] : []),
+      ]}
+    >
+      {templates.map((template) => (
+        <TR key={template.name}>
+          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+            <AppLink
+              to="states"
+              search={{ template: template.name }}
+              aria-label={`Open template ${template.name}`}
+            >
+              {template.name}
+            </AppLink>
+          </TD>
+          <TD>{template.description || '—'}</TD>
+          <OwnershipCells record={template} />
+          <TD>
+            {`${String(template.attached_to_own)} of your states, ${String(template.attached_to_others)} of others'`}
+          </TD>
+          <TD>
+            {template.shipped_default ? <Badge variant="neutral">shipped default</Badge> : '—'}
+          </TD>
+          {hasActions ? (
+            <TD>
+              {canDelete(template) ? (
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={template.delete_refusal !== null}
+                  title={template.delete_refusal ?? undefined}
+                  onClick={() => {
+                    onDelete(template.name);
+                  }}
                 >
-                  {template.name}
-                </AppLink>
-              </TD>
-              <TD>{template.description || '—'}</TD>
-              <OwnershipCells record={template} />
-              <TD>
-                {`${String(template.attached_to_own)} of your states, ${String(template.attached_to_others)} of others'`}
-              </TD>
-              <TD>
-                {template.shipped_default ? <Badge variant="neutral">shipped default</Badge> : '—'}
-              </TD>
-              {hasActions ? (
-                <TD>
-                  {canDelete(template) ? (
-                    <Button
-                      type="button"
-                      variant="danger"
-                      disabled={template.delete_refusal !== null}
-                      title={template.delete_refusal ?? undefined}
-                      onClick={() => {
-                        onDelete(template.name);
-                      }}
-                    >
-                      Delete
-                    </Button>
-                  ) : null}
-                </TD>
+                  Delete
+                </Button>
               ) : null}
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+            </TD>
+          ) : null}
+        </TR>
+      ))}
+    </TableFrame>
   );
 }

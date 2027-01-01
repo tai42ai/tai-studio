@@ -469,53 +469,34 @@ const TABLE_WITH_HEADING_HTML =
  * assertions are about and report an empty list as agreement.
  */
 function trackResizeRegistrations(): {
-  readonly observed: Element[];
-  readonly released: Element[];
-  restore: () => void;
+  readonly observed: () => Element[];
+  readonly released: () => Element[];
+  /** Forget what was observed so far. */
+  readonly forgetObserved: () => void;
+  readonly restore: () => void;
 } {
-  const prototype = globalThis.ResizeObserver.prototype;
-  // The originals are held UNBOUND on purpose and re-supplied a `this` at every
-  // call below: the patched method has to run against whichever observer instance
-  // invoked it, and binding here would pin every call to the prototype.
-  /* eslint-disable @typescript-eslint/unbound-method -- re-invoked with `.call(this, …)`. */
-  const observe = prototype.observe;
-  const unobserve = prototype.unobserve;
-  /* eslint-enable @typescript-eslint/unbound-method */
-  const observed: Element[] = [];
-  const released: Element[] = [];
-  prototype.observe = function record(this: ResizeObserver, target: Element): void {
-    observed.push(target);
-    observe.call(this, target);
-  };
-  prototype.unobserve = function record(this: ResizeObserver, target: Element): void {
-    released.push(target);
-    unobserve.call(this, target);
-  };
+  const observe = vi.spyOn(globalThis.ResizeObserver.prototype, 'observe');
+  const unobserve = vi.spyOn(globalThis.ResizeObserver.prototype, 'unobserve');
   return {
-    observed,
-    released,
+    observed: () => observe.mock.calls.map(([target]) => target),
+    released: () => unobserve.mock.calls.map(([target]) => target),
+    forgetObserved: () => {
+      observe.mockClear();
+    },
     restore: () => {
-      prototype.observe = observe;
-      prototype.unobserve = unobserve;
+      observe.mockRestore();
+      unobserve.mockRestore();
     },
   };
 }
 
-/** Counts `disconnect()` calls on every `MutationObserver`, prototype-patched. */
+/** Counts `disconnect()` calls on every `MutationObserver`. */
 function trackContentDisconnects(): { count: () => number; restore: () => void } {
-  const prototype = globalThis.MutationObserver.prototype;
-  // Held unbound and re-invoked with the calling observer's own `this`, as above.
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- re-invoked with `.call(this)`.
-  const disconnect = prototype.disconnect;
-  let calls = 0;
-  prototype.disconnect = function record(this: MutationObserver): void {
-    calls += 1;
-    disconnect.call(this);
-  };
+  const disconnect = vi.spyOn(globalThis.MutationObserver.prototype, 'disconnect');
   return {
-    count: () => calls,
+    count: () => disconnect.mock.calls.length,
     restore: () => {
-      prototype.disconnect = disconnect;
+      disconnect.mockRestore();
     },
   };
 }
@@ -537,16 +518,16 @@ describe('shared observer hygiene', () => {
         </ScrollRegion>,
       );
       const box = scrollRegion(container);
-      const held = [...tracked.observed];
+      const held = [...tracked.observed()];
       // The box AND its children: the children are what report the overflowing
       // width, so a teardown that released only the box would leave two behind.
       expect(held).toContain(box);
       expect(held.length).toBeGreaterThanOrEqual(3);
 
-      tracked.observed.length = 0;
+      tracked.forgetObserved();
       unmount();
 
-      const releasedTargets = new Set(tracked.released);
+      const releasedTargets = new Set(tracked.released());
       expect(held.map((target) => releasedTargets.has(target))).toEqual(held.map(() => true));
 
       // …and the CONTENT registration goes back too. Editing the detached box
@@ -554,7 +535,7 @@ describe('shared observer hygiene', () => {
       // and re-observe the box's children on the shared resize observer.
       box.append(document.createElement('span'));
       await Promise.resolve();
-      expect(tracked.observed).toEqual([]);
+      expect(tracked.observed()).toEqual([]);
     } finally {
       tracked.restore();
     }
@@ -684,9 +665,9 @@ describe('useProseScrollRegions', () => {
     const tracked = trackResizeRegistrations();
     try {
       const { container } = render(<ProseHost html={`<h2>Schema</h2>${TABLE_HTML}`} />);
-      const alreadyObserved = new Set(tracked.observed);
+      const alreadyObserved = new Set(tracked.observed());
       expect(alreadyObserved.size).toBeGreaterThanOrEqual(2);
-      tracked.observed.length = 0;
+      tracked.forgetObserved();
 
       // A subtree edit that re-runs the whole pass and ADDS a surface, so the
       // pass is proved to have run rather than assumed. The surfaces already
@@ -694,12 +675,12 @@ describe('useProseScrollRegions', () => {
       const prose = within(container).getByTestId('prose');
       prose.insertAdjacentHTML('beforeend', `<h2>Install</h2>${PRE_HTML}`);
       await waitFor(() => {
-        expect(tracked.observed.length).toBeGreaterThan(0);
+        expect(tracked.observed().length).toBeGreaterThan(0);
       });
 
       // The new surface was observed; not one of the old ones was observed again.
-      expect(tracked.observed.filter((target) => alreadyObserved.has(target))).toEqual([]);
-      expect(tracked.observed).toContain(codeBlock(container));
+      expect(tracked.observed().filter((target) => alreadyObserved.has(target))).toEqual([]);
+      expect(tracked.observed()).toContain(codeBlock(container));
     } finally {
       tracked.restore();
     }

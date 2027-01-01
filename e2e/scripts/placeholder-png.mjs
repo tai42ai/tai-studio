@@ -10,6 +10,10 @@ import { crc32, deflateSync } from 'node:zlib';
  * @returns {Buffer}
  */
 export function placeholderPng(width, height) {
+  /**
+   * @param {string} type
+   * @param {Buffer} data
+   */
   const chunk = (type, data) => {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);

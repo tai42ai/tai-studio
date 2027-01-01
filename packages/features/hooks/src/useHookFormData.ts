@@ -19,14 +19,9 @@ import type {
 } from '@tai42/api-client';
 import {
   agentPickerQuery,
-  boundStateNames,
   type ExecutionKeyBinding,
-  inheritedBindingReads,
   sessionPickerQuery,
   type StateBindingEditorData,
-  stateBindingEditorData,
-  stateBindingReads,
-  stateBindingRefreshReads,
   type SubjectTargetsRead,
   type TargetChoice,
   type TemplatedTextCatalog,
@@ -35,6 +30,7 @@ import {
   toolTagsKey,
   useApi,
   useExecutionKeyBinding,
+  useInheritedStateBindingData,
   useRegisterRefreshableRead,
   useRegisterRefreshableReads,
   useToolDisplayNames,
@@ -70,33 +66,12 @@ export interface HookFormData {
 /** The state-binding editor's catalogs, inherited binding and tool-schema sources, read
  *  for the trimmed tool and the form's binding. */
 function useStateBinding(tool: string, stateBinding: StateBinding | null): StateBindingEditorData {
-  const api = useApi();
-  const reads = stateBindingReads(api, tool);
-  const inherited = inheritedBindingReads(api, tool);
-  const states = useQuery(reads.states);
-  const stateTemplates = useQuery(reads.stateTemplates);
-  const storage = useQuery(reads.storage);
-  const templateNames = useQuery(reads.templateNames(storage.data));
-  const toolSchema = useQuery(reads.toolSchema);
-  const boundStates = boundStateNames(stateBinding);
-  const stateAttachments = useQueries({
-    queries: reads.stateAttachments(boundStates, states.data),
-  });
-  const presets = useQuery(inherited.presets);
-  const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  const results = {
-    tool,
-    states,
-    stateTemplates,
-    boundStates,
-    stateAttachments,
-    storage,
-    templateNames,
-    toolSchema,
-    inherited: { presets, presetVersions },
-  };
-  useRegisterRefreshableReads(stateBindingRefreshReads(results));
-  return stateBindingEditorData(results);
+  const { editor, reads } = useInheritedStateBindingData(
+    { useQuery, useQueries },
+    { tool, stateBinding },
+  );
+  useRegisterRefreshableReads(reads);
+  return editor;
 }
 
 /** The conversation targets a subject may point at; fetched only while the group is open. */

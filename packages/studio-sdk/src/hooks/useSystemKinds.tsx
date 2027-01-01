@@ -24,13 +24,13 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
 } from 'react';
 
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
+import { type ReadCall, useSettledRead } from './useSettledRead';
 
 export type SystemKindsState =
   | { readonly status: 'loading' }
@@ -46,6 +46,8 @@ export interface SystemKindsContextValue {
 
 const SystemKindsContext = createContext<SystemKindsContextValue | null>(null);
 
+const NO_REFUSALS: ReadonlyMap<string, string> = new Map();
+
 /**
  * Fetch the kind-status table once the caller is authenticated and hold it as SDK
  * state. Gated on `isAuthenticated` (the table is an authed read), so the login
@@ -56,33 +58,25 @@ const SystemKindsContext = createContext<SystemKindsContextValue | null>(null);
 export function SystemKindsProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   const api = useApi();
-  const [state, setState] = useState<SystemKindsState>({ status: 'loading' });
-  const [refusedOff, setRefusedOff] = useState<ReadonlyMap<string, string>>(() => new Map());
+  // No credential, nothing to read: every kind reads not-off meanwhile.
+  const read = useMemo<ReadCall<readonly KindStatus[]> | null>(
+    () => (isAuthenticated ? (signal) => api.getSystemKinds(signal) : null),
+    [api, isAuthenticated],
+  );
+  const { outcome } = useSettledRead(read);
+  const state = useMemo<SystemKindsState>(
+    () => (outcome.status === 'ready' ? { status: 'ready', kinds: outcome.data } : outcome),
+    [outcome],
+  );
 
-  useEffect(() => {
-    // A sign-in, a sign-out or a new API client starts from the table alone: what
-    // refusals revealed for an earlier session or another client is not carried over.
-    setRefusedOff(new Map());
-    if (!isAuthenticated) {
-      // No credential → nothing to read. Reset to the neutral `loading` state so the
-      // next sign-in re-fetches cleanly; every kind reads not-off meanwhile.
-      setState({ status: 'loading' });
-      return;
-    }
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-    api.getSystemKinds(controller.signal).then(
-      (kinds) => {
-        if (!controller.signal.aborted) setState({ status: 'ready', kinds });
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ status: 'failed', error });
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [api, isAuthenticated]);
+  const [refusedOff, setRefusedOff] = useState<ReadonlyMap<string, string>>(NO_REFUSALS);
+  // A sign-in, a sign-out or a new API client starts from the table alone: what
+  // refusals revealed for an earlier session or another client is not carried over.
+  const [refusedFor, setRefusedFor] = useState(() => read);
+  if (refusedFor !== read) {
+    setRefusedFor(() => read);
+    setRefusedOff(NO_REFUSALS);
+  }
 
   const reportOff = useCallback((kind: string, message: string) => {
     setRefusedOff((current) => {
@@ -99,8 +93,6 @@ export function SystemKindsProvider({ children }: { children: ReactNode }) {
   );
   return createElement(SystemKindsContext.Provider, { value }, children);
 }
-
-const NO_REFUSALS: ReadonlyMap<string, string> = new Map();
 
 /**
  * The live kind-status state. Falls back to `loading` when no provider is mounted, so

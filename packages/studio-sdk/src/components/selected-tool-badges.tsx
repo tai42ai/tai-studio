@@ -9,18 +9,14 @@ import { Tooltip } from './tooltip';
 export const BADGES_NOTE =
   'Declared capability labels — informational only. They describe what the tool touches; the server never enforces them.';
 
-/** The selected tool's DECLARED capability badges, read-only and informational.
- *  Renders nothing unless the selected tool carries badges. */
-export function SelectedToolBadges({
-  value,
-  badgesByTool,
-  idPrefix,
+/** Declared capability badges as read-only chips under the note; none renders nothing. */
+export function CapabilityBadges({
+  badges,
+  'data-testid': testId,
 }: {
-  readonly value: string | null;
-  readonly badgesByTool: Readonly<Record<string, readonly string[]>> | undefined;
-  readonly idPrefix: string;
+  readonly badges: readonly string[];
+  readonly 'data-testid': string;
 }): ReactNode {
-  const badges = value === null ? [] : (badgesByTool?.[value] ?? []);
   if (badges.length === 0) return null;
   return (
     <Tooltip content={BADGES_NOTE}>
@@ -30,7 +26,7 @@ export function SelectedToolBadges({
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the note opens at focus
         tabIndex={0}
         className="tai-row tai-scroll-region"
-        data-testid={`${idPrefix}-badges`}
+        data-testid={testId}
         style={{ gap: 'var(--tai-space-1)' }}
       >
         {badges.map((badge) => (
@@ -41,4 +37,18 @@ export function SelectedToolBadges({
       </span>
     </Tooltip>
   );
+}
+
+/** The selected tool's declared capability badges, when it carries any. */
+export function SelectedToolBadges({
+  value,
+  badgesByTool,
+  idPrefix,
+}: {
+  readonly value: string | null;
+  readonly badgesByTool: Readonly<Record<string, readonly string[]>> | undefined;
+  readonly idPrefix: string;
+}): ReactNode {
+  const badges = value === null ? [] : (badgesByTool?.[value] ?? []);
+  return <CapabilityBadges badges={badges} data-testid={`${idPrefix}-badges`} />;
 }

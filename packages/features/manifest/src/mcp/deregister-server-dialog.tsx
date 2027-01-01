@@ -4,7 +4,7 @@ import {
   isFleetReportFailure,
   summarizeFleetResult,
 } from '@tai42/api-client';
-import { ConfirmDialog, FleetReport, useApi } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, FleetReport, useApi } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -52,16 +52,13 @@ export function DeregisterConfirmDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Deregister MCP server"
       confirmLabel="Deregister"
       pendingLabel={`Deregistering ${target}`}
-      onConfirm={() => {
-        deregister.mutate();
-      }}
       onClose={onClose}
-      isPending={deregister.isPending}
-      failure={{ error: deregister.error, scope: 'deregister' }}
+      write={deregister}
+      scope="deregister"
     >
       <p style={{ margin: 0 }}>
         Detach <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{target}</strong> and its
@@ -73,6 +70,6 @@ export function DeregisterConfirmDialog({
           <FleetReport summary={report} action="deregister" scope="deregister" />
         </div>
       ) : null}
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

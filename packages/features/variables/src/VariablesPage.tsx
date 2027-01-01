@@ -12,7 +12,7 @@ import {
   FailedRefreshBoundary,
   PageHeader,
   type PageProps,
-  Skeleton,
+  SkeletonRows,
   Stack,
   useApi,
   useCanWrite,
@@ -41,13 +41,7 @@ function Variables({
   readonly onAct: VariablesTableProps['onAct'];
 }): ReactNode {
   if (query.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2" data-testid="variables-loading">
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
+    return <SkeletonRows height={40} data-testid="variables-loading" />;
   }
   if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;

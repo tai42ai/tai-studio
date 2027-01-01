@@ -6,7 +6,9 @@
   "compilerOptions": {
     "composite": false,
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src", "scripts", "*.config.ts"]
 }

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FormReadyScope, useFormReadiness, useFormReadyHold } from './form-readiness';
@@ -16,7 +16,9 @@ let setHolders: (ready: readonly boolean[]) => void = () => undefined;
 function Host() {
   const readiness = useFormReadiness();
   const [holders, set] = useState<readonly boolean[]>([]);
-  setHolders = set;
+  useEffect(() => {
+    setHolders = set;
+  }, []);
   return (
     <>
       <FormReadyScope value={readiness.hold}>

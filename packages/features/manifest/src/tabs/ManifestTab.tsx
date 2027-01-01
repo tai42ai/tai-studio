@@ -5,27 +5,14 @@
  * value is escaped React text, so a manifest carrying markup is displayed literally
  * and never interpreted.
  */
-import {
-  EmptyState,
-  errorMessage,
-  ErrorState,
-  JsonTree,
-  Skeleton,
-  useApi,
-  useRegisterRefreshableRead,
-} from '@tai42/studio-sdk';
-import { useQuery } from '@tanstack/react-query';
+import { EmptyState, JsonTree, Skeleton } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
-import { manifestKey } from '../keys';
+import { ReadFailure } from '../ReadFailure';
+import { useManifest } from './use-manifest';
 
 export function ManifestTab(): ReactNode {
-  const api = useApi();
-  const query = useQuery({
-    queryKey: manifestKey,
-    queryFn: ({ signal }) => api.getManifest(signal),
-  });
-  useRegisterRefreshableRead(query);
+  const query = useManifest();
 
   if (query.isPending) {
     return (
@@ -37,9 +24,7 @@ export function ManifestTab(): ReactNode {
     );
   }
 
-  if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
+  if (query.isLoadingError) return <ReadFailure query={query} />;
 
   const { mcp, user_tools } = query.data;
   if (mcp.length === 0 && user_tools.length === 0) {

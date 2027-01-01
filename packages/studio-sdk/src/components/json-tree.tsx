@@ -25,7 +25,7 @@ import type { ReactElement } from 'react';
 import { useCallback, useMemo, useState } from 'react';
 
 import { copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
-import { XCircleIcon } from './icons';
+import { CopyAnnouncement, CopyFailure } from './copy-outcome';
 import { JsonTreeContext, type JsonTreeContextValue } from './json-tree-context';
 import {
   type Baseline,
@@ -148,17 +148,10 @@ export function JsonTree({
               Collapse all
             </button>
             <CopyButton value={data} variant="text" label={COPY_LABEL} />
-            <span aria-live="polite" className="tai-visually-hidden">
-              {announcement}
-            </span>
+            <CopyAnnouncement text={announcement} />
           </div>
         ) : null}
-        {copyError !== undefined ? (
-          <span role="alert" className="tai-field-error">
-            <XCircleIcon />
-            {copyError}
-          </span>
-        ) : null}
+        <CopyFailure error={copyError} />
         <div className="tai-code-block" {...region}>
           <JsonNode value={data} depth={0} path="" />
         </div>

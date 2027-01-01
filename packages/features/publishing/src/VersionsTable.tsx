@@ -1,17 +1,6 @@
 /** The versions' table, one row per version, each offering its preview and, where given, the go live. */
 import type { PublicationVersion } from '@tai42/api-client';
-import {
-  Badge,
-  Button,
-  formatTimestamp,
-  ScrollRegion,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from '@tai42/studio-sdk';
+import { Badge, Button, formatTimestamp, TableFrame, TD, TR } from '@tai42/studio-sdk';
 import { type ReactNode, useId } from 'react';
 
 import { filesWords, sourceWords, startWords } from './version-words';
@@ -73,24 +62,13 @@ function VersionRow({
 
 export function VersionsTable({ versions, isApp, onGoLive }: VersionsTableProps): ReactNode {
   return (
-    <ScrollRegion label="Versions">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Version</TH>
-            <TH>Written</TH>
-            <TH>What</TH>
-            {isApp ? <TH>Start</TH> : null}
-            <TH>Files</TH>
-            <TH>Actions</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {versions.map((version) => (
-            <VersionRow key={version.version} version={version} isApp={isApp} onGoLive={onGoLive} />
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Versions"
+      columns={['Version', 'Written', 'What', ...(isApp ? ['Start'] : []), 'Files', 'Actions']}
+    >
+      {versions.map((version) => (
+        <VersionRow key={version.version} version={version} isApp={isApp} onGoLive={onGoLive} />
+      ))}
+    </TableFrame>
   );
 }

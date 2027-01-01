@@ -81,7 +81,7 @@ export function draftOf(override: PersonLimitsOverride): LimitsDraft {
 }
 
 /** The dialog's blank draft of a member: what "Use default" leaves. */
-export const DEFAULT_DRAFT: LimitsDraft = draftOf({
+export const DEFAULT_DRAFT = draftOf({
   max_open_sessions: null,
   max_agents: null,
   max_publications: null,

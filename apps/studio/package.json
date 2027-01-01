@@ -20,8 +20,7 @@
     "build": "tsc --noEmit && node scripts/build.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src bridge scripts --max-warnings 0",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"bridge/**/*.ts\" \"scripts/**/*.mjs\"",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run"
   },
   "dependencies": {
@@ -69,7 +68,6 @@
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
-    "eslint-plugin-boundaries": "catalog:",
     "jsdom": "catalog:",
     "msw": "^3.0.8",
     "tailwindcss": "^4.3.5",

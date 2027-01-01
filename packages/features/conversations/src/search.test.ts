@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { mergeSearch, sanitizeSearch, textQuery, threadFilters } from './search';
+import { sanitizeSearch, textQuery, threadFilters } from './search';
 
 describe('sanitizeSearch', () => {
   it('returns the same reference for a legal search', () => {
@@ -93,13 +93,5 @@ describe('textQuery', () => {
     expect(textQuery({ route: 'chat', q: 'widget' })).toBe('widget');
     expect(textQuery({ route: 'chat', q: '   ' })).toBeUndefined();
     expect(textQuery({ route: 'chat' })).toBeUndefined();
-  });
-});
-
-describe('mergeSearch', () => {
-  it('merges a partial edit and drops keys set to undefined', () => {
-    expect(
-      mergeSearch({ route: 'chat', status: 'failed' }, { status: undefined, q: 'hi' }),
-    ).toEqual({ route: 'chat', q: 'hi' });
   });
 });

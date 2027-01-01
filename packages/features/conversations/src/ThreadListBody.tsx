@@ -13,13 +13,10 @@ import {
   EmptyState,
   errorMessage,
   openTargetProps,
-  ScrollRegion,
   Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useAppNavigate,
 } from '@tai42/studio-sdk';
@@ -170,12 +167,13 @@ export function ThreadListBody({
   let listed: ReactNode;
   if (items.length > 0) {
     listed = (
-      <ScrollRegion label={`Threads on ${route}`}>
-        <Table data-testid="conversation-threads-table">
-          <THead>
-            <TR>
-              {selection ? (
-                <TH>
+      <TableFrame
+        label={`Threads on ${route}`}
+        data-testid="conversation-threads-table"
+        columns={[
+          ...(selection
+            ? [
+                <TH key="select-all-threads">
                   <Checkbox
                     aria-label="Select all threads"
                     checked={
@@ -189,28 +187,28 @@ export function ThreadListBody({
                       selection.onToggleAll();
                     }}
                   />
-                </TH>
-              ) : null}
-              <TH>Address</TH>
-              <TH>Last activity</TH>
-              <TH numeric>Messages</TH>
-              <TH>Delivery</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {items.map((thread) => (
-              <ThreadRow
-                key={thread.thread_id}
-                route={route}
-                thread={thread}
-                selected={thread.thread_id === selected}
-                now={now}
-                selection={selection}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+                </TH>,
+              ]
+            : []),
+          'Address',
+          'Last activity',
+          <TH key="messages" numeric>
+            Messages
+          </TH>,
+          'Delivery',
+        ]}
+      >
+        {items.map((thread) => (
+          <ThreadRow
+            key={thread.thread_id}
+            route={route}
+            thread={thread}
+            selected={thread.thread_id === selected}
+            now={now}
+            selection={selection}
+          />
+        ))}
+      </TableFrame>
     );
   } else if (truncated) {
     listed = <NoMatchYet noun="threads" examined={examined} />;

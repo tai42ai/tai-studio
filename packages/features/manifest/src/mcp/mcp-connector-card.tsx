@@ -15,8 +15,6 @@ import {
   Button,
   Card,
   EmptyState,
-  errorMessage,
-  ErrorState,
   FleetOutcomeReport,
   mcpAdvertisedToolsKey,
   Skeleton,
@@ -28,6 +26,7 @@ import {
 import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 
+import { ReadFailure } from '../ReadFailure';
 import { type ConnectorServer, connectorServersOf, useConnectorsRead } from './mcp-connectors';
 import { SaveFailure } from './mcp-save-failure';
 import {
@@ -147,7 +146,7 @@ function BoundServerPick({
   if (serverTools.unlisted !== null) return <Note>{unlistedNote(serverTools.unlisted)}</Note>;
   const { query } = serverTools;
   if (query.isLoadingError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return <ReadFailure query={query} />;
   }
   return <Skeleton height={72} />;
 }
@@ -198,14 +197,7 @@ export function ConnectorServers({ status }: { readonly status: McpStatusRead })
   const connectors = useConnectorsRead();
   useRegisterRefreshableRead(connectors);
   if (connectors.isPending) return <Skeleton height={72} />;
-  if (connectors.isLoadingError) {
-    return (
-      <ErrorState
-        message={errorMessage(connectors.error)}
-        onRetry={() => void connectors.refetch()}
-      />
-    );
-  }
+  if (connectors.isLoadingError) return <ReadFailure query={connectors} />;
   const servers = connectorServersOf(connectors.data.connectors);
   if (servers.length === 0) return <EmptyState title="No connector servers" />;
   return (

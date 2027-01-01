@@ -59,16 +59,3 @@ export function threadFilters(search: ConversationsSearch): ConversationThreadFi
 export function textQuery(search: ConversationsSearch): string | undefined {
   return named(search.q);
 }
-
-/** Merge a partial edit into the current search, dropping keys set to `undefined`. */
-export function mergeSearch(
-  current: ConversationsSearch,
-  patch: Partial<ConversationsSearch>,
-): ConversationsSearch {
-  const merged: Record<string, unknown> = { ...current, ...patch };
-  const next: Record<string, unknown> = {};
-  for (const key of Object.keys(merged)) {
-    if (merged[key] !== undefined) next[key] = merged[key];
-  }
-  return next;
-}

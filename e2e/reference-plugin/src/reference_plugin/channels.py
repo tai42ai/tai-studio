@@ -10,8 +10,11 @@ reported as delivered.
 
 from __future__ import annotations
 
+from typing import override
+
 from tai42_contract.app import tai42_app
 from tai42_contract.channels import (
+    Channel,
     ChannelAddress,
     ChannelAddressError,
     ChannelDelivery,
@@ -23,17 +26,20 @@ from tai42_contract.channels import (
 SYNTHETIC_CHANNEL_NAME = "synthetic"
 
 
-class SyntheticChannel:
+class SyntheticChannel(Channel):
     """A ``Channel`` with an address side and no medium behind it."""
 
+    @override
     async def resolve_address(self, recipient: str | None, sender_identity: str | None) -> ChannelAddress:
         if recipient is None or sender_identity is None:
             raise ChannelAddressError("the synthetic channel has no default recipient or identity")
         return ChannelAddress(our_identity=sender_identity, address=recipient)
 
+    @override
     async def deliver(self, delivery: ChannelDelivery) -> SendOutcome:
         raise ChannelDeliveryError("the synthetic channel has no medium to deliver on")
 
+    @override
     async def notify(self, notification: ChannelNotification) -> SendOutcome:
         raise ChannelDeliveryError("the synthetic channel has no medium to send on")
 

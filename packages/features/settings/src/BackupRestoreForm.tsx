@@ -3,7 +3,7 @@
  * record already here is kept (chosen at first) or overwritten.
  */
 import type { schemas } from '@tai42/api-client';
-import { Button, Checkbox, RadioGroup } from '@tai42/studio-sdk';
+import { Button, Checkbox, RadioGroup, toggledMember } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
 import { checklistStyle, headingStyle } from './backup-styles';
@@ -34,12 +34,7 @@ export function BackupRestoreForm({
   const [mode, setMode] = useState<schemas.BackupImportMode>('skip');
 
   const toggle = (name: string, next: boolean): void => {
-    setSelected((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(name);
-      else updated.delete(name);
-      return updated;
-    });
+    setSelected((current) => toggledMember(current, name, next));
   };
 
   return (

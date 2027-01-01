@@ -137,7 +137,7 @@ export function StorageProviders({
       navigate,
       resolvePath: (token, search) => {
         const query = new URLSearchParams(
-          Object.entries((search ?? {}) as Record<string, unknown>).flatMap(([key, value]) =>
+          Object.entries(search ?? {}).flatMap(([key, value]) =>
             value === undefined ? [] : [[key, String(value as string | number | boolean)]],
           ),
         ).toString();

@@ -1,6 +1,6 @@
 /** The confirm of a variable's delete; a refused one keeps it open with the server's text. */
 import {
-  ConfirmDialog,
+  ConfirmWriteDialog,
   readAgain,
   useApi,
   variablesKey,
@@ -36,18 +36,15 @@ export function DeleteVariableDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Delete ${name}`}
       confirmLabel="Delete"
       pendingLabel="Deleting"
-      onConfirm={() => {
-        mutation.mutate();
-      }}
       onClose={onClose}
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: SCOPE }}
+      write={mutation}
+      scope={SCOPE}
     >
       <p style={{ margin: 0 }}>{`Code tools that read ${name} fail at their next call.`}</p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

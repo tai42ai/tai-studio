@@ -11,12 +11,9 @@ import {
   errorMessage,
   formatBytes,
   formatTimestamp,
-  ScrollRegion,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useFocusReturnOnLeave,
 } from '@tai42/studio-sdk';
@@ -132,40 +129,38 @@ export function EntriesTable({
   useFocusReturnOnLeave(root);
   return (
     <div ref={root}>
-      <ScrollRegion label="Workspace files">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Name</TH>
-              <TH numeric>Size</TH>
-              <TH>Modified</TH>
-              <TH aria-label="Actions" />
-            </TR>
-          </THead>
-          <TBody>
-            {entries.map((entry) => {
-              const path = joinPath(folder, entry.name);
-              return entry.kind === 'dir' ? (
-                <FolderRow
-                  key={entry.name}
-                  entry={entry}
-                  onOpen={() => {
-                    onOpen(path);
-                  }}
-                />
-              ) : (
-                <FileRow
-                  key={entry.name}
-                  entry={entry}
-                  path={path}
-                  sessionId={sessionId}
-                  onPublish={onPublish}
-                />
-              );
-            })}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame
+        label="Workspace files"
+        columns={[
+          'Name',
+          <TH key="size" numeric>
+            Size
+          </TH>,
+          'Modified',
+          <TH key="actions" aria-label="Actions" />,
+        ]}
+      >
+        {entries.map((entry) => {
+          const path = joinPath(folder, entry.name);
+          return entry.kind === 'dir' ? (
+            <FolderRow
+              key={entry.name}
+              entry={entry}
+              onOpen={() => {
+                onOpen(path);
+              }}
+            />
+          ) : (
+            <FileRow
+              key={entry.name}
+              entry={entry}
+              path={path}
+              sessionId={sessionId}
+              onPublish={onPublish}
+            />
+          );
+        })}
+      </TableFrame>
     </div>
   );
 }

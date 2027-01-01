@@ -55,18 +55,12 @@ jobs:
             fi
           done
       - run: pnpm install --frozen-lockfile
-      # The same gates ci.yml runs, re-verified against the tagged commit, so a
-      # published version only ever ships code that built, typechecked, linted and
-      # tested clean. Build covers the whole workspace: every package resolves the
-      # other @tai42/* packages through their built declarations.
+      # Build and test re-verified against the tagged commit, so a published version
+      # only ever ships code that built and tested clean; ci.yml lints the commit.
+      # Build covers the whole workspace: every package resolves the other @tai42/*
+      # packages through their built declarations.
       - name: Build
         run: pnpm -r build
-      - name: Typecheck
-        run: pnpm -r typecheck
-      - name: Lint
-        run: pnpm -r lint
-      - name: Lint (root scripts)
-        run: pnpm exec eslint scripts --max-warnings 0
       - name: Test
         run: pnpm test --coverage
       - name: Test (gate script)

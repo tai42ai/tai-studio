@@ -9,9 +9,9 @@
 ## Checklist
 
 - [ ] Build passes (`pnpm -r build`)
-- [ ] Types check (`pnpm -r typecheck`)
-- [ ] Lint is clean (`pnpm -r lint`)
-- [ ] Formatting is clean (`pnpm -r format:check`)
+- [ ] Types check (`pnpm typecheck`)
+- [ ] Lint is clean (`pnpm lint`)
+- [ ] Formatting is clean (`pnpm format:check`)
 - [ ] Tests pass (`pnpm test --coverage`)
 - [ ] Commits follow Conventional Commits (`feat:`/`fix:`/`chore:` …) — commitlint
       gates this, and release-please derives the version bump and release notes

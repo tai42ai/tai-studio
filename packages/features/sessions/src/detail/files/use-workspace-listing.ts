@@ -54,6 +54,8 @@ export function useWorkspaceListing(
   const queryClient = useQueryClient();
   // How the sandbox was down when the person asked; `null` while no ask stands.
   const [askedFrom, setAskedFrom] = useState<DownBody | null>(null);
+  // How many asks ended on a refusal: the workspace is read again after each.
+  const [refusedAsks, setRefusedAsks] = useState(0);
   const asked = askedFrom !== null;
   const up = body === 'listing';
   const reading = up || (asked && body !== 'opening' && body !== 'removed');
@@ -69,12 +71,14 @@ export function useWorkspaceListing(
 
   // The ask ends once it is answered and the record says the sandbox is up; a refusal it met
   // while the sandbox was down says nothing of the workspace now.
-  const { isPending, isError, refetch } = read;
-  useEffect(() => {
-    if (!asked || body !== 'listing' || isPending) return;
+  if (asked && up && !read.isPending) {
     setAskedFrom(null);
-    if (isError) void refetch();
-  }, [asked, body, isPending, isError, refetch]);
+    if (read.isError) setRefusedAsks(refusedAsks + 1);
+  }
+  const { refetch } = read;
+  useEffect(() => {
+    if (refusedAsks > 0) void refetch();
+  }, [refusedAsks, refetch]);
 
   return {
     view: listingView(body, askedFrom, read),

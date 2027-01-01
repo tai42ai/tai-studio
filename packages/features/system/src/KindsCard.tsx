@@ -11,13 +11,9 @@ import {
   EmptyState,
   errorMessage,
   ErrorState,
-  ScrollRegion,
-  Skeleton,
-  Table,
-  TBody,
+  SkeletonRows,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useApi,
   useRegisterRefreshableRead,
@@ -46,13 +42,7 @@ export function KindsCard(): ReactNode {
 
   let body: ReactNode;
   if (kinds.isPending) {
-    body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    body = <SkeletonRows height={32} />;
   } else if (kinds.isLoadingError) {
     body = <ErrorState message={errorMessage(kinds.error)} onRetry={() => void kinds.refetch()} />;
   } else if (kinds.data.length === 0) {
@@ -64,30 +54,18 @@ export function KindsCard(): ReactNode {
     );
   } else {
     body = (
-      <ScrollRegion label="Plugin kinds">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Kind</TH>
-              <TH>State</TH>
-              <TH>Plugin</TH>
-              <TH>Detail</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {kinds.data.map((row) => (
-              <TR key={row.kind}>
-                <TD style={monoStyle}>{row.kind}</TD>
-                <TD>
-                  <Badge variant={KIND_STATE_VARIANT[row.state]}>{row.state}</Badge>
-                </TD>
-                <TD style={monoStyle}>{row.plugin ?? '—'}</TD>
-                <TD>{row.detail}</TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+      <TableFrame label="Plugin kinds" columns={['Kind', 'State', 'Plugin', 'Detail']}>
+        {kinds.data.map((row) => (
+          <TR key={row.kind}>
+            <TD style={monoStyle}>{row.kind}</TD>
+            <TD>
+              <Badge variant={KIND_STATE_VARIANT[row.state]}>{row.state}</Badge>
+            </TD>
+            <TD style={monoStyle}>{row.plugin ?? '—'}</TD>
+            <TD>{row.detail}</TD>
+          </TR>
+        ))}
+      </TableFrame>
     );
   }
 

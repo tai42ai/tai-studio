@@ -13,7 +13,7 @@
  * own name.
  */
 import * as RadixCheckbox from '@radix-ui/react-checkbox';
-import { useId } from 'react';
+import { type KeyboardEvent, useId } from 'react';
 
 import { useFieldControl } from './field';
 import { CheckIcon, MinusIcon } from './icons';
@@ -30,6 +30,8 @@ export interface CheckboxProps {
   readonly defaultChecked?: boolean;
   readonly onCheckedChange?: (checked: boolean) => void;
   readonly disabled?: boolean;
+  /** Hears a key pressed while the box holds the focus. */
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
   /**
    * A box the caller holds, as while the write its press started runs: it takes no press and keeps
    * the focus, where `disabled` would drop it to the page.
@@ -57,6 +59,7 @@ export function Checkbox({
   defaultChecked,
   onCheckedChange,
   disabled,
+  onKeyDown,
   'aria-disabled': held,
   label,
   'aria-label': ariaLabel,
@@ -87,6 +90,7 @@ export function Checkbox({
         onCheckedChange?.(next === true);
       }}
       disabled={disabled}
+      onKeyDown={onKeyDown}
       aria-disabled={held === true ? true : undefined}
       onClick={held === true ? refusePress : undefined}
       name={name}

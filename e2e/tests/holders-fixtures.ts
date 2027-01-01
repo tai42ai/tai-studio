@@ -11,7 +11,7 @@ import { type APIRequestContext } from '@playwright/test';
 
 import { EXECUTION_KEY_ID, gone, ok } from './helpers';
 
-export const HOLDERS_BASE_TOOL = 'studio_demo_echo';
+const HOLDERS_BASE_TOOL = 'studio_demo_echo';
 
 /** The ledger state and the mark template attached to it. */
 export interface DetachFixture {

@@ -179,7 +179,7 @@ describe('navigatePluginWithOptions — guard gate', () => {
   });
 });
 
-describe('committedRef fix — a vetoed Back restores the just-written entry state', () => {
+describe('a vetoed Back restores the just-written entry state', () => {
   it('reconstructs the plugin state bag after an approved navigatePluginWithOptions', async () => {
     const nav = makeNavWithChannel();
     const handler = vi.fn<NavigationGuardHandler>().mockResolvedValue(true);
@@ -188,7 +188,7 @@ describe('committedRef fix — a vetoed Back restores the just-written entry sta
         <EntryStatePage when handler={handler} navOptions={{ state: { sel: 7 } }} />
       </NavigationProvider>,
     );
-    // Approve the state-carrying navigation: committedRef advances to the reconstructed bag.
+    // Approve the state-carrying navigation: the committed entry becomes the reconstructed bag.
     await userEvent.click(screen.getByRole('button', { name: 'nav-with-options' }));
     await waitFor(() => {
       expect(nav.navigatePluginWithOptions).toHaveBeenCalledTimes(1);
@@ -227,7 +227,7 @@ describe('committedRef fix — a vetoed Back restores the just-written entry sta
   });
 });
 
-describe('updatePluginEntryState — guard-free, merges + refreshes committedRef', () => {
+describe('updatePluginEntryState — guard-free, merges + refreshes the committed entry', () => {
   it('calls the host member without consulting the guard', async () => {
     const nav = makeNavWithChannel();
     const handler = vi.fn<NavigationGuardHandler>().mockResolvedValue(false);
@@ -246,7 +246,7 @@ describe('updatePluginEntryState — guard-free, merges + refreshes committedRef
     const nav = makeNavWithChannel();
     const handler = vi.fn<NavigationGuardHandler>().mockResolvedValue(false);
     // Seed a real history.state carrying ANOTHER plugin's slot plus a router-owned key,
-    // captured by committedRef when the guard arms.
+    // captured as the committed entry when the guard arms.
     window.history.replaceState(
       { studioPluginEntryState: { other: { x: 1 } }, __TSR_key: 'k1' },
       '',

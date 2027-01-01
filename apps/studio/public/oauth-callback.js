@@ -32,6 +32,7 @@
 // /api/connections/oauth/complete is authed and runs in the application window, which
 // holds the session token. The receiver re-checks the message origin/source and
 // performs the exchange.
+
 (function () {
   'use strict';
 
@@ -50,29 +51,52 @@
     extras: 'tai_oauth_extras',
   };
 
-  var params = new URLSearchParams(window.location.search);
-  // Every other parameter of the redirect, by name; null where it carried none.
-  var others = Array.from(params).filter(function (entry) {
-    return !['code', 'state', 'error', 'iss'].includes(entry[0]);
-  });
-  var message = {
-    type: MESSAGE_TYPE,
-    code: params.get('code'),
-    state: params.get('state'),
-    error: params.get('error'),
-    iss: params.get('iss'),
-    extras: others.length > 0 ? Object.fromEntries(others) : null,
-  };
+  /** The result the redirect carried. */
+  function readResult() {
+    var params = new URLSearchParams(window.location.search);
+    // Every other parameter of the redirect, by name; null where it carried none.
+    var others = Array.from(params).filter(function (entry) {
+      return !['code', 'state', 'error', 'iss'].includes(entry[0]);
+    });
+    return {
+      type: MESSAGE_TYPE,
+      code: params.get('code'),
+      state: params.get('state'),
+      error: params.get('error'),
+      iss: params.get('iss'),
+      extras: others.length > 0 ? Object.fromEntries(others) : null,
+    };
+  }
 
+  /** @param {string} text */
   function fail(text) {
     var el = document.getElementById('status');
     if (el) el.textContent = text;
   }
 
-  var opener = window.opener;
-  if (opener && !opener.closed) {
-    // -- Popup channel --------------------------------------------------------
-    var openerOrigin = null;
+  /**
+   * Whether `value` is a window, of this origin or another: an opener is of another realm, so
+   * `instanceof` does not tell.
+   *
+   * @param {unknown} value
+   * @returns {value is Window & typeof globalThis}
+   */
+  function isWindow(value) {
+    return typeof value === 'object' && value !== null && 'postMessage' in value;
+  }
+
+  /**
+   * The popup channel. Answers whether the page is done: the opener took the result, or was
+   * refused it.
+   *
+   * @param {ReturnType<typeof readResult>} message
+   */
+  function settleWithOpener(message) {
+    /** @type {unknown} */
+    var opener = window.opener;
+    if (!isWindow(opener) || opener.closed) return false;
+    /** @type {string | null} */
+    var openerOrigin;
     try {
       // Throws when the opener is cross-origin — caught below and refused.
       openerOrigin = opener.location.origin;
@@ -82,70 +106,84 @@
     if (openerOrigin !== window.location.origin) {
       // Opener present but NOT same-origin — refuse to hand it the code.
       fail('Sign-in cannot be completed: this window was opened from an unexpected origin.');
-      return;
+      return true;
     }
     // `dispatchEvent` answers false where a listener cancelled the event.
     var unawaited = opener.dispatchEvent(
       new opener.CustomEvent(AWAITED_EVENT, { cancelable: true }),
     );
-    if (!unawaited) {
-      opener.postMessage(message, window.location.origin);
-      window.close();
-      return;
-    }
+    if (unawaited) return false;
+    opener.postMessage(message, window.location.origin);
+    window.close();
+    return true;
   }
 
-  // -- Redirect channel (no opener that awaits this sign-in) -------------------
-  // Read the record stashed before the full-page redirect: `{path, state, flow}`, the in-app
-  // return path, the `state` of the sign-in it is of and the flow as its starter knew it. The
-  // record stays for the app, which reads the flow and clears it on arrival. Its path is
-  // trusted only as a SAME-ORIGIN relative path (leading single "/", never a protocol-relative
-  // "//" or an absolute URL): an unvalidated target would be an open redirect carrying a live
-  // OAuth code.
-  // With no stash, or another sign-in's, no page of the Studio awaits this one, and the
-  // Connectors screen completes it.
-  var returnPath = CONNECTORS_PATH;
-  var stashed = null;
-  try {
-    stashed = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
-  } catch {
-    stashed = null;
-  }
-  if (stashed !== null) {
-    returnPath = null;
+  /**
+   * The path the sign-in of `state` returns to, null where the stash is no record of ours.
+   *
+   * The record stashed before the full-page redirect is `{path, state, flow}`: the in-app
+   * return path, the `state` of the sign-in it is of and the flow as its starter knew it. The
+   * record stays for the app, which reads the flow and clears it on arrival.
+   * With no stash, or another sign-in's, no page of the Studio awaits this one, and the
+   * Connectors screen completes it.
+   *
+   * @param {string} state
+   * @returns {string | null}
+   */
+  function readReturnPath(state) {
+    /** @type {string | null} */
+    var stashed;
     try {
-      var record = JSON.parse(stashed);
-      if (record !== null && typeof record === 'object' && typeof record.path === 'string') {
-        returnPath = record.state === message.state ? record.path : CONNECTORS_PATH;
-      }
+      stashed = window.sessionStorage.getItem(REDIRECT_STORAGE_KEY);
     } catch {
-      returnPath = null;
+      stashed = null;
     }
+    if (stashed === null) return CONNECTORS_PATH;
+    /** @type {unknown} */
+    var record;
+    try {
+      record = JSON.parse(stashed);
+    } catch {
+      return null;
+    }
+    if (typeof record !== 'object' || record === null) return null;
+    if (!('path' in record) || typeof record.path !== 'string') return null;
+    return 'state' in record && record.state === state ? record.path : CONNECTORS_PATH;
   }
 
-  // A completable callback carries `state` (the signed, single-use flow token). Without
-  // it the app has nothing to exchange, so a stateless callback falls through to the
-  // honest instruction below rather than a resume that cannot complete.
-  if (
-    message.state !== null &&
-    returnPath !== null &&
-    returnPath.charAt(0) === '/' &&
-    returnPath.charAt(1) !== '/'
-  ) {
+  /**
+   * The redirect channel (no opener that awaits this sign-in). Answers whether the page went on.
+   *
+   * @param {ReturnType<typeof readResult>} message
+   */
+  function forwardToApp(message) {
+    // A completable callback carries `state` (the signed, single-use flow token). Without
+    // it the app has nothing to exchange, so a stateless callback falls through to the
+    // honest instruction below rather than a resume that cannot complete.
+    if (message.state === null) return false;
+    // The path is trusted only as a SAME-ORIGIN relative path (leading single "/", never a
+    // protocol-relative "//" or an absolute URL): an unvalidated target would be an open
+    // redirect carrying a live OAuth code.
+    var returnPath = readReturnPath(message.state);
+    if (returnPath === null || !returnPath.startsWith('/') || returnPath.startsWith('//')) {
+      return false;
+    }
     var target = new URL(returnPath, window.location.origin);
     // Belt and braces: the resolved origin must still be ours.
-    if (target.origin === window.location.origin) {
-      target.searchParams.set(RESUME_PARAMS.state, message.state);
-      if (message.code !== null) target.searchParams.set(RESUME_PARAMS.code, message.code);
-      if (message.error !== null) target.searchParams.set(RESUME_PARAMS.error, message.error);
-      if (message.iss !== null) target.searchParams.set(RESUME_PARAMS.iss, message.iss);
-      if (message.extras !== null) {
-        target.searchParams.set(RESUME_PARAMS.extras, JSON.stringify(message.extras));
-      }
-      window.location.replace(target.pathname + target.search + target.hash);
-      return;
+    if (target.origin !== window.location.origin) return false;
+    target.searchParams.set(RESUME_PARAMS.state, message.state);
+    if (message.code !== null) target.searchParams.set(RESUME_PARAMS.code, message.code);
+    if (message.error !== null) target.searchParams.set(RESUME_PARAMS.error, message.error);
+    if (message.iss !== null) target.searchParams.set(RESUME_PARAMS.iss, message.iss);
+    if (message.extras !== null) {
+      target.searchParams.set(RESUME_PARAMS.extras, JSON.stringify(message.extras));
     }
+    window.location.replace(target.pathname + target.search + target.hash);
+    return true;
   }
+
+  var message = readResult();
+  if (settleWithOpener(message) || forwardToApp(message)) return;
 
   // No state to complete, or a stash that is no record of ours. The exchange never ran,
   // so this is NOT a completed sign-in — the stash is cleared, and the page says so

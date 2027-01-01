@@ -10,27 +10,13 @@
  * person is on this thread and on the page's line once they are not.
  */
 import { apiRoutes } from '@tai42/api-client';
-import {
-  Button,
-  Card,
-  Field,
-  OutsideAccessNote,
-  Textarea,
-  useApi,
-  useCanWrite,
-  WriteFailure,
-} from '@tai42/studio-sdk';
+import { Card, Field, OutsideAccessNote, Textarea, useApi, useCanWrite } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type CSSProperties, type ReactNode, type SyntheticEvent, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { conversationTranscriptPrefix } from './keys';
+import { SendTextForm } from './SendTextForm';
 import { shownUnder, type WriteLineEnds } from './write-line';
-
-const formStyle: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-3)',
-};
 
 export function ComposeMessage({
   route,
@@ -67,21 +53,20 @@ export function ComposeMessage({
   });
   const failure = shownUnder(line.line, { route, thread: threadId }, 'send') ? line.line : null;
 
-  const trimmed = text.trim();
-  const onSubmit = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    if (trimmed === '') return;
-    line.started();
-    mutation.mutate(trimmed);
-  };
-
   if (!canSend) {
     return <OutsideAccessNote>Sending a message is outside your access.</OutsideAccessNote>;
   }
 
   return (
     <Card>
-      <form aria-label="Send a message" onSubmit={onSubmit} style={formStyle}>
+      <SendTextForm
+        label="Send a message"
+        text={text}
+        pending={mutation.isPending}
+        failure={failure}
+        line={line}
+        onSend={mutation.mutate}
+      >
         <Field label="Message">
           <Textarea
             value={text}
@@ -92,19 +77,7 @@ export function ComposeMessage({
             }}
           />
         </Field>
-        {failure !== null ? <WriteFailure error={failure.error} scope={failure.scope} /> : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={trimmed === ''}
-            pending={mutation.isPending}
-            pendingLabel="Sending"
-          >
-            Send
-          </Button>
-        </div>
-      </form>
+      </SendTextForm>
     </Card>
   );
 }

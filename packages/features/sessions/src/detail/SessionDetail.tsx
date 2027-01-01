@@ -11,7 +11,7 @@ import {
   FailedRefreshBoundary,
   PageHeader,
   type RefreshableRead,
-  Skeleton,
+  SkeletonRows,
   Stack,
   WriteFailure,
   type WriteFailureProps,
@@ -65,13 +65,7 @@ function NoRecord({
   if (read.isLoadingError) {
     return <ErrorState message={errorMessage(read.error)} onRetry={() => void read.refetch()} />;
   }
-  return (
-    <Stack>
-      <Skeleton height={48} />
-      <Skeleton height={48} />
-      <Skeleton height={48} />
-    </Stack>
-  );
+  return <SkeletonRows height={48} gap={4} />;
 }
 
 export interface SessionDetailProps {

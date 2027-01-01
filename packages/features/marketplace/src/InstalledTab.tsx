@@ -27,7 +27,8 @@ import {
   FleetOutcomeReport,
   installedMarketplacePluginsKey,
   isFeatureDisabled,
-  Skeleton,
+  mergeSearch,
+  SkeletonRows,
   useApi,
   useCanWrite,
   useRegisterRefreshableRead,
@@ -39,7 +40,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import { severityVariant, WarningBlock } from './advisories';
-import { type MarketplaceSearch, mergeSearch } from './filters';
+import { type MarketplaceSearch } from './filters';
 import { INSTALLED_VIEW_SURFACE, InstalledPlugins } from './installed-views';
 import { marketplaceAdvisoriesKey } from './keys';
 import type { UpgradeAll } from './use-upgrade-all';
@@ -146,13 +147,7 @@ export function InstalledTab({
   useRegisterRefreshableRead(advisoriesQuery);
 
   if (installedQuery.isPending) {
-    return (
-      <div className="tai-stack tai-stack-2">
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    return <SkeletonRows height={32} />;
   }
   if (installedQuery.isLoadingError) {
     return (

@@ -12,7 +12,8 @@
 import type { StateAttach, StateBinding } from '@tai42/api-client';
 import { type ReactNode, useMemo } from 'react';
 
-import { Button, EmptyState, ErrorState, Skeleton } from '../components/primitives';
+import { Button, EmptyState, ErrorState } from '../components/primitives';
+import { SkeletonRows } from '../components/skeleton-rows';
 import { errorMessage } from '../errors';
 import { retryOf } from '../retry-of';
 import { useListRows } from '../schema-form/list-rows';
@@ -104,14 +105,8 @@ function attachInjections(
 export function StateBindingEditor(props: StateBindingEditorProps): ReactNode {
   if (props.loading === true) {
     return (
-      <div
-        role="status"
-        aria-label="Loading the state binding"
-        aria-busy="true"
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}
-      >
-        <Skeleton height={32} />
-        <Skeleton height={32} />
+      <div role="status" aria-label="Loading the state binding" aria-busy="true">
+        <SkeletonRows count={2} height={32} />
       </div>
     );
   }
@@ -164,7 +159,7 @@ function AttachList<A extends StateAttachBase>({
   readonly injectionsOf?: (attach: A, onChange: (attach: A) => void) => AttachInjections;
   readonly emptyDescription: string;
 }): ReactNode {
-  const list = useListRows(states, (next) => {
+  const { rows, add, set, remove, addRef, removeRef } = useListRows(states, (next) => {
     onChange(next.length === 0 ? null : { states: [...next] });
   });
   const { statesCatalog, templatesCatalog, sources, inherited, outcomeOnlyOnTurn } = editor;
@@ -191,11 +186,11 @@ function AttachList<A extends StateAttachBase>({
           description={emptyDescription}
           action={
             <Button
-              ref={list.addRef}
+              ref={addRef}
               type="button"
               variant="primary"
               onClick={() => {
-                list.add(blank());
+                add(blank());
               }}
             >
               Attach a state
@@ -204,9 +199,9 @@ function AttachList<A extends StateAttachBase>({
         />
       ) : (
         <>
-          {list.rows.map(({ id, item: attach }) => {
+          {rows.map(({ id, item: attach }) => {
             const setAttach = (next: A): void => {
-              list.set(id, next);
+              set(id, next);
             };
             const inheritedAttach =
               attach.state === ''
@@ -215,7 +210,7 @@ function AttachList<A extends StateAttachBase>({
             return (
               <StateAttachRow
                 key={id}
-                removeRef={list.removeRef(id)}
+                removeRef={removeRef(id)}
                 attach={attach}
                 statesCatalog={statesCatalog}
                 templatesCatalog={templatesCatalog}
@@ -236,18 +231,18 @@ function AttachList<A extends StateAttachBase>({
                 }}
                 injections={injectionsOf?.(attach, setAttach)}
                 onRemove={() => {
-                  list.remove(id);
+                  remove(id);
                 }}
               />
             );
           })}
           <div>
             <Button
-              ref={list.addRef}
+              ref={addRef}
               type="button"
               variant="ghost"
               onClick={() => {
-                list.add(blank());
+                add(blank());
               }}
             >
               Attach a state

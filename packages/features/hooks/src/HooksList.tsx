@@ -10,14 +10,13 @@
  * filter it says that nothing matches, since other topics may have hooks), and any failed
  * request → an always-visible `ErrorState` — never a silent empty render.
  */
-import { apiRoutes, type HookParams } from '@tai42/api-client';
+import { apiRoutes, type HookList, type HookParams } from '@tai42/api-client';
 import {
   Card,
   EmptyState,
-  errorMessage,
-  ErrorState,
+  type HeldDialog,
+  heldDialog,
   ownsRecord,
-  Skeleton,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -33,6 +32,7 @@ import { EditHookDialog } from './EditHookDialog';
 import { HooksShareDialog } from './HooksShareDialog';
 import { HooksTable } from './HooksTable';
 import { hooksListKey } from './keys';
+import { ListRead } from './ListRead';
 import { TopicVerifiers } from './TopicVerifiers';
 
 /** The dialog the list holds open. */
@@ -41,37 +41,27 @@ type HookDialog =
   | { readonly kind: 'share'; readonly hook: HookParams }
   | { readonly kind: 'delete'; readonly name: string };
 
-/** The dialog the list holds open, and where a refusal of its write lands: in the dialog
- *  while it is open, on the page's line once it is gone. */
+/** The dialog the list holds open. */
 function OpenHookDialog({
-  dialogs,
-  lineEnds,
+  held: { dialog, onFailed, onClose },
 }: {
-  readonly dialogs: ReturnType<typeof useOpenDialog<HookDialog>>;
-  readonly lineEnds: WriteLineEnds;
+  readonly held: HeldDialog<HookDialog>;
 }): ReactNode {
-  const { dialog, key } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const onFailed = dialogs.failureOfDialogAct(dialog, lineEnds.failed);
   switch (dialog.kind) {
     case 'edit':
-      return <EditHookDialog key={key} hook={dialog.hook} onFailed={onFailed} onClose={close} />;
+      return <EditHookDialog hook={dialog.hook} onFailed={onFailed} onClose={onClose} />;
     case 'share':
       return (
         <HooksShareDialog
-          key={key}
           kind="hook"
           name={dialog.hook.name}
           sharedWith={dialog.hook.shared_with}
           onFailed={onFailed}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'delete':
-      return <DeleteHookDialog key={key} name={dialog.name} onFailed={onFailed} onClose={close} />;
+      return <DeleteHookDialog name={dialog.name} onFailed={onFailed} onClose={onClose} />;
   }
 }
 
@@ -92,6 +82,7 @@ export function HooksList({
   const api = useApi();
 
   const dialogs = useOpenDialog<HookDialog>();
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (next: HookDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
@@ -107,20 +98,9 @@ export function HooksList({
   });
   useRegisterRefreshableRead(query);
 
-  let body: ReactNode;
-  if (query.isPending) {
-    body = (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-        <Skeleton height={40} />
-      </div>
-    );
-  } else if (query.isLoadingError) {
-    body = <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  } else if (query.data.items.length === 0) {
-    body =
-      trimmedTopic === '' ? (
+  const rows = (hooks: HookList): ReactNode => {
+    if (hooks.items.length === 0) {
+      return trimmedTopic === '' ? (
         <EmptyState
           title="No hooks registered"
           description={canRegister ? REGISTER_INVITE : undefined}
@@ -128,10 +108,10 @@ export function HooksList({
       ) : (
         <EmptyState title="No hooks match this topic" />
       );
-  } else {
-    body = (
+    }
+    return (
       <HooksTable
-        hooks={query.data}
+        hooks={hooks}
         highlight={highlight}
         owned={owned}
         onEdit={(edited) => {
@@ -145,7 +125,8 @@ export function HooksList({
         }}
       />
     );
-  }
+  };
+
   // Only the unfiltered list can say a name is absent; a topic filter may hide it.
   const highlightMissing =
     highlight !== undefined &&
@@ -163,9 +144,9 @@ export function HooksList({
           {`No hook named '${highlight}'.`}
         </p>
       ) : null}
-      {body}
+      <ListRead query={query}>{rows}</ListRead>
       <TopicVerifiers verifiers={query.data?.topic_verifiers ?? {}} lineEnds={lineEnds} />
-      <OpenHookDialog dialogs={dialogs} lineEnds={lineEnds} />
+      {held === null ? null : <OpenHookDialog key={held.key} held={held} />}
     </Card>
   );
 }

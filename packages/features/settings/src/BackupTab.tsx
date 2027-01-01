@@ -36,13 +36,10 @@ import {
   errorMessage,
   ErrorState,
   FleetOutcomeReport,
-  ScrollRegion,
   Spinner,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   TR,
   useApi,
   useCanWrite,
@@ -133,43 +130,45 @@ function ImportReportTable({ report }: { readonly report: BackupImportReport }):
           <span>Import failed — one or more sections reported errors. See the report below.</span>
         </p>
       )}
-      <ScrollRegion label="Import report">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Section</TH>
-              <TH numeric>Created</TH>
-              <TH numeric>Updated</TH>
-              <TH numeric>Skipped</TH>
-              <TH>Errors</TH>
-              <TH>Notes</TH>
+      <TableFrame
+        label="Import report"
+        columns={[
+          'Section',
+          <TH key="created" numeric>
+            Created
+          </TH>,
+          <TH key="updated" numeric>
+            Updated
+          </TH>,
+          <TH key="skipped" numeric>
+            Skipped
+          </TH>,
+          'Errors',
+          'Notes',
+        ]}
+      >
+        {entries.map(([name, section]) => {
+          const hasErrors = section.errors.length > 0;
+          return (
+            <TR
+              key={name}
+              data-testid={`report-row-${name}`}
+              style={hasErrors ? { background: 'var(--tai-color-err-tint)' } : undefined}
+            >
+              <TD className="tai-mono">{name}</TD>
+              <TD numeric>{section.created}</TD>
+              <TD numeric>{section.updated}</TD>
+              <TD numeric>{skippedCount(section)}</TD>
+              <TD>
+                <ReportLines lines={section.errors} color="var(--tai-color-err-text)" />
+              </TD>
+              <TD>
+                <ReportLines lines={section.notes} />
+              </TD>
             </TR>
-          </THead>
-          <TBody>
-            {entries.map(([name, section]) => {
-              const hasErrors = section.errors.length > 0;
-              return (
-                <TR
-                  key={name}
-                  data-testid={`report-row-${name}`}
-                  style={hasErrors ? { background: 'var(--tai-color-err-tint)' } : undefined}
-                >
-                  <TD className="tai-mono">{name}</TD>
-                  <TD numeric>{section.created}</TD>
-                  <TD numeric>{section.updated}</TD>
-                  <TD numeric>{skippedCount(section)}</TD>
-                  <TD>
-                    <ReportLines lines={section.errors} color="var(--tai-color-err-text)" />
-                  </TD>
-                  <TD>
-                    <ReportLines lines={section.notes} />
-                  </TD>
-                </TR>
-              );
-            })}
-          </TBody>
-        </Table>
-      </ScrollRegion>
+          );
+        })}
+      </TableFrame>
 
       {fleetOutcomes.map((entry) => (
         <div

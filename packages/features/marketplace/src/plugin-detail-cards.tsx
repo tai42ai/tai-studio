@@ -18,13 +18,9 @@ import {
   FleetOutcomeReport,
   IconTile,
   type RouteItem,
-  ScrollRegion,
-  Table,
+  TableFrame,
   TagChips,
-  TBody,
   TD,
-  TH,
-  THead,
   TR,
   useProseScrollRegions,
 } from '@tai42/studio-sdk';
@@ -142,35 +138,25 @@ export function ItemsCard({ detail }: { readonly detail: MarketplacePluginDetail
       {items.length === 0 ? (
         <EmptyState title="No items" description="This plugin has no published items yet." />
       ) : (
-        <ScrollRegion label="Contained items">
-          <Table>
-            <THead>
-              <TR>
-                <TH>Kind</TH>
-                <TH>Group</TH>
-                <TH>Name</TH>
-                <TH>Description</TH>
-                <TH>Tags</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {items.map((item) => (
-                <TR key={`${item.kind}/${item.name}`}>
-                  <TD>
-                    <Badge>{item.kind}</Badge>
-                  </TD>
-                  {/* The item's logical group, or an em dash when it is ungrouped. */}
-                  <TD>{item.group ?? '—'}</TD>
-                  <TD>{item.name}</TD>
-                  <TD>{item.description}</TD>
-                  <TD>
-                    <TagChips tags={item.tags} />
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
+        <TableFrame
+          label="Contained items"
+          columns={['Kind', 'Group', 'Name', 'Description', 'Tags']}
+        >
+          {items.map((item) => (
+            <TR key={`${item.kind}/${item.name}`}>
+              <TD>
+                <Badge>{item.kind}</Badge>
+              </TD>
+              {/* The item's logical group, or an em dash when it is ungrouped. */}
+              <TD>{item.group ?? '—'}</TD>
+              <TD>{item.name}</TD>
+              <TD>{item.description}</TD>
+              <TD>
+                <TagChips tags={item.tags} />
+              </TD>
+            </TR>
+          ))}
+        </TableFrame>
       )}
     </Card>
   );
@@ -207,31 +193,20 @@ export function RoutesCard({
                 <strong>{item.name}</strong>
                 <code className="tai-mono tai-muted">/api/{base}</code>
               </div>
-              <ScrollRegion label={`${item.name} routes`}>
-                <Table>
-                  <THead>
-                    <TR>
-                      <TH>Path</TH>
-                      <TH>Methods</TH>
-                      <TH>Public</TH>
-                    </TR>
-                  </THead>
-                  <TBody>
-                    {item.routes.paths.map((route) => (
-                      <TR key={`${route.path}/${route.methods.join(',')}`}>
-                        <TD>
-                          <code className="tai-mono">
-                            /api/{base}
-                            {route.path}
-                          </code>
-                        </TD>
-                        <TD>{route.methods.join(', ')}</TD>
-                        <TD>{route.public ? <Badge variant="warning">public</Badge> : '—'}</TD>
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              </ScrollRegion>
+              <TableFrame label={`${item.name} routes`} columns={['Path', 'Methods', 'Public']}>
+                {item.routes.paths.map((route) => (
+                  <TR key={`${route.path}/${route.methods.join(',')}`}>
+                    <TD>
+                      <code className="tai-mono">
+                        /api/{base}
+                        {route.path}
+                      </code>
+                    </TD>
+                    <TD>{route.methods.join(', ')}</TD>
+                    <TD>{route.public ? <Badge variant="warning">public</Badge> : '—'}</TD>
+                  </TR>
+                ))}
+              </TableFrame>
             </div>
           );
         })}
@@ -254,28 +229,17 @@ export function VersionsCard({
       {versions.length === 0 ? (
         <EmptyState title="No versions" description="This plugin has no versions yet." />
       ) : (
-        <ScrollRegion label="Versions">
-          <Table>
-            <THead>
-              <TR>
-                <TH>Version</TH>
-                <TH>Status</TH>
-                <TH>Published</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {versions.map((version) => (
-                <TR key={version.version}>
-                  <TD>{version.version}</TD>
-                  <TD>
-                    <VersionStatusBadge status={version.status} />
-                  </TD>
-                  <TD>{version.published_at ?? '—'}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
+        <TableFrame label="Versions" columns={['Version', 'Status', 'Published']}>
+          {versions.map((version) => (
+            <TR key={version.version}>
+              <TD>{version.version}</TD>
+              <TD>
+                <VersionStatusBadge status={version.status} />
+              </TD>
+              <TD>{version.published_at ?? '—'}</TD>
+            </TR>
+          ))}
+        </TableFrame>
       )}
     </Card>
   );

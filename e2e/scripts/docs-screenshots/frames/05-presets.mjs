@@ -17,6 +17,8 @@
  *   adapter mapping and op id, via a forced update program on the attached `preferences` template
  *   in `GET /api/states/notes/attachments`.
  */
+/** @import { Page } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { fitInDialogBody } from '../shared/form-acts.mjs';
 
 /**
@@ -27,6 +29,8 @@ import { fitInDialogBody } from '../shared/form-acts.mjs';
  * The base tool is `studio_demo_form`, whose params (name/count/mood) are the row keys —
  * a preset's kwargs must name real base-tool params. The secret-reference row picks
  * `SERVICE_API_TOKEN`, the env key the seed writes.
+ *
+ * @param {Page} page
  */
 async function authorPresetKwargs(page) {
   await page.getByRole('button', { name: 'Create preset' }).click();
@@ -64,6 +68,8 @@ async function authorPresetKwargs(page) {
  * Scroll the fixed-kwargs field to the top of the dialog so the shot frames the whole
  * editor — the "Fixed kwargs" label first, then the description, the Fields/JSON switch
  * and the rows — rather than the base-picker above it, regardless of the boot.
+ *
+ * @param {Page} page
  */
 async function frameKwargsEditor(page) {
   await page
@@ -88,6 +94,7 @@ const SET_LOCALE = {
   writes: [['locale']],
 };
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The Presets screen's list — the two seeded `studio_demo_echo` presets (name +
@@ -230,6 +237,7 @@ export const AUTHED_FRAMES = [
         (url) => url.pathname === '/api/states/notes/attachments',
         async (route) => {
           const response = await route.fetch();
+          /** @type {{ data: { template: string, attached: { programs: object[] } }[] }} */
           const body = await response.json();
           const data = body.data.map((row) =>
             row.template === 'preferences'
@@ -266,4 +274,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

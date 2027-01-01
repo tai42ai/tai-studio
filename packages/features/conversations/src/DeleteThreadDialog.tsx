@@ -8,7 +8,7 @@
  * shows it once the confirm is gone.
  */
 import { type ApiError, isCloseRefusal } from '@tai42/api-client';
-import { ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
@@ -50,18 +50,21 @@ export function DeleteThreadDialog({
   const failed =
     deleteThread.isError && !refusedForForce(deleteThread.error, deleteThread.variables);
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Delete thread"
       confirmLabel={forceLine === null ? 'Delete thread' : 'Close with force'}
       pendingLabel={forceLine === null ? 'Deleting' : 'Closing'}
-      isPending={deleteThread.isPending}
-      failure={{ error: failed ? errorMessage(deleteThread.error) : null, scope: 'delete thread' }}
-      onConfirm={() => {
-        deleteThread.mutate(forceLine !== null);
+      write={{
+        ...deleteThread,
+        error: failed ? errorMessage(deleteThread.error) : null,
+        mutate: () => {
+          deleteThread.mutate(forceLine !== null);
+        },
       }}
+      scope="delete thread"
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>{forceLine ?? DELETE_LINE}</p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

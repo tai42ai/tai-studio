@@ -1,0 +1,75 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // A name its own module uses is not dead.
+  "ignoreExportsUsedInFile": true,
+  // A program writes these modules whole from the platform's artifacts, each name the platform gives,
+  // whether this code uses it or not.
+  "ignoreIssues": { "packages/api-client/src/generated/**": ["exports", "types", "duplicates"] },
+  // `!` marks what the `--production` run reads: no test support, so what only tests use is unused there.
+  // A script that only a `build` script starts is named as a glob: the full run finds it by itself and calls its exact
+  // name redundant, the `--production` run needs it.
+  "workspaces": {
+    ".": {
+      // The workflows start these two, and the tests.
+      "entry": ["scripts/{api-gate,release-label-check}.mjs!", "scripts/*.test.mjs"],
+      // Test support: the Vitest settings the packages share, and the release gate's git fixtures.
+      "project": [
+        "scripts/**/*.mjs!",
+        "*.{js,ts}!",
+        "!vitest.shared.config.ts!",
+        "!scripts/*fixtures.mjs!",
+      ],
+    },
+    "apps/studio": {
+      // `index.html` loads the shell; the pages of `public/` load its scripts; `scripts/build.mjs` builds the
+      // vendored entries and the bridge.
+      "entry": [
+        "src/main.tsx!",
+        "public/*.js!",
+        "vendor/*.ts!",
+        "scripts/build.*!",
+        "bridge/oauth-bridge.ts!",
+      ],
+      "project": ["**/*.{css,js,mjs,ts,tsx}!", "!src/**/test-*!"],
+    },
+    "packages/studio-sdk": {
+      "entry": [
+        "src/{index,host,testing}.ts!",
+        "src/schema-form/index.ts!",
+        "scripts/copy-assets.*!",
+      ],
+      "project": ["**/*.{mjs,ts,tsx}!", "!src/**/test-*!"],
+    },
+    "packages/api-client": {
+      "entry": ["src/index.ts!", "scripts/{gen-schemas,schema-refresh}.mjs!"],
+      // `fixtures/` is the recorded contract the tests read.
+      "project": ["**/*.{mjs,ts}!", "!src/**/test-*!", "!fixtures/**!"],
+    },
+    // Helpers the other packages' tests share.
+    "packages/test-support": {
+      "project": ["src/**/*.ts"],
+    },
+    "packages/features/*": {
+      "entry": ["src/index.ts!"],
+      "project": ["src/**/*.{ts,tsx}!", "*.config.ts", "!src/**/test-*!", "!src/**/*fixtures.ts!"],
+    },
+    // The end-to-end suites: only the reference plugin's page is no test's.
+    "e2e": {
+      "entry": [
+        "reference-plugin/studio-src/index.tsx!",
+        "scripts/{build-reference-plugin,docs-screenshots,fixtures-refresh}.mjs!",
+        // `scripts/docs-screenshots.mjs` loads every module of the folder.
+        "scripts/docs-screenshots/frames/*.mjs!",
+        "tests/**/*.spec.ts",
+        "router-invariant/{playwright,vite}.config.ts",
+        "router-invariant/src/main.tsx",
+        "router-invariant/*.spec.ts",
+      ],
+      "project": [
+        "reference-plugin/studio-src/**/*.{ts,tsx}!",
+        "scripts/**/*.mjs!",
+        "**/*.{mjs,ts,tsx}",
+      ],
+    },
+  },
+}

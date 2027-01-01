@@ -30,11 +30,13 @@ import {
   Button,
   Card,
   coversOwnerAct,
-  Dialog,
+  DeepLinkedRow,
+  DeleteDialog,
   EmptyState,
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  heldDialog,
   OutsideAccessNote,
   OwnershipBadges,
   ownSessionRowsQuery,
@@ -42,18 +44,14 @@ import {
   PageHeader,
   type PageProps,
   RecordTarget,
-  ScrollRegion,
   SessionTargetsFailure,
   type SessionTargetView,
   Skeleton,
+  SkeletonRows,
   Spinner,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   Tooltip,
-  TR,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -65,7 +63,7 @@ import {
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode } from 'react';
 
 import { AddScheduleDialog } from './AddScheduleDialog';
 import { schedulesKey, serverDateTimeKey } from './keys';
@@ -183,33 +181,20 @@ function DeleteScheduleDialog({
   });
 
   return (
-    <Dialog
+    <DeleteDialog
       title="Delete schedule"
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose();
+      onClose={onClose}
+      onDelete={() => {
+        remove.mutate();
       }}
+      pending={remove.isPending}
+      pendingLabel="Deleting schedule"
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-4)' }}>
-        <p style={{ margin: 0 }}>
-          Delete the schedule <strong>{name}</strong>? This cannot be undone.
-        </p>
-        {remove.isError ? <ErrorState message={errorMessage(remove.error)} /> : null}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            onClick={() => {
-              remove.mutate();
-            }}
-            pending={remove.isPending}
-            pendingLabel="Deleting schedule"
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-    </Dialog>
+      <p style={{ margin: 0 }}>
+        Delete the schedule <strong>{name}</strong>? This cannot be undone.
+      </p>
+      {remove.isError ? <ErrorState message={errorMessage(remove.error)} /> : null}
+    </DeleteDialog>
   );
 }
 
@@ -234,16 +219,8 @@ function ScheduleRow({
     apiRoutes.post_api_schedules_schedule_name_share,
   );
   const canDelete = coversOwnerAct(state, item.owner, apiRoutes.delete_api_schedules_schedule_name);
-  const rowRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [highlighted]);
   return (
-    <TR
-      ref={rowRef}
-      aria-current={highlighted ? 'true' : undefined}
-      style={highlighted ? { background: 'var(--tai-color-accent-tint)' } : undefined}
-    >
+    <DeepLinkedRow highlighted={highlighted}>
       <TD className="tai-table-id">{item.name}</TD>
       <TD className="tai-mono">{scheduleSummary(item.cadence)}</TD>
       <TD>
@@ -283,7 +260,7 @@ function ScheduleRow({
           ) : null}
         </span>
       </TD>
-    </TR>
+    </DeepLinkedRow>
   );
 }
 
@@ -308,7 +285,7 @@ function ScheduleTable({
   const sessions = useQuery(ownSessionRowsQuery(api, schedules, owned));
   const sessionTargets = useSessionTargets(owned, sessions);
   const dialogs = useOpenDialog<ScheduleDialog>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const open = (next: ScheduleDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
@@ -317,53 +294,36 @@ function ScheduleTable({
   return (
     <Card>
       <SessionTargetsFailure failure={sessionTargets.failure} />
-      <ScrollRegion label="Schedules">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Name</TH>
-              <TH>Schedule</TH>
-              <TH>Status</TH>
-              <TH>Target</TH>
-              <TH>Actions</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {schedules.map((item) => (
-              <ScheduleRow
-                key={item.name}
-                item={item}
-                session={sessionTargets.targetOf(item)}
-                highlighted={item.name === highlight}
-                onShare={(schedule) => {
-                  open({ kind: 'share', schedule });
-                }}
-                onDelete={(name) => {
-                  open({ kind: 'delete', name });
-                }}
-              />
-            ))}
-          </TBody>
-        </Table>
-      </ScrollRegion>
-      {dialog?.kind === 'share' ? (
+      <TableFrame label="Schedules" columns={['Name', 'Schedule', 'Status', 'Target', 'Actions']}>
+        {schedules.map((item) => (
+          <ScheduleRow
+            key={item.name}
+            item={item}
+            session={sessionTargets.targetOf(item)}
+            highlighted={item.name === highlight}
+            onShare={(schedule) => {
+              open({ kind: 'share', schedule });
+            }}
+            onDelete={(name) => {
+              open({ kind: 'delete', name });
+            }}
+          />
+        ))}
+      </TableFrame>
+      {held?.dialog.kind === 'share' ? (
         <ScheduleShareDialog
-          key={dialogs.key}
-          schedule={dialog.schedule}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          key={held.key}
+          schedule={held.dialog.schedule}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
-      {dialog?.kind === 'delete' ? (
+      {held?.dialog.kind === 'delete' ? (
         <DeleteScheduleDialog
-          key={dialogs.key}
-          name={dialog.name}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          key={held.key}
+          name={held.dialog.name}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>
@@ -386,13 +346,7 @@ function SchedulesBody({
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   if (query.isPending) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-        <Skeleton height={32} />
-      </div>
-    );
+    return <SkeletonRows height={32} />;
   }
   if (noBackend) {
     return (
@@ -432,7 +386,6 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const clock = useQuery({ queryKey: serverDateTimeKey, queryFn: () => api.getServerDateTime() });
   const refreshing = query.isFetching || clock.isFetching;
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
-  const { dialog: addDialog } = adding;
   const canAdd = useCanWrite(apiRoutes.post_api_schedules.path);
   const linkedSchedule = search.schedule;
   const linkedMissing =
@@ -443,6 +396,7 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
   const noBackend = query.isError && query.error instanceof ApiError && query.error.status === 501;
   // A write the server refused once its dialog is gone stands under the header.
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(adding, lineEnds.failed);
 
   return (
     <div className="tai-stack tai-stack-6" data-testid="scheduling-page">
@@ -507,14 +461,8 @@ export function SchedulingPage({ search }: PageProps<'scheduling'>): ReactNode {
           lineEnds={lineEnds}
         />
 
-        {addDialog !== null ? (
-          <AddScheduleDialog
-            key={adding.key}
-            onClose={() => {
-              adding.close(addDialog);
-            }}
-            onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
-          />
+        {held !== null ? (
+          <AddScheduleDialog key={held.key} onClose={held.onClose} onFailed={held.onFailed} />
         ) : null}
       </FailedRefreshBoundary>
     </div>

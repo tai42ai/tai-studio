@@ -2,7 +2,7 @@
  * The revoke confirmation dialog: deletes a key after the user confirms,
  * immediately stopping it from authenticating.
  */
-import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -31,20 +31,17 @@ export function RevokeKeyDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Revoke API key"
       confirmLabel="Revoke"
       pendingLabel="Revoking"
-      isPending={mutation.isPending}
-      failure={{ error: mutation.error, scope: 'revoke API key' }}
-      onConfirm={() => {
-        mutation.mutate();
-      }}
+      write={mutation}
+      scope="revoke API key"
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         Revoke the key for <strong>{userId}</strong>? This immediately stops it authenticating.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

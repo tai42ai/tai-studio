@@ -36,6 +36,7 @@ import {
   ErrorState,
   FailedRefreshBoundary,
   formatInstant,
+  heldDialog,
   membersKey,
   membersQuery,
   NO_ROLE_LABEL,
@@ -43,14 +44,11 @@ import {
   PageHeader,
   type PageProps,
   RoleBadge,
-  ScrollRegion,
   Skeleton,
   Stack,
-  Table,
-  TBody,
+  TableFrame,
   TD,
   TH,
-  THead,
   Tooltip,
   TR,
   useApi,
@@ -241,59 +239,49 @@ function PeopleTable({
     actions: rowActions(byKey, member.action_keys, 'member_row'),
   }));
   return (
-    <ScrollRegion label="People">
-      <Table data-testid="members-table">
-        <THead>
-          <TR>
-            <TH>Person</TH>
-            <TH>Source</TH>
-            <TH>Role</TH>
-            <TH>Status</TH>
-            <TH>Created</TH>
-            <TH>Actions</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map(({ member, actions }) => (
-            <TR key={member.id} data-testid="member-row">
-              {member.email === null ? (
-                <TH scope="row" title={member.id}>
-                  {personName(member)}
-                </TH>
-              ) : (
-                <TH scope="row">{member.email}</TH>
-              )}
-              <TD>{member.provider_name ?? PLATFORM_SOURCE}</TD>
-              <TD>
-                <MemberRoleBadge row={member} />
-              </TD>
-              <TD>
-                <StatusCell row={member} />
-              </TD>
-              <TD>{formatInstant(member.created_at)}</TD>
-              <TD>
-                <RowActionButtons
-                  label={`Actions for ${personName(member)}`}
-                  actions={actions}
-                  targetHandle={member.handle}
-                  onInvoke={(descriptor) => {
-                    onInvokeOnMember(descriptor, member);
-                  }}
-                  leading={
-                    <PersonAdminActions
-                      member={member}
-                      onPrincipalActLanded={onPrincipalActLanded}
-                      onPrincipalActRefused={onPrincipalActRefused}
-                      lineEnds={lineEnds}
-                    />
-                  }
+    <TableFrame
+      label="People"
+      data-testid="members-table"
+      columns={['Person', 'Source', 'Role', 'Status', 'Created', 'Actions']}
+    >
+      {rows.map(({ member, actions }) => (
+        <TR key={member.id} data-testid="member-row">
+          {member.email === null ? (
+            <TH scope="row" title={member.id}>
+              {personName(member)}
+            </TH>
+          ) : (
+            <TH scope="row">{member.email}</TH>
+          )}
+          <TD>{member.provider_name ?? PLATFORM_SOURCE}</TD>
+          <TD>
+            <MemberRoleBadge row={member} />
+          </TD>
+          <TD>
+            <StatusCell row={member} />
+          </TD>
+          <TD>{formatInstant(member.created_at)}</TD>
+          <TD>
+            <RowActionButtons
+              label={`Actions for ${personName(member)}`}
+              actions={actions}
+              targetHandle={member.handle}
+              onInvoke={(descriptor) => {
+                onInvokeOnMember(descriptor, member);
+              }}
+              leading={
+                <PersonAdminActions
+                  member={member}
+                  onPrincipalActLanded={onPrincipalActLanded}
+                  onPrincipalActRefused={onPrincipalActRefused}
+                  lineEnds={lineEnds}
                 />
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+              }
+            />
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -324,43 +312,40 @@ function InvitesTable({
   }));
   const showActions = rows.some((row) => row.actions.length > 0);
   return (
-    <ScrollRegion label="Pending invitations">
-      <Table data-testid="invites-table">
-        <THead>
-          <TR>
-            <TH>Email</TH>
-            <TH>Source</TH>
-            <TH>Role</TH>
-            <TH>Invited</TH>
-            <TH>Expires</TH>
-            {showActions ? <TH>Actions</TH> : null}
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map(({ invite, actions }) => (
-            <TR key={invite.id} data-testid="invite-row">
-              <TH scope="row">{invite.email}</TH>
-              <TD>{invite.provider_name}</TD>
-              <TD>
-                <RoleBadge role={invite.role} />
-              </TD>
-              <TD>{formatInstant(invite.created_at)}</TD>
-              <TD>{formatInstant(invite.expires_at)}</TD>
-              {showActions ? (
-                <TD>
-                  <RowActionButtons
-                    label={`Actions for ${invite.email}`}
-                    actions={actions}
-                    targetHandle={invite.handle}
-                    onInvoke={onInvoke}
-                  />
-                </TD>
-              ) : null}
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Pending invitations"
+      data-testid="invites-table"
+      columns={[
+        'Email',
+        'Source',
+        'Role',
+        'Invited',
+        'Expires',
+        ...(showActions ? ['Actions'] : []),
+      ]}
+    >
+      {rows.map(({ invite, actions }) => (
+        <TR key={invite.id} data-testid="invite-row">
+          <TH scope="row">{invite.email}</TH>
+          <TD>{invite.provider_name}</TD>
+          <TD>
+            <RoleBadge role={invite.role} />
+          </TD>
+          <TD>{formatInstant(invite.created_at)}</TD>
+          <TD>{formatInstant(invite.expires_at)}</TD>
+          {showActions ? (
+            <TD>
+              <RowActionButtons
+                label={`Actions for ${invite.email}`}
+                actions={actions}
+                targetHandle={invite.handle}
+                onInvoke={onInvoke}
+              />
+            </TD>
+          ) : null}
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -414,9 +399,9 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
   });
   const [active, setActive] = useState<ActiveAction | null>(null);
   const adding = useOpenDialog<{ readonly kind: 'add' }>();
-  const { dialog: addDialog } = adding;
   const { say: sayOwed, line: owedProps } = useOwedCompletion();
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);
+  const held = heldDialog(adding, lineEnds.failed);
 
   const invokeOn = (action: ActiveAction): void => {
     lineEnds.opened();
@@ -541,14 +526,12 @@ export const MembersPage: (props: PageProps<'members'>) => ReactNode = () => {
           }}
         />
       ) : null}
-      {addDialog !== null ? (
+      {held !== null ? (
         <AddPersonDialog
-          key={adding.key}
+          key={held.key}
           onOwed={sayOwed}
-          onFailed={adding.failureOfDialogAct(addDialog, lineEnds.failed)}
-          onClose={() => {
-            adding.close(addDialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Stack>

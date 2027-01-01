@@ -12,37 +12,17 @@
  * escaped React text.
  */
 import type { RecycleRoll, RecycleStop } from '@tai42/api-client';
-import { type CSSProperties, type ReactNode, useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { Badge } from './badge';
 import { AlertTriangleIcon } from './icons';
 import { ReportScope } from './report-scope';
-
-const titleStyle: CSSProperties = {
-  margin: '0 0 var(--tai-space-2)',
-  fontSize: 'var(--tai-text-md)',
-  color: 'var(--tai-color-text)',
-};
-
-const labelStyle: CSSProperties = {
-  fontSize: 'var(--tai-text-sm)',
-  color: 'var(--tai-color-text-muted)',
-};
-
-const rowListStyle: CSSProperties = {
-  listStyle: 'none',
-  margin: 0,
-  padding: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 'var(--tai-space-3)',
-};
-
-const noteStyle: CSSProperties = {
-  margin: '0 0 var(--tai-space-3)',
-  color: 'var(--tai-color-text-muted)',
-  fontSize: 'var(--tai-text-sm)',
-};
+import {
+  reportLabelStyle,
+  reportNoteStyle,
+  reportRowListStyle,
+  reportTitleStyle,
+} from './report-styles';
 
 /** The badge tone a row's status takes: done, a deferred exit, or a stop / withheld restart. */
 function statusVariant(status: string): string {
@@ -101,21 +81,21 @@ export function RecycleRollSection({ roll, scope }: RecycleRollSectionProps): Re
   const ran = recycle.length > 0 || stopped !== null;
   return (
     <section aria-labelledby={headingId}>
-      <h4 id={headingId} style={titleStyle}>
+      <h4 id={headingId} style={reportTitleStyle}>
         Worker recycle
         <ReportScope scope={scope} />
       </h4>
       {ran ? (
-        <p style={noteStyle}>
+        <p style={reportNoteStyle}>
           Some changed settings take effect only in a fresh worker process, so the fleet restarts
           the workers that need it, one at a time.
         </p>
       ) : (
-        <p style={noteStyle}>No worker was recycled.</p>
+        <p style={reportNoteStyle}>No worker was recycled.</p>
       )}
       <div className="tai-stack">
         {recycle.length > 0 ? (
-          <ul style={rowListStyle} data-testid="apply-recycle">
+          <ul style={reportRowListStyle} data-testid="apply-recycle">
             {recycle.map((entry) => {
               const joined = fresh.find((life) => life.name === entry.name);
               return (
@@ -126,15 +106,17 @@ export function RecycleRollSection({ roll, scope }: RecycleRollSectionProps): Re
                   <span className="tai-mono">{entry.name}</span>
                   <Badge variant="neutral">{entry.kind}</Badge>
                   <Badge variant={statusVariant(entry.status)}>{entry.status}</Badge>
-                  <span style={labelStyle}>
+                  <span style={reportLabelStyle}>
                     {joined !== undefined
                       ? `life ${String(entry.generation_before)} to ${String(joined.generation)}`
                       : `life ${String(entry.generation_before)}`}
                   </span>
                   {entry.status === 'self-deferred' ? (
-                    <span style={labelStyle}>{SELF_DEFERRED_NOTE}</span>
+                    <span style={reportLabelStyle}>{SELF_DEFERRED_NOTE}</span>
                   ) : null}
-                  {entry.detail !== null ? <span style={labelStyle}>{entry.detail}</span> : null}
+                  {entry.detail !== null ? (
+                    <span style={reportLabelStyle}>{entry.detail}</span>
+                  ) : null}
                 </li>
               );
             })}

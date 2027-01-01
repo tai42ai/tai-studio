@@ -63,7 +63,7 @@ export const MUTATION_FIXTURES = [
     name: 'run-tool',
     path: '/api/run-tool',
     file: 'mutations/run-tool.json',
-    schema: 'runToolResult',
+    schema: 'runAnswer',
   },
   {
     // The MEDIA variant of the run-tool response: a returned
@@ -621,7 +621,11 @@ export const EXCLUDED_FROM_CAPTURE = [
   '/api/tool-runs', // background run records embed tool arguments/output — secret-bearing
 ];
 
-/** True when `path` is on the excluded list (equal or prefix match). */
+/**
+ * True when `path` is on the excluded list (equal or prefix match).
+ *
+ * @param {string} path
+ */
 export function isExcluded(path) {
   return EXCLUDED_FROM_CAPTURE.some((prefix) => path === prefix || path.startsWith(prefix + '/'));
 }

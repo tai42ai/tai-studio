@@ -27,8 +27,13 @@ const distDir = resolve(root, 'dist');
 /**
  * Every file under `dir`, recursively: those whose name ends with one of
  * `extensions`, or all of them when `extensions` is omitted.
+ *
+ * @param {string} dir
+ * @param {readonly string[]} [extensions]
+ * @returns {string[]}
  */
 function filesWithin(dir, extensions) {
+  /** @type {string[]} */
   const found = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -41,7 +46,12 @@ function filesWithin(dir, extensions) {
   return found;
 }
 
-/** A source-relative path in the POSIX form a module specifier uses. */
+/**
+ * A source-relative path in the POSIX form a module specifier uses.
+ *
+ * @param {string} from
+ * @param {string} to
+ */
 function posixRelative(from, to) {
   return relative(from, to).split(sep).join('/');
 }
@@ -50,6 +60,14 @@ const stylesheets = filesWithin(srcDir, ['.css']);
 if (stylesheets.length === 0) {
   throw new Error(`No stylesheet found under ${srcDir}; the design system ships at least one.`);
 }
+
+// A comment, template literal or quoted string, each running to its close or to the end of the
+// text. A quoted one ends at the end of its line too.
+const BLOCK_COMMENT = String.raw`/\*[^]*?(?:\*/|$)`;
+const QUOTED = String.raw`'(?:\\[^]?|[^'\\\n])*['\n]?|"(?:\\[^]?|[^"\\\n])*["\n]?`;
+const TEMPLATE = '`(?:\\\\[^]?|[^`\\\\])*`?';
+const STYLESHEET_TOKEN = new RegExp(`${BLOCK_COMMENT}|${QUOTED}`, 'g');
+const MODULE_TOKEN = new RegExp(`${BLOCK_COMMENT}|//[^\\n]*|${TEMPLATE}|${QUOTED}`, 'g');
 
 /**
  * `source` with every comment — and, for a module, every template literal —
@@ -63,90 +81,27 @@ if (stylesheets.length === 0) {
  * inside a regular expression can swallow at most that line. A stylesheet has
  * block comments only: there a `//` belongs to a URL and a backtick is an
  * ordinary character.
+ *
+ * @param {string} source
+ * @param {'module' | 'stylesheet'} dialect
  */
 function executableText(source, dialect) {
-  const isModule = dialect === 'module';
-  let out = '';
-  let mode = 'code';
-  let index = 0;
-  while (index < source.length) {
-    const character = source[index];
-    const pair = source.slice(index, index + 2);
-    if (mode === 'code') {
-      if (pair === '/*') {
-        mode = 'block';
-        out += '  ';
-        index += 2;
-        continue;
-      }
-      if (isModule && pair === '//') {
-        mode = 'line';
-        out += '  ';
-        index += 2;
-        continue;
-      }
-      if (isModule && character === '`') {
-        mode = 'template';
-        out += ' ';
-        index += 1;
-        continue;
-      }
-      if (character === "'" || character === '"') mode = character;
-      out += character;
-      index += 1;
-      continue;
-    }
-    if (mode === 'block') {
-      if (pair === '*/') {
-        mode = 'code';
-        out += '  ';
-        index += 2;
-        continue;
-      }
-      out += character === '\n' ? '\n' : ' ';
-      index += 1;
-      continue;
-    }
-    if (mode === 'line') {
-      if (character === '\n') mode = 'code';
-      out += character === '\n' ? '\n' : ' ';
-      index += 1;
-      continue;
-    }
-    if (mode === 'template') {
-      if (character === '\\') {
-        // An escaped backtick closes nothing, so the pair is consumed together.
-        out += ` ${source[index + 1] === '\n' ? '\n' : ' '}`;
-        index += 2;
-        continue;
-      }
-      if (character === '`') mode = 'code';
-      out += character === '\n' ? '\n' : ' ';
-      index += 1;
-      continue;
-    }
-    // Inside a quoted string, `mode` is the quote that opened it.
-    if (character === '\\') {
-      out += source.slice(index, index + 2);
-      index += 2;
-      continue;
-    }
-    if (character === mode || character === '\n') mode = 'code';
-    out += character;
-    index += 1;
-  }
-  return out;
+  return source.replace(dialect === 'module' ? MODULE_TOKEN : STYLESHEET_TOKEN, (token) =>
+    /^['"]/.test(token) ? token : token.replace(/[^\n]/g, ' '),
+  );
 }
 
 /**
  * A `tsconfig` exclude glob as a matcher for a package-root-relative POSIX path.
  * A pattern naming a directory covers everything beneath it, as `tsc` reads it.
+ *
+ * @param {string} pattern
  */
 function excludeMatcher(pattern) {
   let expression = '';
   let index = 0;
   while (index < pattern.length) {
-    const character = pattern[index];
+    const character = pattern.charAt(index);
     if (character === '*') {
       if (pattern[index + 1] === '*') {
         const slashed = pattern[index + 2] === '/';
@@ -178,8 +133,9 @@ const STYLESHEET_IMPORT = /^\s*@import\s+(?:url\(\s*)?['"]([^'"]+)['"]/gm;
 // composite build never emits reaches no consumer, so an import that exists only
 // there cannot be what keeps a stylesheet alive.
 const buildConfigPath = resolve(root, 'tsconfig.build.json');
+/** @type {{ exclude?: string[] }} */
 const buildConfig = JSON.parse(executableText(readFileSync(buildConfigPath, 'utf8'), 'module'));
-const excludedFromBuild = Array.isArray(buildConfig.exclude) ? buildConfig.exclude : [];
+const excludedFromBuild = buildConfig.exclude ?? [];
 if (excludedFromBuild.length === 0) {
   throw new Error(
     `${posixRelative(root, buildConfigPath)} declares no "exclude", so this gate cannot tell a published module from test scaffolding, ` +
@@ -202,8 +158,8 @@ const importedSpecifiers = new Set();
 for (const sourceRelative of publishedModules) {
   const module = resolve(srcDir, sourceRelative);
   const source = executableText(readFileSync(module, 'utf8'), 'module');
-  for (const match of source.matchAll(MODULE_CSS_IMPORT)) {
-    importedSpecifiers.add(posixRelative(srcDir, resolve(dirname(module), match[1])));
+  for (const [, specifier = ''] of source.matchAll(MODULE_CSS_IMPORT)) {
+    importedSpecifiers.add(posixRelative(srcDir, resolve(dirname(module), specifier)));
   }
 }
 
@@ -214,8 +170,8 @@ for (const sourceRelative of publishedModules) {
 const importedByStylesheet = new Set();
 for (const stylesheet of stylesheets) {
   const source = executableText(readFileSync(stylesheet, 'utf8'), 'stylesheet');
-  for (const match of source.matchAll(STYLESHEET_IMPORT)) {
-    const target = resolve(dirname(stylesheet), match[1]);
+  for (const [, specifier = ''] of source.matchAll(STYLESHEET_IMPORT)) {
+    const target = resolve(dirname(stylesheet), specifier);
     // A sheet importing itself carries nothing; it must still be reached from a
     // module or it is dead.
     if (target !== stylesheet) importedByStylesheet.add(target);

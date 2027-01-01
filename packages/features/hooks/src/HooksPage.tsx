@@ -22,7 +22,7 @@ import {
   useWriteLine,
   WriteFailure,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { HooksList } from './HooksList';
 import { RegisterHookCard } from './RegisterHookCard';
@@ -39,9 +39,11 @@ export function HooksPage({ search }: PageProps<'hooks'>): ReactNode {
   const [topic, setTopic] = useState('');
   // A linked hook is looked up in the unfiltered list, so a filter never hides it.
   const linkedHook = search.hook;
-  useEffect(() => {
+  const [shownLink, setShownLink] = useState(linkedHook);
+  if (linkedHook !== shownLink) {
+    setShownLink(linkedHook);
     if (linkedHook !== undefined) setTopic('');
-  }, [linkedHook]);
+  }
   const { state } = useCapabilities();
   // A write the server refused once its dialog is gone stands under the header.
   const { ends: lineEnds, line: refusalLine } = useWriteLine(null);

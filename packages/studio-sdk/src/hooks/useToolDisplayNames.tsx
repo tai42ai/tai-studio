@@ -12,19 +12,11 @@
  * picker with an empty map falls back to the bare raw name, never a hard-failed page.
  */
 import type { ToolMetaOverlay } from '@tai42/api-client';
-import {
-  createContext,
-  createElement,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { createContext, createElement, type ReactNode, useContext, useMemo } from 'react';
 
 import { useApi } from './useApi';
 import { useAuth } from './useAuth';
+import { type ReadCall, useSettledRead } from './useSettledRead';
 
 export type ToolDisplayNamesState =
   | { readonly status: 'loading' }
@@ -64,36 +56,17 @@ function buildNames(overlay: ToolMetaOverlay): Readonly<Record<string, string>> 
 export function ToolDisplayNamesProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   const api = useApi();
-  const [state, setState] = useState<ToolDisplayNamesState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  const reload = useCallback(() => {
-    setAttempt((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      // No credential → nothing to read. Reset to the neutral `loading` state so the
-      // next sign-in re-fetches cleanly; every picker reads the empty map meanwhile.
-      setState({ status: 'loading' });
-      return;
-    }
-    const controller = new AbortController();
-    setState({ status: 'loading' });
-    api.listToolMeta(controller.signal).then(
-      (overlay) => {
-        if (!controller.signal.aborted) {
-          setState({ status: 'ready', names: buildNames(overlay) });
-        }
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ status: 'failed', error });
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [api, isAuthenticated, attempt]);
+  // No credential, nothing to read: every picker reads the empty map meanwhile.
+  const read = useMemo<ReadCall<ToolMetaOverlay> | null>(
+    () => (isAuthenticated ? (signal) => api.listToolMeta(signal) : null),
+    [api, isAuthenticated],
+  );
+  const { outcome, readAgain: reload } = useSettledRead(read);
+  const state = useMemo<ToolDisplayNamesState>(
+    () =>
+      outcome.status === 'ready' ? { status: 'ready', names: buildNames(outcome.data) } : outcome,
+    [outcome],
+  );
 
   const value = useMemo<ToolDisplayNamesContextValue>(() => ({ state, reload }), [state, reload]);
 

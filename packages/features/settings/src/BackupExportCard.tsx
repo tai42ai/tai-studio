@@ -3,7 +3,17 @@
  * (secret ones start unchecked) and downloads the backup file; a caller without it
  * sees the sections listed read-only and a status line naming the access it needs.
  */
-import { Badge, Button, Card, Checkbox, errorMessage, ErrorState, useApi } from '@tai42/studio-sdk';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  downloadBlob,
+  errorMessage,
+  ErrorState,
+  toggledMember,
+  useApi,
+} from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
@@ -27,22 +37,6 @@ const sectionRowStyle: CSSProperties = {
   alignItems: 'center',
   gap: 'var(--tai-space-2)',
 };
-
-/** Trigger a browser download of a blob under the given filename. */
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  // Defer the revoke to the next tick — revoking synchronously can cancel the
-  // download before the browser commits it.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 0);
-}
 
 function backupFilename(): string {
   return `tai-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
@@ -89,7 +83,7 @@ export function ExportCard({
   readonly sections: readonly BackupSection[];
 }): ReactNode {
   const api = useApi();
-  const [selected, setSelected] = useState<Set<string>>(
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
     () => new Set(sections.filter((section) => !section.secret).map((section) => section.name)),
   );
 
@@ -99,18 +93,13 @@ export function ExportCard({
       return { blob, errors: await readExportErrors(blob) };
     },
     onSuccess: ({ blob }) => {
-      triggerDownload(blob, backupFilename());
+      downloadBlob(blob, backupFilename());
     },
   });
   const exportErrors = mutation.data?.errors ?? {};
 
   const toggle = (name: string, next: boolean): void => {
-    setSelected((current) => {
-      const updated = new Set(current);
-      if (next) updated.add(name);
-      else updated.delete(name);
-      return updated;
-    });
+    setSelected((current) => toggledMember(current, name, next));
   };
 
   const secretChecked = sections.some((s) => s.secret && selected.has(s.name));

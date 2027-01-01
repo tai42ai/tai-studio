@@ -3,8 +3,7 @@
  * source of truth is the SDK route contract, so the filter type is DERIVED from
  * `PageProps<'observability'>['search']` rather than re-declared. These helpers
  * project that search state onto the two typed api-client query shapes
- * (`MetricsQuery` for the dashboard, `RunsQuery` for the runs index) and merge
- * partial edits back into a full search object for `navigate`.
+ * (`MetricsQuery` for the dashboard, `RunsQuery` for the runs index).
  */
 import type { MetricsQuery, RunsQuery } from '@tai42/api-client';
 import type { DateRangeValue, PageProps } from '@tai42/studio-sdk';
@@ -99,19 +98,6 @@ function windowInstant(value: string, now: Date): string {
     throw new Error(`The time range "${value}" starts before year 1.`);
   }
   return instant.toISOString();
-}
-
-/** Merge a partial edit into the current search, dropping keys set to `undefined`. */
-export function mergeSearch(
-  current: ObservabilitySearch,
-  patch: Partial<ObservabilitySearch>,
-): ObservabilitySearch {
-  const merged: Record<string, unknown> = { ...current, ...patch };
-  const next: Record<string, unknown> = {};
-  for (const key of Object.keys(merged)) {
-    if (merged[key] !== undefined) next[key] = merged[key];
-  }
-  return next;
 }
 
 // -- date range ⇄ search window ----------------------------------------------

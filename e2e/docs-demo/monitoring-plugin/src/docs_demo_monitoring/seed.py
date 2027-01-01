@@ -88,9 +88,7 @@ def _assistant_message(text: str) -> dict[str, Any]:
 
 def _trace_from_row(index: int, now: datetime, row: tuple[int, int, str, int, int, float, float]) -> MonitoringTrace:
     days_ago, hour, model, in_tok, out_tok, cost, latency_s = row
-    started = (now - timedelta(days=days_ago)).replace(
-        hour=hour, minute=23, second=0, microsecond=0
-    )
+    started = (now - timedelta(days=days_ago)).replace(hour=hour, minute=23, second=0, microsecond=0)
     ended = started + timedelta(seconds=latency_s)
     trace_id = f"docs-demo-{index:03d}"
     prompt = _PROMPTS[index % len(_PROMPTS)]
@@ -142,8 +140,10 @@ MISSING_OBSERVATION_ID = "docs-demo-not-recorded"
 
 
 def _member_wise(message: dict[str, Any], generation_id: str) -> dict[str, Any]:
-    """``message`` as a step records the model call's message again: scalars inline, every
-    container member a reference into the model call's recorded message."""
+    """``message`` as a step records the model call's message again.
+
+    Scalars stand inline; every container member is a reference into the model call's recorded message.
+    """
     return {
         key: payload_ref(generation_id, "metadata", f"/{GENERATION_MESSAGE_METADATA_KEY}/{key}")
         if isinstance(member, (dict, list))
@@ -153,8 +153,11 @@ def _member_wise(message: dict[str, Any], generation_id: str) -> dict[str, Any]:
 
 
 def _with_references(trace: MonitoringTrace) -> MonitoringTrace:
-    """Add the model call's steps to ``trace``: the model step holding the generation, and
-    the record-reference steps — one resolvable reference, one to an absent record."""
+    """Add the model call's steps to ``trace``.
+
+    They are the model step holding the generation, and the record-reference steps — one
+    resolvable reference, one to an absent record.
+    """
     root, generation = trace.observations
     if generation.output != [_assistant_message(NEWEST_ANSWER)]:
         raise ValueError(f"the newest seeded trace {trace.id!r} does not answer with NEWEST_ANSWER")

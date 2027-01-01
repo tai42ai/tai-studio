@@ -1,7 +1,7 @@
 /** A session's timeline and how its stream stands, for as long as the caller is mounted. */
-import { readAgain, useApi } from '@tai42/studio-sdk';
+import { readAgain, useApi, useLatest } from '@tai42/studio-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { OPENING_STREAM, type SessionStream, startSessionStream } from './session-stream';
 
@@ -11,8 +11,7 @@ export function useSessionStream(sessionId: string, recordKey: readonly unknown[
   const queryClient = useQueryClient();
   const [stream, setStream] = useState(OPENING_STREAM);
   // Read through a ref: a key made anew by a render does not reopen the stream.
-  const recordKeyRef = useRef(recordKey);
-  recordKeyRef.current = recordKey;
+  const recordKeyRef = useLatest(recordKey);
 
   useEffect(() => {
     const stop = startSessionStream({
@@ -24,7 +23,7 @@ export function useSessionStream(sessionId: string, recordKey: readonly unknown[
       stop();
       setStream(OPENING_STREAM);
     };
-  }, [api, queryClient, sessionId]);
+  }, [api, queryClient, recordKeyRef, sessionId]);
 
   return stream;
 }

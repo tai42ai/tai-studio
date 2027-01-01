@@ -5,50 +5,37 @@
 import { apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
 import {
   Button,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   EmptyState,
-  errorMessage,
-  ErrorState,
   OutsideAccessNote,
-  Skeleton,
   useApi,
   useCanWrite,
   useToldOnceGone,
   type WriteLineEnds,
 } from '@tai42/studio-sdk';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { stateTemplatesKey } from './keys';
-import { TemplateSavedLine } from './MigrationSavedLine';
+import { SectionHead } from './SectionHead';
+import { StatesRead } from './StatesRead';
 import { TemplateCatalogTable } from './TemplateCatalogTable';
-import { TemplateReplaceDialog } from './TemplateReplaceDialog';
+import { TemplateUploadLines, UploadReplaceDialog } from './TemplateUploadOutcome';
 import { useTemplateUpload } from './useTemplateUpload';
 
 const DELETE = 'delete template';
 
 export interface TemplateCatalogProps {
-  readonly templates: readonly StateTemplateListItem[];
-  readonly loading: boolean;
-  /** The opening read's failure, `null` once the catalog has been read. */
-  readonly error: unknown;
-  readonly onRetry: () => void;
+  readonly query: UseQueryResult<StateTemplateListItem[]>;
   /** The page's write line, told of a refusal once what would show it is gone. */
   readonly writeEnds: WriteLineEnds;
 }
 
-export function TemplateCatalog({
-  templates,
-  loading,
-  error,
-  onRetry,
-  writeEnds,
-}: TemplateCatalogProps): ReactNode {
+export function TemplateCatalog({ query, writeEnds }: TemplateCatalogProps): ReactNode {
   const api = useApi();
   const queryClient = useQueryClient();
   const canUpload = useCanWrite(apiRoutes.put_api_state_templates_name.path, 'PUT');
   const upload = useTemplateUpload(writeEnds);
-  const { pendingReplace } = upload;
   const [deleteName, setDeleteName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -73,15 +60,7 @@ export function TemplateCatalog({
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 'var(--tai-space-2)',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>State templates</h3>
+      <SectionHead title="State templates">
         {canUpload ? (
           <>
             <Button
@@ -106,7 +85,7 @@ export function TemplateCatalog({
             />
           </>
         ) : null}
-      </div>
+      </SectionHead>
       {canUpload ? (
         <p
           id={hintId}
@@ -121,61 +100,49 @@ export function TemplateCatalog({
       ) : (
         <OutsideAccessNote>Uploading a template is outside your access.</OutsideAccessNote>
       )}
-      {upload.uploadError !== null ? (
-        <p role="alert" style={{ margin: 0, color: 'var(--tai-color-err-text)' }}>
-          {upload.uploadError}
-        </p>
-      ) : null}
-      <TemplateSavedLine saved={upload.installed} />
-      {loading ? (
-        <Skeleton height={120} />
-      ) : error !== null && error !== undefined ? (
-        <ErrorState message={errorMessage(error)} onRetry={onRetry} />
-      ) : templates.length === 0 ? (
-        <EmptyState
-          title="No templates yet"
-          description={
-            canUpload
-              ? 'Upload a template document to give states a declared structure, template jq and declarations.'
-              : undefined
-          }
-        />
-      ) : (
-        <TemplateCatalogTable templates={templates} onDelete={openDelete} />
-      )}
+      <TemplateUploadLines upload={upload} />
+      <StatesRead query={query} height={120}>
+        {(templates) =>
+          templates.length === 0 ? (
+            <EmptyState
+              title="No templates yet"
+              description={
+                canUpload
+                  ? 'Upload a template document to give states a declared structure, template jq and declarations.'
+                  : undefined
+              }
+            />
+          ) : (
+            <TemplateCatalogTable templates={templates} onDelete={openDelete} />
+          )
+        }
+      </StatesRead>
 
       {deleteName !== null ? (
-        <ConfirmDialog
+        <ConfirmWriteDialog
           title={`Delete ${deleteName}?`}
           confirmLabel="Delete template"
           pendingLabel="Deleting"
           confirmVariant="danger"
           cancelDisabled={deleteMutation.isPending}
-          isPending={deleteMutation.isPending}
-          failure={{ error: deleteMutation.error, scope: DELETE }}
-          onConfirm={() => {
-            writeEnds.opened();
-            deleteMutation.mutate(deleteName);
+          write={{
+            ...deleteMutation,
+            mutate: () => {
+              writeEnds.opened();
+              deleteMutation.mutate(deleteName);
+            },
           }}
+          scope={DELETE}
           onClose={() => {
             if (!deleteMutation.isPending) setDeleteName(null);
           }}
         >
           Its document goes with it, and its jq functions where it has a jq file; a program calling
           those functions fails at its next run. This cannot be undone.
-        </ConfirmDialog>
+        </ConfirmWriteDialog>
       ) : null}
 
-      {pendingReplace !== null ? (
-        <TemplateReplaceDialog
-          pending={pendingReplace}
-          onClose={() => {
-            upload.setPendingReplace(null);
-          }}
-          onReplace={(jq, migration) => upload.replaceTemplate(pendingReplace, jq, migration)}
-          writeEnds={writeEnds}
-        />
-      ) : null}
+      <UploadReplaceDialog upload={upload} writeEnds={writeEnds} />
     </section>
   );
 }

@@ -18,6 +18,7 @@ export const allToolSchemas = openapi.toolsSchemaMap;
 export const runAnswer = openapi.runAnswerResponse;
 export type RunAnswer = z.infer<typeof runAnswer>;
 
+/** @alias a published name; it leaves with the next major version */
 export const runToolResult = runAnswer;
 
 /** The lifecycle status a parked interaction on a run's subject carries: a pending ask, an
@@ -51,7 +52,7 @@ export type VisitOutcome = z.infer<typeof visitOutcome>;
 /**
  * The MEDIA content shape a direct tool run may return — fastmcp's serialized
  * `Image`/`Audio` MediaBlock (`{ type, data: <base64>, mimeType }`). One recognised
- * shape of the otherwise-arbitrary `runToolResult`, kept as its own schema so the
+ * shape of the otherwise-arbitrary `runAnswer`, kept as its own schema so the
  * viewer detects media by parse, not by ad-hoc shape check.
  *
  * SECURITY: the refinement pins `mimeType` to its kind — `image` MUST be `image/*`,
@@ -66,7 +67,7 @@ export const toolMediaResult = z
     mimeType: z.string(),
   })
   .refine((media) => media.mimeType.startsWith(`${media.type}/`), {
-    message: 'media mimeType must match its media kind (image/* for image, audio/* for audio)',
+    error: 'media mimeType must match its media kind (image/* for image, audio/* for audio)',
     path: ['mimeType'],
   });
 export type ToolMediaResult = z.infer<typeof toolMediaResult>;

@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import { COPIED_LABEL, copyFailureWords, useClipboardCopy } from '../../hooks/useClipboardCopy';
 import { AppLink } from '../../navigation/app-link';
+import { isPlainClick } from '../../navigation/plain-click';
 import { GoLiveDialog } from '../go-live-dialog';
 import { Button } from '../primitives';
 
@@ -29,8 +30,7 @@ export function PublishOutcome({
 
   /** A plain press leaves the dialog; one that opens a tab keeps it. */
   const leave = (event: MouseEvent): void => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    onClose();
+    if (isPlainClick(event)) onClose();
   };
 
   return (

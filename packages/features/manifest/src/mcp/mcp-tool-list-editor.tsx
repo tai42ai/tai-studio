@@ -16,6 +16,7 @@ import {
 import type { ReactNode, Ref } from 'react';
 import { useState } from 'react';
 
+import { ToolsFieldset } from '../ToolsFieldset';
 import { type ServerTools, unlistedNote } from './mcp-server-tools';
 import { type McpToolList, unadvertisedNames, unadvertisedWarning } from './mcp-unadvertised-tools';
 
@@ -230,22 +231,7 @@ export function ToolListEditor({
     serverTools.advertised === undefined ? [] : unadvertisedNames(values, serverTools.advertised);
 
   return (
-    <fieldset
-      data-testid={idPrefix}
-      style={{
-        border: 'none',
-        margin: 0,
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--tai-space-2)',
-      }}
-    >
-      <legend style={{ padding: 0, fontSize: 'var(--tai-text-sm)', fontWeight: 600 }}>
-        {legend}
-      </legend>
-      <p style={MUTED_TEXT}>{description}</p>
-
+    <ToolsFieldset legend={legend} description={description} data-testid={idPrefix}>
       {values.length > 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--tai-space-2)' }}>
           {values.map((value, position) => (
@@ -278,6 +264,6 @@ export function ToolListEditor({
           onChange([...values, tool]);
         }}
       />
-    </fieldset>
+    </ToolsFieldset>
   );
 }

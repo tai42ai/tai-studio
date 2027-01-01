@@ -14,6 +14,7 @@ import type { ConversationDeliveryStatus } from '@tai42/api-client';
 import {
   Button,
   Field,
+  mergeSearch,
   type RouteSearch,
   Select,
   TextInput,
@@ -21,7 +22,7 @@ import {
 } from '@tai42/studio-sdk';
 import { type ReactNode, useState } from 'react';
 
-import { type ConversationsSearch, mergeSearch } from './search';
+import { type ConversationsSearch } from './search';
 import { DELIVERY_LABEL, DELIVERY_STATUSES } from './status';
 
 /** Radix `Select.Item` forbids an empty value, so "any status" is a sentinel. */

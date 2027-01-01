@@ -18,13 +18,9 @@ import {
   featureDisabledMessage,
   Field,
   isFeatureDisabled,
-  ScrollRegion,
   Select,
-  Table,
-  TBody,
+  TableFrame,
   TD,
-  TH,
-  THead,
   TR,
   useApi,
 } from '@tai42/studio-sdk';
@@ -32,6 +28,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { HeldSubjectsLine } from './HeldSubjectsLine';
 import { formatWhen, isoWhen } from './recordTime';
+import { SectionHead } from './SectionHead';
 
 /** One walk of a kind's records against the effective schema: the live aggregate so far. */
 type CheckStatus = 'idle' | 'running' | 'done' | 'error' | 'disabled';
@@ -127,60 +124,51 @@ function CheckMisfitsTable({
   readonly onOpen: (subject: StateSubject) => void;
 }): ReactNode {
   return (
-    <ScrollRegion label="Records that do not fit">
-      <Table>
-        <THead>
-          <TR>
-            <TH>Subject</TH>
-            <TH>Target</TH>
-            <TH>Updated</TH>
-            <TH>Reasons</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {misfits.map((item) => (
-            <TR
-              key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+    <TableFrame
+      label="Records that do not fit"
+      columns={['Subject', 'Target', 'Updated', 'Reasons']}
+    >
+      {misfits.map((item) => (
+        <TR
+          key={`${item.subject.target_kind}:${item.subject.target_name}:${item.subject.kind}:${item.subject.key}`}
+        >
+          <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
+            <button
+              type="button"
+              className="tai-link"
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                font: 'inherit',
+                cursor: 'pointer',
+              }}
+              onClick={() => {
+                onOpen(item.subject);
+              }}
             >
-              <TD style={{ fontFamily: 'var(--tai-font-mono)' }}>
-                <button
-                  type="button"
-                  className="tai-link"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    font: 'inherit',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => {
-                    onOpen(item.subject);
-                  }}
-                >
-                  {item.subject.key}
-                </button>
-              </TD>
-              <TD>
-                {item.subject.target_kind} {item.subject.target_name}
-              </TD>
-              <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
-                {formatWhen(item.updated_at)}
-              </TD>
-              <TD>
-                <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
-                  {item.reasons.map((reason) => (
-                    <li key={`${reason.path}|${reason.message}`}>
-                      <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{reason.path}</span> —{' '}
-                      {reason.message}
-                    </li>
-                  ))}
-                </ul>
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+              {item.subject.key}
+            </button>
+          </TD>
+          <TD>
+            {item.subject.target_kind} {item.subject.target_name}
+          </TD>
+          <TD style={{ whiteSpace: 'nowrap' }} title={isoWhen(item.updated_at)}>
+            {formatWhen(item.updated_at)}
+          </TD>
+          <TD>
+            <ul style={{ margin: 0, paddingLeft: 'var(--tai-space-4)' }}>
+              {item.reasons.map((reason) => (
+                <li key={`${reason.path}|${reason.message}`}>
+                  <span style={{ fontFamily: 'var(--tai-font-mono)' }}>{reason.path}</span> —{' '}
+                  {reason.message}
+                </li>
+              ))}
+            </ul>
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 
@@ -203,17 +191,7 @@ export function CheckRecordsCard({
   return (
     <Card>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-3)' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            gap: 'var(--tai-space-2)',
-          }}
-        >
-          <h3 style={{ margin: 0, fontSize: 'var(--tai-text-md)' }}>
-            Check records against the schema
-          </h3>
+        <SectionHead title="Check records against the schema" align="flex-end">
           <div style={{ display: 'flex', gap: 'var(--tai-space-3)', alignItems: 'flex-end' }}>
             <Field label="Kind">
               <Select
@@ -239,7 +217,7 @@ export function CheckRecordsCard({
               Check records
             </Button>
           </div>
-        </div>
+        </SectionHead>
         {status === 'disabled' ? (
           <p
             style={{ margin: 0, color: 'var(--tai-color-text-muted)' }}

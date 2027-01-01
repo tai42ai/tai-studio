@@ -5,8 +5,8 @@
  * React text; no config field is interpreted as markup.
  */
 import type { TargetConversationConfig } from '@tai42/api-client';
-import { Badge, Button, TD, TR } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { Badge, Button, DeepLinkedRow, TD } from '@tai42/studio-sdk';
+import { type ReactNode } from 'react';
 
 import { EMPTY_PLACEHOLDER } from './format';
 
@@ -32,16 +32,8 @@ export function ConfigRow({
   readonly onDelete: () => void;
 }): ReactNode {
   const rowKey = configRowKey(config);
-  const rowRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [highlighted]);
   return (
-    <TR
-      ref={rowRef}
-      aria-current={highlighted ? 'true' : undefined}
-      style={highlighted ? { background: 'var(--tai-color-accent-tint)' } : undefined}
-    >
+    <DeepLinkedRow highlighted={highlighted}>
       <TD>
         <span className="tai-mono">{`${config.target_kind}: ${config.target_name}`}</span>
       </TD>
@@ -73,6 +65,6 @@ export function ConfigRow({
           ) : null}
         </div>
       </TD>
-    </TR>
+    </DeepLinkedRow>
   );
 }

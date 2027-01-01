@@ -2,8 +2,7 @@
  * The marketplace filter set lives in the URL search params — the single source
  * of truth is the SDK route contract, so the filter type is DERIVED from
  * `PageProps<'marketplace'>['search']`. These helpers project that search state
- * onto the api-client query shape and merge partial edits back into a full
- * search object for `navigate`.
+ * onto the api-client query shape.
  */
 import type { MarketplaceSearchQuery } from '@tai42/api-client';
 import type { PageProps } from '@tai42/studio-sdk';
@@ -31,17 +30,4 @@ export function searchParams(search: MarketplaceSearch): MarketplaceSearchQuery 
     // a 400 otherwise), so a stale relevance sort is dropped when `q` is unset.
     sort: search.sort === 'relevance' && !search.q ? undefined : search.sort,
   };
-}
-
-/** Merge a partial edit into the current search, dropping keys set to `undefined`. */
-export function mergeSearch(
-  current: MarketplaceSearch,
-  patch: Partial<MarketplaceSearch>,
-): MarketplaceSearch {
-  const merged: Record<string, unknown> = { ...current, ...patch };
-  const next: Record<string, unknown> = {};
-  for (const key of Object.keys(merged)) {
-    if (merged[key] !== undefined) next[key] = merged[key];
-  }
-  return next;
 }

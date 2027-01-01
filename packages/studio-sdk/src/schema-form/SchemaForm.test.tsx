@@ -2346,10 +2346,10 @@ describe('SchemaForm — a property named like a built-in object member', () => 
         <SchemaForm
           schema={{
             type: 'object',
-            properties: {
-              from: { type: 'string', format: 'date', title: 'From' },
-              constructor: end,
-            },
+            properties: Object.fromEntries<JsonSchema>([
+              ['from', { type: 'string', format: 'date', title: 'From' }],
+              ['constructor', end],
+            ]),
           }}
           value={{}}
           onChange={() => undefined}

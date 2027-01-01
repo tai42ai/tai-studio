@@ -5,6 +5,7 @@ import {
   Card,
   errorMessage,
   ErrorState,
+  heldDialog,
   Skeleton,
   Spinner,
   Stack,
@@ -158,7 +159,7 @@ export function FilesPanel({
   const uploads = takesUploads && uploadGranted;
   const publishes = publishGranted && body !== 'opening' && body !== 'removed';
   const publishing = useOpenDialog<{ readonly path: string }>();
-  const { dialog: publishDialog } = publishing;
+  const held = heldDialog(publishing, lineEnds.failed);
   const openPublish = (path: string): void => {
     lineEnds.opened();
     publishing.open({ path });
@@ -208,15 +209,13 @@ export function FilesPanel({
           listing={listing}
           onPublish={publishes ? openPublish : undefined}
         />
-        {publishDialog === null ? null : (
+        {held === null ? null : (
           <PublishFromSession
-            key={publishing.key}
+            key={held.key}
             sessionId={session.id}
-            path={publishDialog.path}
-            onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
-            onClose={() => {
-              publishing.close(publishDialog);
-            }}
+            path={held.dialog.path}
+            onFailed={held.onFailed}
+            onClose={held.onClose}
           />
         )}
       </Stack>

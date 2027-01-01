@@ -13,13 +13,13 @@ import {
   coversOwnerAct,
   ExecutionKeyPicker,
   Field,
-  isForbiddenError,
+  isForbiddenRead,
   type SchemaFormErrors,
   Select,
   type TargetKind,
   TextInput,
   useCapabilities,
-  useRegisterRefreshableRead,
+  useForbiddenRead,
 } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
@@ -61,7 +61,7 @@ export function ourIdentityDescription(
   channel: string,
 ): string {
   if (channel === '') return 'Pick a channel to see what to enter here.';
-  if (channels.isError && isForbiddenError(channels.error)) {
+  if (isForbiddenRead(channels)) {
     return `${IDENTITY_FALLBACK} This session cannot read the channel list, so no hint is shown.`;
   }
   if (channels.isLoadingError)
@@ -235,11 +235,7 @@ function DoorFields({
 
 export function RouteBindingFields(props: RouteBindingFieldsProps): ReactNode {
   const { value, onChange, errors, pickers } = props;
-  useRegisterRefreshableRead({
-    isRefetchError: pickers.channels.isRefetchError && !isForbiddenError(pickers.channels.error),
-    error: pickers.channels.error,
-    refetch: pickers.channels.refetch,
-  });
+  useForbiddenRead(pickers.channels);
   return (
     <>
       <RouteNameField

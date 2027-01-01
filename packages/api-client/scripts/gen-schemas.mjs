@@ -29,8 +29,8 @@
 // - The artifacts' version fields are never written into a generated file.
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { jsonSchemaToZod, parseSchema } from 'json-schema-to-zod';
 
@@ -46,41 +46,104 @@ const BUNDLE_REF = /^#\/\$defs\/(.+)$/;
 const OPENAPI_REF = /^#\/components\/schemas\/(.+)$/;
 const MODE_SUFFIX = /-(Input|Output)$/;
 
-/** `HookSubject-Input` → `HookSubjectInput`: the schema name with its separators removed. */
+/** @import { JsonSchemaObject, ParserOverride } from 'json-schema-to-zod' */
+
+/** @typedef {Record<string, JsonSchemaObject>} Schemas Schemas by name. */
+
+/** @typedef {(text: string) => string} Rename A name or reference in, the name it stands for out. */
+
+/**
+ * @typedef {object} Bundle The contract bundle.
+ * @property {Schemas} documents
+ * @property {Schemas} $defs
+ * @property {Record<string, unknown>} constants
+ * @property {Record<string, unknown>} vectors
+ */
+
+/**
+ * @typedef {object} Operation
+ * @property {string} [operationId]
+ * @property {{ name: string, in: string, 'x-tai42-converter'?: string }[]} [parameters]
+ * @property {Record<string, { content?: Record<string, { schema?: JsonSchemaObject }> }>} [responses]
+ */
+
+/**
+ * @typedef {object} OpenapiSpec The OpenAPI artifact.
+ * @property {Record<string, Record<string, Operation>>} paths
+ * @property {{ schemas: Schemas }} components
+ */
+
+/**
+ * @typedef {object} PlannedComponent How one component is emitted.
+ * @property {string} local The name of its const.
+ * @property {string} [served] The served const it aliases, for one re-exported from the bundle.
+ */
+
+/**
+ * @typedef {object} SchemaNode A schema to emit.
+ * @property {string} name
+ * @property {JsonSchemaObject} schema
+ * @property {Set<string>} refs The names it references.
+ */
+
+/**
+ * `HookSubject-Input` → `HookSubjectInput`: the schema name with its separators removed.
+ *
+ * @type {Rename}
+ */
 const typeName = (name) =>
   name.replace(/[^0-9A-Za-z]+(.)?/g, (_m, next) => (next ?? '').toUpperCase());
 
-/** `hookSubject-Input` → `HookSubjectInput`: the PascalCase type name of a schema or const name. */
+/**
+ * `hookSubject-Input` → `HookSubjectInput`: the PascalCase type name of a schema or const name.
+ *
+ * @type {Rename}
+ */
 const pascal = (name) => {
   const type = typeName(name);
   return type.charAt(0).toUpperCase() + type.slice(1);
 };
 
-/** `HookSubject-Input` → `hookSubjectInput`: the const name of a schema name. */
+/**
+ * `HookSubject-Input` → `hookSubjectInput`: the const name of a schema name.
+ *
+ * @type {Rename}
+ */
 const constName = (name) => {
   const type = typeName(name);
   return type.charAt(0).toLowerCase() + type.slice(1);
 };
 
+/** @type {Rename} */
 const baseName = (name) => name.replace(MODE_SUFFIX, '');
 
+/** @type {(value: unknown) => value is Record<string, unknown>} */
 const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/** @type {(node: unknown) => node is JsonSchemaObject & { $ref: string }} */
+const isReference = (node) => isPlainObject(node) && typeof node.$ref === 'string';
+
+/** @type {Rename} */
 const bundleRefName = (ref) => {
-  const match = BUNDLE_REF.exec(ref);
-  if (!match) throw new Error(`Unsupported $ref (only #/$defs/* is published): ${ref}`);
-  return match[1];
+  const name = BUNDLE_REF.exec(ref)?.[1];
+  if (name === undefined) throw new Error(`Unsupported $ref (only #/$defs/* is published): ${ref}`);
+  return name;
 };
 
+/** @type {Rename} */
 const openapiRefName = (ref) => {
-  const match = OPENAPI_REF.exec(ref);
-  if (!match)
+  const name = OPENAPI_REF.exec(ref)?.[1];
+  if (name === undefined)
     throw new Error(`Unsupported $ref (only #/components/schemas/* is published): ${ref}`);
-  return match[1];
+  return name;
 };
 
-/** A copy of `node` with keys sorted at every level, so two schemas compare by structure. */
+/**
+ * A copy of `node` with keys sorted at every level, so two schemas compare by structure.
+ *
+ * @type {(node: unknown) => unknown}
+ */
 const canonical = (node) => {
   if (Array.isArray(node)) return node.map(canonical);
   if (!isPlainObject(node)) return node;
@@ -94,10 +157,13 @@ const canonical = (node) => {
 /**
  * `schema` with every reference — a `$ref` and a discriminator `mapping` target — replaced by its
  * target name, one trailing mode suffix removed.
+ *
+ * @type {(node: unknown, refName: Rename) => unknown}
  */
 const normalizeRefs = (node, refName) => {
   if (Array.isArray(node)) return node.map((item) => normalizeRefs(item, refName));
   if (!isPlainObject(node)) return node;
+  /** @type {Record<string, unknown>} */
   const out = {};
   for (const [key, value] of Object.entries(node)) {
     if (key === '$ref' && typeof value === 'string') {
@@ -106,7 +172,7 @@ const normalizeRefs = (node, refName) => {
       out[key] = {
         ...value,
         mapping: Object.fromEntries(
-          Object.entries(value.mapping).map(([tag, ref]) => [tag, baseName(refName(ref))]),
+          Object.entries(value.mapping).map(([tag, ref]) => [tag, baseName(refName(String(ref)))]),
         ),
       };
     } else {
@@ -116,16 +182,22 @@ const normalizeRefs = (node, refName) => {
   return out;
 };
 
+/** @type {(left: unknown, right: unknown) => boolean} */
 const sameSchema = (left, right) =>
   JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 
+/**
+ * `acc` with the target name of every `$ref` in `node` added.
+ *
+ * @type {(node: unknown, refName: Rename, acc: Set<string>) => Set<string>}
+ */
 const collectRefs = (node, refName, acc) => {
   if (Array.isArray(node)) {
     for (const item of node) collectRefs(item, refName, acc);
     return acc;
   }
   if (isPlainObject(node)) {
-    if (typeof node.$ref === 'string') acc.add(refName(node.$ref));
+    if (isReference(node)) acc.add(refName(node.$ref));
     for (const [key, value] of Object.entries(node)) {
       if (key !== '$ref') collectRefs(value, refName, acc);
     }
@@ -133,10 +205,14 @@ const collectRefs = (node, refName, acc) => {
   return acc;
 };
 
-// A pydantic list/dict field with a default_factory is neither `required` nor carries a static
-// `default` in its JSON schema, yet it is always present in a served payload and callers treat it
-// as present. Give every non-required, non-nullable bare array/dict property the empty default
-// the platform fills, so the generated field is `[]`/`{}` (always present) rather than optional.
+/**
+ * A pydantic list/dict field with a default_factory is neither `required` nor carries a static
+ * `default` in its JSON schema, yet it is always present in a served payload and callers treat it
+ * as present. Give every non-required, non-nullable bare array/dict property the empty default
+ * the platform fills, so the generated field is `[]`/`{}` (always present) rather than optional.
+ *
+ * @type {(node: unknown) => void}
+ */
 const applyPydanticDefaults = (node) => {
   if (Array.isArray(node)) {
     for (const item of node) applyPydanticDefaults(item);
@@ -162,10 +238,12 @@ const applyPydanticDefaults = (node) => {
  * field to the shared `templatedText` zod, (c) emits a `oneOf` of `$ref`s as
  * `z.discriminatedUnion` where it carries a `discriminator`, else as the exclusive `z.xor`, and (d) emits an `anyOf` of one schema and `null`
  * as `.nullable()`, so a consumer reaches the inner schema with `.unwrap()`.
+ *
+ * @type {(refConst: Rename) => ParserOverride}
  */
 const makeParserOverride = (refConst) => (schema, refs) => {
   if (!isPlainObject(schema)) return undefined;
-  if (typeof schema.$ref === 'string') {
+  if (isReference(schema)) {
     const base = refConst(schema.$ref);
     // A `$ref` property may carry its own `default` (a pydantic field default over a referenced
     // model). The override replaces the whole node, so json-schema-to-zod never sees the sibling
@@ -175,11 +253,7 @@ const makeParserOverride = (refConst) => (schema, refs) => {
     return base;
   }
   if ('x-tai42-templated-text' in schema) return SHARED_TEMPLATED_TEXT;
-  if (
-    Array.isArray(schema.oneOf) &&
-    schema.oneOf.length > 0 &&
-    schema.oneOf.every((member) => isPlainObject(member) && typeof member.$ref === 'string')
-  ) {
+  if (Array.isArray(schema.oneOf) && schema.oneOf.length > 0 && schema.oneOf.every(isReference)) {
     const members = schema.oneOf.map((member) => refConst(member.$ref)).join(', ');
     const union =
       isPlainObject(schema.discriminator) && typeof schema.discriminator.propertyName === 'string'
@@ -188,20 +262,24 @@ const makeParserOverride = (refConst) => (schema, refs) => {
     return withMeta(schema, union);
   }
   if (Array.isArray(schema.anyOf) && schema.anyOf.length === 2) {
-    const nonNull = schema.anyOf.filter(
+    const [nonNull, ...others] = schema.anyOf.filter(
       (member) =>
         !(isPlainObject(member) && member.type === 'null' && Object.keys(member).length === 1),
     );
-    if (nonNull.length === 1) {
-      const index = schema.anyOf.indexOf(nonNull[0]);
-      const inner = parseSchema(nonNull[0], { ...refs, path: [...refs.path, 'anyOf', index] });
+    if (nonNull !== undefined && others.length === 0) {
+      const index = schema.anyOf.indexOf(nonNull);
+      const inner = parseSchema(nonNull, { ...refs, path: [...refs.path, 'anyOf', index] });
       return withMeta(schema, `${inner}.nullable()`);
     }
   }
   return undefined;
 };
 
-/** `expr` with the node's own `default` and `readOnly` applied, as json-schema-to-zod would. */
+/**
+ * `expr` with the node's own `default` and `readOnly` applied, as json-schema-to-zod would.
+ *
+ * @type {(schema: JsonSchemaObject, expr: string) => string}
+ */
 const withMeta = (schema, expr) => {
   let out = expr;
   if (schema.default !== undefined) out += `.default(${JSON.stringify(schema.default)})`;
@@ -209,29 +287,38 @@ const withMeta = (schema, expr) => {
   return out;
 };
 
-/** The const declarations of `models` (name → schema) in dependency order. */
+/**
+ * The const declarations of `models` in dependency order.
+ *
+ * @type {(models: Schemas, refName: Rename, refConst: Rename, localName: Rename) => string[]}
+ */
 const emitConsts = (models, refName, refConst, localName) => {
   const parserOverride = makeParserOverride(refConst);
-  const deps = {};
-  for (const [name, schema] of Object.entries(models)) {
-    deps[name] = collectRefs(schema, refName, new Set());
-  }
+  const nodes = new Map(
+    Object.entries(models).map(([name, schema]) => [
+      name,
+      { name, schema, refs: collectRefs(schema, refName, new Set()) },
+    ]),
+  );
+  /** @type {Set<SchemaNode>} */
+  const visited = new Set();
+  /** @type {SchemaNode[]} */
   const order = [];
-  const state = {};
-  const visit = (name) => {
-    if (state[name] === 'done' || state[name] === 'active') return;
-    state[name] = 'active';
-    for (const dep of [...deps[name]].sort()) {
-      if (dep !== name && models[dep]) visit(dep);
+  /** @param {SchemaNode} node */
+  const visit = (node) => {
+    if (visited.has(node)) return;
+    visited.add(node);
+    for (const ref of [...node.refs].sort()) {
+      const dependency = nodes.get(ref);
+      if (dependency !== undefined) visit(dependency);
     }
-    state[name] = 'done';
-    order.push(name);
+    order.push(node);
   };
-  for (const name of Object.keys(models).sort()) visit(name);
+  for (const node of [...nodes.values()].sort((a, b) => (a.name < b.name ? -1 : 1))) visit(node);
 
   const lines = [];
-  for (const name of order) {
-    const expr = jsonSchemaToZod(models[name], {
+  for (const { name, schema, refs } of order) {
+    const expr = jsonSchemaToZod(schema, {
       module: 'none',
       noImport: true,
       zodVersion: 4,
@@ -239,7 +326,7 @@ const emitConsts = (models, refName, refConst, localName) => {
       parserOverride,
     }).replace(/z\.any\(\)/g, 'z.unknown()');
     const local = localName(name);
-    if (deps[name].has(name)) {
+    if (refs.has(name)) {
       // A self-referential shape must be lazy so the const can reference itself, and needs an
       // explicit type annotation (TypeScript cannot infer it).
       lines.push(`export const ${local}: z.ZodType = z.lazy(() => ${expr});`);
@@ -256,28 +343,38 @@ const emitConsts = (models, refName, refConst, localName) => {
 // The contract bundle
 // ---------------------------------------------------------------------------
 
-const readBundleModels = (bundle) => {
-  // A well-formed bundle carries `$defs` (the shared sub-shapes, incl. TemplatedText),
-  // `documents`, `constants` and `vectors` objects. A bundle missing one is MALFORMED — fail
-  // loudly with the real cause rather than silently treating it as empty.
+/**
+ * A well-formed bundle carries `$defs` (the shared sub-shapes, incl. TemplatedText),
+ * `documents`, `constants` and `vectors` objects. A bundle missing one is MALFORMED — fail
+ * loudly with the real cause rather than silently treating it as empty.
+ *
+ * @param {unknown} bundle
+ * @returns {asserts bundle is Bundle}
+ */
+function assertBundle(bundle) {
   for (const key of ['documents', '$defs', 'constants', 'vectors']) {
-    if (!isPlainObject(bundle?.[key])) {
+    if (!isPlainObject(bundle) || !isPlainObject(bundle[key])) {
       throw new Error(`contract bundle has no "${key}" object — the bundle is malformed.`);
     }
   }
+}
+
+/**
+ * The schemas to emit, and each document name → the name of the schema whose const holds it.
+ *
+ * @param {Bundle} bundle
+ */
+const readBundleModels = (bundle) => {
+  /** @type {Schemas} */
   const models = {};
-  // Each document name → the name of the const that holds it.
+  /** @type {Record<string, string>} */
   const documentConsts = {};
   for (const [name, schema] of Object.entries(bundle.$defs)) {
     if (name !== TEMPLATED_TEXT) models[name] = schema;
   }
   for (const [name, schema] of Object.entries(bundle.documents)) {
     // A document that is only a `$ref` to a shared sub-shape IS that sub-shape.
-    if (
-      isPlainObject(schema) &&
-      typeof schema.$ref === 'string' &&
-      Object.keys(schema).length === 1
-    ) {
+    if (isReference(schema) && Object.keys(schema).length === 1) {
       documentConsts[name] = bundleRefName(schema.$ref);
       continue;
     }
@@ -287,14 +384,19 @@ const readBundleModels = (bundle) => {
   return { models, documentConsts };
 };
 
-/** Each document with the `$defs` it reaches, so a form can resolve every `#/$defs/*` within it. */
+/**
+ * Each document with the `$defs` it reaches, so a form can resolve every `#/$defs/*` within it.
+ *
+ * @param {Bundle} bundle
+ */
 const selfContainedDocuments = (bundle) => {
+  /** @type {Schemas} */
   const out = {};
   for (const [name, schema] of Object.entries(bundle.documents)) {
+    /** @type {Set<string>} */
     const reached = new Set();
     const frontier = [...collectRefs(schema, bundleRefName, new Set())];
-    while (frontier.length > 0) {
-      const ref = frontier.pop();
+    for (const ref of frontier) {
       if (reached.has(ref) || !(ref in bundle.$defs)) continue;
       reached.add(ref);
       frontier.push(...collectRefs(bundle.$defs[ref], bundleRefName, new Set()));
@@ -305,9 +407,11 @@ const selfContainedDocuments = (bundle) => {
   return out;
 };
 
+/** @param {Bundle} bundle */
 const generateServed = (bundle) => {
   const { models, documentConsts } = readBundleModels(bundle);
   for (const schema of Object.values(models)) applyPydanticDefaults(schema);
+  /** @type {Rename} */
   const refConst = (ref) => {
     const name = bundleRefName(ref);
     return name === TEMPLATED_TEXT ? SHARED_TEMPLATED_TEXT : constName(name);
@@ -342,37 +446,42 @@ const generateServed = (bundle) => {
 // The OpenAPI artifact
 // ---------------------------------------------------------------------------
 
-/** The bundle schema a document name resolves to (a `$ref`-only document is its sub-shape). */
+/**
+ * The bundle schema a document name resolves to (a `$ref`-only document is its sub-shape).
+ *
+ * @type {(bundle: Bundle, name: string) => JsonSchemaObject | undefined}
+ */
 const bundleDocumentSchema = (bundle, name) => {
   const schema = bundle.documents[name];
-  if (
-    isPlainObject(schema) &&
-    typeof schema.$ref === 'string' &&
-    Object.keys(schema).length === 1
-  ) {
+  if (isReference(schema) && Object.keys(schema).length === 1) {
     return bundle.$defs[bundleRefName(schema.$ref)];
   }
   return schema;
 };
 
 /**
- * How each component is emitted: `{ local, served? }` — the local const name, and for a
- * component re-exported from the bundle the served const it aliases.
+ * How each component is emitted, by component name.
+ *
+ * @param {Schemas} components
+ * @param {Bundle} bundle
+ * @param {Record<string, string>} documentConsts
  */
 const planComponents = (components, bundle, documentConsts) => {
   const names = Object.keys(components).filter((name) => baseName(name) !== TEMPLATED_TEXT);
+  /** @type {Record<string, PlannedComponent>} */
   const plan = {};
 
   // Bundle documents: re-exported when equal, refused when not.
   for (const name of names) {
     const base = baseName(name);
-    if (!(base in bundle.documents)) continue;
+    const servedName = documentConsts[base];
+    if (servedName === undefined) continue;
     const component = normalizeRefs(components[name], openapiRefName);
     const document = normalizeRefs(bundleDocumentSchema(bundle, base), bundleRefName);
     if (!sameSchema(component, document)) {
       throw new Error(`component ${name} differs from the contract document ${base}`);
     }
-    plan[name] = { local: constName(base), served: constName(documentConsts[base]) };
+    plan[name] = { local: constName(base), served: constName(servedName) };
   }
 
   // Input/Output pairs: collapsed when both modes are equal, transitively.
@@ -424,42 +533,67 @@ const planComponents = (components, bundle, documentConsts) => {
   return plan;
 };
 
-/** The `{"data": {$ref}}` component of an operation's success body, or undefined. */
+/**
+ * The `{"data": {$ref}}` component of an operation's success body, or undefined.
+ *
+ * @param {Operation} operation
+ * @returns {string | undefined}
+ */
 const envelopeRef = (operation) => {
   for (const [status, response] of Object.entries(operation.responses ?? {})) {
     if (!status.startsWith('2')) continue;
     const schema = response?.content?.['application/json']?.schema;
     const data = schema?.properties?.data;
-    if (schema?.type === 'object' && typeof data?.$ref === 'string') return data.$ref;
+    if (schema?.type === 'object' && isReference(data)) return data.$ref;
   }
   return undefined;
 };
 
 const HTTP_METHODS = new Set(['get', 'put', 'post', 'delete', 'patch', 'head', 'options', 'trace']);
 
+/**
+ * Every operation of `spec` with its method and path, in operationId order.
+ *
+ * @param {OpenapiSpec} spec
+ */
 const operationsOf = (spec) => {
   const operations = [];
   for (const [path, item] of Object.entries(spec.paths)) {
     for (const [method, operation] of Object.entries(item)) {
       if (!HTTP_METHODS.has(method)) continue;
-      if (typeof operation?.operationId !== 'string') {
+      const operationId = operation?.operationId;
+      if (typeof operationId !== 'string') {
         throw new Error(`operation ${method.toUpperCase()} ${path} has no operationId`);
       }
-      operations.push({ path, method: method.toUpperCase(), operation });
+      operations.push({ path, method: method.toUpperCase(), operationId, operation });
     }
   }
-  return operations.sort((a, b) => a.operation.operationId.localeCompare(b.operation.operationId));
+  return operations.sort((a, b) => a.operationId.localeCompare(b.operationId));
 };
 
-const generateOpenapi = (spec, bundle, documentConsts) => {
-  if (!isPlainObject(spec?.paths) || !isPlainObject(spec?.components?.schemas)) {
+/**
+ * @param {unknown} spec
+ * @returns {asserts spec is OpenapiSpec}
+ */
+function assertOpenapiSpec(spec) {
+  if (
+    !isPlainObject(spec) ||
+    !isPlainObject(spec.paths) ||
+    !isPlainObject(spec.components) ||
+    !isPlainObject(spec.components.schemas)
+  ) {
     throw new Error(
       'OpenAPI artifact has no "paths" or "components.schemas" object — it is malformed.',
     );
   }
+}
+
+/** @type {(spec: OpenapiSpec, bundle: Bundle, documentConsts: Record<string, string>) => string} */
+const generateOpenapi = (spec, bundle, documentConsts) => {
   const plan = planComponents(spec.components.schemas, bundle, documentConsts);
   const components = structuredClone(spec.components.schemas);
   for (const schema of Object.values(components)) applyPydanticDefaults(schema);
+  /** @type {Rename} */
   const refConst = (ref) => {
     const name = openapiRefName(ref);
     if (baseName(name) === TEMPLATED_TEXT) return SHARED_TEMPLATED_TEXT;
@@ -470,16 +604,20 @@ const generateOpenapi = (spec, bundle, documentConsts) => {
 
   // One model per local const: the aliases are emitted apart, a collapsed pair once.
   const aliases = new Map();
+  /** @type {Schemas} */
   const models = {};
-  for (const [name, entry] of Object.entries(plan)) {
+  for (const [name, schema] of Object.entries(components)) {
+    const entry = plan[name];
+    if (entry === undefined) continue;
     if (entry.served !== undefined) {
       aliases.set(entry.local, entry.served);
       continue;
     }
     if (entry.local in models) continue;
-    models[entry.local] = components[name];
+    models[entry.local] = schema;
   }
   // References point at component names; the topological walk needs local names.
+  /** @type {Rename} */
   const localRef = (ref) => {
     const name = openapiRefName(ref);
     return baseName(name) === TEMPLATED_TEXT ? TEMPLATED_TEXT : (plan[name]?.local ?? name);
@@ -507,16 +645,20 @@ const generateOpenapi = (spec, bundle, documentConsts) => {
   lines.push(...emitConsts(models, localRef, refConst, (local) => local));
   lines.push('/** The const of each operation\'s `{"data": …}` success body, by operationId. */');
   lines.push('export const responseSchemas = {');
-  for (const { operation } of operationsOf(spec)) {
+  for (const { operationId, operation } of operationsOf(spec)) {
     const ref = envelopeRef(operation);
-    if (ref !== undefined) lines.push(`  ${operation.operationId}: ${refConst(ref)},`);
+    if (ref !== undefined) lines.push(`  ${operationId}: ${refConst(ref)},`);
   }
   lines.push('} as const;');
   lines.push('');
   return lines.join('\n');
 };
 
-/** Every `/`-boundary proper prefix of every template, sorted, without duplicates. */
+/**
+ * Every `/`-boundary proper prefix of every template, sorted, without duplicates.
+ *
+ * @type {(templates: string[]) => string[]}
+ */
 const pathPrefixes = (templates) => {
   const prefixes = new Set();
   for (const template of templates) {
@@ -528,6 +670,7 @@ const pathPrefixes = (templates) => {
   return [...prefixes].sort();
 };
 
+/** @param {OpenapiSpec} spec */
 const generateRoutes = (spec) => {
   const operations = operationsOf(spec);
   const lines = [
@@ -542,7 +685,7 @@ const generateRoutes = (spec) => {
     'export const apiRoutes = {',
   ];
   const templates = new Set();
-  for (const { path, method, operation } of operations) {
+  for (const { path, method, operationId, operation } of operations) {
     const converters = new Map(
       (operation.parameters ?? [])
         .filter(
@@ -555,7 +698,7 @@ const generateRoutes = (spec) => {
     );
     templates.add(template);
     lines.push(
-      `  ${operation.operationId}: { method: ${JSON.stringify(method)}, path: ${JSON.stringify(template)} },`,
+      `  ${operationId}: { method: ${JSON.stringify(method)}, path: ${JSON.stringify(template)} },`,
     );
   }
   lines.push('} as const;');
@@ -601,10 +744,13 @@ const generateRoutes = (spec) => {
 
 export const OUTPUT_FILES = ['served-schemas.ts', 'openapi-schemas.ts', 'api-routes.ts'];
 
+/** @type {typeof import('./gen-schemas.mjs').generate} */
 export const generate = (rawBundle, rawSpec) => {
+  assertBundle(rawBundle);
   const bundle = structuredClone(rawBundle);
   const spec = structuredClone(rawSpec);
   const { source: served, documentConsts } = generateServed(bundle);
+  assertOpenapiSpec(spec);
   return {
     files: {
       'served-schemas.ts': served,
@@ -615,6 +761,7 @@ export const generate = (rawBundle, rawSpec) => {
   };
 };
 
+/** @type {(path: string) => unknown} */
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 const main = () => {

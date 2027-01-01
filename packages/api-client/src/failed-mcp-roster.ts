@@ -59,7 +59,7 @@ function failedMcpEntryOf(entry: unknown): FailedMcpEntry | null {
 export function failedMcpsFromReport(result: Omit<FleetResult, 'ok'>): FailedMcpEntry[] {
   const byTitle = new Map<string, FailedMcpEntry>();
   for (const worker of result.results) {
-    const payload: unknown = worker.payload;
+    const payload = worker.payload;
     if (!Array.isArray(payload)) continue;
     for (const entry of payload) {
       const row = failedMcpEntryOf(entry);

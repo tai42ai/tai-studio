@@ -33,6 +33,7 @@ import {
   Card,
   errorMessage,
   ErrorState,
+  heldDialog,
   Spinner,
   useApi,
   useOpenDialog,
@@ -137,7 +138,7 @@ function useMapperActions(
   };
 
   const anyPending = assignMutation.isPending || removeUrlMutation.isPending;
-  const mutationError = assignMutation.error ?? removeUrlMutation.error ?? null;
+  const mutationError = assignMutation.error ?? removeUrlMutation.error;
   const assign: AddRoute = (body, { onPatternRefused, ...ends }) => {
     assignMutation.mutate(body, {
       ...ends,
@@ -182,6 +183,7 @@ export function ScopesMapper({
 
   const [pendingScopes, setPendingScopes] = useState<string[]>([]);
   const dialogs = useOpenDialog<MapperDialog>();
+  const held = heldDialog(dialogs, lineEnds.failed);
   const openDialog = (next: MapperDialog): void => {
     lineEnds.opened();
     dialogs.open(next);
@@ -298,7 +300,9 @@ export function ScopesMapper({
         </DndContext>
       </div>
 
-      <MapperConfirmDialog dialogs={dialogs} lineEnds={lineEnds} />
+      {held === null ? null : (
+        <MapperConfirmDialog key={held.key} held={held} onNoted={lineEnds.noted} />
+      )}
     </Card>
   );
 }

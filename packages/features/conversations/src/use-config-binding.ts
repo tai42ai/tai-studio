@@ -7,14 +7,7 @@
  * pickers and inherits nothing: its jq fields are authored as free text.
  */
 import type { ConversationTargetKind, StateBinding } from '@tai42/api-client';
-import {
-  boundStateNames,
-  inheritedBindingReads,
-  stateBindingEditorData,
-  stateBindingReads,
-  stateBindingRefreshReads,
-  useApi,
-} from '@tai42/studio-sdk';
+import { useInheritedStateBindingData } from '@tai42/studio-sdk';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
 /** The catalog/schema queries for a config target's binding (`stateBinding`, the dialog's
@@ -24,35 +17,12 @@ export function useConfigBinding(
   targetName: string | undefined,
   stateBinding: StateBinding | null,
 ) {
-  const api = useApi();
-  const tool = targetKind === 'tool' ? (targetName ?? '').trim() : '';
-  const reads = stateBindingReads(api, tool);
-  const inherited = inheritedBindingReads(api, tool);
-  const states = useQuery(reads.states);
-  const stateTemplates = useQuery(reads.stateTemplates);
-  const storage = useQuery(reads.storage);
-  const templateNames = useQuery(reads.templateNames(storage.data));
-  const toolSchema = useQuery(reads.toolSchema);
-  const boundStates = boundStateNames(stateBinding);
-  const stateAttachments = useQueries({
-    queries: reads.stateAttachments(boundStates, states.data),
-  });
-  const presets = useQuery(inherited.presets);
-  const presetVersions = useQuery(inherited.presetVersions(presets.data));
-  const results = {
-    tool,
-    states,
-    stateTemplates,
-    boundStates,
-    stateAttachments,
-    storage,
-    templateNames,
-    toolSchema,
-    inherited: { presets, presetVersions },
-  };
-  return {
-    ...stateBindingEditorData(results),
-    /** The reads behind the sources, for the dialog's line of a failed re-read. */
-    reads: stateBindingRefreshReads(results),
-  };
+  const { editor, reads } = useInheritedStateBindingData(
+    { useQuery, useQueries },
+    {
+      tool: targetKind === 'tool' ? (targetName ?? '').trim() : '',
+      stateBinding,
+    },
+  );
+  return { ...editor, reads };
 }

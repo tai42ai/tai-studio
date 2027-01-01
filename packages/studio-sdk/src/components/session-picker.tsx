@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 
 import { errorMessage } from '../errors';
+import { useNow } from '../hooks/useNow';
 import { AppLink } from '../navigation/app-link';
 import { type CallerSessionsRead, sessionHasEnded, sessionOptionLabel } from '../session-target';
 import { useRegisterRefreshableRead } from './failed-refresh-notice';
@@ -40,6 +41,7 @@ export function SessionPicker({
   error,
 }: SessionPickerProps): ReactNode {
   useRegisterRefreshableRead(query);
+  const now = useNow();
   if (query.isLoadingError) {
     return (
       <Field label="Session" description={description} group>
@@ -47,7 +49,6 @@ export function SessionPicker({
       </Field>
     );
   }
-  const now = Date.now();
   const open = (query.data?.items ?? []).filter((session) => !sessionHasEnded(session, now));
   if (query.data !== undefined && open.length === 0) {
     return (

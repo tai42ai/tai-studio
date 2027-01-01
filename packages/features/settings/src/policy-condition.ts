@@ -5,7 +5,7 @@
  */
 import type { TemplatedText } from '@tai42/api-client';
 import { type JqInputShapeDescriptor, type ServerValidateHook } from '@tai42/jq-studio';
-import { errorMessage, type useApi } from '@tai42/studio-sdk';
+import { errorMessage, parseJsonObjectText, type useApi } from '@tai42/studio-sdk';
 
 import { isPlainObject } from './policy-data';
 
@@ -32,18 +32,7 @@ export const SAMPLE_CONTEXT_SKELETON = JSON.stringify(SAMPLE_CONTEXT_OBJECT, nul
  * is sent to the guard).
  */
 export function parseSampleContext(raw: string): Record<string, unknown> | undefined {
-  const trimmed = raw.trim();
-  if (trimmed === '') return undefined;
-  let value: unknown;
-  try {
-    value = JSON.parse(trimmed);
-  } catch (error) {
-    throw new Error(`Invalid JSON: ${errorMessage(error)}`);
-  }
-  if (!isPlainObject(value)) {
-    throw new Error('Invalid JSON: sample context must be a JSON object.');
-  }
-  return value;
+  return parseJsonObjectText(raw, 'sample context');
 }
 
 /**

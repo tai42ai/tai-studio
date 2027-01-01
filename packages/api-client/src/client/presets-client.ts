@@ -56,6 +56,7 @@ export interface CreatePresetBody {
  * an explicit non-empty string sets it (the API rejects an explicit empty one).
  * Categorization tags are not a version field — they live in the tool_meta overlay.
  */
+// jscpd:ignore-start — the release check reads a published interface's members where it is declared, an inherited one as removed
 export interface SavePresetVersionBody {
   readonly fixed_kwargs?: Record<string, unknown>;
   readonly description?: string;
@@ -66,6 +67,7 @@ export interface SavePresetVersionBody {
   readonly output_map?: TemplatedText | string | null;
   readonly state_binding?: StateBinding | null;
 }
+// jscpd:ignore-end
 
 export function presetsClient(t: Transport) {
   const { req } = t;

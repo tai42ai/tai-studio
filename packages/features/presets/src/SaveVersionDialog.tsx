@@ -26,7 +26,7 @@ import { PresetKwargsEditor } from './PresetKwargsEditor';
 import { usePresetEnvKeys } from './usePresetEnvKeys';
 import { useSaveVersionDraft } from './useSaveVersionDraft';
 import { useStateBindingSources } from './useStateBindingSources';
-import { ValidateVerdict } from './verdict';
+import { DryRunOutcome } from './verdict';
 
 export function SaveVersionDialog({
   detail,
@@ -130,13 +130,7 @@ export function SaveVersionDialog({
 
         {save.isError ? <ErrorState message={errorMessage(save.error)} /> : null}
 
-        {/* Dry-run verdict: a request failure is loud; otherwise the server's
-            valid/invalid verdict renders — the invalid message verbatim. */}
-        {validate.isError ? (
-          <ErrorState message={errorMessage(validate.error)} />
-        ) : validate.data !== undefined ? (
-          <ValidateVerdict valid={validate.data.valid} error={validate.data.error} />
-        ) : null}
+        <DryRunOutcome validate={validate} />
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--tai-space-2)' }}>
           <Button type="button" onClick={onClose}>

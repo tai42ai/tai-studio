@@ -17,10 +17,8 @@ export interface KeepRunningFieldProps {
 }
 
 /** A checkbox takes no Enter of its own, so the field's Enter submits the form. */
-function submitOnEnter(event: KeyboardEvent<HTMLDivElement>): void {
-  if (event.key !== 'Enter') return;
-  if (!(event.target instanceof HTMLElement) || event.target.role !== 'checkbox') return;
-  event.target.closest('form')?.requestSubmit();
+function submitOnEnter(event: KeyboardEvent<HTMLButtonElement>): void {
+  if (event.key === 'Enter') event.currentTarget.closest('form')?.requestSubmit();
 }
 
 export function KeepRunningField({
@@ -30,13 +28,13 @@ export function KeepRunningField({
 }: KeepRunningFieldProps): ReactNode {
   const helpId = useId();
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the box inside owns the focus; the wrapper only hears its Enter
-    <div className="tai-stack tai-stack-2" onKeyDown={submitOnEnter}>
+    <div className="tai-stack tai-stack-2">
       <Checkbox
         label="Keep running between turns"
         checked={value ?? 'indeterminate'}
         onCheckedChange={onChange}
         disabled={value === undefined}
+        onKeyDown={submitOnEnter}
         aria-describedby={helpId}
       />
       <p id={helpId} className="tai-field-hint" style={{ margin: 0 }}>

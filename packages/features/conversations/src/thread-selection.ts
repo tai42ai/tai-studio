@@ -10,6 +10,7 @@
  * back). "Select all" is therefore all the loaded rows, never an unbounded
  * server-side set.
  */
+import { toggledMember } from '@tai42/studio-sdk';
 import { useCallback, useMemo, useState } from 'react';
 
 export interface ThreadSelection {
@@ -39,12 +40,7 @@ export function useThreadSelection(loadedIds: readonly string[]): ThreadSelectio
   const isSelected = useCallback((threadId: string) => picked.has(threadId), [picked]);
 
   const toggle = useCallback((threadId: string) => {
-    setPicked((current) => {
-      const next = new Set(current);
-      if (next.has(threadId)) next.delete(threadId);
-      else next.add(threadId);
-      return next;
-    });
+    setPicked((current) => toggledMember(current, threadId, !current.has(threadId)));
   }, []);
 
   const toggleAll = useCallback(() => {

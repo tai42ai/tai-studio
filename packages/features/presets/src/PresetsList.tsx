@@ -19,16 +19,13 @@ import {
   ErrorState,
   FeatureDisabled,
   type FoldersChanged,
+  heldDialog,
   openTargetProps,
   OutsideAccessNote,
   type RouteSearch,
-  ScrollRegion,
-  Skeleton,
+  SkeletonRows,
   Spinner,
-  Table,
-  TBody,
-  TH,
-  THead,
+  TableFrame,
   toolMetaKey,
   TR,
   useApi,
@@ -53,6 +50,7 @@ import {
 } from './PresetEntry';
 import { PresetExplorer } from './PresetExplorer';
 import { StoredPresetFault } from './StoredPresetFault';
+import { useStoredFault } from './useStoredFault';
 
 /** The conflicted presets' table — outside the folder explorer, since a conflicted
  *  preset is never filed. */
@@ -67,48 +65,40 @@ function ConflictedTable({
 }): ReactNode {
   const navigate = useAppNavigate();
   return (
-    <ScrollRegion label="Conflicted presets">
-      <Table>
-        <THead>
-          <TR>
-            {CONFLICTED_PRESET_COLUMNS.map((column) => (
-              <TH key={column.key}>{column.header}</TH>
-            ))}
+    <TableFrame
+      label="Conflicted presets"
+      columns={CONFLICTED_PRESET_COLUMNS.map(({ header }) => header)}
+    >
+      {presets.map((preset) => {
+        // The whole row opens the preset — the same destination as the name link,
+        // which stays the accessible path; the helper yields to it.
+        const openProps = openTargetProps({
+          onOpen: () => {
+            navigate('presets', presetOpenSearch(preset.name, filter));
+          },
+        });
+        const isSelected = preset.name === selected;
+        return (
+          <TR
+            key={preset.name}
+            data-testid={`preset-row-${preset.name}`}
+            selected={isSelected}
+            {...openProps}
+            style={{
+              opacity: 0.7,
+              ...openProps.style,
+            }}
+          >
+            <PresetCells
+              preset={preset}
+              overlay={undefined}
+              selected={isSelected}
+              filter={filter}
+            />
           </TR>
-        </THead>
-        <TBody>
-          {presets.map((preset) => {
-            // The whole row opens the preset — the same destination as the name link,
-            // which stays the accessible path; the helper yields to it.
-            const openProps = openTargetProps({
-              onOpen: () => {
-                navigate('presets', presetOpenSearch(preset.name, filter));
-              },
-            });
-            const isSelected = preset.name === selected;
-            return (
-              <TR
-                key={preset.name}
-                data-testid={`preset-row-${preset.name}`}
-                selected={isSelected}
-                {...openProps}
-                style={{
-                  opacity: 0.7,
-                  ...openProps.style,
-                }}
-              >
-                <PresetCells
-                  preset={preset}
-                  overlay={undefined}
-                  selected={isSelected}
-                  filter={filter}
-                />
-              </TR>
-            );
-          })}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+        );
+      })}
+    </TableFrame>
   );
 }
 
@@ -138,13 +128,7 @@ function PresetsListBody({
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
   const selected = search.preset;
-  const api = useApi();
-  const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && faulted === null,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const faulted = useStoredFault(query);
   useRegisterRefreshableRead(metaQuery);
   const active = useMemo(
     () => (query.data ?? []).filter((preset) => !preset.conflicted),
@@ -163,11 +147,7 @@ function PresetsListBody({
       <FeatureDisabled feature="Preset versioning" message={versioningOffMessage} />
     </Card>
   ) : query.isPending ? (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-2)' }}>
-      <Skeleton height={32} />
-      <Skeleton height={32} />
-      <Skeleton height={32} />
-    </div>
+    <SkeletonRows height={32} />
   ) : query.isLoadingError || faulted !== null ? (
     faulted !== null ? (
       <StoredPresetFault
@@ -253,7 +233,7 @@ export function PresetsList({
     [queryClient],
   );
   const dialogs = useOpenDialog<{ readonly kind: 'create' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
 
   // Preset CREATE is refused (501 `versioning-not-configured`) on a deployment whose
   // versioning store is OFF. Detected proactively off the system kind-status table:
@@ -325,17 +305,15 @@ export function PresetsList({
         lineEnds={lineEnds}
       />
 
-      {dialog !== null ? (
+      {held !== null ? (
         <CreatePresetForm
-          key={dialogs.key}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          key={held.key}
+          onClose={held.onClose}
           onCreated={(name) => {
             // A person who left the dialog before the answer stays where they are.
-            if (dialogs.close(dialog)) navigate('presets', { preset: name });
+            if (held.onClose()) navigate('presets', { preset: name });
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
+          onFailed={held.onFailed}
         />
       ) : null}
     </div>

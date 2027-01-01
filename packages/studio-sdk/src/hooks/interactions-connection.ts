@@ -12,12 +12,12 @@ import {
   emptyOverlay,
   everyPageLoaded,
   type LiveOverlay,
-  merge,
   overlayApplyAdd,
   overlayApplyAnswered,
   overlayApplyRemoved,
   overlayDoubtPending,
-  type StreamInteraction,
+  type PublishedInteractions,
+  publishedOf,
   sweepAnswered,
 } from './interactions-stream';
 import { startResumableStream } from './resumable-stream';
@@ -46,7 +46,7 @@ export interface InteractionsStreamDeps {
   readonly totalRef: RefObject<number>;
   readonly onResyncRef: RefObject<() => void | Promise<void>>;
   readonly setConnectionState: Dispatch<SetStateAction<ConnectionState>>;
-  readonly setInteractions: Dispatch<SetStateAction<StreamInteraction[]>>;
+  readonly setPublished: Dispatch<SetStateAction<PublishedInteractions>>;
 }
 
 /** The driver's context: the deps plus the overlay this run folds into. */
@@ -57,7 +57,7 @@ interface StreamContext extends InteractionsStreamDeps {
 }
 
 function publish(ctx: StreamContext): void {
-  ctx.setInteractions(merge(ctx.seedRef.current, ctx.overlay));
+  ctx.setPublished(publishedOf(ctx.seedRef.current, ctx.overlay));
 }
 
 function surfaceMalformed(ctx: StreamContext, event: string): void {

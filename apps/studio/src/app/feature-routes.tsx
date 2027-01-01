@@ -94,9 +94,12 @@ function buildWorkbenchRoutes(authedLayout: AuthedLayoutRoute) {
     getParentRoute: () => authedLayout,
     path: '/sessions/$session',
     beforeLoad: ({ params }) => {
-      // TanStack's redirect() is a control-flow signal designed to be thrown.
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw redirect({ to: '/agents', search: sessionSearch(params.session), replace: true });
+      redirect({
+        to: '/agents',
+        search: sessionSearch(params.session),
+        replace: true,
+        throw: true,
+      });
     },
   });
 
@@ -227,12 +230,11 @@ function buildIntegrationRoutes(authedLayout: AuthedLayoutRoute) {
     path: '/connectors/$connectorId',
     validateSearch: parseConnectorsSearch,
     beforeLoad: ({ params, search }) => {
-      // TanStack's redirect() is a control-flow signal designed to be thrown.
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
-      throw redirect({
+      redirect({
         to: '/connectors',
         search: { ...search, connector: params.connectorId },
         replace: true,
+        throw: true,
       });
     },
   });

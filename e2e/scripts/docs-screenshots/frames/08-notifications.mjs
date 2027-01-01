@@ -7,8 +7,10 @@
  * - scoped-notifications — `/notifications` under the owned key: only the notification it
  *   recorded itself (it reads only its own records).
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { OWNED_KEY } from '../shared/capture-target.mjs';
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // The notifications inbox under the full key. Waits on the seeded notification.
@@ -38,4 +40,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

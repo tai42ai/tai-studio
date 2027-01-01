@@ -318,7 +318,7 @@ function classifyArray(
 
 /** The first example of a map's key schema, or `undefined` when it gives no string. */
 function keyExampleOf(resolved: JsonSchema): string | undefined {
-  const keys: unknown = resolved.propertyNames;
+  const keys = resolved.propertyNames;
   if (!isRecord(keys) || !Array.isArray(keys.examples)) return undefined;
   const example: unknown = keys.examples[0];
   return typeof example === 'string' ? example : undefined;

@@ -5,9 +5,12 @@
  *
  * - login — the credential screen, captured signed out.
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [
   { name: 'login', path: '/login', wait: 'text=Sign in to the Studio' },
 ];

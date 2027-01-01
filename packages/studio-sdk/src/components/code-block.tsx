@@ -16,7 +16,8 @@
 import type { CSSProperties } from 'react';
 
 import { COPIED_LABEL, copyFailureWords, useClipboardCopy } from '../hooks/useClipboardCopy';
-import { CheckIcon, CopyIcon, XCircleIcon } from './icons';
+import { CopyAnnouncement, CopyFailure } from './copy-outcome';
+import { CheckIcon, CopyIcon } from './icons';
 import { useOverflowRegion } from './scroll-region';
 
 export interface CodeBlockProps {
@@ -69,16 +70,9 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
         >
           {copied ? <CheckIcon /> : <CopyIcon />}
         </button>
-        <span aria-live="polite" className="tai-visually-hidden">
-          {announcement}
-        </span>
+        <CopyAnnouncement text={announcement} />
       </div>
-      {copyError !== undefined ? (
-        <span role="alert" className="tai-field-error">
-          <XCircleIcon />
-          {copyError}
-        </span>
-      ) : null}
+      <CopyFailure error={copyError} />
     </div>
   );
 }

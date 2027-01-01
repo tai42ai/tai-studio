@@ -18,20 +18,17 @@ import {
   Button,
   Card,
   EmptyState,
+  heldDialog,
   OutsideAccessNote,
   ownSessionRowsQuery,
   ownsRecord,
   RecordShareDialog,
-  ScrollRegion,
   SessionTargetsFailure,
   type ShareRefusal,
   shareRefusalLine,
   Skeleton,
-  Table,
-  TBody,
+  TableFrame,
   TH,
-  THead,
-  TR,
   useApi,
   useCanWrite,
   useCapabilities,
@@ -47,7 +44,7 @@ import { failedByKind, ReadFailure, useRegisterConversationRead } from './read-s
 import { RouteFormDialog } from './RouteFormDialog';
 import { RouteRow } from './RouteRow';
 import { conversationRoutesQuery } from './routes-query';
-import { failedOnPage, type WriteLine, type WriteLineEnds } from './write-line';
+import { failedOnPage, type WriteLineEnds } from './write-line';
 
 export { routeRowLabel } from './RouteRow';
 
@@ -101,41 +98,37 @@ function OpenRouteDialog({
   readonly dialogs: RouteDialogs;
   readonly line: WriteLineEnds;
 }): ReactNode {
-  const { dialog } = dialogs;
-  if (dialog === null) return null;
-  const close = (): void => {
-    dialogs.close(dialog);
-  };
-  const failedAfterClose = <F,>(lineOf: (failure: F) => Omit<WriteLine, 'seat'>) =>
-    dialogs.failureOfDialogAct(dialog, failedOnPage(line, lineOf));
+  const held = heldDialog(dialogs, line.failed);
+  if (held === null) return null;
+  const { dialog, key, onClose, onFailed } = held;
   switch (dialog.kind) {
     case 'create':
     case 'edit':
       return (
         <RouteFormDialog
-          key={dialogs.key}
+          key={key}
           {...(dialog.kind === 'edit' ? { initial: dialog.route } : {})}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'share':
       return (
         <RouteShareDialog
-          key={dialogs.key}
+          key={key}
           route={dialog.route}
-          onFailed={failedAfterClose((refusal: ShareRefusal) =>
+          onFailed={failedOnPage(onFailed, (refusal: ShareRefusal) =>
             shareRefusalLine(refusal, `route ${dialog.route.route_name}`),
           )}
-          onClose={close}
+          onClose={onClose}
         />
       );
     case 'delete':
       return (
         <DeleteRouteDialog
-          key={dialogs.key}
+          key={key}
           routeName={dialog.name}
-          onClose={close}
-          onFailed={failedAfterClose((error: unknown) => ({
+          onClose={onClose}
+          onFailed={failedOnPage(onFailed, (error: unknown) => ({
             scope: 'delete route',
             about: `delete route ${dialog.name}`,
             error,
@@ -197,40 +190,37 @@ export function RoutesTable({
     body = (
       <>
         <SessionTargetsFailure failure={sessionTargets.failure} />
-        <ScrollRegion label="Conversation routes">
-          <Table data-testid="conversation-routes-table">
-            <THead>
-              <TR>
-                <TH>Route</TH>
-                <TH>Door</TH>
-                <TH>Identity</TH>
-                <TH>Target</TH>
-                <TH>Runs as</TH>
-                <TH>Overlap</TH>
-                <TH>Visibility</TH>
-                <TH aria-label="Actions" />
-              </TR>
-            </THead>
-            <TBody>
-              {routes.data.items.map((route) => (
-                <RouteRow
-                  key={route.route_name}
-                  route={route}
-                  session={sessionTargets.targetOf(route)}
-                  onEdit={() => {
-                    open({ kind: 'edit', route });
-                  }}
-                  onShare={() => {
-                    open({ kind: 'share', route });
-                  }}
-                  onDelete={() => {
-                    open({ kind: 'delete', name: route.route_name });
-                  }}
-                />
-              ))}
-            </TBody>
-          </Table>
-        </ScrollRegion>
+        <TableFrame
+          label="Conversation routes"
+          data-testid="conversation-routes-table"
+          columns={[
+            'Route',
+            'Door',
+            'Identity',
+            'Target',
+            'Runs as',
+            'Overlap',
+            'Visibility',
+            <TH key="actions" aria-label="Actions" />,
+          ]}
+        >
+          {routes.data.items.map((route) => (
+            <RouteRow
+              key={route.route_name}
+              route={route}
+              session={sessionTargets.targetOf(route)}
+              onEdit={() => {
+                open({ kind: 'edit', route });
+              }}
+              onShare={() => {
+                open({ kind: 'share', route });
+              }}
+              onDelete={() => {
+                open({ kind: 'delete', name: route.route_name });
+              }}
+            />
+          ))}
+        </TableFrame>
       </>
     );
   }

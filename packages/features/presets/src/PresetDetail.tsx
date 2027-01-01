@@ -37,6 +37,7 @@ import { PresetDetailHeader } from './PresetDetailHeader';
 import { PresetRecordFields } from './PresetRecordFields';
 import { PresetVersions } from './PresetVersions';
 import { StoredPresetFault } from './StoredPresetFault';
+import { useStoredFault } from './useStoredFault';
 
 /** A preset's record moved off the name the page shows: to a new name, or gone. */
 interface PresetMove {
@@ -76,12 +77,7 @@ export function PresetDetail({
   // lands, since a merge-patch built on unread tags would clear them.
   const metaQuery = useQuery({ queryKey: toolMetaKey, queryFn: () => api.listToolMeta() });
   // A stored row the server cannot read fails every presets read until it is gone.
-  const faulted = query.isError ? api.storedPresetFaultFromError(query.error) : null;
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && faulted === null,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const faulted = useStoredFault(query);
   useRegisterRefreshableRead(metaQuery);
   const dialogs = useOpenDialog<PresetDialog>();
   const open = (kind: PresetDialog['kind']): void => {

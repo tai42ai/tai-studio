@@ -8,6 +8,7 @@ import {
   type JsonSchema,
   NoFiniteValueError,
   type SchemaFormErrors,
+  toggledMember,
   validateAgainstSchema,
 } from '@tai42/studio-sdk';
 import { useMemo, useState } from 'react';
@@ -119,11 +120,8 @@ export function useAttachForm(templates: readonly StateTemplateListItem[]): Atta
   };
 
   const setUseDefault = (name: string, useDefault: boolean): void => {
-    const next = new Set(own);
-    if (useDefault) {
-      next.delete(name);
-    } else {
-      next.add(name);
+    const next = toggledMember(own, name, !useDefault);
+    if (!useDefault) {
       const opened = paramsSchema(selected, next);
       const value = defaultValueForSchema(opened.properties?.[name] ?? {}, opened);
       setParams({ ...parameters, [name]: value });

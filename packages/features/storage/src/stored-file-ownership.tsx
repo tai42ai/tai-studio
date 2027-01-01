@@ -6,6 +6,7 @@
 import type { StoredFileRow } from '@tai42/api-client';
 import {
   Button,
+  heldDialog,
   ownsRecord,
   RecordShareDialog,
   shareRefusalLine,
@@ -95,7 +96,7 @@ export function StoredFileShareAction({
   readonly ends: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   return (
     <>
       <Button
@@ -107,14 +108,12 @@ export function StoredFileShareAction({
       >
         Share…
       </Button>
-      {dialog !== null ? (
+      {held !== null ? (
         <StoredFileShareDialog
-          key={dialogs.key}
+          key={held.key}
           row={row}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </>

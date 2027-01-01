@@ -33,6 +33,7 @@ import { schemas } from '@tai42/api-client';
 import {
   Badge,
   ExternalLinkButton,
+  mediaCaption,
   MediaDocument,
   MediaImage,
   MediaPlayer,
@@ -87,11 +88,7 @@ function MediaItemView({
   }
 
   const media: InteractionMediaItem = parsed.data;
-  // A blank (empty/whitespace) caption is treated as absent so the img alt and the
-  // link label fall back to their defaults rather than rendering an empty `alt=""` (a
-  // decorative-image signal, wrong for a content image) or a blank link label.
-  const caption =
-    typeof media.caption === 'string' && media.caption.trim() !== '' ? media.caption : undefined;
+  const caption = mediaCaption(media.caption);
 
   if (media.kind === 'image') {
     return <MediaImage url={media.url} caption={caption} allowDataImage />;

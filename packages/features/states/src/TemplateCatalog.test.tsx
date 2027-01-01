@@ -5,10 +5,13 @@
  */
 import { ApiError, apiRoutes, type StateTemplateListItem } from '@tai42/api-client';
 import { settleReads, unheldLineEnds } from '@tai42/test-support';
+import { useQuery } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { stateTemplatesKey } from './keys';
 import { TemplateCatalog } from './TemplateCatalog';
 import {
   clickWhenInteractable,
@@ -42,23 +45,29 @@ function template(over: Partial<StateTemplateListItem> = {}): StateTemplateListI
   };
 }
 
+/** The catalog over a read already answered with `templates`. */
+function AnsweredCatalog({
+  templates,
+}: {
+  readonly templates: StateTemplateListItem[];
+}): ReactNode {
+  const query = useQuery({
+    queryKey: stateTemplatesKey,
+    queryFn: () => Promise.resolve(templates),
+    initialData: templates,
+    staleTime: Infinity,
+  });
+  return <TemplateCatalog query={query} writeEnds={unheldLineEnds} />;
+}
+
 function renderCatalog(
-  templates: readonly StateTemplateListItem[],
+  templates: StateTemplateListItem[],
   {
     client = {},
     projection = fullProjection(),
   }: { client?: StubApiClient; projection?: ReturnType<typeof fullProjection> } = {},
 ): void {
-  renderWithFullAccess(
-    <TemplateCatalog
-      templates={templates}
-      loading={false}
-      error={null}
-      onRetry={vi.fn()}
-      writeEnds={unheldLineEnds}
-    />,
-    { client, projection },
-  );
+  renderWithFullAccess(<AnsweredCatalog templates={templates} />, { client, projection });
 }
 
 function rowOf(name: string): HTMLElement {

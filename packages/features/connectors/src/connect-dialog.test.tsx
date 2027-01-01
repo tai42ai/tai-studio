@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectDialog } from './connect-dialog';
 import { GENERIC_WORDS, signInWords } from './connection-words';
-import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth-callback';
 import {
   connection,
   connector,

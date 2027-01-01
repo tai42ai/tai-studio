@@ -29,8 +29,8 @@ import type { RefreshableRead } from './failed-refresh-notice';
 import { OwedCompletionLine } from './owed-completion-line';
 import type { DirectoryRead } from './person-picker';
 import { Button, EmptyState, ErrorState, Skeleton } from './primitives';
-import { ScrollRegion } from './scroll-region';
-import { Table, TBody, TD, TH, THead, TR } from './table';
+import { TD, TH, TR } from './table';
+import { TableFrame } from './table-frame';
 import { TeamThingActDialog } from './team-thing-act-dialog';
 import {
   rowActs,
@@ -76,46 +76,37 @@ function TeamThingRows({
   readonly onAct: (active: ActiveAct) => void;
 }): ReactNode {
   return (
-    <ScrollRegion label="Team things">
-      <Table data-testid="team-things-table">
-        <THead>
-          <TR>
-            <TH>Name</TH>
-            <TH>Kind</TH>
-            <TH>Owner</TH>
-            <TH>State</TH>
-            <TH>Actions</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {rows.map((row) => (
-            <TR key={`${row.kind}/${row.name}`} data-testid="team-thing-row">
-              <TH scope="row">{row.name}</TH>
-              <TD>{row.kind}</TD>
-              <TD className="tai-mono">{row.owner}</TD>
-              <TD>
-                <Badge variant={row.enabled ? 'success' : 'warning'}>
-                  {row.enabled ? 'Enabled' : 'Disabled'}
-                </Badge>
-              </TD>
-              <TD>
-                <ActionMenu
-                  label={`Actions for ${row.name}`}
-                  items={rowActs(row, ownsRow(row)).map((act) => ({
-                    id: act,
-                    label: ACT_LABEL[act],
-                    danger: act === 'disable',
-                    onSelect: () => {
-                      onAct({ act, row });
-                    },
-                  }))}
-                />
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </Table>
-    </ScrollRegion>
+    <TableFrame
+      label="Team things"
+      data-testid="team-things-table"
+      columns={['Name', 'Kind', 'Owner', 'State', 'Actions']}
+    >
+      {rows.map((row) => (
+        <TR key={`${row.kind}/${row.name}`} data-testid="team-thing-row">
+          <TH scope="row">{row.name}</TH>
+          <TD>{row.kind}</TD>
+          <TD className="tai-mono">{row.owner}</TD>
+          <TD>
+            <Badge variant={row.enabled ? 'success' : 'warning'}>
+              {row.enabled ? 'Enabled' : 'Disabled'}
+            </Badge>
+          </TD>
+          <TD>
+            <ActionMenu
+              label={`Actions for ${row.name}`}
+              items={rowActs(row, ownsRow(row)).map((act) => ({
+                id: act,
+                label: ACT_LABEL[act],
+                danger: act === 'disable',
+                onSelect: () => {
+                  onAct({ act, row });
+                },
+              }))}
+            />
+          </TD>
+        </TR>
+      ))}
+    </TableFrame>
   );
 }
 

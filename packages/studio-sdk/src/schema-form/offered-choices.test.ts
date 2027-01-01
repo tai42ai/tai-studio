@@ -53,10 +53,13 @@ describe('schemaWithSendOptions', () => {
   });
 
   it('skips a listed field the schema does not declare, a built-in member name included', () => {
-    const result = schemaWithSendOptions(schema, {
-      constructor: [{ value: 'x' }],
-      other: [{ value: 'y' }],
-    });
+    const result = schemaWithSendOptions(
+      schema,
+      Object.fromEntries([
+        ['constructor', [{ value: 'x' }]],
+        ['other', [{ value: 'y' }]],
+      ]),
+    );
 
     expect(Object.keys(result.properties ?? {})).toEqual(['colour', 'tags', 'size', 'note']);
   });

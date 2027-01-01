@@ -9,6 +9,7 @@
  * - media-formats-lines — the dialog that sets which files a route converts, on its three
  *   lines. Nothing is saved.
  */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
 import { VIEWPORT, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { pickRouteOption } from '../shared/form-acts.mjs';
 
@@ -18,18 +19,19 @@ const ROUTE = 'docs-demo-chat';
 /** Its row in the places' table: the page's last read, so the two lists stand by then too. */
 const ROUTE_EDIT = `button[aria-label="Edit ${ROUTE}"]`;
 
-const visible = { state: 'visible', timeout: WAIT_TIMEOUT };
+const visible = /** @type {const} */ ({ state: 'visible', timeout: WAIT_TIMEOUT });
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     name: 'media-formats',
     path: '/media-formats',
     wait: ROUTE_EDIT,
     action: async (page) => {
-      for (const [list, tool] of [
+      for (const [list, tool] of /** @type {const} */ ([
         ['conversions-everyone', 'document_link_to_text'],
         ['conversions-own', 'acme_transcriber'],
-      ]) {
+      ])) {
         await page
           .getByTestId(list)
           .getByRole('cell', { name: tool, exact: true })
@@ -96,4 +98,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

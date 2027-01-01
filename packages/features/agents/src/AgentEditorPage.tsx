@@ -25,6 +25,7 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  heldDialog,
   ownsRecord,
   PageHeader,
   Skeleton,
@@ -258,13 +259,13 @@ export function AgentEditorPage({
   const template = useAgentTemplate(name);
   const offers = useOwnerOffers(template.data?.owner);
   const dialogs = useOpenDialog<{ readonly name: string }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, lineEnds.failed);
   const [deleted, setDeleted] = useState(false);
 
   const leaveDeleted = useLeaveWhereStillOn(name, () => {
     // Close the dialog and the form, its dirty registration with it, before the move.
     flushSync(() => {
-      if (dialog !== null) dialogs.close(dialog);
+      if (held !== null) held.onClose();
       setDeleted(true);
     });
     navigate('agents', {}, { replace: true });
@@ -301,15 +302,13 @@ export function AgentEditorPage({
           )}
         </FailedRefreshBoundary>
       </Stack>
-      {dialog !== null ? (
+      {held !== null ? (
         <DeleteAgentDialog
-          key={dialogs.key}
-          name={dialog.name}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
-          onFailed={dialogs.failureOfDialogAct(dialog, lineEnds.failed)}
-          onDeleted={() => leaveDeleted(dialog.name)}
+          key={held.key}
+          name={held.dialog.name}
+          onClose={held.onClose}
+          onFailed={held.onFailed}
+          onDeleted={() => leaveDeleted(held.dialog.name)}
         />
       ) : null}
     </DirtyGuardBoundary>

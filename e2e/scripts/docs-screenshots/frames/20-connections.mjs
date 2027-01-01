@@ -17,10 +17,23 @@
  * - code-tool-connect — its last step, over the code tool a forced create made.
  * - code-tool — the page of that code tool, connected and shared with everyone.
  */
-import { WAIT_TIMEOUT, fitPage } from '../shared/capture-target.mjs';
+/** @import { Page, Route } from '@playwright/test' */
+/** @import { Frame } from '../../docs-screenshots.mjs' */
+import { fitPage, WAIT_TIMEOUT } from '../shared/capture-target.mjs';
 import { fitInDialogBody, pickRouteOption } from '../shared/form-acts.mjs';
 import { stubSessionFields } from '../shared/framed-session.mjs';
 import { answerGet, holdPostForPageLife, liveData, stubGet } from '../shared/route-stubs.mjs';
+
+/**
+ * Where a connector of the scene comes from.
+ *
+ * @typedef {{ kind: 'marketplace', item: string, plugin: string }} MarketplaceSource
+ * @typedef {{ kind: 'custom', type: string, owner: string, owner_display_name: string } &
+ *   Record<string, unknown>} CustomSource
+ */
+
+/** @typedef {ReturnType<typeof sceneConnector>} SceneConnector */
+/** @typedef {ReturnType<typeof sceneConnection>} SceneConnection */
 
 /** A way of a scene connector that signs in at the service. */
 const SIGN_IN_WAY = {
@@ -44,8 +57,15 @@ const TOKEN_WAY = {
   automatic_client: null,
 };
 
-/** A connector of the scene, with one server of its own name: an installed plugin's unless
- * `overrides` says otherwise. */
+/**
+ * A connector of the scene, with one server of its own name: an installed plugin's unless
+ * `overrides` says otherwise.
+ *
+ * @template {MarketplaceSource | CustomSource} Source
+ * @param {string} id
+ * @param {string} displayName
+ * @param {{ description: string, source: Source } & Record<string, unknown>} overrides
+ */
 function sceneConnector(id, displayName, overrides) {
   return {
     id,
@@ -114,9 +134,14 @@ const WORD_COUNT = `def word_count(text: str) -> dict[str, int]:
     return {"words": len(text.split())}
 `;
 
-/** The types a custom connector is of as the live skeleton declares them, each offered: the demo's
- * sandbox may offer no command server. */
+/**
+ * The types a custom connector is of as the live skeleton declares them, each offered: the demo's
+ * sandbox may offer no command server.
+ *
+ * @param {Route} route
+ */
 async function offeredTypes(route) {
+  /** @type {{ types: object[] }} */
   const { types } = await liveData(route, '/api/connectors');
   return types.map((type) => ({ ...type, unavailable_reason: null }));
 }
@@ -143,7 +168,13 @@ const CONNECTIONS_SCENE_LISTING = {
   connectors: [{ item: 'acme-notes', connector: 'acme_notes' }],
 };
 
-/** A connection record of the scene. */
+/**
+ * A connection record of the scene.
+ *
+ * @param {string} id
+ * @param {{ owner?: string, visibility?: string, state?: string } &
+ *   Record<string, unknown>} overrides
+ */
 function sceneConnection(id, overrides) {
   return {
     connection_id: id,
@@ -195,8 +226,15 @@ const CONNECTIONS_SCENE_CONNECTIONS = [
   }),
 ];
 
-/** Stub the scene's connectors, its uninstalled listing and its connections, read by the person
- * `userId`, signed in: a key shares nothing with everyone. `added` stand beside the scene's own. */
+/**
+ * Stub the scene's connectors, its uninstalled listing and its connections, read by the person
+ * `userId`, signed in: a key shares nothing with everyone. `added` stand beside the scene's own.
+ *
+ * @param {Page} page
+ * @param {string} userId
+ * @param {string} displayName
+ * @param {{ connectors: SceneConnector[], connections: SceneConnection[] }} [added]
+ */
 async function stubConnectionsScene(
   page,
   userId,
@@ -237,11 +275,22 @@ async function stubConnectionsScene(
   });
 }
 
-/** The connectors' table. */
+/**
+ * The connectors' table.
+ *
+ * @param {Page} page
+ */
 const connectorsTable = (page) => page.getByRole('table', { name: 'Connectors' });
 
-/** Pick `item` from `connector`'s row's actions, then wait for the row's button to read `word`
- * while its write is held in flight. */
+/**
+ * Pick `item` from `connector`'s row's actions, then wait for the row's button to read `word`
+ * while its write is held in flight.
+ *
+ * @param {Page} page
+ * @param {string} connector
+ * @param {string} item
+ * @param {string} word
+ */
 async function makeHeldRowWrite(page, connector, item, word) {
   const table = connectorsTable(page);
   await table.getByRole('button', { name: `Actions for ${connector}` }).click();
@@ -343,11 +392,21 @@ const CODE_TOOL_DETAIL = {
   credential: { kind: 'none', client: null },
 };
 
-/** The detail of the code tool: its type's lines, as the live skeleton declares them, name Alice. */
+/**
+ * The detail of the code tool: its type's lines, as the live skeleton declares them, name Alice.
+ *
+ * @param {Route} route
+ */
 async function codeToolDetail(route) {
+  /** @type {{ types: { id: string, lines: { about: string, connect: string } }[] }} */
   const { types } = await liveData(route, '/api/connectors');
-  const { lines } = types.find(({ id }) => id === CODE_TOOL.source.type);
-  const named = (line) => line.replaceAll(OWNER_PLACE, CODE_TOOL.source.owner_display_name);
+  const type = types.find(({ id }) => id === CODE_TOOL.source.type);
+  if (type === undefined) {
+    throw new Error(`GET /api/connectors declares no type ${CODE_TOOL.source.type}`);
+  }
+  const { lines } = type;
+  const named = (/** @type {string} */ line) =>
+    line.replaceAll(OWNER_PLACE, CODE_TOOL.source.owner_display_name);
   return {
     ...CODE_TOOL_DETAIL,
     lines: { about: named(lines.about), connect: named(lines.connect) },
@@ -375,8 +434,12 @@ const ALICES_OWN = {
   transferred_by: null,
 };
 
-/** Stub the scene for Alice, with the variables, the sandbox profile and the key her code tool
- * picks from. */
+/**
+ * Stub the scene for Alice, with the variables, the sandbox profile and the key her code tool
+ * picks from.
+ *
+ * @param {Page} page
+ */
 async function stubCodeToolDialog(page) {
   await stubConnectionsScene(page, 'alice', 'Alice');
   await stubGet(page, '/api/variables', {
@@ -417,7 +480,12 @@ async function stubCodeToolDialog(page) {
   ]);
 }
 
-/** Answer the create of a connector with `answer`; other methods fall through to the scene. */
+/**
+ * Answer the create of a connector with `answer`; other methods fall through to the scene.
+ *
+ * @param {Page} page
+ * @param {Parameters<Route['fulfill']>[0]} answer
+ */
 async function answerCreate(page, answer) {
   await page.route(
     (url) => url.pathname === '/api/connectors',
@@ -431,9 +499,18 @@ async function answerCreate(page, answer) {
   );
 }
 
+/**
+ * The dialog that adds a custom connector.
+ *
+ * @param {Page} page
+ */
 const addConnectorDialog = (page) => page.getByRole('dialog', { name: 'Add custom connector' });
 
-/** Open the dialog that adds a custom connector and pick the code tool's type. */
+/**
+ * Open the dialog that adds a custom connector and pick the code tool's type.
+ *
+ * @param {Page} page
+ */
 async function pickCodeToolType(page) {
   await page.getByRole('button', { name: 'Add custom connector' }).click();
   const dialog = addConnectorDialog(page);
@@ -442,11 +519,16 @@ async function pickCodeToolType(page) {
   return dialog;
 }
 
-/** Go on to the dialog's second step and fill it with the scene's code tool, its module `code`. */
+/**
+ * Go on to the dialog's second step and fill it with the scene's code tool, its module `code`.
+ *
+ * @param {Page} page
+ * @param {string} code
+ */
 async function fillCodeTool(page, code) {
   const dialog = await pickCodeToolType(page);
   await dialog.getByRole('button', { name: 'Next' }).click();
-  const field = (name) => dialog.getByRole('textbox', { name, exact: true });
+  const field = (/** @type {string} */ name) => dialog.getByRole('textbox', { name, exact: true });
   await field('Code').fill(code);
   await field('Packages (optional)').fill('httpx==0.28.1');
   await dialog.getByRole('checkbox', { name: 'Acme files' }).click();
@@ -460,7 +542,12 @@ async function fillCodeTool(page, code) {
   return dialog;
 }
 
-/** Fill the dialog with a code tool of the module `code`, share it with everyone and create it. */
+/**
+ * Fill the dialog with a code tool of the module `code`, share it with everyone and create it.
+ *
+ * @param {Page} page
+ * @param {string} code
+ */
 async function createCodeTool(page, code) {
   const dialog = await fillCodeTool(page, code);
   await dialog.getByRole('button', { name: 'Next' }).click();
@@ -470,6 +557,7 @@ async function createCodeTool(page, code) {
   return dialog;
 }
 
+/** @type {Frame[]} */
 export const AUTHED_FRAMES = [
   {
     // Alice's screen: Acme files is connected, her Acme calendar connection gave way to Bob's
@@ -622,4 +710,5 @@ export const AUTHED_FRAMES = [
   },
 ];
 
+/** @type {Frame[]} */
 export const PUBLIC_FRAMES = [];

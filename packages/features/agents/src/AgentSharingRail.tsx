@@ -8,6 +8,7 @@ import type { AgentTemplate } from '@tai42/api-client';
 import {
   Button,
   Card,
+  heldDialog,
   RecordShareDialog,
   shareRefusalLine,
   useApi,
@@ -68,7 +69,7 @@ export function AgentSharingRail({
   readonly ends: WriteLineEnds;
 }): ReactNode {
   const dialogs = useOpenDialog<{ readonly kind: 'share' }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   return (
     <Card>
       <div className="tai-stack">
@@ -91,14 +92,12 @@ export function AgentSharingRail({
           ) : null}
         </div>
       </div>
-      {dialog !== null && canShare ? (
+      {held !== null && canShare ? (
         <AgentShareDialog
-          key={dialogs.key}
+          key={held.key}
           template={template}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </Card>

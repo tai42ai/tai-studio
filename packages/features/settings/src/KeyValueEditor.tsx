@@ -3,7 +3,7 @@
  * `keyValueRowsToObject`; a row left out of it says why. An optional one-line `description`
  * sits under the label and describes every row input and the add button.
  */
-import { Button, type KeyValueRow, keyValueRowOmission, TextInput } from '@tai42/studio-sdk';
+import { Button, type KeyValueRow, KeyValueRowList, keyValueRowOmission } from '@tai42/studio-sdk';
 import { type CSSProperties, type ReactNode, useId } from 'react';
 
 const fieldLabelStyle: CSSProperties = {
@@ -16,12 +16,6 @@ const fieldLabelStyle: CSSProperties = {
 
 const hintStyle: CSSProperties = {
   margin: '0 0 var(--tai-space-1)',
-};
-
-const rowStyle: CSSProperties = {
-  display: 'flex',
-  gap: 'var(--tai-space-2)',
-  alignItems: 'center',
 };
 
 // The inputs give way, so the button's word stays on one line.
@@ -50,62 +44,28 @@ export function KeyValueEditor({
           {description}
         </p>
       )}
-      {rows.map((row, index) => {
-        const omission = keyValueRowOmission(rows, index, 'Value');
-        const omissionId = `${descriptionId}-${String(index)}`;
-        const keyDescribedBy = [describedBy, omission === undefined ? undefined : omissionId]
-          .filter((id) => id !== undefined)
-          .join(' ');
-        return (
-          <div key={index} style={{ marginBottom: 'var(--tai-space-2)' }}>
-            <div style={rowStyle}>
-              <TextInput
-                aria-label={`${label} key ${String(index + 1)}`}
-                aria-describedby={keyDescribedBy === '' ? undefined : keyDescribedBy}
-                aria-invalid={omission !== undefined || undefined}
-                placeholder="key"
-                value={row.key}
-                autoComplete="off"
-                disabled={disabled}
-                onChange={(event) => {
-                  const next = [...rows];
-                  next[index] = { ...row, key: event.target.value };
-                  onChange(next);
-                }}
-              />
-              <TextInput
-                aria-label={`${label} value ${String(index + 1)}`}
-                aria-describedby={describedBy}
-                placeholder="value"
-                value={row.value}
-                autoComplete="off"
-                disabled={disabled}
-                onChange={(event) => {
-                  const next = [...rows];
-                  next[index] = { ...row, value: event.target.value };
-                  onChange(next);
-                }}
-              />
-              <Button
-                type="button"
-                style={removeStyle}
-                aria-label={`Remove ${label} row ${String(index + 1)}`}
-                disabled={disabled}
-                onClick={() => {
-                  onChange(rows.filter((_, i) => i !== index));
-                }}
-              >
-                Remove
-              </Button>
-            </div>
-            {omission !== undefined ? (
-              <p id={omissionId} role="alert" className="tai-field-error" style={{ margin: 0 }}>
-                {omission}
-              </p>
-            ) : null}
-          </div>
-        );
-      })}
+      <KeyValueRowList
+        rows={rows}
+        groupLabel={label}
+        keyPlaceholder="key"
+        describedBy={describedBy}
+        omissionAt={(index) => keyValueRowOmission(rows, index, 'Value')}
+        idPrefix={descriptionId}
+        rowStyle={{ marginBottom: 'var(--tai-space-2)' }}
+        disabled={disabled}
+        onChange={onChange}
+        removeButton={(index, remove) => (
+          <Button
+            type="button"
+            style={removeStyle}
+            aria-label={`Remove ${label} row ${String(index + 1)}`}
+            disabled={disabled}
+            onClick={remove}
+          >
+            Remove
+          </Button>
+        )}
+      />
       <Button
         type="button"
         disabled={disabled}

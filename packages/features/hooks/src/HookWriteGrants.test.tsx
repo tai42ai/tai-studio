@@ -26,6 +26,7 @@ function renderPage(
         items,
         total: items.length,
         topic_verifiers: { 'events.created': { verifier: 'shared_secret', config: {} } },
+        trigger_auth: {},
       }),
       listHookVerifiers,
       listTokensPayload,

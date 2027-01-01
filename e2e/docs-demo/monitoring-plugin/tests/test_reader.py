@@ -11,9 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from operator import itemgetter
 
 import pytest
+from docs_demo_monitoring.reader import DemoReader, _sorted_missing_last
+from docs_demo_monitoring.seed import seed_store
+from docs_demo_monitoring.store import TraceStore
 from tai42_contract.monitoring import (
     Dimension,
     Measure,
@@ -22,10 +27,6 @@ from tai42_contract.monitoring import (
     SpanKind,
     TraceNotFoundError,
 )
-
-from docs_demo_monitoring.reader import DemoReader, _sorted_missing_last
-from docs_demo_monitoring.seed import seed_store
-from docs_demo_monitoring.store import TraceStore
 
 NOW = datetime(2026, 7, 13, 12, 0, 0, tzinfo=UTC)
 FROM = NOW - timedelta(days=30)
@@ -39,6 +40,13 @@ def _reader() -> DemoReader:
     return DemoReader(store)
 
 
+def _measured(measures: Mapping[Measure, float | None], measure: Measure) -> float:
+    """The value of a measure the query served."""
+    value = measures[measure]
+    assert value is not None
+    return value
+
+
 def test_capability_declares_served_measures_and_dimensions() -> None:
     cap = _reader().metrics_capability()
     assert cap.measures == {Measure.COUNT, Measure.COST, Measure.TOKENS, Measure.LATENCY}
@@ -47,9 +55,7 @@ def test_capability_declares_served_measures_and_dimensions() -> None:
 
 def test_summary_row_shape_and_values() -> None:
     reader = _reader()
-    res = asyncio.run(
-        reader.query_metrics(MetricsQuery(measures=MEASURES, from_timestamp=FROM, to_timestamp=TO))
-    )
+    res = asyncio.run(reader.query_metrics(MetricsQuery(measures=MEASURES, from_timestamp=FROM, to_timestamp=TO)))
     assert len(res.rows) == 1
     row = res.rows[0]
     assert row.dimensions == {}
@@ -57,26 +63,25 @@ def test_summary_row_shape_and_values() -> None:
     m = row.measures
     assert set(m) == {Measure.COUNT, Measure.COST, Measure.TOKENS, Measure.LATENCY}
     assert m[Measure.COUNT] == 24
-    assert 0.70 < m[Measure.COST] < 0.85
-    assert m[Measure.TOKENS] > 100_000
-    assert m[Measure.LATENCY] > 2000  # ms — mean per-trace wall-clock span
+    assert 0.70 < _measured(m, Measure.COST) < 0.85
+    assert _measured(m, Measure.TOKENS) > 100_000
+    assert _measured(m, Measure.LATENCY) > 2000  # ms — mean per-trace wall-clock span
 
 
 def test_day_series_buckets() -> None:
     reader = _reader()
     res = asyncio.run(
-        reader.query_metrics(
-            MetricsQuery(measures=MEASURES, from_timestamp=FROM, to_timestamp=TO, granularity="day")
-        )
+        reader.query_metrics(MetricsQuery(measures=MEASURES, from_timestamp=FROM, to_timestamp=TO, granularity="day"))
     )
     # 13 distinct days_ago values in the seed → 13 buckets.
     assert len(res.rows) == 13
+    buckets: list[str] = []
     for row in res.rows:
         # The bucket label the observability support layer reads straight off the row.
         assert isinstance(row.bucket, str)
         assert re.match(r"\d{4}-\d{2}-\d{2}", row.bucket)
+        buckets.append(row.bucket)
     # Sorted ascending by bucket date.
-    buckets = [r.bucket for r in res.rows]
     assert buckets == sorted(buckets)
 
 
@@ -98,8 +103,9 @@ def test_by_model_breakdown() -> None:
     assert by_model["gpt-4o-mini"][Measure.COUNT] == 7
     assert by_model["llama-3.3-70b"][Measure.COUNT] == 5
     # claude dominates cost, so it ranks first in the "Cost by model" bars.
-    assert by_model["claude-sonnet-4-5"][Measure.COST] > by_model["gpt-4o-mini"][Measure.COST]
-    assert by_model["claude-sonnet-4-5"][Measure.COST] > by_model["llama-3.3-70b"][Measure.COST]
+    cost = {model: _measured(measures, Measure.COST) for model, measures in by_model.items()}
+    assert cost["claude-sonnet-4-5"] > cost["gpt-4o-mini"]
+    assert cost["claude-sonnet-4-5"] > cost["llama-3.3-70b"]
 
 
 def test_unsupported_granularity_raises() -> None:
@@ -151,8 +157,8 @@ def test_sorted_missing_last_places_none_last_in_both_directions() -> None:
     # An item with a None sort value (e.g. an open span's end) sorts LAST
     # regardless of direction, per the monitoring OrderBy contract.
     items = [{"v": 3, "id": "a"}, {"v": None, "id": "b"}, {"v": 1, "id": "c"}]
-    val = lambda x: x["v"]
-    idf = lambda x: x["id"]
+    val = itemgetter("v")
+    idf = itemgetter("id")
     desc = _sorted_missing_last(items, val, idf, reverse=True)
     assert [x["id"] for x in desc] == ["a", "c", "b"]  # 3, 1, then None last
     asc = _sorted_missing_last(items, val, idf, reverse=False)
@@ -163,11 +169,10 @@ def test_get_observation_found_and_absent() -> None:
     from datetime import UTC, datetime
 
     import pytest
-    from tai42_contract.monitoring import ObservationNotFoundError, TraceNotFoundError
-
     from docs_demo_monitoring.reader import DemoReader
     from docs_demo_monitoring.seed import seed_store
     from docs_demo_monitoring.store import TraceStore
+    from tai42_contract.monitoring import ObservationNotFoundError, TraceNotFoundError
 
     store = TraceStore()
     seed_store(store, datetime(2026, 7, 14, tzinfo=UTC))
@@ -184,12 +189,11 @@ def test_the_seeded_references_resolve_and_one_is_unavailable() -> None:
     from datetime import UTC, datetime
 
     import pytest
-    from tai42_contract.monitoring import PayloadRefUnresolvedError
-    from tai42_kit.monitoring import resolve_refs
-
     from docs_demo_monitoring.reader import DemoReader
     from docs_demo_monitoring.seed import NEWEST_ANSWER, seed_store
     from docs_demo_monitoring.store import TraceStore
+    from tai42_contract.monitoring import PayloadRefUnresolvedError
+    from tai42_kit.monitoring import resolve_refs
 
     store = TraceStore()
     seed_store(store, datetime(2026, 7, 14, tzinfo=UTC))
@@ -215,9 +219,12 @@ def test_the_newest_model_step_records_its_message_member_wise_by_reference() ->
     model_step, generation = by_name["model"], by_name["chat"]
     assert model_step.kind is SpanKind.CHAIN
     assert generation.parent_id == model_step.id
+    assert generation.metadata is not None
     message = generation.metadata[GENERATION_MESSAGE_METADATA_KEY]
     [step] = model_step.output
-    assert step["graph"] is None and step["resume"] is None and step["goto"] == []
+    assert step["graph"] is None
+    assert step["resume"] is None
+    assert step["goto"] == []
     [recorded] = step["update"]["messages"]
     for key, member in message.items():
         if isinstance(member, (dict, list)):

@@ -14,7 +14,7 @@ import { asRecord } from './mcp-config-parse';
  * segments key by name.
  */
 export function leafAt(root: unknown, path: readonly string[]): unknown {
-  let node: unknown = root;
+  let node = root;
   for (const segment of path) {
     if (Array.isArray(node)) {
       const index = Number(segment);

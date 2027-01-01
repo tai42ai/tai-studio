@@ -22,12 +22,16 @@ the `commitlint` check.
 ```sh
 pnpm install --frozen-lockfile
 pnpm -r build
-pnpm -r typecheck
-pnpm -r lint
-pnpm -r format:check
+pnpm typecheck
+pnpm lint
 pnpm format:check
+pnpm knip
+pnpm knip:production
 pnpm test --coverage
 ```
+
+CI also runs the shared lint's `python` run (Ruff, Pyright and vulture over the Python) and its `repo` run
+(circular Python imports and repeated code).
 
 ## Comments and docs
 

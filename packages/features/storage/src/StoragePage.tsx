@@ -23,6 +23,7 @@ import {
   errorMessage,
   ErrorState,
   FailedRefreshBoundary,
+  heldDialog,
   OutsideAccessNote,
   PageHeader,
   type PageProps,
@@ -165,7 +166,7 @@ function StorageHeader({
   const api = useApi();
   const queryClient = useQueryClient();
   const uploading = useOpenDialog<{ readonly kind: 'upload' }>();
-  const { dialog: uploadDialog } = uploading;
+  const held = heldDialog(uploading, lineEnds.failed);
   const clearCache = useMutation({
     mutationFn: () => api.clearTemplatesCache(),
     onSuccess: () => {
@@ -212,15 +213,13 @@ function StorageHeader({
     <>
       <StorageTitle actions={actions} />
       {clearCache.isError ? <ErrorState message={errorMessage(clearCache.error)} /> : null}
-      {uploadDialog !== null && upload !== null ? (
+      {held !== null && upload !== null ? (
         <UploadDialog
-          key={uploading.key}
+          key={held.key}
           door={upload}
           storedNames={storedNames}
-          onFailed={uploading.failureOfDialogAct(uploadDialog, lineEnds.failed)}
-          onClose={() => {
-            uploading.close(uploadDialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </>

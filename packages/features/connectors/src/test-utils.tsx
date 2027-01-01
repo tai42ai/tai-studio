@@ -40,7 +40,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react';
 import { expect, vi } from 'vitest';
 
-import { OAUTH_MESSAGE_TYPE } from './oauth';
+import { OAUTH_MESSAGE_TYPE } from './oauth-callback';
 import type { CustomConnector } from './services';
 
 export interface RenderOptions {

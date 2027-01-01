@@ -17,7 +17,12 @@ import { Field } from '../components/field';
 import { PlusIcon } from '../components/icons';
 import { Textarea } from '../components/inputs';
 import { Button } from '../components/primitives';
-import { ExpressionFieldContext, type ExpressionInputShape } from '../schema-form/context';
+import {
+  type ExpressionFieldComponent,
+  ExpressionFieldContext,
+  type ExpressionFieldProps,
+  type ExpressionInputShape,
+} from '../schema-form/context';
 import { generateTemplateCall } from './adapter';
 
 /** One template jq offered as an insertable autocomplete entry. */
@@ -62,6 +67,14 @@ export function appendTjq(current: string, callName: string): string {
   return trimmed === '' ? call : `${trimmed} ${call}`;
 }
 
+/** The expression door the host injects. */
+function InjectedDoor({
+  component: Door,
+  ...props
+}: ExpressionFieldProps & { readonly component: ExpressionFieldComponent }): ReactNode {
+  return <Door {...props} />;
+}
+
 export function BindingJqField({
   label,
   value,
@@ -74,7 +87,7 @@ export function BindingJqField({
   hideLabel = false,
   disabled = false,
 }: BindingJqFieldProps): ReactNode {
-  const Door = useContext(ExpressionFieldContext);
+  const door = useContext(ExpressionFieldContext);
   // A stable hook for e2e: the injected jq editor owns its own DOM, so the wrapper
   // carries the field's identity (`binding-jq-<label>`) for the driver to locate.
   const testId = `binding-jq-${label.trim().replace(/\s+/g, '-').toLowerCase()}`;
@@ -90,8 +103,9 @@ export function BindingJqField({
       className={hideLabel ? 'tai-templated-inline--grouped' : undefined}
       style={{ display: 'flex', flexDirection: 'column', gap: 'var(--tai-space-1)' }}
     >
-      {Door !== undefined ? (
-        <Door
+      {door !== undefined ? (
+        <InjectedDoor
+          component={door}
           label={label}
           value={value}
           onChange={onChange}

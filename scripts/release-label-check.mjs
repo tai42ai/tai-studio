@@ -48,11 +48,29 @@
 // Usage, in a pull request's merge checkout: PR_TITLE=… PR_BODY=… node scripts/release-label-check.mjs
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { publishedBaseline, reportSides, runGate } from './api-gate.mjs';
-import { GateError, fail } from './gate-error.mjs';
+import { fail, GateError, runAsScript } from './gate-error.mjs';
+
+/** @import { Baseline, GateDeps } from './api-gate.mjs' */
+/** @import { Finding } from './api-surface-diff.mjs' */
+
+/**
+ * The two pre-major bump flags, as a package's entry and the config's own defaults carry them.
+ *
+ * @typedef {{
+ *   'bump-minor-pre-major'?: boolean,
+ *   'bump-patch-for-minor-pre-major'?: boolean,
+ * }} PreMajorFlags
+ */
+
+/** @typedef {PreMajorFlags & { packages?: Record<string, PreMajorFlags> | null }} ReleaseConfig */
+
+/** @typedef {Record<string, string>} Manifest */
+
+/** @typedef {{ current: string, next: string | null }} Release */
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // release-label.yml checks out the pull request's merge commit, whose first parent is the
@@ -81,57 +99,78 @@ const BUMP_PATCH_FOR_MINOR_PRE_MAJOR = 'bump-patch-for-minor-pre-major';
 
 // A release bump level, ordered so the highest across a message wins.
 const Bump = Object.freeze({ NONE: 0, PATCH: 1, MINOR: 2, MAJOR: 3 });
+/** @type {Readonly<Record<number, string>>} */
 const BUMP_NAME = Object.freeze({ 0: 'none', 1: 'patch', 2: 'minor', 3: 'major' });
 
-// The bump a single conventional header line projects, or Bump.NONE when it is not one.
-// `!` marks a breaking change (major); `feat` is a minor and `fix` a patch; every other
-// type releases nothing on its own.
+/**
+ * The bump a single conventional header line projects, or Bump.NONE when it is not one.
+ * `!` marks a breaking change (major); `feat` is a minor and `fix` a patch; every other
+ * type releases nothing on its own.
+ *
+ * @param {string} line
+ */
 function headerBump(line) {
   const match = HEADER.exec(line);
   if (match === null) return Bump.NONE;
   if (match[3]) return Bump.MAJOR;
-  const kind = match[1].toLowerCase();
+  const kind = match[1]?.toLowerCase();
   if (kind === 'feat') return Bump.MINOR;
   if (kind === 'fix') return Bump.PATCH;
   return Bump.NONE;
 }
 
-// The squash message release-please reads: the title, then the body a blank line below.
+/**
+ * The squash message release-please reads: the title, then the body a blank line below.
+ *
+ * @param {string} title
+ * @param {string} body
+ */
 function squashMessage(title, body) {
   return body ? `${title}\n\n${body}` : title;
 }
 
-// The text of a `BEGIN_COMMIT_OVERRIDE` block in the body, or null when there is none.
-// release-please lets a pull request body override the whole commit message: the text
-// between the markers, trimmed, replaces the entire message (title included) when it is
-// non-empty.
+/**
+ * The text of a `BEGIN_COMMIT_OVERRIDE` block in the body, or null when there is none.
+ * release-please lets a pull request body override the whole commit message: the text
+ * between the markers, trimmed, replaces the entire message (title included) when it is
+ * non-empty.
+ *
+ * @param {string} body
+ */
 function applyOverride(body) {
-  if (!body.includes('BEGIN_COMMIT_OVERRIDE')) return null;
-  const override = body.split('BEGIN_COMMIT_OVERRIDE')[1].split('END_COMMIT_OVERRIDE')[0].trim();
-  return override || null;
+  const [, afterBegin] = body.split('BEGIN_COMMIT_OVERRIDE');
+  return afterBegin?.split('END_COMMIT_OVERRIDE')[0]?.trim() || null;
 }
 
-// Split a message into its chunks the way release-please does. `BEGIN_NESTED_COMMIT` /
-// `END_NESTED_COMMIT` blocks are lifted out as their own messages (each parsed as a single
-// commit, not re-split); the text outside them is chunk-split at every blank line followed
-// by a whitelisted `type(scope)?: ` header.
+/**
+ * Split a message into its chunks the way release-please does. `BEGIN_NESTED_COMMIT` /
+ * `END_NESTED_COMMIT` blocks are lifted out as their own messages (each parsed as a single
+ * commit, not re-split); the text outside them is chunk-split at every blank line followed
+ * by a whitelisted `type(scope)?: ` header.
+ *
+ * @param {string} message
+ */
 function splitMessages(message) {
-  const parts = message.split('BEGIN_NESTED_COMMIT');
-  let base = parts[0];
+  const [outside = '', ...parts] = message.split('BEGIN_NESTED_COMMIT');
+  let base = outside;
   const nested = [];
-  for (const part of parts.slice(1)) {
-    const segments = part.split('END_NESTED_COMMIT');
-    nested.push(segments[0]);
-    base += segments.slice(1).join('END_NESTED_COMMIT');
+  for (const part of parts) {
+    const [block = '', ...after] = part.split('END_NESTED_COMMIT');
+    nested.push(block);
+    base += after.join('END_NESTED_COMMIT');
   }
   const chunks = base.split(CHUNK_SPLIT).filter((chunk) => chunk);
   return [...chunks, ...nested];
 }
 
-// The bump one message chunk projects, from its own header and any footer it carries. The
-// header is the chunk's first non-empty line; a `!` there is a major. Otherwise a
-// `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer inside the chunk makes it a major; failing
-// both, the header type alone decides (`feat` minor, `fix` patch).
+/**
+ * The bump one message chunk projects, from its own header and any footer it carries. The
+ * header is the chunk's first non-empty line; a `!` there is a major. Otherwise a
+ * `BREAKING CHANGE:` / `BREAKING-CHANGE:` footer inside the chunk makes it a major; failing
+ * both, the header type alone decides (`feat` minor, `fix` patch).
+ *
+ * @param {string} chunk
+ */
 function chunkBump(chunk) {
   const header = chunk.split('\n').find((line) => line.trim() !== '') ?? '';
   const bump = headerBump(header);
@@ -140,35 +179,53 @@ function chunkBump(chunk) {
   return bump;
 }
 
-// The bump release-please projects from a pull request's title and body: a
-// `BEGIN_COMMIT_OVERRIDE` block replaces the whole message first, the result is split into
-// chunks release-please's way, and the projection is the highest bump across every chunk.
+/**
+ * The bump release-please projects from a pull request's title and body: a
+ * `BEGIN_COMMIT_OVERRIDE` block replaces the whole message first, the result is split into
+ * chunks release-please's way, and the projection is the highest bump across every chunk.
+ *
+ * @param {string} title
+ * @param {string} body
+ */
 function projectedBump(title, body) {
   const override = applyOverride(body);
   const message = override !== null ? override : squashMessage(title, body);
+  /** @type {number} */
   let bump = Bump.NONE;
   for (const chunk of splitMessages(message)) bump = Math.max(bump, chunkBump(chunk));
   return bump;
 }
 
-// The version a `Release-As:` footer forces, or null when the pull request has none. Read
-// from the effective message — a `BEGIN_COMMIT_OVERRIDE` block replaces it first, so a
-// `Release-As:` inside the override wins and one outside a present override is gone.
+/**
+ * The version a `Release-As:` footer forces, or null when the pull request has none. Read
+ * from the effective message — a `BEGIN_COMMIT_OVERRIDE` block replaces it first, so a
+ * `Release-As:` inside the override wins and one outside a present override is gone.
+ *
+ * @param {string} title
+ * @param {string} body
+ */
 function releaseAs(title, body) {
   const override = applyOverride(body);
   const message = override !== null ? override : squashMessage(title, body);
-  const match = RELEASE_AS.exec(message);
-  return match ? match[1] : null;
+  return RELEASE_AS.exec(message)?.[1] ?? null;
 }
 
-// The version release-please would publish from `current` for `bump`, or null for no
-// release. Below 1.0.0 the two pre-major flags redirect a breaking change to a minor and a
-// feature to a patch respectively; at or above 1.0.0 plain semver applies.
+/**
+ * The version release-please would publish from `current` for `bump`, or null for no
+ * release. Below 1.0.0 the two pre-major flags redirect a breaking change to a minor and a
+ * feature to a patch respectively; at or above 1.0.0 plain semver applies.
+ *
+ * @param {string} current
+ * @param {number} bump
+ * @param {{ bumpMinorPreMajor: boolean, bumpPatchForMinorPreMajor: boolean }} flags
+ */
 function projectVersion(current, bump, { bumpMinorPreMajor, bumpPatchForMinorPreMajor }) {
   if (bump === Bump.NONE) return null;
   const match = VERSION.exec(current);
   if (match === null) fail(`manifest version ${current} is not a bare major.minor.patch`);
-  const [major, minor, patch] = match.slice(1, 4).map(Number);
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
   const preMajor = major === 0;
   if (bump === Bump.MAJOR) {
     if (preMajor && bumpMinorPreMajor) return `${major}.${minor + 1}.0`;
@@ -181,8 +238,12 @@ function projectVersion(current, bump, { bumpMinorPreMajor, bumpPatchForMinorPre
   return `${major}.${minor}.${patch + 1}`;
 }
 
-// Each package directory's release-please config entry, with the two pre-major flags
-// resolved from the global defaults and any per-package override.
+/**
+ * Each package directory's release-please config entry, with the two pre-major flags
+ * resolved from the global defaults and any per-package override.
+ *
+ * @param {ReleaseConfig} config
+ */
 function loadPackages(config) {
   const packages = config.packages;
   if (packages === undefined || packages === null || typeof packages !== 'object')
@@ -191,6 +252,7 @@ function loadPackages(config) {
     [BUMP_MINOR_PRE_MAJOR]: Boolean(config[BUMP_MINOR_PRE_MAJOR]),
     [BUMP_PATCH_FOR_MINOR_PRE_MAJOR]: Boolean(config[BUMP_PATCH_FOR_MINOR_PRE_MAJOR]),
   };
+  /** @type {Map<string, PreMajorFlags>} */
   const resolved = new Map();
   for (const [directory, entry] of Object.entries(packages))
     resolved.set(directory, { ...globalDefaults, ...entry });
@@ -198,9 +260,16 @@ function loadPackages(config) {
   return resolved;
 }
 
-// The version release-please would publish for one declared package: a Release-As footer
-// forces it, else the projected bump lifts the package's current manifest version. Returns
-// null when the projection is no release.
+/**
+ * The version release-please would publish for one declared package: a Release-As footer
+ * forces it, else the projected bump lifts the package's current manifest version. Returns
+ * null when the projection is no release.
+ *
+ * @param {PreMajorFlags} entry
+ * @param {string} current
+ * @param {number} bump
+ * @param {string | null} forced
+ */
 function packageReleaseVersion(entry, current, bump, forced) {
   if (forced !== null) return forced;
   return projectVersion(current, bump, {
@@ -209,12 +278,20 @@ function packageReleaseVersion(entry, current, bump, forced) {
   });
 }
 
-// The releases the pull request would make across every declared package, each as its
-// current and next version, the next version null when the projection is no release. One
-// entry for this repo's single root package; the gate runs once per distinct pair.
+/**
+ * The releases the pull request would make across every declared package, each as its
+ * current and next version, the next version null when the projection is no release. One
+ * entry for this repo's single root package; the gate runs once per distinct pair.
+ *
+ * @param {string} title
+ * @param {string} body
+ * @param {Map<string, PreMajorFlags>} packages
+ * @param {Manifest} manifest
+ */
 function projectedReleases(title, body, packages, manifest) {
   const bump = projectedBump(title, body);
   const forced = releaseAs(title, body);
+  /** @type {Map<string, Release>} */
   const releases = new Map();
   for (const [directory, entry] of packages) {
     const current = manifest[directory];
@@ -227,8 +304,14 @@ function projectedReleases(title, body, packages, manifest) {
   return { releases: [...releases.values()], label };
 }
 
-// The findings on both sides, matched per finding (report, symbol and member), in the own
-// change's words. Each finding on one side alone is logged with the side it lacks.
+/**
+ * The findings on both sides, matched per finding (report, symbol and member), in the own
+ * change's words. Each finding on one side alone is logged with the side it lacks.
+ *
+ * @param {Finding[]} published
+ * @param {Finding[]} own
+ * @param {(line: string) => void} log
+ */
 function countedFindings(published, own, log) {
   const publishedIdentities = new Set(published.map(({ identity }) => identity));
   const ownIdentities = new Set(own.map(({ identity }) => identity));
@@ -243,12 +326,19 @@ function countedFindings(published, own, log) {
   return own.filter(({ identity }) => publishedIdentities.has(identity));
 }
 
-// The gate's baseline for a pull request: the two-sided rule over the published baseline
-// and the base side of the checkout, judged from the manifest's current version. A null
-// `next` (no release) makes the published side the newest published version. Its reports
-// are those either side holds, so a report the pull request deleted still comes to judgment,
-// and each side is matched by the report's identity, so a move on either side changes nothing.
-// With no published version the published side holds nothing, so nothing counts.
+/**
+ * The gate's baseline for a pull request: the two-sided rule over the published baseline
+ * and the base side of the checkout, judged from the manifest's current version. A null
+ * `next` (no release) makes the published side the newest published version. Its reports
+ * are those either side holds, so a report the pull request deleted still comes to judgment,
+ * and each side is matched by the report's identity, so a move on either side changes nothing.
+ * With no published version the published side holds nothing, so nothing counts.
+ *
+ * @param {string} current
+ * @param {string | null} next
+ * @param {GateDeps} deps
+ * @returns {Baseline}
+ */
 function twoSidedBaseline(current, next, deps) {
   const { log = console.log } = deps;
   const published = publishedBaseline(next, deps);
@@ -271,11 +361,19 @@ function twoSidedBaseline(current, next, deps) {
   };
 }
 
-// Gate every projected release against the public-API change the pull request carries;
-// throw with the gate's own message when any is dishonest. Prints the projection and the
-// gate's own per-report output. `deps` forwards the I/O seams (mode, tag list, npm lookup,
-// the package name, the report readers and listers and the log sink) so a test can drive it
-// without git or the network.
+/**
+ * Gate every projected release against the public-API change the pull request carries;
+ * throw with the gate's own message when any is dishonest. Prints the projection and the
+ * gate's own per-report output. `deps` forwards the I/O seams (mode, tag list, npm lookup,
+ * the package name, the report readers and listers and the log sink) so a test can drive it
+ * without git or the network.
+ *
+ * @param {string} title
+ * @param {string} body
+ * @param {Map<string, PreMajorFlags>} packages
+ * @param {Manifest} manifest
+ * @param {GateDeps} [deps]
+ */
 function check(title, body, packages, manifest, deps = {}) {
   const log = deps.log ?? console.log;
   const { releases, label } = projectedReleases(title, body, packages, manifest);
@@ -311,24 +409,14 @@ function main() {
 
 export {
   Bump,
-  headerBump,
-  projectedBump,
-  releaseAs,
-  projectVersion,
-  loadPackages,
-  projectedReleases,
   check,
   GateError,
+  headerBump,
+  loadPackages,
+  projectedBump,
+  projectedReleases,
+  projectVersion,
+  releaseAs,
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    main();
-  } catch (err) {
-    if (err instanceof GateError) {
-      console.error(`::error::${err.message}`);
-      process.exit(1);
-    }
-    throw err;
-  }
-}
+runAsScript(import.meta.url, main);

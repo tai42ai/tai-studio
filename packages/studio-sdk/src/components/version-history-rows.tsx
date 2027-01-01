@@ -4,16 +4,17 @@
  * the two-version compare dialog (`CompareDialog`), and the rollback confirm
  * dialog (`RollbackConfirmDialog`). All generic and kind-agnostic.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import type { WriteLineEnds } from '../hooks/useWriteLine';
+import { DeepLinkedRow } from './deep-linked-row';
 import { Dialog } from './dialog';
 import { CheckCircleIcon, PendingIcon } from './icons';
 import { JsonDiff } from './json-diff';
 import { JsonTree } from './json-tree';
 import { Button, Card } from './primitives';
 import { ScrollRegion } from './scroll-region';
-import { TD, TR } from './table';
+import { TD } from './table';
 import { TagChips } from './tags';
 import type { VersionHistoryEntry } from './version-history-panel';
 import { WriteFailure } from './write-failure';
@@ -50,17 +51,8 @@ export function VersionRow({
   onEditTags,
   onRollback,
 }: VersionRowProps): ReactNode {
-  const rowRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [highlighted]);
   return (
-    <TR
-      ref={rowRef}
-      data-testid={`version-row-${String(entry.version)}`}
-      aria-current={highlighted ? 'true' : undefined}
-      style={highlighted ? { background: 'var(--tai-color-accent-tint)' } : undefined}
-    >
+    <DeepLinkedRow highlighted={highlighted} data-testid={`version-row-${String(entry.version)}`}>
       <TD className="tai-table-id" numeric>
         {entry.version}
       </TD>
@@ -137,7 +129,7 @@ export function VersionRow({
           )}
         </div>
       </TD>
-    </TR>
+    </DeepLinkedRow>
   );
 }
 

@@ -1,9 +1,4 @@
-# Build outputs and artifacts — never formatted.
-node_modules/
-dist/
-coverage/
-playwright-report/
-test-results/
+# Written by pnpm.
 pnpm-lock.yaml
 
 # Generated API surface reports (api-extractor output; "Do not edit").

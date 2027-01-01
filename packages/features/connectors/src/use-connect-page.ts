@@ -9,7 +9,7 @@
  * ask, its own dialog left without one. The page's own dialog leaves with the page.
  */
 import type { ListedConnector } from '@tai42/api-client';
-import { useCapabilities, type useOpenDialog } from '@tai42/studio-sdk';
+import { useCapabilities, useLatest, type useOpenDialog } from '@tai42/studio-sdk';
 import { useEffect, useState } from 'react';
 
 import type { FlowAnswer } from './connect-outcome';
@@ -88,16 +88,13 @@ export function useConnectPage({
   readonly close: (closed: ScreenDialog) => void;
 } {
   const { state } = useCapabilities();
-  // Whether the dialog has opened on the connect page the route names now — another link on
-  // the same mount starts with none — and the last dialog a connect page opened.
+  // Whether the connect page the route names now has had its dialog — another link on the
+  // same mount starts with none — and the last dialog a connect page had.
   const [page, setPage] = useState<{
     readonly link: ConnectLink | null;
     readonly opened: boolean;
     readonly own: ConnectDialog | null;
   }>({ link, opened: false, own: null });
-  if (!sameLink(page.link, link)) {
-    setPage({ link, opened: false, own: page.own });
-  }
 
   const standing =
     link === null || connector === null ? null : pageStandingOf(connector, connections, state);
@@ -105,13 +102,21 @@ export function useConnectPage({
   const { dialog, open: openDialog, close: closeDialog } = dialogs;
   const { opened, own } = page;
   const held = dialog !== null && dialog !== own;
+  if (!sameLink(page.link, link)) {
+    setPage({ link, opened: false, own });
+  } else if (!opened && !resuming && !held && offered !== null) {
+    setPage({
+      link,
+      opened: true,
+      own: { kind: 'connect', subject: offered, settled: carried },
+    });
+  }
+  const carriedTakenRef = useLatest(onCarriedTaken);
   useEffect(() => {
-    if (opened || resuming || held || offered === null) return;
-    const next: ConnectDialog = { kind: 'connect', subject: offered, settled: carried };
-    setPage((now) => ({ ...now, opened: true, own: next }));
-    openDialog(next);
-    if (carried !== null) onCarriedTaken();
-  }, [opened, resuming, held, offered, carried, openDialog, onCarriedTaken]);
+    if (own === null) return;
+    openDialog(own);
+    if (own.settled !== null) carriedTakenRef.current();
+  }, [own, openDialog, carriedTakenRef]);
 
   const gone = link === null;
   useEffect(() => {

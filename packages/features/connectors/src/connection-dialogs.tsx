@@ -5,7 +5,7 @@
  * went through, and the act's `end` runs whatever became of the dialog.
  */
 import type { ConnectionView, DisconnectResult, ListedConnector } from '@tai42/api-client';
-import { type ActEnd, ConfirmDialog, type ConnectorNoun } from '@tai42/studio-sdk';
+import { type ActEnd, ConfirmWriteDialog, type ConnectorNoun } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { disconnectLines, replaceSharedLine } from './connection-text';
@@ -28,19 +28,21 @@ export function ReplaceSharedDialog({
 }): ReactNode {
   const share = useShareAct(end);
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Replace the shared ${noun.one}?`}
       confirmLabel="Share and replace"
       pendingLabel="Sharing"
-      onConfirm={() => {
-        share.mutate(connection.connection_id, { onSuccess: onClose });
+      write={{
+        ...share,
+        mutate: () => {
+          share.mutate(connection.connection_id, { onSuccess: onClose });
+        },
       }}
+      scope="share"
       onClose={onClose}
-      isPending={share.isPending}
-      failure={{ error: share.error, scope: 'share' }}
     >
       <p style={{ margin: 0 }}>{replaceSharedLine(noun, replaced)}</p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -65,16 +67,18 @@ export function DisconnectDialog({
   const { act, title, line, confirming, failed } = words.disconnect;
   const lines = line === null ? disconnectLines(connection, service, connector) : [line];
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={title(service, connection.account_identity)}
       confirmLabel={act}
       pendingLabel={confirming}
-      onConfirm={() => {
-        disconnect.mutate(connection.connection_id, { onSuccess: onClose });
+      write={{
+        ...disconnect,
+        mutate: () => {
+          disconnect.mutate(connection.connection_id, { onSuccess: onClose });
+        },
       }}
+      scope={failed}
       onClose={onClose}
-      isPending={disconnect.isPending}
-      failure={{ error: disconnect.error, scope: failed }}
       confirmVariant="danger"
     >
       {lines.map((said) => (
@@ -82,6 +86,6 @@ export function DisconnectDialog({
           {said}
         </p>
       ))}
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

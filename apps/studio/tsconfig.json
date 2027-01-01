@@ -1,13 +1,15 @@
 {
-  // The shell app type-checks its own sources plus the standalone OAuth bridge
-  // (bridge/), and references every library's EMITTING build config for their
-  // declarations. `src` and `bridge` both fall under the strict/no-any surface.
+  // The shell app type-checks its own sources, the standalone OAuth bridge (bridge/), the
+  // browser scripts served verbatim (public/), the vendored entries and its build scripts,
+  // and references every library's EMITTING build config for their declarations.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "bridge"],
+  "include": ["src", "bridge", "public/*.js", "vendor", "scripts", "*.config.ts"],
   "references": [
     { "path": "../../packages/studio-sdk/tsconfig.build.json" },
     { "path": "../../packages/api-client/tsconfig.build.json" },

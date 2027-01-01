@@ -19,6 +19,7 @@ import {
   FeatureDisabled,
   featureDisabledMessage,
   formatBytes,
+  heldDialog,
   isFeatureDisabled,
   OutsideAccessNote,
   OwnershipBadges,
@@ -178,9 +179,9 @@ export function StorageDetail({
   const navigate = useAppNavigate();
   const headingId = useId();
   const deleting = useOpenDialog<{ readonly kind: 'delete' }>();
-  const { dialog: deleteDialog } = deleting;
+  const heldDelete = heldDialog(deleting, lineEnds.failed);
   const publishing = useOpenDialog<{ readonly kind: 'publish' }>();
-  const { dialog: publishDialog } = publishing;
+  const heldPublish = heldDialog(publishing, lineEnds.failed);
   const leaveDeleted = useLeaveWhereStillOn(id, () => {
     navigate('storage', { q: filter });
   });
@@ -256,29 +257,25 @@ export function StorageDetail({
         ) : null}
         {download.isError ? <ErrorState message={errorMessage(download.error)} /> : null}
       </section>
-      {publishDialog !== null ? (
+      {heldPublish !== null ? (
         <PublishStoredDialog
-          key={publishing.key}
+          key={heldPublish.key}
           stored={id}
-          onFailed={publishing.failureOfDialogAct(publishDialog, lineEnds.failed)}
-          onClose={() => {
-            publishing.close(publishDialog);
-          }}
+          onFailed={heldPublish.onFailed}
+          onClose={heldPublish.onClose}
         />
       ) : null}
-      {deleteDialog !== null && deleteDoor !== null ? (
+      {heldDelete !== null && deleteDoor !== null ? (
         <DeleteResourceDialog
-          key={deleting.key}
+          key={heldDelete.key}
           id={id}
           door={deleteDoor}
           onDeleted={() => {
-            deleting.close(deleteDialog);
+            heldDelete.onClose();
             leaveDeleted(id);
           }}
-          onFailed={deleting.failureOfDialogAct(deleteDialog, lineEnds.failed)}
-          onClose={() => {
-            deleting.close(deleteDialog);
-          }}
+          onFailed={heldDelete.onFailed}
+          onClose={heldDelete.onClose}
         />
       ) : null}
     </Card>

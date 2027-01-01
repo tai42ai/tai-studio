@@ -18,7 +18,7 @@ export { RoutePanels } from './RoutePanels';
 export { RoutesTable } from './RoutesTable';
 export { RouteThreads } from './RouteThreads';
 export type { ConversationsSearch } from './search';
-export { mergeSearch, sanitizeSearch, textQuery, threadFilters } from './search';
+export { sanitizeSearch, textQuery, threadFilters } from './search';
 export { ThreadActions } from './ThreadActions';
 export { ThreadList } from './ThreadList';
 export { ThreadMode } from './ThreadMode';

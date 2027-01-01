@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VENDOR_GRANT_LIVE } from './connection-text';
 import { ConnectionsPage } from './connections-page';
-import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth';
+import { OAUTH_REDIRECT_STORAGE_KEY } from './oauth-callback';
 import {
   connection,
   connectionsAnswer,

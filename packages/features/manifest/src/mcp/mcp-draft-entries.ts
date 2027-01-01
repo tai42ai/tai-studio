@@ -4,7 +4,7 @@
  * server and never passes to another one. The manifest carries no id, so an entry read
  * again from the server is told by its title.
  */
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { asRecord } from './mcp-config-parse';
 
@@ -38,47 +38,69 @@ function titleOf(entry: unknown): string | undefined {
   return typeof title === 'string' ? title : undefined;
 }
 
-export function useDraftEntries(initial: readonly unknown[]): DraftEntries {
-  const nextId = useRef(0);
-  const withNewId = (entry: unknown, savedTitle: string | undefined): DraftEntry => ({
-    id: nextId.current++,
+interface Draft {
+  readonly items: readonly DraftEntry[];
+  /** The id the next new entry takes: no id is given twice. */
+  readonly nextId: number;
+}
+
+/** An entry a draft takes; without an id it is new there. */
+type TakenEntry = Omit<DraftEntry, 'id'> & { readonly id?: number };
+
+/** The draft of `entries`, each new one under an id no entry had before. */
+function draftOf(entries: readonly TakenEntry[], firstNewId: number): Draft {
+  let nextId = firstNewId;
+  const items = entries.map(({ id, entry, savedTitle }) => ({
+    id: id ?? nextId++,
     entry,
     savedTitle,
-  });
-  const [items, setItems] = useState<readonly DraftEntry[]>(() =>
-    initial.map((entry) => withNewId(entry, titleOf(entry))),
+  }));
+  return { items, nextId };
+}
+
+export function useDraftEntries(initial: readonly unknown[]): DraftEntries {
+  const [{ items }, setDraft] = useState(() =>
+    draftOf(
+      initial.map((entry) => ({ entry, savedTitle: titleOf(entry) })),
+      0,
+    ),
   );
+  const take = (entries: readonly TakenEntry[]): void => {
+    setDraft(({ nextId }) => draftOf(entries, nextId));
+  };
   return {
     items,
     add: (entry) => {
-      const added = withNewId(entry, undefined);
-      setItems((current) => [...current, added]);
+      setDraft((draft) =>
+        draftOf([...draft.items, { entry, savedTitle: undefined }], draft.nextId),
+      );
     },
     change: (id, entry) => {
-      setItems((current) => current.map((item) => (item.id === id ? { ...item, entry } : item)));
+      setDraft((draft) => ({
+        ...draft,
+        items: draft.items.map((item) => (item.id === id ? { ...item, entry } : item)),
+      }));
     },
     remove: (id) => {
-      setItems((current) => current.filter((item) => item.id !== id));
+      setDraft((draft) => ({ ...draft, items: draft.items.filter((item) => item.id !== id) }));
     },
     replace: (entries, saved) => {
       const unclaimed = new Set(saved.map(titleOf));
-      setItems(
+      take(
         entries.map((entry) => {
           const title = titleOf(entry);
-          return withNewId(entry, unclaimed.delete(title) ? title : undefined);
+          return { entry, savedTitle: unclaimed.delete(title) ? title : undefined };
         }),
       );
     },
     follow: (entries) => {
       const unclaimed = [...items];
-      setItems(
+      take(
         entries.map((entry) => {
           const savedTitle = titleOf(entry);
           const at = unclaimed.findIndex((item) => titleOf(item.entry) === savedTitle);
           const [held] = at === -1 ? [] : unclaimed.splice(at, 1);
-          return held === undefined
-            ? withNewId(entry, savedTitle)
-            : { id: held.id, entry, savedTitle };
+          return { id: held?.id, entry, savedTitle };
         }),
       );
     },

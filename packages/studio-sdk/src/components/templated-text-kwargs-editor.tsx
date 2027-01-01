@@ -7,7 +7,7 @@ import { type ReactNode, useContext, useId, useState } from 'react';
 
 import { FormErrorWordsContext } from '../schema-form/context';
 import { CloseIcon } from './icons';
-import { TextInput } from './inputs';
+import { KeyValueRowList } from './key-value-row-list';
 import { KEY_VALUE_HINT, type KeyValueRow, keyValueRowFault } from './key-value-rows';
 import { Button } from './primitives';
 
@@ -67,59 +67,29 @@ export function KwargsEditor({
       <p id={hintId} className="tai-field-hint" style={{ margin: 0 }}>
         {KEY_VALUE_HINT}
       </p>
-      {rows.map((row, index) => {
-        const fault = keyValueRowFault(rows, index);
-        const omission = fault === undefined ? undefined : errorWords.parameter_unused(fault);
-        const omissionId = `${idPrefix}-${String(index)}`;
-        return (
-          <div key={index}>
-            <div style={{ display: 'flex', gap: 'var(--tai-space-2)', alignItems: 'center' }}>
-              <TextInput
-                aria-label={`${groupLabel} key ${String(index + 1)}`}
-                aria-invalid={omission !== undefined || undefined}
-                aria-describedby={omission !== undefined ? omissionId : undefined}
-                placeholder="name"
-                value={row.key}
-                autoComplete="off"
-                disabled={disabled}
-                onChange={(event) => {
-                  const next = [...rows];
-                  next[index] = { ...row, key: event.target.value };
-                  onChange(next);
-                }}
-              />
-              <TextInput
-                aria-label={`${groupLabel} value ${String(index + 1)}`}
-                placeholder="value"
-                value={row.value}
-                autoComplete="off"
-                disabled={disabled}
-                onChange={(event) => {
-                  const next = [...rows];
-                  next[index] = { ...row, value: event.target.value };
-                  onChange(next);
-                }}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label={`Remove ${groupLabel} ${String(index + 1)}`}
-                disabled={disabled}
-                onClick={() => {
-                  onChange(rows.filter((_, position) => position !== index));
-                }}
-              >
-                <CloseIcon aria-hidden="true" />
-              </Button>
-            </div>
-            {omission !== undefined ? (
-              <p id={omissionId} role="alert" className="tai-field-error" style={{ margin: 0 }}>
-                {omission}
-              </p>
-            ) : null}
-          </div>
-        );
-      })}
+      <KeyValueRowList
+        rows={rows}
+        groupLabel={groupLabel}
+        keyPlaceholder="name"
+        omissionAt={(index) => {
+          const fault = keyValueRowFault(rows, index);
+          return fault === undefined ? undefined : errorWords.parameter_unused(fault);
+        }}
+        idPrefix={idPrefix}
+        disabled={disabled}
+        onChange={onChange}
+        removeButton={(index, remove) => (
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={`Remove ${groupLabel} ${String(index + 1)}`}
+            disabled={disabled}
+            onClick={remove}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        )}
+      />
       {groupOmission !== undefined ? (
         <p id={groupOmissionId} role="alert" className="tai-field-error" style={{ margin: 0 }}>
           {groupOmission}

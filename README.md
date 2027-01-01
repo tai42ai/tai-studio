@@ -35,17 +35,21 @@ Requires **Node 22+** and **pnpm 11** — see the `packageManager` field in
 ```bash
 pnpm install
 pnpm -r build                         # build first — see below
-pnpm -r typecheck
-pnpm -r lint
-pnpm -r format:check
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm knip && pnpm knip:production
 pnpm test --coverage
 pnpm --filter @tai42/studio-app dev   # start the Vite dev server
 ```
 
-Those five checks are the `check` job of `.github/workflows/ci.yml`, in that
+Those checks are in the `check` job of `.github/workflows/ci.yml`, in that
 order. The build comes first because every package resolves the other
 `@tai42/*` packages through their built declarations, so the typechecked steps
 and the tests only resolve cross-package imports against a built workspace.
+
+The job also runs the shared lint's `repo` run (circular Python imports and repeated code), and
+the `manifest-parity` job its `python` run (Ruff, Pyright and vulture over the Python).
 
 Two further checks gate a pull request:
 

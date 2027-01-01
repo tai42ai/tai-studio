@@ -11,6 +11,7 @@ import { apiRoutes, buildPath } from '../src/generated/api-routes';
 import { generate, OUTPUT_FILES } from './gen-schemas.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** @param {string} path */
 const readJson = (path) => JSON.parse(readFileSync(resolve(here, path), 'utf8'));
 
 const SHARED = {
@@ -20,7 +21,11 @@ const SHARED = {
   title: 'Shared',
 };
 
-/** A bundle with one plain document, one document over a shared `$def`, and one `$def`. */
+/**
+ * A bundle with one plain document, one document over a shared `$def`, and one `$def`.
+ *
+ * @returns {Record<string, unknown>}
+ */
 const bundle = () => ({
   contract_version: '9.8.7',
   constants: { SAMPLE: 'value' },
@@ -36,7 +41,17 @@ const bundle = () => ({
   },
 });
 
-/** A spec whose components mirror the bundle; `extra` adds or overrides components. */
+/**
+ * A spec whose components mirror the bundle; `extra` adds or overrides components.
+ *
+ * @param {Record<string, object>} [extra]
+ * @returns {{
+ *   openapi: string,
+ *   info: { title: string, version: string },
+ *   paths: Record<string, any>,
+ *   components: { schemas: Record<string, any> },
+ * }}
+ */
 const spec = (extra = {}) => ({
   openapi: '3.1.0',
   info: { title: 'synthetic', version: '6.5.4-sentinel' },
@@ -315,10 +330,12 @@ describe('the route table', () => {
         path,
       ]),
     );
-    expect(Object.keys(apiRoutes)).toHaveLength(operations.length);
+    /** @type {Record<string, { method: string, path: string }>} */
+    const routes = apiRoutes;
+    expect(Object.keys(routes)).toHaveLength(operations.length);
     for (const [operationId, method, path] of operations) {
-      expect(apiRoutes[operationId].method).toBe(method);
-      expect(apiRoutes[operationId].path.replace(/:path\}/g, '}')).toBe(path);
+      expect(routes[operationId]?.method).toBe(method);
+      expect(routes[operationId]?.path.replace(/:path\}/g, '}')).toBe(path);
     }
   });
 

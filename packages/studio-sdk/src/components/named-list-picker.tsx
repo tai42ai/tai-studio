@@ -10,9 +10,9 @@
  */
 import { type ReactNode, useId } from 'react';
 
-import { errorMessage, isForbiddenError } from '../errors';
+import { errorMessage } from '../errors';
+import { useForbiddenRead } from '../hooks/useForbiddenRead';
 import { Badge } from './badge';
-import { useRegisterRefreshableRead } from './failed-refresh-notice';
 import { Field } from './field';
 import { ErrorState } from './primitives';
 import { SearchableSelect } from './searchable-select';
@@ -95,12 +95,12 @@ function listedOptions(
 
 function namedListView(
   query: ListReadFlags,
+  refused: boolean,
   names: readonly string[],
   labels: Readonly<Record<string, string>>,
   value: string,
   unlistedLabel: string,
 ): NamedListView {
-  const refused = query.isError && isForbiddenError(query.error);
   const failed = query.isLoadingError && !refused;
   const loaded = !query.isPending && !query.isLoadingError && !refused;
   const pending = query.isPending;
@@ -170,12 +170,8 @@ export function NamedListPicker({
   error,
   copy,
 }: NamedListPickerProps): ReactNode {
-  const view = namedListView(query, names, labels, value, copy.unlistedLabel);
-  useRegisterRefreshableRead({
-    isRefetchError: query.isRefetchError && !view.refused,
-    error: query.error,
-    refetch: query.refetch,
-  });
+  const refused = useForbiddenRead(query);
+  const view = namedListView(query, refused, names, labels, value, copy.unlistedLabel);
   const controlRenders = view.selectRenders || view.refused;
   return (
     <Field

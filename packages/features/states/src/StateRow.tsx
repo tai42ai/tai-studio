@@ -5,24 +5,13 @@
  * lazily per row via {@link LazyCountCell}.
  */
 import type { StateListItem } from '@tai42/api-client';
-import { servedConstants } from '@tai42/api-client';
-import {
-  AppLink,
-  Badge,
-  isCountHolder,
-  openTargetProps,
-  TD,
-  TR,
-  useAppNavigate,
-} from '@tai42/studio-sdk';
+import { AppLink, isCountHolder, openTargetProps, TD, TR, useAppNavigate } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { stateAttachmentsKey, stateConsumersKey, stateStatsKey } from './keys';
 import { LazyCountCell } from './LazyCountCell';
 import { OwnershipCells } from './OwnershipCells';
-
-/** The one platform-validated subject kind; rendered as a primary badge. */
-const PERSON_KIND = servedConstants.PERSON_KIND;
+import { SubjectKindBadges } from './SubjectKindBadges';
 
 /** Format a row timestamp for the Updated cell: the locale instant, or `—` when unset;
  * an unparseable value shows verbatim (the full ISO rides on the cell's `title`). */
@@ -79,11 +68,7 @@ export function StateRow({ state, selected, compact }: StateRowProps): ReactNode
       </TD>
       <TD>
         <span style={{ display: 'inline-flex', gap: 'var(--tai-space-1)', flexWrap: 'wrap' }}>
-          {state.subject_kinds.map((kind) => (
-            <Badge key={kind} variant={kind === PERSON_KIND ? 'primary' : 'neutral'}>
-              {kind}
-            </Badge>
-          ))}
+          <SubjectKindBadges kinds={state.subject_kinds} />
         </span>
       </TD>
       <OwnershipCells record={state} />

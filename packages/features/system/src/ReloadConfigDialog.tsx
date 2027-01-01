@@ -7,7 +7,7 @@
  * card can render it after this (now-unmounted) dialog closes.
  */
 import type { FleetReloadResult } from '@tai42/api-client';
-import { ConfirmDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, useApi, type WriteLineEnds } from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -50,16 +50,18 @@ export function ReloadConfigDialog({
   });
 
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Reload worker config"
       confirmLabel="Reload config"
       pendingLabel="Reloading config"
       confirmVariant="primary"
-      isPending={reload.isPending}
-      failure={{ error: reload.error, scope: SCOPE }}
-      onConfirm={() => {
-        reload.mutate(targets);
+      write={{
+        ...reload,
+        mutate: () => {
+          reload.mutate(targets);
+        },
       }}
+      scope={SCOPE}
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -69,6 +71,6 @@ export function ReloadConfigDialog({
         Each targeted worker re-reads its environment and reloads its manifest registries. A
         targeted worker whose changed settings need a new process is then restarted, one at a time.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

@@ -9,15 +9,15 @@ import {
   Badge,
   Button,
   coversOwnerAct,
+  DeepLinkedRow,
   OwnershipBadges,
   RecordTarget,
   RunsAs,
   type SessionTargetView,
   TD,
-  TR,
   useCapabilities,
 } from '@tai42/studio-sdk';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode } from 'react';
 
 import { describeTriggerAuth } from './trigger-auth';
 
@@ -47,16 +47,8 @@ export function HookRow({
   const canEdit = coversOwnerAct(state, hook.owner, apiRoutes.post_api_hooks);
   const canShare = coversOwnerAct(state, hook.owner, apiRoutes.post_api_hooks_name_share);
   const canDelete = coversOwnerAct(state, hook.owner, apiRoutes.delete_api_hooks_name);
-  const rowRef = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    if (highlighted) rowRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [highlighted]);
   return (
-    <TR
-      ref={rowRef}
-      aria-current={highlighted ? 'true' : undefined}
-      style={highlighted ? { background: 'var(--tai-color-accent-tint)' } : undefined}
-    >
+    <DeepLinkedRow highlighted={highlighted}>
       <TD>{hook.name}</TD>
       <TD>{hook.topic}</TD>
       <TD>
@@ -123,6 +115,6 @@ export function HookRow({
           ) : null}
         </div>
       </TD>
-    </TR>
+    </DeepLinkedRow>
   );
 }

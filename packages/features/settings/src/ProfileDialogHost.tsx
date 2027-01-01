@@ -5,7 +5,13 @@
  * apply auto-saves.
  */
 import { schemas } from '@tai42/api-client';
-import { ConfirmDialog, useApi, type useOpenDialog, type WriteLineEnds } from '@tai42/studio-sdk';
+import {
+  ConfirmWriteDialog,
+  heldDialog,
+  useApi,
+  type useOpenDialog,
+  type WriteLineEnds,
+} from '@tai42/studio-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -51,22 +57,19 @@ function DeleteProfileDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Delete profile"
       confirmLabel="Delete profile"
       pendingLabel="Deleting"
-      isPending={remove.isPending}
-      failure={{ error: remove.error, scope: 'delete profile' }}
-      onConfirm={() => {
-        remove.mutate();
-      }}
+      write={remove}
+      scope="delete profile"
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
         Delete the profile <strong>{name}</strong>? Its version history is removed too. The live
         environment is unchanged until another profile is applied.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -81,12 +84,9 @@ export function ProfileDialogHost({
   readonly readOnly: boolean;
   readonly lineEnds: WriteLineEnds;
 }): ReactNode {
-  const { dialog: open, key } = dialogs;
-  if (open === null) return null;
-  const onClose = (): void => {
-    dialogs.close(open);
-  };
-  const onFailed = dialogs.failureOfDialogAct(open, lineEnds.failed);
+  const held = heldDialog(dialogs, lineEnds.failed);
+  if (held === null) return null;
+  const { dialog: open, key, onFailed, onClose } = held;
 
   switch (open.kind) {
     case 'create':

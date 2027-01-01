@@ -4,14 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { CodeBlock } from './code-block';
-import {
-  type HeadingLevel,
-  Markdown,
-  type MarkdownBlock,
-  parseMarkdown,
-  scanInline,
-} from './markdown';
+import { type HeadingLevel, Markdown, type MarkdownBlock, parseMarkdown } from './markdown';
 import { MAX_QUOTE_DEPTH } from './markdown-blocks';
+import { renderInline } from './markdown-inline';
 import { safeHttpUrl } from './primitives';
 
 describe('parseMarkdown — pure block grammar', () => {
@@ -459,7 +454,7 @@ function countInlineElements(nodes: readonly ReactNode[], tag: string): number {
 }
 
 // These guards watch the inline scanner's growth curve. They run the scanner
-// directly (`scanInline`) over a read-counting view of the source, so the only
+// directly (`renderInline`) over a read-counting view of the source, so the only
 // thing measured is how many characters the scan visits — a deterministic
 // operation count, unaffected by coverage instrumentation or machine speed (as a
 // wall-clock bound would be). A near-linear scan visits ~c·n characters and
@@ -509,7 +504,7 @@ function scanWork(source: string): {
   readonly nodes: readonly ReactNode[];
 } {
   const { text, reads } = readCountingView(source);
-  const nodes = scanInline(text);
+  const nodes = renderInline(text, 'k');
   return { reads: reads(), nodes };
 }
 

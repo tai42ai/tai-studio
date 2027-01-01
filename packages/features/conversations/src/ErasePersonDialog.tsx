@@ -3,7 +3,7 @@
  * and its failure while it is open; how the erasure ended reaches its host whatever
  * became of the confirm.
  */
-import { ConfirmDialog, errorMessage, useApi } from '@tai42/studio-sdk';
+import { ConfirmWriteDialog, errorMessage, useApi } from '@tai42/studio-sdk';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -27,18 +27,15 @@ export function ErasePersonDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title="Erase person"
       confirmLabel="Erase person"
       pendingLabel="Erasing"
-      isPending={erasePerson.isPending}
-      failure={{
+      write={{
+        ...erasePerson,
         error: erasePerson.isError ? errorMessage(erasePerson.error) : null,
-        scope: 'erase person',
       }}
-      onConfirm={() => {
-        erasePerson.mutate();
-      }}
+      scope="erase person"
       onClose={onClose}
     >
       <p style={{ margin: 0 }}>
@@ -50,6 +47,6 @@ export function ErasePersonDialog({
         keep what the person wrote, and any other memory of the conversations may stay. It cannot be
         undone.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }

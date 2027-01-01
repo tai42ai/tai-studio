@@ -4,7 +4,7 @@
  * given (create) and read-only when it is absent (edit, where the identity is fixed).
  * Each field carries a one-line description, wired to its control through `Field`.
  */
-import { Field, TextInput } from '@tai42/studio-sdk';
+import { Field, TextInput, toggledMember } from '@tai42/studio-sdk';
 import type { ReactNode } from 'react';
 
 import { ScopePicker } from './ScopePicker';
@@ -87,10 +87,7 @@ export function KeyFormFields({
           fullAccessAvailable={fullAccessAvailable}
           onFullAccessChange={onFullAccessChange}
           onToggle={(scopeId, next) => {
-            const updated = new Set(selected);
-            if (next) updated.add(scopeId);
-            else updated.delete(scopeId);
-            onSelectedChange(updated);
+            onSelectedChange(toggledMember(selected, scopeId, next));
           }}
         />
       </Field>

@@ -23,10 +23,11 @@ import {
   Badge,
   Button,
   Card,
-  ConfirmDialog,
+  ConfirmWriteDialog,
   Field,
   FleetOutcomeReport,
   hasFleetOutcome,
+  heldDialog,
   Select,
   Stack,
   Textarea,
@@ -75,23 +76,20 @@ function RemoveEntryDialog({
     },
   });
   return (
-    <ConfirmDialog
+    <ConfirmWriteDialog
       title={`Remove ${noun} entry`}
       confirmLabel={`Remove ${noun} entry`}
       pendingLabel={`Removing ${title}`}
-      onConfirm={() => {
-        removal.mutate();
-      }}
       onClose={onClose}
-      isPending={removal.isPending}
-      failure={{ error: removal.error, scope }}
+      write={removal}
+      scope={scope}
     >
       <p style={{ margin: 0 }}>
         Remove the {noun} entry{' '}
         <strong style={{ fontFamily: 'var(--tai-font-mono)' }}>{title}</strong> from the manifest?
         This reloads the fleet.
       </p>
-    </ConfirmDialog>
+    </ConfirmWriteDialog>
   );
 }
 
@@ -114,7 +112,7 @@ function EntryRemoval({
   const { ends, line: refusalLine } = useWriteLine(null);
   const [report, setReport] = useState<RemovalReport | null>(null);
   const dialogs = useOpenDialog<{ readonly title: string }>();
-  const { dialog } = dialogs;
+  const held = heldDialog(dialogs, ends.failed);
   return (
     <>
       <Field label={`Remove ${noun} entry`} description="The title of the entry to remove.">
@@ -150,23 +148,21 @@ function EntryRemoval({
         />
       )}
       {refusalLine === null ? null : <WriteFailure {...refusalLine} />}
-      {dialog !== null ? (
+      {held !== null ? (
         <RemoveEntryDialog
-          key={dialogs.key}
+          key={held.key}
           noun={noun}
-          title={dialog.title}
+          title={held.dialog.title}
           remove={remove}
           onRemoved={(result) => {
             if (hasFleetOutcome(summarizeFleetFanout(result), result.recycle)) {
-              setReport({ scope: removalOf(noun, dialog.title), result });
+              setReport({ scope: removalOf(noun, held.dialog.title), result });
             }
             // A title typed since the dialog was left is another removal's.
-            if (dialogs.close(dialog)) setDraft('');
+            if (held.onClose()) setDraft('');
           }}
-          onFailed={dialogs.failureOfDialogAct(dialog, ends.failed)}
-          onClose={() => {
-            dialogs.close(dialog);
-          }}
+          onFailed={held.onFailed}
+          onClose={held.onClose}
         />
       ) : null}
     </>
