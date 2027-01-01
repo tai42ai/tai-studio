@@ -43,7 +43,7 @@ export interface WriteLineEnds {
   readonly failed: (ending: WriteLine) => void;
 }
 
-/** The `onFailed` of a write with no seat of its own: its refusal is told to the page's `failed`, `lineOf` naming it. */
+/** The `onFailed` of a write with no seat of its own: its refusal is handed to `failed`, `lineOf` naming it. */
 export function failedOnPage<F>(
   failed: WriteLineEnds['failed'],
   lineOf: (failure: F) => Omit<WriteLine, 'seat'>,

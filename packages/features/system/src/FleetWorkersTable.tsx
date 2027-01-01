@@ -83,7 +83,7 @@ export function FleetWorkersTable({
               <Badge variant={stateBadge.variant}>{stateBadge.label}</Badge>
             </TD>
             {/* Seen-since = the relative last-beat time; the tooltip carries the
-                    absolute last beat and the join instant. */}
+                absolute last beat and the join instant. */}
             <TD>
               <Tooltip
                 content={`Last beat ${formatAbsoluteInstant(worker.beat_at)} · joined ${formatAbsoluteInstant(worker.joined_at)}`}

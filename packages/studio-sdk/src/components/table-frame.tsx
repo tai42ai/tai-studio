@@ -5,9 +5,9 @@ import { ScrollRegion } from './scroll-region';
 import { Table, TBody, TD, TH, THead, TR } from './table';
 
 export interface TableFrameProps {
-  /** The table's accessible name. */
+  /** The accessible name of the scrolling region around the table. */
   readonly label: string;
-  /** The headers in order: a text, or a keyed `TH` where the header is more than its text. */
+  /** The headers in order: a text, or a keyed element that draws its own `TH` cells. */
   readonly columns: readonly (string | ReactElement)[];
   /** The name of the table itself, where it has one beside its region's. */
   readonly tableLabel?: string;
