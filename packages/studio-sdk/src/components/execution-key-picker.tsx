@@ -17,9 +17,9 @@
 import type { ServerOwnedPolicyClaim, TokensPayload } from '@tai42/api-client';
 import { type ReactNode, useId } from 'react';
 
-import { errorMessage, isForbiddenError } from '../errors';
+import { errorMessage } from '../errors';
 import type { ExecutionKeyBinding, OwnIdentity } from '../hooks/useCapabilities';
-import { useForbiddenRead } from '../hooks/useForbiddenRead';
+import { isForbiddenRead, useForbiddenRead } from '../hooks/useForbiddenRead';
 import { Badge } from './badge';
 import { Field } from './field';
 import { ErrorState } from './primitives';
@@ -99,7 +99,7 @@ export function canHoldExecutionKey(
   if (binding.mode === 'unchecked') return true;
   if (binding.mode === 'pending') return false;
   return (
-    (query.data !== undefined || isForbiddenError(query.error)) &&
+    (query.data !== undefined || isForbiddenRead(query)) &&
     (value !== '' ||
       (query.data !== undefined && !holdsNoOwnKey(query, binding.own.principal)) ||
       binding.own.kind === 'key')
@@ -237,7 +237,7 @@ function checkedNote(
   own: OwnIdentity,
   recordKind: RunsAsRecordKind,
 ): string | undefined {
-  if (isForbiddenError(query.error)) return FORBIDDEN_NOTE;
+  if (isForbiddenRead(query)) return FORBIDDEN_NOTE;
   if (!holdsNoOwnKey(query, own.principal)) return undefined;
   // A publication runs as the account itself, so an account needs no key to pick.
   return own.kind === 'key' || recordKind === 'publication' ? KEY_EMPTY_NOTE : ACCOUNT_EMPTY_NOTE;
@@ -249,7 +249,7 @@ function checkedView(
   value: string,
   recordKind: RunsAsRecordKind,
 ): CheckedView {
-  const forbidden = isForbiddenError(query.error);
+  const forbidden = isForbiddenRead(query);
   const listed = ownKeys(query, own.principal);
   const answered = query.data !== undefined || forbidden;
   const ownOffered =
