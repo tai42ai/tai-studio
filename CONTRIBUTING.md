@@ -108,8 +108,8 @@ the tests of a group share them.
 
 Either way each run writes a JUnit report (`junit.xml` beside the Playwright config),
 which CI uploads as an artifact and shows in the job summary; it holds the tests that
-ran. To point one CI run at a stack, use the workflow's `workflow_dispatch`
-`e2e_target` input.
+ran. To run the suites against a running stack in CI, dispatch the `e2e-target`
+workflow (`.github/workflows/e2e-target.yml`) with its `e2e_target` input.
 
 Before any commit, run a secret scan over the tree (e.g. `detect-secrets scan`) —
 never commit a real `.env` or an API key.

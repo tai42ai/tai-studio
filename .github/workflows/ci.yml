@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      e2e_target:
-        description: Run the e2e against this running stack (an origin, or the name of a file in e2e/targets) instead of building one
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -213,11 +208,10 @@ jobs:
   # PR beside `static-checks` and `tests` rather than behind the heavy `e2e` boot. A
   # RED here means a router upgrade (or a browser-behaviour change) broke the channel's
   # headline claim — hold the bump until the channel is re-verified. Self-contained (no
-  # sibling checkouts). A run against a running stack (the workflow_dispatch input, or
-  # the TAI_E2E_TARGET repository variable) has no such fixture, so the job does not run.
+  # sibling checkouts).
   router-invariant:
     needs: reuse
-    if: ${{ needs.reuse.outputs.should_skip != 'true' && (inputs.e2e_target || vars.TAI_E2E_TARGET) == '' }}
+    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -484,26 +478,17 @@ jobs:
       run:
         shell: bash
         working-directory: tai-studio
-    env:
-      # Point the suite at a running stack — a bare origin, or the name of a file in
-      # e2e/targets — through the workflow_dispatch input, or the TAI_E2E_TARGET
-      # repository variable, instead of building and booting one here.
-      TAI_E2E_TARGET: ${{ inputs.e2e_target || vars.TAI_E2E_TARGET }}
-      TAI_E2E_KEY: ${{ secrets.TAI_E2E_KEY }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           path: tai-studio
-      # The tai42 monorepo is only cloned to build the backend the boot recipe runs;
-      # a TAI_E2E_TARGET run targets an already-running stack, so it is not needed.
-      - if: env.TAI_E2E_TARGET == ''
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      # The boot recipe builds and runs the backend from the tai42 monorepo.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           repository: ${{ github.repository_owner }}/tai42
           path: tai42
       # The boot recipe starts its Redis and Postgres with docker compose.
       - name: Pull Docker Hub images through the mirror
-        if: env.TAI_E2E_TARGET == ''
         uses: ./tai-studio/.github/actions/docker-hub-mirror
       # Both checkouts land in subdirectories, so the pinned packageManager must
       # be read from the tai-studio manifest explicitly.
@@ -515,15 +500,12 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tai-studio/pnpm-lock.yaml
-      # uv builds the backend venv the boot recipe runs; a TAI_E2E_TARGET run targets an
-      # already-running stack, so the venv steps are skipped there.
-      - if: env.TAI_E2E_TARGET == ''
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # uv builds the backend venv the boot recipe runs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.11.26'
           enable-cache: true
-      - if: env.TAI_E2E_TARGET == ''
-        run: uv python install 3.13
+      - run: uv python install 3.13
       # Build the workspace venv (tai42/.venv) the boot recipe runs the backend
       # from. The monorepo's uv.lock resolves tai42-skeleton and every first-party
       # dependency from the workspace itself. The reference plugin, the docs-demo
@@ -531,7 +513,6 @@ jobs:
       # tai42/plugins/backend-rq and tai42/e2e are pip-installed into this venv by the
       # boot recipe.
       - name: Sync skeleton env
-        if: env.TAI_E2E_TARGET == ''
         working-directory: tai42
         run: uv sync --locked --package tai42-skeleton --extra dev
       - name: Install JS deps
