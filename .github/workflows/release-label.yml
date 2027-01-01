@@ -45,8 +45,8 @@ jobs:
           cache: pnpm
       # The gate imports typescript to parse the reports and api-extractor to resolve
       # which reports the checkout's configs produce; it reads the committed reports as
-      # checked out (the `check` job's api:check keeps them matching the built surface
-      # on every pull request), so no workspace build is needed here.
+      # checked out (the `static-checks` job's api:check keeps them matching the built
+      # surface on every pull request), so no workspace build is needed here.
       - run: pnpm install --frozen-lockfile
       - name: Refuse a mislabelled release
         # The title and body reach the script through the environment, never

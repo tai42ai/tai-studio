@@ -43,12 +43,13 @@ pnpm test --coverage
 pnpm --filter @tai42/studio-app dev   # start the Vite dev server
 ```
 
-Those checks are in the `check` job of `.github/workflows/ci.yml`, in that
-order. The build comes first because every package resolves the other
+Two jobs of `.github/workflows/ci.yml` run those checks side by side:
+`static-checks` runs the build, typecheck, lint, format and knip checks, and `tests`
+runs the build, then the tests. The build comes first because every package resolves the other
 `@tai42/*` packages through their built declarations, so the typechecked steps
 and the tests only resolve cross-package imports against a built workspace.
 
-The job also runs the shared lint's `repo` run (circular Python imports and repeated code), and
+`static-checks` also runs the shared lint's `repo` run (circular Python imports and repeated code), and
 the `manifest-parity` job its `python` run (Ruff, Pyright and vulture over the Python).
 
 Two further checks gate a pull request:

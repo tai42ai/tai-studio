@@ -120,13 +120,14 @@ jobs:
           echo "version_only=$version_only"
           echo "version_only=$version_only" >> "$GITHUB_OUTPUT"
 
-  # Fast gate: static checks + unit/component tests + build. Self-contained
-  # (no backend), so it needs no sibling checkouts.
-  check:
+  # The checks that run no test: the build, the committed API reports and generated
+  # files, types, lint and format. Self-contained (no backend), so it needs no sibling
+  # checkouts.
+  static-checks:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 85
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -137,7 +138,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Build first: every package resolves the other @tai42/* packages through
       # their built declarations, so the workspace must be built before the
-      # type-checked steps and the tests can resolve cross-package imports.
+      # type-checked steps can resolve cross-package imports.
       - name: Build
         run: pnpm -r build
       # Each published package's surface must match its committed api-extractor
@@ -165,6 +166,25 @@ jobs:
         uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
         with:
           run: repo
+
+  # Unit and component tests, beside `static-checks`. Self-contained as well.
+  tests:
+    needs: reuse
+    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Build first: a test resolves the other @tai42/* packages through their built
+      # declarations and code.
+      - name: Build
+        run: pnpm -r build
       # The root script runs the packages one at a time: each package's Vitest sizes
       # its worker pool to the runner's cores, so packages running side by side would
       # oversubscribe the runner and stretch every test toward the per-test budget
@@ -182,9 +202,9 @@ jobs:
   # rests on — that `router.navigate({ state })` persists through `history.state`
   # across back/forward AND a hard reload. It drives a bare vite fixture
   # (e2e/router-invariant/), NO skeleton backend and NO Docker, so it runs on every
-  # PR beside `check` rather than behind the heavy `e2e` boot. A RED here means a
-  # router upgrade (or a browser-behaviour change) broke the channel's headline
-  # claim — hold the bump until the channel is re-verified. Self-contained (no
+  # PR beside `static-checks` and `tests` rather than behind the heavy `e2e` boot. A
+  # RED here means a router upgrade (or a browser-behaviour change) broke the channel's
+  # headline claim — hold the bump until the channel is re-verified. Self-contained (no
   # sibling checkouts). A run against a running stack (the workflow_dispatch input, or
   # the TAI_E2E_TARGET repository variable) has no such fixture, so the job does not run.
   router-invariant:
@@ -446,7 +466,7 @@ jobs:
   # sandbox provider) into that venv. The monorepo is public, so the cross-repo
   # checkout reads it with the default GITHUB_TOKEN. This job is heavy (Docker + a full
   # backend), so it is gated to pushes and same-repo pull requests, Dependabot's
-  # included; a fork PR falls back to the ``check`` job only.
+  # included; a fork PR runs every other job but this one.
   e2e:
     needs: [reuse, changes]
     if: needs.reuse.outputs.should_skip != 'true' && needs.changes.outputs.version_only != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -543,7 +563,7 @@ jobs:
   # the guarded steps skip on the empty token and the required status stays unset
   # for a maintainer to run.
   trigger-e2e:
-    needs: [reuse, changes, check]
+    needs: [reuse, changes, static-checks, tests]
     # A manual run exercises this repo's own suites and dispatches nothing.
     if: needs.reuse.outputs.should_skip != 'true' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -628,7 +648,8 @@ jobs:
     needs:
       - reuse
       - changes
-      - check
+      - static-checks
+      - tests
       - router-invariant
       - docs-demo-contract-pin
       - api-client-contract-pin
@@ -645,7 +666,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           # The jobs whose own condition may skip them.
-          MAY_SKIP: '["changes", "check", "router-invariant", "docs-demo-contract-pin", "api-client-contract-pin", "manifest-parity", "docs-demo-monitoring-plugin", "first-party-npm-majors", "e2e", "trigger-e2e"]'
+          MAY_SKIP: '["changes", "static-checks", "tests", "router-invariant", "docs-demo-contract-pin", "api-client-contract-pin", "manifest-parity", "docs-demo-monitoring-plugin", "first-party-npm-majors", "e2e", "trigger-e2e"]'
         run: |
           jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS"
           jq -e --argjson may_skip "$MAY_SKIP" \
