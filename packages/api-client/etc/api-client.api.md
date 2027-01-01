@@ -4593,6 +4593,10 @@ const conversationFailedMessages: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -4938,6 +4942,10 @@ const conversationMessage: z.ZodObject<{
         name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
     }, z.core.$strict>>>;
     inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+    inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+        agent: "agent";
+        manual: "manual";
+    }>>>;
     inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
     inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
         message_id: z.ZodString;
@@ -5296,6 +5304,10 @@ const conversationMessageSearchPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -6721,6 +6733,10 @@ const conversationTranscriptPage: z.ZodObject<{
             name: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>>>;
         inbound_message_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+        inbound_mode: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
+            agent: "agent";
+            manual: "manual";
+        }>>>;
         inbound_params: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodString>>>;
         inbound_reply_to: z.ZodDefault<z.ZodNullable<z.ZodObject<{
             message_id: z.ZodString;
@@ -10917,6 +10933,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
@@ -11187,6 +11204,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
@@ -11643,6 +11661,7 @@ export function createApiClient(config: ApiConfig): {
                 name: string | null;
             } | null;
             inbound_message_id: string | null;
+            inbound_mode: "agent" | "manual" | null;
             inbound_params: Record<string, string> | null;
             inbound_reply_to: {
                 message_id: string;
