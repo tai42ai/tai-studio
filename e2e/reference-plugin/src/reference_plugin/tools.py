@@ -139,7 +139,7 @@ async def parking_ask(prompt: str, count: int = 1, to: str = "caller") -> object
         reset_resume_continuation_tool,
         set_resume_continuation_tool,
     )
-    from tai42_skeleton.interactions import ask
+    from tai42_skeleton.interactions.helper import ask
 
     if count < 1:
         raise ValueError("count must be at least 1")
