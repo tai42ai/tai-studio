@@ -2869,7 +2869,7 @@ wheels = [
 
 [[package]]
 name = "tai42-cli"
-version = "38.0.0"
+version = "39.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -2879,27 +2879,27 @@ dependencies = [
     { name = "tai42-contract" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/57/a6/136feddf588284a3d2e39aeb9b6555fc84d0a08605cee6c2f0b29ce18885/tai42_cli-38.0.0.tar.gz", hash = "sha256:a8c5070dc6efe95efa0664c2da0b0b3cc8638d1dbeb9d80cde823bc5fdc8aa1c", size = 185650, upload-time = "2027-01-02T01:41:28.282Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/23/26/674d9923482bb7878b64dcc158674ae3b3dace3d46089abe59855920ced3/tai42_cli-39.0.0.tar.gz", hash = "sha256:1068120af21f4a390d80d8f6465fc91187764203b9c1a30c2a2b02d76101ba4b", size = 185826, upload-time = "2027-01-02T12:21:25.177Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/73/41/de6b517e31574416e2d6520a6365106f9616ee37903e46fc78d58ae6d066/tai42_cli-38.0.0-py3-none-any.whl", hash = "sha256:7263a4e240e6cf2f7c287cded6ecd72aca966049d9ce8db740deaa9b5edfa9f2", size = 234423, upload-time = "2027-01-02T01:41:27.094Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/86/0cc8b0470732439d12a3e8d51d7dda3f51ddaabd8d54cd31bcdc8233ccc4/tai42_cli-39.0.0-py3-none-any.whl", hash = "sha256:984de43c9987bd95a65ecbc349aca00233841a9b3afdf8552ca80c6c0f797f53", size = 234428, upload-time = "2027-01-02T12:21:24.054Z" },
 ]
 
 [[package]]
 name = "tai42-contract"
-version = "47.0.0"
+version = "48.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/37/07/374c3404dd501b3d06435924fd457f6232d68565524615be2191c0589294/tai42_contract-47.0.0.tar.gz", hash = "sha256:e79e29a986149342883ba76aa520356032351c4865f3e02ada3163da26e3f128", size = 490498, upload-time = "2027-01-02T01:41:25.511Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/5e/833bc3a20f3d1465bb809a20d1af011efa338265621698db3df52bfff046/tai42_contract-48.0.0.tar.gz", hash = "sha256:dea3e2443febe22296b8ef524a84fdb5977cf348451e97e4af2c7bb3a6c2f3a6", size = 491085, upload-time = "2027-01-02T12:21:30.703Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3a/9c/c445bca855ed5e6a210b1c5ad22ae31ea59b320f034ed8c44855861c6f7c/tai42_contract-47.0.0-py3-none-any.whl", hash = "sha256:f2e1f93f0b30a06d4f32551c44861d575f8edea6c3ef1992dec4c4f7bcaea5a9", size = 605836, upload-time = "2027-01-02T01:41:24.098Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/e4/fbbbd24a813a9628c06f6c32408786d801c5138e34929f28011626d7ab5e/tai42_contract-48.0.0-py3-none-any.whl", hash = "sha256:03869cdc92f2d684dd078aaf3cc7628a585eab2683d50c446c1d685f26dd7248", size = 606947, upload-time = "2027-01-02T12:21:29.565Z" },
 ]
 
 [[package]]
 name = "tai42-kit"
-version = "45.0.0"
+version = "46.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-types" },
@@ -2926,9 +2926,9 @@ dependencies = [
     { name = "ruamel-yaml" },
     { name = "tai42-contract" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/25/08/b533047ad7cea7f4ed5b9dae6b91163098511c6861d373b075b52efc347e/tai42_kit-45.0.0.tar.gz", hash = "sha256:0709e0624d330a28c985fab0798fd67f96dfa90ab66c90ceca6d266b84de2a34", size = 1056907, upload-time = "2027-01-02T01:41:37.406Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/54/fe/a32c2b16059af5c690325fc05f62de8cf71e18b233290ccbc77b6476a129/tai42_kit-46.0.0.tar.gz", hash = "sha256:f93d2fb2705815dccf6577096fdc0dfe49de59748303c528b29323bcf02581b7", size = 1057232, upload-time = "2027-01-02T12:21:35.615Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f5/e5/3fd1c4f417ce641d1e50dd0c0216e35da13cec6776c5fd4c6cebed1e5be1/tai42_kit-45.0.0-py3-none-any.whl", hash = "sha256:1e868a4a10c4f4af42c7001c96eef86cf3d3c910ef994c5abb95c3938ac7733a", size = 1293433, upload-time = "2027-01-02T01:41:35.865Z" },
+    { url = "https://files.pythonhosted.org/packages/55/4c/2d7cb2f595f86c37e04fb7a8a824a86a41d826361cf892bd3559a57ae85a/tai42_kit-46.0.0-py3-none-any.whl", hash = "sha256:6e8e06515b63aa3b20f40b1e923c6489215a6fee2c6c342e8d2227246afd5a87", size = 1293731, upload-time = "2027-01-02T12:21:34.167Z" },
 ]
 
 [package.optional-dependencies]
@@ -2964,7 +2964,7 @@ uvicorn = [
 
 [[package]]
 name = "tai42-skeleton"
-version = "71.0.0"
+version = "72.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -3007,9 +3007,9 @@ dependencies = [
     { name = "wsproto" },
     { name = "xmltodict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1e/7a/ed5b4f70ec4b8cb84fc33f1b96283bb716445a5c6f38d272ee226948df2a/tai42_skeleton-71.0.0.tar.gz", hash = "sha256:3321960f5216fc2c3aefbac15fd52bf56ef02d9e21174a269bdc733f35bf4b4a", size = 3317154, upload-time = "2027-01-02T01:41:46.001Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/71/6e/14ed6a1a75e7035dc6920d118e32f74f238c2571132b504d2e223a619783/tai42_skeleton-72.0.0.tar.gz", hash = "sha256:a0823a2b8403d92eeaf42875a5654d460ec9519300e4b014e29aeec59984df2d", size = 3313701, upload-time = "2027-01-02T12:21:37.988Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/82/a1cbbb0817fa6e4bb8a5bb7ef87087be54aaa78a41eb5671195318334770/tai42_skeleton-71.0.0-py3-none-any.whl", hash = "sha256:261ea9bdcc75305ad8e908be7b3d9b3406e4e0524ae7712edd419d231e324a05", size = 4118967, upload-time = "2027-01-02T01:41:44.476Z" },
+    { url = "https://files.pythonhosted.org/packages/22/f2/ff93512ab0141d9f19c437f56c0d922fc8705b9ce8d6b36814fe1a14cf5f/tai42_skeleton-72.0.0-py3-none-any.whl", hash = "sha256:d16f35904dbe60efa63b678d9d2406bed2aacb6f5a3a39dccb2f9a67e3b15306", size = 4116252, upload-time = "2027-01-02T12:21:36.423Z" },
 ]
 
 [[package]]
