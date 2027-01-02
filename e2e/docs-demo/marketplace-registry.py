@@ -46,7 +46,7 @@ _SPEC = {
     # preview resolves (the skeleton refuses a spec whose contract_range excludes the
     # installed tai42-contract). It names the majors it is served on, the same way
     # every shipped plugin's tai-plugin.yml does, so it tracks the contract bump.
-    "contract": ">=43,<47",
+    "contract": ">=43,<48",
     "categories": ["channels"],
     "tags": ["alerts", "relay", "webhook"],
     "provides": [
