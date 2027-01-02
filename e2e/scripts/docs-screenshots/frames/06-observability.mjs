@@ -6,10 +6,12 @@
  *   docs-demo monitoring backend gives it a real trend chart AND a by-model breakdown.
  * - dashboard-by-model-unavailable — the same Dashboard with the by-model card in its degraded
  *   state, via a forced `byModelAvailable:false` payload the live backend never returns.
- * - runs — the Dashboard's Runs tab over the runs index: the owner's own rows read whole, each
- *   seeded one opening its trace, beside a member's runs of the demo presets, read as facts only.
+ * - runs — the Dashboard's Runs tab over the runs index, its dates set to the day before the
+ *   capture: the owner's own rows read whole, each opening its trace, beside a member's runs of
+ *   the demo presets, read as facts only.
  * - runs-error — the same Runs tab over a failed run (forced: every seeded run succeeds), its
- *   Outcome cell's Error disclosure open on the failure's text.
+ *   Outcome cell's Error disclosure open on the failure's text, the table scrolled sideways to
+ *   the text's end.
  * - trace-llm-parts — the newest seeded trace's model-call span: its input and output messages in
  *   the parts view (the user prompt, the assistant text and the "finish: stop" footer).
  * - trace-references-recorded / -resolved — the newest seeded trace's `summarise` step, whose
@@ -120,6 +122,15 @@ const SEEDED_TRACE_ID = 'docs-demo-024';
 
 const SEEDED_TRACE_PATH = `/observability?tab=runs&trace=${SEEDED_TRACE_ID}`;
 
+/** The Runs tab over the whole UTC day before the capture, where the newest seeded rows start. */
+function dayBeforePath() {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const dayBefore = new Date(today);
+  dayBefore.setUTCDate(today.getUTCDate() - 1);
+  return `/observability?tab=runs&from=${dayBefore.toISOString()}&to=${today.toISOString()}`;
+}
+
 /**
  * The waterfall row of the seeded trace's span `suffix`.
  *
@@ -203,21 +214,23 @@ export const AUTHED_FRAMES = [
     },
   },
   {
-    // Waits on the newest seeded trace's row. The runs the seeding itself made are newer
-    // and listed first, so the newest facts-only row, which follows that trace's row, is
-    // brought into view: the frame always holds both kinds.
+    // The runs the seeding and the earlier frames make are of the capture's own day, as many
+    // as they are, and would fill the page above the seeded rows: the address's dates leave
+    // them out, so the seeded rows stand under the page's head, the last one facts only.
     name: 'runs',
-    path: '/observability?tab=runs',
+    path: dayBeforePath(),
     wait: `[data-trace-id="${SEEDED_TRACE_ID}"]`,
     action: async (page) => {
-      const facts = page.getByTestId('run-row-facts').first();
-      await facts.waitFor({ state: 'visible', timeout: 8000 });
-      await facts.evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
+      await page
+        .getByTestId('run-row-facts')
+        .first()
+        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     },
   },
   {
     // The Runs tab over a failed run beside one that succeeded (forced: every seeded run
-    // succeeds), the failed row's Error disclosure open on the failure's text.
+    // succeeds), the failed row's Error disclosure open on the failure's text. The table is
+    // wider than its card, so it is scrolled sideways until the text is whole.
     name: 'runs-error',
     path: '/observability?tab=runs',
     wait: `[data-run-id="${FAILED_RUN_ID}"]`,
@@ -225,9 +238,9 @@ export const AUTHED_FRAMES = [
     action: async (page) => {
       const row = page.locator(`[data-run-id="${FAILED_RUN_ID}"]`);
       await row.locator('summary', { hasText: 'Error' }).click();
-      await row
-        .getByText('could not be read (HTTP 404)', { exact: false })
-        .waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      const text = row.getByText('could not be read (HTTP 404)', { exact: false });
+      await text.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await text.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
       await page.mouse.move(0, 0);
     },
   },
