@@ -161,12 +161,12 @@ jobs:
       # The root manifest's own scripts, typecheck, lint, format:check, knip and
       # knip:production, each to its end.
       - name: Lint the workspace
-        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.2.0
         with:
           run: typescript
       - name: Lint the repository
         if: ${{ !cancelled() }}
-        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.2.0
         with:
           run: repo
 
@@ -405,7 +405,7 @@ jobs:
         run: uv run --no-sync pytest e2e/test_manifest_parity.py
       - name: Lint the Python
         if: ${{ !cancelled() }}
-        uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
+        uses: tai42ai/tai42-lint/.github/actions/lint@v0.2.0
         with:
           run: python
 
