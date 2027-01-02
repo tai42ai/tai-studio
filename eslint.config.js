@@ -12,11 +12,15 @@ import lint, { layers, TEST_GLOBS } from '@tai42/lint/eslint';
  *   - the shell app (`apps/studio`) composes the features, the SDK, and the API
  *     client;
  *   - the SDK (`packages/studio-sdk`) imports only the API client internally;
+ *   - the SDK's plugin build (`packages/studio-sdk/src/plugin-build`), which runs in Node,
+ *     imports the SDK, the packages in SDK_BUILD_EXTERNAL and Node core; of the layers,
+ *     only the end-to-end suites import it, so that no browser code holds it;
  *   - the API client (`packages/api-client`) imports nothing internal;
  *   - the test support (`packages/test-support`, helpers shared by tests) imports
  *     only the API client and the packages in TEST_SUPPORT_EXTERNAL, and a feature
  *     or the shell app reaches it from TEST code alone;
- *   - the end-to-end suites (`e2e`) import only the SDK, for the reference plugin's page,
+ *   - the end-to-end suites (`e2e`) import only the SDK, for the reference plugin's page
+ *     and its build,
  *     the packages in E2E_EXTERNAL and Node core.
  *
  * The SDK's dependency on the API client must be TYPE-ONLY at runtime: the
@@ -35,6 +39,8 @@ const root = import.meta.dirname;
  */
 const elements = [
   { type: 'app', pattern: 'apps/studio', partialMatch: false },
+  // Before the SDK, whose folder holds it: the first match classifies a file.
+  { type: 'sdk-build', pattern: 'packages/studio-sdk/src/plugin-build', partialMatch: false },
   { type: 'sdk', pattern: 'packages/studio-sdk', partialMatch: false },
   { type: 'api-client', pattern: 'packages/api-client', partialMatch: false },
   { type: 'test-support', pattern: 'packages/test-support', partialMatch: false },
@@ -64,6 +70,7 @@ const elements = [
 const FEATURE_EXTERNAL = ['react', 'react-dom', '@tanstack/react-query', '@dnd-kit/core', 'uqr'];
 const APP_EXTERNAL = ['react', 'react-dom', '@tanstack/*', 'zustand', '@tai42/jq-studio'];
 const SDK_EXTERNAL = ['react', 'react-dom', '@radix-ui/*'];
+const SDK_BUILD_EXTERNAL = ['vite', '@vitejs/plugin-react'];
 const API_CLIENT_EXTERNAL = ['zod'];
 // The test support is test code throughout: its helpers drive the query cache, the
 // testing library the tests render with, and the test runner's hooks.
@@ -148,18 +155,21 @@ const policies = [
   mayInstall('app', APP_EXTERNAL),
   mayImport(['sdk'], ['api-client']),
   mayInstall('sdk', SDK_EXTERNAL),
+  mayImport(['sdk-build'], ['sdk']),
+  mayInstall('sdk-build', SDK_BUILD_EXTERNAL),
   mayInstall('api-client', API_CLIENT_EXTERNAL),
   mayImport(['test-support'], ['api-client']),
   mayInstall('test-support', TEST_SUPPORT_EXTERNAL),
-  mayImport(['e2e'], ['sdk']),
+  mayImport(['e2e'], ['sdk', 'sdk-build']),
   mayInstall('e2e', E2E_EXTERNAL),
-  mayReachNode(['e2e']),
+  mayReachNode(['e2e', 'sdk-build']),
 ];
 
 const testPolicies = [
   mayInstall('feature', FEATURE_TEST_EXTERNAL),
   mayInstall('app', APP_TEST_EXTERNAL),
   mayInstall('sdk', SDK_TEST_EXTERNAL),
+  mayInstall('sdk-build', ['vitest']),
   mayInstall('api-client', API_CLIENT_TEST_EXTERNAL),
   // Production source that imports the test support is rejected, so a test helper never
   // reaches a built package.
@@ -258,9 +268,13 @@ const config = [
         {
           patterns: [
             {
-              group: ['@tai42/studio-sdk/host', '@tai42/studio-sdk/testing'],
+              group: [
+                '@tai42/studio-sdk/host',
+                '@tai42/studio-sdk/plugin-build',
+                '@tai42/studio-sdk/testing',
+              ],
               message:
-                'A Studio plugin must import only @tai42/studio-sdk (the plugin surface); the host registry API (/host) and the test-only reset (/testing) are off-limits.',
+                'A Studio plugin must import only @tai42/studio-sdk (the plugin surface); the host registry API (/host), the build (/plugin-build) and the test-only reset (/testing) are off-limits.',
             },
           ],
         },

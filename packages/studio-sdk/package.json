@@ -40,6 +40,14 @@
       "types": "./dist/host.d.ts",
       "import": "./dist/host.js"
     },
+    "./plugin-contract": {
+      "types": "./dist/plugin/contract.d.ts",
+      "import": "./dist/plugin/contract.js"
+    },
+    "./plugin-build": {
+      "types": "./dist/plugin-build/index.d.ts",
+      "import": "./dist/plugin-build/index.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"
@@ -72,12 +80,22 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "api:build": "tsc -b tsconfig.build.json --clean && pnpm run build",
-    "api:check": "pnpm run api:build && api-extractor run --config config/api-extractor.index.json && api-extractor run --config config/api-extractor.host.json && api-extractor run --config config/api-extractor.testing.json && api-extractor run --config config/api-extractor.schema-form.json",
-    "api:update": "pnpm run api:build && api-extractor run --local --config config/api-extractor.index.json && api-extractor run --local --config config/api-extractor.host.json && api-extractor run --local --config config/api-extractor.testing.json && api-extractor run --local --config config/api-extractor.schema-form.json"
+    "api:check": "pnpm run api:build && api-extractor run --config config/api-extractor.index.json && api-extractor run --config config/api-extractor.host.json && api-extractor run --config config/api-extractor.testing.json && api-extractor run --config config/api-extractor.schema-form.json && api-extractor run --config config/api-extractor.plugin-contract.json && api-extractor run --config config/api-extractor.plugin-build.json",
+    "api:update": "pnpm run api:build && api-extractor run --local --config config/api-extractor.index.json && api-extractor run --local --config config/api-extractor.host.json && api-extractor run --local --config config/api-extractor.testing.json && api-extractor run --local --config config/api-extractor.schema-form.json && api-extractor run --local --config config/api-extractor.plugin-contract.json && api-extractor run --local --config config/api-extractor.plugin-build.json"
   },
   "peerDependencies": {
+    "@vitejs/plugin-react": "*",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "vite": "*"
+  },
+  "peerDependenciesMeta": {
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@microsoft/api-extractor": "catalog:",
@@ -95,6 +113,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
