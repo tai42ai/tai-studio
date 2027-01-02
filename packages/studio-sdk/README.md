@@ -31,6 +31,11 @@ pnpm add @tai42/studio-sdk
   a subpath consumer loads `tokens.css` and `components.css` explicitly. A list of
   attachments draws the attach control under an `ApiProvider` and a plain list of
   its items without one.
+- `@tai42/studio-sdk/plugin-contract` — what a plugin's build reads: the plugin API version
+  and `SHARED_MODULES`, the modules the host serves and a bundle leaves external. It loads
+  in plain Node, and is not a plugin's runtime import.
+- `@tai42/studio-sdk/plugin-build` — `buildStudioPlugin`, which builds a plugin's bundle and
+  its manifest in Node (see [Building a plugin](#building-a-plugin)).
 - `@tai42/studio-sdk/testing` — test-only helpers: a registry reset,
   `installJsdomStubs()`, which fills the browser APIs jsdom omits, and
   `destructiveColorOffences()`, the destructive-emphasis rule below. The SDK's
@@ -57,7 +62,7 @@ resolves it through the served import map) imports the three stylesheets itself.
 
 ## Entry points and the trust boundary
 
-The four entry points split along a trust boundary:
+The entry points split along a trust boundary:
 
 - **Plugin-facing** — `@tai42/studio-sdk`, the only SDK entry a Studio plugin may
   import. It is the served vendor asset (`/vendor/studio-sdk.js`) every plugin
@@ -66,6 +71,8 @@ The four entry points split along a trust boundary:
   entry for a consumer that bundles the SDK. It is not served, so a plugin that
   imported it would bundle a second copy whose contexts are not the ones the host
   provides; a plugin takes `SchemaForm` from the main entry.
+- **Build-only** — `@tai42/studio-sdk/plugin-contract` and `@tai42/studio-sdk/plugin-build`,
+  used by a plugin's build in Node. They are never served to the browser.
 - **Host-only** — `@tai42/studio-sdk/host`, the registry API: `loadPlugin` (the one
   entry a plugin's `register` contributes through) and `getContributions` (what the
   shell reads). It is served as `/vendor/studio-sdk-host.js` and imported only by
@@ -115,6 +122,50 @@ anything is installed.
 An open submission model, where anyone could publish a plugin that installs
 without review, is outside this model: it would need per-plugin iframe or worker
 sandboxing, so that a hostile bundle could not reach shared page state at all.
+
+## Building a plugin
+
+`buildStudioPlugin` bundles a plugin's front end the way the host loads it and writes the
+`studio-manifest.json` the host reads. It needs vite 8 and @vitejs/plugin-react 5 or 6, which
+only a plugin that calls it installs; a plugin with a build script of its own keeps its own
+tools:
+
+```bash
+pnpm add -D vite@8 @vitejs/plugin-react@6
+```
+
+```js
+// scripts/build-studio.mjs
+import { resolve } from 'node:path';
+
+import { buildStudioPlugin } from '@tai42/studio-sdk/plugin-build';
+
+await buildStudioPlugin({
+  root: resolve(import.meta.dirname, '..'),
+  package: 'acme_status',
+  contributions: { pages: ['status'], nav_entries: ['status'] },
+});
+```
+
+`root` is the plugin's directory. The build reads and writes in it:
+
+- `package.json` — its `name`, which Vite asks for when the bundle has a stylesheet;
+- `pyproject.toml` — the `[project]` table's `version` is the manifest's;
+- `studio-src/index.tsx` — the entry, which exports `register`;
+- `src/<package>/studio/` — emptied, then written: the content-hashed bundle and its
+  manifest, which lists the digest of every file beside it.
+
+`package` is the Python package the bundle ships in and the manifest's `name`, and
+`contributions` names what `register` registers. The manifest's `api_version` is that of the
+installed SDK. The modules the host serves (`SHARED_MODULES`) stay imports in the bundle, so
+the plugin runs on the host's own React and SDK.
+
+Two options are the plugin's own:
+
+- `vite` — its Vite settings (`css`, `resolve`, `worker`, `base`). A setting the build fixes
+  wins over them.
+- `check` — its assertions on the emitted files. It runs before the manifest is written;
+  when it throws, the build fails and leaves no manifest.
 
 ## Expression fields
 

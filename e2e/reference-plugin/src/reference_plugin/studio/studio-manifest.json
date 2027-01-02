@@ -2,10 +2,10 @@
   "name": "reference_plugin",
   "version": "0.1.0",
   "api_version": 8,
-  "entry": "reference-plugin-CXvVfvVW.js",
+  "entry": "reference-plugin-Mieveyvg.js",
   "integrity": {
-    "reference-plugin-CXvVfvVW.js": "sha384-ReFZuLDDA7PkuxEpsB5OAGxLzJx/7KrdJiAyX2Wjwc/26y8wtEBsnf2DHpKqpCt4",
-    "reference-plugin-DSwDHUoz.css": "sha384-96ueStbpeCsV0cVxEL7qPy5rn/bkqlDQuJLTpsQ597VyEnph734X/MQHa0TEccZw"
+    "reference-plugin-DSwDHUoz.css": "sha384-96ueStbpeCsV0cVxEL7qPy5rn/bkqlDQuJLTpsQ597VyEnph734X/MQHa0TEccZw",
+    "reference-plugin-Mieveyvg.js": "sha384-fn0DQfFXcyT8sKzP31SDmcVCkJ98w0I3xLejbN3h9OeA2LJlpjkmk9lz8JKeoqwU"
   },
   "contributions": {
     "tool_panels": {

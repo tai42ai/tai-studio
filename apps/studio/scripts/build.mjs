@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 
 import { build, esmExternalRequirePlugin } from 'vite';
 
+import { refusePluginBuild } from './no-plugin-build.mjs';
 import { serveVendorEntries, vendorEntryId } from './vendor-entry.mjs';
 
 // React picks its development or production file by this variable when its export names are
@@ -77,6 +78,7 @@ async function buildSpa() {
     root: appRoot,
     configFile: resolve(appRoot, 'vite.config.ts'),
     mode: 'production',
+    plugins: [refusePluginBuild],
   });
 }
 
@@ -513,6 +515,7 @@ async function buildVendor() {
       plugins: [
         serveVendorEntries,
         dropExtractedCss,
+        refusePluginBuild,
         esmExternalRequirePlugin({ external: entry.external }),
       ],
       // The SPA stage already copied public/ into dist/; vendor stages must not

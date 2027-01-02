@@ -1,0 +1,11 @@
+{
+  // The plugin build, the one part of the SDK that runs in Node.
+  "extends": "./tsconfig.browser.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": ".plugin-build.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["src/plugin-build"],
+  "exclude": ["**/*.test.*", "**/*.spec.*", "**/test-*.ts", "**/test-*.tsx"],
+  "references": [{ "path": "./tsconfig.browser.json" }]
+}

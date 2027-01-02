@@ -269,6 +269,9 @@ importers:
       '@tai42/e2e-playwright-target':
         specifier: ^3.0.0
         version: 3.0.0(@playwright/test@1.66.1)
+      '@tai42/studio-sdk':
+        specifier: workspace:*
+        version: link:../packages/studio-sdk
       '@tanstack/react-router':
         specifier: ^1.170.42
         version: 1.170.42(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1548,6 +1551,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@22.20.0)(@vitest/coverage-v8@5.0.4)(jsdom@30.0.1)(msw@3.0.11(@types/node@22.20.0)(graphql@16.14.2)(typescript@6.0.3)(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1)))(vite@8.4.4(@types/node@22.20.0)(jiti@2.7.0)(yaml@2.9.1))

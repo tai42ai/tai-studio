@@ -40,6 +40,7 @@ import './components/fonts.css';
 import './components/components.css';
 
 // -- Plugin API --------------------------------------------------------------
+export { SHARED_MODULES } from './plugin/contract';
 export type * from './plugin/types';
 export type { VersionGateResult } from './plugin/version';
 export { checkPluginApiVersion, STUDIO_PLUGIN_API_VERSION } from './plugin/version';

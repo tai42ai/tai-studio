@@ -5148,6 +5148,9 @@ export const SHARE_NEVER_SHARED_NOTE = "Your sessions and connections are never 
 
 export { ShareAudience }
 
+// @public
+export const SHARED_MODULES: readonly ["react", "react-dom", "react/jsx-runtime", "react-dom/client", "@tai42/studio-sdk", "@tai42/jq-studio"];
+
 // @public (undocumented)
 export function ShareDialog(input: ShareDialogProps): ReactNode;
 

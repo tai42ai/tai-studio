@@ -19,6 +19,7 @@
     "@axe-core/playwright": "^4.10.2",
     "@playwright/test": "^1.64.1",
     "@tai42/e2e-playwright-target": "^3.0.0",
+    "@tai42/studio-sdk": "workspace:*",
     "@tanstack/react-router": "^1.170.42",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

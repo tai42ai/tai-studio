@@ -36,6 +36,8 @@
       "entry": [
         "src/{index,host,testing}.ts!",
         "src/schema-form/index.ts!",
+        "src/plugin/contract.ts!",
+        "src/plugin-build/index.ts!",
         "scripts/copy-assets.*!",
       ],
       "project": ["**/*.{mjs,ts,tsx}!", "!src/**/test-*!"],
