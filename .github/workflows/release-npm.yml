@@ -38,7 +38,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # Full history + tags: the API-diff gate reads the committed report at the
         # previous released tag to classify the surface change.
         with:
@@ -101,7 +101,7 @@ jobs:
     steps:
       - name: Trigger the tai-distribution studio-ref refresh
         if: env.DIST_DISPATCH_TOKEN != ''
-        uses: peter-evans/repository-dispatch@ff45666b9427631e3450c54a1bcbee4d9ff4d7c0 # v3.0.0
+        uses: peter-evans/repository-dispatch@3f40440ec41d4ddbb8d5547227de8c83cd0ca85d # v4.0.2
         with:
           token: ${{ env.DIST_DISPATCH_TOKEN }}
           repository: ${{ github.repository_owner }}/tai-distribution
