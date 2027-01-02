@@ -32,12 +32,14 @@ const featureToolsFile = 'packages/features/tools/src/__boundary_fixture__.ts';
 const featureToolsTestFile = 'packages/features/tools/src/__boundary_fixture__.test.ts';
 const sdkFile = 'packages/studio-sdk/src/components/__boundary_fixture__.ts';
 const sdkTestFile = 'packages/studio-sdk/src/components/__boundary_fixture__.test.ts';
+const sdkBuildFile = 'packages/studio-sdk/src/plugin-build/__boundary_fixture__.ts';
 const appFile = 'apps/studio/src/app/__boundary_fixture__.ts';
 const appTestFile = 'apps/studio/src/app/__boundary_fixture__.test.ts';
 const apiClientFile = 'packages/api-client/src/__boundary_fixture__.ts';
 const apiClientTestFile = 'packages/api-client/src/__boundary_fixture__.test.ts';
 const testSupportFile = 'packages/test-support/src/__boundary_fixture__.ts';
 const referencePluginFile = 'e2e/reference-plugin/studio-src/__boundary_fixture__.ts';
+const e2eScriptFile = 'e2e/__boundary_fixture__.ts';
 const thisFile = 'apps/studio/src/app/eslint-boundaries.test.ts';
 
 /**
@@ -320,6 +322,33 @@ describe('@tai42/jq-studio confinement', () => {
 });
 
 /**
+ * The SDK's plugin build (`@tai42/studio-sdk/plugin-build`) runs in Node: browser code that
+ * imported it would hold Vite and Node modules.
+ */
+describe('@tai42/studio-sdk/plugin-build confinement', () => {
+  it.each([
+    ['another SDK module', sdkFile, "import '../plugin-build/index';\n"],
+    ['the shell app', appFile, "import '@tai42/studio-sdk/plugin-build';\n"],
+    ['a feature', featureHooksFile, "import '@tai42/studio-sdk/plugin-build';\n"],
+  ])('withholds the build from %s', async (_layer, file, code) => {
+    const errors = await boundaryErrors(file, code);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('to elements of type "sdk-build"');
+  });
+
+  it('permits the build in an end-to-end script', async () => {
+    const code = "import '@tai42/studio-sdk/plugin-build';\n";
+    expect(await boundaryErrors(e2eScriptFile, code)).toEqual([]);
+  });
+
+  it('permits the build its tools, Node core and the plugin contract', async () => {
+    const code =
+      "import 'vite';\nimport '@vitejs/plugin-react';\nimport 'node:fs';\nimport '../plugin/contract';\n";
+    expect(await boundaryErrors(sdkBuildFile, code)).toEqual([]);
+  });
+});
+
+/**
  * The test support (`@tai42/test-support`): helpers shared by the features' and the shell
  * app's tests, never built. A feature or the app reaches it from test code alone, so a test
  * helper never lands in a built package; the package itself reaches only the API client and
@@ -375,7 +404,11 @@ describe('@tai42/test-support confinement', () => {
  * a subpath like `@tai42/studio-sdk/testing`, and the SDK to type-only imports, is theirs.
  */
 describe('no-restricted-imports subpath confinement', () => {
-  it.each(['@tai42/studio-sdk/host', '@tai42/studio-sdk/testing'])(
+  it.each([
+    '@tai42/studio-sdk/host',
+    '@tai42/studio-sdk/plugin-build',
+    '@tai42/studio-sdk/testing',
+  ])(
     'confines the reference plugin to @tai42/studio-sdk: forbids %s in its studio-src',
     async (subpath) => {
       // The plugin-author trust boundary: a plugin reaches neither the host registry nor

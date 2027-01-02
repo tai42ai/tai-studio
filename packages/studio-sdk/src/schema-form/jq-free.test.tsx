@@ -54,7 +54,8 @@ function specifiersOf(source: string): string[] {
 function resolveModule(fromFile: string, specifier: string): string | undefined {
   if (!specifier.startsWith('.')) return undefined;
   if (/\.[a-z]+$/.test(specifier) && !/\.[jt]sx?$/.test(specifier)) return undefined;
-  const base = resolve(dirname(fromFile), specifier);
+  // A module Node loads too names its sibling by the built file.
+  const base = resolve(dirname(fromFile), specifier.replace(/\.js$/, ''));
   const candidate = [`${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]
     .concat(/\.[jt]sx?$/.test(base) ? [base] : [])
     .find((path) => existsSync(path));

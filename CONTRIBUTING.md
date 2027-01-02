@@ -150,8 +150,7 @@ merging that PR tags `v<version>` and publishes the packages, with the release
 notes generated onto the GitHub Release.
 
 Before it publishes, the release diffs the committed API reports
-(`packages/*/etc/*.api.md` — `@tai42/studio-sdk`'s four entry points and
-`@tai42/api-client`) against the newest published tag of each package and fails when the surface
+(`packages/*/etc/*.api.md`) against the newest published tag of each package and fails when the surface
 change outruns the version bump it rides; a breaking surface change must ride a
 breaking-marked commit, so a major at `>=1.0`. The two gates read no list of
 reports: they judge the committed files at that path, and each one must be a report an

@@ -1,0 +1,35 @@
+{
+  // The browser half of the build: every module but the plugin build, which runs in
+  // Node and has a project of its own (tsconfig.plugin-build.json). No Node type is in this
+  // program, so a browser module that names one does not compile.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    // The incremental build cache lives at the package root, NOT under dist:
+    // `files: ["dist"]` publishes everything in dist, so a cache written there
+    // would ship in the npm tarball. Kept out of dist, it never gets packed.
+    "tsBuildInfoFile": ".browser.tsbuildinfo",
+    "types": [],
+    // Resolve the sibling to its BUILT declarations for the emitting build only
+    // (the referenced project is built first). The base config aliases it to
+    // source for dev/typecheck; here that would bake `../api-client/src/*.ts`
+    // paths into the emitted .d.ts for symbols api-client does not re-export
+    // from its index, which api-extractor then rejects (ae-wrong-input-file-type,
+    // it expects .d.ts inputs). Pointing at dist keeps those references on the
+    // built surface. This replaces the inherited `paths`, so re-list the only
+    // other alias the SDK's own source uses (its self-import).
+    "paths": {
+      "@tai42/studio-sdk": ["./src/index.ts"],
+      "@tai42/api-client": ["../api-client/dist/index.d.ts"]
+    }
+  },
+  "include": ["src"],
+  // Two naming conventions carry the tests' exclusion, so a new test-only module
+  // needs no edit here: a `*.test.*`/`*.spec.*` suite, or a `test-*` helper the
+  // suites import (these reach for `node:fs` and `node:path`, which the browser
+  // build has no types for).
+  "exclude": ["src/plugin-build", "**/*.test.*", "**/*.spec.*", "**/test-*.ts", "**/test-*.tsx"],
+  "references": [{ "path": "../api-client/tsconfig.build.json" }]
+}

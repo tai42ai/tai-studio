@@ -20,6 +20,8 @@
     "paths": {
       "@tai42/studio-sdk": ["./packages/studio-sdk/src/index.ts"],
       "@tai42/studio-sdk/host": ["./packages/studio-sdk/src/host.ts"],
+      "@tai42/studio-sdk/plugin-contract": ["./packages/studio-sdk/src/plugin/contract.ts"],
+      "@tai42/studio-sdk/plugin-build": ["./packages/studio-sdk/src/plugin-build/index.ts"],
       "@tai42/studio-sdk/testing": ["./packages/studio-sdk/src/testing.ts"],
       "@tai42/api-client": ["./packages/api-client/src/index.ts"],
       "@tai42/test-support": ["./packages/test-support/src/index.ts"],
