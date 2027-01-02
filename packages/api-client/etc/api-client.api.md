@@ -22921,69 +22921,6 @@ export interface RunToolArgs {
     readonly tool: string;
 }
 
-// @public
-const runToolResult: z.ZodDiscriminatedUnion<[z.ZodObject<{
-    kind: z.ZodDefault<z.ZodLiteral<"result">>;
-    result: z.ZodUnknown;
-}, z.core.$strip>, z.ZodObject<{
-    asks: z.ZodArray<z.ZodObject<{
-        answer_format: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        asked_by: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodString>>>;
-        audience: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        channel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        created_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        error: z.ZodDefault<z.ZodUnknown>;
-        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        format_payload: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
-        group_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        id: z.ZodString;
-        media: z.ZodDefault<z.ZodNullable<z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnknown>>>>;
-        on_expiry: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-            resume: "resume";
-            kill: "kill";
-        }>>>;
-        payload: z.ZodDefault<z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
-        question: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        recipient: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        result: z.ZodDefault<z.ZodUnknown>;
-        status: z.ZodEnum<{
-            running: "running";
-            asking: "asking";
-            failed: "failed";
-            finished: "finished";
-        }>;
-        thread_id: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        time_zone: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        to: z.ZodDefault<z.ZodNullable<z.ZodEnum<{
-            caller: "caller";
-            user: "user";
-        }>>>;
-    }, z.core.$strict>>;
-    kind: z.ZodDefault<z.ZodLiteral<"asks">>;
-    suspended: z.ZodObject<{
-        caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        interaction_id: z.ZodString;
-        interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>;
-}, z.core.$strip>, z.ZodObject<{
-    kind: z.ZodDefault<z.ZodLiteral<"parked">>;
-    suspended: z.ZodUnion<readonly [z.ZodObject<{
-        caller_interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        interaction_id: z.ZodString;
-        interaction_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>, z.ZodObject<{
-        expiry_at: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-        remaining_ids: z.ZodDefault<z.ZodArray<z.ZodString>>;
-        resume_owner: z.ZodDefault<z.ZodNullable<z.ZodString>>;
-    }, z.core.$strip>]>;
-}, z.core.$strip>, z.ZodObject<{
-    kind: z.ZodDefault<z.ZodLiteral<"none">>;
-}, z.core.$strip>], "kind">;
-
 // @public (undocumented)
 export type RunTrace = z.infer<typeof runTrace>;
 
@@ -24332,7 +24269,6 @@ declare namespace schemas {
         allToolSchemas,
         runAnswer,
         RunAnswer,
-        runToolResult,
         parkedStatus,
         ParkedStatus,
         parkedCallerAsk,
