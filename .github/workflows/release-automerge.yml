@@ -16,9 +16,14 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   automerge:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: >-
       github.event_name == 'pull_request' &&
       startsWith(github.head_ref, 'release-please--') &&
@@ -32,6 +37,7 @@ jobs:
 
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: github.event_name == 'push'
     steps:
       - name: Re-sync armed release PRs against main

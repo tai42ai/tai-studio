@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
+    rebase-strategy: disabled
+    groups:
+      github-actions:
+        patterns:
+          - '*'
     ignore:
       # Moved by tai42-lint's own update, with the copy of its files.
       - dependency-name: tai42ai/tai42-lint
@@ -11,6 +18,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    rebase-strategy: disabled
+    groups:
+      python:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - 'tai42*'
     ignore:
       # Moved by tai42-lint's own update.
       - dependency-name: ruff
@@ -21,6 +38,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    rebase-strategy: disabled
     ignore:
       # The Node type definitions track the Node major the project runs on
       # (`engines.node` and the CI `node-version`); a newer major describes

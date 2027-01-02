@@ -5,11 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      e2e_target:
-        description: Run the e2e against this running stack (an origin, or the name of a file in e2e/targets) instead of building one
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -17,13 +12,18 @@ permissions:
 # Superseded PR runs are cancelled; a run on main never is, so every main commit
 # reaches its own conclusion and the release lane can gate on it.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   # An identical tree already proven green by a pull-request run is not re-tested; the run still concludes success for the release gate.
   reuse:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       contents: read
@@ -47,6 +47,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -80,12 +81,15 @@ jobs:
           fi
           git fetch --no-tags --quiet origin "$BASE_SHA" 2>/dev/null || true
 
-          mapfile -t files < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-          if [[ ${#files[@]} -eq 0 ]]; then
-            echo "empty diff -> nothing to test -> version-only"
-            echo "version_only=true" >> "$GITHUB_OUTPUT"
+          # Only a diff that was read and names files can show a version-only change; a
+          # failed or an empty one shows nothing -> run the full matrix. A rename is listed
+          # as both its names, so the file that went is seen.
+          if ! names="$(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")" || [[ -z "$names" ]]; then
+            echo "failed or empty diff -> run full matrix"
+            echo "version_only=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          mapfile -t files <<<"$names"
 
           version_only=true
           for f in "${files[@]}"; do
@@ -95,11 +99,16 @@ jobs:
                 ;;
               package.json | */package.json)
                 # Version-only iff the file's diff moves the "version" field and
-                # nothing else; any other changed line is real content.
-                if git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- "$f" \
-                    | grep -E '^[+-]' \
+                # nothing else; any other changed line is real content, and so is a
+                # diff that cannot be read or shows no line (a binary file), and a file
+                # that is new, gone or has another mode. The last grep reads to the end (no -q): an
+                # early exit would break the pipe and lose its answer.
+                if ! diff="$(git diff --unified=0 "$BASE_SHA" "$HEAD_SHA" -- "$f")" \
+                    || ! grep -E '^[+-]' <<<"$diff" >/dev/null \
+                    || grep -E '^(old|new file|deleted file) mode ' <<<"$diff" >/dev/null \
+                    || grep -E '^[+-]' <<<"$diff" \
                     | grep -Ev '^(\+\+\+|---) ' \
-                    | grep -Evq '^[+-][[:space:]]*"version":[[:space:]]*"[^"]+",?[[:space:]]*$'; then
+                    | grep -Ev '^[+-][[:space:]]*"version":[[:space:]]*"[^"]+",?[[:space:]]*$' >/dev/null; then
                   echo "non-version change in $f -> full matrix"
                   version_only=false
                 fi
@@ -114,12 +123,14 @@ jobs:
           echo "version_only=$version_only"
           echo "version_only=$version_only" >> "$GITHUB_OUTPUT"
 
-  # Fast gate: static checks + unit/component tests + build. Self-contained
-  # (no backend), so it needs no sibling checkouts.
-  check:
+  # The checks that run no test: the build, the committed API reports and generated
+  # files, types, lint and format. Self-contained (no backend), so it needs no sibling
+  # checkouts.
+  static-checks:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -130,7 +141,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Build first: every package resolves the other @tai42/* packages through
       # their built declarations, so the workspace must be built before the
-      # type-checked steps and the tests can resolve cross-package imports.
+      # type-checked steps can resolve cross-package imports.
       - name: Build
         run: pnpm -r build
       # Each published package's surface must match its committed api-extractor
@@ -158,6 +169,25 @@ jobs:
         uses: tai42ai/tai42-lint/.github/actions/lint@v0.1.0
         with:
           run: repo
+
+  # Unit and component tests, beside `static-checks`. Self-contained as well.
+  tests:
+    needs: reuse
+    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Build first: a test resolves the other @tai42/* packages through their built
+      # declarations and code.
+      - name: Build
+        run: pnpm -r build
       # The root script runs the packages one at a time: each package's Vitest sizes
       # its worker pool to the runner's cores, so packages running side by side would
       # oversubscribe the runner and stretch every test toward the per-test budget
@@ -175,15 +205,15 @@ jobs:
   # rests on — that `router.navigate({ state })` persists through `history.state`
   # across back/forward AND a hard reload. It drives a bare vite fixture
   # (e2e/router-invariant/), NO skeleton backend and NO Docker, so it runs on every
-  # PR beside `check` rather than behind the heavy `e2e` boot. A RED here means a
-  # router upgrade (or a browser-behaviour change) broke the channel's headline
-  # claim — hold the bump until the channel is re-verified. Self-contained (no
-  # sibling checkouts). A run against a running stack (the workflow_dispatch input, or
-  # the TAI_E2E_TARGET repository variable) has no such fixture, so the job does not run.
+  # PR beside `static-checks` and `tests` rather than behind the heavy `e2e` boot. A
+  # RED here means a router upgrade (or a browser-behaviour change) broke the channel's
+  # headline claim — hold the bump until the channel is re-verified. Self-contained (no
+  # sibling checkouts).
   router-invariant:
     needs: reuse
-    if: ${{ needs.reuse.outputs.should_skip != 'true' && (inputs.e2e_target || vars.TAI_E2E_TARGET) == '' }}
+    if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -224,6 +254,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -283,6 +314,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -361,6 +393,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -387,6 +420,7 @@ jobs:
     needs: reuse
     if: ${{ needs.reuse.outputs.should_skip != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -434,7 +468,7 @@ jobs:
   # sandbox provider) into that venv. The monorepo is public, so the cross-repo
   # checkout reads it with the default GITHUB_TOKEN. This job is heavy (Docker + a full
   # backend), so it is gated to pushes and same-repo pull requests, Dependabot's
-  # included; a fork PR falls back to the ``check`` job only.
+  # included; a fork PR runs every other job but this one.
   e2e:
     needs: [reuse, changes]
     if: needs.reuse.outputs.should_skip != 'true' && needs.changes.outputs.version_only != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -442,27 +476,19 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
+        shell: bash
         working-directory: tai-studio
-    env:
-      # Point the suite at a running stack — a bare origin, or the name of a file in
-      # e2e/targets — through the workflow_dispatch input, or the TAI_E2E_TARGET
-      # repository variable, instead of building and booting one here.
-      TAI_E2E_TARGET: ${{ inputs.e2e_target || vars.TAI_E2E_TARGET }}
-      TAI_E2E_KEY: ${{ secrets.TAI_E2E_KEY }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           path: tai-studio
-      # The tai42 monorepo is only cloned to build the backend the boot recipe runs;
-      # a TAI_E2E_TARGET run targets an already-running stack, so it is not needed.
-      - if: env.TAI_E2E_TARGET == ''
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      # The boot recipe builds and runs the backend from the tai42 monorepo.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           repository: ${{ github.repository_owner }}/tai42
           path: tai42
       # The boot recipe starts its Redis and Postgres with docker compose.
       - name: Pull Docker Hub images through the mirror
-        if: env.TAI_E2E_TARGET == ''
         uses: ./tai-studio/.github/actions/docker-hub-mirror
       # Both checkouts land in subdirectories, so the pinned packageManager must
       # be read from the tai-studio manifest explicitly.
@@ -474,15 +500,12 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tai-studio/pnpm-lock.yaml
-      # uv builds the backend venv the boot recipe runs; a TAI_E2E_TARGET run targets an
-      # already-running stack, so the venv steps are skipped there.
-      - if: env.TAI_E2E_TARGET == ''
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # uv builds the backend venv the boot recipe runs.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.11.26'
           enable-cache: true
-      - if: env.TAI_E2E_TARGET == ''
-        run: uv python install 3.13
+      - run: uv python install 3.13
       # Build the workspace venv (tai42/.venv) the boot recipe runs the backend
       # from. The monorepo's uv.lock resolves tai42-skeleton and every first-party
       # dependency from the workspace itself. The reference plugin, the docs-demo
@@ -490,21 +513,15 @@ jobs:
       # tai42/plugins/backend-rq and tai42/e2e are pip-installed into this venv by the
       # boot recipe.
       - name: Sync skeleton env
-        if: env.TAI_E2E_TARGET == ''
         working-directory: tai42
         run: uv sync --locked --package tai42-skeleton --extra dev
       - name: Install JS deps
         run: pnpm install --frozen-lockfile
-      # Build the workspace so the boot recipe's SPA + reference-plugin builds
-      # resolve every cross-package @tai42/* import from built declarations. A
-      # TAI_E2E_TARGET run boots no stack and drives the target over HTTP — the specs
-      # that read a built dist are `no-stack`, left out on a target — so nothing here
-      # is built then.
-      - name: Build workspace
-        if: env.TAI_E2E_TARGET == ''
-        run: pnpm -r build
-      - name: Install Playwright browsers
-        run: pnpm --filter @tai42/e2e exec playwright install --with-deps
+      # The suite's only Playwright project is chromium (e2e/playwright.config.ts).
+      - name: Install Playwright Chromium
+        run: pnpm --filter @tai42/e2e exec playwright install --with-deps chromium
+      # The boot recipe builds the SPA, every workspace package it depends on and the
+      # reference plugin from this checkout, so no step before it builds them.
       - name: Playwright e2e
         run: pnpm e2e
       - name: Upload the JUnit report
@@ -530,10 +547,11 @@ jobs:
   # the guarded steps skip on the empty token and the required status stays unset
   # for a maintainer to run.
   trigger-e2e:
-    needs: [reuse, changes, check]
+    needs: [reuse, changes, static-checks, tests]
     # A manual run exercises this repo's own suites and dispatches nothing.
     if: needs.reuse.outputs.should_skip != 'true' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       statuses: write # post the vacuous fleet-e2e status for a version-only change
     env:
@@ -606,3 +624,36 @@ jobs:
           repository: ${{ github.repository_owner }}/tai42
           event-type: fleet-e2e
           client-payload: ${{ steps.payload.outputs.json }}
+
+  # The one result for the whole workflow: green only when every job above succeeded or
+  # was skipped by its own condition. It runs whatever the others did, since a required
+  # check that is itself skipped counts as passed.
+  ci-ok:
+    needs:
+      - reuse
+      - changes
+      - static-checks
+      - tests
+      - router-invariant
+      - docs-demo-contract-pin
+      - api-client-contract-pin
+      - manifest-parity
+      - docs-demo-monitoring-plugin
+      - first-party-npm-majors
+      - e2e
+      - trigger-e2e
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          # The jobs whose own condition may skip them.
+          MAY_SKIP: '["changes", "static-checks", "tests", "router-invariant", "docs-demo-contract-pin", "api-client-contract-pin", "manifest-parity", "docs-demo-monitoring-plugin", "first-party-npm-majors", "e2e", "trigger-e2e"]'
+        run: |
+          jq -r 'to_entries[] | "\(.value.result)\t\(.key)"' <<<"$NEEDS"
+          jq -e --argjson may_skip "$MAY_SKIP" \
+            'all(to_entries[]; .value.result == "success"
+              or (.value.result == "skipped" and (.key | IN($may_skip[]))))' <<<"$NEEDS" >/dev/null \
+            || { echo "::error::a job failed, was cancelled, or was skipped without leave"; exit 1; }

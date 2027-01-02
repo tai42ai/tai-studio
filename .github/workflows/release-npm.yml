@@ -26,9 +26,14 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
@@ -88,6 +93,7 @@ jobs:
   notify-distribution:
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     env:

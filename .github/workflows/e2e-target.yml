@@ -1,0 +1,62 @@
+name: e2e-target
+
+# The e2e suite against an already-running stack, on demand. A run here tests that
+# stack, not the tree it was started from, so it lives apart from ci.yml, which always
+# tests the commit's own tree.
+on:
+  workflow_dispatch:
+    inputs:
+      e2e_target:
+        description: The running stack to test (an origin, or the name of a file in e2e/targets); empty uses the TAI_E2E_TARGET repository variable
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # No stack is booted and nothing is built: the specs drive the target over HTTP, and
+  # the ones it cannot serve, a spec that reads a built dist among them, are left out.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAI_E2E_TARGET: ${{ inputs.e2e_target || vars.TAI_E2E_TARGET }}
+      TAI_E2E_KEY: ${{ secrets.TAI_E2E_KEY }}
+    steps:
+      # Without a target the suite would build and boot a stack of its own.
+      - name: Require a target
+        run: |
+          if [[ -z "$TAI_E2E_TARGET" ]]; then
+            echo "::error::name the stack to test: the e2e_target input or the TAI_E2E_TARGET repository variable"
+            exit 1
+          fi
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install JS deps
+        run: pnpm install --frozen-lockfile
+      # The suite's only Playwright project is chromium (e2e/playwright.config.ts).
+      - name: Install Playwright Chromium
+        run: pnpm --filter @tai42/e2e exec playwright install --with-deps chromium
+      - name: Playwright e2e
+        run: pnpm e2e
+      - name: Upload the JUnit report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-junit
+          path: e2e/junit*.xml
+          if-no-files-found: error
+      - name: Summarize the JUnit report
+        if: ${{ !cancelled() }}
+        uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2.6
+        with:
+          paths: e2e/junit*.xml
